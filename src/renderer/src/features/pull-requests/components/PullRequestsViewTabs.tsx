@@ -10,6 +10,7 @@ import {
   type PullRequestListTab,
 } from '../lib/pull-request-list-model'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
+import { PullRequestSaveView } from './PullRequestSaveView'
 
 const TAB_KEYS: ReadonlySet<string> = new Set(['ArrowLeft', 'ArrowRight', 'Home', 'End'])
 
@@ -50,38 +51,41 @@ export function PullRequestsViewTabs({
   const selected = usePullRequestsViewStore((state) => state.tab)
   const setTab = usePullRequestsViewStore((state) => state.setTab)
   return (
-    <div
-      role="tablist"
-      aria-label="Views"
-      className="flex shrink-0 gap-0.5 overflow-x-auto border-b border-border px-2 [scrollbar-width:none]"
-    >
-      {PULL_REQUEST_LIST_TABS.map((tab, index) => {
-        const count = tabCount(tab, lists)
-        return (
-          <Button
-            key={tab}
-            id={`${idPrefix}-tab-${tab}`}
-            variant="unstyled"
-            role="tab"
-            aria-selected={tab === selected}
-            aria-controls={tab === selected ? `${idPrefix}-panel` : undefined}
-            tabIndex={tab === selected ? 0 : -1}
-            onClick={() => setTab(tab)}
-            onKeyDown={(event) => moveBetweenTabs(event, index)}
-            className={cn(
-              '-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2 py-2 text-sm whitespace-nowrap',
-              tab === selected
-                ? 'border-accent text-text-primary'
-                : 'border-transparent text-text-tertiary hover:text-text-secondary',
-            )}
-          >
-            {PULL_REQUEST_TAB_LABELS[tab]}
-            {count === null ? null : (
-              <span className="text-xs text-text-tertiary tabular-nums">{count}</span>
-            )}
-          </Button>
-        )
-      })}
+    <div className="flex shrink-0 items-center gap-1 border-b border-border pr-1.5">
+      <div
+        role="tablist"
+        aria-label="Views"
+        className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]"
+      >
+        {PULL_REQUEST_LIST_TABS.map((tab, index) => {
+          const count = tabCount(tab, lists)
+          return (
+            <Button
+              key={tab}
+              id={`${idPrefix}-tab-${tab}`}
+              variant="unstyled"
+              role="tab"
+              aria-selected={tab === selected}
+              aria-controls={tab === selected ? `${idPrefix}-panel` : undefined}
+              tabIndex={tab === selected ? 0 : -1}
+              onClick={() => setTab(tab)}
+              onKeyDown={(event) => moveBetweenTabs(event, index)}
+              className={cn(
+                '-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2 py-2 text-sm whitespace-nowrap',
+                tab === selected
+                  ? 'border-accent text-text-primary'
+                  : 'border-transparent text-text-tertiary hover:text-text-secondary',
+              )}
+            >
+              {PULL_REQUEST_TAB_LABELS[tab]}
+              {count === null ? null : (
+                <span className="text-xs text-text-tertiary tabular-nums">{count}</span>
+              )}
+            </Button>
+          )
+        })}
+      </div>
+      <PullRequestSaveView />
     </div>
   )
 }

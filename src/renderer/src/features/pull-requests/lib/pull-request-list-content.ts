@@ -34,14 +34,17 @@ export type PullRequestListContent =
     }
 
 function tabViews(tab: PullRequestListTab) {
-  const views: readonly PullRequestListView[] = tab === 'all' ? ['review-requested', 'mine'] : [tab]
+  // "All" is every request that involves the person, grouped: what waits on their review, what
+  // is theirs, then the rest of the involved view.
+  const views: readonly PullRequestListView[] =
+    tab === 'all' ? ['review-requested', 'mine', 'involved'] : [tab]
   return views
 }
 
 function groupsOf(reads: readonly (readonly [PullRequestListView, ChangeRequestPageList])[]) {
   const shown = new Set<string>()
   return reads.map(([view, list]) => {
-    // A request both waiting on the person's review and theirs shows once, under review.
+    // A request shows once, in the first group that holds it.
     const group = groupOf(view, list, shown)
     for (const row of group.rows) shown.add(row.url)
     return group

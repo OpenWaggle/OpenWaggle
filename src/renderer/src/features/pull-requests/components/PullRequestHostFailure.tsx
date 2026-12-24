@@ -17,7 +17,7 @@ function needsConnection(failure: ChangeRequestFailure) {
  * One host that could not be read, as one quiet row beside the hosts that answered: its name, the
  * reason it gave, and what to do. A missing sign-in leads to Settings > Connections; anything else
  * reads again, and a rate limit says when the host takes calls again. A host that cannot do what
- * the view asks says so and offers nothing.
+ * the view asks never gets here: the list leaves it out.
  */
 export function PullRequestHostFailureRow({
   entry,
@@ -35,25 +35,27 @@ export function PullRequestHostFailureRow({
       className="flex min-w-0 items-start gap-2.5 rounded-md px-2.5 py-2 text-xs text-text-tertiary"
     >
       <CircleAlert aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-      <p className="min-w-0 flex-1 break-words">
-        <span className="font-medium text-text-secondary">{entry.host}</span>
-        <span>: {failure.message}</span>
-        {retryAt ? <span> Try again after {CLOCK.format(failure.retryAt)}.</span> : null}
-      </p>
-      {failure.code === 'unsupported' ? null : needsConnection(failure) ? (
-        <Button
-          variant="link"
-          size="none"
-          className="shrink-0 text-xs"
-          onClick={() => void navigate({ to: '/settings/$tab', params: { tab: 'connections' } })}
-        >
-          Open Connections
-        </Button>
-      ) : (
-        <Button variant="link" size="none" className="shrink-0 text-xs" onClick={onRetry}>
-          Retry
-        </Button>
-      )}
+      <div className="flex min-w-0 flex-1 flex-col items-start gap-1">
+        <p className="line-clamp-3 min-w-0 break-words" title={failure.message}>
+          <span className="font-medium text-text-secondary">{entry.host}</span>
+          <span>: {failure.message}</span>
+          {retryAt ? <span> Try again after {CLOCK.format(failure.retryAt)}.</span> : null}
+        </p>
+        {needsConnection(failure) ? (
+          <Button
+            variant="link"
+            size="none"
+            className="text-xs"
+            onClick={() => void navigate({ to: '/settings/$tab', params: { tab: 'connections' } })}
+          >
+            Open Settings &gt; Connections
+          </Button>
+        ) : (
+          <Button variant="link" size="none" className="text-xs" onClick={onRetry}>
+            Retry
+          </Button>
+        )}
+      </div>
     </div>
   )
 }

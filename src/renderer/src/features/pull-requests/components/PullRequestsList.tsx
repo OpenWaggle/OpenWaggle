@@ -1,11 +1,12 @@
 import { useId, useState } from 'react'
 import { listQuery, type PullRequestLists } from '../hooks/usePullRequestLists'
+import { type LinkedSessionsOf, useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
 import { pullRequestListContent } from '../lib/pull-request-list-content'
 import {
   groupCountLabel,
   type PullRequestGroup,
   type PullRequestListTab,
-  PULL_REQUEST_TAB_LABELS,
+  PULL_REQUEST_GROUP_LABELS,
 } from '../lib/pull-request-list-model'
 import { hasFilters } from '../lib/pull-request-filters'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
@@ -28,6 +29,7 @@ function PullRequestGroupSection({
   headed,
   filters,
   focus,
+  linkedOf,
   onRetry,
 }: {
   readonly group: PullRequestGroup
@@ -35,10 +37,14 @@ function PullRequestGroupSection({
   readonly headed: boolean
   readonly filters: PullRequestLists['filters']
   readonly focus: PullRequestRowsFocus
+  readonly linkedOf: LinkedSessionsOf
   readonly onRetry: () => void
 }) {
   const headingId = useId()
   const query = listQuery(group.view, filters)
+  const empty = group.rows.length === 0 && group.failures.length === 0
+  // "Other" shows only when it holds something; the two named groups say when they are empty.
+  if (empty && group.view === 'involved') return null
   return (
     <section aria-labelledby={headed ? headingId : undefined} className="pb-2">
       {headed ? (
@@ -46,17 +52,17 @@ function PullRequestGroupSection({
           id={headingId}
           className="sticky top-0 z-10 flex items-center gap-2 bg-bg px-2.5 pt-3 pb-1 text-xs font-semibold tracking-wider text-text-tertiary uppercase"
         >
-          {PULL_REQUEST_TAB_LABELS[group.view]}
+          {PULL_REQUEST_GROUP_LABELS[group.view]}
           <span className="font-normal tabular-nums">{groupCountLabel(group)}</span>
         </h3>
       ) : null}
-      {headed && group.rows.length === 0 && group.failures.length === 0 ? (
+      {headed && empty ? (
         <p className="px-2.5 py-2 text-xs text-text-tertiary">Nothing here.</p>
       ) : null}
       <ul>
         {group.rows.map((row) => (
           <li key={row.url}>
-            <PullRequestRow row={row} {...focus.rowProps(row.url)} />
+            <PullRequestRow row={row} {...focus.rowProps(row.url)} linked={linkedOf(row.url)} />
           </li>
         ))}
       </ul>
@@ -101,7 +107,7 @@ export function PullRequestsList({
   const filtered = hasFilters(lists.choice)
   const content = pullRequestListContent(
     tab,
-    { 'review-requested': lists.review, mine: lists.mine },
+    { 'review-requested': lists.review, mine: lists.mine, involved: lists.involved },
     filtered,
   )
   const urls =
@@ -109,6 +115,7 @@ export function PullRequestsList({
       ? content.groups.flatMap((group) => group.rows.map((row) => row.url))
       : []
   const tabStop = [focused, selected].find((url) => url !== null && urls.includes(url)) ?? urls[0]
+  const linkedOf = useRowsLinkedSessions(urls)
   const focus = rowsFocus({
     selected,
     tabStop: tabStop ?? null,
@@ -148,6 +155,7 @@ export function PullRequestsList({
               headed={tab === 'all'}
               filters={lists.filters}
               focus={focus}
+              linkedOf={linkedOf}
               onRetry={lists.refresh}
             />
           ))

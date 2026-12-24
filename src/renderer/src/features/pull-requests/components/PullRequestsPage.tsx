@@ -7,6 +7,7 @@ import { usePullRequestLists } from '../hooks/usePullRequestLists'
 import { usePullRequestSelection } from '../hooks/usePullRequestSelection'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { ChangeRequestDetailSlot } from './ChangeRequestDetailSlot'
+import { PullRequestSavedViews } from './PullRequestSavedViews'
 import { PullRequestsFilterBar } from './PullRequestsFilterBar'
 import { PullRequestsHeaderControls } from './PullRequestsHeaderControls'
 import { PullRequestsList } from './PullRequestsList'
@@ -85,6 +86,7 @@ export function PullRequestsPage() {
         )}
       >
         <PullRequestsViewTabs lists={lists} idPrefix={idPrefix} />
+        <PullRequestSavedViews />
         <PullRequestsFilterBar lists={lists} />
         <PullRequestsList
           key={tab}

@@ -1,8 +1,6 @@
 import { X } from 'lucide-react'
-import { useSessionStore } from '@/features/sessions/state'
-import { usePreferencesStore } from '@/features/settings/state'
-import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
+import { useProjects } from '../hooks/useProjects'
 import type { PullRequestLists } from '../hooks/usePullRequestLists'
 import {
   CHECKS_WORDS,
@@ -22,18 +20,6 @@ const CHECKS = Object.keys(CHECKS_WORDS).filter((key): key is PullRequestChecksF
   Object.hasOwn(CHECKS_WORDS, key),
 )
 
-/** The projects the Sidebar lists: recent ones and those with Sessions, with their own names. */
-function useProjects() {
-  const recent = usePreferencesStore((state) => state.settings.recentProjects)
-  const names = usePreferencesStore((state) => state.settings.projectDisplayNames)
-  const sessions = useSessionStore((state) => state.sessions)
-  const paths = [
-    ...new Set([...recent, ...sessions.flatMap((session) => session.projectPath ?? [])]),
-  ]
-  const label = (path: string) => names[path] ?? projectName(path)
-  return { paths, label }
-}
-
 /**
  * Story 36's filter chips under the tabs: project, checks, draft, label and author, then Clear all
  * when any is on (the host menu in the bar counts too). Saved views join here when they land.
@@ -43,7 +29,7 @@ export function PullRequestsFilterBar({ lists }: { readonly lists: PullRequestLi
   const setFilter = usePullRequestsViewStore((state) => state.setFilter)
   const clearFilters = usePullRequestsViewStore((state) => state.clearFilters)
   const projects = useProjects()
-  const loaded = loadedValues([lists.review.result, lists.mine.result])
+  const loaded = loadedValues([lists.review.result, lists.mine.result, lists.involved.result])
   const value = (chip: Chip) => chipValue(chip, choice, projects.label)
 
   return (

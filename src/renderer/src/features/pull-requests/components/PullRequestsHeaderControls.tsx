@@ -17,7 +17,7 @@ function HostMenu({ lists }: { readonly lists: PullRequestLists }) {
   const chosen = usePullRequestsViewStore((state) => state.filters.host)
   const setFilter = usePullRequestsViewStore((state) => state.setFilter)
   // The figure reads every connected host whatever the filters, so a chosen host keeps the others.
-  const hosts = knownHosts([figure, lists.review.result, lists.mine.result])
+  const hosts = knownHosts([figure, lists.review.result, lists.mine.result, lists.involved.result])
 
   function choose(host: string | null) {
     setFilter('host', host)

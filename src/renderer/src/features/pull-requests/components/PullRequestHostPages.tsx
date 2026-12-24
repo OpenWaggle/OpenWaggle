@@ -1,9 +1,13 @@
-import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
+import type {
+  ChangeRequestListQuery,
+  ChangeRequestPageList,
+} from '@shared/types/change-request-page'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useChangeRequestHostPage } from '@/queries/change-request-page'
 import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
 import { Button } from '@/shared/ui/Button'
+import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
 import { groupOf } from '../lib/pull-request-list-model'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
 import { PullRequestRowSkeletons } from './PullRequestsListStates'
@@ -23,7 +27,8 @@ interface HostPagesInput {
 }
 
 /** One host's next page, read when shown, then its own "Show more" when it has another. */
-function HostPage({ query, host, cursor, named, focus }: HostPagesInput) {
+function HostPage(input: HostPagesInput) {
+  const { query, host, cursor } = input
   const page = useChangeRequestHostPage(query, host, cursor)
   const queryClient = useQueryClient()
   const retry = () => {
@@ -45,19 +50,30 @@ function HostPage({ query, host, cursor, named, focus }: HostPagesInput) {
       />
     )
   }
-  const group = groupOf(query.view, page.result)
+  return <HostPageRows {...input} list={page.result} onRetry={retry} />
+}
+
+/** A host page's rows, with the Sessions that link them, then the next page's button. */
+function HostPageRows({
+  list,
+  onRetry,
+  ...input
+}: HostPagesInput & { readonly list: ChangeRequestPageList; readonly onRetry: () => void }) {
+  const { query, host, named, focus } = input
+  const group = groupOf(query.view, list)
+  const linkedOf = useRowsLinkedSessions(group.rows.map((row) => row.url))
   const next = group.more[0]
   return (
     <>
       <ul>
         {group.rows.map((row) => (
           <li key={row.url}>
-            <PullRequestRow row={row} {...focus.rowProps(row.url)} />
+            <PullRequestRow row={row} {...focus.rowProps(row.url)} linked={linkedOf(row.url)} />
           </li>
         ))}
       </ul>
       {group.failures.map((failure) => (
-        <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={retry} />
+        <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={onRetry} />
       ))}
       {next === undefined ? null : (
         <PullRequestHostMore

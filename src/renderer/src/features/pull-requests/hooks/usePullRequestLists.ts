@@ -13,7 +13,7 @@ export function listQuery(view: PullRequestListView, filters: ChangeRequestListQ
 }
 
 /**
- * Both views the page shows, read together: "All" is the two grouped, and each tab's count comes
+ * The three views the page shows, read together: "All" groups them, and each tab's count comes
  * from its own view. Refresh reads every list again, extra pages included.
  */
 export function usePullRequestLists() {
@@ -21,6 +21,7 @@ export function usePullRequestLists() {
   const filters = hostFilters(choice)
   const review = useChangeRequestList(listQuery('review-requested', filters))
   const mine = useChangeRequestList(listQuery('mine', filters))
+  const involved = useChangeRequestList(listQuery('involved', filters))
   const queryClient = useQueryClient()
 
   function refresh() {
@@ -30,9 +31,10 @@ export function usePullRequestLists() {
   return {
     review,
     mine,
+    involved,
     choice,
     filters,
-    refreshing: review.refreshing || mine.refreshing,
+    refreshing: review.refreshing || mine.refreshing || involved.refreshing,
     refresh,
   }
 }

@@ -2,6 +2,7 @@ import { changeRequestNumberText } from '@shared/utils/source-control-presentati
 import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
+import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
 import type { PullRequestRowData } from '../lib/pull-request-list-model'
 import {
   providerMark,
@@ -11,6 +12,7 @@ import {
   rowState,
   rowUpdatedAt,
 } from '../lib/pull-request-row-presentation'
+import { PullRequestRowSessions } from './PullRequestRowSessions'
 
 /** Labels a row shows when the list has room; the rest are counted. */
 const SHOWN_LABELS = 2
@@ -58,16 +60,65 @@ function RowSignals({ row }: { readonly row: PullRequestRowData }) {
   )
 }
 
+/** Where the request lives, by its host's mark (GitLab) and repository, and its age. */
+function RowPlace({ row }: { readonly row: PullRequestRowData }) {
+  const repository = `${row.repository.owner}/${row.repository.repository}`
+  const number = changeRequestNumberText(row.repository.provider, row.number)
+  const mark = providerMark(row.repository.provider)
+  const updated = rowUpdatedAt(row.updatedAt)
+  return (
+    <span className="flex min-w-0 items-center gap-2 text-xs text-text-tertiary">
+      {mark === null ? null : (
+        <span
+          title={`${mark.name}, ${row.repository.host}`}
+          className="shrink-0 rounded-sm border border-border-light px-1 font-medium text-text-secondary"
+        >
+          <span aria-hidden="true">{mark.mark}</span>
+          <span className="sr-only">{mark.name}</span>
+        </span>
+      )}
+      <span className="min-w-0 flex-1 truncate" title={`${repository}${number}`}>
+        {repository} <span className="tabular-nums">{number}</span>
+      </span>
+      {updated === null ? null : (
+        <time dateTime={updated.iso} title={updated.title} className="shrink-0 tabular-nums">
+          <span className="sr-only">updated </span>
+          {formatCompactRelativeTime(updated.time)}
+        </time>
+      )}
+    </span>
+  )
+}
+
+/** Who wrote it, its checks and review, whether its repository is a project here, its labels. */
+function RowFacts({ row }: { readonly row: PullRequestRowData }) {
+  return (
+    <span className="flex min-w-0 items-center gap-2 overflow-hidden text-xs text-text-tertiary">
+      {row.author === null ? null : (
+        <span className="min-w-0 max-w-32 shrink truncate text-text-secondary" title={row.author}>
+          {row.author}
+        </span>
+      )}
+      <RowSignals row={row} />
+      {row.projectPath === null ? (
+        <span className="shrink-0 whitespace-nowrap">not a project</span>
+      ) : null}
+      <RowLabels row={row} />
+    </span>
+  )
+}
+
 /**
  * One request in the list (story 37): its state glyph and title, then the repository and number,
  * author, checks, review, labels when the list has room, and when it last changed. A request whose
- * repository is no project here says so (story 45). The Sessions linked to it join the second line
- * when the page can read them.
+ * repository is no project here says so (story 45). The Sessions that link it sit on a last line
+ * of their own controls; the row's button covers the rest of the row.
  */
 export function PullRequestRow({
   row,
   selected,
   tabbable,
+  linked,
   onOpen,
   onFocus,
 }: {
@@ -75,67 +126,45 @@ export function PullRequestRow({
   readonly selected: boolean
   /** The one row Tab reaches; the arrow keys move between rows. */
   readonly tabbable: boolean
+  readonly linked: readonly ChangeRequestLinkedSession[]
   readonly onOpen: (url: string) => void
   readonly onFocus: (url: string) => void
 }) {
   const state = rowState(row.state)
-  const repository = `${row.repository.owner}/${row.repository.repository}`
-  const number = changeRequestNumberText(row.repository.provider, row.number)
-  const mark = providerMark(row.repository.provider)
-  const updated = rowUpdatedAt(row.updatedAt)
   return (
-    <Button
-      variant="unstyled"
-      data-pr-row=""
-      data-url={row.url}
-      aria-current={selected ? 'true' : undefined}
-      tabIndex={tabbable ? 0 : -1}
-      onClick={() => onOpen(row.url)}
-      onFocus={() => onFocus(row.url)}
+    <div
       className={cn(
-        'flex w-full min-w-0 gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors',
+        'relative rounded-md transition-colors',
         selected ? 'bg-bg-active' : 'hover:bg-bg-hover',
       )}
     >
-      <state.Icon aria-hidden="true" className={cn('mt-0.5 size-3.5 shrink-0', state.tone)} />
-      <span className="flex min-w-0 flex-1 flex-col gap-1">
-        <span className="truncate text-sm text-text-primary" title={row.title}>
-          <span className="sr-only">
-            {state.word} {requestNoun(row.repository.provider)}:{' '}
-          </span>
-          {row.title}
-        </span>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-tertiary">
-          {mark === null ? null : (
-            <span
-              title={`${mark.name}, ${row.repository.host}`}
-              className="shrink-0 rounded-sm border border-border-light px-1 font-medium text-text-secondary"
-            >
-              <span aria-hidden="true">{mark.mark}</span>
-              <span className="sr-only">{mark.name}</span>
+      <Button
+        variant="unstyled"
+        data-pr-row=""
+        data-url={row.url}
+        aria-current={selected ? 'true' : undefined}
+        tabIndex={tabbable ? 0 : -1}
+        onClick={() => onOpen(row.url)}
+        onFocus={() => onFocus(row.url)}
+        className="flex w-full min-w-0 gap-2.5 px-2.5 py-2 text-left after:absolute after:inset-0 after:rounded-md"
+      >
+        <state.Icon aria-hidden="true" className={cn('mt-0.5 size-3.5 shrink-0', state.tone)} />
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
+          <span className="truncate text-sm text-text-primary" title={row.title}>
+            <span className="sr-only">
+              {state.word} {requestNoun(row.repository.provider)}:{' '}
             </span>
-          )}
-          <span className="min-w-0 max-w-full truncate" title={`${repository}${number}`}>
-            {repository} <span className="tabular-nums">{number}</span>
+            {row.title}
           </span>
-          {row.author === null ? null : (
-            <span className="min-w-0 max-w-32 truncate text-text-secondary">{row.author}</span>
-          )}
-          <RowSignals row={row} />
-          {row.projectPath === null ? <span className="shrink-0">not a project</span> : null}
-          <RowLabels row={row} />
-          {updated === null ? null : (
-            <time
-              dateTime={updated.iso}
-              title={updated.title}
-              className="ml-auto shrink-0 tabular-nums"
-            >
-              <span className="sr-only">updated </span>
-              {formatCompactRelativeTime(updated.time)}
-            </time>
-          )}
+          <RowPlace row={row} />
+          <RowFacts row={row} />
         </span>
-      </span>
-    </Button>
+      </Button>
+      {linked.length === 0 ? null : (
+        <div className="-mt-1.5 flex min-w-0 pr-2.5 pb-1.5 pl-7.5">
+          <PullRequestRowSessions linked={linked} tabbable={tabbable} />
+        </div>
+      )}
+    </div>
   )
 }

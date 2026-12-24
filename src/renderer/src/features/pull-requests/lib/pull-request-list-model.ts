@@ -1,19 +1,19 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
-import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
-import type { ChangeRequestPageList } from '@shared/types/change-request-page'
+import type { ChangeRequestPageList, ChangeRequestPageRow } from '@shared/types/change-request-page'
 import type { SourceControlProviderId } from '@shared/types/change-request'
 
 /*
  * What the Pull requests list shows, from the Host's per-host parts (issue #702, stories 35 to 37).
  * A host that answered gives rows; one that failed gives one quiet row of its own, beside the
- * others. A list view is one of the Host's views, or "All": the two read together and grouped.
+ * others. "All" is the Host's `involved` view, grouped by what waits on the person's review,
+ * what is theirs, and the rest (story 35).
  */
 
 /** The Host's list views the page reads. */
-export type PullRequestListView = 'review-requested' | 'mine'
+export type PullRequestListView = 'review-requested' | 'mine' | 'involved'
 
-/** The tabs above the list: one view, or every request that involves the person. */
-export type PullRequestListTab = PullRequestListView | 'all'
+/** The tabs above the list: one view, or every request that involves the person, grouped. */
+export type PullRequestListTab = Exclude<PullRequestListView, 'involved'> | 'all'
 
 export const PULL_REQUEST_LIST_TABS = ['all', 'review-requested', 'mine'] as const
 
@@ -23,8 +23,25 @@ export const PULL_REQUEST_TAB_LABELS: Readonly<Record<PullRequestListTab, string
   mine: 'Mine',
 }
 
-/** A row as the list draws it: the Host's summary, and the project here when the Host says. */
-export type PullRequestRowData = ChangeRequestSummary & { readonly projectPath?: string | null }
+/** Each view's group heading under "All"; `involved` holds what neither other view does. */
+export const PULL_REQUEST_GROUP_LABELS: Readonly<Record<PullRequestListView, string>> = {
+  'review-requested': 'Needs my review',
+  mine: 'Mine',
+  involved: 'Other',
+}
+
+/** The Host's view a tab reads, and the tab a saved view's view opens. */
+export function tabView(tab: PullRequestListTab) {
+  return tab === 'all' ? 'involved' : tab
+}
+
+export function viewTab(view: PullRequestListView) {
+  const tab: PullRequestListTab = view === 'involved' ? 'all' : view
+  return tab
+}
+
+/** A row as the list draws it: the Host's summary and the project here, or null for none. */
+export type PullRequestRowData = ChangeRequestPageRow
 
 /** A host that could not be read, with the reason it answered. */
 export interface PullRequestHostFailure {
@@ -47,7 +64,7 @@ export interface PullRequestGroup {
   readonly failures: readonly PullRequestHostFailure[]
 }
 
-function updatedAtMs(row: ChangeRequestSummary) {
+function updatedAtMs(row: PullRequestRowData) {
   const time = row.updatedAt === null ? Number.NaN : Date.parse(row.updatedAt)
   return Number.isNaN(time) ? 0 : time
 }
@@ -68,6 +85,8 @@ export function groupOf(
   const failures: PullRequestHostFailure[] = []
   for (const part of list.hosts) {
     if (!part.outcome.ok) {
+      // A host that cannot do what the view asks has nothing to show for it, and nothing failed.
+      if (part.outcome.code === 'unsupported') continue
       failures.push({ provider: part.provider, host: part.host, failure: part.outcome })
       continue
     }
