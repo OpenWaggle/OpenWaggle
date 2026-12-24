@@ -14,9 +14,10 @@ import {
 } from './sidebar-pages.test-utils'
 
 const { figures, navigateMock, prefetchUsageMock } = vi.hoisted(() => {
-  const initial: { todaySpend: string | null; needsAttention: boolean } = {
+  const initial: { todaySpend: string | null; needsAttention: boolean; review: string | null } = {
     todaySpend: null,
     needsAttention: false,
+    review: null,
   }
   return { figures: initial, navigateMock: vi.fn(), prefetchUsageMock: vi.fn() }
 })
@@ -35,14 +36,25 @@ vi.mock('@/features/usage-cost', () => ({
 vi.mock('@/features/scheduled-tasks', () => ({
   useScheduledTasksNeedAttention: () => figures.needsAttention,
 }))
-// Its figure reads the Host in a chunk of its own; PullRequestsFigure's tests cover it.
-vi.mock('@/features/pull-requests', () => ({ PullRequestsSidebarFigure: () => null }))
+// Its figure reads the Host in a chunk of its own; PullRequestsFigure's tests cover it. Here it
+// draws what PullRequestsFigure draws for `figures.review`.
+vi.mock('@/features/pull-requests', () => ({
+  PullRequestsSidebarFigure: () =>
+    figures.review === null ? null : (
+      <span data-qa="sidebar-page-review-figure">
+        <span className="sr-only">, </span>
+        {figures.review}
+        <span className="sr-only"> waiting on your review</span>
+      </span>
+    ),
+}))
 
 beforeAll(installModalDialogStub)
 
 beforeEach(() => {
   figures.todaySpend = null
   figures.needsAttention = false
+  figures.review = null
   navigateMock.mockReset()
   prefetchUsageMock.mockReset()
   useSidebarViewStore.setState({ pageOrder: SIDEBAR_PAGE_IDS, pagesFolded: false })
@@ -91,6 +103,23 @@ describe('page row figures (ADR 0093, decision 7)', () => {
     expect(
       within(scheduled ?? document.body).getByRole('img', { name: 'Needs attention' }),
     ).toBeTruthy()
+  })
+
+  it('shows the review figure on the More row and in its menu while Pull requests is behind More', () => {
+    figures.review = '4'
+    useSidebarViewStore.setState({ pageOrder: orderWithLast(['pull-requests']) })
+    render(<SidebarPagesSection layout={LAYOUT} />)
+
+    const more = moreRow()
+    expect(more).toHaveAccessibleName('More pages, 5')
+    expect(more).toHaveAccessibleDescription(/4\s*waiting on your review/)
+    expect(more).toHaveTextContent('4')
+
+    const menu = openMore()
+    const item = within(menu)
+      .getAllByRole('menuitem')
+      .find((entry) => entry.getAttribute('data-page') === 'pull-requests')
+    expect(item).toHaveTextContent('4 waiting on your review')
   })
 
   it('starts loading Usage & Cost when its row or More item is pointed at or focused, and no other page', () => {
