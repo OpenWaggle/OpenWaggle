@@ -21,8 +21,10 @@ import { type ChangeRequestUrlReadBackend, requestTarget } from './change-reques
  * The Pull requests page's writes (ADR 0108). The desktop app asks for a write's candidate, asks
  * the person to confirm what cannot be undone, then has the Host apply it; the Host checks again
  * before it writes, since time passed while the dialog was open. A pinned write compares a fresh
- * read with the head the person saw and passes the pin to the driver too, so a push between the
- * check and the write is refused as well.
+ * read with the head the person saw and passes the pin to the driver too. For a merge and
+ * auto-merge the host checks it again (`expectedHeadOid`), so a push between the check and the
+ * write is refused as well; a review is attached to the commit it was written on (`commitOID`),
+ * so after such a push it is submitted against the older commit, not refused.
  */
 
 type Pinned = Extract<
