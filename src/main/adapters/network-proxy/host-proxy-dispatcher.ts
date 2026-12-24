@@ -2,7 +2,7 @@ import type { Dispatcher } from 'undici'
 import type { HostProxy } from '../../host-proxy-environment'
 import { loadUndici } from '../undici/undici'
 import type { UndiciModule } from '../undici/undici-module'
-import { redactProxyAddress } from './host-proxy-resolve'
+import { INVALID_ADDRESS_SHOWN, redactProxyAddress } from './host-proxy-resolve'
 
 /**
  * The undici side of the Host's proxy (ADR 0107), in the network proxy module. Pi applies its
@@ -26,7 +26,7 @@ let installed: Dispatcher | null = null
 function proxyEndpoint(address: string) {
   const url = new URL(address)
   return {
-    shown: redactProxyAddress(address),
+    shown: redactProxyAddress(address) ?? INVALID_ADDRESS_SHOWN,
     hostname: url.hostname,
     port: Number(url.port) || (DEFAULT_PORTS[url.protocol] ?? 0),
   }

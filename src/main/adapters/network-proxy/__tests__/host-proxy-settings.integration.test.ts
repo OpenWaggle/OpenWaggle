@@ -2,10 +2,15 @@ import { createServer } from 'node:net'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { liveProcessEnvironment } from '../../../env'
 import { PROXY_VARIABLES } from '../../../host-proxy-environment'
-import { readPiHttpProxySetting } from '../../pi/pi-http-proxy-setting'
+import {
+  piSettingsFile,
+  readPiHttpProxySetting,
+  writePiSettingsContent,
+} from '../../pi/pi-http-proxy-setting'
 import {
   loadedNetworkProxy,
   readNetworkProxyState,
+  refreshHostProxy,
   saveNetworkProxy,
   setHostProxySetting,
 } from '../network-proxy-module'
@@ -106,5 +111,28 @@ describe('Settings > Connections > Network proxy', () => {
     expect(logs.some((line) => line.includes('Requests go through a proxy'))).toBe(true)
     const shown = JSON.stringify({ saved, reply, github, refused, state, logs })
     expect(shown).not.toContain(PASSWORD)
+  })
+
+  // A password typed without percent-encoding, which may not parse: no path shows any part of it.
+  it.each([
+    'http://ana:S3cr/Et9@127.0.0.1:8080',
+    'http://ana:S3cr@Et9@127.0.0.1:8080',
+    'http://ana:S3cr#Et9@127.0.0.1:8080',
+    'http://ana:S3cr?Et9@127.0.0.1:8080',
+    'http://ana:S3cr%Et9@127.0.0.1:8080',
+  ])('never shows the password of %s, saved, set by hand or in HTTPS_PROXY', async (address) => {
+    const logs = captureLogs()
+
+    const saved = await saveNetworkProxy(address)
+    writePiSettingsContent(piSettingsFile(), JSON.stringify({ httpProxy: address }))
+    await setHostProxySetting(await readPiHttpProxySetting())
+    const byHand = await readNetworkProxyState()
+    await setHostProxySetting(undefined)
+    liveProcessEnvironment().HTTPS_PROXY = address
+    await refreshHostProxy()
+    const fromShell = await readNetworkProxyState()
+
+    expect(byHand.saved).not.toBeNull()
+    expect(JSON.stringify({ saved, byHand, fromShell, logs })).not.toMatch(/S3cr|Et9/u)
   })
 })

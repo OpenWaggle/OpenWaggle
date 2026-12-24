@@ -88,6 +88,28 @@ describe('redactSensitiveText', () => {
       ),
     ).toBe('proxy http://ana:[REDACTED]@proxy.example.com:3128 and ssh://git@github.com')
   })
+
+  // A password typed without percent-encoding: the delimiter is the last `@` of the address.
+  it.each(['S3cr/Et9', 'S3cr@Et9', 'S3cr#Et9', 'S3cr?Et9', 'S3cr%Et9', 'S3cr:Et9'])(
+    'redacts the whole password %s of a URL',
+    (password) => {
+      expect(redactSensitiveText(`proxy "http://ana:${password}@proxy.example.com:3128" set`)).toBe(
+        'proxy "http://ana:[REDACTED]@proxy.example.com:3128" set',
+      )
+    },
+  )
+
+  it('redacts a password with no user name', () => {
+    expect(redactSensitiveText('http://:S3cr3t@proxy:8080')).toBe('http://:[REDACTED]@proxy:8080')
+  })
+
+  it('stays linear on a long run of dotted words', () => {
+    const text = `${'a.'.repeat(200_000)} done`
+    const started = performance.now()
+
+    expect(redactSensitiveText(text)).toBe(text)
+    expect(performance.now() - started).toBeLessThan(1_000)
+  })
 })
 
 describe('redactSecrets', () => {

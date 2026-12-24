@@ -1,7 +1,11 @@
 import type { HostProxy } from '../../host-proxy-environment'
 import { createLogger } from '../../logger'
 import { installHostProxyDispatcher } from './host-proxy-dispatcher'
-import { applyHostProxyEnvironmentTo, redactProxyAddress } from './host-proxy-resolve'
+import {
+  applyHostProxyEnvironmentTo,
+  INVALID_ADDRESS_SHOWN,
+  redactProxyAddress,
+} from './host-proxy-resolve'
 
 /**
  * The proxy this process sends through (ADR 0107), from Pi's `httpProxy` setting and the
@@ -31,7 +35,7 @@ export function hostProxyProblem() {
 
 /** A proxy's address as logs and Settings show it, credentials hidden. */
 export function shownProxyAddress(proxy: HostProxy) {
-  return redactProxyAddress(proxy.httpsProxy || proxy.httpProxy)
+  return redactProxyAddress(proxy.httpsProxy || proxy.httpProxy) ?? INVALID_ADDRESS_SHOWN
 }
 
 async function apply(

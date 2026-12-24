@@ -60,6 +60,12 @@ describe('scrubSecrets', () => {
     expect(scrubbed.text).not.toMatch(/hunter22hunter|s3cretPass|abc123def456|MIIEow/u)
   })
 
+  it('removes the whole password of a URL, an unencoded @ or / in it included', () => {
+    expect(scrubSecrets('Proxy http://ana:S3cr@Et9/x9@proxy.local:8080 set').text).toBe(
+      'Proxy http://ana:[REDACTED]@proxy.local:8080 set',
+    )
+  })
+
   it('keeps the user name of a URL and the text around a secret', () => {
     expect(scrubSecrets('Grafana at https://admin:s3cretPass@grafana.local/').text).toBe(
       'Grafana at https://admin:[REDACTED]@grafana.local/',

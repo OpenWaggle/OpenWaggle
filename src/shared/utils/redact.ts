@@ -8,6 +8,17 @@ export interface SecretRedactionRule<Kind extends string = string> {
   readonly replacement: string
 }
 
+/**
+ * The password of a URL, such as a proxy address (ADR 0107): `scheme://user:password@`, the user
+ * name kept. The password runs to the last `@` before whitespace or a quote, so one typed with an
+ * unencoded `@`, `/`, `#` or `?` is hidden whole; a URL with an `@` in its path after a password
+ * loses its host too. `git@host` has no password. Every part is bounded, so the scan stays linear
+ * on any text.
+ */
+export const URL_PASSWORD_PATTERN =
+  /\b([a-z][a-z0-9+.-]{0,31}:\/\/[^/\s:@"'<>]{0,128}):(?!\[REDACTED)[^\s"'<>]{1,256}@/giu
+export const URL_PASSWORD_REPLACEMENT = '$1:[REDACTED]@'
+
 /** The secrets every redaction in OpenWaggle removes, in the order they apply. */
 export const SECRET_REDACTION_RULES = [
   {
@@ -36,10 +47,9 @@ export const SECRET_REDACTION_RULES = [
     replacement: 'Basic [REDACTED_CREDENTIALS]',
   },
   {
-    // The password of a URL, such as a proxy address (ADR 0107); `git@host` has none to hide.
     kind: 'basic-credentials',
-    pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^/\s:@]+):(?!\[REDACTED)[^/\s@]+@/gi,
-    replacement: '$1:[REDACTED]@',
+    pattern: URL_PASSWORD_PATTERN,
+    replacement: URL_PASSWORD_REPLACEMENT,
   },
   {
     // Google API keys.

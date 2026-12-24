@@ -9,6 +9,7 @@ import {
 } from '../pi/pi-http-proxy-setting'
 import { activeHostProxy, hostProxyProblem, shownProxyAddress } from './host-proxy'
 import {
+  INVALID_ADDRESS_SHOWN,
   normalizeProxyAddress,
   proxyAddressProblem,
   redactProxyAddress,
@@ -29,7 +30,7 @@ export async function readNetworkProxyState(environment: Environment) {
   const fromEnvironment = resolveHostProxy(undefined, userProxyVariables(environment))
   const active = activeHostProxy()
   const state: NetworkProxyState = {
-    saved: saved === undefined ? null : redactProxyAddress(saved),
+    saved: saved === undefined ? null : (redactProxyAddress(saved) ?? INVALID_ADDRESS_SHOWN),
     environment: fromEnvironment.proxy === null ? null : shownProxyAddress(fromEnvironment.proxy),
     active: active === null ? null : { address: shownProxyAddress(active), source: active.source },
     problem: hostProxyProblem() ?? fromEnvironment.problem,

@@ -24,6 +24,8 @@ export interface ResolvedHostProxy {
 /** Loopback always goes direct, as in Chromium: a dev server or a local model is never proxied. */
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '::1'] as const
 const CREDENTIALS_SHOWN_AS = '***'
+/** What stands for an address that is not valid where an address is shown. */
+export const INVALID_ADDRESS_SHOWN = '(not a valid proxy address)'
 const NONE: ResolvedHostProxy = { proxy: null, problem: null }
 
 /** A proxy address as the person may type it: `proxy:8080` means `http://proxy:8080`. */
@@ -32,26 +34,38 @@ export function normalizeProxyAddress(address: string) {
   return trimmed.length === 0 || trimmed.includes('://') ? trimmed : `http://${trimmed}`
 }
 
-/** The address with any user name and password replaced, for logs, errors and Settings. */
-export function redactProxyAddress(address: string) {
-  if (!URL.canParse(address)) {
-    return address.replace(/^(.*\/\/)?[^/@]*@/u, `$1${CREDENTIALS_SHOWN_AS}@`)
-  }
+/**
+ * The message for an address that does not parse, or has a path: a password typed with an
+ * unencoded `/`, `#` or `?` makes one, so it shows no part of the address.
+ */
+const INVALID_ADDRESS =
+  'This is not a valid proxy address. One looks like http://user:password@host:port, with @, /, #, ? and % in a password written as %40, %2F, %23, %3F and %25.'
+
+/** A proxy address with nothing after its host, which only then is a valid one. */
+function parsedProxyAddress(address: string) {
+  if (!URL.canParse(address)) return null
   const url = new URL(address)
-  if (url.username === '' && url.password === '') return address
-  url.username = CREDENTIALS_SHOWN_AS
-  url.password = ''
-  const shown = url.toString()
-  return address.endsWith('/') ? shown : shown.replace(/\/$/u, '')
+  const bare = (url.pathname === '/' || url.pathname === '') && url.search === '' && url.hash === ''
+  return bare ? url : null
+}
+
+/**
+ * The address as logs, errors and Settings show it: scheme and host, any user name and password
+ * replaced; null for one that is not valid, which is never shown, since part of a password may be
+ * anywhere in it.
+ */
+export function redactProxyAddress(address: string) {
+  const url = parsedProxyAddress(address)
+  if (url === null) return null
+  const credentials = url.username === '' && url.password === '' ? '' : `${CREDENTIALS_SHOWN_AS}@`
+  return `${url.protocol}//${credentials}${url.host}`
 }
 
 /** Why `address` cannot be a proxy, naming it with its credentials hidden; null when it can. */
 export function proxyAddressProblem(address: string) {
+  const url = parsedProxyAddress(address)
+  if (url === null) return INVALID_ADDRESS
   const shown = redactProxyAddress(address)
-  if (!URL.canParse(address)) {
-    return `The proxy address ${shown} is not a URL. Enter one such as http://proxy.example.com:8080.`
-  }
-  const url = new URL(address)
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     return `The proxy ${shown} uses ${url.protocol.slice(0, -1)}. OpenWaggle supports http and https proxies.`
   }
