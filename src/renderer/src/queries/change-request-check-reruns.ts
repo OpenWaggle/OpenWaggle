@@ -79,15 +79,16 @@ export function useCheckRerunReads(url: string | null) {
   useEffect(() => {
     if (url === null || at === null) return
     const queryKey = changeRequestQueryKeys.changeRequestChecks(url)
-    const timers = RERUN_READS_MS.flatMap((after) => {
+    const timers: ReturnType<typeof setTimeout>[] = []
+    for (const after of RERUN_READS_MS) {
       const wait = at + after - Date.now()
-      if (wait <= 0) return []
-      return [
+      if (wait <= 0) continue
+      timers.push(
         setTimeout(() => {
           void queryClient.refetchQueries({ queryKey, exact: true, type: 'active' })
         }, wait),
-      ]
-    })
+      )
+    }
     return () => {
       for (const timer of timers) clearTimeout(timer)
     }

@@ -182,7 +182,7 @@ describe('reading GitHub as the gh account that can see the repository', () => {
   })
 
   it('never tries another account with a saved token, which is host-wide', async () => {
-    const saved = 'github_pat_saved000000000000000000000000'
+    const saved = 'settings-token-value'
     const { driver, server, rememberAccount } = github({
       replies: { [saved]: notVisible },
       saved,
