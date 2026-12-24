@@ -17,9 +17,10 @@ From top to bottom:
 - **Pages**, the places you come back to.
 - **Pinned**, the sessions you pinned. It appears once you pin one.
 - **Projects**, which groups sessions by project, and **Chats**, the sessions that belong to no project. **Projects** comes first unless you swap them.
+- The state chips, which count your listed sessions by state, such as **Working**, **Error**, or **Done**, when any session is not idle.
 - **Settings**, with the update button beside it while an update is on its way. See [Update OpenWaggle](/docs/configuration/app-settings#update-openwaggle).
 
-![The whole sidebar, with the action rows, Pages and More, two pinned sessions, the projects, Chats and Settings](/screenshots/sidebar.png)
+![The whole sidebar, with the action rows, Pages and More, two pinned sessions, the projects, Chats, the state chips and Settings](/screenshots/sidebar.png)
 
 **Pinned**, **Projects** and **Chats** each scroll on their own, so a long list in one never pushes another out of sight. **Projects** takes the height that is left over. **Pinned** shows up to five rows before it scrolls. A section with nothing to list shrinks to its heading.
 
@@ -104,7 +105,15 @@ While you type in the field:
 
 With fewer than three characters, search looks only at the sessions the sidebar has already loaded. From three characters it also searches the sessions the sidebar has not loaded yet, and adds them at the end of the list as they arrive. Archived sessions are never in the list. Find them on the **Archived items** page.
 
-Search never hides rows inside **Projects** or **Chats**. Those lists always show every session. OpenWaggle forgets the search when you quit.
+Search never hides rows inside **Projects** or **Chats**. Those lists always show every session. OpenWaggle forgets the search and any active state chip when you quit.
+
+### Show sessions in one state
+
+The state chips sit above **Settings**. Each chip names a state and counts the sessions the sidebar lists in that state across **Pinned**, **Projects**, and **Chats**, such as **Error 1**, **Working 2**, or **Done 1**. Idle sessions have no chip, and the row of chips disappears when every session is idle.
+
+Click a chip to open the search list limited to that state, across every project and chat, including collapsed projects. The most recent session comes first, and you can type in the search field to narrow it further. Click the chip again, or press `Escape`, to bring the sections back.
+
+The counts cover only the rows the sidebar lists. Unpinned workers stay in the Hive panel and are never counted here. Opening a **Done** session clears it from the count.
 
 ### See what a collapsed project holds
 

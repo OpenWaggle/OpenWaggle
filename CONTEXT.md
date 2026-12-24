@@ -1655,7 +1655,7 @@ _Avoid_: status icon (that family answers a different question), badge (implies 
 
 **Roll-up pip**:
 A counted marker on a project heading reporting a **Session row state** among the rows the sidebar lists in that project, every state but idle. Done is muted, so it never reads as attention. Exists so a collapsed project still answers "is there anything in here for me", including a finished Session the **Notification badge** counts. A **Worker Session** left to the **Hive panel** never counts.
-_Avoid_: badge, dot (a dot carries no count, and a count is what makes the colour legible), state chip (the sidebar's row of state counts, removed by ADR 0093's amendment of 2026-12-22)
+_Avoid_: badge, dot (a dot carries no count, and a count is what makes the colour legible), state chip (the State strip's cross-sidebar count button above Settings)
 
 **Sidebar view preference**:
 Sidebar state the user authored and expects to survive a relaunch: the session sort order, which projects are collapsed, the **Section order**, the height of Chats, the order of the **Sidebar pages**, which of Pages, Projects and Chats are folded, and each section's **Detailed rows** choice. Distinct from **Sidebar search**, which is discarded on quit.
@@ -1666,7 +1666,7 @@ A narrowing of the sidebar that hides sessions in place. The sidebar has none si
 _Avoid_: search (that is **Sidebar search**, which lists results instead of narrowing in place), sidebar view preference (that persists; this does not)
 
 **Sidebar search**:
-The search opened from the sidebar's Search row. While the user types, one ranked list of the matching Sessions takes the place of the **Sidebar sections**: best match first, then most recent, each row naming its project or saying it is a Chat. It matches a Session's title and its project's name, and is never persisted.
+The search opened from the sidebar's Search row or from a State chip in the State strip above Settings. While the user types or a chip is active, one ranked list of the matching Sessions takes the place of the **Sidebar sections**: best match first, then most recent, each row naming its project or saying it is a Chat. Text search matches a Session's title and its project's name across loaded and remote Sessions; a State chip filters only the rows the sidebar lists so chip counts match the list and exclude hidden Workers. Neither is persisted.
 _Avoid_: filter, text filter (a **Sidebar filter** narrows in place), command palette (that runs commands)
 
 ### Chats
