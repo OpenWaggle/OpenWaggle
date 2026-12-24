@@ -10,6 +10,8 @@ import {
 } from '../adapters/pi/pull-request-tools/pull-request-tools-extension'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { createLogger } from '../logger'
+import { connectedChangeRequestHosts } from '../services/source-control/source-control-hosts-list'
+import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
 import type { ChangeRequestPageReadChannel } from './change-request-page-channels'
 
 /*
@@ -54,12 +56,31 @@ export function dispatchHostUiChangeRequestPageOperation(
   })
 }
 
-/** Runs one of the page's reads in the module, as `dispatchHostUiChangeRequestPageOperation`. */
+/** What the list and the figure answer with no connected host, before the module loads. */
+const UNCONNECTED: Readonly<Record<string, object>> = {
+  'change-requests:list': { hosts: [] },
+  'change-requests:figure': { count: 0, capped: false, hosts: [] },
+}
+
+/**
+ * Runs one of the page's reads in the module, as `dispatchHostUiChangeRequestPageOperation`. The
+ * list and the figure with no connected host answer empty here, so a person with no account
+ * loads no module for the Sidebar (ADR 0108).
+ */
 export function dispatchChangeRequestPageRead(
   channel: ChangeRequestPageReadChannel,
   args: readonly unknown[],
 ) {
   return Effect.gen(function* () {
+    const empty = UNCONNECTED[channel]
+    // A host list that cannot be read leaves the answer to the module, which says why.
+    const hosts =
+      empty === undefined
+        ? null
+        : yield* Effect.promise(() =>
+            connectedChangeRequestHosts(sourceControlSettingsAccess()).catch(() => null),
+          )
+    if (hosts?.length === 0) return empty
     const { api, cause } = yield* loadChangeRequestPageModule
     if (api === null) return yield* unavailable(channel, cause)
     return yield* api.runChangeRequestPageRead(channel, args, LIVE_PULL_REQUEST_TOOL_BACKEND)
