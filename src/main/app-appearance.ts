@@ -9,6 +9,7 @@
  * and the renderer's start-up frame (`startup-interface-scale.ts`) apply.
  */
 import type { AppearanceChoice } from '@shared/types/appearance-preferences'
+import * as Effect from 'effect/Effect'
 import {
   existingInstallAppearance,
   readSavedAppearance,
@@ -16,8 +17,19 @@ import {
 } from './app-appearance-file'
 import { rendererWindows } from './app-windows'
 import { windowAppearance } from './desktop-shell/window-appearance'
+import { describeError } from './error-description'
+import { createLogger } from './logger'
 import type { Unsubscribe } from './ports/desktop-shell/shell-events'
 import { onAuthoritativeSettingsChange } from './store/authoritative-settings'
+
+const logger = createLogger('app-appearance')
+
+/**
+ * How long the first window waits for the saved Appearance. A slower disk opens it as if nothing
+ * were saved (the operating system's colours), and the saved choice still applies when it arrives
+ * before Settings do.
+ */
+const SAVED_APPEARANCE_WAIT_MS = 250
 
 /** Each Appearance's main surface, `--color-bg` in `globals.css`. */
 export const APP_WINDOW_BACKGROUND = { dark: '#141719', light: '#ffffff' } as const
@@ -47,11 +59,7 @@ export function showAppearance(choice: AppearanceChoice) {
   repaintWindowBackgrounds()
 }
 
-/**
- * Before the first window opens: draws the choice the last start saved. With none saved, an install
- * from before the switch draws Dark, and a new one follows the operating system.
- */
-export function showSavedAppearance(userDataDirectory: string) {
+function showSavedOrInstallAppearance(userDataDirectory: string) {
   return readSavedAppearance(userDataDirectory)
     .then((savedChoice) =>
       (savedChoice === null
@@ -65,6 +73,18 @@ export function showSavedAppearance(userDataDirectory: string) {
       saved = savedChoice
       if (choice !== null) showAppearance(choice)
     })
+}
+
+/**
+ * Before the first window opens: draws the choice the last start saved. With none saved, an install
+ * from before the switch draws Dark, and a new one follows the operating system. Settles within
+ * `waitMs` and never rejects: a missing colour must not hold or fail the window.
+ */
+export function showSavedAppearance(userDataDirectory: string, waitMs = SAVED_APPEARANCE_WAIT_MS) {
+  const shownSaved = showSavedOrInstallAppearance(userDataDirectory).catch((error: unknown) => {
+    logger.warn('The saved Appearance could not be shown', describeError(error))
+  })
+  return Promise.race([shownSaved, Effect.runPromise(Effect.sleep(waitMs))])
 }
 
 function save(userDataDirectory: string, choice: AppearanceChoice) {
