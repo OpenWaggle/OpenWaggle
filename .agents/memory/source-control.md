@@ -1,10 +1,9 @@
 # Source control
 
-Change requests on GitHub and GitLab after ADR 0098 and ADR 0101 (issue #702): Provider credentials,
-the change-request service and its drivers, Linked change requests, the agent's `pull_request_*`
-tools, the Change request watch and the token a Run's shell gets.
-Load when touching `services/source-control/`, `adapters/source-control/`,
-`adapters/pi/pull-request-tools/`, `domain/change-request-watch/` or `session-host/change-request-watch-*`.
+Change requests on GitHub and GitLab after ADR 0098 and ADR 0101 (issue #702): Provider credentials, the change-request service and its drivers,
+Linked change requests, the agent's `pull_request_*` tools, the Change request watch, a Run's shell token, and the renderer chunk groups and their guard.
+Load when touching `services/source-control/`, `adapters/source-control/`, `adapters/pi/pull-request-tools/`, `domain/change-request-watch/`,
+`session-host/change-request-watch-*`, `scripts/vite/renderer-chunk-groups.ts` or the chunk-order guard (`scripts/vite/chunk-evaluation-order*.ts`, `top-level-reads.ts`).
 Git, worktrees and change-request creation from the Session Summary live in `git-and-worktrees.md`.
 
 ## Provider credentials (ADR 0098, #702)

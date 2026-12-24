@@ -7,8 +7,7 @@
  * keeps that safe on its own, but a chunk group with `includeDependenciesRecursively: false`
  * (scripts/vite/renderer-chunk-groups.ts) can join modules from both ends of such a chain in one
  * chunk. A cycle is harmless while no chunk on it reads the import at its top level; one that does
- * throws and blanks the window (December 2026: `first-load-shared` closed state -> first-load-shared
- * -> validation -> state, and validation's `Schema.brand(..., SupportedModelId)` read `undefined`).
+ * throws and blanks the window, as #736 did (.agents/memory/source-control.md).
  *
  * This walks the chunks from each root the way the browser does and reports every import a chunk
  * reads at its top level (scripts/vite/top-level-reads.ts) from a chunk that has not run yet. A

@@ -6,11 +6,8 @@ import type { Rolldown } from 'vite'
  * the group's chunk sits under every chunk that imports it. A member that imports app code a low
  * chunk shares pulls that chunk under the group while the low chunks the other members serve
  * import the group: the chunks import each other, and the one entered first runs after a chunk
- * that reads it. #736's group held `session-link.ts`, `worktree.ts` and `shortcut-rules.ts`
- * without their dependencies, which have joined the group since, and two shell hooks that import
- * chat and Session stores (`shell/active-session-running-workers.ts`,
- * `shell/right-panel/scheduled-tasks-panel-scope.ts`), now left out; the window was blank
- * (`state` -> `first-load-shared` -> `validation` -> `state`). Add a module with what it imports,
+ * that reads it. #736 blanked the window that way (.agents/memory/source-control.md, "PR 3 of
+ * #702's renderer budgets"). Add a module with what it imports,
  * or leave it out: the build fails when the group's chunk sits in any chunk cycle, harmless or not
  * (`ACYCLIC_RENDERER_CHUNKS`, chunk-evaluation-order-plugin.ts).
  */
