@@ -10,6 +10,7 @@ import {
   stripAppImageRuntimeEnv,
 } from './environment-paths'
 import { liveEnvSchema, SOURCE_CONTROL_CLI_STRIPPED_VARIABLES } from './env-live-schema'
+import { PROXY_VARIABLES, withUserProxyEnvironment } from './host-proxy-environment'
 import { withoutLaunchingTerminalSession } from './launching-terminal-environment'
 import {
   applyPiPackageDirectoryTo,
@@ -120,10 +121,7 @@ const TERMINAL_COLOR_TYPE = 'truecolor'
 
 let temporaryProcessEnvQueue: Promise<void> = Promise.resolve()
 
-/**
- * This process's own environment, which `desktop-shell-environment-process` hydrates in place
- * from the login shell.
- */
+/** This process's environment, filled in from the login shell and the proxy setting (ADR 0107). */
 export function liveProcessEnvironment() {
   return process.env
 }
@@ -151,8 +149,9 @@ export const installLinuxSessionBusEnvironment = () => fillLinuxSessionBusFromBo
 export const applyPiPackageDirectory = (directory?: string) =>
   applyPiPackageDirectoryTo(directory, process.env)
 
-/** Safe environment for child processes: essential variables only, so no API key or other
- * secret of the parent process leaks. */
+/** Safe environment for child processes: essential variables only, no API key or other secret of
+ * the parent, but the six proxy variables (ADR 0107), whose address may carry the proxy's user
+ * name and password: git, package managers and curl need them to sign in. */
 export function getSafeChildEnv() {
   const live = readLiveEnv()
   return {
@@ -163,6 +162,7 @@ export function getSafeChildEnv() {
     LANG: live.LANG,
     USER: live.USER,
     TMPDIR: live.TMPDIR,
+    ...readEnvironmentVariables(PROXY_VARIABLES),
   }
 }
 
@@ -178,10 +178,10 @@ export function getWindowsSecurityChildEnv() {
   }
 }
 
-/** The environment a detached Session Host starts with (see `sessionHostSafeEnvironment`). */
+/** A detached Session Host's environment; it reads Pi's `httpProxy` itself (ADR 0107). */
 export function getSessionHostChildEnv() {
   return sessionHostSafeEnvironment(
-    withShellPiPackageDirectory(process.env),
+    withUserProxyEnvironment(withShellPiPackageDirectory(process.env)),
     getNpmCompatiblePath(),
   )
 }

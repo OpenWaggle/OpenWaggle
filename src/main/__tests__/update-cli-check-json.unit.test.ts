@@ -22,6 +22,7 @@ const {
     autoDownload: true,
     autoInstallOnAppQuit: true,
     logger: null,
+    on: vi.fn(),
     once: vi.fn(),
     off: vi.fn(),
   },

@@ -10,6 +10,7 @@ import {
 } from '@earendil-works/pi-coding-agent'
 import type { ThinkingLevel } from '@shared/types/settings'
 import { desktopShellEnvironmentReady } from '../../../desktop-shell-environment-process'
+import { hostProxyApplied } from '../../network-proxy/network-proxy-module'
 import {
   applyPreparedEnvironment,
   type PreparedEnvironment,
@@ -32,6 +33,7 @@ import { recordedProcessGroupOperations } from './recorded-process-group-operati
 import { offersPowerShellTool } from './powershell-availability'
 import { rememberRunExtensionCommands } from './run-extension-commands'
 import { withShellProviderCredential } from './shell-provider-credential'
+import { withShellProxyPasswordRedaction } from './shell-proxy-password'
 
 /**
  * Drop an evidence directory the Host inherited (for example a Host started from an agent shell),
@@ -81,8 +83,10 @@ export async function createPiSessionForRun(input: {
   readonly shellCredential?: RunShellCredential
 }) {
   // Pi's tools start from this process's environment: the user's login-shell PATH, SSH agent
-  // and locale, which the Host hydrates after it listens.
+  // and locale, which the Host hydrates after it listens. The proxy those may set is applied
+  // first (ADR 0107), so the Run's first model request goes through it.
   await desktopShellEnvironmentReady()
+  await hostProxyApplied()
   const windows = process.platform === 'win32'
   const evidenceDirectory = input.scratchDirectory
     ? preparedSessionEvidenceDirectory(input.scratchDirectory)
@@ -116,8 +120,10 @@ export async function createPiSessionForRun(input: {
     },
   })
   const shellCredential = input.shellCredential
-  const withCredential = (operations: BashOperations) =>
-    shellCredential ? withShellProviderCredential(operations, shellCredential) : operations
+  const withCredential = (shell: BashOperations) => {
+    const operations = withShellProxyPasswordRedaction(shell)
+    return shellCredential ? withShellProviderCredential(operations, shellCredential) : operations
+  }
   // Pi 1.10 hands Git Bash on Windows its command in a variable itself (earendil-works/pi#12340,
   // OpenWaggle #583), so the command goes to Pi as the agent wrote it.
   const customTools: ToolDefinition[] = [

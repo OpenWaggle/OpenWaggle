@@ -14,6 +14,8 @@ import {
   redactSecrets,
   SECRET_REDACTION_RULES,
   type SecretRedactionRule,
+  URL_PASSWORD_PATTERN,
+  URL_PASSWORD_REPLACEMENT,
 } from '@shared/utils/redact'
 
 export type { NoteSecretKind }
@@ -24,10 +26,10 @@ export type { NoteSecretKind }
  */
 const NOTE_SECRET_RULES = [
   {
-    // `https://user:password@host`: the user name stays, the password goes.
+    // `https://user:password@host`: the user name stays, the password goes (redact.ts).
     kind: 'url-credentials',
-    pattern: /\b([a-z][a-z0-9+.-]*:\/\/[^/\s:@]+):[^/\s@]+@/giu,
-    replacement: '$1:[REDACTED]@',
+    pattern: URL_PASSWORD_PATTERN,
+    replacement: URL_PASSWORD_REPLACEMENT,
   },
   {
     kind: 'jwt',

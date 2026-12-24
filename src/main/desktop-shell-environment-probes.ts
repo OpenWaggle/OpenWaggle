@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect'
 import * as ChildProcess from 'effect/process/ChildProcess'
 import { ChildProcessSpawner } from 'effect/process/ChildProcessSpawner'
 import * as Stream from 'effect/Stream'
+import { PROXY_VARIABLES } from './host-proxy-environment'
 import { createLogger } from './logger'
 import { platformPath, runPlatformEffect } from './platform/platform-services'
 
@@ -50,6 +51,8 @@ export const LOGIN_SHELL_ENV_NAMES = [
   'XDG_SESSION_DESKTOP',
   'XDG_SESSION_TYPE',
   'WAYLAND_DISPLAY',
+  // An app started from the Dock sees no proxy a shell profile exports (ADR 0107).
+  ...PROXY_VARIABLES,
 ] as const
 
 const WINDOWS_PROFILE_ENV_NAMES = ['PATH', 'FNM_DIR', 'FNM_MULTISHELL_PATH'] as const

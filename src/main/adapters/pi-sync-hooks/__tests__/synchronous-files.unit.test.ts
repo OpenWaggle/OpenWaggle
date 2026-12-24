@@ -94,6 +94,17 @@ describe('synchronous files for Pi hooks', () => {
     expect(readdirSync(path.dirname(file))).toEqual(['mcp.json'])
   })
 
+  it('gives an existing file the mode asked for in place of its own', () => {
+    const file = path.join(folder, 'settings.json')
+    writeFileSync(file, 'old')
+    chmodSync(file, 0o644)
+
+    writeFileAtomicallySync(file, 'new', { mode: 0o600 })
+
+    expect(readFileSync(file, 'utf8')).toBe('new')
+    expect(statSync(file).mode & PERMISSIONS).toBe(0o600)
+  })
+
   it('replaces a file whole and keeps its permission bits, past the umask', () => {
     const file = path.join(folder, 'settings.json')
     writeFileSync(file, 'old')

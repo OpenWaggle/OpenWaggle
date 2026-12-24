@@ -35,6 +35,7 @@ describe('MCP network addresses', () => {
     '::',
     '::ffff:10.0.0.1',
     '64:ff9b:1::1',
+    '2001:0:4136:e378:8000:63bf:3fff:fdd2',
     '2001:db8::1',
     'fc00::1',
     'fd12:3456::1',
@@ -50,6 +51,9 @@ describe('MCP network addresses', () => {
   it.each([
     ['93.184.216.34', 4],
     ['2606:4700:10::6814:179a', 6],
+    // Teredo is 2001::/32 alone: the rest of 2001::/16 holds public allocations.
+    ['2001:4860:4860::8888', 6],
+    ['2001:1::1', 6],
   ] as const)('connects to %s, a public address', async (address, family) => {
     await expect(validate(address)).resolves.toEqual({ hostname: 'mcp.example', address, family })
   })
@@ -96,7 +100,7 @@ describe('MCP network addresses', () => {
       allowPlainHttp: true,
     })
 
-    expect(isLoopbackAddress(target.address)).toBe(true)
-    expect(target.family).toBe(ipFamily(target.address))
+    expect(isLoopbackAddress(target.address ?? '')).toBe(true)
+    expect(target.family).toBe(ipFamily(target.address ?? ''))
   })
 })

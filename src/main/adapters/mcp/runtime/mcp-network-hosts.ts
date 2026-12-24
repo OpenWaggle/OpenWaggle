@@ -1,7 +1,16 @@
 /** Host and protocol rules shared by MCP network connections and sign-in pages. */
 
+/**
+ * A URL's host as every MCP check compares and resolves it: lower case, and an IPv6 literal
+ * without the brackets a URL keeps (`new URL('https://[fd00::1]/').hostname` is `[fd00::1]`), so a
+ * literal is its own answer on every route (ADR 0107).
+ */
+export function mcpHost(hostname: string) {
+  return hostname.toLowerCase().replace(/^\[(.*)\]$/u, '$1')
+}
+
 export function isLoopbackMcpHostname(hostname: string) {
-  const normalized = hostname.toLowerCase().replace(/^\[|\]$/g, '')
+  const normalized = mcpHost(hostname)
   return normalized === 'localhost' || normalized === '127.0.0.1' || normalized === '::1'
 }
 
@@ -12,7 +21,7 @@ function normalizedAllowedHostname(value: string) {
     const url = new URL(trimmed.includes('://') ? trimmed : `https://${trimmed}`)
     if (!['https:', 'wss:', 'http:', 'ws:'].includes(url.protocol)) return null
     if (url.username || url.password || url.pathname !== '/' || url.search || url.hash) return null
-    return url.hostname.toLowerCase()
+    return mcpHost(url.hostname)
   } catch {
     return null
   }
@@ -27,7 +36,7 @@ export function normalizeMcpAllowedHosts(values: readonly string[]) {
 }
 
 export function isAllowedMcpHostname(allowedHosts: ReadonlySet<string>, hostname: string) {
-  const normalized = hostname.toLowerCase()
+  const normalized = mcpHost(hostname)
   if (allowedHosts.has(normalized)) return true
   for (const allowed of allowedHosts) {
     if (allowed.startsWith('*.') && normalized.endsWith(allowed.slice(1))) return true

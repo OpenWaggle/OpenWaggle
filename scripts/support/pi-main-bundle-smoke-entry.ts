@@ -35,6 +35,7 @@ import {
   PI_PROVIDER_APIS_MISSING_SMOKE_ENV,
 } from './pi-main-bundle-provider-apis-missing-smoke'
 import { checkBundledWebAccess } from './pi-main-bundle-web-access-smoke'
+import { checkBundledNetworkProxy } from './pi-main-bundle-network-proxy-smoke'
 import { checkBundledUndici } from './pi-main-bundle-undici-smoke'
 import { checkBundledMcpSdks } from './pi-main-bundle-mcp-sdk-smoke'
 import { checkBundledBedrock } from './pi-main-bundle-bedrock-smoke'
@@ -487,10 +488,12 @@ async function main() {
     const undici = await checkBundledUndici(path.dirname(process.argv[1] ?? ''))
     const mcpSdks = await checkBundledMcpSdks(path.dirname(process.argv[1] ?? ''))
     const bedrock = await checkBundledBedrock(workDirectory, path.dirname(process.argv[1] ?? ''))
+    // After undici's dispatcher checks, which it changes: it makes undici's fetch the global one.
+    const networkProxy = await checkBundledNetworkProxy(path.dirname(process.argv[1] ?? ''))
     // Last: the WebSocket transport and the Google SDK use their `ws` only in the steps above.
     expectNoBunReimplementedPackage(path.dirname(process.argv[1] ?? ''), 'after every step')
     process.stdout.write(
-      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, piInteractive, highlightLanguages, packageAssets, oauth, undici, mcpSdks, bedrock })}\n`,
+      `${JSON.stringify({ ok: true, runtime: process.versions.electron ? 'electron' : 'node', codemode, mcp, waggle, imageWorker, webAccess, providerSdks, extensionFile, piInteractive, highlightLanguages, packageAssets, oauth, undici, mcpSdks, bedrock, networkProxy })}\n`,
     )
   } finally {
     await rm(workDirectory, { recursive: true, force: true })

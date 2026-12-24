@@ -96,6 +96,8 @@ function writeAll(descriptor: number, bytes: Uint8Array) {
 export interface AtomicWriteOptions {
   /** Permission bits of a file that does not exist yet; the umask applies when not given. */
   readonly newFileMode?: number
+  /** Permission bits the file gets whether it exists or not, in place of the ones it had. */
+  readonly mode?: number
 }
 
 /**
@@ -114,7 +116,8 @@ export function writeFileAtomicallySync(
   mkdirSync(platformPath().dirname(target), { recursive: true })
   const exists = pathExistsSync(target)
   if (exists) accessSync(target, constants.W_OK)
-  const mode = exists ? statSync(target).mode % PERMISSION_MODULUS : options.newFileMode
+  const mode =
+    options.mode ?? (exists ? statSync(target).mode % PERMISSION_MODULUS : options.newFileMode)
   const temporaryPath = `${target}.${globalThis.crypto.randomUUID()}.tmp`
   try {
     const descriptor = openSync(temporaryPath, 'wx', mode)

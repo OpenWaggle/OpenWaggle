@@ -7,6 +7,13 @@ const SAFE_ELECTRON_ENVIRONMENT_KEYS = [
   'DBUS_SESSION_BUS_ADDRESS',
   'DISPLAY',
   'HOME',
+  // The proxy variables (ADR 0107), so a dev or QA app started behind a proxy reaches the internet.
+  'HTTPS_PROXY',
+  'HTTP_PROXY',
+  'NO_PROXY',
+  'https_proxy',
+  'http_proxy',
+  'no_proxy',
   'LANG',
   'LC_ALL',
   'LOGNAME',

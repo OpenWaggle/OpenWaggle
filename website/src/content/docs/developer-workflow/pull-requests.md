@@ -143,7 +143,7 @@ The agent's commands get no `GH_TOKEN` from OpenWaggle in these cases:
 - The remote is on GitHub Enterprise Server or GitLab, or the folder has no GitHub remote.
 - The session is a chat.
 
-OpenWaggle's GitHub requests do not go through `HTTPS_PROXY`. On a network where GitHub answers only through a proxy, pull requests do not load, although `git` and `gh` in the terminal still work.
+OpenWaggle's GitHub and GitLab requests go through the proxy in **Settings** > **Connections** > **Network proxy**, or through `HTTPS_PROXY` when none is saved. See [Use a proxy](/docs/configuration/app-settings#use-a-proxy).
 
 ## How OpenWaggle recognizes a host
 

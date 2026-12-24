@@ -1,7 +1,9 @@
 import { LOCAL_UPDATE_CONTRACT_VERSION } from '@shared/types/local-update'
 import { type UpdateChannel, updaterFeedChannel } from '@shared/types/update-channel'
+import { applyCommandNetworkProxy } from './adapters/network-proxy/command-network-proxy'
 import { CliError, cliExitCodeForKind } from './cli-error'
 import { writeCliStdout } from './cli-stdout'
+import { shellProxy } from './desktop-shell/shell-proxy'
 import { systemIntegration } from './desktop-shell/system-integration'
 import { updateEngine } from './desktop-shell/update-engine'
 import { isDesktopAppRunning } from './desktop-instance-probe'
@@ -260,9 +262,15 @@ export async function runUpdateCli(args: readonly string[]) {
     const checkOnly = hasFlag(parsed, 'check')
     // --check --json reads the saved channel first, with `get-channel`, which only reads: even a
     // failed release check still reports it, so install.sh never mistakes a feed error for no channel.
+    // The Session Host is local, so this read needs no proxy.
     if (json) savedChannel = await readAndUpdateChannel(parsed, undefined)
     const machine = savedChannel ? { savedChannel } : null
-    const update = dispatchUpdate({ parsed, checkOnly, savedChannel, machine })
+    // The release feed and electron-updater's download go through the Host's proxy (ADR 0107).
+    // Applying it reads Pi's settings and may load the proxy module, so it is inside the deadline.
+    const update = applyCommandNetworkProxy({
+      writeStderr: (text) => process.stderr.write(text),
+      sessions: shellProxy,
+    }).then(() => dispatchUpdate({ parsed, checkOnly, savedChannel, machine }))
     return await (machine ? withinUpdateCheckDeadline(update) : update)
   } catch (error) {
     // Every CLI reports a failure with its kind, as an error envelope with --json (#351).

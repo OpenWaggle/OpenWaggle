@@ -4,6 +4,7 @@ import { browserPreviewViewsContract } from '../../../../ports/desktop-shell/__t
 import { ipcMainTransportContract } from '../../../../ports/desktop-shell/__tests__/contracts/ipc-main-transport.contract'
 import { networkFetchContract } from '../../../../ports/desktop-shell/__tests__/contracts/network-fetch.contract'
 import { rendererSurfacesContract } from '../../../../ports/desktop-shell/__tests__/contracts/renderer-surfaces.contract'
+import { shellProxyContract } from '../../../../ports/desktop-shell/__tests__/contracts/shell-proxy.contract'
 import { trustedOriginsContract } from '../../../../ports/desktop-shell/__tests__/contracts/trusted-origins.contract'
 import { webSecurityContract } from '../../../../ports/desktop-shell/__tests__/contracts/web-security.contract'
 import { prepareElectronShell } from './electron-shell'
@@ -91,6 +92,28 @@ runContract(networkFetchContract, async () => {
     subject: electronNetworkFetch,
     sent: () => electron.netState.fetched,
     fetchAsExtension: (url) => electron.module.net.fetch(url),
+  }
+})
+
+runContract(shellProxyContract, async () => {
+  const { electron } = await prepareElectronShell()
+  const { electronShellProxy } = await import('../../electron-shell-proxy')
+  const { session, app } = electron.module
+  return {
+    subject: electronShellProxy,
+    rulesInUse: () => ({
+      app: session.defaultSession.proxy,
+      updater: session.partitions.get('electron-updater')?.proxy,
+    }),
+    askSignIn: (authInfo) => {
+      let taken = false
+      const credentials: string[] = []
+      const event = { preventDefault: () => void (taken = true) }
+      app.emit('login', event, null, null, authInfo, (...given: string[]) =>
+        credentials.push(...given),
+      )
+      return { taken, credentials }
+    },
   }
 })
 

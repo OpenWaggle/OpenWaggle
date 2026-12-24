@@ -15,7 +15,8 @@
  * one more such file, which the web search fork is handed too, and shows that Node's fetch kept its
  * own dispatcher, also in a process that loads undici before anything used fetch; parses MCP messages
  * and serves the OpenWaggle MCP server through the MCP SDKs, each in a file of its own; and
- * streams answers through Pi's Anthropic and Amazon Bedrock APIs, whose SDKs are two more.
+ * streams answers through Pi's Anthropic and Amazon Bedrock APIs, whose SDKs are two more; and
+ * sends a request through a Host proxy set in the bundle, whose code is one more file.
  *
  * Usage: bun run pi-main-bundle:smoke
  */
@@ -159,7 +160,7 @@ async function main() {
       [PI_PROVIDER_APIS_MISSING_SMOKE_ENV]: '1',
     })
     console.log(
-      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses), through the Google GenAI SDK module (google-generative-ai) and through the Anthropic SDK module (anthropic-messages, with an API error), Amazon Bedrock requests through the AWS SDK module (bedrock-converse-stream), a TypeScript extension file through the jiti module, an extension that renders components of the Pi terminal UI through the Pi interactive module, highlight.js languages through the highlight languages module, every OAuth flow, the pi-waggle extension and desktop loop, an MCP request through the undici module, whose undici the web access module is handed and whose load did not replace the dispatcher of the global fetch, and the MCP SDKs from the MCP client and server SDK modules: messages parsed through the legacy transport adapter, a request answered by a legacy SSE server and one by a legacy WebSocket server, and initialize and tools/list served by the OpenWaggle MCP server; without the Pi provider APIs module, two requests fail with its missing-file error.',
+      'Pi main bundle smoke passed: codemode worker, QuickJS wasm, Photon image read, MCP extension load, the web access module, a streamed answer through the OpenAI SDK module (openai-completions, azure-openai-responses), through the Google GenAI SDK module (google-generative-ai) and through the Anthropic SDK module (anthropic-messages, with an API error), Amazon Bedrock requests through the AWS SDK module (bedrock-converse-stream), a TypeScript extension file through the jiti module, an extension that renders components of the Pi terminal UI through the Pi interactive module, highlight.js languages through the highlight languages module, every OAuth flow, the pi-waggle extension and desktop loop, an MCP request through the undici module, whose undici the web access module is handed and whose load did not replace the dispatcher of the global fetch, and the MCP SDKs from the MCP client and server SDK modules: messages parsed through the legacy transport adapter, a request answered by a legacy SSE server and one by a legacy WebSocket server, and initialize and tools/list served by the OpenWaggle MCP server, and a request with the global fetch through a Host proxy from the network proxy module; without the Pi provider APIs module, two requests fail with its missing-file error.',
     )
   } finally {
     await rm(SMOKE_OUT_DIR, { recursive: true, force: true })

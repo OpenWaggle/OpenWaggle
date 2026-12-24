@@ -3,12 +3,17 @@
  * no store and subscribes to nothing on its own, and the Host reaches warming only through the
  * PromptCacheWarming port.
  */
+import {
+  holdRunsUntilHostProxyApplied,
+  setHostProxySetting,
+} from './adapters/network-proxy/network-proxy-module'
 import { forgetModelFallbackNotice } from './adapters/pi/agent-kernel/interaction-ui-context'
 import { idleCacheWarming } from './adapters/pi/agent-kernel/pi-idle-cache-warming'
 import { forgetRunExtensionCommands } from './adapters/pi/agent-kernel/run-extension-commands'
 import {
   currentOpenWagglePiAppSettings,
   followPiUserAppSettingsFile,
+  onPiHttpProxySetting,
   readPiUserAppSettingsFile,
   setOpenWagglePiAppSettingsSource,
 } from './adapters/pi/openwaggle-pi-app-settings'
@@ -30,6 +35,14 @@ export function installPiRuntimeIntegration() {
 
 async function install() {
   const stopFollowingPiSettings = await followPiUserAppSettingsFile()
+  // Pi's `httpProxy` is the Host's proxy (ADR 0107), applied as the file changes. The listener is
+  // called at once with the saved value, and Runs wait for that first apply.
+  let firstApply: Promise<unknown> | undefined
+  const removeProxySetting = onPiHttpProxySetting((value) => {
+    const applied = setHostProxySetting(value)
+    firstApply ??= applied
+  })
+  if (firstApply) holdRunsUntilHostProxyApplied(firstApply)
   // Settings OpenWaggle shares with Pi fall back to the user's own Pi values until chosen here.
   const removeFallback = configurePiUserRuntimeSettingsReader(readPiUserAppSettingsFile)
   const removeWarming = installPromptCacheWarming(idleCacheWarming)
@@ -46,6 +59,7 @@ async function install() {
     if (settings) promptCacheWarming().applyMode(currentOpenWagglePiAppSettings().cacheWarming)
   })
   return () => {
+    removeProxySetting()
     stopFollowingPiSettings()
     unsubscribe()
     removeHook()
