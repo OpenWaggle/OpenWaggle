@@ -4,6 +4,7 @@ import { appearancePreferencesSchema } from '@shared/schemas/appearance-preferen
 import {
   type AppearancePreferences,
   DEFAULT_APPEARANCE_PREFERENCES,
+  LEGACY_APPEARANCE_CHOICE,
   TERMINAL_PALETTE_ROLES,
   type TerminalPaletteRole,
 } from '@shared/types/appearance-preferences'
@@ -165,9 +166,18 @@ export function restoreCachedAppearancePreferences() {
   return true
 }
 
+/** A cache written before the System, Light and Dark choice belongs to an install that stays Dark (ADR 0105). */
+function withLegacyChoice(cached: unknown) {
+  if (typeof cached !== 'object' || cached === null || 'appearance' in cached) return cached
+  return { ...cached, appearance: LEGACY_APPEARANCE_CHOICE }
+}
+
 function decodeCachedAppearancePreferences(raw: string) {
   try {
-    const decoded = safeDecodeUnknown(appearancePreferencesSchema, parseJsonUnknown(raw))
+    const decoded = safeDecodeUnknown(
+      appearancePreferencesSchema,
+      withLegacyChoice(parseJsonUnknown(raw)),
+    )
     return decoded.success ? decoded.data : null
   } catch {
     return null
