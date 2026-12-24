@@ -36,8 +36,15 @@ export function useDefaultLineups() {
   const listedIds = new Set<string>((listed.data ?? []).map((lineup) => lineup.id))
   const ownId = query.data?.ownId ?? NONE.ownId
   const projectId = query.data?.projectId ?? NONE.projectId
-  // Only once the Lineups are known: a choice is not stale while they load.
-  const lineupsKnown = own.data !== undefined && listed.data !== undefined
+  // Only once the Lineups and the choices are known and current: a choice is not stale while they
+  // load, or while the Host's answer to a change is on its way.
+  const lineupsKnown =
+    own.data !== undefined &&
+    listed.data !== undefined &&
+    query.data !== undefined &&
+    !query.isFetching &&
+    !own.isFetching &&
+    !listed.isFetching
   const names = (id: LineupId | null) => id !== null && listedIds.has(id)
   const loadError = query.error
     ? ipcFailureMessage(query.error, 'Failed to load the default lineup.')

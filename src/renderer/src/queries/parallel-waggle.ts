@@ -41,11 +41,14 @@ export function useDeleteLineupMutation(projectPath: string | null) {
   return useMutation({
     mutationFn: (id: LineupId) => api.deleteLineup(id, projectPath),
     onSuccess: async (_result, id) => {
+      // The Host cleared a default that named it. Read that first: the page calls a stored default
+      // stale when it names no listed Lineup, so dropping the Lineup from the list while the old
+      // default is still cached would flash that notice.
+      await queryClient.invalidateQueries({ queryKey: ALL_DEFAULT_LINEUPS })
       queryClient.setQueryData(queryKeys.lineups(projectPath), (lineups: Lineup[] | undefined) =>
         (lineups ?? []).filter((lineup) => lineup.id !== id),
       )
       await queryClient.invalidateQueries({ queryKey: queryKeys.lineups(projectPath), exact: true })
-      await queryClient.invalidateQueries({ queryKey: ALL_DEFAULT_LINEUPS })
     },
   })
 }
