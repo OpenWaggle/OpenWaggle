@@ -6,7 +6,7 @@ This file is an index. Load only the `.agents/memory/<topic>.md` files whose tri
 
 ## Topics
 
-Each line names a topic file and when to load it:
+Each line names a topic and its trigger:
 
 - [`architecture-and-conventions`](.agents/memory/architecture-and-conventions.md): before any non-trivial change: process boundaries, where Pi SDK imports live, dirty-tree rule.
 - [`pi-runtime`](.agents/memory/pi-runtime.md): touching `src/main/adapters/pi/`, `packages/pi-*`, Pi upgrades, Pi extensions, Pi session files or tool schemas.
@@ -35,7 +35,7 @@ Each line names a topic file and when to load it:
 - [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host.
 - [`parallel-waggle-renderer`](.agents/memory/parallel-waggle-renderer.md): Parallel Waggle Overview.
 - [`git-and-worktrees`](.agents/memory/git-and-worktrees.md): Git operations, managed worktrees, handoff.
-- [`source-control`](.agents/memory/source-control.md): Provider credentials, change-request service and drivers, `pull_request_*` tools, Change request watch.
+- [`source-control`](.agents/memory/source-control.md): Provider credentials, change-request service and drivers, `pull_request_*` tools, Change request watch, renderer chunk groups and their guard.
 - [`settings-worktrees`](.agents/memory/settings-worktrees.md): Settings > Worktrees inventory, space cache/warmer, Automatic removal.
 - [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): touching the Changes panel's diffs, Status counts, untracked files, the clean-filter retry, or diff rows and notes.
 - [`project-actions`](.agents/memory/project-actions.md): touching Project Actions, Setup/cleanup preparation, action bindings or action output.
