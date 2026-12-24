@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  applyProxy: vi.fn(async () => null),
+  applyProxy: vi.fn<(sessions: unknown) => Promise<string | null>>(async () => null),
   executeLocal: vi.fn(async () => ({
     contract: 'local-update-v1',
     response: { contractVersion: 1, updateChannel: 'alpha' },
@@ -69,4 +69,20 @@ it('gives up on a proxy step that never finishes in time to report the saved cha
     error: { kind: 'timeout' },
     savedChannel: 'alpha',
   })
+})
+
+it('warns on stderr when the proxy cannot be applied, and checks as it would without it', async () => {
+  vi.stubGlobal('fetch', mocks.fetch)
+  const stderr = vi.spyOn(process.stderr, 'write').mockImplementation(() => true)
+  mocks.applyProxy.mockResolvedValueOnce(
+    'The proxy http://proxy.example:3128 could not be applied: boom',
+  )
+
+  await runUpdateCli(['--version', '99.0.0', '--check'])
+
+  expect(String(stderr.mock.calls[0]?.[0])).toBe(
+    'Warning: The proxy http://proxy.example:3128 could not be applied: boom. Requests go straight to the internet.\n',
+  )
+  expect(mocks.fetch).toHaveBeenCalled()
+  vi.unstubAllGlobals()
 })

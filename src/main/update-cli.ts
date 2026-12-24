@@ -1,7 +1,7 @@
 import { LOCAL_UPDATE_CONTRACT_VERSION } from '@shared/types/local-update'
 import { type UpdateChannel, updaterFeedChannel } from '@shared/types/update-channel'
 import { electronProxySessions } from './adapters/electron/electron-proxy-sessions'
-import { applyPiNetworkProxy } from './adapters/network-proxy/network-proxy-module'
+import { applyCommandNetworkProxy } from './adapters/network-proxy/command-network-proxy'
 import { CliError, cliExitCodeForKind } from './cli-error'
 import { writeCliStdout } from './cli-stdout'
 import { systemIntegration } from './desktop-shell/system-integration'
@@ -267,9 +267,10 @@ export async function runUpdateCli(args: readonly string[]) {
     const machine = savedChannel ? { savedChannel } : null
     // The release feed and electron-updater's download go through the Host's proxy (ADR 0107).
     // Applying it reads Pi's settings and may load the proxy module, so it is inside the deadline.
-    const update = applyPiNetworkProxy(electronProxySessions).then(() =>
-      dispatchUpdate({ parsed, checkOnly, savedChannel, machine }),
-    )
+    const update = applyCommandNetworkProxy({
+      writeStderr: (text) => process.stderr.write(text),
+      sessions: electronProxySessions,
+    }).then(() => dispatchUpdate({ parsed, checkOnly, savedChannel, machine }))
     return await (machine ? withinUpdateCheckDeadline(update) : update)
   } catch (error) {
     // Every CLI reports a failure with its kind, as an error envelope with --json (#351).
