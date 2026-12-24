@@ -29,6 +29,8 @@ export const WEBSITE_SCREENSHOTS = [
   'agents-page.png',
   'settings-permissions.png',
   'settings-shortcuts.png',
+  'settings-appearance-light.png',
+  'settings-appearance-dark.png',
   'waggle-mode-page.png',
   'waggle-conversation.png',
   'feature-waggle.png',

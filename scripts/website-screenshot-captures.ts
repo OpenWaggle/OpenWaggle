@@ -98,6 +98,10 @@ import {
 import { captureVisualizationChoice } from './website-screenshot-visualization-choice-captures'
 import { captureVisualizationPrototype } from './website-screenshot-visualization-prototype-captures'
 import {
+  captureSettingsAppearanceDark,
+  captureSettingsAppearanceLight,
+} from './website-screenshot-appearance-captures'
+import {
   captureContextMeter,
   captureWaggleConversation,
   captureWagglePage,
@@ -129,6 +133,8 @@ export const CAPTURES: Readonly<
   'agents-page.png': captureAgentsPage,
   'settings-permissions.png': captureSettingsPermissions,
   'settings-shortcuts.png': captureSettingsShortcuts,
+  'settings-appearance-light.png': captureSettingsAppearanceLight,
+  'settings-appearance-dark.png': captureSettingsAppearanceDark,
   'waggle-mode-page.png': captureWagglePage,
   'waggle-conversation.png': captureWaggleConversation,
   'feature-waggle.png': captureWaggleWindow,
