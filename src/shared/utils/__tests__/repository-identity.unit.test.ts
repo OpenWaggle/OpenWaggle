@@ -161,21 +161,22 @@ describe('repositoryIdentityOf', () => {
   it.each([
     {
       ports: 'two HTTPS ports',
-      a: 'https://git.example.org:8443/a/app',
-      b: 'https://git.example.org:8080/a/app',
+      a: { url: 'https://git.example.org:8443/a/app', key: 'http:git.example.org:8443/a/app' },
+      b: { url: 'https://git.example.org:8080/a/app', key: 'http:git.example.org:8080/a/app' },
     },
     {
       ports: 'an SSH port and the default',
-      a: 'ssh://git.example.org:2222/a/app',
-      b: 'ssh://git.example.org/a/app',
+      a: { url: 'ssh://git.example.org:2222/a/app', key: 'ssh:git.example.org:2222/a/app' },
+      b: { url: 'ssh://git.example.org/a/app', key: 'ssh:git.example.org/a/app' },
     },
     {
       ports: 'an HTTPS port and HTTPS',
-      a: 'https://git.example.org:8443/a/app',
-      b: 'https://git.example.org/a/app',
+      a: { url: 'https://git.example.org:8443/a/app', key: 'http:git.example.org:8443/a/app' },
+      b: { url: 'https://git.example.org/a/app', key: 'http:git.example.org/a/app' },
     },
   ])('keeps remotes on $ports apart', ({ a, b }) => {
-    expect(identityOfOrigin(a)).not.toEqual(identityOfOrigin(b))
+    expect(identityOfOrigin(a.url)).toEqual({ kind: 'remote', remote: a.key })
+    expect(identityOfOrigin(b.url)).toEqual({ kind: 'remote', remote: b.key })
   })
 
   it('knows a repository with no remotes by its common git directory', () => {
