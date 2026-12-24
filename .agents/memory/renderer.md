@@ -205,7 +205,7 @@ Symptom: "Load more sessions" kept appearing and vanishing with nothing new to s
 
 ## The light Appearance (ADR 0105, #727)
 
-- QA: `api.updateSettings` with the whole `appearancePreferences`, then reload; CDP `colorScheme` drives System.
-- Fill `bg-accent-fill text-on-accent`, tint `bg-accent-fill/N`; ADR 0105 has light Host roles.
-- Tailwind inlines shadows: a heavy one reads `--shadow-strength`. Each Appearance's rule names its lockup `background-image`.
+- QA: `api.updateSettings` with the whole `appearancePreferences`, then reload. CDP `colorScheme` drives System; the DevTools MCP keeps it across restarts (reset: `auto`).
+- Fill `bg-accent-fill text-on-accent`, tint `bg-accent-fill/N`.
+- Tailwind inlines shadows: a heavy one reads `--shadow-strength`.
 - `check:contrast` checks light text on five surfaces, the card and the title bar, plus four grey-step floors; it finds the card rule by its exact selector. The step follows DOM ancestry (a portal escapes it).
