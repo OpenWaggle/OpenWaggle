@@ -54,9 +54,23 @@ function importedThemePreview(resource: SyntaxThemeResource) {
   } satisfies SyntaxThemePreviewPalette
 }
 
+/**
+ * The profile being edited: the Appearance on screen, and again whenever that changes (choosing
+ * Light above moves it to Light), while a click on another profile card edits that one instead.
+ */
+function useEditedSyntaxVariant() {
+  const shownVariant = useSyntaxTheme().variant
+  const [variant, setVariant] = useState<SyntaxAppearanceVariant>(shownVariant)
+  const [followedVariant, setFollowedVariant] = useState(shownVariant)
+  if (followedVariant !== shownVariant) {
+    setFollowedVariant(shownVariant)
+    setVariant(shownVariant)
+  }
+  return [variant, setVariant] as const
+}
+
 function useSyntaxThemePickerState() {
   const selections = usePreferencesStore((state) => state.settings.syntaxThemeSelections)
-  const activeSyntaxTheme = useSyntaxTheme()
   const setSyntaxTheme = usePreferencesStore((state) => state.setSyntaxTheme)
   const workingPath = useActiveWorkingPath()
   const resources = useSyntaxThemeCatalogStore((state) => state.resources)
@@ -70,7 +84,7 @@ function useSyntaxThemePickerState() {
   const applyImport = useSyntaxThemeCatalogStore((state) => state.applyImport)
   const cancelImport = useSyntaxThemeCatalogStore((state) => state.cancelImport)
   const removeImport = useSyntaxThemeCatalogStore((state) => state.remove)
-  const [variant, setVariant] = useState<SyntaxAppearanceVariant>(activeSyntaxTheme.variant)
+  const [variant, setVariant] = useEditedSyntaxVariant()
   const [query, setQuery] = useState('')
   const selectedThemeId = selections[variant]
   const [previewThemeId, setPreviewThemeId] = useState<SyntaxThemeId>(selectedThemeId)
