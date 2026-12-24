@@ -108,11 +108,11 @@ export function NetworkProxySection() {
               setError(null)
             }}
           />
-          <Button type="submit" variant="primary" className="h-8" disabled={value.trim() === ''}>
+          <Button type="submit" variant="primary" disabled={value.trim() === ''}>
             {saving ? 'Saving…' : 'Save'}
           </Button>
           {state?.saved ? (
-            <Button variant="secondary" className="h-8" onClick={() => void save('')}>
+            <Button variant="secondary" onClick={() => void save('')}>
               Remove
             </Button>
           ) : null}
