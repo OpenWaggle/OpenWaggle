@@ -133,14 +133,19 @@ describe('a comment’s Markdown', () => {
   })
 
   // jsdom draws no CSS: this pins the classes the layout reads (ChangeRequestMarkdown.tsx).
-  it('fits a table to its comment, wrapping between words, and scrolls it in its own box past that', () => {
+  it('wraps a table in a wide box and keeps its code whole in a narrow one, scrolling in its box', () => {
     renderWithQueryClient(<ChangeRequestMarkdown>{TABLE}</ChangeRequestMarkdown>)
 
     const table = screen.getByRole('table')
     expect(table.parentElement).toHaveClass('markdown-table-scroll')
     const prose = table.closest('.prose')
-    expect(prose).toHaveClass('[&_td]:min-w-24', '[&_th]:min-w-24', '[&_td]:[overflow-wrap:normal]')
-    // As wide as the comment, not as wide as its text on one line, so it fits a wide detail.
-    expect(prose?.className).not.toMatch(/w-max|whitespace-nowrap/u)
+    // The table's own box is the size container the narrow rules read, not the prose wrapper.
+    expect(prose).toHaveClass('[&_.markdown-table-scroll]:@container')
+    expect(prose).not.toHaveClass('@container')
+    expect(prose).toHaveClass('[&_td]:min-w-24', '[&_td]:[overflow-wrap:normal]')
+    expect(prose).toHaveClass('@max-md:[&_table]:w-max', '@max-md:[&_td_code]:whitespace-nowrap')
+    // A wide box keeps the table as wide as its comment, wrapping its code after hyphens.
+    expect(prose).not.toHaveClass('[&_table]:w-max')
+    expect(prose).not.toHaveClass('[&_td_code]:whitespace-nowrap')
   })
 })
