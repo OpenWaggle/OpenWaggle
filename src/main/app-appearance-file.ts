@@ -64,13 +64,19 @@ function madeBefore(fs: FileSystem.FileSystem, file: string, startedAtMs: number
 
 /**
  * The store from before the Host, when it holds data: an empty leftover holds nothing, as the boot
- * shim and the cutover judge it (`boot/legacy-database-file-state.ts`).
+ * shim and the cutover judge it (`boot/legacy-database-file-state.ts`). One whose state cannot be
+ * read counts as none, so the start follows the system.
  */
 function legacyStoreWithData(userDataDirectory: string) {
   const legacy = legacySessionDatabasePath(userDataDirectory)
   return Effect.tryPromise(() => legacyDatabaseFileState(legacy)).pipe(
     Effect.map((state) => (state === 'present' ? [legacy] : [])),
-    Effect.orElseSucceed(() => []),
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        logger.warn('The old desktop store could not be read', { error: error.message })
+        return []
+      }),
+    ),
   )
 }
 
