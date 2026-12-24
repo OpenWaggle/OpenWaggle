@@ -27,11 +27,27 @@ OpenWaggle had one Appearance, dark. ADR 0015 and ADR 0024 planned for a light o
 
 Renderer pull requests of #702 check their own screens in light from step 1 on.
 
+## Step 2: roles the screens needed
+
+The pass over every screen added five Host roles, the most it was allowed. Each resolves in dark to the value its call sites drew before, so dark does not change.
+
+| Role | Dark | Light | Why |
+| --- | --- | --- | --- |
+| `--color-accent-fill-dim` | `var(--color-accent-dim)` | `#e8961a` | The lower end of the Send button's and the primary button's amber gradient. `--color-accent-dim` is a text amber in light. |
+| `--color-switch-thumb` | `var(--color-text-primary)` | `#ffffff` | The checked switch's thumb. The light text colour is near-black, which reads as a hole in the amber track. |
+| `--color-switch-track` | `var(--color-bg-hover)` | `var(--color-border-light)` | The unchecked track. The light hover grey is 1.03:1 on the card grey, so an off switch had no outline. |
+| `--color-bg-title-bar` | `var(--color-bg)` | `var(--color-bg-secondary)` | The Session, page, pop-out and Settings headers, and the startup skeleton's. In light the header and the sidebar's title area read as one grey strip, and the header no longer runs into the white transcript. |
+| `--color-bg-card` | `var(--color-bg)` | `var(--color-bg-tertiary)` | Cards that sit on the main surface in Settings, the Pages and the Session Summary, one step greyer than white as the palette above describes. Inputs, selects and chips inside a card stay `bg-bg`. |
+
+Step 2 also changed one approved value: light `--color-bg-hover` is `#ebedf1`, not the prototype's `#e7e9ee`, so a hovered row stands clear of a selected one (`#dcdfe6`). It is 1.07:1 on the sidebar, 1.17:1 on white and 1.04:1 on the card grey.
+
+`bun run check:contrast` measures `--color-on-accent` on both fills at 4.5:1, every text role on `--color-bg-card` at 4.5:1 and the non-text roles at 3:1, and the unchecked thumb (`--color-text-tertiary`) on `--color-switch-track` at 3:1 (4.10:1 light, 4.91:1 dark), in both Appearances. The checked thumb is outside the gate: it is 2.03:1 on the light fill and 1.67:1 on the dark one, and the thumb's position, not its colour, carries the state.
+
 ## Consequences
 
-- Until step 2, a filled accent in light is dark amber with light text, because call sites still say `bg-accent text-bg`. It is readable (6.2:1) and not the approved look.
-- Tints written `bg-accent/10` derive from the dark amber in light and look browner than the prototype's. Step 2 moves the ones that should stay amber to `bg-accent-fill`.
-- Shadows do not follow an Appearance. Tailwind writes a shadow's value into its utility (`.shadow-md` holds the literal, with `--tw-shadow-color` as the only variable), so overriding `--shadow-*` on `:root` changes nothing, in light or in the debug Appearance. ADR 0024 lists shadows as themeable; in the built stylesheet they are not. The light block therefore sets no shadow, and the Composer's dock shadow, drawn for a dark ground, is too heavy in light until step 2 gives it a variable it reads at runtime.
-- The sidebar lockup is an image with white "Open" lettering, which disappears on the light sidebar. Step 2 gives it a light variant.
-- The published extension contract keeps its 23 colours. `--color-accent-fill` and `--color-on-accent` are Host tokens. Extensions read the active Appearance's values at runtime, so extension UI follows light without a package change.
+- Shadows do not follow an Appearance by themselves. Tailwind writes a shadow's value into its utility (`.shadow-md` holds the literal, with `--tw-shadow-color` as the only variable), so overriding `--shadow-*` on `:root` changes nothing. ADR 0024 lists shadows as themeable; in the built stylesheet they are not. The two shadows drawn for a dark ground, `--shadow-composer-dock` and `--shadow-notice`, multiply their alpha by `--shadow-strength`, which is 1 by default and 0.16 in light. A new heavy shadow reads it too.
+- The sidebar lockup has two files, `openwaggle-lockup.png` with white "Open" lettering and `openwaggle-lockup-light.png` with `#16181d` lettering. It is one `role="img"` element, `.brand-lockup`, whose `background-image` the dark rule and the light rule each name, so the browser fetches only the file that applies and boot makes no extra request. A `url()` inside a custom property would be shorter, but Vite rewrites a `url()` only in an ordinary declaration. Two `<img>`s cost a request and entry bytes at every start.
+- Tints written `bg-accent/N` are `bg-accent-fill/N`, so they stay amber in light. A tint of the text amber is brown.
+- The published extension contract keeps its 23 colours. `--color-accent-fill`, `--color-on-accent` and the five roles above are Host tokens. Extensions read the active Appearance's values at runtime, so extension UI follows light without a package change.
 - `DEFAULT_EXTENSION_THEME_TOKENS` stays the dark set.
+- The native window background stays `#141719`, so a light window flashes dark while it opens or resizes. Step 3 sets it, with `nativeTheme`, from the chosen Appearance. The macOS traffic lights sit on the web content (`titleBarStyle: 'hiddenInset'`), over the sidebar's title area, so in light they already sit on the same grey strip as the header.
