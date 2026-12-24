@@ -60,10 +60,22 @@ describe('scrubSecrets', () => {
     expect(scrubbed.text).not.toMatch(/hunter22hunter|s3cretPass|abc123def456|MIIEow/u)
   })
 
-  it('removes the whole password of a URL, an unencoded @ or / in it included', () => {
-    expect(scrubSecrets('Proxy http://ana:S3cr@Et9/x9@proxy.local:8080 set').text).toBe(
-      'Proxy http://ana:[REDACTED]@proxy.local:8080 set',
+  it('removes the whole password of a URL, an unencoded @ in it included', () => {
+    expect(scrubSecrets('Proxy http://user:p@ss@proxy.local:8080 set').text).toBe(
+      'Proxy http://user:[REDACTED]@proxy.local:8080 set',
     )
+  })
+
+  // An `@` past the authority is a path's, a query's or a fragment's: the note holds no secret.
+  it.each([
+    'http://localhost:5173/@vite/client',
+    'https://host:8443/a?to=x@y.z',
+    'https://registry.example.com:4873/@scope%2fpkg/-/pkg-1.0.0.tgz',
+  ])('finds no secret in %s', (url) => {
+    expect(scrubSecrets(`Dev server at ${url}`)).toEqual({
+      text: `Dev server at ${url}`,
+      removed: [],
+    })
   })
 
   it('keeps the user name of a URL and the text around a secret', () => {

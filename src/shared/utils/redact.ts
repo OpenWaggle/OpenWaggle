@@ -10,13 +10,14 @@ export interface SecretRedactionRule<Kind extends string = string> {
 
 /**
  * The password of a URL, such as a proxy address (ADR 0107): `scheme://user:password@`, the user
- * name kept. The password runs to the last `@` before whitespace or a quote, so one typed with an
- * unencoded `@`, `/`, `#` or `?` is hidden whole; a URL with an `@` in its path after a password
- * loses its host too. `git@host` has no password. Every part is bounded, so the scan stays linear
- * on any text.
+ * name kept. The password runs to the last `@` of the authority, so one typed with an unencoded `@`
+ * or `:` is hidden whole, and an `@` after a `/`, `?` or `#` (`localhost:5173/@vite/client`) is a
+ * path's, never a password's end. A password with a raw `/`, `?` or `#` does not parse as a URL;
+ * the proxy code shows no part of such an address. `git@host` has no password. Every part is
+ * bounded, so the scan stays linear on any text.
  */
 export const URL_PASSWORD_PATTERN =
-  /\b([a-z][a-z0-9+.-]{0,31}:\/\/[^/\s:@"'<>]{0,128}):(?!\[REDACTED)[^\s"'<>]{1,256}@/giu
+  /\b([a-z][a-z0-9+.-]{0,31}:\/\/[^/\s:@"'<>]{0,128}):(?!\[REDACTED)[^/?#\s"'<>]{1,256}@/giu
 export const URL_PASSWORD_REPLACEMENT = '$1:[REDACTED]@'
 
 /** The secrets every redaction in OpenWaggle removes, in the order they apply. */

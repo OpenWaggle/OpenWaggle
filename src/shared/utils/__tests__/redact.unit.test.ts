@@ -89,8 +89,9 @@ describe('redactSensitiveText', () => {
     ).toBe('proxy http://ana:[REDACTED]@proxy.example.com:3128 and ssh://git@github.com')
   })
 
-  // A password typed without percent-encoding: the delimiter is the last `@` of the address.
-  it.each(['S3cr/Et9', 'S3cr@Et9', 'S3cr#Et9', 'S3cr?Et9', 'S3cr%Et9', 'S3cr:Et9'])(
+  // A password typed without percent-encoding: the delimiter is the last `@` of the authority. One
+  // with a raw `/`, `#` or `?` does not parse as a URL; the proxy code never shows such an address.
+  it.each(['S3cr@Et9', 'p@ss', 'S3cr%Et9', 'S3cr:Et9', 'a@b:c@d'])(
     'redacts the whole password %s of a URL',
     (password) => {
       expect(redactSensitiveText(`proxy "http://ana:${password}@proxy.example.com:3128" set`)).toBe(
@@ -98,6 +99,30 @@ describe('redactSensitiveText', () => {
       )
     },
   )
+
+  // An `@` past the authority is a path's, a query's or a fragment's, not the end of a password.
+  it.each([
+    'http://localhost:5173/@vite/client',
+    'https://host:8443/a?to=x@y.z',
+    'https://registry.example.com:4873/@scope%2fpkg/-/pkg-1.0.0.tgz',
+    'http://host:8080#ana@example.com',
+  ])('leaves %s as it is', (url) => {
+    expect(redactSensitiveText(`fetching ${url} now`)).toBe(`fetching ${url} now`)
+  })
+
+  it('redacts only the password of an address with an @ in its password and in its path', () => {
+    expect(redactSensitiveText('http://user:p@ss@host:8080/@scope/pkg')).toBe(
+      'http://user:[REDACTED]@host:8080/@scope/pkg',
+    )
+  })
+
+  it('stays linear on many URLs with a port and no @ in their authority', () => {
+    const text = 'http://h:1/'.repeat(50_000) + '@'
+    const started = performance.now()
+
+    expect(redactSensitiveText(text)).toBe(text)
+    expect(performance.now() - started).toBeLessThan(1_000)
+  })
 
   it('redacts a password with no user name', () => {
     expect(redactSensitiveText('http://:S3cr3t@proxy:8080')).toBe('http://:[REDACTED]@proxy:8080')
