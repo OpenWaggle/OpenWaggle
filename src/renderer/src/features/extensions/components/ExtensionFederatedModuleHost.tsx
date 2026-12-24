@@ -105,10 +105,16 @@ function useAppearanceMountKey(mountKey: string) {
 }
 
 /**
- * The iframe takes the frame's colour scheme, so the frame's canvas stays see-through, and shows
- * once the frame has mounted: before its tokens arrive the frame has no scheme, and its canvas would
- * paint light under a dark page.
+ * A frame shows once it has mounted: before its tokens arrive it has no colour scheme, and its
+ * canvas would paint light under a dark page. One whose mount failed never mounts, so it takes no
+ * space, and the banner above it says why.
  */
+function frameDisplay(status: MountStatus) {
+  if (status.kind === 'error') return { display: 'none' as const }
+  return status.kind === 'loading' ? { visibility: 'hidden' as const } : {}
+}
+
+/** The iframe takes the frame's colour scheme, so the frame's canvas stays see-through. */
 function frameStyle(input: {
   readonly appearance: string
   readonly autoHeight: number | null
@@ -116,7 +122,7 @@ function frameStyle(input: {
 }) {
   return {
     colorScheme: extensionFrameColorScheme(input.appearance),
-    ...(input.status.kind === 'loading' ? { visibility: 'hidden' as const } : {}),
+    ...frameDisplay(input.status),
     ...(input.autoHeight === null ? {} : { height: `${input.autoHeight}px` }),
   }
 }

@@ -115,4 +115,24 @@ describe('ExtensionFederatedModuleHost in each Appearance', () => {
     expect(frame.style.visibility).toBe('hidden')
     await waitFor(() => expect(apiMock.registerExtensionFrame).toHaveBeenCalledTimes(2))
   })
+
+  it('takes no space under the error banner when the frame could not be registered', async () => {
+    apiMock.registerExtensionFrame.mockRejectedValue(
+      new Error('The frame could not be registered.'),
+    )
+    render(<ExtensionFederatedModuleHost entry={ENTRY} />)
+    const frame = extensionFrame()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The frame could not be registered.')
+    expect(frame.style.display).toBe('none')
+  })
+
+  it('takes no space under the error banner when the entry has no module path', () => {
+    const { entryPath: _entryPath, ...withoutEntry } = ENTRY
+    render(<ExtensionFederatedModuleHost entry={withoutEntry} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent('missing its runtime module entry path')
+    expect(extensionFrame().style.display).toBe('none')
+    expect(apiMock.registerExtensionFrame).not.toHaveBeenCalled()
+  })
 })
