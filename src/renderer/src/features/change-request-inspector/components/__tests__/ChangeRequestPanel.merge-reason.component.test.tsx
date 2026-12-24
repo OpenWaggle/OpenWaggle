@@ -31,7 +31,7 @@ async function showOverview(overrides: Partial<VcsChangeRequestDetails>) {
     />,
   )
   await screen.findByRole('heading', { name: 'Ship lifecycle panel' })
-  return screen.getByRole('button', { name: 'Merge' })
+  return screen.queryByRole('button', { name: 'Merge' })
 }
 
 describe('why Merge is off', () => {
@@ -79,7 +79,7 @@ describe('why Merge is off', () => {
 
     expect(screen.getByText('This pull request is merged.')).toBeInTheDocument()
     expect(screen.queryByText('Only an open pull request can be merged.')).toBeNull()
-    expect(merge).toBeDisabled()
+    expect(merge).toBeNull()
   })
 
   it('turns Merge off, and says why, when the host gave no head commit to pin it to', async () => {

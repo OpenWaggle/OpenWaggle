@@ -129,8 +129,9 @@ describe('the merge verdict and Merge', () => {
 
     await screen.findByText('This pull request is merged.')
     expect(screen.queryByText('Nothing blocks a merge.')).toBeNull()
-    expect(merge()).toBeDisabled()
-    expect(screen.getByLabelText('Merge method')).toBeDisabled()
+    // A merged request has no merge to make.
+    expect(screen.queryByRole('button', { name: 'Merge' })).toBeNull()
+    expect(screen.queryByLabelText('Merge method')).toBeNull()
   })
 })
 

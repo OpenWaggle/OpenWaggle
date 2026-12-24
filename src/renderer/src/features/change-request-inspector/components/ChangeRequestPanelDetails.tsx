@@ -43,12 +43,15 @@ export function ChangeRequestDetailSummary({
           {REVIEW_LABEL[details.reviewDecision]}
         </dd>
       </div>
-      <div className="min-w-0">
-        <dt className="text-text-tertiary">Mergeability</dt>
-        <dd className="mt-0.5 truncate text-text-primary">
-          {MERGEABILITY_LABEL[details.mergeability]}
-        </dd>
-      </div>
+      {/* A merged or closed request merges no more; the verdict above says which it is. */}
+      {details.state === 'merged' || details.state === 'closed' ? null : (
+        <div className="min-w-0">
+          <dt className="text-text-tertiary">Mergeability</dt>
+          <dd className="mt-0.5 truncate text-text-primary">
+            {MERGEABILITY_LABEL[details.mergeability]}
+          </dd>
+        </div>
+      )}
       <div className="min-w-0">
         <dt className="text-text-tertiary">Head</dt>
         <dd

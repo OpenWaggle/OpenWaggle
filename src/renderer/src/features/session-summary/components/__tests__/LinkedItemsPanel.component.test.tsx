@@ -62,6 +62,17 @@ describe('Linked items', () => {
     expect(mocks.openExternal).not.toHaveBeenCalled()
   })
 
+  // QA: a request the Host never read showed "o/r #999999" on both lines.
+  it('names a request it has not read once, by its repository and number', async () => {
+    mocks.listLinkedChangeRequests.mockResolvedValue([link({ snapshot: null })])
+    renderPanel()
+
+    const list = await screen.findByRole('list')
+    expect(within(list).getAllByText(/#52/u)).toHaveLength(1)
+    expect(within(list).getByText('o/r #52')).toBeInTheDocument()
+    expect(within(list).getByText('Not read yet')).toBeInTheDocument()
+  })
+
   it('waits for the first message in a new chat, reading nothing', () => {
     renderWithQueryClient(<LinkedItemsPanel session={null} openInInspector={vi.fn(() => true)} />)
 

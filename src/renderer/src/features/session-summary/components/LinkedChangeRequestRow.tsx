@@ -68,9 +68,13 @@ function Fact({
   )
 }
 
-/** The row's second line starts with where the request is; a plain link's title is its address. */
+/**
+ * The row's second line starts with where the request is. A plain link's title is its address, and
+ * a request with no title is titled by its repository and number, so neither repeats it there.
+ */
 function whereText(request: LinkedChangeRequestView, reference: string, roomy: boolean) {
-  if (isPlainLink(request)) return request.host === null ? reference : `Opens on ${request.host}`
+  if (isPlainLink(request)) return request.host === null ? null : `Opens on ${request.host}`
+  if (!request.title) return null
   return roomy && request.repository !== null ? `${request.repository} ${reference}` : reference
 }
 
@@ -97,9 +101,11 @@ function RowText({
         {title}
       </span>
       <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-text-tertiary">
-        <span className="min-w-0 max-w-full truncate" title={request.url}>
-          {where}
-        </span>
+        {where === null ? null : (
+          <span className="min-w-0 max-w-full truncate" title={request.url}>
+            {where}
+          </span>
+        )}
         {request.provider !== null && request.readAt === null ? <span>Not read yet</span> : null}
         {facts.map((fact) => (
           <Fact key={fact.key} fact={fact} roomy={roomy} />

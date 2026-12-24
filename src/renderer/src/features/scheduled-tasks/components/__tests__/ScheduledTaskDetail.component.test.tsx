@@ -1,6 +1,6 @@
 import type { ScheduledTasksCommand, ScheduledTasksOutcome } from '@shared/types/scheduled-task'
 import { fireEvent, screen, within } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { scheduledTask, scheduledTaskRun } from '@/test-utils/scheduled-task-fixtures'
 
@@ -119,5 +119,23 @@ describe('Scheduled task detail', () => {
       expect.objectContaining({ operation: 'delete' }),
       undefined,
     )
+  })
+
+  it('closes its delete confirmation on Escape, as Cancel does, and keeps the key to itself', async () => {
+    const behind = vi.fn()
+    window.addEventListener('keydown', behind)
+    onTestFinished(() => window.removeEventListener('keydown', behind))
+    renderDetail()
+
+    fireEvent.click(await screen.findByRole('button', { name: `Delete ${TASK.name}` }))
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Cancel' }), { key: 'Escape' })
+
+    expect(screen.queryByText('Delete this task?')).not.toBeInTheDocument()
+    expect(screen.getByRole('button', { name: `Delete ${TASK.name}` })).toHaveFocus()
+    expect(mocks.execute).not.toHaveBeenCalledWith(
+      expect.objectContaining({ operation: 'delete' }),
+      undefined,
+    )
+    expect(behind).not.toHaveBeenCalled()
   })
 })

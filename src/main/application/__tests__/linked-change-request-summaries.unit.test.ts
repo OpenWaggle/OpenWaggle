@@ -89,6 +89,21 @@ describe('Linked change request summaries', () => {
     expect((await summaryOfOther())?.requests).toHaveLength(3)
   })
 
+  // QA: a Session linking #674, #736 and a plain link drew the neutral link glyph.
+  it('ranks a plain link last, behind a merged request', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(1_000)
+    await runLinks(linkChangeRequest(OTHER, { url: CREATED_URL }, 'agent-tool'))
+    await setState(CREATED_URL, 'merged')
+    vi.setSystemTime(2_000)
+    await runLinks(linkChangeRequest(OTHER, { url: 'https://git.example.org/notes' }, 'branch'))
+    vi.setSystemTime(3_000)
+    await runLinks(linkChangeRequest(OTHER, { url: 'https://github.com/o/r/issues/9' }, 'branch'))
+
+    expect((await summaryOfOther())?.mainKey).toBe('github:github.com/o/r#2')
+    expect((await summaryOfOther())?.requests).toHaveLength(3)
+  })
+
   it('takes the branch request over a newer one the Session created', async () => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(1_000)

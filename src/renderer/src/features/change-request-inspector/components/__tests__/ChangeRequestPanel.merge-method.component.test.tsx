@@ -31,6 +31,9 @@ async function showMergeControls(overrides: Partial<VcsChangeRequestDetails>) {
     />,
   )
   await screen.findByRole('heading', { name: 'Ship lifecycle panel' })
+}
+
+function mergeControls() {
   return {
     merge: screen.getByRole('button', { name: 'Merge' }),
     method: screen.getByLabelText('Merge method'),
@@ -48,7 +51,8 @@ describe('the merge method follows Merge', () => {
   })
 
   it('can be chosen while Merge can run', async () => {
-    const { merge, method } = await showMergeControls({})
+    await showMergeControls({})
+    const { merge, method } = mergeControls()
 
     expect(merge).toBeEnabled()
     expect(method).toBeEnabled()
@@ -57,14 +61,28 @@ describe('the merge method follows Merge', () => {
   // The host refuses each of these, as its driver reports.
   it.each<[string, Partial<VcsChangeRequestDetails>]>([
     ['a draft', { state: 'draft', merge: refused('Mark it ready for review first.') }],
-    ['a closed request', { state: 'closed', merge: refused('Only an open request merges.') }],
-    ['a merged request', { state: 'merged', merge: refused('Only an open request merges.') }],
     ['a request the host blocks', { merge: refused('A required review is missing.') }],
   ])('is off, and looks off, for %s', async (_name, overrides) => {
-    const { merge, method } = await showMergeControls(overrides)
+    await showMergeControls(overrides)
+    const { merge, method } = mergeControls()
 
     expect(merge).toBeDisabled()
     expect(method).toBeDisabled()
     expect(method).toHaveClass('disabled:opacity-50')
+  })
+
+  // QA: a merged request still showed "Mergeability: Being worked out" and a dimmed Merge.
+  it.each<[string, VcsChangeRequestDetails['state']]>([
+    ['merged', 'merged'],
+    ['closed', 'closed'],
+  ])('is gone with Merge and the mergeability once the request is %s', async (_name, state) => {
+    await showMergeControls({ state, mergeability: 'unknown', merge: refused('Not open.') })
+
+    expect(screen.queryByRole('button', { name: 'Merge' })).toBeNull()
+    expect(screen.queryByLabelText('Merge method')).toBeNull()
+    expect(screen.queryByText('Mergeability')).toBeNull()
+    expect(screen.queryByText('Being worked out')).toBeNull()
+    expect(screen.queryByText('Not open.')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open on GitHub' })).toBeInTheDocument()
   })
 })

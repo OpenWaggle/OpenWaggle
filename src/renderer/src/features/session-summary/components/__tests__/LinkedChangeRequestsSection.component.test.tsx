@@ -1,6 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { SourceControlProviderInfo } from '@shared/types/git'
+import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
+import type { SessionChangeRequestRow } from '@/queries/linked-change-request-view'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import type { ChangeRequestOpener } from '../ChangeRequestLinkRow'
 import { LinkedChangeRequestsSection } from '../LinkedChangeRequestsSection'
@@ -33,12 +37,16 @@ function opener() {
   } satisfies ChangeRequestOpener
 }
 
-function renderSection(open = opener(), branchRequestUrl: string | null = OPEN_URL) {
+function renderSection(
+  open = opener(),
+  branchRequestUrl: string | null = OPEN_URL,
+  remote: SourceControlProviderInfo | null = { id: 'github', host: 'github.com' },
+) {
   renderWithQueryClient(
     <LinkedChangeRequestsSection
       sessionId={SESSION}
       branchRequestUrl={branchRequestUrl}
-      remote={{ id: 'github', host: 'github.com' }}
+      remote={remote}
       expanded
       onExpandedChange={vi.fn()}
       opener={open}
@@ -130,6 +138,74 @@ describe('The Session Summary pull requests', () => {
       expect(screen.getByRole('button', { name: 'Link a pull request' })).toHaveFocus(),
     )
     expect(screen.queryByRole('textbox')).toBeNull()
+  })
+
+  it('keeps the field open and says so when the Session already links the address', async () => {
+    const user = userEvent.setup()
+    mocks.linkChangeRequest.mockResolvedValue({ status: 'unchanged', link: link() })
+    renderSection()
+
+    await user.click(await screen.findByRole('button', { name: 'Link a pull request' }))
+    const field = await screen.findByRole('textbox', { name: 'Pull request address' })
+    await user.type(field, `${OPEN_URL}{Enter}`)
+
+    const said = await screen.findByText('This pull request is already linked to this session.')
+    // Where and how a refused address is said: under the field, announced, and naming the field.
+    expect(said).toHaveAttribute('aria-live', 'polite')
+    expect(field).toHaveAccessibleDescription(
+      'This pull request is already linked to this session.',
+    )
+    expect(field).toHaveAttribute('aria-invalid', 'true')
+    expect(field).toHaveValue(OPEN_URL)
+  })
+
+  describe('before the links are read, with no remote or branch request known yet', () => {
+    afterEach(() => {
+      useSidebarChangeRequestStore.setState({ rows: new Map(), linked: null })
+    })
+
+    it('keeps the heading and a row in place when the sidebar says the Session has links', () => {
+      mocks.listLinkedChangeRequests.mockReturnValue(new Promise(() => undefined))
+      useSidebarChangeRequestStore.setState({ rows: new Map(), linked: new Set([SESSION]) })
+      renderSection(opener(), null, null)
+
+      expect(screen.getByRole('button', { name: 'Pull requests' })).toBeInTheDocument()
+      expect(screen.getByText('Loading pull requests…')).toBeInTheDocument()
+    })
+
+    it('takes the hint from the sidebar row once its read landed', () => {
+      mocks.listLinkedChangeRequests.mockReturnValue(new Promise(() => undefined))
+      const main: LinkedChangeRequestGlyph = {
+        key: 'github:github.com/o/r#52',
+        url: OPEN_URL,
+        provider: 'github',
+        number: 52,
+        title: null,
+        state: 'open',
+        failedChecks: null,
+        reviewDecision: null,
+        watch: null,
+      }
+      const row: SessionChangeRequestRow = {
+        sessionId: SESSION,
+        main,
+        count: 1,
+        workingWhileChecksRun: false,
+        requests: [main],
+      }
+      useSidebarChangeRequestStore.setState({ rows: new Map([[SESSION, row]]), linked: null })
+      renderSection(opener(), null, null)
+
+      expect(screen.getByRole('button', { name: 'Pull requests' })).toBeInTheDocument()
+    })
+
+    it('shows nothing when the sidebar says the Session has none', () => {
+      mocks.listLinkedChangeRequests.mockReturnValue(new Promise(() => undefined))
+      useSidebarChangeRequestStore.setState({ rows: new Map(), linked: new Set(['another']) })
+      renderSection(opener(), null, null)
+
+      expect(screen.queryByRole('button', { name: /^Pull requests/u })).toBeNull()
+    })
   })
 
   it('unlinks a request from its menu without asking first', async () => {

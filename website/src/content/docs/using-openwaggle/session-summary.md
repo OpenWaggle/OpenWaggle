@@ -89,7 +89,7 @@ OpenWaggle creates GitHub requests through GitHub's API, with a saved token, a t
 
 - Click a row to open the request in the inspector or on its website, wherever your requests open. Cmd-click on macOS or Ctrl-click elsewhere opens it in the other place.
 - Click the eye to watch the request until its checks finish. The agent hears when they fail or pass. Click it again to stop. If OpenWaggle can't watch it, for example because it already merged, the reason shows beside the eye.
-- Choose **Link a pull request**, paste the request's address and press Enter. If OpenWaggle refuses it, the reason shows under the field. A session holds at most 50 linked requests.
+- Choose **Link a pull request**, paste the request's address and press Enter. If OpenWaggle refuses it, or the session already links it, the field stays open and says so. A session holds at most 50 linked requests.
 - Open a row's **…** menu to choose **Copy link** or **Unlink from session**, which reads **Unlink and stop watching** while you watch the request. A request you unlink stays unlinked, even when the branch still has it. Link it again by its address.
 
 On a touch screen the **…** button shows without a hover.

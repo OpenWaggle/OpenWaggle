@@ -1,6 +1,7 @@
 import type { ScheduledTask } from '@shared/types/scheduled-task'
 import { Pencil, Play, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { Button } from '@/shared/ui/Button'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 import {
@@ -25,6 +26,7 @@ function DeleteTaskControl({
   // that asked (docs/agents/design.md).
   const [confirming, setConfirming] = useState<boolean | null>(null)
   const remove = useDeleteScheduledTask()
+  useEscapeHotkey(() => setConfirming(false), { enabled: confirming === true })
   if (!confirming) {
     return (
       <Button

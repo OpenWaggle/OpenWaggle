@@ -24,8 +24,18 @@ function isLive(link: LinkedChangeRequest) {
   return state !== 'merged' && state !== 'closed'
 }
 
+/**
+ * A plain link: no provider, or no number. It never has a state, so without this it would count
+ * as live and take the row's glyph from every real request.
+ */
+function isPlain(link: LinkedChangeRequest) {
+  return link.identity.provider === null || link.identity.number === null
+}
+
 /** Negative when `a` is the better main request. */
 function compareMain(a: LinkedChangeRequest, b: LinkedChangeRequest) {
+  const plain = Number(isPlain(a)) - Number(isPlain(b))
+  if (plain !== 0) return plain
   const live = Number(isLive(b)) - Number(isLive(a))
   if (live !== 0) return live
   const source = SOURCE_RANK[a.source] - SOURCE_RANK[b.source]
@@ -34,8 +44,8 @@ function compareMain(a: LinkedChangeRequest, b: LinkedChangeRequest) {
 }
 
 /**
- * The link a sidebar row shows for its Session: a live one before a merged or closed one, then by
- * source (branch, then created by the Session, then linked by the person), then the newest.
+ * The link a sidebar row shows for its Session: any request with a provider before a plain link,
+ * a live one before a merged or closed one, then by source (branch, then created by the Session, then linked by the person), then the newest.
  */
 export function mainLinkedChangeRequest(links: readonly LinkedChangeRequest[]) {
   let main: LinkedChangeRequest | null = null

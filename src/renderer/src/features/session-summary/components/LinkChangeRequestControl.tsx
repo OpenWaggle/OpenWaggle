@@ -1,5 +1,8 @@
 import type { SessionId } from '@shared/types/brand'
-import type { LinkChangeRequestResult } from '@shared/types/linked-change-request'
+import type {
+  LinkChangeRequestResult,
+  LinkedChangeRequestIdentity,
+} from '@shared/types/linked-change-request'
 import { Plus } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
 import {
@@ -9,8 +12,19 @@ import {
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
 
+/** "pull request" or "merge request" by the link's provider, or "link" for a plain link. */
+function linkNoun(identity: LinkedChangeRequestIdentity) {
+  if (identity.number === null) return 'link'
+  if (identity.provider === 'gitlab') return 'merge request'
+  return identity.provider === null ? 'link' : 'pull request'
+}
+
 function problemOf(result: LinkChangeRequestResult | LinkedChangeRequestCallFailure) {
   if (result.status === 'refused' || result.status === 'failed') return result.message
+  // The form would close as if it linked something: say the Session already had it.
+  if (result.status === 'unchanged') {
+    return `This ${linkNoun(result.link.identity)} is already linked to this session.`
+  }
   // A link the person makes restores one they unlinked, so the Host never answers this to them.
   if (result.status === 'dismissed') return 'This session does not take that link back.'
   return null

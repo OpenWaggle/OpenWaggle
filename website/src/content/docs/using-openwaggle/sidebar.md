@@ -155,7 +155,7 @@ Conversation branches are other paths through the conversation, not Git branches
 
 ### See a session's pull requests
 
-A session linked to a pull or merge request shows one request's glyph on its row, in the colour of its state: green when open, gray for a draft, purple when merged and red when closed. An open or draft request comes before a merged or closed one, and the branch's own request before the others. A request on a host OpenWaggle can't read shows a link glyph.
+A session linked to a pull or merge request shows one request's glyph on its row, in the colour of its state: green when open, gray for a draft, purple when merged and red when closed. An open or draft request comes before a merged or closed one, and the branch's own request before the others. A request on a host OpenWaggle can't read shows a link glyph, but only when the session links nothing else, since any real request comes first.
 
 A red dot on the glyph means the request's checks failed or a reviewer requested changes. Checks that failed on a merged or closed request add no dot. With **Detailed rows** on, the glyph also shows the number and state, such as **#212 Open**, and **+2** when the session links two more.
 

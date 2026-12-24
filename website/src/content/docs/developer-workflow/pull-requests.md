@@ -34,7 +34,7 @@ Click the request's row under **Pull requests** in the Summary, or in the **Link
 
 The checks and the conversation update when OpenWaggle learns the request changed. The rest of the inspector does not refresh by itself, so refresh it when you want the latest state. When the host limits how often OpenWaggle reads, the tab says when you can try again and shows **Try again** from that time on. Until then the refresh button is off, and hovering it shows the time.
 
-**Open on GitHub** or **Open on GitLab** opens the request on the provider's site. When the provider says the request can merge, the **Overview** offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. When the merge is off, the **Overview** says what blocks it, such as a provider rule that the checks and reviews do not explain.
+**Open on GitHub** or **Open on GitLab** opens the request on the provider's site. When the provider says the request can merge, the **Overview** offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. When the merge is off, the **Overview** says what blocks it, such as a provider rule that the checks and reviews do not explain. A merged or closed request shows no merge controls and no mergeability.
 
 The inspector names the account that read the request, for example **via @jdoe_acme**.
 

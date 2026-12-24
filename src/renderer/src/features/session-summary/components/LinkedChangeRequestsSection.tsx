@@ -1,6 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { SourceControlProviderInfo } from '@shared/types/git'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
+import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
 import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests'
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
 import { ChangeRequestLinkRow, type ChangeRequestOpener } from './ChangeRequestLinkRow'
@@ -30,6 +31,10 @@ function sectionTrigger(element: HTMLElement) {
  * address. It is part of the Summary's lazy chunk, never the chat's first paint. A Session whose folder
  * has no known host shows it only once something is linked. When the Host cannot list links (an
  * older Host), the branch's request keeps the row it had before links existed.
+ *
+ * Until this Session's links are read, the sidebar's glyph says whether it has any (its row, or
+ * the Sessions the last read saved): when it does, the heading and one row's place show from the
+ * first paint, so the sections under it do not move when the rows arrive.
  */
 export function LinkedChangeRequestsSection({
   sessionId,
@@ -40,12 +45,18 @@ export function LinkedChangeRequestsSection({
   opener,
 }: LinkedChangeRequestsSectionProps) {
   const { requests, loaded, error } = useSessionLinkedChangeRequests(sessionId)
+  const linkedHint = useSidebarChangeRequestStore(
+    (state) => state.rows.has(sessionId) || state.linked?.has(sessionId) === true,
+  )
   // A row that unlinks leaves; focus moves to the first row left, or the section's heading.
   const focus = useFocusHandoff<HTMLDivElement>({
     target: '[data-linked-change-request-open]',
     fallback: sectionTrigger,
   })
-  if (requests.length === 0 && remote === null && branchRequestUrl === null) return null
+  const expectsLinks = linkedHint && !loaded && error === null
+  if (requests.length === 0 && remote === null && branchRequestUrl === null && !expectsLinks) {
+    return null
+  }
   const terminology = getChangeRequestTerminology(remote?.id)
   const title = `${terminology.plural.charAt(0).toUpperCase()}${terminology.plural.slice(1)}`
   return (
@@ -58,8 +69,10 @@ export function LinkedChangeRequestsSection({
     >
       <div ref={focus} className="space-y-1">
         {!loaded && error === null ? (
-          <p className="flex min-h-8 items-center px-2 text-sm text-text-tertiary">
-            Loading {terminology.plural}…
+          // A compact row's height (two lines), so the first row takes its place without a jump.
+          <p className="flex flex-col gap-0.5 px-2 py-1.5 text-sm text-text-tertiary">
+            <span>Loading {terminology.plural}…</span>
+            <span aria-hidden="true" className="h-4" />
           </p>
         ) : null}
         {error === null ? null : (
