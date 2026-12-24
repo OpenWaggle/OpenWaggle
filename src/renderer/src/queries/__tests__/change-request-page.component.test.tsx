@@ -156,6 +156,30 @@ describe('Pull requests page queries', () => {
     expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(2)
   })
 
+  it('answers a write whose call rejected as unknown, and reads the request and the lists again', async () => {
+    mocks.writeChangeRequest.mockRejectedValue(new Error('Session Host connection lost'))
+    const { result } = renderHookWithQueryClient(() => ({
+      list: useChangeRequestList(QUERY),
+      figure: useChangeRequestFigure(),
+      detail: useChangeRequestDetail(URL),
+      writes: useChangeRequestWrite(URL),
+    }))
+    await waitFor(() => expect(result.current.detail.outcome).not.toBeNull())
+    await waitFor(() => expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(1))
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+
+    const answer = await act(() => result.current.writes.write({ action: 'close' }))
+
+    expect(answer).toEqual({
+      status: 'failed',
+      code: 'unknown',
+      message: 'OpenWaggle could not tell whether this was done. Check the pull request.',
+    })
+    expect(mocks.readChangeRequest).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect(mocks.listHostChangeRequests).toHaveBeenCalledTimes(2))
+    expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(2)
+  })
+
   it('reads nothing without a query', async () => {
     renderHookWithQueryClient(() => useChangeRequestList(null))
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))

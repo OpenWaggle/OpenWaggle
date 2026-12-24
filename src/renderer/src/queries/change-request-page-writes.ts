@@ -10,9 +10,13 @@ import {
 } from '@shared/utils/change-request-url'
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
-import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
+import { createRendererLogger } from '@/shared/lib/logger'
 import { noteCheckRerun } from './change-request-check-reruns'
-import { invalidateChangeRequestReads } from './change-request-page-events'
+import {
+  invalidateChangeRequestLists,
+  invalidateChangeRequestReads,
+} from './change-request-page-events'
 import { changeRequestPageKeys } from './change-request-page-keys'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
 
@@ -20,6 +24,18 @@ import { changeRequestQueryKeys } from './linked-change-request-keys'
  * The Pull requests page's writes (ADR 0108). One hook per request; each write names its action.
  * The desktop app confirms a merge, a close or a branch deletion itself, so the hook never asks.
  */
+
+const logger = createRendererLogger('change-request-write')
+
+/**
+ * A write whose call rejected: an unattached Host, an argument the Host could not decode, or a
+ * connection lost after the person confirmed. Whether the host applied it cannot be told.
+ */
+const UNKNOWN_OUTCOME: ChangeRequestWriteResult = {
+  status: 'failed',
+  code: 'unknown',
+  message: 'OpenWaggle could not tell whether this was done. Check the pull request.',
+}
 
 function keyOf(url: string) {
   const identity = linkedChangeRequestIdentityFromUrl(url)
@@ -45,7 +61,8 @@ function showWrittenDetail(queryClient: QueryClient, url: string, detail: Change
  * `write(write)` applies one `ChangeRequestWrite` to the request at `url` and resolves to its
  * `ChangeRequestWriteResult`: `done` (with the request after it, or null), `refused`,
  * `head-moved` (with the new head), `cancelled` (the person said no) or `failed`. It never
- * rejects: a call that did not reach the Host answers `failed`. After a `done` or `head-moved`
+ * rejects: a call that rejected answers `failed` with "OpenWaggle could not tell whether this was
+ * done", and the request, the lists and the figure are read again, as it may have been. After a `done` or `head-moved`
  * write, the request's shown reads are read again before `write` resolves, so a screen shows the
  * write as it finishes; after a submitted review its draft (which the Host clears) is read again
  * too. The lists and the figure are read again once, on the Host's `change-requests-changed` for
@@ -61,12 +78,14 @@ export function useChangeRequestWrite(url: string) {
       try {
         return await api.writeChangeRequest({ url }, write)
       } catch (error) {
-        const failed: ChangeRequestWriteResult = {
-          status: 'failed',
-          code: 'unknown',
-          message: ipcFailureMessage(error, 'Could not write to this change request.'),
-        }
-        return failed
+        logger.warn('A change request write rejected', {
+          action: write.action,
+          error: ipcErrorMessage(error),
+        })
+        const key = keyOf(url)
+        void invalidateChangeRequestLists(queryClient)
+        await invalidateChangeRequestReads(queryClient, key === null ? [] : [key])
+        return UNKNOWN_OUTCOME
       }
     },
     onSuccess: async (result, write) => {
