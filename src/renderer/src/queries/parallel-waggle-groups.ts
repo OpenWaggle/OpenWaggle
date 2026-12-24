@@ -1,3 +1,4 @@
+import type { SessionId } from '@shared/types/brand'
 import type {
   ParallelWaggleGroupEvent,
   ParallelWaggleGroupSummary,
@@ -51,9 +52,23 @@ export function applyParallelWaggleGroupEvent(
       : (groups ?? []).filter((group) => group.id !== event.groupId),
   )
   if (refetching) void queryClient.invalidateQueries({ queryKey })
-  // A group that changed may hold, or have released, a Session.
-  void queryClient.invalidateQueries({
-    queryKey: queryKeys.parallelWaggleHeldSessions,
-    exact: true,
-  })
+  if (heldSessionsMayHaveChanged(queryClient, event)) {
+    void queryClient.invalidateQueries({
+      queryKey: queryKeys.parallelWaggleHeldSessions,
+      exact: true,
+    })
+  }
+}
+
+/**
+ * Whether the held-Session ids may be out of date. A Session stays held when its group changes,
+ * is kept or loses the member, so only a removed group (its rows may be gone) or a group that now
+ * lists a Session the cache does not hold (a new Attempt, or a source Session that joined) moves
+ * it. With nothing cached, the next read starts fresh.
+ */
+function heldSessionsMayHaveChanged(queryClient: QueryClient, event: ParallelWaggleGroupEvent) {
+  if (event.type === 'removed') return true
+  const held = queryClient.getQueryData<readonly SessionId[]>(queryKeys.parallelWaggleHeldSessions)
+  if (held === undefined) return false
+  return event.group.members.some((member) => !held.includes(member.sessionId))
 }

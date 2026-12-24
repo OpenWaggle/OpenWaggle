@@ -1,3 +1,4 @@
+import { SessionId } from '@shared/types/brand'
 import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
 import { QueryClient, QueryObserver } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
@@ -10,13 +11,20 @@ import {
 import {
   applyParallelWaggleGroupEvent,
   parallelWaggleGroupsQueryOptions,
+  parallelWaggleHeldSessionsQueryOptions,
 } from '../parallel-waggle-groups'
 import { queryKeys } from '../query-keys'
 
-const mocks = vi.hoisted(() => ({ listParallelWaggleGroups: vi.fn() }))
+const mocks = vi.hoisted(() => ({
+  listParallelWaggleGroups: vi.fn(),
+  listHeldParallelWaggleSessions: vi.fn(),
+}))
 
 vi.mock('@/shared/lib/ipc', () => ({
-  api: { listParallelWaggleGroups: mocks.listParallelWaggleGroups },
+  api: {
+    listParallelWaggleGroups: mocks.listParallelWaggleGroups,
+    listHeldParallelWaggleSessions: mocks.listHeldParallelWaggleSessions,
+  },
 }))
 
 function deferred<T>() {
@@ -78,5 +86,64 @@ describe('applyParallelWaggleGroupEvent', () => {
       expect(client.getQueryData(queryKeys.parallelWaggleGroups)).toEqual([FRESH]),
     )
     unsubscribe()
+  })
+})
+
+describe('applyParallelWaggleGroupEvent and the held Sessions', () => {
+  const HELD = FRESH.members.map((member) => member.sessionId)
+
+  /** A client whose mounted held-Session read (the message action's) has answered once. */
+  async function clientWithHeldRead(held: readonly SessionId[]) {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+    mocks.listHeldParallelWaggleSessions.mockReset()
+    mocks.listHeldParallelWaggleSessions.mockResolvedValue(held)
+    const observer = new QueryObserver(client, parallelWaggleHeldSessionsQueryOptions)
+    const unsubscribe = observer.subscribe(() => undefined)
+    await vi.waitFor(() =>
+      expect(client.getQueryData(queryKeys.parallelWaggleHeldSessions)).toEqual(held),
+    )
+    return { client, unsubscribe }
+  }
+
+  it('reads them again when a removed group may have released Sessions', async () => {
+    const { client, unsubscribe } = await clientWithHeldRead(HELD)
+
+    applyParallelWaggleGroupEvent(client, {
+      type: 'removed',
+      groupId: FRESH.id,
+      reason: 'archived',
+    })
+
+    await vi.waitFor(() => expect(mocks.listHeldParallelWaggleSessions).toHaveBeenCalledTimes(2))
+    unsubscribe()
+  })
+
+  it('reads them again when a group lists a Session the held set lacks', async () => {
+    const { client, unsubscribe } = await clientWithHeldRead([HELD[0] ?? SessionId('none')])
+
+    applyParallelWaggleGroupEvent(client, { type: 'upserted', group: FRESH })
+
+    await vi.waitFor(() => expect(mocks.listHeldParallelWaggleSessions).toHaveBeenCalledTimes(2))
+    unsubscribe()
+  })
+
+  it('leaves them alone when every Session of an upserted group is already held', async () => {
+    const { client, unsubscribe } = await clientWithHeldRead(HELD)
+
+    applyParallelWaggleGroupEvent(client, { type: 'upserted', group: FRESH })
+    await new Promise((resolve) => setTimeout(resolve, 20))
+
+    expect(mocks.listHeldParallelWaggleSessions).toHaveBeenCalledTimes(1)
+    expect(client.getQueryState(queryKeys.parallelWaggleHeldSessions)?.isInvalidated).toBe(false)
+    unsubscribe()
+  })
+
+  it('does not read them for an event while nothing has them cached', () => {
+    const client = new QueryClient()
+    mocks.listHeldParallelWaggleSessions.mockReset()
+
+    applyParallelWaggleGroupEvent(client, { type: 'upserted', group: FRESH })
+
+    expect(mocks.listHeldParallelWaggleSessions).not.toHaveBeenCalled()
   })
 })
