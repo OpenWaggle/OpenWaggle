@@ -125,4 +125,22 @@ describe('DetailEditForm', () => {
     expect(screen.getByText('Merged')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /on GitHub/u })).toBeInTheDocument()
   })
+
+  // Checked against `if (!saving) onClose(false)` in DetailEditForm.tsx `cancel`.
+  it('waits for a running write on Cancel and Escape, then closes with its answer', async () => {
+    let answer: (result: ChangeRequestWriteResult) => void = () => undefined
+    mocks.writeChangeRequest.mockImplementation(
+      () => new Promise<ChangeRequestWriteResult>((resolve) => (answer = resolve)),
+    )
+    const { user, form, title } = await openEditForm()
+    await user.type(title, ' again')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+    await user.click(within(form).getByRole('button', { name: 'Cancel' }))
+    await user.keyboard('{Escape}')
+    expect(screen.getByRole('form', { name: `Edit pull request ${NUMBER}` })).toBe(form)
+
+    answer(DONE)
+    await waitFor(() => expect(screen.queryByRole('form')).toBeNull())
+  })
 })

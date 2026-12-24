@@ -96,13 +96,17 @@ export function DetailEditForm({ page, titleHeight, onClose }: DetailEditFormPro
       onChange={(event) => setTitle(event.target.value)}
     />
   )
-  const row = { saving, ready, failure, onCancel: () => onClose(false) }
+  // While a write runs it lands whatever the form shows: Cancel and Escape wait for its answer.
+  const cancel = () => {
+    if (!saving) onClose(false)
+  }
+  const row = { saving, ready, failure, onCancel: cancel }
   return (
     <form
       aria-label={`Edit ${noun} ${changeRequestNumberText(provider, detail.number)}`}
       className="flex min-w-0 flex-1 flex-col gap-2"
       style={titleHeight === null ? undefined : { minHeight: titleHeight }}
-      onKeyDown={composerKeyDown({ save: () => void save(), cancel: () => onClose(false) })}
+      onKeyDown={composerKeyDown({ save: () => void save(), cancel })}
       onSubmit={(event) => {
         event.preventDefault()
         void save()

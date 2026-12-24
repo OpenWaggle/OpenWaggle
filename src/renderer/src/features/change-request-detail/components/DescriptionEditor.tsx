@@ -46,7 +46,8 @@ export interface DescriptionEditorProps {
 
 /**
  * Save (Mod+Enter) writes the description alone, and only when it changed; a refusal shows
- * beside Save and keeps the text. Escape and Cancel close without writing. A done write shows
+ * beside Save and keeps the text. Escape and Cancel close without writing, and wait while a write
+ * runs. A done write shows
  * its request at once (`useChangeRequestWrite`), so the card reads the new text as it closes.
  */
 export function DescriptionEditor({ page, onClose }: DescriptionEditorProps) {
@@ -58,6 +59,10 @@ export function DescriptionEditor({ page, onClose }: DescriptionEditorProps) {
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
 
+  // While a write runs it lands whatever the form shows: Cancel and Escape wait for its answer.
+  const cancel = () => {
+    if (!saving) onClose()
+  }
   const save = async () => {
     if (saving) return
     if (body === (detail.body ?? '')) {
@@ -79,7 +84,7 @@ export function DescriptionEditor({ page, onClose }: DescriptionEditorProps) {
     <form
       aria-label="Edit the description"
       className="flex min-w-0 flex-col gap-2"
-      onKeyDown={composerKeyDown({ save: () => void save(), cancel: onClose })}
+      onKeyDown={composerKeyDown({ save: () => void save(), cancel })}
       onSubmit={(event) => {
         event.preventDefault()
         void save()
@@ -97,7 +102,7 @@ export function DescriptionEditor({ page, onClose }: DescriptionEditorProps) {
         placeholder="No description"
         onChange={(event) => setBody(event.target.value)}
       />
-      <EditSaveRow saving={saving} ready failure={failure} onCancel={onClose} />
+      <EditSaveRow saving={saving} ready failure={failure} onCancel={cancel} />
     </form>
   )
 }

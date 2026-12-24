@@ -160,4 +160,24 @@ describe('DescriptionEditor', () => {
     expect(within(card).getByRole('button', { name: 'Edit description' })).toHaveFocus()
     expect(mocks.writeChangeRequest).not.toHaveBeenCalled()
   })
+
+  // Checked against `if (!saving) onClose()` in DescriptionEditor.tsx `cancel`.
+  it('waits for a running write on Cancel and Escape, then closes with its answer', async () => {
+    let answer: (result: ChangeRequestWriteResult) => void = () => undefined
+    mocks.writeChangeRequest.mockImplementation(
+      () => new Promise<ChangeRequestWriteResult>((resolve) => (answer = resolve)),
+    )
+    const { user, card, form, field } = await openEditor()
+    await user.type(field, ' More.')
+    await user.keyboard('{Meta>}{Enter}{/Meta}')
+
+    const cancel = within(form).getByRole('button', { name: 'Cancel' })
+    expect(cancel).toHaveAttribute('aria-disabled', 'true')
+    await user.click(cancel)
+    await user.keyboard('{Escape}')
+    expect(within(card).getByRole('form', { name: 'Edit the description' })).toBe(form)
+
+    answer({ status: 'done', detail: null })
+    await waitFor(() => expect(within(card).queryByRole('form')).toBeNull())
+  })
 })

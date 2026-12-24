@@ -42,7 +42,7 @@ export function EditSaveRow({
       {children}
       {/* One group: when the row is too narrow, both wrap under the field together. */}
       <div className="flex shrink-0 items-center gap-2">
-        <Button variant="secondary" size="sm" onClick={onCancel}>
+        <Button variant="secondary" size="sm" aria-disabled={saving} onClick={onCancel}>
           Cancel
         </Button>
         <Button
