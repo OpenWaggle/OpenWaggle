@@ -62,8 +62,8 @@ const IPV6_PART_BITS = 16
  * - IPv6: IPv4-compatible (::/96, which holds `::` and `::1`), IPv4-mapped (::ffff:0:0/96) and
  *   IPv4-translated (::ffff:0:0:0/96), NAT64 (64:ff9b::/32, which holds the local-use
  *   64:ff9b:1::/48), discard-only (100::/64), Teredo (2001::/32), documentation
- *   (2001:db8::/32, 3fff::/20), 6to4 (2002::/16), unique-local (fc00::/7), link-local (fe80::/10),
- *   site-local (fec0::/10) and multicast (ff00::/8).
+ *   (2001:db8::/32, and 3fff::/20 from RFC 9637), 6to4 (2002::/16), unique-local (fc00::/7),
+ *   link-local (fe80::/10), site-local (fec0::/10) and multicast (ff00::/8).
  */
 const NON_GLOBAL_RANGES = [
   '0.0.0.0/8',
@@ -89,6 +89,7 @@ const NON_GLOBAL_RANGES = [
   '2001::/32',
   '2001:db8::/32',
   '2002::/16',
+  // IPv6 documentation, RFC 9637.
   '3fff::/20',
   'fc00::/7',
   'fe80::/10',
