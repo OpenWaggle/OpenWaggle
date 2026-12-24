@@ -69,10 +69,14 @@ describe('GitHub driver images', () => {
     expect(requests).toHaveLength(1)
   })
 
-  it('refuses a redirect that leaves the list', async () => {
+  // github-driver-image-address.ts let a redirect to another port or with credentials through.
+  it.each([
+    'https://evil.example.com/x.png',
+    'https://camo.githubusercontent.com:8443/x.png',
+    'https://u:p@camo.githubusercontent.com/x.png',
+  ])('refuses a redirect that leaves the list: %s', async (location) => {
     const { source, signed } = attachment('0f1e2d3c-aaaa-bbbb-cccc-000000000003')
-    const redirect = () =>
-      new Response(null, { status: 302, headers: { location: 'https://evil.example.com/x.png' } })
+    const redirect = () => new Response(null, { status: 302, headers: { location } })
     const { answer, requests } = read([description(`<img src="${signed}">`), redirect], source)
 
     await expect(answer).resolves.toMatchObject({ ok: true, value: { reason: 'host-not-allowed' } })

@@ -26,10 +26,13 @@ const ENTITIES: Readonly<Record<string, string>> = {
 /**
  * The hosts an image of a request on `host` may be fetched from: GitHub's user-content hosts for
  * github.com, the instance and its own subdomains (`media.`, `private-user-images.`) elsewhere.
+ * Only on the default port and with no user name or password, which would point the fetch at
+ * another service of the same host or hand it credentials.
  */
 export function imageHostAllowed(host: string) {
   const own = host.toLowerCase()
   return (url: URL) => {
+    if (url.port !== '' || url.username !== '' || url.password !== '') return false
     const candidate = url.hostname.toLowerCase()
     if (own === 'github.com') return GITHUB_COM_IMAGE_HOSTS.has(candidate)
     return candidate === own || candidate.endsWith(`.${own}`)
@@ -52,8 +55,13 @@ function attributesOf(tag: string) {
 
 function lastSegment(address: string) {
   if (!URL.canParse(address)) return ''
-  const segments = new URL(address).pathname.split('/')
-  return decodeURIComponent(segments.at(-1) ?? '')
+  const segment = new URL(address).pathname.split('/').at(-1) ?? ''
+  // A malformed escape (`%E0%A4%A`) keeps the segment as written, so one bad image hides no other.
+  try {
+    return decodeURIComponent(segment)
+  } catch {
+    return segment
+  }
 }
 
 /**
