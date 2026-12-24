@@ -31,15 +31,18 @@ export interface SidebarSearchCombobox {
 export interface SidebarSearchFieldModel {
   readonly value: string
   readonly onChange: (value: string) => void
+  /** A State chip's list is open, which keeps the field open with nothing typed. */
+  readonly stateActive: boolean
   readonly combobox: SidebarSearchCombobox
 }
 
 /**
  * The Search action row, which becomes the text field in place (ADR 0093, decision 10).
  *
- * The row or Mod+F opens the field and focuses it. Escape clears the query, closes the field and
- * puts the row back with focus on it, which brings the sections back. Leaving an empty field puts
- * the row back too; a field holding a query stays, because its list is still on screen.
+ * The row, Mod+F or a State chip opens the field and focuses it. Escape clears the query and the
+ * chip, closes the field and puts the row back with focus on it, which brings the sections back.
+ * Leaving an empty field puts the row back too; a field holding a query or opened by a chip stays,
+ * because its list is still on screen.
  */
 export function SidebarSearchRow({ search }: { readonly search: SidebarSearchFieldModel }) {
   const searchOpen = useSidebarFilterStore((state) => state.searchOpen)
@@ -49,7 +52,7 @@ export function SidebarSearchRow({ search }: { readonly search: SidebarSearchFie
   const rowRef = useRef<HTMLButtonElement>(null)
   // Escape returns focus to the row; a click elsewhere leaves focus where it went.
   const focusRowOnClose = useRef(false)
-  const open = searchOpen || search.value !== ''
+  const open = searchOpen || search.value !== '' || search.stateActive
 
   useEffect(() => {
     if (open || !focusRowOnClose.current) return

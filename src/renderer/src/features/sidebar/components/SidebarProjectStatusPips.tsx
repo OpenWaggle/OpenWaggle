@@ -8,7 +8,7 @@ import {
   sidebarRowStateMeta,
 } from '../lib/sidebar-row-state'
 
-function StateIcon({
+export function SidebarStateIcon({
   state,
   className,
 }: {
@@ -63,7 +63,7 @@ export function SidebarProjectStatusPips({
             )}
           >
             <span className={cn('grid size-2.5 place-items-center', quiet && 'text-(--pip)')}>
-              <StateIcon state={state} className="size-2.5" />
+              <SidebarStateIcon state={state} className="size-2.5" />
             </span>
             <span className="tabular-nums">{count}</span>
           </span>

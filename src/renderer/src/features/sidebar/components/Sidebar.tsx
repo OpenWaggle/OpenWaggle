@@ -11,18 +11,14 @@ import { LazySidebarChangeRequestReader } from './SessionRowChangeRequest'
 import { SidebarPrimaryActions, SidebarSettingsButton } from './SidebarNavigation'
 import { SidebarSearchResults } from './SidebarSearchResults'
 import { SidebarSections } from './SidebarSections'
+import { SidebarStatusChips } from './SidebarStatusChips'
 import { SidebarTitleBar } from './SidebarTitleBar'
 
 export function Sidebar() {
   const controller = useSidebarController()
-  const listedSessions = [
-    ...controller.sessionGroups.projects.flatMap((group) => group.sessions),
-    ...controller.sessionGroups.chats,
-    ...controller.pinnedRows.map((row) => row.session),
-  ]
   // Each row shows its own working tree, so load status for every listed session's
   // working path (de-duplicated: local-mode sessions in one project share a tree).
-  useSessionGitIndicators(listedSessions)
+  useSessionGitIndicators(controller.listedSessions)
   const markUnread = useSessionStatusStore((state) => state.markUnread)
   const sidebarHidden = !controller.sidebarOpen || controller.activeView === 'settings'
   // A Sidebar page fills the main area, so its row is the current one and no Session row is.
@@ -70,7 +66,7 @@ export function Sidebar() {
             onNewChat={controller.handleNewChat}
             search={search.field}
           />
-          {/* While a query is set, one ranked list takes the sections' place (ADR 0093). */}
+          {/* While a query or a chip is set, one ranked list takes the sections' place (ADR 0093). */}
           {controller.search.active ? (
             <SidebarSearchResults
               results={controller.search.results}
@@ -86,11 +82,16 @@ export function Sidebar() {
             <SidebarSections controller={controller} actions={actions} renderState={renderState} />
           )}
         </div>
+        <SidebarStatusChips
+          counts={controller.chipCounts}
+          activeState={controller.search.state}
+          onToggle={controller.search.toggleState}
+        />
         <SidebarSettingsButton onOpenSettings={controller.handleOpenSettings} />
       </nav>
       {/* One read of every listed row's change request glyph, not one per row. */}
       <Suspense fallback={null}>
-        <LazySidebarChangeRequestReader sessions={listedSessions} />
+        <LazySidebarChangeRequestReader sessions={controller.listedSessions} />
       </Suspense>
     </div>
   )
@@ -120,6 +121,7 @@ function useSidebarSearchList(controller: ReturnType<typeof useSidebarController
     field: {
       value: search.query,
       onChange: search.setQuery,
+      stateActive: search.state !== null,
       combobox: {
         listboxId,
         activeOptionId:

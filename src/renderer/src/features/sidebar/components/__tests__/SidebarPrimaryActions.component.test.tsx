@@ -10,9 +10,10 @@ function shortcutHint(label: string) {
   return action.querySelector('[data-qa="sidebar-kb"]')?.textContent
 }
 
-/** The actions with the search store's query, as the sidebar wires them. */
+/** The actions with the search store's query and chip, as the sidebar wires them. */
 function ConnectedActions() {
   const query = useSidebarFilterStore((state) => state.query)
+  const activeState = useSidebarFilterStore((state) => state.activeState)
   const setQuery = useSidebarFilterStore((state) => state.setQuery)
   return (
     <SidebarPrimaryActions
@@ -21,10 +22,11 @@ function ConnectedActions() {
       search={{
         value: query,
         onChange: setQuery,
+        stateActive: activeState !== null,
         combobox: {
           listboxId: 'results',
           activeOptionId: null,
-          expanded: query.trim() !== '',
+          expanded: activeState !== null || query.trim() !== '',
           onListKey: vi.fn(),
         },
       }}
@@ -142,9 +144,9 @@ describe('the Search row', () => {
     expect(searchField()).toHaveFocus()
   })
 
-  it('Escape clears the query and puts the row back with focus on it', () => {
+  it('Escape clears the query and chip and puts the row back with focus on it', () => {
     renderActions()
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+    act(() => useSidebarFilterStore.getState().toggleState('error'))
     fireEvent.change(searchField() ?? document.body, { target: { value: 'alpha' } })
 
     fireEvent.keyDown(searchField() ?? document.body, { key: 'Escape' })
@@ -152,12 +154,13 @@ describe('the Search row', () => {
     expect(searchField()).toBeNull()
     expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus()
     expect(useSidebarFilterStore.getState()).toMatchObject({
+      activeState: null,
       query: '',
       searchOpen: false,
     })
   })
 
-  it('puts the row back when an empty field loses focus, and keeps a field with a query', () => {
+  it('puts the row back when an empty field loses focus, and keeps a field with a query or chip', () => {
     renderActions()
     fireEvent.click(screen.getByRole('button', { name: 'Search' }))
     fireEvent.change(searchField() ?? document.body, { target: { value: 'alpha' } })
@@ -168,5 +171,9 @@ describe('the Search row', () => {
     fireEvent.change(searchField() ?? document.body, { target: { value: '' } })
     fireEvent.blur(searchField() ?? document.body)
     expect(searchField()).toBeNull()
+
+    act(() => useSidebarFilterStore.getState().toggleState('working'))
+    fireEvent.blur(searchField() ?? document.body)
+    expect(searchField()).toBeInTheDocument()
   })
 })

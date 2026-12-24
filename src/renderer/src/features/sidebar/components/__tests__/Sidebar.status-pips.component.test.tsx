@@ -217,15 +217,23 @@ describe('Sidebar project pips', () => {
     render(<Sidebar />)
 
     expect(qa('sidebar-pip')).toHaveLength(0)
+    expect(qa('sidebar-chip')).toHaveLength(0)
     expect(qa('sidebar-project-count').map((el) => el.textContent)).toContain('1')
   })
 
-  it('shows no State strip, whatever state the sessions are in', () => {
+  it('shows State strip chips only for non-idle listed sessions, and hides the strip when idle', () => {
+    const { unmount } = render(<Sidebar />)
+    expect(qa('sidebar-state-strip')).toHaveLength(0)
+    unmount()
+
     seedStatuses()
     render(<Sidebar />)
 
-    expect(qa('sidebar-state-strip')).toHaveLength(0)
-    expect(screen.queryByRole('group', { name: 'Show sessions by state' })).toBeNull()
+    expect(qa('sidebar-state-strip')).toHaveLength(1)
+    expect(screen.getByRole('group', { name: 'Show sessions by state' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Show sessions: Needs your input, 1' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Show sessions: Run failed, 2' })).toBeVisible()
+    expect(screen.getByRole('button', { name: 'Show sessions: Working, 1' })).toBeVisible()
   })
 
   it('falls back to a session count when a project has nothing to report', () => {

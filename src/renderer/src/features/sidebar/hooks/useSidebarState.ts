@@ -78,7 +78,7 @@ export function useSidebarState() {
   const git = useGit()
   const isFullscreen = useFullscreen()
   // Sort mode and project expansion persist across launches, so a collapsed tree stays
-  // collapsed. See sidebar-filter-store for why the search deliberately does not.
+  // collapsed. See sidebar-filter-store for why the search and its chip deliberately do not.
   const sortMode = useSidebarViewStore((s) => s.sessionSortMode)
   const setSortMode = useSidebarViewStore((s) => s.setSessionSortMode)
   const projectExpandedByPath = useSidebarViewStore((s) => s.projectExpandedByPath)
@@ -93,11 +93,6 @@ export function useSidebarState() {
   const activeSession = resolveActiveSessionState(chat.activeSessionId, sessions)
 
   const rowStates = useSidebarRowStates(sessions.sessions)
-  const search = useSidebarSearch({
-    loadedSessions: sessions.sessions,
-    recentProjects,
-    projectDisplayNames,
-  })
 
   // A Pinned shortcut is positional over the whole section, which no search narrows (ADR 0093).
   const pinnedRows = buildPinnedSessionRows({
@@ -123,6 +118,19 @@ export function useSidebarState() {
     excludeUnpinnedWorkers: true,
     projectLabel: displayProjectName,
     parallelWaggleGroups,
+  })
+  const listedSessions = [
+    ...sessionGroups.projects.flatMap((group) => group.sessions),
+    ...sessionGroups.chats,
+    ...pinnedRows.map((row) => row.session),
+  ]
+  const chipCounts = rowStates.rollUpFor(listedSessions)
+  const search = useSidebarSearch({
+    loadedSessions: sessions.sessions,
+    listedSessions,
+    stateOf: rowStates.stateOf,
+    recentProjects,
+    projectDisplayNames,
   })
   // A Queen's second line reports hidden Workers that need the user (ADR 0051).
   const workerAttention = useMemo(
@@ -154,7 +162,9 @@ export function useSidebarState() {
     /** A Sidebar page is open now; read when an action settles, never from a render. */
     isOnSidebarPage: () => activeViewFromPathname(pathnameRef.current) === 'page',
     chat,
+    chipCounts,
     displayProjectName,
+    listedSessions,
     projectRollUp: rowStates.rollUpFor,
     search,
     git,
