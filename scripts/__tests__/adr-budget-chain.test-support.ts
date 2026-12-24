@@ -94,10 +94,19 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // count; the window still fetches one lockup file.
   { name: 'renderer.chat-ready.requests', from: 121, to: 120 },
   // The Host-wide proxy's two preload methods, which read and save the Settings field (#728, noted
-  // in ADR 0107). The proxy's own code loads from a main lazy module, so no startup budget moves.
+  // in ADR 0107).
   { name: 'preload.bytes', from: 27_904, to: 28_160 },
-  // The proxy's own module, `network-proxy-module.js` (about 12.7 KB), which loads only once a
+  // The proxy's own module, `network-proxy-module.js` (13,008 bytes), which loads only once a
   // proxy is set or Settings read it, and its Settings section in the renderer (#728, ADR 0107).
   { name: 'main.lazy-modules.bytes', from: 11_665_408, to: 11_730_944 },
   { name: 'renderer.assets.bytes', from: 20_250_624, to: 20_316_160 },
+  // What the main bundle keeps of the proxy (#728, ADR 0107): the loader, the IPC handlers, the
+  // ShellProxy port, the CLI warning, the MCP fetch's IPv6 literal check and the Run shell's
+  // redactor check. Against main 36e94e87b the window's entry measures 10,224,310 bytes (main
+  // 10,216,689) and 5,359 startup modules (5,349), which fit the module budget of 5,360.
+  ...STARTUP_ENTRIES.map((entry) => ({
+    name: `main.startup.${entry}.bytes`,
+    from: 10_223_616,
+    to: 10_289_152,
+  })),
 ]
