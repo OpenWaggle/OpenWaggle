@@ -20,6 +20,7 @@ import { executeLocalSessionCommand } from '../../session-host/local-session-cli
 import { sessionsCliResponseText, writeSessionsCliError } from '../../sessions-cli-output'
 import { UPDATE_CHECK_JSON_TIMEOUT_MS } from '../../update-cli-check-output'
 import { applyCommandNetworkProxy } from '../network-proxy/command-network-proxy'
+import { withinProxyDeadline } from '../network-proxy/command-network-proxy-deadline'
 import { stopHostForUpdateState } from './host-stop'
 import { linuxInstallPaths } from './linux-install-paths'
 import { makeServerSystem } from './server-system'
@@ -293,7 +294,7 @@ export async function runStandaloneUpdateCli(
     // The release feed and the download go through it (ADR 0107), within the release check's limit.
     await applyCommandNetworkProxy({
       writeStderr: dependencies.writeStderr,
-      timeoutMs: UPDATE_CHECK_JSON_TIMEOUT_MS,
+      bound: (applied) => withinProxyDeadline(applied, UPDATE_CHECK_JSON_TIMEOUT_MS),
     })
     return await runUpdate(parsed, dependencies)
   } catch (error) {
