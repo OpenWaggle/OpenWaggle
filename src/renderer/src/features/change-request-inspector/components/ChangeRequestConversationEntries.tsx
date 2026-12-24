@@ -6,7 +6,7 @@ import { ChevronRight } from 'lucide-react'
 import { use, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { inspectorTime } from '../model/change-request-time'
+import { inspectorTime, relativeInspectorTime } from '../model/change-request-time'
 import { type InspectorContext, ProviderLinkButton } from './inspector-links'
 import { InspectorMarkdownContext } from './inspector-markdown'
 
@@ -41,7 +41,10 @@ function CommentHead({
   now,
 }: EntryProps & { readonly comment: ChangeRequestComment }) {
   const login = comment.author?.login ?? 'Someone'
-  const time = inspectorTime(Date.parse(comment.createdAt), now)
+  const time = (context.relativeTimes === true ? relativeInspectorTime : inspectorTime)(
+    Date.parse(comment.createdAt),
+    now,
+  )
   const badge = verdictBadge(comment)
   return (
     <div className="flex min-h-6 min-w-0 items-center gap-x-2 text-xs text-text-tertiary">
@@ -171,6 +174,7 @@ export function ConversationThread(
           />
         ) : null}
       </div>
+      {open && props.context.threadContext ? props.context.threadContext(thread) : null}
       {open ? <ThreadComments {...props} /> : null}
       {open && thread.truncated === true ? (
         <p className="border-t border-border px-3 py-2 text-xs text-text-tertiary">

@@ -11,8 +11,17 @@ import {
   useOpenProviderLink,
 } from './inspector-links'
 
-/** The tab's data, as a sentence names it: `checks` or `conversation`. */
-type ReadSubject = 'checks' | 'conversation'
+/** The data that failed, as a sentence names it ("cannot read the checks"). */
+export type ReadSubject = 'checks' | 'conversation' | 'commits' | 'details' | 'log'
+
+/** The setup notice's label for each subject. */
+const ATTENTION_LABEL: Readonly<Record<ReadSubject, string>> = {
+  checks: 'Checks setup',
+  conversation: 'Conversation setup',
+  commits: 'Commits setup',
+  details: 'Change request setup',
+  log: 'Check log setup',
+}
 
 function failureSentence(
   failure: ChangeRequestFailure,
@@ -88,7 +97,7 @@ export function ChangeRequestReadFailure({
     return (
       <div className="p-4">
         <SourceControlAttentionNotice
-          label={subject === 'checks' ? 'Checks setup' : 'Conversation setup'}
+          label={ATTENTION_LABEL[subject]}
           attention={failure.attention}
           terminal={context.terminal}
           websiteUrl={url}

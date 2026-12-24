@@ -1,0 +1,24 @@
+import type { ChangeRequestState } from '@shared/types/change-request'
+
+/* The header's sentence about what the request merges, in the words of its state. */
+
+function commitsText(count: number | null) {
+  if (count === null) return 'its commits'
+  return `${count.toLocaleString()} ${count === 1 ? 'commit' : 'commits'}`
+}
+
+/**
+ * "mkoval wants to merge 3 commits into", for the branches that follow. A merged request's
+ * author no longer wants anything, and the host does not say who merged it.
+ */
+export function mergeSentenceLead(
+  state: ChangeRequestState,
+  author: string | null,
+  commits: number | null,
+) {
+  const who = author ?? 'The author'
+  const what = commitsText(commits)
+  if (state === 'merged') return `${what} by ${who} merged into`
+  if (state === 'closed') return `${who} wanted to merge ${what} into`
+  return `${who} wants to merge ${what} into`
+}

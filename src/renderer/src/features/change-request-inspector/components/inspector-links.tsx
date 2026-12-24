@@ -1,7 +1,8 @@
+import type { ChangeRequestReviewThread } from '@shared/types/change-request-conversation'
 import type { SourceControlProviderId } from '@shared/types/git'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { ExternalLink } from 'lucide-react'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, ReactNode } from 'react'
 import type { SourceControlAttentionNotice } from '@/features/session-summary/components'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
@@ -18,6 +19,10 @@ export interface InspectorContext {
   readonly provider: SourceControlProviderId | null
   readonly terminal: ComponentProps<typeof SourceControlAttentionNotice>['terminal']
   readonly onRecheck: () => Promise<void> | void
+  /** Times as ages ("3h ago") rather than clock times, as the Pull requests page shows them. */
+  readonly relativeTimes?: boolean
+  /** The code a review thread was written on, shown at the top of the open thread. */
+  readonly threadContext?: (thread: ChangeRequestReviewThread) => ReactNode
 }
 
 export function providerName(provider: SourceControlProviderId | null, url: string) {

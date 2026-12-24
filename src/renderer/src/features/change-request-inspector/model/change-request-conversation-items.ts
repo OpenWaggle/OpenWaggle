@@ -2,9 +2,13 @@ import type {
   ChangeRequestActivity,
   ChangeRequestComment,
   ChangeRequestReviewThread,
+  ChangeRequestTimelineEvent,
 } from '@shared/types/change-request-conversation'
 
-/* The Conversation tab's entries: comments, reviews and review threads, oldest first. */
+/*
+ * The Conversation tab's entries: comments, reviews and review threads, oldest first, and on the
+ * Pull requests page the timeline's events (pushes, labels, renames) among them.
+ */
 
 export type ConversationItem =
   | {
@@ -18,6 +22,12 @@ export type ConversationItem =
       readonly id: string
       readonly at: number
       readonly thread: ChangeRequestReviewThread
+    }
+  | {
+      readonly kind: 'event'
+      readonly id: string
+      readonly at: number
+      readonly event: ChangeRequestTimelineEvent
     }
 
 function timeOf(iso: string | undefined) {
@@ -34,7 +44,23 @@ function saysSomething(comment: ChangeRequestComment) {
   return comment.reviewVerdict === 'approve' || comment.reviewVerdict === 'request-changes'
 }
 
-export function conversationItems(activity: ChangeRequestActivity) {
+function timelineItems(activity: ChangeRequestActivity) {
+  return activity.timeline.map((event) => {
+    const item: ConversationItem = {
+      kind: 'event',
+      id: `event:${event.id}`,
+      at: timeOf(event.createdAt),
+      event,
+    }
+    return item
+  })
+}
+
+/** With `timeline`, the timeline's events join the comments and threads. */
+export function conversationItems(
+  activity: ChangeRequestActivity,
+  options: { readonly timeline?: boolean } = {},
+) {
   const comments = activity.conversation.filter(saysSomething).map((comment) => {
     const item: ConversationItem = {
       kind: 'comment',
@@ -53,7 +79,8 @@ export function conversationItems(activity: ChangeRequestActivity) {
     }
     return item
   })
-  return [...comments, ...threads].sort(
+  const events = options.timeline === true ? timelineItems(activity) : []
+  return [...comments, ...threads, ...events].sort(
     (left, right) => left.at - right.at || left.id.localeCompare(right.id),
   )
 }

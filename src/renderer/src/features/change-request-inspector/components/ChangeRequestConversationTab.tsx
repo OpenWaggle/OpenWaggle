@@ -8,6 +8,11 @@ import {
 } from '../model/change-request-conversation-items'
 import { ChangeRequestReadFailure } from './ChangeRequestReadFailure'
 import { ConversationComment, ConversationThread } from './ChangeRequestConversationEntries'
+import {
+  type ConversationDescription,
+  ConversationDescriptionEntry,
+  TimelineEventEntry,
+} from './ChangeRequestConversationExtras'
 import { type InspectorContext, providerName, TabReading, TruncatedNote } from './inspector-links'
 
 /** A review's own text counts as a comment. */
@@ -17,14 +22,18 @@ function counted(count: number, noun: string) {
 
 /**
  * Comments, reviews and review threads in the order they were written. Takes its width from its
- * container, so the same body serves the narrow inspector and a wide page.
+ * container, so the same body serves the narrow inspector and a wide page. With `description`
+ * (the Pull requests page), the request's description comes first and the timeline's events sit
+ * between the comments.
  */
 export function ChangeRequestConversationTab({
   url,
   context,
+  description,
 }: {
   readonly url: string
   readonly context: InspectorContext
+  readonly description?: ConversationDescription
 }) {
   const { outcome, refreshing, readAt } = useChangeRequestConversation(url)
   const queryClient = useQueryClient()
@@ -48,9 +57,9 @@ export function ChangeRequestConversationTab({
     )
   }
   const site = providerName(context.provider, url)
-  const items = conversationItems(outcome.value)
+  const items = conversationItems(outcome.value, { timeline: description !== undefined })
   const threads = outcome.value.reviewThreads.length
-  const comments = items.length - threads
+  const comments = items.filter((item) => item.kind === 'comment').length
   const unresolved = unresolvedThreadCount(outcome.value)
   const tally = `${counted(comments, 'comment')} · ${counted(threads, 'thread')}${threads > 0 ? `, ${String(unresolved)} unresolved` : ''}`
   return (
@@ -66,6 +75,11 @@ export function ChangeRequestConversationTab({
       {outcome.value.truncated ? (
         <TruncatedNote context={context} url={url} what="comments" />
       ) : null}
+      {description === undefined ? null : (
+        <div className="mx-auto mb-2 max-w-3xl px-4">
+          <ConversationDescriptionEntry description={description} />
+        </div>
+      )}
       {items.length === 0 ? (
         <p className="px-4 py-2 text-sm text-text-tertiary">No comments or reviews yet.</p>
       ) : (
@@ -79,9 +93,13 @@ export function ChangeRequestConversationTab({
                   site={site}
                   now={now}
                 />
-              ) : (
+              ) : null}
+              {item.kind === 'thread' ? (
                 <ConversationThread thread={item.thread} context={context} site={site} now={now} />
-              )}
+              ) : null}
+              {item.kind === 'event' ? (
+                <TimelineEventEntry event={item.event} context={context} now={now} />
+              ) : null}
             </li>
           ))}
         </ol>

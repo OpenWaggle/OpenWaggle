@@ -38,7 +38,7 @@ interface ChangeRequestPanelProps {
   readonly onClose: () => void
   readonly onSelectRequest: (url: string) => void
   readonly onOpenDiff: () => void
-  /** Renders comments' Markdown; the loader in `index.tsx` passes it (`inspector-markdown.tsx`). */
+  /** Renders comments' Markdown; the loader in the feature's `index.tsx` passes it (`inspector-markdown.tsx`). */
   readonly markdown: InspectorMarkdown
 }
 

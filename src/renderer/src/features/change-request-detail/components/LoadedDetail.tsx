@@ -1,0 +1,79 @@
+import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
+import { useQueryClient } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
+import { TabReading } from '@/features/change-request-inspector/components'
+import { useChangeRequestCommits } from '@/queries/change-request-page-sections'
+import {
+  useChangeRequestChecks,
+  useChangeRequestConversation,
+} from '@/queries/change-request-reads'
+import { useNow } from '@/shared/hooks/useNow'
+import { useDetailTab } from '../hooks/use-detail-tab'
+import type { DetailTab } from '../model/detail-tab'
+import { detailTabCounts } from '../model/detail-tab-counts'
+import { pageContext, readRequestAgain } from '../model/page-context'
+import type { ChangeRequestDetailProps } from './ChangeRequestDetail'
+import { DetailCommitsTab } from './DetailCommitsTab'
+import { DetailFacts } from './DetailFacts'
+import { DetailHeader } from './DetailHeader'
+import { DetailTabs } from './DetailTabs'
+
+/* The heavy tab bodies load when their tab first shows: Markdown, the log viewer, the diff. */
+const DetailConversationTab = lazy(() =>
+  import('./DetailConversationTab').then((module) => ({ default: module.DetailConversationTab })),
+)
+const DetailChecksTab = lazy(() =>
+  import('./DetailChecksTab').then((module) => ({ default: module.DetailChecksTab })),
+)
+
+type LoadedDetailProps = ChangeRequestDetailProps & { readonly page: ChangeRequestPageDetail }
+
+export function LoadedDetail({ url, page, onClose }: LoadedDetailProps) {
+  const { detail, capabilities } = page
+  const queryClient = useQueryClient()
+  const now = useNow()
+  const { tab, select } = useDetailTab()
+  const checks = useChangeRequestChecks(url).outcome
+  const conversation = useChangeRequestConversation(url).outcome
+  const commits = useChangeRequestCommits(url, null).outcome
+  const context = pageContext(detail.repository.provider, () => readRequestAgain(queryClient, url))
+  const checkList = checks?.ok === true ? checks.value.checks : null
+  const activity = conversation?.ok === true ? conversation.value : null
+  const commitCount = commits?.ok === true ? commits.value.totalCount : null
+  const renderTab = (shown: DetailTab) => {
+    if (shown === 'conversation') {
+      return (
+        <DetailConversationTab
+          url={url}
+          context={context}
+          description={{ author: detail.author, body: detail.body }}
+        />
+      )
+    }
+    if (shown === 'checks') {
+      return <DetailChecksTab url={url} context={context} logs={capabilities.checkLogs} />
+    }
+    if (shown === 'commits') return <DetailCommitsTab url={url} context={context} />
+    return null
+  }
+  return (
+    <>
+      <DetailHeader page={page} commitCount={commitCount} now={now} onClose={onClose}>
+        <DetailFacts page={page} checks={checkList} activity={activity} />
+      </DetailHeader>
+      <DetailTabs
+        selected={tab}
+        onSelect={select}
+        counts={detailTabCounts({
+          activity,
+          checks: checkList,
+          changedFiles: detail.changedFiles,
+          commits: commitCount,
+        })}
+        renderTab={(shown) => (
+          <Suspense fallback={<TabReading>Loading…</TabReading>}>{renderTab(shown)}</Suspense>
+        )}
+      />
+    </>
+  )
+}

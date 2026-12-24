@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react'
-import { ChangeRequestMarkdown } from './ChangeRequestMarkdown'
-import type { ChangeRequestPanel } from './ChangeRequestPanel'
+import { ChangeRequestMarkdown } from './components/ChangeRequestMarkdown'
+import type { ChangeRequestPanel } from './components/ChangeRequestPanel'
 
 type LoadedPanelProps = Omit<ComponentProps<typeof ChangeRequestPanel>, 'markdown'>
 
@@ -14,7 +14,7 @@ function renderMarkdown(text: string) {
 
 /** The Change request inspector loads on first open, in its own chunk (renderer-load B8). */
 export function loadChangeRequestPanel() {
-  return import('./ChangeRequestPanel').then((module) => ({
+  return import('./components/ChangeRequestPanel').then((module) => ({
     default: function LoadedChangeRequestPanel(props: LoadedPanelProps) {
       return <module.ChangeRequestPanel {...props} markdown={renderMarkdown} />
     },
