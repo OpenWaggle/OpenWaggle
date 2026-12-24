@@ -8,6 +8,7 @@ import {
   SETTINGS_KEY_MEMORY_PERSONAL_NOTES_IN_PROJECTS,
   SETTINGS_KEY_UPDATE_CHANNEL,
 } from './keys'
+import { appendInitialAppearanceWrite, isNewInstall } from './initial-appearance'
 import type { SettingsPatchWrite } from './persistence-plan'
 import type { buildSettingsSnapshot } from './snapshot'
 
@@ -31,10 +32,9 @@ export function withInitialAuthorizationMode(
   storedSettings: Parameters<typeof buildSettingsSnapshot>[0],
 ) {
   if (storedSettings[SETTINGS_KEY_DEFAULT_AUTHORIZATION_MODE] !== undefined) return storedSettings
-  const isNewInstall = Object.keys(storedSettings).length === 0
   return {
     ...storedSettings,
-    [SETTINGS_KEY_DEFAULT_AUTHORIZATION_MODE]: isNewInstall
+    [SETTINGS_KEY_DEFAULT_AUTHORIZATION_MODE]: isNewInstall(storedSettings)
       ? DEFAULT_SETTINGS.defaultAuthorizationMode
       : LEGACY_DEFAULT_AUTHORIZATION_MODE,
   }
@@ -117,5 +117,6 @@ export function collectInitialDefaultWrites(storedSettings: StoredSettings, sett
     writes.push({ key: SETTINGS_KEY_UPDATE_CHANNEL, value: settings.updateChannel })
   }
   appendInitialMemoryWrites(writes, storedSettings, settings)
+  appendInitialAppearanceWrite(writes, storedSettings, settings)
   return writes
 }

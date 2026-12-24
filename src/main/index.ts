@@ -8,6 +8,7 @@ import { MAC_DEV_DOCK_ICON_FILE } from '@shared/build-identity-runtime'
 import * as Effect from 'effect/Effect'
 import { shellProxy } from './desktop-shell/shell-proxy'
 import { applyPiNetworkProxy } from './adapters/network-proxy/network-proxy-module'
+import { followAppearanceSetting, showSavedAppearance } from './app-appearance'
 import { registerAppQuitCleanup } from './app-quit-cleanup'
 import { readInlineVisualizationSource } from './application/inline-visualization-source-service'
 import { applicationCliArguments } from './application-cli-arguments'
@@ -141,6 +142,9 @@ async function persistActiveRunsBeforeQuit() {
 
 async function bootstrapServicesAndWindow() {
   startupMark('bootstrap-start')
+  // The window opens in the saved Appearance (ADR 0105); it is read while the Host starts.
+  const savedAppearance = showSavedAppearance(appPaths.userData())
+  followAppearanceSetting(appPaths.userData())
   // Never awaited by startup: terminals, project actions and git wait for it themselves (A-F7).
   const shellEnvironment = installDesktopShellEnvironment({
     cacheFile: shellEnvironmentCacheFile(appPaths.userData()),
@@ -197,6 +201,7 @@ async function bootstrapServicesAndWindow() {
   startup.run()
   await hostHeadStart
   startupMark('session-host-underway')
+  await savedAppearance
 
   await openWindowThenRegisterIpc({
     registerProtocols: () =>

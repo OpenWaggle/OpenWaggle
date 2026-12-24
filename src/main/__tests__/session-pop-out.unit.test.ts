@@ -30,6 +30,7 @@ describe('Session pop-out', () => {
       appIconPath: harness.dependencies.appIconPath,
       bounds,
       openLink: expect.any(Function),
+      backgroundColor: '#141719',
     })
     const [opened] = popOutFakes()
     expect(harness.shell.guardEmbeddedFrames).toHaveBeenCalledExactlyOnceWith(opened?.webContents)

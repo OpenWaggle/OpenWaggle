@@ -1,5 +1,6 @@
 import { Schema } from '@shared/schema'
 import {
+  appearanceChoiceSchema,
   appearanceMotionPreferenceSchema,
   appearanceTerminalPalettePreferencesSchema,
   appearanceTypographyPreferencesSchema,
@@ -140,6 +141,10 @@ const decodeStoredTerminalPalette = Schema.decodeUnknownOption(storedTerminalPal
 
 const decodeStoredAppearance = Schema.decodeUnknownOption(
   Schema.Struct({
+    appearance: lenientWithFallback(
+      appearanceChoiceSchema,
+      () => DEFAULT_APPEARANCE_PREFERENCES.appearance,
+    ),
     typography: lenientResolved(appearanceTypographyPreferencesSchema, resolveTypography),
     terminalPalette: lenientResolved(appearanceTerminalPalettePreferencesSchema, (raw) =>
       Option.getOrElse(

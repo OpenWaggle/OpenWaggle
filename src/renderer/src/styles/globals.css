@@ -1502,8 +1502,8 @@
  * `@theme static` values, which apply whenever no other Appearance overrides them. The light
  * Appearance (ADR 0105) gives a value to every colour the `@theme static` block writes as a
  * literal; `bun run check:contrast` fails a literal it leaves dark. The debug Appearance is a
- * dev/test-only proof that every role actually re-renders: each value is loud and distinct, and
- * runtime-gated.
+ * test-only proof that every role actually re-renders: each value is loud and distinct. Only tests
+ * set `data-theme="debug"`; nothing in the app selects it.
  */
 :root[data-theme="dark"] {
   /* Chart series, kept apart from the state roles so a layer never reads as one. */
@@ -1542,7 +1542,7 @@
 }
 
 /*
- * Light Appearance (ADR 0105). Nothing in Settings selects it yet.
+ * Light Appearance (ADR 0105): Light in Settings > Appearance, or System on a light computer.
  *
  * Surfaces: a white main surface (--color-bg), a grey sidebar and panels (--color-bg-secondary),
  * and cards one step greyer again. Every text role clears 4.5:1 on all five surfaces; the binding

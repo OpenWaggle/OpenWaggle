@@ -4,6 +4,7 @@ import { Button } from '@/shared/ui/Button'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 import { useUIStore } from '@/shell/ui-store'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
+import { AppearanceChoiceSettings } from './AppearanceChoiceSettings'
 import { SyntaxThemePicker } from './SyntaxThemePicker'
 import { TerminalPaletteSettings } from './TerminalPaletteSettings'
 import { TypographySettings } from './TypographySettings'
@@ -199,6 +200,7 @@ export function AppearanceSection() {
           provide the base; these preferences stay yours across projects and worktrees.
         </p>
       </header>
+      <AppearanceChoiceSettings />
       <SyntaxThemePicker />
       <TerminalPaletteSettings />
       <TypographySettings />

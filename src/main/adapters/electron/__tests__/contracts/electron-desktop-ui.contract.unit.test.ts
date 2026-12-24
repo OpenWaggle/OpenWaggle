@@ -5,6 +5,7 @@ import { desktopMenusContract } from '../../../../ports/desktop-shell/__tests__/
 import { desktopWindowsContract } from '../../../../ports/desktop-shell/__tests__/contracts/desktop-windows.contract'
 import { osShellContract } from '../../../../ports/desktop-shell/__tests__/contracts/os-shell.contract'
 import { systemNotificationsContract } from '../../../../ports/desktop-shell/__tests__/contracts/system-notifications.contract'
+import { windowAppearanceContract } from '../../../../ports/desktop-shell/__tests__/contracts/window-appearance.contract'
 import type { DesktopWindow } from '../../../../ports/desktop-shell/desktop-windows'
 import { prepareElectronShell } from './electron-shell'
 
@@ -105,5 +106,16 @@ runContract(systemNotificationsContract, async () => {
     shownTitles: () => electron.notifications.shown.map((shown) => String(shown.options.title)),
     clickLast: () => electron.notifications.shown.at(-1)?.emit('click'),
     enterAutomation,
+  }
+})
+
+runContract(windowAppearanceContract, async () => {
+  const { electron, openWindow } = await prepareWindows()
+  const { electronWindowAppearance } = await import('../../electron-window-appearance')
+  return {
+    subject: electronWindowAppearance,
+    openWindow,
+    systemIsDark: (dark) => electron.nativeTheme.setSystemDark(dark),
+    backgroundOf: (window) => electron.windows.fromId(window.id)?.backgroundColor ?? '',
   }
 })

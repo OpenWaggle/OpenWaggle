@@ -71,6 +71,10 @@ vi.mock('../desktop-shell/app-lifecycle', () => ({
 vi.mock('../desktop-shell/web-security', () => ({
   webSecurity: { guardEmbeddedFrames: shell.guardEmbeddedFrames },
 }))
+// Windows open on the dark background (`app-appearance.ts`).
+vi.mock('../desktop-shell/window-appearance', () => ({
+  windowAppearance: { drawsDark: () => true },
+}))
 vi.mock('../ipc/typed-ipc', () => ({
   typedHandle: (channel: string, handler: (...args: unknown[]) => Effect.Effect<unknown>) =>
     shell.handlers.set(channel, handler),

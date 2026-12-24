@@ -47,7 +47,7 @@ The usage statistics switch is off and locked in a Dev build, during an automate
 | **New preview tabs use** | Any browser profile | **Default** | The profile a new preview tab opens with. You can change it per tab. |
 | **Viewport** | **Fill available space**, or a device size | **Fill available space** | The device size of a new tab. |
 | **Zoom** | 25 % to 500 % | 100 % | The page zoom of a new tab. |
-| **Appearance** | **System**, **Light**, **Dark** | **System** | The color scheme pages see in their media queries. |
+| **Appearance** | **System**, **Light**, **Dark** | **System** | The color scheme pages see in their media queries, where **System** passes on OpenWaggle's own Appearance in the app's preview ([not in the headless browser](/docs/developer-workflow/browser-preview#when-the-desktop-app-is-not-open)). |
 | **Recording** | 30 FPS, 60 FPS | 30 FPS | Frames per second for preview recordings. |
 | **Show agent-opened previews** | On, off | On | Shows a floating preview when an agent opens one without saying where. |
 
@@ -84,6 +84,7 @@ Lists every keyboard command and project action shortcut, with search, **Add bin
 
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
+| **Appearance** (under **Light and dark**) | **System**, **Light**, **Dark** | **System** for a new install, **Dark** for an install that already existed | The Appearance of every window, pop-outs included, which under **System** follows the operating system as it changes. |
 | **Color and syntax** | A theme for each of **Light**, **Dark**, **High Contrast Light** and **High Contrast Dark** | Light+, Dark+, GitHub Light High Contrast, GitHub Dark High Contrast | Code colors in the editor, Markdown, diffs, search and data views. |
 | **Terminal colors** | A color for **Background**, **Foreground**, **Cursor**, **Selection** and **Scrollbar** | The active syntax theme's colors | Terminal-only colors. **Reset to theme** removes your changes. |
 | **Interface** font | A font from the list, or a CSS font stack | System UI | Navigation and controls. |

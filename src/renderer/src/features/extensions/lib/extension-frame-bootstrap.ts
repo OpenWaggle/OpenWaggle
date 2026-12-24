@@ -13,13 +13,13 @@ import type {
 } from '@shared/extension-sdk'
 import { createPlainExtensionSyntaxResult } from '@shared/extension-sdk'
 import type { ExtensionSdkInvokeRequest } from '@shared/extension-sdk-core'
-import { extensionThemeCssVariableEntries } from '@shared/extension-theme'
 import type { ExtensionInvokeResult } from '@shared/types/extension-broker'
 import type { ExtensionFrameConfig } from '@shared/types/extension-frame'
 import type { JsonValue } from '@shared/types/json'
 import type { OpenWaggleExtensionMountContext } from './extension-federated-module'
 import { type PendingFrameCalls, settleFrameResult } from './extension-frame-bootstrap-results'
 import { createFrameExtensionSdk } from './extension-frame-bootstrap-sdk'
+import { applyExtensionFrameTheme } from './extension-frame-theme'
 import { decodedParentMessage, isFederatedModule } from './extension-frame-bootstrap-validation'
 
 const RESIZE_OBSERVER_TYPE = 'function'
@@ -233,12 +233,6 @@ function mountContext(input: {
   } satisfies OpenWaggleExtensionMountContext
 }
 
-function applyExtensionTheme(config: ExtensionFrameConfig) {
-  for (const entry of extensionThemeCssVariableEntries(config.context.theme)) {
-    document.documentElement.style.setProperty(entry.name, entry.value)
-  }
-}
-
 function handleParentMessage(root: HTMLElement, event: MessageEvent<unknown>) {
   if (event.source !== window.parent) {
     return
@@ -261,7 +255,7 @@ function handleParentMessage(root: HTMLElement, event: MessageEvent<unknown>) {
     }
 
     activeConfig = message.config
-    applyExtensionTheme(message.config)
+    applyExtensionFrameTheme(document.documentElement, message.config.context.theme)
     void mountExtensionFrame({ config: message.config, root })
     return
   }

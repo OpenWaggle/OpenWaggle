@@ -1,6 +1,7 @@
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { runStoreEffect } from '../store-runtime'
+import { isNewInstall, withInitialAppearance } from './initial-appearance'
 import {
   type MemorySetupProfile,
   needsInitialMemorySetup,
@@ -31,16 +32,19 @@ function profileHasSessions() {
 
 /**
  * The saved settings with the first-time defaults of a profile that has not saved them yet: the
- * access mode and Memory's first-time choice. Only a profile whose Memory choice is unsaved reads
- * the Sessions table, once per process.
+ * access mode, the Appearance and Memory's first-time choice. Only a profile whose Memory choice is
+ * unsaved reads the Sessions table, once per process.
  */
 export async function withInitialDefaults(
   storedSettings: Parameters<typeof withInitialAuthorizationMode>[0],
 ) {
-  const withMode = withInitialAuthorizationMode(storedSettings)
-  if (!needsInitialMemorySetup(storedSettings)) return withMode
+  const withChoices = withInitialAppearance(
+    withInitialAuthorizationMode(storedSettings),
+    isNewInstall(storedSettings),
+  )
+  if (!needsInitialMemorySetup(storedSettings)) return withChoices
   memorySetupProfile ??= (await profileHasSessions()) ? 'existing' : 'new'
-  return withInitialMemorySetup(withMode, memorySetupProfile)
+  return withInitialMemorySetup(withChoices, memorySetupProfile)
 }
 
 /** Part of `resetSettingsStoreForTests`: the next read decides again from the database. */

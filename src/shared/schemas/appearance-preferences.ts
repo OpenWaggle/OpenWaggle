@@ -1,5 +1,6 @@
 import { Schema, SchemaCheck } from '@shared/schema'
 import {
+  APPEARANCE_CHOICES,
   APPEARANCE_MOTION_PREFERENCES,
   CODE_FONT_SIZE_MAX,
   CODE_FONT_SIZE_MIN,
@@ -91,8 +92,11 @@ export const appearanceTerminalPalettePreferencesSchema = Schema.Struct({
 
 export const appearanceMotionPreferenceSchema = Schema.Literals(APPEARANCE_MOTION_PREFERENCES)
 
+export const appearanceChoiceSchema = Schema.Literals(APPEARANCE_CHOICES)
+
 /** The persisted Appearance section: the single source of the types in `@shared/types/appearance-preferences`. */
 export const appearancePreferencesSchema = Schema.Struct({
+  appearance: appearanceChoiceSchema,
   typography: appearanceTypographyPreferencesSchema,
   terminalPalette: appearanceTerminalPalettePreferencesSchema,
   motion: appearanceMotionPreferenceSchema,

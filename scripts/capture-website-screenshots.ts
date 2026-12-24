@@ -123,7 +123,10 @@ async function launchApp(
 async function configureProject(page: Page, projectPath: string) {
   await page.evaluate(
     async ({ nextProjectPath, projectName }) => {
+      const { appearancePreferences } = await window.api.getSettings()
       await window.api.updateSettings({
+        // A new install follows the computer's Appearance; images stay Dark on every machine.
+        appearancePreferences: { ...appearancePreferences, appearance: 'dark' },
         projectPath: nextProjectPath,
         recentProjects: [nextProjectPath],
         projectDisplayNames: { [nextProjectPath]: projectName },
