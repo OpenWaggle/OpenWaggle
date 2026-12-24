@@ -115,7 +115,10 @@ function save(userDataDirectory: string, choice: AppearanceChoice) {
   wanted = choice
   if (writing) return
   writing = true
-  saving = writeWanted(userDataDirectory).catch((error: unknown) => {
+  // Started inside a promise, so a write that throws before it returns one still reaches the catch.
+  saving = new Promise<void>((resolve) => {
+    resolve(writeWanted(userDataDirectory))
+  }).catch((error: unknown) => {
     writing = false
     logger.warn('The Appearance could not be saved', describeError(error))
   })

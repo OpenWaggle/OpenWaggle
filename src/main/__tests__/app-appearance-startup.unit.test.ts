@@ -8,6 +8,7 @@ const startup = vi.hoisted(() => ({
   choices: new Array<AppearanceChoice>(),
   setChoiceFails: false,
   saveFails: false,
+  saveThrows: false,
   saves: new Array<AppearanceChoice>(),
   warnings: new Array<string>(),
 }))
@@ -17,6 +18,10 @@ vi.mock('../app-appearance-file', () => ({
   readSavedAppearance: () => startup.read.promise,
   existingInstallAppearance: () => Promise.resolve(null),
   saveAppearance: (_userData: string, choice: AppearanceChoice) => {
+    if (startup.saveThrows) {
+      startup.saveThrows = false
+      throw new Error('The path could not be built.')
+    }
     if (startup.saveFails) {
       startup.saveFails = false
       return Promise.reject(new Error('The disk went away.'))
@@ -58,9 +63,25 @@ beforeEach(() => {
   startup.choices.length = 0
   startup.setChoiceFails = false
   startup.saveFails = false
+  startup.saveThrows = false
   startup.saves.length = 0
   startup.warnings.length = 0
 })
+
+/** Starts following Settings; the returned function publishes Settings with `choice`. */
+async function followedSettings(appearance: Awaited<ReturnType<typeof loadAppearance>>) {
+  const { publishSettingsStoreState } = await import('../store/authoritative-settings')
+  appearance.followAppearanceSetting('/profile')
+  return (choice: AppearanceChoice) =>
+    publishSettingsStoreState(
+      true,
+      {
+        ...DEFAULT_SETTINGS,
+        appearancePreferences: { ...DEFAULT_SETTINGS.appearancePreferences, appearance: choice },
+      },
+      true,
+    )
+}
 
 describe('the saved Appearance at start-up', () => {
   it('opens the window without it when the disk is slow, and draws it when it arrives', async () => {
@@ -85,19 +106,23 @@ describe('the saved Appearance at start-up', () => {
 
   it('keeps saving the choice after a save that failed outright', async () => {
     const appearance = await loadAppearance()
-    const { publishSettingsStoreState } = await import('../store/authoritative-settings')
-    const settingsArrive = (choice: AppearanceChoice) =>
-      publishSettingsStoreState(
-        true,
-        {
-          ...DEFAULT_SETTINGS,
-          appearancePreferences: { ...DEFAULT_SETTINGS.appearancePreferences, appearance: choice },
-        },
-        true,
-      )
-    appearance.followAppearanceSetting('/profile')
+    const settingsArrive = await followedSettings(appearance)
 
     startup.saveFails = true
+    settingsArrive('light')
+    await appearance.appearanceSavesSettledForTests()
+    settingsArrive('dark')
+    await appearance.appearanceSavesSettledForTests()
+
+    expect(startup.saves).toEqual(['dark'])
+    expect(startup.warnings).toContain('The Appearance could not be saved')
+  })
+
+  it('keeps saving the choice after a save that threw before it started', async () => {
+    const appearance = await loadAppearance()
+    const settingsArrive = await followedSettings(appearance)
+
+    startup.saveThrows = true
     settingsArrive('light')
     await appearance.appearanceSavesSettledForTests()
     settingsArrive('dark')
