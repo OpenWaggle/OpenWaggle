@@ -83,6 +83,16 @@ describe('Host-owned project authorization boundary', () => {
     expect((await loadProjectConfig(projectPath)).authorizationGrants ?? []).toEqual([])
   })
 
+  it('revokes with no project open without touching any project file', async () => {
+    await invoke('authorization-grants:grant', [projectPath, key])
+    await expect(invoke('authorization-grants:revoke', ['', key])).resolves.toMatchObject({
+      response: { result: { kind: 'undefined' } },
+    })
+    expect((await loadProjectConfig(projectPath)).authorizationGrants).toEqual([
+      { ...key, grantedAt: expect.any(Number) },
+    ])
+  })
+
   describe.each(channels)('%s', (channel) => {
     it.each([
       { callerId: 'cli:external' },
@@ -121,13 +131,15 @@ describe('Host-owned project authorization boundary', () => {
       },
     )
 
-    it.each([null, '', 123, 'relative/project'])(
-      'rejects invalid project path %j',
-      async (invalidPath) => {
-        await expect(invoke(channel, [invalidPath, key])).rejects.toThrow('Project path')
-        expect(await fs.readdir(projectPath)).toEqual([])
-      },
-    )
+    // A revoke with '' (no project open) reaches only this machine's approvals.
+    it.each(
+      channel === 'authorization-grants:grant'
+        ? [null, '', 123, 'relative/project']
+        : [null, 123, 'relative/project'],
+    )('rejects invalid project path %j', async (invalidPath) => {
+      await expect(invoke(channel, [invalidPath, key])).rejects.toThrow('Project path')
+      expect(await fs.readdir(projectPath)).toEqual([])
+    })
 
     it.each([0, 1, 3])('rejects wrong argument count %s', async (count) => {
       const args = [projectPath, key, 'extra'].slice(0, count)

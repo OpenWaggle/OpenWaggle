@@ -69,6 +69,7 @@ export function shortcutBindingsFromRules(rules: ShortcutRules) {
     'rightPanel.files': null,
     'rightPanel.resources': null,
     'rightPanel.hive': null,
+    'rightPanel.linkedItems': null,
     'session.copyLink': null,
     'session.popOut': null,
   }

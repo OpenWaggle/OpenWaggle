@@ -10,7 +10,8 @@ const NO_NEW_AUTHORITY =
  * What the agent should do about these changes: only the lines the changes call for, so a wake
  * about passing checks does not tell it to fix a failure or answer comments that are not there.
  * A merge or close comes first: the failures and comments that arrived with it are shown, and
- * call for no more work on the branch. Every list says whose text the message quotes.
+ * call for no more work on the branch. A watch stopped because its checks keep failing asks for no
+ * further fix, since another attempt is what the cap stops. Every list says whose text the message quotes.
  */
 export function watchPlaybook(changes: readonly WatchChange[]) {
   const has = (kind: WatchChange['kind']) => changes.some((change) => change.kind === kind)
@@ -19,6 +20,15 @@ export function watchPlaybook(changes: readonly WatchChange[]) {
     lines.push(
       `- The request is ${has('merged') ? 'merged' : 'closed'}, so nothing is left to do on it. Push nothing to its branch and do not reopen it because of this message. Tell the person in one line, with anything above they should know.`,
       QUOTED,
+    )
+    return lines.join('\n')
+  }
+  const stuck = changes.find((change) => change.kind === 'checks-keep-failing')
+  if (stuck !== undefined) {
+    lines.push(
+      `- The checks failed in ${stuck.count} messages in a row, so do not push another fix because of this one. Tell the person in one line which checks keep failing and that the watch stopped, with anything above they should know. Start a new watch with pull_request_watch only if they ask.`,
+      QUOTED,
+      NO_NEW_AUTHORITY,
     )
     return lines.join('\n')
   }

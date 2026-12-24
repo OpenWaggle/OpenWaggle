@@ -10,9 +10,11 @@ import type { MainLazyModule } from './main-lazy-modules'
 /**
  * The agent's pull request tools past their registration (issue #702,
  * src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file.ts), built from
- * OpenWaggle's own source. Its peers are the main bundle's modules it imports (the tools' schemas,
- * the authorize channel, redaction, the change-request URL parser), so the file holds no copy of
- * a module the main bundle holds (`peers.sources`, checked by `check:main-bundle`).
+ * OpenWaggle's own source. It also holds the rules of the writes' approvals with this machine's
+ * file of them, and a window's reads of a request by its URL. Its peers are the main bundle's
+ * modules it imports (the tools' schemas, the authorize channel, redaction, the change-request URL
+ * parser, file access, the logger), so the file holds no copy of a module the main bundle holds
+ * (`peers.sources`, checked by `check:main-bundle`).
  */
 export const PULL_REQUEST_TOOLS_LAZY_MODULE: MainLazyModule = {
   entry: path.resolve('src/main/adapters/pi/pull-request-tools/pull-request-tools-module-entry.ts'),

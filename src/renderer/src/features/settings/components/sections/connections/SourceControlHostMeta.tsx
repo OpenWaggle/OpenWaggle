@@ -1,6 +1,7 @@
 import { match } from '@openwaggle/ts-match'
 import type { ProviderCredentialInUse, SourceControlHostEntry } from '@shared/types/git'
 import { Fragment, type ReactNode, useState } from 'react'
+import { cn } from '@/shared/lib/cn'
 
 /** How the provider was decided, in the user's words. */
 function sourceLabel(entry: SourceControlHostEntry) {
@@ -137,7 +138,13 @@ function credentialParts(entry: SourceControlHostEntry, thisYear: number) {
  * one run of parts. A non-breaking space keeps each separator on the line of the part before it,
  * and screen readers hear a comma instead of the dot.
  */
-export function SourceControlHostMeta({ entry }: { readonly entry: SourceControlHostEntry }) {
+export function SourceControlHostMeta({
+  entry,
+  className,
+}: {
+  readonly entry: SourceControlHostEntry
+  readonly className?: string
+}) {
   // A date this year leaves the year out; the year is read once, not on every render.
   const [thisYear] = useState(() => new Date().getFullYear())
   const parts: MetaPart[] = [
@@ -146,7 +153,7 @@ export function SourceControlHostMeta({ entry }: { readonly entry: SourceControl
   ]
   const shown = parts.filter((part) => part.node !== null)
   return (
-    <p className="mt-0.5 text-xs leading-5 text-text-tertiary">
+    <p className={cn('mt-0.5 text-xs leading-5 text-text-tertiary', className)}>
       {shown.map((part, index) => (
         <Fragment key={part.key}>
           {index > 0 ? (

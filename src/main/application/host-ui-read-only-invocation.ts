@@ -22,6 +22,8 @@ export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
     'sessions:list-pending-reports',
     'linked-change-requests:list',
     'linked-change-requests:summaries',
+    // A provider read through the change-request service's cache; it writes nothing.
+    'change-request:read',
     'sessions:note-change-state',
     'sessions:list-saved-notes',
     'first-run:detect-ollama',

@@ -29,6 +29,8 @@ interface LifecycleMocks {
   readonly resolveChangeRequestForRef: TestMock
   readonly listResourcePage: TestMock
   readonly findResourceByLocator: TestMock
+  /** The Session's Linked change requests, as `listForSession` answers them. */
+  readonly listLinks: TestMock
   readonly typedHandle: TestMock
   /** Which registration kind each channel used: `host` runs in the Session Host when attached. */
   readonly registrationKinds: Map<string, 'host' | 'relaying' | 'window'>
@@ -47,6 +49,7 @@ const hoistedLifecycleMocks: LifecycleMocks = vi.hoisted(() => ({
   resolveChangeRequestForRef: vi.fn(),
   listResourcePage: vi.fn(),
   findResourceByLocator: vi.fn(),
+  listLinks: vi.fn(),
   typedHandle: vi.fn(),
   registrationKinds: new Map(),
   showMessageBox: vi.fn(),
@@ -96,6 +99,12 @@ vi.mock('../../ports/session-resource-repository', () => ({
   SessionResourceRepository: Effect.succeed({
     listPage: hoistedLifecycleMocks.listResourcePage,
     findByLocator: hoistedLifecycleMocks.findResourceByLocator,
+  }),
+}))
+
+vi.mock('../../ports/linked-change-request-repository', () => ({
+  LinkedChangeRequestRepository: Effect.succeed({
+    listForSession: hoistedLifecycleMocks.listLinks,
   }),
 }))
 
@@ -231,6 +240,7 @@ export function resetLifecycleHandlers() {
     }),
   )
   hoistedLifecycleMocks.findResourceByLocator.mockReset().mockReturnValue(Effect.succeed(null))
+  hoistedLifecycleMocks.listLinks.mockReset().mockReturnValue(Effect.succeed([]))
   hoistedLifecycleMocks.resolveChangeRequestForRef
     .mockReset()
     .mockResolvedValue({ ok: true, changeRequest: details() })

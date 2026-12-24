@@ -4,6 +4,10 @@ import type { LexicalEditor } from 'lexical'
 import type { RefObject } from 'react'
 import { catalogModel, useProviderStore } from '@/features/providers/state'
 import { GUI_COMMAND_REQUIRES_IDLE_MESSAGE, isGuiOnlyComposerCommand } from '../commands'
+import {
+  linkMentionedChangeRequests,
+  mentionedChangeRequestUrls,
+} from '../lib/change-request-mention-links'
 import { clearEditor } from '../lib/lexical-utils'
 import { consumeSendResult, logExpectedSendRefusal, logShownSendFailure } from '../lib/send-result'
 import { trackComposerSubmission } from '../state/composer-activity-store'
@@ -31,6 +35,12 @@ import { useComposerModel } from './useComposerModel'
 import { useParallelWaggleSubmit } from './useParallelWaggleSubmit'
 
 const pendingQueuedSubmissions = new Map<string, Promise<boolean>>()
+
+/** Read before the editor clears: the `#` chips the sent text still holds. */
+function sentMentions(text: string, editorRef: RefObject<LexicalEditor | null>) {
+  const editor = useComposerStore.getState().lexicalEditor ?? editorRef.current
+  return mentionedChangeRequestUrls(editor).filter((url) => text.includes(url))
+}
 
 interface UseComposerSubmissionInput {
   readonly onSend: (payload: AgentSendPayload) => Promise<void> | void | false
@@ -159,14 +169,27 @@ export function useComposerSubmission({
   }
 
   function submitPayload(payload: AgentSendPayload) {
-    if (useComposerStore.getState().parallelWaggle) return submitParallel(payload)
+    if (useComposerStore.getState().parallelWaggle) {
+      const mentions = sentMentions(payload.text, editorRef)
+      const started = submitParallel(payload)
+      if (started !== false) linkMentionedChangeRequests(mentions, started, { shownOnly: true })
+      return started
+    }
     const draftSnapshot = captureCurrentComposerDraft()
     const pendingKey = queuedSubmissionKey(draftSnapshot, payload)
     const pending = pendingQueuedSubmissions.get(pendingKey)
     if (pending) return pending
+    const mentions = sentMentions(payload.text, editorRef)
     const dispatch = dispatchPayload(payload)
     if (dispatch.type === 'blocked') return false
     if (dispatch.type === 'sent') {
+      linkMentionedChangeRequests(
+        mentions,
+        (dispatch.completion ?? Promise.resolve()).then(
+          () => true,
+          () => false,
+        ),
+      )
       if (clearOnSubmit) markAttachmentsSubmitted(payload.attachments)
       finishSuccessfulSubmission(payload)
       if (dispatch.completion) {
@@ -210,6 +233,7 @@ export function useComposerSubmission({
       () => false,
     )
     pendingQueuedSubmissions.set(pendingKey, result)
+    linkMentionedChangeRequests(mentions, result)
     // A Follow-up edit waits for this: acknowledgement clears the draft that submitted it.
     // `result` settles to false on a refusal and never rejects.
     void trackComposerSubmission(draftSnapshot.activeDraftContextKey, result)

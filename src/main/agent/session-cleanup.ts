@@ -1,5 +1,5 @@
 import type { SessionId } from '@shared/types/brand'
-import { clearSessionGrants } from '../application/agent-authorization-grants'
+import { clearSessionGrants } from '../application/agent-session-authorization-grants'
 
 /**
  * Cleanup per-session runtime state owned outside the Pi session.

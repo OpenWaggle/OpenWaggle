@@ -1,12 +1,12 @@
 ---
 title: "Right panel and panel rail"
-description: "Open Changes, Project Actions, Scheduled, Browser, Files, the Session Tree, Resources, the Hive panel and extension panels from one rail, and arrange it the way you work."
+description: "Open Changes, Project Actions, Scheduled, Browser, Files, the Session Tree, Resources, Linked items, the Hive panel and extension panels from one rail, and arrange it the way you work."
 order: 3
 section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-The right panel shows one panel at a time beside the conversation: Changes, Project Actions, Scheduled (the project's [scheduled tasks](/docs/using-openwaggle/scheduled-tasks)), Browser, Files, the Session Tree, Resources, the Hive panel, or a panel from an extension. The panel rail on its right edge is how you move between them.
+The right panel shows one panel at a time beside the conversation: Changes, Project Actions, Scheduled (the project's [scheduled tasks](/docs/using-openwaggle/scheduled-tasks)), Browser, Files, the Session Tree, Resources, Linked items (the session's [pull requests](/docs/using-openwaggle/session-summary#follow-the-sessions-pull-requests)), the Hive panel, or a panel from an extension. The panel rail on its right edge is how you move between them.
 
 Changes and Project Actions act on a project, so a [chat](/docs/using-openwaggle/chats) doesn't offer them, on the rail, in All panels or by shortcut. In a chat, Files shows the chat's folder.
 
@@ -36,7 +36,7 @@ To move an icon, press and hold it until it lifts, then drag it. A quick click o
 
 To take a panel off the rail, or put it back, use its pin in All panels, or right-click its icon and choose **Remove from rail**. A panel you remove stays in All panels.
 
-To go back to the default order, choose **Reset rail** in All panels or in the right-click menu. The default order is Changes, Project Actions, Scheduled, Browser, Files, Session Tree, Resources, Hive, then extension panels in the order you installed them.
+To go back to the default order, choose **Reset rail** in All panels or in the right-click menu. The default order is Changes, Project Actions, Scheduled, Browser, Files, Session Tree, Resources, Linked items, Hive, then extension panels in the order you installed them.
 
 ## Keep the rail visible
 

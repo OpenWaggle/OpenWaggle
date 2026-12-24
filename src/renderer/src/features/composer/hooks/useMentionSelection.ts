@@ -1,28 +1,19 @@
-import type { FileSuggestion } from '@shared/types/composer'
-import {
-  $createTextNode,
-  $getSelection,
-  $isRangeSelection,
-  $isTextNode,
-  type LexicalEditor,
-} from 'lexical'
-import { $createFileMentionNode } from '../components/nodes/FileMentionNode'
-import type { MentionMatch } from '../lib/mention-match'
-
-interface UseMentionSelectionInput {
-  readonly editor: LexicalEditor
-  readonly match: MentionMatch | null
-  readonly onClose: () => void
-}
+import { $createTextNode, $getSelection, $isRangeSelection, $isTextNode } from 'lexical'
+import type { MentionSelectionInput as UseMentionSelectionInput } from '@/features/change-request-links/model'
 
 /**
- * Returns the mention-commit handler. Deliberately a plain function, not a
- * useEffectEvent: the result is passed as a prop to the dropdown (and to the
- * keyboard hook), and useEffectEvent results must only be called from Effects in
- * the component that created them (react-doctor/rules-of-hooks).
+ * Returns the mention-commit handler: the trigger and its query become the item's chip, followed
+ * by a space. Deliberately a plain function, not a useEffectEvent: the result is passed as a prop
+ * to the dropdown (and to the keyboard hook), and useEffectEvent results must only be called from
+ * Effects in the component that created them (react-doctor/rules-of-hooks).
  */
-export function useMentionSelection({ editor, match, onClose }: UseMentionSelectionInput) {
-  return (item: FileSuggestion) => {
+export function useMentionSelection<Item>({
+  editor,
+  match,
+  onClose,
+  createNode,
+}: UseMentionSelectionInput<Item>) {
+  return (item: Item) => {
     editor.update(() => {
       const selection = $getSelection()
       if (!$isRangeSelection(selection) || !match) return
@@ -31,12 +22,12 @@ export function useMentionSelection({ editor, match, onClose }: UseMentionSelect
       if (!$isTextNode(anchorNode)) return
 
       const textContent = anchorNode.getTextContent()
-      const beforeAt = textContent.slice(0, match.startOffset)
+      const beforeTrigger = textContent.slice(0, match.startOffset)
       const afterQuery = textContent.slice(match.startOffset + 1 + match.query.length)
-      const mentionNode = $createFileMentionNode(item.path, item.basename)
+      const mentionNode = createNode(item)
       const trailingText = $createTextNode(`${afterQuery} `)
 
-      anchorNode.setTextContent(beforeAt)
+      anchorNode.setTextContent(beforeTrigger)
       anchorNode.insertAfter(mentionNode)
       mentionNode.insertAfter(trailingText)
       trailingText.select()

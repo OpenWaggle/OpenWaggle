@@ -2,6 +2,7 @@ import { THINKING_LEVEL_LABELS } from '@shared/constants/thinking-level-labels'
 import { SupportedModelId } from '@shared/types/brand'
 import { GitMerge } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
 import { Select } from '@/shared/ui/Select'
@@ -123,6 +124,10 @@ function FuseBar({
 }
 
 function KeepBar({ keep, busy }: { readonly keep: KeepConfirmation; readonly busy: boolean }) {
+  // A small bar that renders rarely: unmemoized, it fits the initial bundle with Escape added.
+  'use no memo'
+  // Escape cancels as Cancel does, and does nothing while Keep runs and Cancel is off.
+  useEscapeHotkey(keep.onCancel, { enabled: !busy })
   return (
     <BarFrame label="Keep confirmation">
       <span className="min-w-0 truncate text-xs text-text-primary">
@@ -135,7 +140,8 @@ function KeepBar({ keep, busy }: { readonly keep: KeepConfirmation; readonly bus
         onChange={(event) => keep.onRemoveOtherWorktreesChange(event.target.checked)}
       />
       <span className="ml-auto flex flex-none items-center gap-1.5">
-        <Button variant="ghost" size="sm" disabled={busy} onClick={keep.onCancel}>
+        {/* Keep archives the other members, so the bar opens on Cancel (docs/agents/design.md). */}
+        <Button variant="ghost" size="sm" disabled={busy} autoFocus onClick={keep.onCancel}>
           Cancel
         </Button>
         <Button variant="primary" size="sm" disabled={busy} onClick={keep.onConfirm}>

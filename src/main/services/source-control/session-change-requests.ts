@@ -3,23 +3,29 @@ import type {
   ChangeRequestDetailsResult,
   ChangeRequestPanelResult,
   SourceControlFailure,
-  SourceControlProviderInfo,
-  SourceControlRepositoryIdentity,
 } from '@shared/types/git'
 import { toSourceControlFailure } from '@shared/types/change-request-driver'
 import { vcsChangeRequestOf } from '@shared/types/change-request-hosted'
-import { sourceControlRepositoryKey } from '@shared/types/source-control'
 import * as Effect from 'effect/Effect'
 import { runGit } from '../../adapters/git/run-git'
 import {
   type RepositoryChangeRequestIdentity,
   resolveRepositoryChangeRequestIdentity,
 } from '../../adapters/source-control/repository-context'
+import type { LinkedChangeRequest } from '@shared/types/linked-change-request'
 import { SessionResourceRepository } from '../../ports/session-resource-repository'
 import { sessionFolderMissingSentence, verifySessionWorkingPath } from '../git/session-working-path'
 import { resolveSourceControlProvider } from './change-request-provider'
 import { changeRequestService } from './change-request-service-runtime'
 import { findCurrentChangeRequest } from './fork-change-requests'
+import {
+  bindRequest,
+  type ChangeRequestRepositoryBinding,
+  linkedPickerEntries,
+  sessionLinksMainFirst,
+  withLinkBindings,
+  repositoryBindings,
+} from './session-change-request-bindings'
 import { sourceControlSettingsAccess } from './source-control-runtime'
 import { withAttention } from './working-tree-source-control'
 
@@ -48,12 +54,6 @@ export type ResolvedChangeRequestProvider = NonNullable<
   Awaited<ReturnType<typeof resolveSourceControlProvider>>
 >
 
-/** One repository change requests may come from. */
-interface ChangeRequestRepositoryBinding {
-  readonly repository: SourceControlRepositoryIdentity
-  readonly info: SourceControlProviderInfo
-}
-
 export interface BoundRequest {
   readonly binding: ChangeRequestRepositoryBinding
   readonly identity: RepositoryChangeRequestIdentity
@@ -63,38 +63,6 @@ async function currentRef(workingPath: string) {
   const result = await runGit(workingPath, ['branch', '--show-current'])
   const ref = result.code === 0 ? result.stdout.trim() : ''
   return ref.length > 0 ? ref : null
-}
-
-/** The remote's repository plus the repository its fork requests were found in, if any. */
-async function repositoryBindings(resolved: ResolvedChangeRequestProvider) {
-  const origin: ChangeRequestRepositoryBinding = {
-    repository: resolved.repository,
-    info: resolved.info,
-  }
-  const settings = await sourceControlSettingsAccess().read()
-  const targetKey =
-    settings.sourceControlChangeRequestRepositories[sourceControlRepositoryKey(resolved.repository)]
-  const [host, ...rest] = targetKey?.split('/') ?? []
-  const name = rest.at(-1)
-  const owner = rest.slice(0, -1).join('/')
-  if (!host || !owner || !name) {
-    const binding: readonly ChangeRequestRepositoryBinding[] = [origin]
-    return binding
-  }
-  const repository = { provider: resolved.repository.provider, host, owner, repository: name }
-  const binding: readonly ChangeRequestRepositoryBinding[] = [
-    origin,
-    { repository, info: { id: repository.provider, host } },
-  ]
-  return binding
-}
-
-function bindRequest(bindings: readonly ChangeRequestRepositoryBinding[], url: string) {
-  for (const binding of bindings) {
-    const identity = resolveRepositoryChangeRequestIdentity(binding.repository, url)
-    if (identity) return { binding, identity }
-  }
-  return null
 }
 
 /**
@@ -144,17 +112,20 @@ export function verifiedDetails(bound: BoundRequest, result: ChangeRequestDetail
 }
 
 /**
- * Canonical URLs of the change requests a Session may inspect: Outputs it recorded, plus the
- * current branch's request in the remote's repository or the repository it was forked from.
+ * Canonical URLs of the change requests a Session may inspect: the ones it links (not unlinked),
+ * Outputs it recorded, plus the current branch's request in the remote's repository or the
+ * repository it was forked from. Anything else is refused: a Session's panel and its writes, such
+ * as a merge, reach only these. A window can still read any request through the read-only
+ * `change-request:read` channel, which sees what the host's credential lets it see.
  */
 export function sessionOwnedChangeRequestUrls(
   sessionId: SessionId,
   workingPath: string,
-  resolved: ResolvedChangeRequestProvider,
-  bindings: readonly ChangeRequestRepositoryBinding[],
+  context: SessionRequestContext,
   requestedUrl: string,
 ) {
   return Effect.gen(function* () {
+    const { resolved, bindings, links } = context
     const repository = yield* SessionResourceRepository
     const page = yield* repository.listPage(sessionId, {
       view: 'change-requests',
@@ -167,6 +138,10 @@ export function sessionOwnedChangeRequestUrls(
         return bound ? [bound.identity.url] : []
       }),
     )
+    for (const link of links) {
+      const bound = bindRequest(bindings, link.identity.url)
+      if (bound) urls.add(bound.identity.url)
+    }
     const requestedResource = yield* repository.findByLocator(
       sessionId,
       'change-request',
@@ -208,9 +183,14 @@ interface SessionRequestContext {
   readonly resolved: ResolvedChangeRequestProvider
   readonly bindings: readonly ChangeRequestRepositoryBinding[]
   readonly bound: BoundRequest
+  /** The Session's links, its main request first. */
+  readonly links: readonly LinkedChangeRequest[]
 }
 
-/** Verify the Session owns the working path, then bind the request URL to its repositories. */
+/**
+ * Verify the Session owns the working path, then bind the request URL to its repositories: the
+ * working tree's, and those of the requests the Session links.
+ */
 export function sessionRequestContext(
   sessionId: SessionId,
   workingPath: string,
@@ -224,10 +204,14 @@ export function sessionRequestContext(
     }
     const resolved = yield* Effect.promise(() => resolveSourceControlProvider(workingPath))
     if (!resolved) return NO_SOURCE_CONTROL_PROVIDER
-    const bindings = yield* Effect.promise(() => repositoryBindings(resolved))
+    const links = yield* sessionLinksMainFirst(sessionId)
+    const bindings = withLinkBindings(
+      yield* Effect.promise(() => repositoryBindings(resolved)),
+      links,
+    )
     const bound = bindRequest(bindings, requestUrl)
     if (!bound) return SESSION_CHANGE_REQUEST_MISMATCH
-    return { resolved, bindings, bound } satisfies SessionRequestContext
+    return { resolved, bindings, bound, links } satisfies SessionRequestContext
   })
 }
 
@@ -246,12 +230,11 @@ export function loadSessionChangeRequestPanel(
   return Effect.gen(function* () {
     const context = yield* sessionRequestContext(sessionId, workingPath, requestUrl)
     if (isFailure(context)) return context
-    const { resolved, bindings, bound } = context
+    const { bindings, bound } = context
     const ownership = yield* sessionOwnedChangeRequestUrls(
       sessionId,
       workingPath,
-      resolved,
-      bindings,
+      context,
       bound.identity.url,
     )
     if (!ownership.urls.has(bound.identity.url)) return SESSION_CHANGE_REQUEST_MISMATCH
@@ -274,14 +257,22 @@ export function loadSessionChangeRequestPanel(
         ? [{ ...changeRequest, url: listed.identity.url }]
         : []
     })
+    const selected = details.changeRequest
+    // The picker lists the Session's links, main first, then its other open requests.
+    const linked = linkedPickerEntries(bindings, context.links).map((request) =>
+      request.url === selected.url ? selected : request,
+    )
+    const others = [selected, ...listedRequests].filter(
+      (request) => !linked.some((entry) => entry.url === request.url),
+    )
     return {
       ok: true,
       snapshot: {
         provider: bound.binding.info,
         currentRef: ownership.branch,
         changeRequests: [
-          details.changeRequest,
-          ...listedRequests.filter((request) => request.url !== details.changeRequest.url),
+          ...linked,
+          ...new Map(others.map((request) => [request.url, request])).values(),
         ],
         selected: details.changeRequest,
         account: list.account ?? read.account ?? ownership.account,

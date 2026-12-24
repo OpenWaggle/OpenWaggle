@@ -1,18 +1,9 @@
-import type { FileSuggestion } from '@shared/types/composer'
-import { COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND, type LexicalEditor } from 'lexical'
+import { COMMAND_PRIORITY_HIGH, KEY_DOWN_COMMAND } from 'lexical'
 import { useEffect } from 'react'
+import type { MentionKeyboardInput as UseMentionKeyboardInput } from '@/features/change-request-links/model'
 
-interface UseMentionKeyboardInput {
-  readonly editor: LexicalEditor
-  readonly isOpen: boolean
-  readonly suggestions: readonly FileSuggestion[]
-  readonly highlightIndex: number
-  readonly setHighlightIndex: (updater: (currentIndex: number) => number) => void
-  readonly onSelect: (item: FileSuggestion) => void
-  readonly onClose: () => void
-}
-
-export function useMentionKeyboard({
+/** The open list's keys: arrows move, Enter and Tab pick (Enter waits for a loading list), Escape closes. */
+export function useMentionKeyboard<Item>({
   editor,
   isOpen,
   suggestions,
@@ -20,7 +11,8 @@ export function useMentionKeyboard({
   setHighlightIndex,
   onSelect,
   onClose,
-}: UseMentionKeyboardInput) {
+  holdEnter,
+}: UseMentionKeyboardInput<Item>) {
   useEffect(() => {
     if (!isOpen) return
 
@@ -34,29 +26,40 @@ export function useMentionKeyboard({
           setHighlightIndex,
           onSelect,
           onClose,
+          ...(holdEnter === undefined ? {} : { holdEnter }),
         }),
       COMMAND_PRIORITY_HIGH,
     )
-  }, [editor, isOpen, suggestions, highlightIndex, setHighlightIndex, onSelect, onClose])
+  }, [editor, isOpen, suggestions, highlightIndex, setHighlightIndex, onSelect, onClose, holdEnter])
 }
 
-interface MentionKeyDownInput extends Omit<UseMentionKeyboardInput, 'editor' | 'isOpen'> {
+interface MentionKeyDownInput<Item> extends Omit<
+  UseMentionKeyboardInput<Item>,
+  'editor' | 'isOpen'
+> {
   readonly event: KeyboardEvent
 }
 
-function handleMentionKeyDown({
+function handleMentionKeyDown<Item>({
   event,
   suggestions,
   highlightIndex,
   setHighlightIndex,
   onSelect,
   onClose,
-}: MentionKeyDownInput) {
+  holdEnter,
+}: MentionKeyDownInput<Item>) {
   if (event.key === 'ArrowDown') {
     return moveHighlight(event, setHighlightIndex, 1, suggestions.length)
   }
   if (event.key === 'ArrowUp') {
     return moveHighlight(event, setHighlightIndex, -1, suggestions.length)
+  }
+  const nothingToPick = suggestions[highlightIndex] === undefined
+  if (event.key === 'Enter' && !event.shiftKey && holdEnter && nothingToPick) {
+    event.preventDefault()
+    holdEnter()
+    return true
   }
   if (event.key === 'Enter' || event.key === 'Tab') {
     return selectHighlighted(event, suggestions[highlightIndex], onSelect)
@@ -67,22 +70,25 @@ function handleMentionKeyDown({
 
 function moveHighlight(
   event: KeyboardEvent,
-  setHighlightIndex: MentionKeyDownInput['setHighlightIndex'],
+  setHighlightIndex: UseMentionKeyboardInput<unknown>['setHighlightIndex'],
   delta: 1 | -1,
   itemCount: number,
 ) {
+  if (itemCount === 0) return false
   event.preventDefault()
   setHighlightIndex((currentIndex) => (currentIndex + delta + itemCount) % itemCount)
   return true
 }
 
-function selectHighlighted(
+/** With nothing to pick (an empty list, a failed one), Enter sends and Tab moves on. */
+function selectHighlighted<Item>(
   event: KeyboardEvent,
-  selected: FileSuggestion | undefined,
-  onSelect: (item: FileSuggestion) => void,
+  selected: Item | undefined,
+  onSelect: (item: Item) => void,
 ) {
+  if (selected === undefined) return false
   event.preventDefault()
-  if (selected) onSelect(selected)
+  onSelect(selected)
   return true
 }
 

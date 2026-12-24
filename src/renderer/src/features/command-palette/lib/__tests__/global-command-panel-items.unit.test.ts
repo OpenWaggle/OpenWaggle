@@ -72,6 +72,7 @@ describe('createPanelCommandItems', () => {
       ['Files', 'Panels', undefined],
       ['Session Tree', 'Panels', 'Ctrl + Shift + Y'],
       ['Resources', 'Panels', undefined],
+      ['Linked items', 'Panels', undefined],
       ['Hive', 'Panels', undefined],
       ['Notes', 'Panels', 'Ctrl + Shift + G'],
     ])

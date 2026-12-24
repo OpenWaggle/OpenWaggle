@@ -35,6 +35,11 @@ const LOG_TAIL_BYTES = 512 * 1024
 const ChecksReply = pullRequestReply(
   Schema.Struct({
     headRefOid: Schema.NullOr(Schema.String),
+    headRef: Schema.optionalKey(
+      Schema.NullOr(
+        Schema.Struct({ target: Schema.NullOr(Schema.Struct({ oid: Schema.String })) }),
+      ),
+    ),
     commits: Schema.Struct({
       nodes: Schema.NullOr(
         Schema.Array(
@@ -60,13 +65,15 @@ const ChecksReply = pullRequestReply(
 )
 
 function checksSelection(cloud: boolean) {
-  return `headRefOid commits(last: 1) { nodes { commit { statusCheckRollup { state
+  return `headRefOid headRef { target { oid } } commits(last: 1) { nodes { commit { statusCheckRollup { state
     contexts(first: ${CHECKS_PAGE}, after: $after) { ${PAGE_INFO} nodes { ${checkContextSelection(cloud)} } }
   } } } }`
 }
 
 export interface GithubChecksRead {
   readonly headCommit: string | null
+  /** The commit the head branch points at, which a push moves before GitHub moves the request. */
+  readonly branchCommit: string | null
   readonly rollupState: string | null
   readonly checks: readonly GithubCheck[]
   /** The rollup holds more contexts than `MAX_CHECK_PAGES` pages read. */
@@ -91,6 +98,7 @@ export async function readGithubChecks(session: GithubSession, target: ChangeReq
   const checks: GithubCheck[] = []
   let after: string | null = null
   let headCommit: string | null = null
+  let branchCommit: string | null = null
   let rollupState: string | null = null
   let truncated = false
   for (let page = 0; page < MAX_CHECK_PAGES; page++) {
@@ -99,6 +107,7 @@ export async function readGithubChecks(session: GithubSession, target: ChangeReq
     const pullRequest = pullRequestOf(session, target, reply.value)
     if (!pullRequest.ok) return pullRequest
     headCommit = pullRequest.value.headRefOid
+    branchCommit = pullRequest.value.headRef?.target?.oid ?? null
     const rollup = nodesOf(pullRequest.value.commits)[0]?.commit.statusCheckRollup ?? null
     if (rollup === null) break
     rollupState = rollup.state
@@ -107,7 +116,7 @@ export async function readGithubChecks(session: GithubSession, target: ChangeReq
     if (!truncated) break
     after = rollup.contexts.pageInfo.endCursor
   }
-  const read: GithubChecksRead = { headCommit, rollupState, checks, truncated }
+  const read: GithubChecksRead = { headCommit, branchCommit, rollupState, checks, truncated }
   return ok(read)
 }
 
@@ -116,6 +125,7 @@ export async function readChecks(session: GithubSession, target: ChangeRequestTa
   if (!read.ok) return read
   const value: ChangeRequestChecks = {
     headCommit: read.value.headCommit,
+    branchCommit: read.value.branchCommit,
     state: checksStateOfRollup(read.value.rollupState),
     checks: read.value.checks.map((entry) => entry.check),
     truncated: read.value.truncated,

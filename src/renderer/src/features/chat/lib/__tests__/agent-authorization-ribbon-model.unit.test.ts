@@ -1,6 +1,7 @@
 import type { AgentAuthorizationScopeKey } from '@shared/types/agent-authorization-grants'
 import type { AgentLoopInteraction } from '@shared/types/agent-loop-interaction'
 import { SessionId } from '@shared/types/brand'
+import { pullRequestScopeKey } from '@shared/types/pull-request-authorization'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 import {
@@ -102,6 +103,72 @@ describe('allowScopeChoices', () => {
     const [, project] = allowScopeChoices(samplingKey, 'myproject')
 
     expect(project?.label).toBe('Always allow github-issues for github-issues in myproject')
+  })
+})
+
+const REPOSITORY = 'github.com/OpenWaggle/OpenWaggle'
+const HEAD = 'c'.repeat(40)
+
+function choicesFor(...args: Parameters<typeof pullRequestScopeKey>) {
+  // The project name never changes what a pull request write offers.
+  return allowScopeChoices(pullRequestScopeKey(...args), 'jotter').map((choice) => choice.label)
+}
+
+describe('allowScopeChoices for the pull request tools', () => {
+  it.each([
+    ['comment', 'Always allow comments on pull requests in OpenWaggle/OpenWaggle on this machine'],
+    ['edit', 'Always allow pull request edits in OpenWaggle/OpenWaggle on this machine'],
+    [
+      'close',
+      'Always allow closing and reopening pull requests in OpenWaggle/OpenWaggle on this machine',
+    ],
+    [
+      'reopen',
+      'Always allow closing and reopening pull requests in OpenWaggle/OpenWaggle on this machine',
+    ],
+    ['rerun-checks', 'Always allow re-running checks in OpenWaggle/OpenWaggle on this machine'],
+  ] as const)('offers %s for the session and always, in the repository', (write, always) => {
+    expect(choicesFor(write, `${REPOSITORY}#12`)).toEqual(['Allow for this session', always])
+  })
+
+  it('offers opening requests always in the repository, named with its host off github.com', () => {
+    expect(choicesFor('create', 'git.acme.io/platform/api')).toEqual([
+      'Allow for this session',
+      'Always allow opening pull requests in git.acme.io/platform/api on this machine',
+    ])
+  })
+
+  it.each(['merge', 'enable-auto-merge'] as const)(
+    'offers %s at a head for this session only, and nothing without a head',
+    (write) => {
+      expect(choicesFor(write, `${REPOSITORY}#12@${HEAD}`)).toEqual([
+        'Allow for this session, at this commit',
+      ])
+      expect(choicesFor(write, `${REPOSITORY}#12`)).toEqual([])
+    },
+  )
+
+  it('offers turning auto-merge off for this session only', () => {
+    expect(choicesFor('disable-auto-merge', `${REPOSITORY}#12`)).toEqual(['Allow for this session'])
+  })
+
+  it.each(['approve', 'request-changes'] as const)('offers nothing beyond once for %s', (write) => {
+    expect(choicesFor(write, `${REPOSITORY}#12`)).toEqual([])
+  })
+
+  it.each([
+    ['merge', `${REPOSITORY}#12@${HEAD}`, 'Merge OpenWaggle/OpenWaggle #12 at ccccccc'],
+    ['comment', `${REPOSITORY}#12`, 'Comment on OpenWaggle/OpenWaggle #12'],
+    ['rerun-checks', `${REPOSITORY}#3`, 'Re-run checks on OpenWaggle/OpenWaggle #3'],
+    ['create', 'git.acme.io/platform/api', 'Open a pull request in git.acme.io/platform/api'],
+    ['close', 'git.acme.io/platform/api#9', 'Close git.acme.io/platform/api #9'],
+  ] as const)('names a pull request %s in words under the question', (write, target, line) => {
+    expect(ribbonTargetLine(pullRequestScopeKey(write, target))).toBe(line)
+  })
+
+  it('shows a pull request key that does not read as a write as it is', () => {
+    const key = { ...pullRequestScopeKey('comment', `${REPOSITORY}#12`), resource: 'odd:thing' }
+    expect(ribbonTargetLine(key)).toBe('odd:thing · Change a pull request')
   })
 })
 

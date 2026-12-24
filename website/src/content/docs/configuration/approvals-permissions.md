@@ -59,13 +59,25 @@ You have three ways to answer:
 
 Save an approval only when you understand which later requests it will cover. Approving a request does not make its output safe or the change it makes correct.
 
+### Pull request changes
+
+When the agent wants to comment on, edit, close, reopen, open or merge a pull request, re-run its checks, or review it, the request comes from **Pull requests** and says the change in words, such as **Merge OpenWaggle/OpenWaggle #12 at abc1234** or **Comment on OpenWaggle/OpenWaggle #12**. A repository outside github.com keeps its host in the name. The choices depend on the change:
+
+- A comment, an edit, closing or reopening, re-running checks and opening a pull request offer **Always allow**, for that one kind of change in that one repository. For example, **Always allow comments on pull requests in OpenWaggle/OpenWaggle on this machine** covers comments on every pull request in that repository, and nothing else. OpenWaggle keeps it on your computer, never in the project's `.openwaggle/settings.json`, so a teammate who pulls the project does not get it. **Saved approvals** lists it as **Comments on pull requests in OpenWaggle/OpenWaggle**.
+- A merge, and turning auto-merge on or off, offer **Allow for this session** but never **Always allow**. For a merge or turning auto-merge on, the choice reads **Allow for this session, at this commit** and covers only the commit the agent read. When new commits arrive, the agent asks again.
+- Approving a pull request and requesting changes offer only **Allow once**.
+
+A run that a watched pull request starts uses the same saved approvals. It still asks before a merge or an approval.
+
 ## Revoke a saved approval
 
 1. Open **Settings > Permissions** and pick the project.
 2. Find the approval under **Saved approvals**.
 3. Click **Revoke**, and check that it disappears without an error.
 
-Revoking stops the approval from being used again. It does not undo edits, take back data already sent, or reverse commands that already ran. If saved approvals fail to load, the empty list does not mean there are none, because the old approvals may still be in effect. Click **Retry loading approvals**.
+An approval saved on your computer is marked **This machine** and is listed with every project's approvals, and on its own when no project is open. Revoking stops the approval from being used again. It does not undo edits, take back data already sent, or reverse commands that already ran. If saved approvals fail to load, the empty list does not mean there are none, because the old approvals may still be in effect. Click **Retry loading approvals**.
+
+If OpenWaggle cannot read the approvals saved on your computer, the list still shows the project's approvals and says so below them. None of the computer's approvals applies until OpenWaggle can read them again. OpenWaggle never overwrites that file, `session-host/authorization-grants.json` in the [app data folder](/docs/reference/data-locations#app-data-folder), so fix or delete it yourself.
 
 ## Project actions and worktree setup
 

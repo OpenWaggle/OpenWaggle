@@ -1,0 +1,142 @@
+import type { ChangeRequestState, VcsChangeRequestDetails } from '@shared/types/git'
+import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
+import { cn } from '@/shared/lib/cn'
+import { Select } from '@/shared/ui/Select'
+import type { InspectorTab } from '../model/inspector-tab'
+import { ChangeRequestChecksTab } from './ChangeRequestChecksTab'
+import { ChangeRequestConversationTab } from './ChangeRequestConversationTab'
+import { ChangeRequestInspectorTabs } from './ChangeRequestInspectorTabs'
+import { ChangeRequestMergeControls } from './ChangeRequestMergeControls'
+import { ChangeRequestOverviewTab } from './ChangeRequestOverviewTab'
+import type { InspectorContext } from './inspector-links'
+import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
+
+const STATE_PRESENTATION: Readonly<
+  Record<
+    ChangeRequestState,
+    { readonly label: string; readonly tone: string; readonly Icon: typeof GitMerge }
+  >
+> = {
+  open: { label: 'Open', tone: 'text-success', Icon: GitPullRequest },
+  draft: { label: 'Draft', tone: 'text-neutral', Icon: GitPullRequestDraft },
+  merged: { label: 'Merged', tone: 'text-review', Icon: GitMerge },
+  closed: { label: 'Closed', tone: 'text-error-text', Icon: GitPullRequestClosed },
+}
+
+function RequestSelection({
+  controller,
+  onSelectRequest,
+}: {
+  readonly controller: ChangeRequestPanelController
+  readonly onSelectRequest: (url: string) => void
+}) {
+  if (!controller.selected || controller.requests.length <= 1) return null
+  return (
+    <label className="mb-3 block text-xs text-text-tertiary" htmlFor="change-request-selection">
+      This Session’s requests
+      <Select
+        id="change-request-selection"
+        selectSize="xs"
+        className="mt-1 block w-full"
+        value={controller.selected.url}
+        onChange={(event) => onSelectRequest(event.target.value)}
+      >
+        {controller.requests.map((request) => (
+          <option key={request.url} value={request.url}>
+            {request.title}
+          </option>
+        ))}
+      </Select>
+    </label>
+  )
+}
+
+function RequestIdentity({
+  details,
+  account,
+}: {
+  readonly details: VcsChangeRequestDetails
+  readonly account: string | null
+}) {
+  const state = STATE_PRESENTATION[details.state]
+  const branches = `${details.headRef} → ${details.baseRef}`
+  return (
+    <>
+      <h3
+        tabIndex={-1}
+        title={details.title}
+        className="line-clamp-3 break-words text-sm font-semibold leading-snug text-text-primary focus:outline-none"
+      >
+        {details.title}
+      </h3>
+      <p className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-tertiary">
+        <span className={cn('inline-flex shrink-0 items-center gap-1 font-medium', state.tone)}>
+          <state.Icon className="size-3.5" aria-hidden="true" />
+          {state.label}
+        </span>
+        <span className="shrink-0 font-mono">#{details.reference}</span>
+        <span className="min-w-0 max-w-full truncate font-mono" title={branches}>
+          {branches}
+        </span>
+      </p>
+      {account ? <p className="mt-1 text-xs text-text-tertiary">via @{account}</p> : null}
+    </>
+  )
+}
+
+export function ChangeRequestPanelContent({
+  controller,
+  tab,
+  onTabChange,
+  onSelectRequest,
+  onOpenDiff,
+}: {
+  readonly controller: ChangeRequestPanelController
+  readonly tab: InspectorTab
+  readonly onTabChange: (tab: InspectorTab) => void
+  readonly onSelectRequest: (url: string) => void
+  readonly onOpenDiff: () => void
+}) {
+  const selected = controller.selected
+  if (!selected) return null
+  const context: InspectorContext = {
+    ownerKey: controller.ownerKey,
+    provider: controller.snapshot?.provider.id ?? null,
+    terminal: controller.terminal,
+    onRecheck: controller.recheckSourceControl,
+  }
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="shrink-0 px-4 pt-3 pb-3">
+        <RequestSelection controller={controller} onSelectRequest={onSelectRequest} />
+        <RequestIdentity details={selected} account={controller.snapshot?.account ?? null} />
+      </div>
+      <ChangeRequestInspectorTabs
+        url={selected.url}
+        details={selected}
+        selected={tab}
+        onSelect={onTabChange}
+        renderTab={(shown) => {
+          if (shown === 'checks') {
+            return <ChangeRequestChecksTab url={selected.url} context={context} />
+          }
+          if (shown === 'conversation') {
+            return <ChangeRequestConversationTab url={selected.url} context={context} />
+          }
+          return (
+            <ChangeRequestOverviewTab
+              url={selected.url}
+              details={selected}
+              context={context}
+              currentRef={controller.snapshot?.currentRef ?? null}
+              mergeControls={(verdictId) => (
+                <ChangeRequestMergeControls controller={controller} verdictId={verdictId} />
+              )}
+              onOpenDiff={onOpenDiff}
+            />
+          )
+        }}
+      />
+    </div>
+  )
+}

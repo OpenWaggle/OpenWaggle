@@ -17,7 +17,7 @@ Parity means matching the reference interaction for capabilities OpenWaggle trut
 | Summary appears after a task has content | Summary appears after the first sent message |
 | Top-right floating panel, responsive suppression, header toggle | Same panel, suppression and toggle; a docked Summary moves the conversation clear of it, a product departure (see the Amendment) |
 | Environment sections for discovered repositories | One Environment section for the session's single bound project/working tree; OpenWaggle has no multi-root Session model |
-| Changes, environment, branch, Commit or push, change request | Same separate controls through guarded Git services; View PR/MR opens a Session-bound in-app lifecycle inspector |
+| Changes, environment, branch, Commit or push, change request | Same separate controls through guarded Git services; a Linked change request's row (issue #702) opens a Session-bound in-app lifecycle inspector |
 | GitHub pull-request workflow | Same composer interaction, native `gh` path, exact-host readiness, and browser fallback |
 | GitLab link discovery | Native GitLab merge-request composition through `glab`, an explicit OpenWaggle superset |
 | Conditional Scheduled, Plan, Side chats, task, computer-use, browser, and process sections | Rendered only when an equivalent OpenWaggle capability and session-owned state exist; no empty or invented sections |

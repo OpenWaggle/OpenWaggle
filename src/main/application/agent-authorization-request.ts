@@ -1,11 +1,15 @@
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
-import type { AgentAuthorizationScopeKey } from '@shared/types/agent-authorization-grants'
-import { modeConsultsGrants } from '@shared/types/agent-authorization-grants'
+import {
+  type AgentAuthorizationScopeKey,
+  modeConsultsGrants,
+  PULL_REQUEST_REQUESTER_ID,
+} from '@shared/types/agent-authorization-grants'
 import type { AgentLoopConfirmInteraction } from '@shared/types/agent-loop-interaction'
 import type { SessionId } from '@shared/types/brand'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import { createLogger } from '../logger'
-import { findGrantCovering, grantForProject, grantForSession } from './agent-authorization-grants'
+import { findGrantCovering, grantForProject, pullRequestGrants } from './agent-authorization-grants'
+import { grantForSession } from './agent-session-authorization-grants'
 import { requestAgentLoopInteraction } from './agent-loop-interaction-broker'
 
 const logger = createLogger('agent-authorization-request')
@@ -30,12 +34,23 @@ function mergedSignal(runSignal: AbortSignal, interactionSignal?: AbortSignal) {
   return AbortSignal.any([runSignal, interactionSignal])
 }
 
-async function persistDecision(input: {
+interface KeptDecision {
   readonly scope: 'session' | 'project'
   readonly sessionId: SessionId
   readonly projectPath: string | null
   readonly scopeKey: AgentAuthorizationScopeKey
-}) {
+}
+
+async function persistDecision(input: KeptDecision) {
+  if (input.scopeKey.requesterId === PULL_REQUEST_REQUESTER_ID) {
+    // Kept only as far as the write's choices reach, and "Always allow" on this machine (ADR 0101).
+    const keepForSession = () => grantForSession(input.sessionId, input.scopeKey)
+    await (
+      await pullRequestGrants()
+    ).keep(input.scope, input.sessionId, input.scopeKey, keepForSession)
+    return
+  }
+
   if (input.scope === 'session') {
     grantForSession(input.sessionId, input.scopeKey)
     return

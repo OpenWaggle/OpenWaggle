@@ -102,16 +102,17 @@ export async function loadProjectConfig(projectPath: string) {
     logLabel: '.openwaggle/settings.json',
   })
 
-  return parseProjectConfig(settings)
+  return parseProjectConfig(settings, settingsPath)
 }
 
 /** Permission-sensitive callers must distinguish absence from an unreadable or invalid file. */
 export async function loadProjectConfigStrict(projectPath: string) {
-  const settings = await readValidatedProjectSettings(getProjectSettingsPath(projectPath), {
+  const settingsPath = getProjectSettingsPath(projectPath)
+  const settings = await readValidatedProjectSettings(settingsPath, {
     strict: true,
     logLabel: '.openwaggle/settings.json',
   })
-  return parseProjectConfig(settings)
+  return parseProjectConfig(settings, settingsPath)
 }
 
 async function ensureSettingsFile(projectPath: string, configPath: string) {
@@ -184,7 +185,7 @@ export async function updateProjectConfig(
     await ensureSettingsFile(projectPath, configPath)
     return updateProjectSettingsFile(configPath, updater)
   })
-  return parseProjectConfig(next)
+  return parseProjectConfig(next, configPath)
 }
 
 /**
@@ -193,8 +194,9 @@ export async function updateProjectConfig(
  * `getProjectPreferences` is deliberately lenient: one bad field must not stop a project from
  * opening, so an invalid file is logged and treated as empty. That is wrong for the authorization
  * default, because "empty" falls through to the global default, which may be full access. A
- * project deliberately set to Ask for Approval would silently stop asking after a hand edit, a
- * partial write, or a downgrade from a build that knows a newer grant capability.
+ * project deliberately set to Ask for Approval would silently stop asking after a hand edit or a
+ * partial write. A saved approval with a capability this build does not know is not one of those:
+ * the schema reads it, and `parseProjectConfig` skips it.
  *
  * A missing file still resolves to `undefined`: absence genuinely means "inherit". Only an
  * unreadable or invalid file throws, so the caller can fail closed.
@@ -264,7 +266,15 @@ async function clearProjectDefaultModel(projectPath: string) {
   })
 }
 
-/** Every persistent grant recorded for a project. */
+type StoredGrant = NonNullable<ParsedProjectSettingsFile['authorizationGrants']>[number]
+
+/** Whether a stored grant is the one `key` names. A grant this build cannot read never is. */
+function storedGrantMatches(grant: StoredGrant, key: AgentAuthorizationScopeKey) {
+  const scoped = scopedAuthorizationGrant(grant)
+  return scoped !== undefined && authorizationScopeKeysMatch(scoped, key)
+}
+
+/** Every persistent grant recorded for a project that this build can apply. */
 export async function listProjectAuthorizationGrants(projectPath: string) {
   const config = await loadProjectConfigStrict(projectPath)
   return config.authorizationGrants ?? []
@@ -278,9 +288,7 @@ export async function grantProjectAuthorization(
 ) {
   await updateProjectConfig(projectPath, (current) => {
     const existing = current.authorizationGrants ?? []
-    const withoutKey = existing.filter(
-      (grant) => !authorizationScopeKeysMatch(scopedAuthorizationGrant(grant), key),
-    )
+    const withoutKey = existing.filter((grant) => !storedGrantMatches(grant, key))
     return {
       ...current,
       authorizationGrants: [
@@ -298,7 +306,7 @@ export async function grantProjectAuthorization(
 }
 
 /**
- * Removes a persistent grant.
+ * Removes a persistent grant; true when the file held one for the key.
  *
  * Takes effect from the next request. A call already authorised and in flight cannot be un-made, so
  * revoking never reaches backwards.
@@ -307,12 +315,12 @@ export async function revokeProjectAuthorization(
   projectPath: string,
   key: AgentAuthorizationScopeKey,
 ) {
+  const outcome = { removed: false }
   await updateProjectConfig(projectPath, (current) => {
     const existing = current.authorizationGrants ?? []
-    const remaining = existing.filter(
-      (grant) => !authorizationScopeKeysMatch(scopedAuthorizationGrant(grant), key),
-    )
+    const remaining = existing.filter((grant) => !storedGrantMatches(grant, key))
     if (remaining.length === existing.length) return current
+    outcome.removed = true
 
     const next = { ...current }
     if (remaining.length === 0) {
@@ -321,4 +329,5 @@ export async function revokeProjectAuthorization(
     }
     return { ...next, authorizationGrants: remaining }
   })
+  return outcome.removed
 }

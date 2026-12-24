@@ -19,8 +19,6 @@ import { DiffCounts } from '@/shared/ui/DiffCounts'
 
 const SUMMARY_RESOURCE_LIMIT = 3
 
-export { SessionChangeRequestsSection } from './SessionChangeRequestSections'
-
 interface WorkspaceSummarySectionInput {
   readonly expanded: boolean
   readonly workspaceKind: WorkspaceKind
@@ -81,7 +79,6 @@ export function WorkspaceSummarySection({
     onExpandedChange,
     onOpenDiff,
     onCreateChangeRequest,
-    changeRequestOpener,
     sourceControlTerminal,
     onToggleTerminal,
     onRefreshBranches,
@@ -150,7 +147,6 @@ export function WorkspaceSummarySection({
           gitStatus={gitStatus}
           vcsStatus={vcsStatus}
           remoteVcsState={remoteVcsState}
-          opener={changeRequestOpener}
           terminal={sourceControlTerminal}
           onCreate={onCreateChangeRequest}
           onRefresh={onRefreshVcsStatus}

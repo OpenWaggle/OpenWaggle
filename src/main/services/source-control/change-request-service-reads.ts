@@ -56,8 +56,8 @@ interface RequestSectionSpec<T, P> {
   readonly keyOf: (parameter: P) => readonly unknown[]
   readonly call: RequestCall<T, P>
   readonly versionOf?: ChangeRequestValueVersion<T>
-  /** What read listeners hear of a driver's answer, for a summary or a detail. */
-  readonly observe?: (value: T) => ChangeRequestRead
+  /** What read listeners hear of a driver's answer, for a summary, a detail or the checks. */
+  readonly observe?: (value: T, target: ChangeRequestTarget) => ChangeRequestRead
 }
 
 /** One cached section of a request, read with a parameter (a path, a cursor, a query). */
@@ -79,7 +79,7 @@ function requestSection<T, P>(core: ChangeRequestServiceCore, spec: RequestSecti
           spec.operation,
           (driver) => spec.call(driver, target, parameter),
         )
-        if (outcome.ok && observe) core.reportRead(observe(outcome.value))
+        if (outcome.ok && observe) core.reportRead(observe(outcome.value, target))
         return outcome
       },
       onChanged: () => core.notify(target, 'read-changed'),
@@ -140,12 +140,20 @@ export function createChangeRequestReads(core: ChangeRequestServiceCore) {
       'activity',
       (driver, target) => driver.activity?.(target),
     ),
+    // The checks are heard too: the Linked change request follower writes their counts.
     checks: plainSection<ChangeRequestChecks>(
       core,
       'checks',
       'read checks',
       'checks',
       (driver, target) => driver.checks?.(target),
+      {
+        observe: (value, target) => ({
+          kind: 'checks',
+          request: { repository: target.repository, number: target.number },
+          value,
+        }),
+      },
     ),
     diffFiles: requestSection<ChangeRequestDiffFiles, string | null>(core, {
       section: 'diff-files',

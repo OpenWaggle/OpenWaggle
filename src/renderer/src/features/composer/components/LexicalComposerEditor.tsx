@@ -7,9 +7,9 @@ import { defineExtension, type LexicalEditor } from 'lexical'
 import type { RefObject } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { ChangeRequestMentionNode } from './nodes/ChangeRequestMentionNode'
 import { FileMentionNode } from './nodes/FileMentionNode'
 import { SkillMentionNode } from './nodes/SkillMentionNode'
-import { SymbolMentionNode } from './nodes/SymbolMentionNode'
 import { AutoResizePlugin } from './plugins/AutoResizePlugin'
 import { ComposerAutoFocusPlugin } from './plugins/ComposerAutoFocusPlugin'
 import { EditablePlugin } from './plugins/EditablePlugin'
@@ -47,7 +47,7 @@ const COMPOSER_EDITOR_EXTENSION = defineExtension({
   name: '@openwaggle/composer',
   namespace: 'composer',
   theme: EDITOR_THEME,
-  nodes: [FileMentionNode, SkillMentionNode, SymbolMentionNode],
+  nodes: [FileMentionNode, SkillMentionNode, ChangeRequestMentionNode],
   onError: (error: Error) => {
     logger.error('Lexical editor error', { message: error.message })
   },

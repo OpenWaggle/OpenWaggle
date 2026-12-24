@@ -1,7 +1,7 @@
 import type { ScheduledTask } from '@shared/types/scheduled-task'
 import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, Ellipsis, HeartPulse, Plus } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useRef, useState } from 'react'
 import {
   describeSchedule,
   heartbeatSummaryText,
@@ -51,6 +51,7 @@ function TaskRow({
 }) {
   const openTask = useOpenScheduledTask()
   const [menuOpen, setMenuOpen] = useState(false)
+  const menuButton = useRef<HTMLButtonElement>(null)
   return (
     <>
       <div className="group flex min-h-8 items-center rounded-md transition-colors hover:bg-bg-hover">
@@ -88,6 +89,7 @@ function TaskRow({
           className={MENU_POPOVER_CLASS}
           trigger={({ isOpen, toggle }) => (
             <Button
+              ref={menuButton}
               variant="ghost"
               size="icon-sm"
               aria-label={`${task.name} actions`}
@@ -103,7 +105,16 @@ function TaskRow({
           <TaskMenuItems task={task} close={() => setMenuOpen(false)} onDelete={onDelete} />
         </Popover>
       </div>
-      {deleting ? <DeleteConfirmation task={task} onDone={onDeleteDone} /> : null}
+      {deleting ? (
+        <DeleteConfirmation
+          task={task}
+          onDone={onDeleteDone}
+          onCancel={() => {
+            onDeleteDone()
+            menuButton.current?.focus()
+          }}
+        />
+      ) : null}
     </>
   )
 }

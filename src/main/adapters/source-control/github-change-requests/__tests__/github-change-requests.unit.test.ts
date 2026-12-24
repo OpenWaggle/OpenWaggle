@@ -159,6 +159,8 @@ describe('the GitHub change-request module', () => {
     const reads: unknown[] = []
     lazy.onRead((read) => reads.push(read))
     lazy.invalidateAll()
+    // Not known before the service is built: a background reader asks it then.
+    expect(lazy.readsWithoutCheckout('github')).toBeNull()
     expect(build).not.toHaveBeenCalled()
 
     await expect(lazy.summary({ repository: REPOSITORY, number: 7 })).resolves.toEqual({
@@ -172,6 +174,7 @@ describe('the GitHub change-request module', () => {
       ok: true,
     })
     expect(reads).toEqual([{ kind: 'summary', value: detail() }])
+    expect(lazy.readsWithoutCheckout('github')).toBe(true)
   })
 
   it('says before a write that the module cannot load, so a create fails before its push', async () => {

@@ -1,12 +1,10 @@
-import { SessionId } from '@shared/types/brand'
 import type { VcsStatus } from '@shared/types/git'
-import type { SessionResource } from '@shared/types/session-resource'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
-import type { ChangeRequestOpener } from '../ChangeRequestLinkRow'
-import { WorkspaceSummarySection, SessionChangeRequestsSection } from '../SessionSummarySections'
+import { ChangeRequestLinkRow, type ChangeRequestOpener } from '../ChangeRequestLinkRow'
+import { WorkspaceSummarySection } from '../SessionSummarySections'
 
 vi.mock('@/shared/lib/ipc', () => ({ api: { configureSourceControl: vi.fn() } }))
 
@@ -74,14 +72,28 @@ function input(
 }
 
 describe('Session Summary change request rows', () => {
-  it('opens an existing request in the inspector by default and the website on request', () => {
-    const open = opener('inspector')
+  it('leaves the branch request to the linked rows and offers no creation', () => {
     render(
       <WorkspaceSummarySection
         input={{
-          ...input('loaded', vi.fn(), vi.fn(), open),
+          ...input('loaded'),
           vcsStatus: { ...GITHUB_STATUS, changeRequest: EXISTING_REQUEST },
         }}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: 'View PR' })).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Create PR' })).toBeNull()
+  })
+
+  it('opens a request in the inspector by default and the website on request', () => {
+    const open = opener('inspector')
+    render(
+      <ChangeRequestLinkRow
+        label="View PR"
+        url={EXISTING_REQUEST.url}
+        remote={{ id: 'github', host: 'github.com' }}
+        opener={open}
       />,
     )
 
@@ -96,28 +108,38 @@ describe('Session Summary change request rows', () => {
 
   it('flips both actions when the provider website is the open destination', () => {
     const open = opener('website')
+    const url = 'https://gitlab.com/o/r/-/merge_requests/3'
     render(
-      <WorkspaceSummarySection
-        input={{
-          ...input('loaded', vi.fn(), vi.fn(), open),
-          vcsStatus: {
-            ...GITHUB_STATUS,
-            sourceControlProvider: { id: 'gitlab', host: 'gitlab.com' },
-            changeRequest: {
-              ...EXISTING_REQUEST,
-              url: 'https://gitlab.com/o/r/-/merge_requests/3',
-            },
-          },
-        }}
+      <ChangeRequestLinkRow
+        label="View MR"
+        url={url}
+        remote={{ id: 'gitlab', host: 'gitlab.com' }}
+        opener={open}
       />,
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'View MR' }))
-    expect(open.openOnWebsite).toHaveBeenCalledWith('https://gitlab.com/o/r/-/merge_requests/3')
+    expect(open.openOnWebsite).toHaveBeenCalledWith(url)
     fireEvent.click(screen.getByRole('button', { name: 'Open in OpenWaggle' }))
     fireEvent.click(screen.getByRole('button', { name: 'View MR' }), { ctrlKey: true })
     expect(open.openInInspector).toHaveBeenCalledTimes(2)
     expect(open.openOnWebsite).toHaveBeenCalledOnce()
+  })
+
+  it('names the provider of a request that lives on another host', () => {
+    const open = opener('inspector')
+    const url = 'https://gitlab.com/o/r/-/merge_requests/9'
+    render(
+      <ChangeRequestLinkRow
+        label="Upstream request"
+        url={url}
+        remote={{ id: 'github', host: 'github.com' }}
+        opener={open}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open on GitLab' }))
+    expect(open.openOnWebsite).toHaveBeenCalledWith(url)
   })
 
   it('shows a source-control attention row even before a provider is known', () => {
@@ -165,73 +187,6 @@ describe('Session Summary change request rows', () => {
       ),
     ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create PR' })).toBeNull()
-  })
-
-  it('discovers only additional Session-owned requests without duplicating the current one', () => {
-    const open = opener('inspector')
-    const resource = (id: string, title: string, locator: string) =>
-      fromPartial<SessionResource>({
-        id,
-        sessionId: SessionId('session-a'),
-        kind: 'change-request',
-        title,
-        locator,
-        isOutput: true,
-      })
-    render(
-      <SessionChangeRequestsSection
-        resources={[
-          resource('current', 'Current', 'https://github.com/o/r/pull/7?diff=split'),
-          resource('other', 'Another Session request', 'https://github.com/o/r/pull/8'),
-          fromPartial<SessionResource>({
-            id: 'foreign-kind',
-            sessionId: SessionId('session-a'),
-            kind: 'link',
-            title: 'Not a request',
-            locator: 'https://github.com/o/r/pull/9',
-            isOutput: true,
-          }),
-        ]}
-        currentUrl="https://github.com/o/r/pull/7"
-        remote={{ id: 'github', host: 'github.com' }}
-        expanded
-        onExpandedChange={vi.fn()}
-        opener={open}
-      />,
-    )
-
-    expect(screen.getByRole('button', { name: 'Other pull requests 1' })).toBeInTheDocument()
-    expect(screen.queryByText('Current')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Another Session request' }))
-    expect(open.openInInspector).toHaveBeenCalledWith('https://github.com/o/r/pull/8')
-    fireEvent.click(screen.getByRole('button', { name: 'Open on GitHub' }))
-    expect(open.openOnWebsite).toHaveBeenCalledWith('https://github.com/o/r/pull/8')
-  })
-
-  it('names the provider of a request that lives on another host', () => {
-    const open = opener('inspector')
-    render(
-      <SessionChangeRequestsSection
-        resources={[
-          fromPartial<SessionResource>({
-            id: 'upstream',
-            sessionId: SessionId('session-a'),
-            kind: 'change-request',
-            title: 'Upstream request',
-            locator: 'https://gitlab.com/o/r/-/merge_requests/9',
-            isOutput: true,
-          }),
-        ]}
-        currentUrl={null}
-        remote={{ id: 'github', host: 'github.com' }}
-        expanded
-        onExpandedChange={vi.fn()}
-        opener={open}
-      />,
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open on GitLab' }))
-    expect(open.openOnWebsite).toHaveBeenCalledWith('https://gitlab.com/o/r/-/merge_requests/9')
   })
 
   it('links the repository site from an attention row', () => {

@@ -7,6 +7,7 @@ import {
   getChangeRequestOpenDestination,
   hubVcsStatus,
   invalidateVcsStatus,
+  listLinkedChangeRequests,
   openExternal,
   refreshSourceControlStatus,
   renderHub,
@@ -14,8 +15,10 @@ import {
   setupSessionSummaryHubHarness,
   useCombinedVcsStatus,
 } from './session-summary-hub.test-harness'
+import { link, OPEN_URL as REQUEST_URL } from './linked-change-request.fixtures'
 
-const REQUEST_URL = 'https://github.com/o/r/pull/7'
+/** The branch's request, as the Summary's pull requests list it. */
+const ROW = { name: /^Fix flaky worktree removal test, #52/u }
 
 function mockStatus(overrides: Partial<VcsStatus>) {
   const refresh = vi.fn(async () => undefined)
@@ -32,6 +35,7 @@ function mockStatus(overrides: Partial<VcsStatus>) {
 }
 
 function withExistingRequest() {
+  listLinkedChangeRequests.mockResolvedValue([link()])
   return mockStatus({
     changeRequest: {
       title: 'Lifecycle',
@@ -77,7 +81,7 @@ describe('Session Summary change request destination', () => {
     const onOpenChangeRequest = vi.fn()
     renderHub({ onOpenChangeRequest })
 
-    const view = await screen.findByRole('button', { name: 'View PR' })
+    const view = await screen.findByRole('button', ROW)
     expect(view).toHaveAttribute('aria-disabled', 'true')
     fireEvent.click(view)
     expect(onOpenChangeRequest).not.toHaveBeenCalled()
@@ -93,8 +97,9 @@ describe('Session Summary change request destination', () => {
     const onOpenChangeRequest = vi.fn()
     renderHub({ onOpenChangeRequest })
 
-    await screen.findByRole('button', { name: 'Open in OpenWaggle' })
-    fireEvent.click(screen.getByRole('button', { name: 'View PR' }))
+    const view = await screen.findByRole('button', ROW)
+    await waitFor(() => expect(view).not.toHaveAttribute('aria-disabled'))
+    fireEvent.click(view)
 
     await waitFor(() => expect(openExternal).toHaveBeenCalledWith(REQUEST_URL))
     expect(onOpenChangeRequest).not.toHaveBeenCalled()
@@ -106,14 +111,15 @@ describe('Session Summary change request destination', () => {
     const onOpenChangeRequest = vi.fn()
     renderHub({ onOpenChangeRequest })
 
-    const inspector = await screen.findByRole('button', { name: 'Open in OpenWaggle' })
-    const view = screen.getByRole('button', { name: 'View PR' })
+    const view = await screen.findByRole('button', ROW)
     await waitFor(() => expect(view).not.toHaveAttribute('aria-disabled'))
     fireEvent.click(view)
     await waitFor(() => expect(openExternal).toHaveBeenCalledWith(REQUEST_URL))
     expect(onOpenChangeRequest).not.toHaveBeenCalled()
 
-    fireEvent.click(inspector)
+    // The other destination is in the row's menu.
+    fireEvent.click(screen.getByRole('button', { name: '#52 actions' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open in OpenWaggle' }))
     expect(onOpenChangeRequest).toHaveBeenCalledWith(REQUEST_URL)
   })
 

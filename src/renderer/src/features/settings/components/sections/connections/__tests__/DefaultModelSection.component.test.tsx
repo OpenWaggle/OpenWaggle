@@ -82,7 +82,7 @@ describe('Settings > Connections > Default model', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       "Remove the shared default from this project's .openwaggle/settings.json? It changes the default for everyone who uses that file.",
     )
-    expect(screen.getByRole('button', { name: 'Remove shared default' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('button', { name: 'Remove shared default' })).toBeNull()
     expect(
@@ -120,6 +120,8 @@ describe('Settings > Connections > Default model', () => {
       await screen.findByRole('button', { name: 'Remove default models for /repos/team' }),
     )
     const confirm = screen.getByRole('button', { name: 'Remove shared default' })
+    // A pointer press focuses the button it clicks; fireEvent does not.
+    confirm.focus()
     fireEvent.click(confirm)
 
     await waitFor(() => expect(apiMock.setProjectPreferences).toHaveBeenCalled())

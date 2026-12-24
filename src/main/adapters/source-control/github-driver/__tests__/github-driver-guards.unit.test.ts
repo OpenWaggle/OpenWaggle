@@ -234,6 +234,27 @@ describe('GitHub driver guards', () => {
     expect(requests).toHaveLength(5)
   })
 
+  // A push moves the branch at once and the request seconds later: a watch must tell them apart.
+  it('names where the head branch points next to the head the checks ran on', async () => {
+    const { driver, requests } = githubDriver([
+      data({
+        repository: {
+          pullRequest: {
+            headRefOid: HEAD,
+            headRef: { target: { oid: 'pushed0000000000' } },
+            commits: { nodes: [{ commit: { statusCheckRollup: null } }] },
+          },
+        },
+      }),
+    ])
+
+    expect(await driver.checks?.(TARGET)).toMatchObject({
+      ok: true,
+      value: { headCommit: HEAD, branchCommit: 'pushed0000000000' },
+    })
+    expect(graphqlBody(requests[0]).query).toContain('headRef { target { oid } }')
+  })
+
   it('asks for a read credential for a read', async () => {
     const { driver, asked } = githubDriver([data({ repository: null })])
     await driver.summary(TARGET)

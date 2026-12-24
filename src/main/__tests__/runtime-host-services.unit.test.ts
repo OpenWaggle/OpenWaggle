@@ -27,6 +27,9 @@ vi.mock('../adapters/session-scratch-sweep-background', () => ({
 vi.mock('../session-host/parallel-waggle-background', () => ({
   runParallelWaggleBackground: recorded('parallel waggle groups'),
 }))
+vi.mock('../session-host/change-request-watch-installer', () => ({
+  runChangeRequestWatchesBackground: recorded('change request watches'),
+}))
 vi.mock('../session-host/scheduled-task-scheduler', () => ({
   runScheduledTaskSchedulerBackground: recorded('scheduled tasks'),
 }))
@@ -124,6 +127,7 @@ describe('Host background services', () => {
     expect(started).not.toContain('export recovery')
     expect(started).not.toContain('scratch sweep')
     expect(started).not.toContain('scheduled tasks')
+    expect(started).not.toContain('change request watches')
     expect(started).not.toContain('trusted extensions')
     expect(started).not.toContain('pi session discovery')
     expect(started).not.toContain('provider sign-in checks')
@@ -150,6 +154,11 @@ describe('Host background services', () => {
           expect(started).toContain('export recovery')
           // Fires due Scheduled tasks and holds the Host open while one is enabled (ADR 0057).
           expect(started).toContain('scheduled tasks')
+          // Polls watched change requests; a wake starts a Run, which uses the tool gateway. The
+          // Host's bundles load it here, and the standalone commands' never do.
+          expect(started.indexOf('change request watches')).toBeGreaterThan(
+            started.indexOf('scheduled tasks'),
+          )
           // Finishes a Parallel Waggle fan-out a stopped Host left, and keeps its groups current.
           expect(started).toContain('parallel waggle groups')
           // Lists `pi` CLI sessions created in OpenWaggle projects (ADR 0051).

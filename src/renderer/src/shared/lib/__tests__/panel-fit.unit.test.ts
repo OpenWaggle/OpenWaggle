@@ -37,6 +37,17 @@ describe('fitPanelInside', () => {
     expect(placement?.left).toBe(420 - PANEL_EDGE_INSET_PX - 300)
   })
 
+  it('pushes a caret’s list inside the window as little as it takes, never across the caret', () => {
+    // A `#` typed at the end of a Composer line, 598px across a 760px window.
+    const caret = box(598, 695, 0, 0)
+    const placement = fitPanelInside({
+      panel: box(598, 555, 400, 138),
+      anchor: caret,
+      bounds: { top: 0, left: 0, right: 760, bottom: 800 },
+    })
+    expect(placement?.left).toBe(760 - PANEL_EDGE_INSET_PX - 400)
+  })
+
   it('narrows a panel wider than the window', () => {
     const anchor = box(20, 352, 26, 26)
     const placement = fitPanelInside({ panel: box(20, 200, 500, 148), anchor, bounds: WINDOW })

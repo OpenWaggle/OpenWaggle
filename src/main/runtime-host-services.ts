@@ -22,7 +22,10 @@ import { runSessionWorktreeLockBackground } from './application/session-worktree
 import { runWorktreeInventoryWarmBackground } from './application/worktree-inventory-background'
 import { activateTrustedMainExtensionsForActiveProjectSafely } from './application/extension-trusted-main-activation-service'
 import { runFollowUpEditHoldExpiryBackground } from './application/follow-up-edit-hold-expiry'
-import { installChangeRequestSnapshotFollower } from './application/change-request-snapshot-follower'
+import {
+  installChangeRequestSnapshotFollower,
+  installLinkedChangeRequestRefresh,
+} from './application/linked-change-request-refresh'
 import {
   type DiscoveredSessionCreator,
   runPiSessionDiscoveryBackground,
@@ -32,7 +35,6 @@ import { installSessionTitleWorker } from './application/session-title-scheduler
 import { runProviderSignInChecksBackground } from './auth/provider-sign-in-operations'
 import { runDesktopNotificationsBackground } from './session-host/desktop-notification-background'
 import { runHiveAncestorRefreshBackground } from './session-host/hive-ancestor-refresh-background'
-import { runChangeRequestWatchesBackground } from './session-host/change-request-watch-installer'
 import { installHiveParentWake } from './session-host/hive-parent-wake-installer'
 import { installLinkedChangeRequestSources } from './session-host/linked-change-request-sources'
 import { runParallelWaggleBackground } from './session-host/parallel-waggle-background'
@@ -40,6 +42,7 @@ import { runScheduledTaskSchedulerBackground } from './session-host/scheduled-ta
 import { installAppSessionToolGateway } from './session-host/session-tool-gateway-installer'
 import { runTranscriptTermRepairBackground } from './store/session-details/snapshot-transcript-term-projection'
 import { runUsageStatisticsReporterBackground } from './usage-statistics/usage-statistics-reporter-background'
+import { STANDALONE_COMMANDS } from './runtime-wiring'
 
 export interface HostServiceOptions<R> {
   /**
@@ -84,6 +87,8 @@ export function startHostBackgroundServices() {
     yield* installLinkedChangeRequestSources
     // Before any client: a read the first status makes updates linked snapshots.
     yield* installChangeRequestSnapshotFollower
+    // Before any client: a new link is read once, and a window's list reads its stale links.
+    yield* installLinkedChangeRequestRefresh
     // Before any client: its first readiness read can start the model download, which holds the
     // Host while it runs, long before the indexers' quiet start.
     yield* installSessionModelDownloadHold
@@ -103,6 +108,17 @@ function afterQuietStart<A, E, R>(indexer: Effect.Effect<A, E, R>) {
     Effect.sleep(BACKGROUND_INDEXING_START_DELAY).pipe(Effect.andThen(indexer)),
   )
 }
+
+/**
+ * The Change request watch poller (`change-request-watch-installer.ts`). Only the Host starts it,
+ * so the standalone commands' bundle leaves its poller, delivery and their imports out
+ * (`STANDALONE_COMMANDS`, about 6 KB of `cli-main.js`); the Host's bundles import it here.
+ */
+const runChangeRequestWatchesBackground = STANDALONE_COMMANDS
+  ? Effect.void
+  : Effect.promise(() => import('./session-host/change-request-watch-installer')).pipe(
+      Effect.flatMap((module) => module.runChangeRequestWatchesBackground),
+    )
 
 /**
  * Host services that start once the Host serves clients, in the scope of the services above

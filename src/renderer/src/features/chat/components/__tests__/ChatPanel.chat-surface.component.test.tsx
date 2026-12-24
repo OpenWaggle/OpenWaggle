@@ -91,6 +91,25 @@ describe('the chat surface in a plain container', () => {
     expect(dock ? dock.compareDocumentPosition(composer) & FOLLOWS : 0).toBe(FOLLOWS)
     queryClient.clear()
   })
+
+  it('takes request links from the transcript area itself, with no element of its own', () => {
+    const { container, queryClient } = renderSurface()
+    const area = container.querySelector('[data-chat-transcript-area]')
+    // A request link as the transcript's Markdown draws one.
+    const link = document.createElement('a')
+    link.href = 'https://github.com/OpenWaggle/OpenWaggle/pull/702'
+    link.dataset.changeRequestLink = 'true'
+    area?.append(link)
+
+    // Pressed before its preview loaded: the area holds the press for it.
+    const press = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 })
+    act(() => {
+      link.dispatchEvent(press)
+    })
+
+    expect(press.defaultPrevented).toBe(true)
+    queryClient.clear()
+  })
 })
 
 /*

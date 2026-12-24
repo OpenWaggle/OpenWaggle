@@ -1,7 +1,9 @@
 import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { AgentAuthorizationScopeKey } from '../../src/shared/types/agent-authorization-grants'
 import {
   PULL_REQUEST_TOOLS_PEER_PACKAGES,
   PULL_REQUEST_TOOLS_PEER_SOURCES,
@@ -90,6 +92,8 @@ describe('the emitted pull request tools module', () => {
     ['typebox/value', 'typebox/value'],
     ['@shared/schema', 'src/shared/schema.ts'],
     ['@shared/schemas/source-control', 'src/shared/schemas/source-control.ts'],
+    ['@shared/schemas/validation', 'src/shared/schemas/validation.ts'],
+    ['@shared/types/agent-authorization-grants', 'src/shared/types/agent-authorization-grants.ts'],
   ] as const)('is handed every member it reads of %s', async (specifier, peer) => {
     const modules = await Promise.all(
       mapSources
@@ -112,5 +116,51 @@ describe('the emitted pull request tools module', () => {
     expect(typeof api?.runPullRequestTool).toBe('function')
     expect(typeof api?.readSourceControlStatus).toBe('function')
     expect(typeof api?.configureSessionSourceControl).toBe('function')
+    expect(typeof api?.readChangeRequestSectionByUrl).toBe('function')
+  })
+
+  it("keeps, finds and revokes an approval in this machine's file through the peers", async () => {
+    const grants = api?.pullRequestGrants(await mkdtemp(path.join(outDir, 'grants-')))
+    const write: AgentAuthorizationScopeKey = {
+      requester: 'Pull requests',
+      requesterId: 'openwaggle:pull-requests',
+      capability: 'actions.execute',
+      resource: 'comment:github.com/OpenWaggle/OpenWaggle#12',
+    }
+    const standing = { ...write, resource: 'comment:github.com/OpenWaggle/OpenWaggle' }
+
+    await grants?.keep('project', 'session', write, () => undefined)
+
+    await expect(grants?.find(write, [])).resolves.toMatchObject({
+      source: 'machine',
+      grant: standing,
+    })
+    await expect(grants?.revoke(standing)).resolves.toBe(true)
+    await expect(grants?.list()).resolves.toEqual([])
+  })
+
+  it("reads a section by a request's URL only on a host Settings make GitHub", async () => {
+    const backend = (hostProviders: Record<string, 'github'>) =>
+      fromPartial<Parameters<NonNullable<typeof api>['readChangeRequestSectionByUrl']>[2]>({
+        access: () => ({
+          read: async () => ({
+            sourceControlHostProviders: hostProviders,
+            sourceControlDetectedHostProviders: {},
+          }),
+        }),
+        service: () => ({ use: async () => ({ ok: true, value: 'checks read' }) }),
+      })
+    const target = { url: 'https://code.example.com/acme/app/pull/7' }
+
+    await expect(
+      api?.readChangeRequestSectionByUrl(target, 'checks', backend({})),
+    ).resolves.toMatchObject({ outcome: { ok: false, code: 'unsupported' } })
+    await expect(
+      api?.readChangeRequestSectionByUrl(
+        target,
+        'checks',
+        backend({ 'code.example.com': 'github' }),
+      ),
+    ).resolves.toEqual({ section: 'checks', outcome: { ok: true, value: 'checks read' } })
   })
 })

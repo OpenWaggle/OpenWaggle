@@ -6,7 +6,10 @@ export {
 } from './branch-summary-store'
 export { useChatStore } from './chat-store'
 export { composerProjectPath, useComposerProjectPathFrom } from './composer-project-path'
-export { takeDraftMaterialization } from './draft-session-materialization'
+export {
+  draftMaterializationGeneration,
+  takeDraftMaterialization,
+} from './draft-session-materialization'
 export {
   type OptimisticSteerPreview,
   type SteerIncorporatedContent,

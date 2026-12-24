@@ -1,4 +1,4 @@
-import type { ScopedAuthorizationGrant } from '@shared/types/agent-authorization-grants'
+import type { ListedAuthorizationGrant } from '@shared/types/agent-authorization-grants'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -38,19 +38,31 @@ import { PermissionsSection } from '../sections/PermissionsSection'
 
 const PROJECT = '/tmp/project'
 
-const listIssuesGrant: ScopedAuthorizationGrant = {
+const listIssuesGrant: ListedAuthorizationGrant = {
   requester: 'github-issues',
   requesterId: 'github-issues-id',
   capability: 'mcp.tool-call',
   resource: 'list_issues',
   grantedAt: 1,
+  place: 'project',
 }
 
-const samplingGrant: ScopedAuthorizationGrant = {
+const samplingGrant: ListedAuthorizationGrant = {
   requester: 'github-issues',
   requesterId: 'github-issues-id',
   capability: 'mcp.sampling',
   grantedAt: 2,
+  place: 'project',
+}
+
+/** The pull request tools' "Always allow", kept on this machine only. */
+const commentsGrant: ListedAuthorizationGrant = {
+  requester: 'Pull requests',
+  requesterId: 'openwaggle:pull-requests',
+  capability: 'actions.execute',
+  resource: 'comment:github.com/OpenWaggle/OpenWaggle',
+  grantedAt: 3,
+  place: 'machine',
 }
 
 function setProjectPath(projectPath: string | null) {
@@ -66,7 +78,7 @@ describe('AgentAccessSection', () => {
     vi.resetAllMocks()
     getProjectPreferencesMock.mockResolvedValue(null)
     setProjectPreferencesMock.mockResolvedValue(undefined)
-    listAuthorizationGrantsMock.mockResolvedValue([])
+    listAuthorizationGrantsMock.mockResolvedValue({ grants: [] })
     revokeAuthorizationMock.mockResolvedValue(undefined)
     updateSettingsMock.mockResolvedValue(undefined)
     getCliShimStatusMock.mockResolvedValue({
@@ -142,7 +154,7 @@ describe('AgentAccessSection', () => {
   it('does not claim no saved approvals when their read fails, and can retry', async () => {
     listAuthorizationGrantsMock
       .mockRejectedValueOnce(new Error('host unavailable'))
-      .mockResolvedValueOnce([listIssuesGrant])
+      .mockResolvedValueOnce({ grants: [listIssuesGrant] })
     render(<AgentAccessSection />)
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load saved approvals')
@@ -158,7 +170,7 @@ describe('AgentAccessSection', () => {
   })
 
   it('lists a saved approval with its requester, capability and resource', async () => {
-    listAuthorizationGrantsMock.mockResolvedValue([listIssuesGrant])
+    listAuthorizationGrantsMock.mockResolvedValue({ grants: [listIssuesGrant] })
     render(<AgentAccessSection />)
 
     await waitFor(() => {
@@ -168,7 +180,7 @@ describe('AgentAccessSection', () => {
   })
 
   it('names the capability alone when a grant has no resource', async () => {
-    listAuthorizationGrantsMock.mockResolvedValue([samplingGrant])
+    listAuthorizationGrantsMock.mockResolvedValue({ grants: [samplingGrant] })
     render(<AgentAccessSection />)
 
     await waitFor(() => {
@@ -185,7 +197,9 @@ describe('AgentAccessSection', () => {
   })
 
   it('revokes the exact key and reloads the list', async () => {
-    listAuthorizationGrantsMock.mockResolvedValueOnce([listIssuesGrant]).mockResolvedValueOnce([])
+    listAuthorizationGrantsMock
+      .mockResolvedValueOnce({ grants: [listIssuesGrant] })
+      .mockResolvedValueOnce({ grants: [] })
     render(<AgentAccessSection />)
 
     const revoke = await screen.findByRole('button', {
@@ -206,12 +220,94 @@ describe('AgentAccessSection', () => {
     })
   })
 
-  it('tells the user to open a project when none is open', () => {
-    setProjectPath(null)
+  it('marks an approval kept on this machine, names a pull request change, and revokes it', async () => {
+    listAuthorizationGrantsMock
+      .mockResolvedValueOnce({ grants: [listIssuesGrant, commentsGrant] })
+      .mockResolvedValueOnce({ grants: [listIssuesGrant] })
     render(<AgentAccessSection />)
 
-    expect(screen.getByText('Open a project to see what it has approved.')).toBeInTheDocument()
-    expect(listAuthorizationGrantsMock).not.toHaveBeenCalled()
+    expect(
+      await screen.findByText('Comments on pull requests in OpenWaggle/OpenWaggle'),
+    ).toBeInTheDocument()
+    const revoke = screen.getByRole('button', {
+      name: 'Revoke Comments on pull requests in OpenWaggle/OpenWaggle for Pull requests',
+    })
+    // Only the machine's approval carries the mark.
+    expect(screen.getAllByText('This machine')).toHaveLength(1)
+    expect(revoke.closest('div')?.parentElement).toHaveTextContent('This machine')
+    fireEvent.click(revoke)
+
+    await waitFor(() => {
+      expect(revokeAuthorizationMock).toHaveBeenCalledWith(PROJECT, {
+        requester: 'Pull requests',
+        requesterId: 'openwaggle:pull-requests',
+        capability: 'actions.execute',
+        resource: 'comment:github.com/OpenWaggle/OpenWaggle',
+      })
+    })
+    await waitFor(() => {
+      expect(screen.queryByText('This machine')).not.toBeInTheDocument()
+    })
+  })
+
+  it("lists this machine's approvals with no project open, and revokes one there", async () => {
+    setProjectPath(null)
+    listAuthorizationGrantsMock
+      .mockResolvedValueOnce({ grants: [commentsGrant] })
+      .mockResolvedValueOnce({ grants: [] })
+    render(<AgentAccessSection />)
+
+    fireEvent.click(
+      await screen.findByRole('button', { name: /^Revoke Comments on pull requests/ }),
+    )
+    expect(screen.getByText('Open a project to see its own approvals.')).toBeInTheDocument()
+    await waitFor(() => {
+      expect(revokeAuthorizationMock).toHaveBeenCalledWith(
+        '',
+        expect.objectContaining({
+          resource: 'comment:github.com/OpenWaggle/OpenWaggle',
+        }),
+      )
+    })
+    expect(
+      await screen.findByText(
+        'This machine keeps no approvals. Open a project to see what it has approved.',
+      ),
+    ).toBeInTheDocument()
+    expect(listAuthorizationGrantsMock).toHaveBeenCalledWith('')
+  })
+
+  it("lists the project's approvals and says this machine's could not be read", async () => {
+    listAuthorizationGrantsMock.mockResolvedValue({
+      grants: [listIssuesGrant],
+      machineUnreadable: true,
+    })
+    render(<AgentAccessSection />)
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Revoke Run a tool · list_issues for github-issues',
+      }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'The approvals kept on this machine could not be read, so they are not listed and none of them applies.',
+    )
+    expect(screen.queryByText('Could not load saved approvals')).not.toBeInTheDocument()
+  })
+
+  it("says only that this machine's approvals could not be read with no project open", async () => {
+    setProjectPath(null)
+    listAuthorizationGrantsMock.mockResolvedValue({ grants: [], machineUnreadable: true })
+    render(<AgentAccessSection />)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'The approvals kept on this machine could not be read',
+    )
+    expect(
+      screen.queryByText(
+        'This machine keeps no approvals. Open a project to see what it has approved.',
+      ),
+    ).not.toBeInTheDocument()
   })
 
   it('reports an empty project rather than an empty card', async () => {

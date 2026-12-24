@@ -9,6 +9,7 @@ import {
   type SidebarRowState,
   sessionHasInterruptedRun,
 } from '../lib/sidebar-row-state'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 
 /**
  * Resolve the state every listed session reports, once.
@@ -22,6 +23,7 @@ export function useSidebarRowStates(sessions: readonly SessionSummary[]) {
   const completedAt = useSessionStatusStore((s) => s.completedAt)
   const lastVisitedAt = useSessionStatusStore((s) => s.lastVisitedAt)
   const lostWithHost = useHostLostRunStore((s) => s.runs)
+  const changeRequests = useSidebarChangeRequestStore((s) => s.rows)
 
   return useMemo(() => {
     const byId = new Map<string, SidebarRowState>()
@@ -42,6 +44,7 @@ export function useSidebarRowStates(sessions: readonly SessionSummary[]) {
         resolveSidebarRowState({
           status,
           hasInterruptedRun: sessionHasInterruptedRun(session, lostWithHost.get(id)),
+          checksRunning: changeRequests.get(id)?.workingWhileChecksRun === true,
         }),
       )
     }
@@ -53,5 +56,5 @@ export function useSidebarRowStates(sessions: readonly SessionSummary[]) {
       rollUpFor: (projectSessions: readonly SessionSummary[]) =>
         buildProjectRollUp(projectSessions, stateOf),
     }
-  }, [sessions, statuses, completedAt, lastVisitedAt, lostWithHost])
+  }, [sessions, statuses, completedAt, lastVisitedAt, lostWithHost, changeRequests])
 }

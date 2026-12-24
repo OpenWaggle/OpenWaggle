@@ -163,6 +163,7 @@ export function createLegacyCliChangeRequestDriver(
     id,
     capabilities: LEGACY_CLI_CHANGE_REQUEST_CAPABILITIES,
     cachesReads: false,
+    needsCheckout: true,
     viewer: (target) =>
       withProvider(target, async (provider, workingPath) => {
         const result = await provider.authStatus(workingPath)

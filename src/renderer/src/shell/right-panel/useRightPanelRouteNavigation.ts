@@ -20,6 +20,8 @@ export interface RightPanelRouteSearch {
   readonly sidePanelId?: string
   readonly sidePanelPackagePath?: string
   readonly sidePanelContentHash?: string
+  readonly changeRequestUrl?: string
+  readonly changeRequestSessionId?: string
 }
 
 const CLEARED_ROUTE_PANEL = {
@@ -73,6 +75,7 @@ export function useRightPanelRouteNavigation() {
 
   return {
     isChatRoute,
+    sessionId,
     open(patch: RightPanelRouteSearch, requestKey: string) {
       useRightSidebarCoordinator.getState().claimRoute(requestKey)
       setRouteSearch(patch)

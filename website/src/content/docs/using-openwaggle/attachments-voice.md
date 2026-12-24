@@ -38,6 +38,8 @@ The rest of the **+** menu:
 - **Start Waggle** starts a Sequential Waggle, so two agents work on the message in turns. The top of the message box shows the pair, and you can change it there. See [Waggle mode](/docs/using-openwaggle/waggle-mode).
 - **Use MCP servers**, under **This Session**, appears once the session has started. Clear it to stop this session's MCP servers. See [MCP](/docs/configuration/mcp).
 
+In a project session, typing `#` in the message box lists the project's open pull requests, or merge requests on GitLab. The ones linked to the session come first. Type a number or a word from a title or an author to narrow the list. The request you pick becomes a chip, and the agent receives its web address. Once the message is sent, OpenWaggle links the request to the session.
+
 ### Attach videos and other files
 
 You can attach any file type in both project sessions and [chats](/docs/using-openwaggle/chats).

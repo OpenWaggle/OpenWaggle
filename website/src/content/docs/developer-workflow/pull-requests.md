@@ -18,7 +18,7 @@ OpenWaggle can open a GitHub pull request or a GitLab merge request for a sessio
 
 Before it creates a branch, commits or pushes anything, OpenWaggle checks that it can reach the remote's host with your credential. If it cannot, the panel says why and turns those actions off.
 
-If you leave the description empty, OpenWaggle writes a short summary, with the changed-file totals when local changes will be committed. Once the request exists, the row reads **View PR** or **View MR**, and the request appears under the session's outputs.
+If you leave the description empty, OpenWaggle writes a short summary, with the changed-file totals when local changes will be committed. Once the request exists, it appears under **Pull requests** (**Merge requests**) in the [Session Summary](/docs/using-openwaggle/session-summary#follow-the-sessions-pull-requests) and under the session's outputs.
 
 **Open PR in browser** (**Open MR in browser**) is there when the remote supports it, as a way around the CLI. It opens the provider's new-request page with the branch, target, title and description filled in. It does not commit, push or create anything in OpenWaggle.
 
@@ -26,9 +26,15 @@ If the provider creates the request but OpenWaggle cannot add it to the session'
 
 ## Check and merge a request
 
-**View PR** opens the request inspector in the right sidebar. It shows the title, a link to the provider, the base and head branches, whether the request is open, draft or merged, the changed-file totals, and a link to the branch diff. When the provider reports them, it also shows checks, reviews, whether the request can merge, and comment counts. It does not refresh by itself, so refresh it when you want the latest state. If the session created several requests, you can switch between them here.
+Click the request's row under **Pull requests** in the Summary, or in the **Linked items** panel, to open the request inspector in the right sidebar. Above its tabs it shows the title, whether the request is open, draft, merged or closed, its number, and its head and base branches. If the session has several requests, you can switch between them there. The inspector has three tabs. Use the Left and Right arrow keys, `Home` and `End` to move between them. Each request keeps the tab you chose in each session while the sidebar stays open.
 
-**Open on GitHub** or **Open on GitLab** opens the request on the provider's site. When the provider says the request can merge, the inspector offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. A disabled merge says what blocks it, such as failing checks, missing reviews, conflicts, draft status or a provider rule.
+- **Overview** says what blocks a merge, one sentence each: conflicts, a required check that failed or is still running, a missing approval or a request for changes, and draft status. A check that fails but is not required does not block the merge, and the Overview says so. When the host refuses a merge, the Overview gives the host's reason, or says the host has not given one, and **Merge** stays off. If the host does not say which checks are required, a failed check may block the merge, and the Overview says that only when nothing else explains the refusal. Below are the merge controls, the author, the review state and the head commit, and the changed files with **Open in Changes**, which shows the branch diff in the Changes panel when the session has that branch checked out.
+- **Checks** lists every check on the head commit, grouped as failed, running, passed and skipped, with failed checks first and their summary in full. Each check says whether it is required and how long it took, and its icon opens it on the provider's site. The tab's label counts the failed checks.
+- **Conversation** lists comments, reviews and review threads, oldest first, with their Markdown text. Resolved threads start folded. Each entry opens on the provider's site. The tab's label counts the unresolved threads.
+
+The checks and the conversation update when OpenWaggle learns the request changed. The rest of the inspector does not refresh by itself, so refresh it when you want the latest state. When the host limits how often OpenWaggle reads, the tab says when you can try again and shows **Try again** from that time on. Until then the refresh button is off, and hovering it shows the time.
+
+**Open on GitHub** or **Open on GitLab** opens the request on the provider's site. When the provider says the request can merge, the **Overview** offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. When the merge is off, the **Overview** says what blocks it, such as a provider rule that the checks and reviews do not explain. A merged or closed request shows no merge controls and no mergeability.
 
 The inspector names the account that read the request, for example **via @jdoe_acme**.
 
@@ -46,6 +52,8 @@ OpenWaggle reads the request every 2 minutes. It sends the session a message whe
 
 Your own comments and pushes, checks that are still running and changes it already reported send nothing.
 
+After a push, GitHub can take a few seconds to show the new commit on the request. Until it does, the watch says nothing about checks and reads the request again about every 30 seconds, for at most 5 minutes. While it waits, it does not report the checks of the commit your push replaced. After 5 minutes it reports what GitHub shows.
+
 The message names each failed check with the last lines of its log, and quotes each comment and review with its author, file and line. It ends with what the agent should do: fix what the branch broke and answer the review comments. A message is never permission to merge, force push or dismiss a review, and the project's own rules come first. A message stays under 16 KB. When there is more, it says what it left out.
 
 In the transcript the message has a **Watch** line above it with the request's number and title, so you can tell it from one you typed. If the session is running, has a follow-up waiting, or you last used it from the pi CLI, OpenWaggle keeps the changes and sends them as one message once the session is idle. A watch is not a [scheduled task](/docs/using-openwaggle/scheduled-tasks) and does not appear among them.
@@ -54,9 +62,10 @@ A watch stops by itself:
 
 - after its message about the merge or close,
 - once the checks finish, if it was watching the checks,
-- after 3 reads in a row of the same head commit find no checks, if it was watching the checks. Its last message says no checks ran on that commit,
+- after 4 reads in a row of the same head commit find no checks, if it was watching the checks. The second read comes 30 seconds after the first and the others 2 minutes apart, so a new commit gets about 4 and a half minutes to start its checks. Its last message says no checks ran on that commit,
 - when you archive or delete the session,
 - after 10 messages in a row that held only comments,
+- after 10 messages in a row that each brought a failed check. A message that says the required checks passed, and brings no failed check, starts the count again. Its last message says the checks keep failing, and asks the agent to tell you instead of trying another fix,
 - after 8 failed reads in a row. Its last message says why it stopped.
 
 When the host's rate limit stops a read, the watch waits until the host allows reads again, and that read does not count as failed. Watches are kept when the app restarts, and the next message holds only what changed since the last one.
@@ -87,9 +96,9 @@ A long answer, such as a large diff or many review threads, is cut at 32 KB. The
 
 ## Choose where requests open
 
-By default, **View PR** opens the inspector. The icon at the end of the row opens the request on the provider's site instead, and so does `Cmd`-click on macOS or `Ctrl`-click on Windows and Linux.
+By default, clicking a request's row opens the inspector. **Open on GitHub** or **Open on GitLab** in the row's **…** menu opens the request on the provider's site instead, and so does `Cmd`-click on macOS or `Ctrl`-click on Windows and Linux.
 
-To open requests on the provider's site by default, go to **Settings > Connections > Source control** and set **Open pull and merge requests in** to **Provider website**. The row then swaps the two. A click opens the site, and the icon or a modified click opens the inspector. The site opens wherever **Open web links in** sends web links.
+To open requests on the provider's site by default, go to **Settings > Connections > Source control** and set **Open pull and merge requests in** to **Provider website**. The row then swaps the two. A click opens the site, and **Open in OpenWaggle** in the menu or a modified click opens the inspector. The site opens wherever **Open web links in** sends web links.
 
 A project can set its own default in its settings file, shown [below](#share-host-settings-with-a-project). Your choice in Settings wins over the project's. You can also ask the agent to change either one.
 
@@ -118,7 +127,7 @@ For a GitHub host, OpenWaggle uses the first of these that exists:
 2. A token variable in the environment OpenWaggle started with. `GH_TOKEN` and `GITHUB_TOKEN` apply to github.com and GitHub Enterprise Cloud hosts (`*.ghe.com`). `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` apply only to the host that `GH_HOST` names.
 3. Your `gh` sign-in for the host. OpenWaggle asks `gh` for the token of the account it remembered for the repository, then of the active account.
 
-A saved token and a token variable apply to every repository on the host, so they come before the account you picked for a repository. Each GitHub host row in Settings names the credential in use under the host name, for example **Signed in as @jdoe** for the `gh` sign-in or **Token for @jdoe · saved 20 Dec** for a saved token. The row names a token's account once OpenWaggle has checked or used the token, which saving it does.
+A saved token and a token variable apply to every repository on the host, so they come before the account you picked for a repository. Each GitHub host row in Settings names the credential in use under the host name, for example **Signed in as @jdoe** for the `gh` sign-in or **Token for @jdoe · saved 20 Dec** for a saved token. OpenWaggle asks GitHub for a token's account once, the first time **Settings > Connections** shows the host after OpenWaggle starts, unless saving or using the token already named it.
 
 To save a token, choose **Add token** on the host's row, paste it and choose **Save**. The field says what the token needs and links to the page where GitHub creates one. OpenWaggle checks the token with GitHub first and does not save one GitHub refuses. It sends a token only to a host this list shows as GitHub. For any other host, add it as a GitHub host first. The token is stored encrypted on this computer and is never shown again. **Replace token** saves a new one. **Remove token** asks first, then deletes it.
 
