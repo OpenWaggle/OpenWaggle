@@ -114,8 +114,9 @@ export function verifiedDetails(bound: BoundRequest, result: ChangeRequestDetail
 /**
  * Canonical URLs of the change requests a Session may inspect: the ones it links (not unlinked),
  * Outputs it recorded, plus the current branch's request in the remote's repository or the
- * repository it was forked from. Anything else is refused, so a window cannot read an arbitrary
- * request through a Session's panel or merge one through it.
+ * repository it was forked from. Anything else is refused: a Session's panel and its writes, such
+ * as a merge, reach only these. A window can still read any request through the read-only
+ * `change-request:read` channel, which sees what the host's credential lets it see.
  */
 export function sessionOwnedChangeRequestUrls(
   sessionId: SessionId,

@@ -102,16 +102,17 @@ export async function loadProjectConfig(projectPath: string) {
     logLabel: '.openwaggle/settings.json',
   })
 
-  return parseProjectConfig(settings)
+  return parseProjectConfig(settings, settingsPath)
 }
 
 /** Permission-sensitive callers must distinguish absence from an unreadable or invalid file. */
 export async function loadProjectConfigStrict(projectPath: string) {
-  const settings = await readValidatedProjectSettings(getProjectSettingsPath(projectPath), {
+  const settingsPath = getProjectSettingsPath(projectPath)
+  const settings = await readValidatedProjectSettings(settingsPath, {
     strict: true,
     logLabel: '.openwaggle/settings.json',
   })
-  return parseProjectConfig(settings)
+  return parseProjectConfig(settings, settingsPath)
 }
 
 async function ensureSettingsFile(projectPath: string, configPath: string) {
@@ -184,7 +185,7 @@ export async function updateProjectConfig(
     await ensureSettingsFile(projectPath, configPath)
     return updateProjectSettingsFile(configPath, updater)
   })
-  return parseProjectConfig(next)
+  return parseProjectConfig(next, configPath)
 }
 
 /**
@@ -305,7 +306,7 @@ export async function grantProjectAuthorization(
 }
 
 /**
- * Removes a persistent grant.
+ * Removes a persistent grant; true when the file held one for the key.
  *
  * Takes effect from the next request. A call already authorised and in flight cannot be un-made, so
  * revoking never reaches backwards.
@@ -314,10 +315,12 @@ export async function revokeProjectAuthorization(
   projectPath: string,
   key: AgentAuthorizationScopeKey,
 ) {
+  const outcome = { removed: false }
   await updateProjectConfig(projectPath, (current) => {
     const existing = current.authorizationGrants ?? []
     const remaining = existing.filter((grant) => !storedGrantMatches(grant, key))
     if (remaining.length === existing.length) return current
+    outcome.removed = true
 
     const next = { ...current }
     if (remaining.length === 0) {
@@ -326,4 +329,5 @@ export async function revokeProjectAuthorization(
     }
     return { ...next, authorizationGrants: remaining }
   })
+  return outcome.removed
 }

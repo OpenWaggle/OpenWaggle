@@ -1,6 +1,12 @@
 import { readFile, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+
+const warn = vi.hoisted(() => vi.fn())
+vi.mock('../../logger', () => ({
+  createLogger: () => ({ warn, info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+}))
+
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
 import {
   createMachineAuthorizationGrantStore,
@@ -56,6 +62,23 @@ describe("this machine's approvals", () => {
       grants: [newer, { ...comments, grantedAt: 2 }],
       owner: 'a newer build',
     })
+  })
+
+  it("logs a newer build's grants once per file and count, not on every read", async () => {
+    const directory = await temporaryTestDirectory('machine-grants-')
+    const file = path.join(directory, MACHINE_AUTHORIZATION_GRANTS_FILE)
+    const newer = { ...comments, capability: 'pull-requests.merge', grantedAt: 1 }
+    await writeFile(file, JSON.stringify({ grants: [newer] }))
+    const store = createMachineAuthorizationGrantStore(directory)
+    const skippedHere = () => warn.mock.calls.filter(([, data]) => data?.file === file)
+
+    await store.list()
+    await store.list()
+    expect(skippedHere()).toEqual([[expect.any(String), { file, skipped: 1 }]])
+
+    await writeFile(file, JSON.stringify({ grants: [newer, { ...newer, resource: 'edit:x' }] }))
+    await store.list()
+    expect(skippedHere()).toHaveLength(2)
   })
 
   it('refuses a file that is not a JSON object, and leaves it as it is', async () => {

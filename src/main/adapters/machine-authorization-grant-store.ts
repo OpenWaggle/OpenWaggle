@@ -68,6 +68,9 @@ function decodeEntry(raw: JsonValue) {
   return entry
 }
 
+/** Each file and skipped count already logged. */
+const loggedSkips = new Set<string>()
+
 async function readStored(file: string) {
   const text = await runPlatformEffect(fileTextIfPresent(file))
   if (text === undefined) return EMPTY
@@ -85,7 +88,10 @@ async function readStored(file: string) {
   }
   const entries = list.map(decodeEntry)
   const skipped = entries.filter((entry) => entry.grant === null).length
-  if (skipped > 0) {
+  // Read on every pull request write it decides: logged once per file and count.
+  const logged = `${String(skipped)}:${file}`
+  if (skipped > 0 && !loggedSkips.has(logged)) {
+    loggedSkips.add(logged)
     logger.warn('Skipped approvals on this machine that this build cannot read', { file, skipped })
   }
   const stored: StoredGrants = { fields, entries }

@@ -129,8 +129,8 @@ export function ChangeRequestPanelContent({
               details={selected}
               context={context}
               currentRef={controller.snapshot?.currentRef ?? null}
-              mergeControls={(said) => (
-                <ChangeRequestMergeControls controller={controller} said={said} />
+              mergeControls={(verdictId) => (
+                <ChangeRequestMergeControls controller={controller} verdictId={verdictId} />
               )}
               onOpenDiff={onOpenDiff}
             />

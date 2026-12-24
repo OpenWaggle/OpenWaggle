@@ -66,15 +66,25 @@ export function scopedAuthorizationGrant(grant: SettingsAuthorizationGrant) {
   return scoped
 }
 
-/** The grants this build can apply; one it cannot read is logged and skipped. */
-function knownAuthorizationGrants(grants: readonly SettingsAuthorizationGrant[]) {
+/** Each file and skipped count already logged: a file is read on every request it decides. */
+const loggedSkips = new Set<string>()
+
+/**
+ * The grants this build can apply; one it cannot read is skipped, and logged once per file and
+ * count.
+ */
+function knownAuthorizationGrants(grants: readonly SettingsAuthorizationGrant[], file: string) {
   const known = grants.flatMap((grant) => {
     const scoped = scopedAuthorizationGrant(grant)
     return scoped ? [scoped] : []
   })
-  if (known.length < grants.length) {
+  const skipped = grants.length - known.length
+  const logged = `${String(skipped)}:${file}`
+  if (skipped > 0 && !loggedSkips.has(logged)) {
+    loggedSkips.add(logged)
     logger.warn('Skipped saved approvals with a capability this build does not know', {
-      skipped: grants.length - known.length,
+      file,
+      skipped,
     })
   }
   return known
@@ -105,11 +115,12 @@ export function parseProjectDefaultModel(raw: unknown) {
   return undefined
 }
 
-export function parseProjectConfig(settings: ParsedProjectSettingsFile | null) {
+/** `file` is where `settings` was read, for the log. */
+export function parseProjectConfig(settings: ParsedProjectSettingsFile | null, file: string) {
   if (settings === null) return EMPTY_CONFIG
   const preferences = parseProjectPreferences(settings)
   const defaultModel = parseProjectDefaultModel(settings.defaultModel)
-  const grants = knownAuthorizationGrants(settings.authorizationGrants ?? [])
+  const grants = knownAuthorizationGrants(settings.authorizationGrants ?? [], file)
   const actions = settings.actions ?? []
   const config: ProjectConfig = {
     ...(preferences ? { preferences } : {}),

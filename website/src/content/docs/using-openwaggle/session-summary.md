@@ -94,6 +94,8 @@ OpenWaggle creates GitHub requests through GitHub's API, with a saved token, a t
 
 On a touch screen the **…** button shows without a hover.
 
+Pull and merge request links in the agent's replies preview the request when you point at them or reach them with Tab. A request the session links shows its state, title, checks and review. Any other shows only what its address says, under **Not linked to this session.** Click a linked request to open it where your requests open, the inspector unless you changed it. Cmd-click on macOS or Ctrl-click elsewhere opens it the way other links open. Right-click a link and choose **Link to session** to link it, or **Unlink from session** to unlink it.
+
 A request on a host OpenWaggle can't read shows as a plain link, with no checks and no eye. The **Linked items** panel in the [right panel](/docs/using-openwaggle/right-panel) shows the same list with more room, and its **…** buttons always show. When its requests do not all come from one provider, or it has none yet, it says **Pull and merge requests**.
 
 ## Follow project actions and setup

@@ -24,8 +24,12 @@ import {
 
 const NOW = 10 * LINK_REFRESH_STALE_MS
 
-function link(number: number, snapshot: Partial<LinkedChangeRequestSnapshot> | null = null) {
-  const identity = linkedChangeRequestIdentityFromUrl(`https://github.com/o/r/pull/${number}`)
+function link(
+  number: number,
+  snapshot: Partial<LinkedChangeRequestSnapshot> | null = null,
+  url = `https://github.com/o/r/pull/${number}`,
+) {
+  const identity = linkedChangeRequestIdentityFromUrl(url)
   if (!identity) throw new Error('Not a request URL.')
   const value: LinkedChangeRequest = {
     sessionId: SessionId('session-1'),
@@ -54,7 +58,7 @@ function link(number: number, snapshot: Partial<LinkedChangeRequestSnapshot> | n
 }
 
 /** A refresher whose reads wait until the test answers them. */
-function refresherWithHeldReads() {
+function refresherWithHeldReads(readsWithoutCheckout?: (provider: string) => boolean | null) {
   const clock = { now: NOW }
   const reads: {
     target: ChangeRequestTarget
@@ -67,6 +71,7 @@ function refresherWithHeldReads() {
       return held.promise
     },
     now: () => clock.now,
+    ...(readsWithoutCheckout === undefined ? {} : { readsWithoutCheckout }),
   })
   const numbers = () => reads.map((read) => read.target.number)
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0))
@@ -120,6 +125,18 @@ describe('the linked change request refresher', () => {
     await flush()
 
     expect(numbers()).toEqual([1, 1])
+  })
+
+  it('never queues a request whose driver reads only in a checkout', async () => {
+    const { refresher, numbers, flush } = refresherWithHeldReads(
+      (provider) => provider !== 'gitlab',
+    )
+
+    refresher.refreshListed([link(7, null, 'https://gitlab.com/o/r/-/merge_requests/7'), link(8)])
+    refresher.request(link(9, null, 'https://gitlab.com/o/r/-/merge_requests/9').identity)
+    await flush()
+
+    expect(numbers()).toEqual([8])
   })
 
   it('leaves a host alone once it answered there is no credential for it', async () => {

@@ -6,8 +6,11 @@ import { mergeVerdict } from '../model/change-request-merge-blockers'
 import { ChangeRequestChangedFiles, ChangeRequestDetailSummary } from './ChangeRequestPanelDetails'
 import { type InspectorContext, providerName, requestNoun } from './inspector-links'
 
-/** The merge controls, told which sentences the verdict above them already says. */
-export type MergeControlsSlot = (said: ReadonlySet<string>) => ReactNode
+/**
+ * The merge controls, given the id of the verdict above them when it names what stops a merge (a
+ * blocker, or that the request merged or closed), and null when nothing does.
+ */
+export type MergeControlsSlot = (verdictId: string | null) => ReactNode
 
 function VerdictLine({ icon, children }: { readonly icon: ReactNode; readonly children: string }) {
   return (
@@ -34,6 +37,7 @@ function MergeBlockers({
   readonly children: MergeControlsSlot
 }) {
   const headingId = useId()
+  const verdictId = useId()
   const { outcome } = useChangeRequestChecks(url)
   const verdict = mergeVerdict({
     details,
@@ -47,7 +51,7 @@ function MergeBlockers({
       <h3 id={headingId} className="mb-2 text-xs font-semibold text-text-secondary">
         {verdict.kind === 'blocked' ? 'What blocks a merge' : 'Merge'}
       </h3>
-      <ul className="space-y-1.5">
+      <ul id={verdictId} className="space-y-1.5">
         {verdict.kind === 'finished' ? (
           <VerdictLine
             icon={<CircleAlert className="size-3.5 text-text-tertiary" aria-hidden="true" />}
@@ -88,7 +92,7 @@ function MergeBlockers({
               </VerdictLine>
             ))}
       </ul>
-      {children(new Set(verdict.kind === 'finished' ? [verdict.sentence] : verdict.blockers))}
+      {children(verdict.kind === 'clear' ? null : verdictId)}
     </section>
   )
 }

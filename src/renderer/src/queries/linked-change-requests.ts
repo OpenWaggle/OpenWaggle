@@ -95,7 +95,8 @@ export function useSessionLinkedChangeRequests(sessionId: SessionId | null) {
 /**
  * The sidebar's change request glyphs for the named Sessions (null: the most recently updated
  * ones), by Session id, kept current like `useSessionLinkedChangeRequests`. A Session with no
- * links has no row. At most `LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS` ids are read.
+ * links has no row. At most `LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS` ids are read. `failed`
+ * while the last read was refused or never answered.
  */
 export function useLinkedChangeRequestSummaries(sessionIds: readonly SessionId[] | null) {
   useLinkedChangeRequestEvents()
@@ -103,7 +104,7 @@ export function useLinkedChangeRequestSummaries(sessionIds: readonly SessionId[]
     ...linkedChangeRequestSummariesQueryOptions(sessionIds),
     select: sessionChangeRequestRows,
   })
-  return { ...(query.data ?? NO_ROWS), loaded: query.isSuccess }
+  return { ...(query.data ?? NO_ROWS), loaded: query.isSuccess, failed: query.isError }
 }
 
 /** A link, unlink or watch call the Host never answered: an older Host, or a lost connection. */

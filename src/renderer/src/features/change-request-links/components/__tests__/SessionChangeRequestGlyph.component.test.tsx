@@ -133,6 +133,20 @@ describe('SessionChangeRequestGlyph', () => {
     expect(document.querySelector('[data-qa="sidebar-row-change-request-mark"]')).not.toBeNull()
   })
 
+  it('says nothing of the failed checks of a merged request, on the row or in the card', () => {
+    const merged = glyph({ state: 'merged', failedChecks: 2 })
+    linked.requests = [
+      view(merged, {
+        checks: { state: 'failing', passed: 3, failed: 2, pending: 0, failedNames: ['lint'] },
+      }),
+    ]
+    renderGlyph(changeRequestRow(merged))
+
+    expect(document.querySelector('[data-qa="sidebar-row-change-request-mark"]')).toBeNull()
+    const card = openCard()
+    expect(card.textContent).not.toMatch(/failed|lint/u)
+  })
+
   it('lists every linked request in the card, the main one first, with its details', () => {
     const main = glyph({ failedChecks: 1, reviewDecision: 'changes-requested' })
     const older = glyph({

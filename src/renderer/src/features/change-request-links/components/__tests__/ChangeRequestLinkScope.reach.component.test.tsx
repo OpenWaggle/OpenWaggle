@@ -106,18 +106,48 @@ describe('request links the person reaches', () => {
     await waitFor(() => expect(screen.queryByRole('tooltip')).toBeNull())
   })
 
-  it('names the host of a request on a host OpenWaggle cannot read, and promises nothing', async () => {
+  it('names the host of a lookalike request, and neither claims nor promises a reader', async () => {
     renderTranscript(<SafeMarkdownLink href={EVIL_URL}>the lookalike</SafeMarkdownLink>)
 
     act(() => link('the lookalike').focus())
 
     const card = await screen.findByRole('tooltip', {}, LOADED)
     expect(card.textContent).toContain('github.com.evil.example/acme/app')
-    expect(card.textContent).toContain('OpenWaggle cannot read requests on this host')
+    expect(card.textContent).toContain('Not linked to this session. Right-click to link it.')
+    expect(card.textContent).not.toContain('cannot read')
     expect(card.textContent).not.toContain('follow its checks')
-    // A plain link's heading: the link glyph and no state, as nothing reads one.
-    expect(card.querySelector('.lucide-link-2')).not.toBeNull()
+    // A request's glyph with no state: nothing says what this host is.
+    expect(card.querySelector('.lucide-git-pull-request.text-text-tertiary')).not.toBeNull()
     expect(card.textContent).not.toMatch(/\b(Open|Draft|Merged|Closed)\b/u)
+  })
+
+  // Settings may name a GitHub Enterprise host the window does not know: only the Host can say.
+  it('does not say a request on a host this window does not know cannot be read', async () => {
+    const enterprise = 'https://github.acme.com/acme/app/pull/12'
+    renderTranscript(<SafeMarkdownLink href={enterprise}>the enterprise one</SafeMarkdownLink>)
+
+    act(() => link('the enterprise one').focus())
+
+    const card = await screen.findByRole('tooltip', {}, LOADED)
+    expect(card.textContent).toContain('github.acme.com/acme/app#12')
+    expect(card.textContent).toContain('Not linked to this session. Right-click to link it.')
+    expect(card.textContent).not.toContain('cannot read')
+  })
+
+  it('answers a held press though the pointer reached another link before it could', async () => {
+    const { openInInspector } = renderLinks()
+
+    fireEvent.click(link('the linked one'), { button: 0 })
+    // On its way elsewhere, before the preview's code arrived.
+    fireEvent.pointerOver(link('another one'))
+
+    await waitFor(
+      () =>
+        expect(mocks.openChangeRequestAtDestination).toHaveBeenCalledWith(
+          expect.objectContaining({ url: LINKED_URL, openInInspector }),
+        ),
+      LOADED,
+    )
   })
 
   it('leaves Escape to the Composer when the pointer opened the card', async () => {

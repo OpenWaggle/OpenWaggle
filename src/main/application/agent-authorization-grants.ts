@@ -97,13 +97,16 @@ export async function grantForProject(projectPath: string, key: AgentAuthorizati
  * Removes a persisted grant. Applies from the next request, never retroactively. A pull request
  * key is removed from this machine's approvals; when this machine kept none for it, or its
  * approvals cannot be read, from the project file, where a build before ADR 0101's machine
- * approvals kept them.
+ * approvals kept them. When the machine's file could not be changed and the project file held no
+ * such grant, the approval may still be in effect, so the revoke fails rather than report success.
  */
 export async function revokeForProject(projectPath: string, key: AgentAuthorizationScopeKey) {
+  let machineFailure: Error | null = null
   if (key.requesterId === PULL_REQUEST_REQUESTER_ID) {
     try {
       if (await revokeForMachine(key)) return
     } catch (cause) {
+      machineFailure = cause instanceof Error ? cause : new Error(String(cause))
       logger.warn(
         "Failed to revoke from this machine's authorization grants; trying the project's",
         {
@@ -113,7 +116,8 @@ export async function revokeForProject(projectPath: string, key: AgentAuthorizat
       )
     }
   }
-  await revokeProjectAuthorization(projectPath, key)
+  const removed = await revokeProjectAuthorization(projectPath, key)
+  if (!removed && machineFailure !== null) throw machineFailure
 }
 
 /** Every persisted grant for a project, for the Settings list. */

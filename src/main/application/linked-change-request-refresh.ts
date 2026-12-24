@@ -56,12 +56,22 @@ const HOST_REST_CODES: ReadonlySet<ChangeRequestFailureCode> = new Set([
   'cli-missing',
 ])
 
-/** The request a link names on a host OpenWaggle has a driver for, or null for a plain link. */
-export function linkReadTarget(identity: LinkedChangeRequestIdentity) {
+/** Whether a provider's driver reads a request with no checkout; null while that is not known. */
+export type ReadsWithoutCheckout = (provider: string) => boolean | null
+
+/**
+ * The request a link names on a host OpenWaggle has a driver for, or null for a plain link and for
+ * a provider whose driver reads only in a checkout (glab), which a background read has none of.
+ * A driver not loaded yet is asked: its first read loads it.
+ */
+export function linkReadTarget(
+  identity: LinkedChangeRequestIdentity,
+  readsWithoutCheckout: ReadsWithoutCheckout = () => null,
+) {
   const provider = SOURCE_CONTROL_PROVIDER_IDS.find((id) => id === identity.provider)
   const { host, owner, repository, number } = identity
   if (provider === undefined || host === null || owner === null || repository === null) return null
-  if (number === null) return null
+  if (number === null || readsWithoutCheckout(provider) === false) return null
   const target: ChangeRequestTarget = { repository: { provider, host, owner, repository }, number }
   return target
 }
@@ -77,6 +87,7 @@ export function linkNeedsRead(link: LinkedChangeRequest, now: number) {
 export interface LinkedChangeRequestRefresherDeps {
   readonly read: (target: ChangeRequestTarget) => Promise<ChangeRequestOutcome<unknown>>
   readonly now: () => number
+  readonly readsWithoutCheckout?: ReadsWithoutCheckout
 }
 
 interface QueuedRead {
@@ -142,7 +153,7 @@ export function createLinkedChangeRequestRefresher(deps: LinkedChangeRequestRefr
 
   /** Reads one linked request in the background; false when it is not read now. */
   function request(identity: LinkedChangeRequestIdentity) {
-    const target = linkReadTarget(identity)
+    const target = linkReadTarget(identity, deps.readsWithoutCheckout)
     if (target === null) return false
     const key = linkedChangeRequestKey(identity)
     const now = deps.now()
@@ -212,6 +223,7 @@ export const installLinkedChangeRequestRefresh = Effect.gen(function* () {
     // Background work, as a watch's reads are: a person's own reads keep their place in the quota.
     read: (target) => changeRequestService().detail({ ...target, background: true }),
     now: () => Date.now(),
+    readsWithoutCheckout: (provider) => changeRequestService().readsWithoutCheckout(provider),
   })
   active = refresher
   const release = onChangeRequestLinked((identity) => {

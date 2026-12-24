@@ -202,6 +202,14 @@ describe('Linked change request queries', () => {
     await waitFor(() => expect(mocks.listLinkedChangeRequestSummaries).toHaveBeenCalledTimes(2))
   })
 
+  it('says when the summaries read failed', async () => {
+    mocks.listLinkedChangeRequestSummaries.mockRejectedValue(new Error('Session Host unreachable'))
+    const { result } = renderHookWithQueryClient(() => useLinkedChangeRequestSummaries([SESSION]))
+
+    await waitFor(() => expect(result.current.failed).toBe(true))
+    expect(result.current.loaded).toBe(false)
+  })
+
   it.each([
     ['checks', useChangeRequestChecks],
     ['conversation', useChangeRequestConversation],

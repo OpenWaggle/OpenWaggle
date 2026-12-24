@@ -1,17 +1,23 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { createRendererLogger } from '@/shared/lib/logger'
 
-const logger = createRendererLogger('sidebar')
+const logger = createRendererLogger('change-request-links')
 
 /**
- * The sidebar's change request pieces render nothing once they throw, and say why in the log: a
- * glyph or the read that fails must not take the Sidebar down. Their loaders catch a chunk that
- * does not load (`SessionRowChangeRequest.tsx`); this catches what throws once it did. Not the
- * shared `RenderErrorBoundary`: the chat surface holds that, and importing it here would split
- * it into a chunk of its own (`model/chunk-peers.ts`).
+ * The change request pieces of the sidebar and the transcript render `fallback` (nothing by
+ * default) once they throw, and say why in the log: a glyph, the read or a link's preview that
+ * fails must not take the Sidebar or the chat down. Their loaders catch a chunk that does not load
+ * (`SessionRowChangeRequest.tsx`, `ChangeRequestLinkScope.tsx`); this catches what throws once it
+ * did. Not the shared `RenderErrorBoundary`: the chat surface holds that, and importing it here
+ * would split it into a chunk of its own (`model/chunk-peers.ts`).
  */
 export class QuietBoundary extends Component<
-  { readonly children: ReactNode },
+  {
+    readonly children: ReactNode
+    /** What failed, for the log. */
+    readonly what?: string
+    readonly fallback?: ReactNode
+  },
   { readonly failed: boolean }
 > {
   override state = { failed: false }
@@ -21,13 +27,13 @@ export class QuietBoundary extends Component<
   }
 
   override componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    logger.warn('A change request glyph failed to render', {
+    logger.warn(`${this.props.what ?? 'A change request glyph'} failed to render`, {
       message: error.message,
       stack: errorInfo.componentStack,
     })
   }
 
   override render() {
-    return this.state.failed ? null : this.props.children
+    return this.state.failed ? (this.props.fallback ?? null) : this.props.children
   }
 }

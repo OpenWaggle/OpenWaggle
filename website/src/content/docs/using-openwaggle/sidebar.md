@@ -116,7 +116,7 @@ To clear a **Done** count, open the session.
 
 ## Read a session's row
 
-A row is one line: an icon for the session's state, its title and the time of its last activity. A Queen's row also shows how many workers it has, and a popped-out session shows the pop-out icon. Point at a row to see its actions, and a tooltip with its state, what the agent is doing and its branch.
+A row is one line: an icon for the session's state, its title and the time of its last activity. A session linked to a pull or merge request also shows that request's glyph before the time. A Queen's row also shows how many workers it has, and a popped-out session shows the pop-out icon. Point at a row to see its actions, and a tooltip with its state, what the agent is doing and its branch.
 
 Rows that need you, in the **Input**, **Interrupted** or **Error** state, also have a bar on their left edge.
 
@@ -130,6 +130,7 @@ Each of **Pinned**, **Projects** and **Chats** has a **Detailed rows** button on
 |-------|---------|
 | Input | The agent needs an answer from you. |
 | Working or Connecting | Work is in progress. The row may also name the activity, such as Testing. |
+| Checks running | The agent is idle, and a pull request it watches is still running checks. The tooltip says **Working while checks run**. |
 | Interrupted | Work stopped before it finished. Open the session to decide how to continue. |
 | Error | A request or action failed. Open the session for details. |
 | Waggle | A Sequential Waggle with two agents is running. |
@@ -151,6 +152,16 @@ Hover an icon for details about where the session works:
 | `↑n` `↓n` | Commits ahead of and behind the branch's upstream. |
 
 Conversation branches are other paths through the conversation, not Git branches. The [Session Tree](/docs/using-openwaggle/session-tree) shows them.
+
+### See a session's pull requests
+
+A session linked to a pull or merge request shows one request's glyph on its row, in the colour of its state: green when open, gray for a draft, purple when merged and red when closed. An open or draft request comes before a merged or closed one, and the branch's own request before the others. A request on a host OpenWaggle can't read shows a link glyph.
+
+A red dot on the glyph means the request's checks failed or a reviewer requested changes. Checks that failed on a merged or closed request add no dot. With **Detailed rows** on, the glyph also shows the number and state, such as **#212 Open**, and **+2** when the session links two more.
+
+Point at the glyph, or press it, to open its card, **Linked to this session**. The card lists every request the session links, the main one first. Each shows its state, its review, which checks failed or how many still run, its unresolved comments, and whether OpenWaggle watches it. Click a title to open the request where your requests open, the inspector unless you changed it. Click a number to open the request on its website. When the main request merged, the card says **This session's pull request merged.** and offers **Archive session**.
+
+[Follow the session's pull requests](/docs/using-openwaggle/session-summary#follow-the-sessions-pull-requests) shows how to link and unlink them.
 
 ## Arrange the sections
 

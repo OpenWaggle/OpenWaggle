@@ -2,17 +2,19 @@ import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
 import { SidebarChangeRequestReader } from '../SidebarChangeRequestReader'
 
-const { summaries, summaryRows } = vi.hoisted(() => ({
+const { summaries, summaryRows, read } = vi.hoisted(() => ({
   summaries: vi.fn(),
   summaryRows: new Map<string, unknown>(),
+  read: { failed: false },
 }))
 
 vi.mock('@/queries/linked-change-requests', () => ({
   useLinkedChangeRequestSummaries: (ids: readonly SessionId[] | null) => {
     summaries(ids)
-    return { rows: summaryRows, truncated: false, loaded: true }
+    return { rows: summaryRows, truncated: false, loaded: !read.failed, failed: read.failed }
   },
 }))
 
@@ -41,6 +43,16 @@ describe('SidebarChangeRequestReader', () => {
 
     expect(localStorage.getItem('openwaggle:sidebar-linked-sessions:v1')).toBe('linked-session')
     summaryRows.clear()
+  })
+
+  it('gives back the glyph places kept from the last launch when the read fails', () => {
+    read.failed = true
+    useSidebarChangeRequestStore.setState({ linked: new Set(['linked-session']) })
+
+    render(<SidebarChangeRequestReader sessions={listed('linked-session')} />)
+
+    expect(useSidebarChangeRequestStore.getState().linked).toBeNull()
+    read.failed = false
   })
 
   it('passes the read one id array while the listed Sessions stay the same', () => {

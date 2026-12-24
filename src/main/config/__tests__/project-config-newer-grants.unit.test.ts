@@ -1,7 +1,13 @@
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
+
+const warn = vi.hoisted(() => vi.fn())
+vi.mock('../../logger', () => ({
+  createLogger: () => ({ warn, info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
+}))
+
 import {
   grantProjectAuthorization,
   listProjectAuthorizationGrants,
@@ -64,5 +70,16 @@ describe('a project settings file a newer build wrote', () => {
       preferences: { authorizationMode: 'ask-for-approval' },
       authorizationGrants: [newer, { ...added, grantedAt: 4 }],
     })
+  })
+
+  it('logs the grant it cannot read once for the file, not on every read', async () => {
+    const { projectPath, settingsPath } = await projectWithNewerGrant()
+    const skippedHere = () => warn.mock.calls.filter(([, data]) => data?.file === settingsPath)
+
+    await listProjectAuthorizationGrants(projectPath)
+    await listProjectAuthorizationGrants(projectPath)
+    await loadProjectConfigStrict(projectPath)
+
+    expect(skippedHere()).toEqual([[expect.any(String), { file: settingsPath, skipped: 1 }]])
   })
 })

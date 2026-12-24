@@ -77,6 +77,18 @@ describe('request links in the transcript', () => {
     expect(link('the linked one').getAttribute('aria-describedby')).toBe(card.id)
   })
 
+  it('says nothing of the failed checks of a merged request', async () => {
+    const snapshot = LINK.snapshot === null ? null : { ...LINK.snapshot, state: 'merged' as const }
+    mocks.listLinkedChangeRequests.mockResolvedValue([{ ...LINK, snapshot }])
+    renderLinks()
+
+    act(() => link('the linked one').focus())
+
+    const card = await screen.findByRole('tooltip', {}, { timeout: 2000 })
+    expect(card.textContent).toContain('Merged')
+    expect(card.textContent).not.toContain('failed')
+  })
+
   it('previews any other request only from its address', async () => {
     renderLinks()
 

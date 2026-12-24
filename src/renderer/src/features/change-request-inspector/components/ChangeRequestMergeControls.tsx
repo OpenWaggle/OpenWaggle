@@ -7,22 +7,25 @@ import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
 
 /**
- * The merge method, Merge itself and the provider's page. When Merge is off, the reason shows under
- * it unless the verdict above already says it (`said`).
+ * The merge method, Merge itself and the provider's page. When Merge is off, the verdict above
+ * says why and describes it (`verdictId`): the host's reason would repeat its blockers in other
+ * words (a draft, conflicts, a failed required check, a merge), so it shows under Merge only when
+ * the verdict names none.
  */
 export function ChangeRequestMergeControls({
   controller,
-  said,
+  verdictId,
 }: {
   readonly controller: ChangeRequestPanelController
-  readonly said: ReadonlySet<string>
+  readonly verdictId: string | null
 }) {
   const reasonId = useId()
   const selected = controller.selected
   if (!selected) return null
   const mergeStatus = controller.merging ? 'Merging…' : (controller.mergeMessage ?? '')
   const reason = controller.mergeDisabledReason
-  const showsReason = reason !== null && !said.has(reason)
+  const showsReason = reason !== null && verdictId === null
+  const describedBy = controller.mergeAllowed ? undefined : (verdictId ?? undefined)
   return (
     <div className="mt-3 space-y-2">
       <div className="flex gap-2">
@@ -54,7 +57,7 @@ export function ChangeRequestMergeControls({
           variant="primary"
           disabled={!controller.mergeAllowed}
           aria-disabled={!controller.mergeAllowed || controller.merging}
-          aria-describedby={showsReason ? reasonId : undefined}
+          aria-describedby={showsReason ? reasonId : describedBy}
           onClick={() => {
             if (controller.mergeAllowed && !controller.merging) controller.merge()
           }}

@@ -9,11 +9,13 @@ const logger = createRendererLogger('sidebar')
 
 /**
  * A chunk that fails to load (an update swapped the hashed renderer chunks) leaves the rows
- * without glyphs and says so in the log, rather than throwing to the boundary above the Sidebar.
- * The glyph and the read catch their own render errors inside the chunk (`QuietBoundary`).
+ * without glyphs, and without the places kept for them, and says so in the log, rather than
+ * throwing to the boundary above the Sidebar. The glyph and the read catch their own render
+ * errors inside the chunk (`QuietBoundary`).
  */
 function withoutGlyphs(error: unknown) {
   logger.warn('Change request glyphs did not load', { error: String(error) })
+  useSidebarChangeRequestStore.setState({ linked: null })
   return { default: () => null }
 }
 

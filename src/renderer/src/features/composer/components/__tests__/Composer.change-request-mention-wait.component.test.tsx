@@ -2,14 +2,18 @@ import { SupportedModelId } from '@shared/types/brand'
 import type { ChangeRequestListResult } from '@shared/types/git'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { $getRoot, $isTextNode } from 'lexical'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useComposerStore } from '../../state/composer-store'
 import {
+  composerEditor,
+  discreteUpdate,
   editorText,
   input,
   renderComposer,
+  row,
   standInForLayout,
   typeAtEnd,
 } from './composer-change-request-mention.test-utils'
@@ -123,6 +127,34 @@ it('holds Enter while the list loads, then sends when nothing matches', async ()
   await waitFor(() =>
     expect(onSend).toHaveBeenCalledWith(expect.objectContaining({ text: 'Nothing #zzz' })),
   )
+})
+
+/** A Backspace at the end of the composer's text, caret after it. */
+function backspace() {
+  discreteUpdate(composerEditor(), () => {
+    const last = $getRoot().getLastDescendant()
+    if (!$isTextNode(last)) throw new Error('no text in the composer')
+    last.spliceText(last.getTextContentSize() - 1, 1, '', true)
+  })
+}
+
+it('forgets a held Enter once the query changes, so a Backspace back to it does nothing', async () => {
+  const answer = slowList()
+  const { onSend } = await renderComposer()
+  typeAtEnd('See #12')
+  await finding()
+
+  fireEvent.keyDown(input(), { key: 'Enter' })
+  typeAtEnd('3')
+  answer(LISTED)
+  await waitFor(() => expect(screen.queryByText('Finding open pull requests…')).toBeNull())
+  backspace()
+
+  // The list is open on `#12` again, and the Enter pressed on it earlier picks nothing.
+  await row(/Fix login redirect/u)
+  await new Promise((resolve) => setTimeout(resolve, 50))
+  expect(editorText()).toBe('See #12')
+  expect(onSend).not.toHaveBeenCalled()
 })
 
 it('sends on Enter at once when the host is not signed in', async () => {

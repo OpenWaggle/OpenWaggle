@@ -52,17 +52,34 @@ describe('why Merge is off', () => {
     expect(screen.queryByText('Nothing blocks a merge.')).toBeNull()
   })
 
-  it('shows the host’s reason under Merge when the verdict names other blockers', async () => {
-    const reason = 'Repository rules require a linear history.'
+  it('does not repeat the host’s reason under Merge when the verdict names blockers', async () => {
     const merge = await showOverview({
-      reviewDecision: 'changes-requested',
-      merge: { allowed: false, reason, methods: ['merge'] },
+      state: 'draft',
+      mergeability: 'conflicting',
+      merge: {
+        allowed: false,
+        reason: 'Mark this pull request ready for review before merging.',
+        methods: ['merge'],
+      },
     })
 
-    expect(screen.getByText('A reviewer requested changes.')).toBeInTheDocument()
     expect(merge).toBeDisabled()
-    expect(merge).toHaveAccessibleDescription(reason)
-    expect(merge).not.toHaveAttribute('title')
+    expect(screen.queryByText('Mark this pull request ready for review before merging.')).toBeNull()
+    // The verdict says why, and names Merge's reason for a screen reader.
+    expect(merge).toHaveAccessibleDescription(
+      'This pull request is a draft. Mark it ready for review to merge it. It has conflicts with main. Resolve them before merging.',
+    )
+  })
+
+  it('does not repeat that a merged request merged', async () => {
+    const merge = await showOverview({
+      state: 'merged',
+      merge: { allowed: false, reason: 'Only an open pull request can be merged.', methods: [] },
+    })
+
+    expect(screen.getByText('This pull request is merged.')).toBeInTheDocument()
+    expect(screen.queryByText('Only an open pull request can be merged.')).toBeNull()
+    expect(merge).toBeDisabled()
   })
 
   it('turns Merge off, and says why, when the host gave no head commit to pin it to', async () => {

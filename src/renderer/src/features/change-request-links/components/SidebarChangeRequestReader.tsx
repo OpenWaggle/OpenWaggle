@@ -38,16 +38,18 @@ export function SidebarChangeRequestReader({
 }
 
 function ChangeRequestReads({ sessions }: { readonly sessions: readonly SessionSummary[] }) {
-  const { rows, loaded } = useLinkedChangeRequestSummaries(useListedIds(sessions))
+  const { rows, loaded, failed } = useLinkedChangeRequestSummaries(useListedIds(sessions))
   const host = useSidebarChangeRequestHost()
   const setRows = useSidebarChangeRequestStore((state) => state.setRows)
   useEffect(() => {
+    // A read that failed draws no glyph, so the rows give back the places kept for them.
+    if (failed) useSidebarChangeRequestStore.setState({ linked: null })
     // A new Session or page changes the ids and starts a new read: the glyphs already shown stay
     // until it lands, rather than every row losing its glyph for the length of the read.
     if (!loaded) return
     setRows(rows, host)
     // The next launch keeps these rows' glyph places from its first paint (`linked`).
     mainWindowStorage().setItem(SIDEBAR_LINKED_SESSIONS_KEY, [...rows.keys()].join('\n'))
-  }, [loaded, rows, host, setRows])
+  }, [loaded, failed, rows, host, setRows])
   return null
 }

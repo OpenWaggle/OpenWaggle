@@ -4,11 +4,13 @@ import { type QueryClient, type QueryKey, useQueryClient } from '@tanstack/react
 import { useEffect } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
+import { queryKeys } from './query-keys'
 
 /*
  * Keeps Linked change request queries current. The Host publishes `session-change-requests-changed`
  * for a Session whose links, a link's snapshot or a watch changed; only that Session's links, the
- * summaries that cover it, and the checks and conversation of its cached requests are read again.
+ * summaries that cover it, the checks and conversation of its cached requests, and its Change
+ * request inspector's panel (whose merge verdict must agree with those checks) are read again.
  * Every hook that reads them shares one subscription per query client, held while any is mounted.
  */
 
@@ -19,6 +21,10 @@ interface ChangedSessions {
 
 function isChangedSessionsKey(queryKey: QueryKey, changed: ChangedSessions) {
   const [root, kind, scope] = queryKey
+  // The inspector's panel, keyed by Session first (`use-change-request-panel-controller.ts`).
+  if (root === queryKeys.changeRequestPanels[0]) {
+    return typeof kind === 'string' && changed.sessions.has(kind)
+  }
   if (root === changeRequestQueryKeys.changeRequestReads[0]) {
     return typeof kind === 'string' && changed.urls.has(kind)
   }

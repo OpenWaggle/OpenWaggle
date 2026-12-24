@@ -52,7 +52,10 @@ function FailedChecksLine({
   )
 }
 
-/** The checks line: failed, running or passed; nothing when none ran or none was read. */
+/**
+ * The checks line: failed, running or passed; nothing when none ran or none was read. A merged or
+ * closed request's failed checks are history, so it says nothing of them.
+ */
 function ChecksLine({
   request,
   view,
@@ -61,7 +64,8 @@ function ChecksLine({
   readonly view: LinkedChangeRequestView | null
 }) {
   const checks = view?.checks ?? null
-  const failed = checks?.failed ?? request.failedChecks ?? 0
+  const live = request.state !== 'merged' && request.state !== 'closed'
+  const failed = live ? (checks?.failed ?? request.failedChecks ?? 0) : 0
   if (failed > 0) return <FailedChecksLine failed={failed} checks={checks} />
   if (checks?.state === 'pending') {
     return (

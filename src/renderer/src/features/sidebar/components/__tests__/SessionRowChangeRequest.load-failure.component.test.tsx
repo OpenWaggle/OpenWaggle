@@ -43,6 +43,7 @@ describe('the sidebar when the change request chunk does not load', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     vi.spyOn(console, 'error').mockImplementation(() => {})
     useSidebarChangeRequestStore.setState({ rows: new Map([[SESSION_ID, ROW]]) })
+    useSidebarChangeRequestStore.setState({ linked: new Set([String(SESSION_ID)]) })
 
     render(
       <PanelErrorBoundary name="Sidebar">
@@ -66,5 +67,7 @@ describe('the sidebar when the change request chunk does not load', () => {
     )
     expect(screen.queryByRole('alert')).toBeNull()
     await vi.waitFor(() => expect(screen.getByTestId('row')).toBeEmptyDOMElement())
+    // No glyph will come, so no row keeps a place for one.
+    expect(useSidebarChangeRequestStore.getState().linked).toBeNull()
   })
 })

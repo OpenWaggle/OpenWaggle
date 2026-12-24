@@ -7,8 +7,9 @@ import type {
   VcsChangeRequestDetails,
 } from '@shared/types/git'
 import { queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { invalidateVcsStatus } from '@/features/git'
+import { changeRequestChecksQueryOptions } from '@/queries/change-request-reads'
 import { refetchFailedReadOnFocus, retryFailedRead } from '@/queries/failed-read-retry'
 import { queryKeys } from '@/queries/query-keys'
 import { changeRequestQueryKeys } from '@/queries/linked-change-request-keys'
@@ -118,6 +119,25 @@ function derivePanelView(
   }
 }
 
+/**
+ * Reads the panel again when the checks read of its request answers differently. The Overview's
+ * verdict takes required checks from that read and Merge from the panel (`merge.allowed`, the
+ * review, the head commit), and the checks read refreshes on its own (a tab, a Host event, the
+ * window's focus): without this, finished checks would leave Merge waiting on "still running", or
+ * a failed one leave it on. A first answer came with the panel, and another request's answer is
+ * not a change.
+ */
+function useRefetchOnChecksChange(url: string | null, refetch: (() => unknown) | null) {
+  const checks = useQuery({ ...changeRequestChecksQueryOptions(url), enabled: false }).data
+  const seen = useRef({ url, checks })
+  useEffect(() => {
+    const before = seen.current
+    seen.current = { url, checks }
+    if (before.url !== url || before.checks === undefined || before.checks === checks) return
+    refetch?.()
+  }, [url, checks, refetch])
+}
+
 export function useChangeRequestPanelController(input: ChangeRequestPanelControllerInput) {
   const [method, setMethod] = useState<ChangeRequestMergeMethod>('merge')
   const [merging, setMerging] = useState(false)
@@ -128,6 +148,9 @@ export function useChangeRequestPanelController(input: ChangeRequestPanelControl
   const queryClient = useQueryClient()
   const result = query.data
   const view = derivePanelView(result, method)
+  // The tabs, Refresh and the Host's events all read the request at the address the Host gave.
+  const readUrl = view.selected?.url ?? null
+  useRefetchOnChecksChange(readUrl, bound ? () => query.refetch({ cancelRefetch: false }) : null)
 
   async function merge() {
     if (
@@ -148,7 +171,9 @@ export function useChangeRequestPanelController(input: ChangeRequestPanelControl
         method: view.effectiveMethod,
       })
       setMergeMessage(mergeOutcomeMessage(response))
-      if (response.ok) await query.refetch()
+      // A refusal too: the host may have moved on (a new head, a check that finished), and Merge
+      // must not stay pinned to what it refused.
+      await query.refetch()
     } catch (cause) {
       setMergeMessage(ipcFailureMessage(cause, 'Merge failed unexpectedly.'))
     } finally {
@@ -159,7 +184,7 @@ export function useChangeRequestPanelController(input: ChangeRequestPanelControl
 
   /** Reads the tabs' checks and conversation again, where a tab shows them. */
   async function refreshReads() {
-    const url = input.requestUrl
+    const url = readUrl
     if (url === null) return
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: changeRequestQueryKeys.changeRequestChecks(url) }),

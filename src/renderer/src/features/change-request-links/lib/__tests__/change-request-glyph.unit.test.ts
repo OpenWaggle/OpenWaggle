@@ -61,12 +61,33 @@ describe('change request glyph presentation', () => {
 
   it('names the provider site, or the host of a plain link', () => {
     expect(changeRequestSiteName(glyph())).toBe('GitHub')
-    expect(changeRequestSiteName(glyph({ provider: 'gitlab' }))).toBe('GitLab')
-    expect(changeRequestSiteName(glyph({ provider: 'tanstack-source' }))).toBe('TanStack Source')
+    expect(
+      changeRequestSiteName(
+        glyph({ provider: 'gitlab', url: 'https://gitlab.com/acme/app/-/merge_requests/7' }),
+      ),
+    ).toBe('GitLab')
+    expect(
+      changeRequestSiteName(
+        glyph({ provider: 'tanstack-source', url: 'https://source.tanstack.com/@acme/app/pull/7' }),
+      ),
+    ).toBe('TanStack Source')
     expect(
       changeRequestSiteName(glyph({ provider: null, url: 'https://forge.example.com/pr/3' })),
     ).toBe('forge.example.com')
     expect(changeRequestSiteName(glyph({ provider: null, url: 'not a url' }))).toBe('the website')
+  })
+
+  it('names the host of a request whose path only looks like GitLab’s or TanStack Source’s', () => {
+    expect(
+      changeRequestSiteName(
+        glyph({ provider: 'gitlab', url: 'https://git.acme.com/acme/app/-/merge_requests/7' }),
+      ),
+    ).toBe('git.acme.com')
+    expect(
+      changeRequestSiteName(
+        glyph({ provider: 'tanstack-source', url: 'https://forge.acme.com/@acme/app/pull/7' }),
+      ),
+    ).toBe('forge.acme.com')
   })
 
   it('marks failed checks and requested changes, and nothing else', () => {
@@ -75,6 +96,14 @@ describe('change request glyph presentation', () => {
     expect(changeRequestNeedsMark(glyph({ reviewDecision: 'approved' }))).toBe(false)
     expect(changeRequestNeedsMark(glyph({ failedChecks: 2 }))).toBe(true)
     expect(changeRequestNeedsMark(glyph({ reviewDecision: 'changes-requested' }))).toBe(true)
+  })
+
+  it('neither marks nor counts the failed checks of a merged or closed request', () => {
+    for (const state of ['merged', 'closed'] as const) {
+      const finished = glyph({ state, failedChecks: 2 })
+      expect(changeRequestNeedsMark(finished)).toBe(false)
+      expect(changeRequestGlyphLabel(finished, 1)).toBe(`Pull request #10482, ${state}`)
+    }
   })
 
   it('says in words what the colour and the mark show', () => {

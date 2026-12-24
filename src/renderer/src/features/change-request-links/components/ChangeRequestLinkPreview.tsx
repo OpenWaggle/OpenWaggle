@@ -2,7 +2,7 @@ import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
-import { type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
+import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
 import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { loadSessionSummaryComponents } from '@/features/session-summary'
@@ -12,6 +12,7 @@ import type { ChangeRequestLinkSession, TranscriptLinkPeers } from '../model/chu
 import { ChangeRequestLinkMenu } from './ChangeRequestLinkMenu'
 import { LinkedRequestPreview, UnlinkedRequestPreview } from './ChangeRequestPreviewCard'
 import { LinkHoverCard, useLinkHoverCard } from './LinkHoverCard'
+import { QuietBoundary } from './QuietBoundary'
 
 interface MenuPosition {
   readonly x: number
@@ -123,13 +124,7 @@ function useDropWhenDetached(anchor: HTMLAnchorElement, onDetached: () => void) 
   }, [anchor])
 }
 
-/** The preview, the click into the app and the link menu of one request link in the transcript. */
-export function ChangeRequestLinkPreview({
-  link,
-  session,
-  peers,
-  onDetached,
-}: {
+interface LinkPreviewProps {
   /** The link the person reached; a new one mounts a new preview (`key`). */
   readonly link: ArmedLink
   readonly session: ChangeRequestLinkSession
@@ -137,7 +132,24 @@ export function ChangeRequestLinkPreview({
   readonly peers: TranscriptLinkPeers
   /** The link left the document: the transcript drops this preview. */
   readonly onDetached: () => void
-}) {
+}
+
+/**
+ * The preview, the click into the app and the link menu of one request link in the transcript.
+ * One that throws leaves the chat standing: the transcript's `broken` keeps the link a plain one.
+ */
+export function ChangeRequestLinkPreview({
+  broken,
+  ...props
+}: LinkPreviewProps & { readonly broken: ReactNode }) {
+  return (
+    <QuietBoundary what="A change request link preview" fallback={broken}>
+      <LinkPreview {...props} />
+    </QuietBoundary>
+  )
+}
+
+function LinkPreview({ link, session, peers, onDetached }: LinkPreviewProps) {
   const { arming } = link
   const anchorRef = useRef(link.anchor)
   const url = link.anchor.getAttribute('href') ?? ''

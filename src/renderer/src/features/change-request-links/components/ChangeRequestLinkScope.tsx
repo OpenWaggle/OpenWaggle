@@ -1,20 +1,52 @@
 import type { SessionId } from '@shared/types/brand'
-import { lazy, type MouseEvent, type SyntheticEvent, Suspense, useState } from 'react'
+import {
+  type ComponentProps,
+  type ComponentType,
+  lazy,
+  type MouseEvent,
+  type SyntheticEvent,
+  Suspense,
+  useEffect,
+  useState,
+} from 'react'
 import { useMenuKeyboard } from '@/shared/hooks/useMenuKeyboard'
 import { useTopLayerPopover } from '@/shared/hooks/useTopLayerPopover'
+import { createRendererLogger } from '@/shared/lib/logger'
 import { ContextMenu } from '@/shared/ui/ContextMenu'
 import type { ArmedLink, LinkArming } from '../lib/link-arming'
 import { loadSessionSummaryComponents } from '@/features/session-summary'
 import type { TranscriptLinkPeers } from '../model/chunk-peers'
+import type { ChangeRequestLinkPreview as LoadedPreview } from './ChangeRequestLinkPreview'
+
+const logger = createRendererLogger('change-request-links')
 
 /*
  * A request link is a plain link (`SafeMarkdownLink` marks it) until the person points at it,
  * focuses it or right-clicks it; only then do its preview, its click into the app and its menu
  * load, with the change request chunk. One set of listeners on the transcript serves every link.
  */
-const ChangeRequestLinkPreview = lazy(() =>
-  loadSessionSummaryComponents().then((chunk) => ({ default: chunk.ChangeRequestLinkPreview })),
+const ChangeRequestLinkPreview = lazy<ComponentType<ComponentProps<typeof LoadedPreview>>>(() =>
+  loadSessionSummaryComponents().then(
+    (chunk) => ({ default: chunk.ChangeRequestLinkPreview }),
+    (error: unknown) => {
+      logger.warn('Change request link previews did not load', { error: String(error) })
+      return { default: PlainRequestLink }
+    },
+  ),
 )
+
+/**
+ * A link whose preview did not load (an update swapped the hashed chunks) or threw: it stays a
+ * plain link, and a press held for the preview goes through.
+ */
+function PlainRequestLink({ link }: { readonly link: ArmedLink }) {
+  'use no memo'
+  useEffect(() => {
+    link.anchor.setAttribute('data-change-request-ready', '')
+    if (link.clicked) link.anchor.click()
+  }, [link])
+  return null
+}
 
 const TRANSCRIPT_LINK_PEERS: TranscriptLinkPeers = {
   useTopLayerPopover,
@@ -58,6 +90,9 @@ export function useChangeRequestLinkScope({
   const arm = (event: SyntheticEvent, arming: LinkArming) => {
     const anchor = requestLinkOf(event)
     if (anchor === null || anchor === armed?.anchor) return false
+    // A press still held for the link armed keeps it armed, so its preview answers the press as
+    // it asked instead of dropping it when the pointer crosses another link.
+    if (armed?.clicked && armed.anchor.dataset.changeRequestReady === undefined) return false
     setArmed({ anchor, arming, id: (armed?.id ?? 0) + 1, clicked: false })
     return true
   }
@@ -87,6 +122,7 @@ export function useChangeRequestLinkScope({
           link={armed}
           session={{ sessionId, projectPath, openInInspector }}
           peers={TRANSCRIPT_LINK_PEERS}
+          broken={<PlainRequestLink link={armed} />}
           onDetached={() => setArmed((current) => (current === armed ? null : current))}
         />
       </Suspense>

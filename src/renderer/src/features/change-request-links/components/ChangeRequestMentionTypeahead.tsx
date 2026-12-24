@@ -40,10 +40,11 @@ export function ChangeRequestMentionTypeahead({
   peers,
 }: ChangeRequestMentionTypeaheadProps) {
   const waited = useOpenedAWhile()
-  const [heldEnter, setHeldEnter] = useState<HeldEnter | null>(null)
+  const [held, setHeld] = useState<HeldEnter | null>(null)
   const answered = useRef<HeldEnter | null>(null)
-  // Typing more after Enter takes the wait back: that Enter was for the earlier query.
-  const held = heldEnter !== null && heldEnter.query === match.query ? heldEnter : null
+  // Typing after Enter takes the wait back for good: that Enter was for the earlier query, and a
+  // Backspace to it later must not answer it. Closing the list drops it with this component.
+  if (held !== null && held.query !== match.query) setHeld(null)
   const read = match.query.length > 0 || waited || held !== null
   const mentions = useChangeRequestMentions(projectPath, sessionId, read)
   const loading = mentions.status.kind === 'loading'
@@ -77,17 +78,18 @@ export function ChangeRequestMentionTypeahead({
     onSelect: select,
     onClose,
     // While the list loads, Enter waits for it rather than sending a half-typed `#12`.
-    ...(loading ? { holdEnter: () => setHeldEnter({ query: match.query }) } : {}),
+    ...(loading ? { holdEnter: () => setHeld({ query: match.query }) } : {}),
   })
 
-  // The held Enter, once the list settled: it picks what it would have picked, or sends.
+  // The held Enter, once the list settled, is answered once: it picks what it would have picked,
+  // or sends.
   const pick = items[highlightIndex]
   useEffect(() => {
-    if (held === null || loading || answered.current === held) return
+    if (held === null || held.query !== match.query || loading || answered.current === held) return
     answered.current = held
     if (pick === undefined) peers.pressEnter(editor)
     else select(pick)
-  }, [held, loading, pick, select, peers, editor])
+  }, [held, match.query, loading, pick, select, peers, editor])
 
   return (
     <ChangeRequestMentionList

@@ -108,4 +108,15 @@ describe('Authorization grants listed by the Session Host', () => {
       expect(await fs.readFile(machineGrantsFile(), 'utf8')).toBe(handWritten)
     })
   })
+
+  it("fails a revoke that left this machine's approval in place, rather than report it gone", async () => {
+    const projectPath = await realProject('host-config-unrevoked-machine-grant-')
+    const machineKey = pullRequestScopeKey('comment', 'github.com/acme/app')
+
+    await withHandWrittenMachineFile('not json at all', async () => {
+      await expect(
+        Effect.runPromise(revokeProjectAuthorizationOperation(projectPath, machineKey)),
+      ).rejects.toThrow()
+    })
+  })
 })

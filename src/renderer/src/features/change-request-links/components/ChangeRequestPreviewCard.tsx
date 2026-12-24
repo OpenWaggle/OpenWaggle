@@ -129,6 +129,9 @@ export function LinkedRequestPreview({ view }: { readonly view: LinkedChangeRequ
     )
   }
   const review = view.reviewDecision === null ? null : REVIEW_FACTS[view.reviewDecision]
+  // A merged or closed request's failed checks are history, not work.
+  const finished = view.state === 'merged' || view.state === 'closed'
+  const checks = finished && view.checks.state === 'failing' ? null : view.checks
   return (
     <div className="min-w-0">
       {heading}
@@ -136,7 +139,9 @@ export function LinkedRequestPreview({ view }: { readonly view: LinkedChangeRequ
         {view.title ?? 'Title not read yet'}
       </p>
       <ul className="mt-2 flex flex-col gap-1 text-xs text-text-secondary">
-        <Fact icon={CHECK_ICONS[view.checks.state]}>{checksText(view.checks)}</Fact>
+        {checks === null ? null : (
+          <Fact icon={CHECK_ICONS[checks.state]}>{checksText(checks)}</Fact>
+        )}
         {review === null ? null : (
           <Fact
             icon={<MessageSquare aria-hidden="true" className={`${FACT_ICON} ${review.tone}`} />}
@@ -149,19 +154,22 @@ export function LinkedRequestPreview({ view }: { readonly view: LinkedChangeRequ
   )
 }
 
-/** What a request the Session does not link says under its heading. */
-function unlinkedText(plainLink: boolean, canLink: boolean) {
-  if (plainLink) {
-    return 'Not linked to this session. OpenWaggle cannot read requests on this host, so it is a plain link.'
-  }
-  return canLink
+/**
+ * What a request the Session does not link says under its heading. Its host is GitHub's only when
+ * the Host says so (Settings may name GitHub Enterprise hosts this window does not know), so a
+ * request's address on another host promises nothing either way.
+ */
+function unlinkedText(readable: boolean, canLink: boolean) {
+  if (!canLink) return 'Not linked to this session.'
+  return readable
     ? 'Not linked to this session. Right-click to link it and follow its checks and reviews here.'
-    : 'Not linked to this session.'
+    : 'Not linked to this session. Right-click to link it.'
 }
 
 /**
  * A request the Session does not link: only what its address says. Nothing is read from the host
- * for it, so a link in an agent's answer never spends the host's rate limit.
+ * for it, so a link in an agent's answer never spends the host's rate limit. An address with a
+ * request's shape shows the request glyph with no state; any other, the link glyph.
  */
 export function UnlinkedRequestPreview({
   identity,
@@ -170,12 +178,11 @@ export function UnlinkedRequestPreview({
   readonly identity: LinkedChangeRequestIdentity
   readonly canLink: boolean
 }) {
-  const plainLink = identity.provider === null
   return (
     <div className="min-w-0">
       <PreviewHeading
         state={null}
-        plainLink={plainLink}
+        plainLink={identity.number === null}
         repository={repositoryLabel(
           identity.host,
           identity.owner === null || identity.repository === null
@@ -184,7 +191,9 @@ export function UnlinkedRequestPreview({
         )}
         number={identity.number}
       />
-      <p className="mt-1 text-xs text-text-secondary">{unlinkedText(plainLink, canLink)}</p>
+      <p className="mt-1 text-xs text-text-secondary">
+        {unlinkedText(identity.provider !== null, canLink)}
+      </p>
     </div>
   )
 }

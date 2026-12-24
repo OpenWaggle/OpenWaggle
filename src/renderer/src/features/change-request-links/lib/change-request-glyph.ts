@@ -57,21 +57,37 @@ export function changeRequestNoun(provider: LinkedChangeRequestGlyph['provider']
   return getChangeRequestTerminology(provider === 'gitlab' ? 'gitlab' : 'github').singular
 }
 
-/** The provider's site, named for "Open on …"; the URL's host for a plain link. */
+/** The hosts a provider's site name stands for; any other host is named by itself. */
+const SITE_NAMES: Readonly<Record<string, string>> = {
+  'gitlab.com': 'GitLab',
+  'source.tanstack.com': 'TanStack Source',
+}
+
+/**
+ * The provider's site, named for "Open on …": GitHub for a GitHub request (the Host decided its
+ * host), GitLab and TanStack Source on their own hosts, and the URL's host anywhere else, since a
+ * GitLab or TanStack Source path shape alone does not make a host theirs.
+ */
 export function changeRequestSiteName(request: Pick<LinkedChangeRequestGlyph, 'provider' | 'url'>) {
   if (request.provider === 'github') return 'GitHub'
-  if (request.provider === 'gitlab') return 'GitLab'
-  if (request.provider === 'tanstack-source') return 'TanStack Source'
   try {
-    return new URL(request.url).host
+    const { host } = new URL(request.url)
+    return (request.provider === null ? undefined : SITE_NAMES[host]) ?? host
   } catch {
     return 'the website'
   }
 }
 
-/** The glyph's mark: checks failed, or a reviewer asked for changes. */
+/** Failed checks that still matter: a merged or closed request's are history, not work. */
+export function changeRequestLiveFailedChecks(request: LinkedChangeRequestGlyph) {
+  return request.state === 'merged' || request.state === 'closed' ? 0 : (request.failedChecks ?? 0)
+}
+
+/** The glyph's mark: a live request's checks failed, or a reviewer asked for changes. */
 export function changeRequestNeedsMark(request: LinkedChangeRequestGlyph) {
-  return (request.failedChecks ?? 0) > 0 || request.reviewDecision === 'changes-requested'
+  return (
+    changeRequestLiveFailedChecks(request) > 0 || request.reviewDecision === 'changes-requested'
+  )
 }
 
 function plural(count: number, one: string, many: string) {
@@ -92,7 +108,7 @@ export function changeRequestGlyphLabel(main: LinkedChangeRequestGlyph, count: n
         `${noun.charAt(0).toUpperCase()}${noun.slice(1)}${number === '' ? '' : ` ${number}`}`,
         changeRequestStatePresentation(main.state).word.toLowerCase(),
       ]
-  const failed = main.failedChecks ?? 0
+  const failed = changeRequestLiveFailedChecks(main)
   if (failed > 0) parts.push(`${plural(failed, 'check', 'checks')} failed`)
   if (main.reviewDecision === 'changes-requested') parts.push('changes requested')
   if (count > 1) parts.push(`and ${String(count - 1)} more linked`)
