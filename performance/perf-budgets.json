@@ -106,7 +106,7 @@
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
-      "value": 121,
+      "value": 120,
       "quantum": 1
     },
     "renderer.chat-ready.chunks": {
