@@ -1,3 +1,4 @@
+import { turnCheckpointSessionNamespace } from '@shared/utils/turn-checkpoint-ref'
 import { describe, expect, it, vi } from 'vitest'
 import type * as RunGit from '../run-git'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
@@ -50,5 +51,25 @@ describe('deleteSessionTurnCheckpointRefs when Git reaches no repository', () =>
     'fatal: bad config line 1 in file /work/app/.git/config\n',
   ])('keeps the deletion pending on any other failure: %j', async (stderr) => {
     await expect(listingFailsWith(stderr)).rejects.toThrow(/Could not list turn checkpoint refs/u)
+  })
+})
+
+// The patterns read Git's C-locale `fatal: ` prefix, so the listing must not be translated.
+describe('deleteSessionTurnCheckpointRefs listing the refs', () => {
+  it('runs Git in the C locale', async () => {
+    const folder = await temporaryTestDirectory('openwaggle-checkpoint-refs-locale-')
+    git.runGit.mockReset()
+    git.runGit.mockResolvedValueOnce({ stdout: '', stderr: '', code: 0 })
+
+    await expect(deleteSessionTurnCheckpointRefs(folder, 'sess-locale')).resolves.toEqual([])
+    expect(git.runGit).toHaveBeenCalledWith(
+      folder,
+      [
+        'for-each-ref',
+        '--format=%(refname) %(objectname)',
+        turnCheckpointSessionNamespace('sess-locale'),
+      ],
+      expect.objectContaining({ env: expect.objectContaining({ LC_ALL: 'C' }) }),
+    )
   })
 })
