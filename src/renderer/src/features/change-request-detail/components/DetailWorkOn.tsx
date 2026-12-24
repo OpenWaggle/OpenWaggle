@@ -1,0 +1,114 @@
+import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
+import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
+import { Eye, LoaderCircle, SquarePen, SquareArrowOutUpRight } from 'lucide-react'
+import { useState } from 'react'
+import { useLinkedChangeRequestActions } from '@/queries/linked-change-requests'
+import { cn } from '@/shared/lib/cn'
+import { Button } from '@/shared/ui/Button'
+import { useChangeRequestWorkOn } from '../hooks/use-change-request-work-on'
+
+/*
+ * "Work on this" (story 44) and the Session that already works on the request: "Open Session"
+ * first when one links it, with "Work on this" as the second choice, and the watch of that
+ * Session (Change request watch). The refusals read as what to do, under the actions.
+ */
+
+/** The page's one filled action, as the mock-up draws it, at the secondary buttons' size. */
+const ACCENT_FILL =
+  'inline-flex items-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-2.5 py-1.5 text-xs font-medium text-on-accent hover:brightness-110'
+
+function WatchButton({
+  session,
+  url,
+  onNotice,
+}: {
+  readonly session: ChangeRequestLinkedSession
+  readonly url: string
+  readonly onNotice: (message: string | null) => void
+}) {
+  const actions = useLinkedChangeRequestActions(session.sessionId)
+  const [pending, setPending] = useState(false)
+  const toggle = async () => {
+    if (pending) return
+    setPending(true)
+    onNotice(null)
+    const result = session.watching
+      ? await actions.stopWatch({ url })
+      : await actions.startWatch({ url }, 'checks')
+    setPending(false)
+    if (result.status === 'refused' || result.status === 'failed') {
+      onNotice(result.message ?? 'The watch did not change.')
+    }
+  }
+  const title = session.watching
+    ? `“${session.title}” watches this request. Stop watching.`
+    : `Wake “${session.title}” when checks finish, a review arrives or the request merges.`
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      aria-pressed={session.watching}
+      aria-busy={pending ? true : undefined}
+      title={title}
+      className={cn(session.watching && 'border-accent/40 text-accent')}
+      leftIcon={
+        pending ? (
+          <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+        ) : (
+          <Eye className="size-3.5" aria-hidden="true" />
+        )
+      }
+      onClick={() => void toggle()}
+    >
+      {session.watching ? 'Watching' : 'Watch'}
+    </Button>
+  )
+}
+
+export function DetailWorkOn({
+  page,
+  onNotice,
+}: {
+  readonly page: ChangeRequestPageDetail
+  /** A sentence to show under the actions, or null to clear it. */
+  readonly onNotice: (message: string | null) => void
+}) {
+  const { detail, projectPath } = page
+  const work = useChangeRequestWorkOn(detail.url, onNotice)
+  const session = work.sessions.find((candidate) => !candidate.archived) ?? null
+  const workTitle =
+    projectPath === null
+      ? 'No project here holds this repository. Add it as a project to work on this request.'
+      : `Start a Session in a worktree on ${detail.headRef}`
+  const workOn = (
+    <Button
+      variant={session === null ? 'unstyled' : 'secondary'}
+      className={session === null ? ACCENT_FILL : undefined}
+      aria-disabled={projectPath === null || work.pending}
+      aria-busy={work.pending ? true : undefined}
+      title={workTitle}
+      leftIcon={<SquarePen className="size-3.5" aria-hidden="true" />}
+      onClick={() => {
+        if (projectPath !== null) void work.start()
+      }}
+    >
+      {work.pending ? 'Starting…' : 'Work on this'}
+    </Button>
+  )
+  if (session === null) return workOn
+  return (
+    <>
+      <Button
+        variant="unstyled"
+        className={ACCENT_FILL}
+        title={`Open “${session.title}”`}
+        leftIcon={<SquareArrowOutUpRight className="size-3.5" aria-hidden="true" />}
+        onClick={() => work.open(session.sessionId)}
+      >
+        Open Session
+      </Button>
+      {workOn}
+      <WatchButton session={session} url={detail.url} onNotice={onNotice} />
+    </>
+  )
+}

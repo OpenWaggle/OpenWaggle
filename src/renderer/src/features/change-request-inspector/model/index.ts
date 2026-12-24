@@ -1,5 +1,5 @@
 /* The inspector's pure model, shared with the Pull requests page's detail (issue #702). */
 export { failedCheckCount } from './change-request-check-groups'
 export { conversationItems } from './change-request-conversation-items'
-export { mergeVerdict } from './change-request-merge-blockers'
+export { mergeUnavailableReason, mergeVerdict } from './change-request-merge-blockers'
 export { relativeInspectorTime } from './change-request-time'
