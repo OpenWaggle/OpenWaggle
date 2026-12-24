@@ -39,7 +39,7 @@ async function hostCount(service: ChangeRequestService, host: ChangeRequestPageH
 
 /** `fresh` drops each searched host's cached lists first (the page's Refresh). */
 export async function readReviewFigure(backend: ChangeRequestPageBackend, fresh = false) {
-  const hosts = await backend.hosts()
+  const hosts = await backend.hosts().catch(() => [])
   // Nothing connected reads nothing: no driver loads and no host is asked.
   if (hosts.length === 0) return NO_FIGURE
   const answer = await backend.service().use(async (service) => {

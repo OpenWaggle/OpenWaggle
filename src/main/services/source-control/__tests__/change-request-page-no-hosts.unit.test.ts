@@ -24,4 +24,18 @@ describe('the Pull requests page with no connected host', () => {
     expect(list).toEqual({ hosts: [] })
     expect(service).not.toHaveBeenCalled()
   })
+
+  // change-request-page-list.ts and change-request-page-figure.ts let a failed host list reject.
+  it('answers empty when the host list cannot be read, as it does for the projects', async () => {
+    const { backend } = pageBackend([])
+    const failing = { ...backend, hosts: () => Promise.reject(new Error('Settings are locked.')) }
+
+    await expect(readReviewFigure(failing)).resolves.toEqual({ count: 0, capped: false, hosts: [] })
+    await expect(
+      listChangeRequestsForWindow(
+        { view: 'review-requested', state: 'open', filters: {} },
+        failing,
+      ),
+    ).resolves.toEqual({ hosts: [] })
+  })
 })

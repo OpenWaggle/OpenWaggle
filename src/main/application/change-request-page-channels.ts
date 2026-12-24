@@ -46,8 +46,9 @@ function targetArgument(raw: unknown) {
   return decodeSessionOperationArgument(linkedChangeRequestTargetSchema, raw)
 }
 
-function answered<T>(read: Promise<ChangeRequestWindowAnswer<T>>) {
-  return Effect.promise(() => read).pipe(
+/** Starts `read` only when the Effect runs, so a call refused before it reads nothing. */
+function answered<T>(read: () => Promise<ChangeRequestWindowAnswer<T>>) {
+  return Effect.promise(read).pipe(
     Effect.flatMap((answer) =>
       answer.ok ? Effect.succeed(answer.value) : invalidHostUiInput(answer.invalid),
     ),
@@ -66,7 +67,7 @@ function write(
   raw: unknown,
   backend: ChangeRequestPageBackend,
 ) {
-  return answered(writeChangeRequestFromWindow(target, raw, phase, backend)).pipe(
+  return answered(() => writeChangeRequestFromWindow(target, raw, phase, backend)).pipe(
     Effect.tap((answer) =>
       phase === 'apply' && answer.status === 'done' && isReviewSubmission(raw)
         ? // The review is submitted either way; a draft left behind is the person's to clear.
@@ -101,18 +102,18 @@ export function runChangeRequestPageRead(
   return match(channel)
     .with('change-requests:list', () =>
       requireHostUiArgCount(args, 1, TWO_ARGUMENTS).pipe(
-        Effect.andThen(answered(listChangeRequestsFromWindow(args[0], backend, args[1]))),
+        Effect.andThen(answered(() => listChangeRequestsFromWindow(args[0], backend, args[1]))),
       ),
     )
     .with('change-requests:figure', () =>
       requireHostUiArgCount(args, 0, 1).pipe(
-        Effect.andThen(answered(readReviewFigureFromWindow(backend, args[0]))),
+        Effect.andThen(answered(() => readReviewFigureFromWindow(backend, args[0]))),
       ),
     )
     .with('change-request:read', () =>
       withTarget(args, TWO_ARGUMENTS, THREE_ARGUMENTS, (target) => {
         const [, section, options] = args
-        return answered(readChangeRequestFromWindow(target, section, backend, options))
+        return answered(() => readChangeRequestFromWindow(target, section, backend, options))
       }),
     )
     .exhaustive()

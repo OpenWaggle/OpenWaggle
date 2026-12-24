@@ -153,7 +153,7 @@ export async function listChangeRequestsForWindow(
   backend: ChangeRequestPageBackend,
   fresh = false,
 ) {
-  const hosts = hostsToRead(query, await backend.hosts())
+  const hosts = hostsToRead(query, await backend.hosts().catch(() => []))
   // Nothing connected reads nothing: no driver loads and no host is asked.
   if (hosts.length === 0) return NO_HOSTS
   const parts = await backend.service().use(async (service) => {
