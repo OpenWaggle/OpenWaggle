@@ -1,4 +1,5 @@
 import type {
+  AppearanceChoice,
   AppearanceMotionPreference,
   AppearanceTerminalPalettePreferences,
   AppearanceTypographyPreferences,
@@ -64,6 +65,19 @@ export function persistAppearanceMotion(
   get: PreferencesGet,
 ) {
   return persistOptimisticAppearance({ ...get().settings.appearancePreferences, motion }, set, get)
+}
+
+/** System, Light or Dark: every window shows it at once (ADR 0105). */
+export function persistAppearanceChoice(
+  appearance: AppearanceChoice,
+  set: PreferencesSet,
+  get: PreferencesGet,
+) {
+  return persistOptimisticAppearance(
+    { ...get().settings.appearancePreferences, appearance },
+    set,
+    get,
+  )
 }
 
 export function persistAppearanceTerminalPalette(

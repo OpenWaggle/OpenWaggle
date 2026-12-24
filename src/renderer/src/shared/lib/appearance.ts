@@ -1,8 +1,11 @@
+import type { AppearanceChoice } from '@shared/types/appearance-preferences'
+
 export type OpenWaggleStandardAppearanceName =
   | 'dark'
   | 'light'
   | 'high-contrast-dark'
   | 'high-contrast-light'
+/** `debug` is a development Appearance that proves every role re-renders (ADR 0024). */
 export type OpenWaggleAppearanceName = OpenWaggleStandardAppearanceName | 'debug'
 
 export function isOpenWaggleStandardAppearanceName(
@@ -16,38 +19,14 @@ export function isOpenWaggleStandardAppearanceName(
   )
 }
 
-const APPEARANCE_DATA_ATTRIBUTE = 'data-theme'
-const DEBUG_APPEARANCE_NAME = 'debug'
-const DEBUG_APPEARANCE_TEST_FLAG = '__openwaggleAllowDebugAppearance'
-const SET_APPEARANCE_TEST_HOOK = '__openwaggleSetAppearance'
-
 /**
- * The debug Appearance is reachable only in dev builds or when an explicit test flag is
- * set on `window` (the e2e suite sets it before flipping). Production users never reach it.
+ * Matches while the window should draw dark. Under System it follows the operating system; under
+ * Light or Dark the main process holds it to the choice (`nativeTheme.themeSource`, ADR 0105).
  */
-function isDebugAppearanceAllowed() {
-  if (import.meta.env.DEV) {
-    return true
-  }
+export const DARK_COLOR_SCHEME_QUERY = '(prefers-color-scheme: dark)'
 
-  if (typeof window === 'undefined') return false
-  return Reflect.get(window, DEBUG_APPEARANCE_TEST_FLAG) === true
+/** The Appearance a choice shows: Light and Dark their own, System the operating system's. */
+export function appearanceForChoice(choice: AppearanceChoice, systemIsDark: boolean) {
+  if (choice !== 'system') return choice
+  return systemIsDark ? ('dark' as const) : ('light' as const)
 }
-
-export function setAppearance(name: OpenWaggleAppearanceName) {
-  if (name === DEBUG_APPEARANCE_NAME && !isDebugAppearanceAllowed()) {
-    throw new Error('The debug appearance is only available in dev or test builds.')
-  }
-
-  document.documentElement.setAttribute(APPEARANCE_DATA_ATTRIBUTE, name)
-}
-
-function installTestHook() {
-  if (typeof window === 'undefined') return
-  Object.defineProperty(window, SET_APPEARANCE_TEST_HOOK, {
-    configurable: true,
-    value: setAppearance,
-  })
-}
-
-installTestHook()

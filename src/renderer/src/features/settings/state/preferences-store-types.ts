@@ -2,6 +2,7 @@ import type { PiSessionContinuationChoice } from '@shared/pi-session-continuatio
 import type { SessionTitleModelSetting } from '@shared/session-title-model'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type {
+  AppearanceChoice,
   AppearanceMotionPreference,
   AppearancePreferences,
   AppearanceTerminalPalettePreferences,
@@ -114,6 +115,7 @@ export interface PreferencesState {
     palette: Partial<AppearanceTerminalPalettePreferences>,
   ) => Promise<void>
   setAppearanceMotion: (motion: AppearanceMotionPreference) => Promise<void>
+  setAppearanceChoice: (appearance: AppearanceChoice) => Promise<void>
   setEnabledModels: (models: string[]) => Promise<void>
   setProjectDisplayName: (path: string, name: string) => Promise<void>
   setShortcutBinding: (command: ShortcutCommand, binding: ShortcutBinding | null) => Promise<void>

@@ -36,11 +36,12 @@ describe('Appearance settings', () => {
 
   it('offers standard light, dark, and high-contrast appearance slots', () => {
     render(<AppearanceSection />)
+    const syntax = within(screen.getByRole('region', { name: 'Color and syntax' }))
 
-    expect(screen.getByRole('button', { name: 'Light' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Dark' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'High Contrast Light' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'High Contrast Dark' })).toBeInTheDocument()
+    expect(syntax.getByRole('button', { name: 'Light' })).toBeInTheDocument()
+    expect(syntax.getByRole('button', { name: 'Dark' })).toBeInTheDocument()
+    expect(syntax.getByRole('button', { name: 'High Contrast Light' })).toBeInTheDocument()
+    expect(syntax.getByRole('button', { name: 'High Contrast Dark' })).toBeInTheDocument()
   })
 
   it('writes the diff view straight to settings', () => {

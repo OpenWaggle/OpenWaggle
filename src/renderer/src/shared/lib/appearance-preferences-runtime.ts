@@ -8,6 +8,7 @@ import {
   type TerminalPaletteRole,
 } from '@shared/types/appearance-preferences'
 import { create } from 'zustand'
+import { applyAppearanceChoice } from './appearance-choice'
 import { APPEARANCE_PREFERENCES_CACHE_KEY } from './appearance-preferences-cache-key'
 
 interface AppearancePreferencesRuntimeState {
@@ -42,6 +43,7 @@ function setPreferenceOverride(
 
 function applyAppearancePreferences(preferences: AppearancePreferences) {
   if (typeof document === 'undefined') return
+  applyAppearanceChoice(preferences.appearance)
   const root = document.documentElement
   const typography = preferences.typography
   const terminalFontFamily = typography.terminalUsesCodeFont
