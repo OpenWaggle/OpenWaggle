@@ -8,6 +8,7 @@ import { GitMerge } from 'lucide-react'
 import { useState } from 'react'
 import { useNow } from '@/shared/hooks/useNow'
 import { useFuseFlow } from '../hooks/useFuseFlow'
+import { useKeepCancelFocus } from '../hooks/useKeepCancelFocus'
 import { useModelName } from '../hooks/useModelName'
 import { useOverviewActions } from '../hooks/useOverviewActions'
 import { useParallelWaggleGroup } from '../hooks/useParallelWaggleGroups'
@@ -149,6 +150,7 @@ function OverviewBody({
   const fusions = fusionsOf(group)
   const variants = group.variants && group.variants.length > 1 ? group.variants : null
   const keepMember = group.members.find((member) => member.id === keepMemberId)
+  const { root, cancelled: keepCancelled } = useKeepCancelFocus(keepMemberId)
 
   const cardActions: MemberCardActions = {
     onOpen: (member) => void navigation.openSession(String(member.sessionId)),
@@ -166,6 +168,7 @@ function OverviewBody({
           removeOtherWorktrees,
           onRemoveOtherWorktreesChange: setRemoveOtherWorktrees,
           onCancel: () => {
+            keepCancelled(keepMember.id)
             setRemoveOtherWorktrees(false)
             void navigation.openOverview(group.id)
           },
@@ -173,7 +176,7 @@ function OverviewBody({
         }
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div ref={root} className="relative flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto">
         <div className="mx-auto flex max-w-230 flex-col gap-6 px-8 pt-6 pb-28">
           <div className="flex flex-col gap-2">

@@ -1,6 +1,7 @@
 import type { McpConfigFileView, McpConfiguredServerView } from '@shared/types/mcp-configuration'
 import { Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { Button } from '@/shared/ui/Button'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 import { useMcpConfigurationActions, useMcpSignIn } from '../../../hooks/useMcpConfiguration'
@@ -123,6 +124,11 @@ export function McpRemoveServer({
   const actions = useMcpConfigurationActions(projectPath)
   const [confirming, setConfirming] = useState(false)
   const [cancelled, setCancelled] = useState(false)
+  const cancel = () => {
+    setConfirming(false)
+    setCancelled(true)
+  }
+  useEscapeHotkey(cancel, { enabled: confirming })
   if (!confirming) {
     return (
       <Button
@@ -146,7 +152,6 @@ export function McpRemoveServer({
         <Button
           variant="danger"
           size="xs"
-          autoFocus
           disabled={actions.pending}
           onClick={() => {
             void actions.removeServer(server.name).then((removed) => {
@@ -159,10 +164,9 @@ export function McpRemoveServer({
         <Button
           variant="ghost"
           size="xs"
-          onClick={() => {
-            setConfirming(false)
-            setCancelled(true)
-          }}
+          // A confirmation starts on Cancel, so Enter never removes.
+          autoFocus
+          onClick={cancel}
         >
           Cancel
         </Button>

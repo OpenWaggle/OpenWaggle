@@ -5,11 +5,8 @@ import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { SessionId } from '@shared/types/brand'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import {
-  clearSessionGrants,
-  listGrantsForProject,
-  listSessionGrants,
-} from '../agent-authorization-grants'
+import { listGrantsForProject } from '../agent-authorization-grants'
+import { clearSessionGrants, listSessionGrants } from '../agent-session-authorization-grants'
 import { requestAuthorization } from '../agent-authorization-request'
 import {
   clearAgentLoopInteractionBrokerForTests,

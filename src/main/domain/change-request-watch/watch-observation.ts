@@ -13,6 +13,7 @@ import type {
   ChangeRequestSummary,
   ChangeRequestViewer,
 } from '@shared/types/change-request-hosted'
+import { everyWatchWaits, headMoving, readsFresh } from './watch-head-move'
 import { decodeWatchState, type WatchState } from './watch-model'
 
 /*
@@ -21,15 +22,32 @@ import { decodeWatchState, type WatchState } from './watch-model'
  * that failed since a watch last reported them. Every Session watching the request is served by
  * the same read. The reads go out as background work (`background`), so a person's own reads
  * keep their place in the host's quota.
+ *
+ * A first read, and each read while a watch waits for the request to reach a push
+ * (`watch-head-move.ts`), skips the service's cache: another reader may have cached the old head.
  */
 
 type Outcome<T> = Promise<ChangeRequestOutcome<T>>
 
+/** `fresh` skips an answer the service holds. */
+interface WatchReadOptions {
+  readonly fresh?: boolean
+}
+
 /** The change-request service's reads the watch uses. */
 export interface WatchReads {
-  readonly summary: (target: ChangeRequestTarget) => Outcome<ChangeRequestSummary>
-  readonly detail: (target: ChangeRequestTarget) => Outcome<ChangeRequestDetail>
-  readonly checks: (target: ChangeRequestTarget) => Outcome<ChangeRequestChecks>
+  readonly summary: (
+    target: ChangeRequestTarget,
+    options?: WatchReadOptions,
+  ) => Outcome<ChangeRequestSummary>
+  readonly detail: (
+    target: ChangeRequestTarget,
+    options?: WatchReadOptions,
+  ) => Outcome<ChangeRequestDetail>
+  readonly checks: (
+    target: ChangeRequestTarget,
+    options?: WatchReadOptions,
+  ) => Outcome<ChangeRequestChecks>
   readonly activity: (target: ChangeRequestTarget) => Outcome<ChangeRequestActivity>
   readonly checkLogs: (
     target: ChangeRequestTarget,
@@ -75,6 +93,11 @@ export interface WatchObservation {
   /** Null when the checks were not read. */
   readonly checks: readonly WatchCheck[] | null
   readonly checksTruncated: boolean
+  /**
+   * The checks may not be `headCommit`'s: the head branch points elsewhere (a push the host has
+   * not moved the request to yet), or the checks read named another head than the summary.
+   */
+  readonly headMoving: boolean
   /** Null when the conversation was not read, or the account the Session acts as is unknown. */
   readonly comments: readonly WatchComment[] | null
   readonly viewer: string | null
@@ -101,13 +124,19 @@ function failed(failure: ChangeRequestFailure) {
   return result
 }
 
-/** The checks of the request's head, from the checks read or, without one, from its detail. */
-async function readChecks(reads: WatchReads, target: ChangeRequestTarget) {
-  const checks = await reads.checks(target)
+/**
+ * The checks of the request's head, from the checks read or, without one, from its detail, with
+ * the head that read named and the commit the head branch points at, when the host says.
+ */
+async function readChecks(reads: WatchReads, target: ChangeRequestTarget, fresh: boolean) {
+  const options = { fresh }
+  const checks = await reads.checks(target, options)
   if (checks.ok) {
     return {
       ok: true as const,
       fromChecks: true,
+      headCommit: checks.value.headCommit,
+      branchCommit: checks.value.branchCommit ?? null,
       truncated: checks.value.truncated === true,
       checks: checks.value.checks.map((check) => {
         const value: WatchCheck = {
@@ -122,11 +151,13 @@ async function readChecks(reads: WatchReads, target: ChangeRequestTarget) {
     }
   }
   if (checks.code !== 'unsupported') return checks
-  const detail = await reads.detail(target)
+  const detail = await reads.detail(target, options)
   if (!detail.ok) return detail
   return {
     ok: true as const,
     fromChecks: false,
+    headCommit: detail.value.headCommit,
+    branchCommit: null,
     truncated: false,
     checks: detail.value.checks.map((check) => {
       const value: WatchCheck = {
@@ -234,23 +265,28 @@ export async function readWatchedChangeRequest(
 ) {
   const target: ChangeRequestTarget = { ...request, background: true }
   const states = stateJsons.map(decodeWatchState)
-  const summary = await reads.summary(target)
+  const fresh = readsFresh(states)
+  const summary = await reads.summary(target, { fresh })
   if (!summary.ok) return failed(summary)
   const value = summary.value
   const open = value.state === 'open' || value.state === 'draft'
   let checks: readonly WatchCheck[] | null = null
   let checksTruncated = false
+  let moving = false
   let logs: ReadonlyMap<string, WatchLog> = new Map()
   if (open) {
-    const read = await readChecks(reads, target)
+    const read = await readChecks(reads, target, fresh)
     if (!read.ok) return failed(read)
     checks = read.checks
     checksTruncated = read.truncated
-    const fresh = read.checks.filter(
+    moving = headMoving(value.headCommit, read)
+    const failing = read.checks.filter(
       (check) =>
         FAILED_STATUSES.has(check.status) && unreported(states, value.headCommit)(check.name),
     )
-    if (read.fromChecks) logs = await readLogs(reads, target, fresh)
+    if (read.fromChecks && !everyWatchWaits(states, moving)) {
+      logs = await readLogs(reads, target, failing)
+    }
   }
   let comments: readonly WatchComment[] | null = null
   let viewer: string | null = null
@@ -269,6 +305,7 @@ export async function readWatchedChangeRequest(
     updatedAt: value.updatedAt,
     checks,
     checksTruncated,
+    headMoving: moving,
     comments,
     viewer,
     logs,

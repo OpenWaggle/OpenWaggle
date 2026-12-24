@@ -8,14 +8,16 @@ import {
 import { SessionId } from '@shared/types/brand'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
-  clearSessionGrants,
   findGrantCovering,
   grantForProject,
-  grantForSession,
   listGrantsForProject,
-  listSessionGrants,
   revokeForProject,
 } from '../agent-authorization-grants'
+import {
+  clearSessionGrants,
+  grantForSession,
+  listSessionGrants,
+} from '../agent-session-authorization-grants'
 
 const sessionId = SessionId('grant-session')
 

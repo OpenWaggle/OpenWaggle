@@ -71,6 +71,7 @@ Each view the right panel can show has a command. Its shortcut shows that panel,
 | **Files** | **Toggle Files** | Unassigned |
 | **Session Tree** | **Toggle session tree** | `Cmd/Ctrl+Shift+Y` |
 | **Resources** | **Toggle Resources** | Unassigned |
+| **Linked items** | **Toggle Linked items** | Unassigned |
 | **Hive** | **Toggle Hive** | Unassigned |
 | Extension side panels | The panel's name | Unassigned |
 

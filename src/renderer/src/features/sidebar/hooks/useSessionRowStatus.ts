@@ -19,7 +19,9 @@ import {
   resolveVisibleSessionStatus,
   sessionHasInterruptedRun,
   sidebarRowStateMeta,
+  sidebarRowStatus,
 } from '../lib/sidebar-row-state'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 
 export const SESSION_STATUS_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
   GitCompareArrows,
@@ -53,12 +55,18 @@ function useVisibleStatus(sessionId: SessionId, session: SessionSummary) {
  * roll-ups read, so a row and its project heading cannot describe one session differently.
  */
 export function useSessionRowStatus(sessionId: SessionId, session: SessionSummary) {
+  // The Session's change request summary says its agent waits on running checks.
+  const checksRunning = useSidebarChangeRequestStore(
+    (state) => state.rows.get(sessionId)?.workingWhileChecksRun === true,
+  )
   const visibleStatus = useVisibleStatus(sessionId, session)
   const phase = useSessionStatusStore((s) => s.phases.get(sessionId) ?? null)
-  const pill = resolveSessionStatusPill(visibleStatus)
   const lostWithHost = useHostLostRunStore((s) => s.runs.get(sessionId))
   const hasInterruptedRun = sessionHasInterruptedRun(session, lostWithHost)
-  const state = resolveSidebarRowState({ status: visibleStatus, hasInterruptedRun })
+  const state = resolveSidebarRowState({ status: visibleStatus, hasInterruptedRun, checksRunning })
+  const pill = resolveSessionStatusPill(
+    state === 'interrupted' ? visibleStatus : sidebarRowStatus(state),
+  )
   const meta = sidebarRowStateMeta(state)
 
   return {

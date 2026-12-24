@@ -245,6 +245,7 @@ export const authorizationScopeKeySchema = Schema.Struct({
   resource: Schema.optionalKey(Schema.String),
 })
 
+/** A saved approval as this build writes it; the published settings schema shows this one. */
 export const scopedAuthorizationGrantSchema = Schema.Struct({
   requester: Schema.String,
   requesterId: Schema.String,
@@ -252,6 +253,22 @@ export const scopedAuthorizationGrantSchema = Schema.Struct({
   resource: Schema.optionalKey(Schema.String),
   grantedAt: Schema.Number,
 })
+
+/**
+ * A saved approval as a file may hold it. A newer build may save a capability this one does not
+ * know, or add a field: the reader skips that grant (it grants nothing here) instead of failing the
+ * whole file, and a write keeps it as it was, unknown fields included.
+ */
+export const storedAuthorizationGrantSchema = Schema.StructWithRest(
+  Schema.Struct({
+    requester: Schema.String,
+    requesterId: Schema.String,
+    capability: Schema.String,
+    resource: Schema.optionalKey(Schema.String),
+    grantedAt: Schema.Number,
+  }),
+  [jsonLooseRecordSchema],
+)
 
 export const projectSettingsFileSchema = Schema.StructWithRest(
   Schema.Struct({
@@ -269,7 +286,7 @@ export const projectSettingsFileSchema = Schema.StructWithRest(
      */
     defaultModel: Schema.optionalKey(jsonValueSchema),
     authorizationGrants: Schema.optionalKey(
-      Schema.mutable(Schema.Array(scopedAuthorizationGrantSchema)),
+      Schema.mutable(Schema.Array(storedAuthorizationGrantSchema)),
     ),
     pi: Schema.optionalKey(jsonObjectSchema),
     actions: Schema.optionalKey(storedProjectActionsSchema),

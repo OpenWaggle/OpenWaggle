@@ -48,6 +48,20 @@ describe('resolveShownSurface', () => {
     ).toMatchObject({ shown: null, highlight: 'project-actions' })
   })
 
+  it.each(['project-actions', 'scheduled-tasks', 'linked-items', 'all-panels'] as const)(
+    'shows and lights the %s workspace surface itself',
+    (kind) => {
+      expect(
+        resolveShownSurface({
+          claim: { kind: 'workspace', ownerKey: OWNER },
+          ownerKey: OWNER,
+          workspaceSurface: { kind },
+          workspacePanelOpen: true,
+        }),
+      ).toMatchObject({ open: true, shown: kind, highlight: kind })
+    },
+  )
+
   it('treats a right-panel terminal as shown but belonging to no rail entry', () => {
     expect(
       resolveShownSurface({

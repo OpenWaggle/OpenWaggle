@@ -10,6 +10,7 @@ import {
   saveSourceControlHostTokenOperation,
 } from './provider-credential-host'
 import { forgetRemoteRefProbes } from './live-resolution-deps'
+import { tokenLoginFor } from './provider-token-login'
 import {
   configureSourceControl,
   resolveChangeRequestOpenDestination,
@@ -44,8 +45,9 @@ function settingsCredentialDeps() {
 }
 
 /**
- * Settings' host list, with the account each saved or environment GitHub token signs in as when
- * the Host already knows it. It sends nothing to a host.
+ * Settings' host list, with the account each saved or environment GitHub token signs in as. The
+ * Host asks GitHub once per token and keeps the answer (a refusal for 5 minutes), so a list read
+ * when Settings shows the section costs one viewer request per token the Host has not heard named.
  */
 export function readSourceControlHosts() {
   return Effect.promise(() =>
@@ -53,7 +55,7 @@ export function readSourceControlHosts() {
       sourceControlSettingsAccess(),
       {},
       LIVE_HOST_CREDENTIAL_OVERVIEW_DEPS,
-      true,
+      (host, token) => tokenLoginFor(host, token, githubTokenLogin),
     ),
   )
 }

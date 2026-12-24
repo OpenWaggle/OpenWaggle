@@ -2,6 +2,9 @@ import { type RefObject, useLayoutEffect } from 'react'
 
 export type PopoverPlacement = 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
 
+/** Places a shown panel beside its trigger itself, for a panel no `PopoverPlacement` describes. */
+export type PanelPlacer = (panel: HTMLElement, trigger: HTMLElement) => void
+
 const VIEWPORT_INSET_PX = 8
 const VIEWPORT_TOTAL_INSET_PX = 16
 const TRIGGER_GAP_PX = 4
@@ -45,7 +48,8 @@ export function useTopLayerPopover(input: {
   readonly enabled: boolean
   readonly containerRef: RefObject<HTMLElement | null>
   readonly panelRef: RefObject<HTMLElement | null>
-  readonly placement: PopoverPlacement
+  /** A placer must keep one identity (a module function): the effect re-runs when it changes. */
+  readonly placement: PopoverPlacement | PanelPlacer
   readonly maxWidth?: string
 }) {
   const { enabled, containerRef, panelRef, placement, maxWidth } = input
@@ -65,7 +69,10 @@ export function useTopLayerPopover(input: {
     if (typeof panel.showPopover === 'function') {
       if (!panel.matches(':popover-open')) panel.showPopover()
     } else panel.style.display = 'block'
-    const reposition = () => placePanel(panel, container, placement)
+    const reposition = () =>
+      typeof placement === 'function'
+        ? placement(panel, container)
+        : placePanel(panel, container, placement)
     reposition()
     const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(reposition)
     observer?.observe(panel)

@@ -170,19 +170,27 @@ export function SourceControlHostRow({ entry }: { readonly entry: SourceControlH
   const shownPanel = tokenPanelOpen && tokenTarget === null ? null : panel
   return (
     <li aria-label={entry.host} className="border-b border-border px-5 py-3 last:border-b-0">
-      {/* Narrow lists stack every row the same way; wider ones put the controls beside the name. */}
-      <div className="flex flex-col gap-2 @2xl/hosts:flex-row @2xl/hosts:flex-wrap @2xl/hosts:items-center @2xl/hosts:gap-x-4">
-        <div className="min-w-0 @2xl/hosts:flex-1 @2xl/hosts:basis-56">
-          <div className="truncate text-xs font-medium text-text-primary" title={entry.host}>
-            {entry.host}
-          </div>
-          <SourceControlHostMeta entry={entry} />
+      {/*
+        Narrow lists stack the name, what it signs in with and the controls. Wider ones put the
+        controls beside the name and give the second line the row's whole width under both, so it
+        is not squeezed into the room the controls leave.
+      */}
+      <div className="flex flex-col @2xl/hosts:flex-row @2xl/hosts:flex-wrap @2xl/hosts:items-center @2xl/hosts:gap-x-4">
+        <div
+          className="min-w-0 truncate text-xs font-medium text-text-primary @2xl/hosts:flex-1"
+          title={entry.host}
+        >
+          {entry.host}
         </div>
+        <SourceControlHostMeta
+          entry={entry}
+          className="@2xl/hosts:order-last @2xl/hosts:basis-full"
+        />
         {/*
           Stacked, the group starts 8px left so a ghost button that wraps to the start of a line
           lines its words up with the host name; the select, first, moves back in.
         */}
-        <div className="flex flex-wrap items-center gap-2 @max-2xl/hosts:-ml-2">
+        <div className="flex flex-wrap items-center gap-2 @max-2xl/hosts:mt-2 @max-2xl/hosts:-ml-2">
           <SourceControlProviderSelect entry={entry} configure={configure} />
           {tokenTarget !== null && !tokenPanelOpen ? (
             <HostTokenButtons

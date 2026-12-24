@@ -1,4 +1,9 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import {
+  approvalRepositoryName,
+  type PullRequestWriteKind,
+  pullRequestScopeKey,
+} from '@shared/types/pull-request-authorization'
 import { getOpenWaggleAuthorize } from '../agent-kernel/openwaggle-authorize-channel'
 import type { PullRequestToolCall, ResolvedPullRequest } from './pull-request-tool-context'
 import { failed } from './pull-request-tool-result'
@@ -9,30 +14,18 @@ import { failed } from './pull-request-tool-result'
  * grant is keyed so that allowing one write never allows a different one: a merge, a close and an
  * approval are keyed by request and action; comments share one key per request, and so do edits.
  * A merge and enabling auto-merge are keyed by the head commit too, so an approval covers one head.
+ * Which approvals a write offers, and the standing one some offer for a whole repository, are the
+ * Host's to decide from the key (`@shared/types/pull-request-authorization`).
  * The person reads the request with its host whenever the host is not github.com.
  */
 
-export const PULL_REQUEST_REQUESTER_ID = 'openwaggle:pull-requests'
-const REQUESTER = 'Pull requests'
 const PREVIEW_CHARACTERS = 600
-/** The host an approval leaves out of a request's name. */
-const DEFAULT_HOST = 'github.com'
 
-/** The grant a write needs. */
-export type PullRequestGrant =
-  | 'merge'
-  | 'enable-auto-merge'
-  | 'disable-auto-merge'
-  | 'close'
-  | 'reopen'
-  | 'approve'
-  | 'request-changes'
-  | 'comment'
-  | 'edit'
-  | 'rerun-checks'
+/** The grant a write to an existing request needs. */
+export type PullRequestGrant = Exclude<PullRequestWriteKind, 'create'>
 
 export interface PullRequestWrite {
-  readonly grant: PullRequestGrant | 'create'
+  readonly grant: PullRequestWriteKind
   /** The request, or for a create the repository, as `host/owner/name[#number]`. */
   readonly resource: string
   /** One line that completes "Allow the agent to …?". */
@@ -41,13 +34,9 @@ export interface PullRequestWrite {
   readonly content?: string
 }
 
-function withHost(host: string, name: string) {
-  return host.toLowerCase() === DEFAULT_HOST ? name : `${host}/${name}`
-}
-
 /** A repository as an approval names it: `owner/name`, after its host when not github.com. */
 export function approvalRepository(repository: SourceControlRepositoryIdentity) {
-  return withHost(repository.host, `${repository.owner}/${repository.repository}`)
+  return approvalRepositoryName(repository.host, `${repository.owner}/${repository.repository}`)
 }
 
 /** A request as an approval names it: `owner/name#n`, after its host when not github.com. */
@@ -108,12 +97,7 @@ export async function authorizePullRequestWrite(
     ? await channel({
         title,
         message: text,
-        scopeKey: {
-          requesterId: PULL_REQUEST_REQUESTER_ID,
-          requester: REQUESTER,
-          capability: 'actions.execute',
-          resource: `${write.grant}:${write.resource}`,
-        },
+        scopeKey: pullRequestScopeKey(write.grant, write.resource),
         ...signal,
       })
     : await call.ctx.ui.confirm(title, text, signal)

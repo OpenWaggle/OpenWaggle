@@ -6,7 +6,11 @@ import type {
 } from '@shared/types/change-request-driver'
 import { sourceControlHostKey, sourceControlRepositoryKey } from '@shared/types/source-control'
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
-import type { ChangeRequestDetail, ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import type {
+  ChangeRequestChecks,
+  ChangeRequestDetail,
+  ChangeRequestSummary,
+} from '@shared/types/change-request-hosted'
 import {
   type ChangeRequestReadCache,
   type ChangeRequestReadCacheOptions,
@@ -63,10 +67,18 @@ function isRequestNumber(value: number) {
   return Number.isSafeInteger(value) && value > 0
 }
 
-/** What a driver answered about one request, as a summary or a detail, read or written. */
+/**
+ * What a driver answered about one request: a summary or a detail, read or written, or the checks
+ * on its head, which carry no URL and so name the request they were read for.
+ */
 export type ChangeRequestRead =
   | { readonly kind: 'summary'; readonly value: ChangeRequestSummary }
   | { readonly kind: 'detail'; readonly value: ChangeRequestDetail }
+  | {
+      readonly kind: 'checks'
+      readonly request: Pick<ChangeRequestTarget, 'repository' | 'number'>
+      readonly value: ChangeRequestChecks
+    }
 
 export type ChangeRequestReadListener = (read: ChangeRequestRead) => void
 

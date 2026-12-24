@@ -1,12 +1,30 @@
+import { match, matchBy } from '@openwaggle/ts-match'
+import { sessionHostRefusal } from '@shared/domain/session-host-refusals'
 import { parseJsonUnknown, Schema, safeDecodeUnknown } from '@shared/schema'
+import { SessionId } from '@shared/types/brand'
 import { isObjectValue } from '@shared/utils/object-shape'
 import * as gitPatchPaths from '@shared/utils/git-patch-paths'
 import * as nodeError from '@shared/utils/node-error'
 import * as worktree from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
+import {
+  createHostUiWorktree,
+  removeHostUiWorktree,
+} from '../../application/host-ui-worktree-operation'
+import { resolveWorktreeActionProject } from '../../application/local-session-authorization-target'
+import { listWorktreeInventory } from '../../application/worktree-inventory'
+import { hostWorktreeInventoryCache } from '../../application/worktree-inventory-background'
+import { createCanonicalizer } from '../../application/worktree-usage'
+import { describeWorkspaceGenerationMismatch } from '../../domain/workspace-generation'
 import * as logger from '../../logger'
+import { GitWorktreeService } from '../../ports/git-worktree-service'
+import { SessionProjectionRepository } from '../../ports/session-projection-repository'
+import { BOUNDED_TOOL_OUTPUT } from '../../ports/session-repository'
 import * as handoffPort from '../../ports/session-workspace-handoff-service'
+import { SessionWorkspaceResourceRepository } from '../../ports/session-workspace-resource-repository'
+import { WorkspacePreparationService } from '../../ports/workspace-preparation-service'
 import * as gitMutationBounds from '../../services/git/git-mutation-bounds'
 import * as mutationLock from '../../services/git/mutation-lock'
 import * as mutationLockFile from '../../services/git/mutation-lock-file'
@@ -52,7 +70,8 @@ interface WorkspaceHandoffModule {
 /**
  * The main bundle's own modules the emitted file imports (workspace-handoff-module-file.ts): the
  * Git mutation lock and its bounds, the logger, the Git runners and the rest, handed over so the
- * handoff takes the same lock as every other Git mutation in the process.
+ * handoff takes the same lock as every other Git mutation in the process. What only the worktree
+ * actions read is handed over member by member, so the main bundle builds no namespace for it.
  */
 const WORKSPACE_HANDOFF_PEERS: WorkspaceHandoffPeers = {
   'src/main/adapters/git/git-child-hooks.ts': gitChildHooks,
@@ -67,10 +86,24 @@ const WORKSPACE_HANDOFF_PEERS: WorkspaceHandoffPeers = {
   'src/main/adapters/git/worktree-session-lock.ts': worktreeSessionLock,
   'src/main/adapters/platform/hashing.ts': hashing,
   'src/main/adapters/platform/platform-info.ts': platformInfo,
+  'src/main/application/host-ui-worktree-operation.ts': {
+    createHostUiWorktree,
+    removeHostUiWorktree,
+  },
+  'src/main/application/local-session-authorization-target.ts': { resolveWorktreeActionProject },
+  'src/main/application/worktree-inventory-background.ts': { hostWorktreeInventoryCache },
+  'src/main/application/worktree-inventory.ts': { listWorktreeInventory },
+  'src/main/application/worktree-usage.ts': { createCanonicalizer },
+  'src/main/domain/workspace-generation.ts': { describeWorkspaceGenerationMismatch },
   'src/main/logger.ts': logger,
   'src/main/platform/platform-file-errors.ts': platformFileErrors,
   'src/main/platform/platform-services.ts': platformServices,
+  'src/main/ports/git-worktree-service.ts': { GitWorktreeService },
+  'src/main/ports/session-projection-repository.ts': { SessionProjectionRepository },
+  'src/main/ports/session-repository.ts': { BOUNDED_TOOL_OUTPUT },
   'src/main/ports/session-workspace-handoff-service.ts': handoffPort,
+  'src/main/ports/session-workspace-resource-repository.ts': { SessionWorkspaceResourceRepository },
+  'src/main/ports/workspace-preparation-service.ts': { WorkspacePreparationService },
   'src/main/services/git/git-mutation-bounds.ts': gitMutationBounds,
   'src/main/services/git/mutation-lock-file.ts': mutationLockFile,
   'src/main/services/git/mutation-lock.ts': mutationLock,
@@ -92,13 +125,17 @@ const WORKSPACE_HANDOFF_PEERS: WorkspaceHandoffPeers = {
       Struct: Schema.Struct,
     },
   },
+  'src/shared/domain/session-host-refusals.ts': { sessionHostRefusal },
+  'src/shared/types/brand.ts': { SessionId },
   'src/shared/utils/git-patch-paths.ts': gitPatchPaths,
   'src/shared/utils/node-error.ts': nodeError,
   'src/shared/utils/worktree.ts': worktree,
+  '@openwaggle/ts-match': { match, matchBy },
   'effect/Effect': {
     andThen: Effect.andThen,
     as: Effect.as,
     asVoid: Effect.asVoid,
+    catch: Effect.catch,
     flatMap: Effect.flatMap,
     forEach: Effect.forEach,
     gen: Effect.gen,
@@ -106,11 +143,14 @@ const WORKSPACE_HANDOFF_PEERS: WorkspaceHandoffPeers = {
     map: Effect.map,
     orElseSucceed: Effect.orElseSucceed,
     promise: Effect.promise,
+    provide: Effect.provide,
     succeed: Effect.succeed,
     tapError: Effect.tapError,
     tryPromise: Effect.tryPromise,
+    uninterruptible: Effect.uninterruptible,
     void: Effect.void,
   },
+  'effect/FileSystem': { FileSystem: FileSystem.FileSystem },
   'effect/Option': {
     getOrElse: Option.getOrElse,
     getOrUndefined: Option.getOrUndefined,
@@ -136,6 +176,10 @@ export const WORKTREE_CHECKS_UNAVAILABLE =
 /** What a Workspace handoff answers when the handoff module cannot be loaded: nothing moved. */
 export const WORKSPACE_HANDOFF_UNAVAILABLE =
   "OpenWaggle could not load the code that moves a Session's work to another checkout, so nothing was moved. Reinstall OpenWaggle if this keeps happening."
+
+/** What a Hive worktree action answers when the module that holds the actions cannot be loaded. */
+export const WORKTREE_ACTIONS_UNAVAILABLE =
+  'OpenWaggle could not load its worktree actions, so no worktree was listed, removed or recreated. Reinstall OpenWaggle if this keeps happening.'
 
 /** The emitted file, beside the main bundle. */
 function builtFile() {

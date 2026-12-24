@@ -139,16 +139,13 @@ function sanitizeActiveSurface(value: unknown, browserTabs: readonly BrowserPrev
       const result: WorkspacePanelSurface = { kind: 'terminal' }
       return result
     }
-    if (kind === 'project-actions') {
-      const result: WorkspacePanelSurface = { kind: 'project-actions' }
-      return result
-    }
-    if (kind === 'scheduled-tasks') {
-      const result: WorkspacePanelSurface = { kind: 'scheduled-tasks' }
-      return result
-    }
-    if (kind === 'all-panels') {
-      const result: WorkspacePanelSurface = { kind: 'all-panels' }
+    if (
+      kind === 'project-actions' ||
+      kind === 'scheduled-tasks' ||
+      kind === 'all-panels' ||
+      kind === 'linked-items'
+    ) {
+      const result: WorkspacePanelSurface = { kind }
       return result
     }
     const activeBrowser = browserSurface(surface, browserTabs)

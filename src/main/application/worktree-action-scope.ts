@@ -1,33 +1,10 @@
 import type { WorktreesListEntry } from '@shared/types/session-worktree-query'
 import type { WorktreeInventoryEntry } from '@shared/types/worktree-inventory'
 import * as Effect from 'effect/Effect'
-import { worktreeReasons } from '../domain/worktree-inventory/worktree-classification'
+import { worktreeReasons } from '../domain/worktree-inventory/worktree-reasons'
 import { GitWorktreeService } from '../ports/git-worktree-service'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
-import { LocalSessionCommandAuthorizationError } from '../errors'
-import { SessionAuthorizationTargetRepository } from '../ports/session-authorization-target-repository'
 import { createCanonicalizer } from './worktree-usage'
-
-/**
- * The project a Hive worktree action works in: `projectPath` when the caller names one, otherwise
- * the project `workingPath` stands for (the caller's current project; a Session's managed worktree
- * stands for that Session's project). Authorization and the action read it the same way.
- */
-export function resolveWorktreeActionProject(input: {
-  readonly projectPath?: string
-  readonly workingPath?: string
-}) {
-  return Effect.gen(function* () {
-    if (input.projectPath !== undefined) return input.projectPath
-    const repository = yield* SessionAuthorizationTargetRepository
-    if (input.workingPath === undefined || !repository.resolveWorkingPathProject) {
-      return yield* Effect.fail(
-        new LocalSessionCommandAuthorizationError({ code: 'target_scope_denied' }),
-      )
-    }
-    return yield* repository.resolveWorkingPathProject(input.workingPath)
-  })
-}
 
 /**
  * Whether a worktree belongs to the project the caller was authorized for. Two projects can share

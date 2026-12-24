@@ -36,11 +36,11 @@ describe('SessionSummaryHub', () => {
   it('keeps core and extension slots in the agreed deterministic order', () => {
     expect(sessionSummarySectionOrder()).toEqual([
       'workspace',
+      'change-requests',
       'actions',
       'scheduled',
       'usage',
       'preparation',
-      'change-requests',
       'extensions-context',
       'hive',
       'extensions-coordination',

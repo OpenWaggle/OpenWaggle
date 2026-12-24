@@ -16,8 +16,12 @@ import {
  * branch, so a session can carry it under any status. The sidebar still has to rank it
  * against the others, because a run that stopped partway needs a human more than a run that
  * is merely busy.
+ *
+ * `checks-running` is not one either: the Session's agent is idle, but it watches a linked change
+ * request whose checks still run, and the watch will wake it (glossary: Change request watch). It
+ * reads as working, with its own words.
  */
-export type SidebarRowState = SessionStatus | 'interrupted'
+export type SidebarRowState = SessionStatus | 'interrupted' | 'checks-running'
 
 /** How loudly a state reads. One tier needs a human, one is in flight, one is quiet. */
 export type SidebarRowTier = 'attention' | 'in-flight' | 'quiet'
@@ -33,6 +37,8 @@ interface SidebarRowStateMeta {
   readonly colorVar: string
   readonly labelColorVar: string
 }
+
+const WORKING_COLOR_VAR = 'var(--color-progress)'
 
 const IDLE_META: SidebarRowStateMeta = {
   rank: 9,
@@ -80,11 +86,19 @@ const ROW_STATE_META: Record<SidebarRowState, SidebarRowStateMeta> = {
     tier: 'in-flight',
     shortLabel: 'Working',
     label: 'Working',
-    colorVar: 'var(--color-progress)',
-    labelColorVar: 'var(--color-progress)',
+    colorVar: WORKING_COLOR_VAR,
+    labelColorVar: WORKING_COLOR_VAR,
+  },
+  'checks-running': {
+    rank: 4,
+    tier: 'in-flight',
+    shortLabel: 'Checks running',
+    label: 'Working while checks run',
+    colorVar: WORKING_COLOR_VAR,
+    labelColorVar: WORKING_COLOR_VAR,
   },
   connecting: {
-    rank: 4,
+    rank: 5,
     tier: 'in-flight',
     shortLabel: 'Connecting',
     label: 'Connecting',
@@ -92,7 +106,7 @@ const ROW_STATE_META: Record<SidebarRowState, SidebarRowStateMeta> = {
     labelColorVar: 'var(--color-progress)',
   },
   'waggle-running': {
-    rank: 5,
+    rank: 6,
     tier: 'in-flight',
     shortLabel: 'Waggle',
     label: 'Waggle review running',
@@ -100,7 +114,7 @@ const ROW_STATE_META: Record<SidebarRowState, SidebarRowStateMeta> = {
     labelColorVar: 'var(--color-accent)',
   },
   completed: {
-    rank: 6,
+    rank: 7,
     tier: 'quiet',
     shortLabel: 'Done',
     label: 'Finished while you were away',
@@ -133,20 +147,31 @@ export function isInFlightState(state: SidebarRowState) {
 /** The icon name for a state, reusing the status pill's icon and warning for interruption. */
 export function sidebarRowStateIcon(state: SidebarRowState) {
   if (state === 'interrupted') return 'AlertTriangle'
-  return resolveSessionStatusPill(state)?.icon ?? null
+  return resolveSessionStatusPill(sidebarRowStatus(state))?.icon ?? null
+}
+
+/** The status whose pill a row state draws: checks running draws the working one. */
+export function sidebarRowStatus(state: Exclude<SidebarRowState, 'interrupted'>) {
+  const status: SessionStatus = state === 'checks-running' ? 'working' : state
+  return status
 }
 
 /**
  * The single state a row reports.
  *
  * An interruption wins over the session's own status, because the row has one glyph and one
- * word and they should describe the thing that needs a person.
+ * word and they should describe the thing that needs a person. Checks running (`checksRunning`,
+ * the summary's `workingWhileChecksRun`) replaces only an idle status: a question, an approval, an
+ * error, a Run in flight or a finish the person has not seen always shows as itself.
  */
 export function resolveSidebarRowState(input: {
   readonly status: SessionStatus
   readonly hasInterruptedRun: boolean
+  readonly checksRunning?: boolean
 }) {
-  const state: SidebarRowState = input.hasInterruptedRun ? 'interrupted' : input.status
+  if (input.hasInterruptedRun) return 'interrupted'
+  const state: SidebarRowState =
+    input.status === 'idle' && input.checksRunning === true ? 'checks-running' : input.status
   return state
 }
 

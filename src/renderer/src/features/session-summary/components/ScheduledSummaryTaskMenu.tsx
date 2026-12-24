@@ -87,17 +87,26 @@ export function TaskMenuItems({
   )
 }
 
+/**
+ * The row's delete question. It starts on Cancel, so Enter never deletes, and Cancel hands focus
+ * back to the row's menu button (docs/agents/design.md).
+ */
 export function DeleteConfirmation({
   task,
   onDone,
+  onCancel,
 }: {
   readonly task: ScheduledTask
   readonly onDone: () => void
+  readonly onCancel: () => void
 }) {
   const remove = useDeleteScheduledTask()
   return (
     <div role="alert" className="flex items-center gap-2 px-2 py-1 text-xs text-text-secondary">
       <span className="min-w-0 flex-1 truncate">Delete {task.name}?</span>
+      <Button variant="ghost" size="xs" autoFocus onClick={onCancel}>
+        Cancel
+      </Button>
       <Button
         variant="danger"
         size="xs"
@@ -105,9 +114,6 @@ export function DeleteConfirmation({
         onClick={() => remove.mutate(task.id, { onSuccess: onDone })}
       >
         Delete
-      </Button>
-      <Button variant="ghost" size="xs" onClick={onDone}>
-        Cancel
       </Button>
       {remove.error ? (
         <span className="min-w-0 truncate text-error-text" title={ipcErrorMessage(remove.error)}>

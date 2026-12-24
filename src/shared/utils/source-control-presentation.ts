@@ -48,3 +48,8 @@ export function formatCreateChangeRequest(provider: SourceControlProviderId | nu
 export function formatViewChangeRequest(provider: SourceControlProviderId | null | undefined) {
   return `View ${getChangeRequestTerminology(provider).shortLabel}`
 }
+
+/** `#212`, or `!212` for a GitLab merge request, as each provider writes a request's number. */
+export function changeRequestNumberText(provider: string | null | undefined, number: number) {
+  return `${provider === 'gitlab' ? '!' : '#'}${String(number)}`
+}

@@ -16,21 +16,18 @@ import type {
 import type { WorktreeInventoryEntry } from '@shared/types/worktree-inventory'
 import { sessionWorktreeBranch } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
-import * as Layer from 'effect/Layer'
 import * as FileSystem from 'effect/FileSystem'
-import { worktreeReasons } from '../domain/worktree-inventory/worktree-classification'
+import { worktreeReasons } from '../domain/worktree-inventory/worktree-reasons'
 import { describeWorkspaceGenerationMismatch } from '../domain/workspace-generation'
 import { PlatformServicesLive, platformPath } from '../platform/platform-services'
 import { isPlatformFailure } from '../platform/platform-file-errors'
 import { SessionProjectionRepository } from '../ports/session-projection-repository'
 import { BOUNDED_TOOL_OUTPUT } from '../ports/session-repository'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
-import {
-  SessionWorktreeActions,
-  type SessionWorktreeRequest,
-} from '../ports/session-worktree-actions'
+import type { SessionWorktreeRequest } from '../ports/session-worktree-actions'
 import { WorkspacePreparationService } from '../ports/workspace-preparation-service'
 import { createHostUiWorktree, removeHostUiWorktree } from './host-ui-worktree-operation'
+import { resolveWorktreeActionProject } from './local-session-authorization-target'
 import { listWorktreeInventory } from './worktree-inventory'
 import { hostWorktreeInventoryCache } from './worktree-inventory-background'
 import {
@@ -38,8 +35,13 @@ import {
   listedEntry,
   namesProject,
   projectScopeOf,
-  resolveWorktreeActionProject,
 } from './worktree-action-scope'
+
+/*
+ * The Hive's worktree actions (ADR 0053). Only an agent's or a person's worktree action runs them,
+ * so a built app keeps them in the Workspace handoff module and loads them on first use
+ * (`SessionWorktreeActionsLive` in session-worktree-action-access.ts).
+ */
 
 type WorktreesListQuery = Extract<SessionQuery, { readonly operation: 'worktrees-list' }>
 
@@ -277,21 +279,3 @@ export function recreateSessionWorktree(request: SessionWorktreeRequest<'worktre
       : refuse('worktree_recreate_failed', result.message)
   })
 }
-
-type WorktreeActionServices =
-  | Effect.Services<ReturnType<typeof listProjectWorktrees>>
-  | Effect.Services<ReturnType<typeof removeProjectWorktree>>
-  | Effect.Services<ReturnType<typeof recreateSessionWorktree>>
-
-/** The Hive's worktree actions on the services of the runtime that builds this layer. */
-export const SessionWorktreeActionsLive = Layer.effect(
-  SessionWorktreeActions,
-  Effect.gen(function* () {
-    const context = yield* Effect.context<WorktreeActionServices>()
-    return SessionWorktreeActions.of({
-      list: (query) => listProjectWorktrees(query).pipe(Effect.provide(context)),
-      remove: (request) => removeProjectWorktree(request).pipe(Effect.provide(context)),
-      recreate: (request) => recreateSessionWorktree(request).pipe(Effect.provide(context)),
-    })
-  }),
-)

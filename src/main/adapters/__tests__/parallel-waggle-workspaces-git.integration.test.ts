@@ -16,7 +16,11 @@ import {
 import { GitParallelWaggleWorkspacesLive } from '../parallel-waggle-workspaces-git'
 
 const removeHostUiWorktree = vi.hoisted(() => vi.fn())
-vi.mock('../../application/host-ui-worktree-operation', () => ({ removeHostUiWorktree }))
+// The module that removes a worktree also holds the worktree actions, which create one.
+vi.mock('../../application/host-ui-worktree-operation', () => ({
+  createHostUiWorktree: vi.fn(),
+  removeHostUiWorktree,
+}))
 
 const runnerCalls = vi.hoisted(() => ({ count: 0 }))
 

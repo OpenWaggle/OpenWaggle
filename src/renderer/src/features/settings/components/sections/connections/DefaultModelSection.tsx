@@ -142,13 +142,14 @@ function ProjectDefaultRow(props: ProjectDefaultRowProps) {
               Remove the shared default from this project's .openwaggle/settings.json? It changes
               the default for everyone who uses that file.
             </span>
-            {/* Focus moves to the choice the question asks for, and back to Remove on Cancel. */}
-            <Button variant="danger" size="xs" autoFocus onClick={remove}>
+            <Button variant="danger" size="xs" onClick={remove}>
               Remove shared default
             </Button>
+            {/* Focus starts on Cancel, so Enter never removes, and Cancel returns it to Remove. */}
             <Button
               variant="ghost"
               size="xs"
+              autoFocus
               onClick={() => {
                 setConfirming(false)
                 removeButton.current?.focus()

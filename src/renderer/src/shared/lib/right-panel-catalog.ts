@@ -6,6 +6,7 @@ import {
   GitCompare,
   Globe2,
   LayoutGrid,
+  Link,
   type LucideIcon,
   Network,
   Paperclip,
@@ -95,6 +96,14 @@ export const BUILT_IN_RIGHT_PANEL_SURFACES = [
     description: 'Sources and outputs captured in this session',
     icon: Paperclip,
     command: 'rightPanel.resources',
+    group: 'Session',
+  },
+  {
+    id: 'linked-items',
+    title: 'Linked items',
+    description: 'Pull requests linked to this session',
+    icon: Link,
+    command: 'rightPanel.linkedItems',
     group: 'Session',
   },
   {

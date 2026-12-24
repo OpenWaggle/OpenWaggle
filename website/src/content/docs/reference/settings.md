@@ -111,7 +111,7 @@ Lists every keyboard command and project action shortcut, with search, **Add bin
 | --- | --- | --- | --- |
 | **Default access mode** | **YOLO (Full Access)**, **Ask for Approval** | **Ask for Approval** (**YOLO (Full Access)** if you used OpenWaggle before Ask for Approval became the default and never chose one) | The access mode of every project and session that has not chosen its own. |
 | **Selected project** | **Use default**, **YOLO (Full Access)**, **Ask for Approval** | **Use default** | The access mode of the project chosen in the picker. Saved in the project's `.openwaggle/settings.json`. |
-| **Saved approvals** | A list, with **Revoke** on each | Empty | The approvals you kept with **Always allow** for the selected project. |
+| **Saved approvals** | A list, with **Revoke** on each | Empty | The approvals you kept with **Always allow** for the selected project, then the ones kept on this computer, marked **This machine**. |
 
 In `.openwaggle/settings.json`, the modes are `yolo` and `ask-for-approval`. See [Approvals and permissions](/docs/configuration/approvals-permissions).
 

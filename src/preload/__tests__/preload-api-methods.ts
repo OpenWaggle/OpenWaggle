@@ -41,6 +41,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'manageAccessProfiles',
   'mutateSessionControl',
   'querySessionControl',
+  'readChangeRequest',
   'adoptFollowUpEdit',
   // Agent
   'sendMessage',

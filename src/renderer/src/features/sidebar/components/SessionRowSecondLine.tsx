@@ -2,7 +2,6 @@ import type { SessionSummary } from '@shared/types/session'
 import { ChessQueen, Pencil, Pickaxe } from 'lucide-react'
 import { NotificationMutedIndicator } from '@/features/desktop-notifications/components'
 import { useIsSessionPoppedOut } from '@/features/session-pop-out'
-import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { PINNED_SHORTCUT_LIMIT } from '../lib/pinned-sessions'
 import { sessionLineagePresentation } from '../lib/session-lineage'
@@ -30,6 +29,7 @@ export function SessionRowSecondLine({
   shortcutIndex,
   workerAttention = NO_QUEEN_WORKER_ATTENTION,
   showLineageParent = false,
+  children,
 }: {
   readonly session: SessionSummary
   readonly stateLabel: string
@@ -42,6 +42,8 @@ export function SessionRowSecondLine({
   readonly workerAttention?: QueenWorkerAttention
   /** Name the Worker's parent in text, for a Pinned Worker row. */
   readonly showLineageParent?: boolean
+  /** The change request glyph with its number and state, in the tail before the time. */
+  readonly children?: React.ReactNode
 }) {
   const showShortcut = shortcutIndex !== null && shortcutIndex < PINNED_SHORTCUT_LIMIT
   const waitingOnEdit = session.followUpEditHeldAt !== undefined
@@ -95,6 +97,7 @@ export function SessionRowSecondLine({
       </span>
 
       <span data-qa="sidebar-row-tail" className="flex flex-none items-center gap-1.5">
+        {children}
         {showShortcut ? (
           <span
             aria-hidden="true"
@@ -268,40 +271,6 @@ function Separator() {
   return (
     <span aria-hidden="true" className="flex-none opacity-45">
       &middot;
-    </span>
-  )
-}
-
-/**
- * Hover actions, positioned over line one's right edge rather than in the row's flow.
- *
- * Purely additive by design: in flow they displaced the timestamp and shifted the row's
- * content sideways as the pointer arrived. The gradient keeps the title readable where it
- * passes underneath. Only the buttons take the pointer: the gradient's lead-in lies over the row,
- * and a press on it must still open the Session.
- */
-export function SessionRowHoverActions({
-  onActiveBackground,
-  menuOpen,
-  children,
-}: {
-  /** The row wears `bg-bg-active` (open row or Hive home), so the gradient must blend into it. */
-  readonly onActiveBackground: boolean
-  readonly menuOpen: boolean
-  readonly children: React.ReactNode
-}) {
-  return (
-    <span
-      className={cn(
-        'pointer-events-none absolute top-1.5 right-2 z-10 flex gap-px pl-3.5 transition-opacity *:pointer-events-auto',
-        'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
-        menuOpen ? 'opacity-100' : null,
-        onActiveBackground
-          ? '[background:linear-gradient(90deg,transparent,var(--color-bg-active)_22%)]'
-          : '[background:linear-gradient(90deg,transparent,var(--color-bg-hover)_22%)]',
-      )}
-    >
-      {children}
     </span>
   )
 }

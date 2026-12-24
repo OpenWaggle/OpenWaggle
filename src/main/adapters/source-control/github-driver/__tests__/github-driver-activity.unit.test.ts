@@ -232,6 +232,8 @@ describe('GitHub driver activity and checks', () => {
       account: 'octo',
       value: {
         headCommit: HEAD,
+        // The reply named no head branch.
+        branchCommit: null,
         state: 'failing',
         checks: [
           {

@@ -99,6 +99,26 @@ function openExtensionSurface(input: {
 }
 
 /**
+ * The inspector on one of the routed Session's requests, from a list outside the route; false
+ * when the route has no Session.
+ */
+function showChangeRequestRoute(
+  route: ReturnType<typeof useRightPanelRouteNavigation>,
+  ownerKey: string,
+  url: string,
+) {
+  if (route.sessionId === null) return false
+  if (useWorkspacePanelStore.getState().groups[ownerKey]?.panelOpen === true) {
+    useWorkspacePanelStore.getState().hidePanel(ownerKey)
+  }
+  route.open(
+    { panel: 'change-request', changeRequestUrl: url, changeRequestSessionId: route.sessionId },
+    'change-request',
+  )
+  return true
+}
+
+/**
  * What the Right panel toggle opens for a closed panel: the Session's hidden side Terminal while
  * it still has tabs, else its remembered surface, else All panels.
  */
@@ -198,7 +218,7 @@ export function useRightPanelController(model: RightPanelModel, workingPath: str
         clearRoutePanel()
         showWorkspaceBrowser(ownerKey)
       })
-      .with('project-actions', 'scheduled-tasks', (kind) => {
+      .with('project-actions', 'scheduled-tasks', 'linked-items', (kind) => {
         clearRoutePanel()
         useWorkspacePanelStore.getState().showIndexSurface(ownerKey, kind)
       })
@@ -239,8 +259,9 @@ export function useRightPanelController(model: RightPanelModel, workingPath: str
     if (sessionKey !== null && hive?.disabledReason === null) showHiveRunningOnly(sessionKey)
   }
 
+  const showChangeRequest = (url: string) => showChangeRequestRoute(route, ownerKey, url)
   const controller = { toggleSurface, showSurface, showRunningWorkers, togglePanel, closePanel }
-  useEffect(() => registerRightPanelController(controller))
+  useEffect(() => registerRightPanelController({ ...controller, showChangeRequest }))
   useSessionPanelMemory({ model, routeFilePath, showSurface })
   return controller
 }

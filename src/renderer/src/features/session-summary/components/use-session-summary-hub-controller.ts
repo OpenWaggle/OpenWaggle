@@ -23,7 +23,6 @@ import {
 
 const logger = createRendererLogger('session-summary')
 const SESSION_SUMMARY_RESOURCE_PAGE_SIZE = 6
-const SESSION_SUMMARY_CHANGE_REQUEST_PAGE_SIZE = 50
 /**
  * The Workspace section was named Environment before ADR 0080. Its saved open or closed state
  * keeps the old storage key, so a Summary the user collapsed stays collapsed after the update.
@@ -221,16 +220,6 @@ function useSessionSummaryResourceController(
     pageSize: SESSION_SUMMARY_RESOURCE_PAGE_SIZE,
     pathNodeIds: activePathNodeIds,
   })
-  const changeRequests = useSessionResourceCatalog(
-    hasSession ? sessionId : null,
-    'change-requests',
-    {
-      activeBranchId,
-      enabled: summaryVisible,
-      pageSize: SESSION_SUMMARY_CHANGE_REQUEST_PAGE_SIZE,
-      pathNodeIds: activePathNodeIds,
-    },
-  )
   const all = [
     ...new Map(
       [...sources.resources, ...outputs.resources].map((item) => [item.id, item]),
@@ -239,12 +228,10 @@ function useSessionSummaryResourceController(
 
   return {
     all,
-    changeRequests: changeRequests.resources,
-    failed: sources.isError || outputs.isError || changeRequests.isError,
+    failed: sources.isError || outputs.isError,
     retry: () => {
       void sources.refetch()
       void outputs.refetch()
-      void changeRequests.refetch()
     },
     outputs: outputs.resources,
     outputCount: outputs.total,

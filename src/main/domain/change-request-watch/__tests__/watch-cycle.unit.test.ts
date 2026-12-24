@@ -27,7 +27,8 @@ describe('Change request watch wakes', () => {
     request.checks[0] = { id: 'ci', name: 'CI / test', status: 'failed' }
     await harness.poll()
     const wake = harness.wake()
-    expect(wake?.text).toContain('## Checks that failed')
+    // The commit tells a failure of this head from one a push replaced (QA of 51c9af6fb).
+    expect(wake?.text).toContain('## Checks that failed on commit aaaaaaa\n')
     expect(wake?.text).toContain('CI / test')
     expect(wake?.text).toContain('expected 2, got 3')
 
@@ -141,12 +142,13 @@ describe('Change request watch wakes', () => {
   })
 
   // Regression: a request with no checks kept a watch until checks reading for ever.
-  it('ends a watch until checks after three reads of one head find no checks', async () => {
+  it('ends a watch until checks after four reads of one head find no checks', async () => {
     const request = fakeRequest()
     const harness = watchHarness('checks', request)
     expect((await harness.poll()).ending).toBeNull()
     expect((await harness.poll()).ending).toBeNull()
     request.headCommit = 'bbbbbbb2'
+    expect((await harness.poll()).ending).toBeNull()
     expect((await harness.poll()).ending).toBeNull()
     expect((await harness.poll()).ending).toBeNull()
     expect((await harness.poll()).ending).toBe('checks-finished')
@@ -203,6 +205,7 @@ describe('Change request watch wakes', () => {
 
   it("keeps the request's title on one line in the message", () => {
     const wake = prepareWatchWake({
+      stateJson: null,
       pendingJson: JSON.stringify({ changes: [{ kind: 'merged' }], omittedComments: 0 }),
       ending: 'merged',
       commentOnlyWakes: 0,

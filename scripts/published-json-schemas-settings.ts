@@ -1,4 +1,7 @@
-import { projectSettingsFileSchema } from '@shared/schemas/validation'
+import {
+  projectSettingsFileSchema,
+  scopedAuthorizationGrantSchema,
+} from '@shared/schemas/validation'
 import { SOURCE_CONTROL_PROVIDER_IDS } from '@shared/types/change-request'
 import { CHANGE_REQUEST_OPEN_DESTINATIONS } from '@shared/types/source-control'
 import { Schema } from 'effect'
@@ -23,6 +26,9 @@ function projectSettingsForJsonSchema() {
       ),
       // Read leniently at runtime (an invalid value is ignored), published as what it must be.
       defaultModel: Schema.optionalKey(Schema.String),
+      // Read leniently too (a grant with a capability this build does not know is skipped and
+      // kept), published as what this build writes.
+      authorizationGrants: Schema.optionalKey(Schema.Array(scopedAuthorizationGrantSchema)),
     }),
     [...projectSettingsFileSchema.records],
   )

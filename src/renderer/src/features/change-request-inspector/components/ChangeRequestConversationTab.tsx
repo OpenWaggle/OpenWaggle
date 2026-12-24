@@ -1,0 +1,91 @@
+import { useQueryClient } from '@tanstack/react-query'
+import { useChangeRequestConversation } from '@/queries/change-request-reads'
+import { changeRequestQueryKeys } from '@/queries/linked-change-request-keys'
+import { useNow } from '@/shared/hooks/useNow'
+import {
+  conversationItems,
+  unresolvedThreadCount,
+} from '../model/change-request-conversation-items'
+import { ChangeRequestReadFailure } from './ChangeRequestReadFailure'
+import { ConversationComment, ConversationThread } from './ChangeRequestConversationEntries'
+import { type InspectorContext, providerName, TabReading, TruncatedNote } from './inspector-links'
+
+/** A review's own text counts as a comment. */
+function counted(count: number, noun: string) {
+  return `${String(count)} ${noun}${count === 1 ? '' : 's'}`
+}
+
+/**
+ * Comments, reviews and review threads in the order they were written. Takes its width from its
+ * container, so the same body serves the narrow inspector and a wide page.
+ */
+export function ChangeRequestConversationTab({
+  url,
+  context,
+}: {
+  readonly url: string
+  readonly context: InspectorContext
+}) {
+  const { outcome, refreshing, readAt } = useChangeRequestConversation(url)
+  const queryClient = useQueryClient()
+  const now = useNow()
+  const retry = () =>
+    void queryClient.invalidateQueries({
+      queryKey: changeRequestQueryKeys.changeRequestConversation(url),
+    })
+  if (outcome === null) return <TabReading>Reading the conversation…</TabReading>
+  if (!outcome.ok) {
+    return (
+      <ChangeRequestReadFailure
+        failure={outcome}
+        subject="conversation"
+        url={url}
+        context={context}
+        readAt={readAt}
+        now={now}
+        onRetry={retry}
+      />
+    )
+  }
+  const site = providerName(context.provider, url)
+  const items = conversationItems(outcome.value)
+  const threads = outcome.value.reviewThreads.length
+  const comments = items.length - threads
+  const unresolved = unresolvedThreadCount(outcome.value)
+  const tally = `${counted(comments, 'comment')} · ${counted(threads, 'thread')}${threads > 0 ? `, ${String(unresolved)} unresolved` : ''}`
+  return (
+    <div className="pb-4">
+      <p className="flex min-h-8 items-center px-4 text-xs text-text-tertiary">
+        <span className="truncate" title={tally}>
+          {tally}
+        </span>
+        <output aria-live="polite" className="ml-auto shrink-0">
+          {refreshing ? 'Updating…' : ''}
+        </output>
+      </p>
+      {outcome.value.truncated ? (
+        <TruncatedNote context={context} url={url} what="comments" />
+      ) : null}
+      {items.length === 0 ? (
+        <p className="px-4 py-2 text-sm text-text-tertiary">No comments or reviews yet.</p>
+      ) : (
+        <ol className="mx-auto flex max-w-3xl flex-col gap-2 px-4">
+          {items.map((item) => (
+            <li key={item.id} className="min-w-0">
+              {item.kind === 'comment' ? (
+                <ConversationComment
+                  comment={item.comment}
+                  context={context}
+                  site={site}
+                  now={now}
+                />
+              ) : (
+                <ConversationThread thread={item.thread} context={context} site={site} now={now} />
+              )}
+            </li>
+          ))}
+        </ol>
+      )}
+    </div>
+  )
+}

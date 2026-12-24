@@ -111,19 +111,8 @@ function workspaceSurface(surface: WorkspacePanelSurface) {
       'shown' | 'highlight'
     >
   }
-  if (surface.kind === 'project-actions') {
-    return { shown: 'project-actions', highlight: 'project-actions' } satisfies Pick<
-      RightPanelShownSurface,
-      'shown' | 'highlight'
-    >
-  }
-  if (surface.kind === 'scheduled-tasks') {
-    return { shown: 'scheduled-tasks', highlight: 'scheduled-tasks' } satisfies Pick<
-      RightPanelShownSurface,
-      'shown' | 'highlight'
-    >
-  }
-  return { shown: 'all-panels', highlight: 'all-panels' } satisfies Pick<
+  // Project Actions, Scheduled, Linked items and All panels each show and light their own icon.
+  return { shown: surface.kind, highlight: surface.kind } satisfies Pick<
     RightPanelShownSurface,
     'shown' | 'highlight'
   >

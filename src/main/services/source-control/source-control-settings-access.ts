@@ -1,6 +1,7 @@
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import type { Settings } from '@shared/types/settings'
 import { type SourceControlSettingsPatch, sourceControlHostKey } from '@shared/types/source-control'
+import { isKnownGitHubHost } from '@shared/utils/change-request-url'
 
 export type SourceControlSettings = Pick<
   Settings,
@@ -38,4 +39,16 @@ export function resolutionPreferences(access: SourceControlSettingsAccess) {
       await access.patch({ sourceControlDetectedHostProviders: { [key]: provider } })
     },
   }
+}
+
+/**
+ * Whether Settings make a host GitHub: GitHub by name, or a host the person chose GitHub for, or
+ * one detected as GitHub once they confirmed it. A choice in Settings outranks a detection.
+ */
+export function settingsGitHubHostTest(settings: SourceControlSettings) {
+  const providers = {
+    ...settings.sourceControlDetectedHostProviders,
+    ...settings.sourceControlHostProviders,
+  }
+  return (host: string) => isKnownGitHubHost(host) || providers[host] === 'github'
 }

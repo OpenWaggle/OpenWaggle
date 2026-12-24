@@ -165,6 +165,20 @@ describe('Session Summary › Scheduled', () => {
     await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
   })
 
+  it('starts the delete question on Cancel, which hands focus back to the row menu', async () => {
+    renderWithQueryClient(<ScheduledSummarySection sessionId="session-1" />)
+
+    fireEvent.contextMenu(await screen.findByRole('button', { name: 'Open Review comments' }))
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Delete…' }))
+    const cancel = within(screen.getByRole('alert')).getByRole('button', { name: 'Cancel' })
+    expect(cancel).toHaveFocus()
+
+    fireEvent.click(cancel)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Review comments actions' })).toHaveFocus()
+    expect(mocks.deleteOutcome).not.toHaveBeenCalled()
+  })
+
   it('renders nothing for a Session no task touches', async () => {
     const { container } = renderWithQueryClient(<ScheduledSummarySection sessionId="other" />)
     await vi.waitFor(() => expect(container).toBeEmptyDOMElement())

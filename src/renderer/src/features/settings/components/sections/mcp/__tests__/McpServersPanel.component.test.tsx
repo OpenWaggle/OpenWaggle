@@ -313,13 +313,13 @@ describe('The MCP page servers', () => {
     expect(screen.getByRole('heading', { name: 'Servers' })).toHaveFocus()
   })
 
-  it('announces the removal question, focuses its answer, and returns focus on Cancel', async () => {
+  it('announces the removal question, starts on Cancel, and returns focus on Cancel', async () => {
     renderPanel()
     await openServer('broken')
 
     fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
     expect(screen.getByRole('alert')).toHaveTextContent('Remove broken from Pi, all projects?')
-    expect(screen.getByRole('button', { name: 'Remove server' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus()
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
     expect(screen.queryByRole('alert')).not.toBeInTheDocument()
