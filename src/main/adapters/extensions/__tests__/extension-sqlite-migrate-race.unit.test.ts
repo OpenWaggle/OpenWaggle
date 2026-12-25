@@ -36,6 +36,22 @@ function racedAfterFirstRead(db: Database.Database, meanwhile: () => void) {
   })
 }
 
+/** `db` whose `count`th transaction lets `meanwhile` run first: another process between versions. */
+function racedBeforeTransaction(db: Database.Database, count: number, meanwhile: () => void) {
+  let started = 0
+  return new Proxy(db, {
+    get(target, property, receiver) {
+      const value: unknown = Reflect.get(target, property, receiver)
+      if (property !== 'transaction' || typeof value !== 'function') return value
+      return (body: () => unknown) => {
+        started += 1
+        if (started === count) meanwhile()
+        return target.transaction(body)
+      }
+    },
+  })
+}
+
 describe('migrating an extension database another process migrates at the same time', () => {
   it('never sets back a version another process reached after the first read', async () => {
     const { first, second } = await twoConnections()
@@ -65,6 +81,37 @@ describe('migrating an extension database another process migrates at the same t
 
     expect(result).toEqual({ currentVersion: 2, appliedVersions: [2] })
     expect(second.pragma('user_version', { simple: true })).toBe(2)
+    first.close()
+    second.close()
+  })
+
+  it('skips the versions another process applied between two of this run', async () => {
+    const { first, second } = await twoConnections()
+    const three = { version: 3, sql: 'CREATE TABLE c (x)' }
+    const raced = racedBeforeTransaction(first, 2, () => {
+      migrateDatabase(second, [VERSION_ONE, VERSION_TWO, three])
+    })
+
+    const result = migrateDatabase(raced, [VERSION_ONE, VERSION_TWO, three])
+
+    expect(result).toEqual({ currentVersion: 3, appliedVersions: [1] })
+    expect(first.pragma('user_version', { simple: true })).toBe(3)
+    first.close()
+    second.close()
+  })
+
+  it('applies a later version past a gap the other process reached', async () => {
+    const { first, second } = await twoConnections()
+    const three = { version: 3, sql: 'CREATE TABLE c (x)' }
+    const five = { version: 5, sql: 'CREATE TABLE e (x)' }
+    const raced = racedAfterFirstRead(first, () => {
+      migrateDatabase(second, [VERSION_ONE, three])
+    })
+
+    const result = migrateDatabase(raced, [VERSION_ONE, three, five])
+
+    expect(result).toEqual({ currentVersion: 5, appliedVersions: [5] })
+    expect(second.pragma('user_version', { simple: true })).toBe(5)
     first.close()
     second.close()
   })
