@@ -87,6 +87,12 @@ function orderedMigrations(migrations: readonly ExtensionSqliteMigration[]) {
   return ordered
 }
 
+/**
+ * Applies one migration unless the file already has its version. The version is read again inside
+ * the `IMMEDIATE` transaction that holds the write lock: another process (the app and its Session
+ * Host each run an extension) may have migrated the file since the read before it, and applying an
+ * older version there would set `user_version` back. Returns the file's version afterwards.
+ */
 function applyMigration(db: BetterSqliteDatabase, migration: ExtensionSqliteMigration) {
   const scripts = typeof migration.sql === 'string' ? [migration.sql] : migration.sql
   for (const script of scripts) {
@@ -94,16 +100,22 @@ function applyMigration(db: BetterSqliteDatabase, migration: ExtensionSqliteMigr
     if (refusal !== null) throw new Error(refusal)
   }
   // `user_version` is part of the transaction, so a failed script leaves the old version too.
-  db.transaction(() => {
-    for (const script of scripts) db.exec(script)
-    db.pragma(`user_version = ${String(migration.version)}`)
-  }).immediate()
+  return db
+    .transaction(() => {
+      const locked = currentUserVersion(db)
+      if (locked >= migration.version) return { version: locked, applied: false }
+      for (const script of scripts) db.exec(script)
+      db.pragma(`user_version = ${String(migration.version)}`)
+      return { version: migration.version, applied: true }
+    })
+    .immediate()
 }
 
 /**
  * Applies the migrations above the database's `PRAGMA user_version` in ascending order, each in
  * its own transaction with the version bump. A failing version stops the run and keeps the ones
- * before it, which the next call does not repeat.
+ * before it, which the next call does not repeat. A version another process reached meanwhile is
+ * neither applied nor reported as applied.
  */
 export function migrateDatabase(
   db: BetterSqliteDatabase,
@@ -114,9 +126,9 @@ export function migrateDatabase(
   const appliedVersions: number[] = []
   for (const migration of ordered) {
     if (migration.version <= currentVersion) continue
-    applyMigration(db, migration)
-    currentVersion = migration.version
-    appliedVersions.push(migration.version)
+    const outcome = applyMigration(db, migration)
+    currentVersion = outcome.version
+    if (outcome.applied) appliedVersions.push(migration.version)
   }
   return { currentVersion, appliedVersions } satisfies ExtensionSqliteMigrateResult
 }
