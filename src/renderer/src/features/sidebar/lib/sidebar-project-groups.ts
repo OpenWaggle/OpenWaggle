@@ -46,6 +46,8 @@ export interface SidebarProjectGroups {
   readonly chats: readonly SessionSummary[]
   /** Parallel Waggle groups of Chats: one row each, in the sort order. */
   readonly chatParallelWaggleGroups: readonly ParallelWaggleGroupSummary[]
+  /** The Sessions of those Chat Parallel Waggle groups, counted in the State strip. */
+  readonly chatParallelWaggleMemberSessions: readonly SessionSummary[]
 }
 
 interface BuildSidebarProjectGroupsInput {
@@ -196,6 +198,9 @@ export function buildSidebarProjectGroups({
     chatParallelWaggleGroups: sortGroups(
       parallelWaggleGroups.filter((group) => normalizedProjectPath(group.projectPath) === null),
     ),
+    chatParallelWaggleMemberSessions: sessions
+      .filter(isChatSession)
+      .filter((session) => !hiddenWorker(session) && memberIds.has(String(session.id))),
     projects: projectPaths.map((projectPath) => {
       const projectSessions = sessionsByProject.get(projectPath) ?? []
       const unpinnedSessions = projectSessions.filter(listed)

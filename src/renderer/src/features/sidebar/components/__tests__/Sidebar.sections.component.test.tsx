@@ -244,7 +244,7 @@ describe('Sidebar sections (ADR 0093)', () => {
     expect(screen.getByRole('region', { name: 'Chats' }).nextElementSibling).toBe(resizeHandle())
   })
 
-  it('has no Usage & Cost button and no State strip in the footer, only Settings', () => {
+  it('has no Usage & Cost button in the footer, and puts the State strip above Settings when active', () => {
     useSessionStatusStore.setState({
       statuses: new Map([[SessionId('s-1'), 'working']]),
       completedAt: new Map(),
@@ -254,9 +254,9 @@ describe('Sidebar sections (ADR 0093)', () => {
     render(<Sidebar />)
 
     expect(qa('sidebar-usage-cost')).toHaveLength(0)
-    // The State strip was removed (ADR 0093, amended 2026-12-22): Settings follows the sections.
-    expect(qa('sidebar-state-strip')).toHaveLength(0)
-    expect(qa('sidebar-settings')).toHaveLength(1)
+    expect(qa('sidebar-state-strip')[0]?.nextElementSibling).toContainElement(
+      qa('sidebar-settings')[0] ?? null,
+    )
   })
 })
 

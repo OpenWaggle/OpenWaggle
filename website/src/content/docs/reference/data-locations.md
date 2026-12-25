@@ -62,7 +62,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 | `appearance.json` | The Appearance chosen in **Settings > Appearance**, so the next launch opens its windows in it before settings load |
 | `shell-environment.json` | The environment read from your login shell at the last launch, so the next launch starts faster |
 
-The sidebar's sort order, which projects are collapsed, the order of **Projects** and **Chats**, the height of **Chats**, the order of the pages, whether **Pages** is folded, each section's **Detailed rows** and the **Pinned** section's sort live in the window's local storage under `session-data/`, so OpenWaggle remembers them between launches. Pinned sessions and their dragged order are in the session database. OpenWaggle does not remember a search, so the app never opens on an old search.
+The sidebar's sort order, which projects are collapsed, the order of **Projects** and **Chats**, the height of **Chats**, the order of the pages, whether **Pages** is folded, each section's **Detailed rows** and the **Pinned** section's sort live in the window's local storage under `session-data/`, so OpenWaggle remembers them between launches. Pinned sessions and their dragged order are in the session database. OpenWaggle does not remember a search or a state chip, so the app never opens on an old search.
 
 Older versions kept `openwaggle.db` and `session-host.sqlite` at the top of the folder. Current versions write neither.
 
