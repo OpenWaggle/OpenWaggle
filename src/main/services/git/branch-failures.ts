@@ -1,4 +1,5 @@
 import type { GitBranchMutationFailure } from '@shared/types/git'
+import { reachesNoRepository } from '../../adapters/git/repository-discovery-failures'
 
 export function branchFailure(code: GitBranchMutationFailure['code'], message: string) {
   const failure: GitBranchMutationFailure = { ok: false, code, message }
@@ -9,7 +10,7 @@ export function mapBranchFailure(stderr: string) {
   const message = stderr.trim()
   const lower = message.toLowerCase()
 
-  if (lower.includes('not a git repository')) {
+  if (reachesNoRepository(message)) {
     return branchFailure('not-git-repo', 'Selected folder is not a Git repository.')
   }
   if (lower.includes('already exists')) {

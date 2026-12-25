@@ -1,4 +1,5 @@
 import type { GitCommitFailure, GitCommitPayload, GitCommitResult } from '@shared/types/git'
+import { reachesNoRepository } from '../../adapters/git/repository-discovery-failures'
 import { resolveCommittedHead } from './commit-head-resolution'
 import { encodeSelectedGitPaths, validateSelectedGitPaths } from './commit-path-contract'
 import { resolveSelectedCommitPaths } from './commit-path-selection'
@@ -31,7 +32,7 @@ function mapCommitFailure(stderr: string) {
       'Git cannot commit a rename that only changes letter case on this filesystem. Commit it from the command line, or rename through a temporary name.',
     )
   }
-  if (lower.includes('not a git repository')) {
+  if (reachesNoRepository(message)) {
     return commitFailure('not-git-repo', 'Selected folder is not a Git repository.')
   }
   if (

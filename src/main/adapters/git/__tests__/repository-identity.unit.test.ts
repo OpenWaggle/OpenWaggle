@@ -76,6 +76,9 @@ describe('readRepositoryIdentity when Git refuses the repository', () => {
   it.each([
     'fatal: invalid gitfile format: /work/app/.git\n',
     'fatal: bad config line 1 in file /work/app/.git/config\n',
+    // Git 2.56 stops at a .git that is no file or folder; the read fails closed there on purpose.
+    "fatal: not a regular file: '/work/app/.git'\n",
+    "fatal: error reading '/work/app/.git'\n",
   ])('rejects any other refusal with what Git said: %j', async (stderr) => {
     await expect(refusedWith(stderr)).rejects.toThrow(/Git could not read the repository/u)
   })
