@@ -1,11 +1,11 @@
 /*
  * What Git's repository discovery writes, in the C locale, when it reaches no repository through
  * the folder it runs in. Some of it changed between Git 2.53.0 and Git 2.56.1, the versions
- * compared here (`setup.c`). Every pattern reads a whole message from the start of a line, where
- * Git writes it, so a path that holds the same words, or a line that quotes Git in mid-line, is
- * not taken for it. A hook that relays Git's `fatal:` line at the start of a line is. Only
- * discovery's own messages count: `git http-fetch` and `git diff` say `not a git repository` in
- * other words, and no caller here runs them.
+ * compared here (`setup.c`). Every pattern reads from the start of a line, where Git writes it, so
+ * a path that holds the same words, or a line that quotes Git in mid-line, is not taken for it. A
+ * hook that relays Git's `fatal:` line at the start of a line is. Only discovery's own messages
+ * count: `git http-fetch` and `git diff` say `not a git repository` in other words, and no caller
+ * here runs them.
  *
  * Only Git's untranslated `fatal: ` prefix is read, as Git writes it in the C locale or where its
  * catalog leaves the prefix untranslated. The turn checkpoint ref listing
