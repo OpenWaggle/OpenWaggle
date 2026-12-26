@@ -14,6 +14,10 @@ import type { WorkOnParts } from './DetailWorkOn'
  * the same name. A chosen item closes the menu before it acts.
  */
 
+/** An item that is off and still a stop for the keys: `useMenuKeyboard` skips an aria-disabled
+ * one, and a press is how a keyboard hears why it is off. */
+const OFF_ITEM_CLASS = 'text-text-tertiary hover:text-text-tertiary'
+
 interface FoldedProps {
   readonly parts: WorkOnParts
   /** Opens the request on its host, as the row's button does. */
@@ -39,13 +43,9 @@ function WatchItem({
       aria-disabled={watch.pending}
       // Off, it stays a stop for the keys (an aria-disabled item is skipped), reads as off, and a
       // press says why under the actions. The reason is the row's, whose button this item stands for.
-      aria-describedby={watch.off ? parts.watchReasonId : undefined}
+      aria-describedby={watch.off ? parts.reasonIds.watch : undefined}
       title={watch.title}
-      className={cn(
-        DENSE_MENU_ITEM_CLASS,
-        watch.off && 'text-text-tertiary hover:text-text-tertiary',
-        parts.fold.inMenu,
-      )}
+      className={cn(DENSE_MENU_ITEM_CLASS, watch.off && OFF_ITEM_CLASS, parts.fold.inMenu)}
       rightIcon={
         <Check
           aria-hidden="true"
@@ -75,6 +75,7 @@ function LinkedItems({
   const { page, work, fold } = parts
   const notProject = page.projectPath === null
   const itemClass = cn(DENSE_MENU_ITEM_CLASS, fold.linkedInMenu)
+  const workOnClass = cn(itemClass, notProject && OFF_ITEM_CLASS)
   return (
     <>
       {work.onBranch ? (
@@ -95,9 +96,12 @@ function LinkedItems({
         <Button
           variant="unstyled"
           role="menuitem"
-          aria-disabled={notProject || work.pending}
+          // Off outside every project and still a stop for the keys, as the row's button is: the
+          // reason is the row's, and a press says it under the actions.
+          aria-disabled={work.pending}
+          aria-describedby={notProject ? parts.reasonIds.workOn : undefined}
           title={workOnTitle(page)}
-          className={itemClass}
+          className={workOnClass}
           onClick={() => {
             onClose()
             if (notProject) parts.onExplain(NOT_A_PROJECT_EXPLANATION)

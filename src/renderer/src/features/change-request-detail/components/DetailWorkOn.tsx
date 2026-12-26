@@ -1,7 +1,6 @@
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { Eye, FileDiff, LoaderCircle, SquareArrowOutUpRight, SquarePen } from 'lucide-react'
-import { useId } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import type { useChangeRequestWorkOn } from '../hooks/use-change-request-work-on'
@@ -34,8 +33,9 @@ export interface WorkOnParts {
   readonly onNotice: (message: string | null) => void
   /** Why an action is off, to show under the actions as a plain note. */
   readonly onExplain: (message: string) => void
-  /** The element that says why Watch is off, for the row's button and its menu item alike. */
-  readonly watchReasonId: string
+  /** The elements that say why Work on this and Watch are off, for the row's buttons and their
+   * menu items alike: an item stands for a button the fold hides. */
+  readonly reasonIds: { readonly workOn: string; readonly watch: string }
 }
 
 function WatchButton({
@@ -49,7 +49,7 @@ function WatchButton({
   return (
     <>
       {watch.off ? (
-        <span id={parts.watchReasonId} className="sr-only">
+        <span id={parts.reasonIds.watch} className="sr-only">
           {watch.title}
         </span>
       ) : null}
@@ -60,7 +60,7 @@ function WatchButton({
         aria-busy={watch.pending ? true : undefined}
         // Off and still pressable, as Work on this is: a press says why under the actions.
         aria-disabled={watch.off}
-        aria-describedby={watch.off ? parts.watchReasonId : undefined}
+        aria-describedby={watch.off ? parts.reasonIds.watch : undefined}
         aria-label={watch.label}
         title={watch.title}
         className={cn(
@@ -93,7 +93,7 @@ function WorkOnButton({
   readonly parts: WorkOnParts
   readonly linked: boolean
 }) {
-  const reasonId = useId()
+  const reasonId = parts.reasonIds.workOn
   const { page, work, fold } = parts
   const notProject = page.projectPath === null
   const filled = !linked && !notProject

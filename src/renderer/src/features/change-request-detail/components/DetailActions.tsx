@@ -121,8 +121,8 @@ export function DetailActions({ page }: { readonly page: ChangeRequestPageDetail
   const work = useChangeRequestWorkOn(page.detail.url, onNotice)
   const host = useHostLink(page)
   const fold = actionFold(actionRowOf(page, work, host.site))
-  const watchReasonId = useId()
-  const parts: WorkOnParts = { page, work, fold, onNotice, onExplain, watchReasonId }
+  const reasonIds = { workOn: useId(), watch: useId() }
+  const parts: WorkOnParts = { page, work, fold, onNotice, onExplain, reasonIds }
   return (
     <div className="mt-2 @container/actions @xl/header:mt-3">
       {/* One line at every width: the fold, not wrapping, makes the room. */}

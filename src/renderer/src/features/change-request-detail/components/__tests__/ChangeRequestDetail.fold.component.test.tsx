@@ -1,14 +1,8 @@
-import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
-import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import { QueryClientProvider } from '@tanstack/react-query'
 import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createRendererQueryClient } from '@/queries/query-client'
-import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { NARROWEST_ROW_PX } from '../../model/action-fold'
-import { WATCH_CHECKS_FINISHED_EXPLANATION } from '../../model/detail-words'
-import { ChangeRequestDetail } from '../ChangeRequestDetail'
+import { CROWDED, linkedSession, renderCrowded } from './action-row-fixtures'
 import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
 
 /*
@@ -17,7 +11,6 @@ import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
  * its ⋯ menu item shows below, so exactly one of the two is there at any width.
  */
 
-const KEY = `github:github.com/acme/tools#${String(PAGE_DETAIL.detail.number)}`
 const HOST_LABEL = `Open pull request #${String(PAGE_DETAIL.detail.number)} on GitHub`
 const REM_PX = 16
 
@@ -35,46 +28,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
   }),
 }))
 
-/** The most crowded row: a linked Session on the branch, and the longest merge label. */
-const CROWDED: ChangeRequestPageDetail = {
-  ...PAGE_DETAIL,
-  detail: {
-    ...PAGE_DETAIL.detail,
-    merge: { allowed: true, reason: null, methods: ['merge'] },
-    mergeability: 'mergeable',
-    reviewDecision: 'approved',
-    // Still running, so Watch has something to wait for.
-    checksState: 'pending',
-  },
-  capabilities: {
-    ...NO_CHANGE_REQUEST_CAPABILITIES,
-    actions: ['merge', 'draft', 'close'],
-    mergeMethods: ['merge'],
-  },
-  projectPath: '/work/tools',
-}
-
 type SectionRequest = Parameters<typeof answerSection>[1]
-
-function linkedSession(watching: boolean) {
-  return {
-    requests: [
-      {
-        key: KEY,
-        sessions: [
-          {
-            sessionId: 'session-3',
-            title: 'Fix the glab timeout',
-            projectPath: '/work/tools',
-            watching,
-            archived: false,
-            onRequestBranch: true,
-          },
-        ],
-      },
-    ],
-  }
-}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -86,21 +40,6 @@ beforeEach(() => {
   mocks.readChangeRequestLinkedSessions.mockResolvedValue(linkedSession(false))
   mocks.startChangeRequestWatch.mockResolvedValue({ status: 'started' })
 })
-
-async function renderCrowded() {
-  await renderInMemoryRouter(
-    <QueryClientProvider client={createRendererQueryClient()}>
-      <ChangeRequestDetail
-        url={REQUEST_URL}
-        onClose={vi.fn()}
-        listHidden={false}
-        onToggleList={vi.fn()}
-      />
-    </QueryClientProvider>,
-    '/pages/pull-requests',
-  )
-  await screen.findByRole('button', { name: 'Open Session' })
-}
 
 /** The width in rem below which the row hides a part, or null where it never does. */
 function hidesBelow(element: Element) {
@@ -183,38 +122,5 @@ describe('ChangeRequestDetail action row', () => {
 
     expect(screen.getByRole('menuitemcheckbox', { name: 'Watch' })).toBeChecked()
     expect(screen.getByRole('menuitem', { name: 'Open in Changes' })).toHaveFocus()
-  })
-
-  // Checked against `aria-describedby={watch.off ? parts.watchReasonId …}` and `watch.toggle()` in
-  // DetailFoldedItems.tsx: off, the item stays a stop for the keys and a press says why.
-  it('keeps the menu’s Watch reachable when off, and says why on a press', async () => {
-    const user = userEvent.setup()
-    mocks.readChangeRequest.mockImplementation((target: unknown, request: SectionRequest) =>
-      request === 'detail'
-        ? Promise.resolve({
-            section: 'detail',
-            outcome: {
-              ok: true,
-              value: { ...CROWDED, detail: { ...CROWDED.detail, checksState: 'passing' } },
-            },
-          })
-        : answerSection(target, request),
-    )
-    await renderCrowded()
-
-    screen.getByRole('button', { name: 'More actions for this pull request' }).focus()
-    await user.keyboard('{Enter}{ArrowDown}{ArrowDown}')
-    const item = screen.getByRole('menuitemcheckbox', { name: 'Watch' })
-    expect(item).toHaveFocus()
-    expect(item).toHaveAccessibleDescription(WATCH_CHECKS_FINISHED_EXPLANATION)
-    expect(document.getElementById(item.getAttribute('aria-describedby') ?? '')).toHaveTextContent(
-      WATCH_CHECKS_FINISHED_EXPLANATION,
-    )
-    await user.keyboard('{Enter}')
-
-    expect(mocks.startChangeRequestWatch).not.toHaveBeenCalled()
-    expect(within(screen.getByRole('banner')).getByRole('alert')).toHaveTextContent(
-      WATCH_CHECKS_FINISHED_EXPLANATION,
-    )
   })
 })

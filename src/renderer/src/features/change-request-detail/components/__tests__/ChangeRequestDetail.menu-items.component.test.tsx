@@ -1,0 +1,108 @@
+import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
+import { screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  NOT_A_PROJECT_EXPLANATION,
+  WATCH_CHECKS_FINISHED_EXPLANATION,
+} from '../../model/detail-words'
+import { CROWDED, linkedSession, renderCrowded } from './action-row-fixtures'
+import { answerSection } from './detail-fixtures'
+
+/*
+ * The ⋯ menu's items for the row's buttons that moved into it on a narrow row: an item that is
+ * off stays a stop for the keys and says why when pressed, as its button does.
+ */
+
+const MENU = 'More actions for this pull request'
+
+const mocks = vi.hoisted(() => ({
+  readChangeRequest: vi.fn(),
+  readChangeRequestLinkedSessions: vi.fn(),
+  startChangeRequestWatch: vi.fn(),
+  workOnChangeRequest: vi.fn(),
+}))
+
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    readChangeRequest: mocks.readChangeRequest,
+    readChangeRequestLinkedSessions: mocks.readChangeRequestLinkedSessions,
+    startChangeRequestWatch: mocks.startChangeRequestWatch,
+    workOnChangeRequest: mocks.workOnChangeRequest,
+  }),
+}))
+
+type SectionRequest = Parameters<typeof answerSection>[1]
+
+function answerDetail(page: ChangeRequestPageDetail) {
+  mocks.readChangeRequest.mockImplementation((target: unknown, request: SectionRequest) =>
+    request === 'detail'
+      ? Promise.resolve({ section: 'detail', outcome: { ok: true, value: page } })
+      : answerSection(target, request),
+  )
+}
+
+/** Opens the menu from the keyboard and moves down to the named item, as a person would. */
+async function reachItem(user: ReturnType<typeof userEvent.setup>, name: string) {
+  screen.getByRole('button', { name: MENU }).focus()
+  await user.keyboard('{Enter}')
+  const menu = screen.getByRole('menu', { name: MENU })
+  const items = [...menu.querySelectorAll<HTMLElement>('[role^="menuitem"]')]
+  const index = items.findIndex((item) => item.textContent === name)
+  await user.keyboard('{ArrowDown}'.repeat(index))
+  return items[index]
+}
+
+/** The element the item's `aria-describedby` names, so the reason is more than a title. */
+function reasonOf(item: HTMLElement | undefined) {
+  return document.getElementById(item?.getAttribute('aria-describedby') ?? '')
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  answerDetail(CROWDED)
+  mocks.readChangeRequestLinkedSessions.mockResolvedValue(linkedSession(false))
+  mocks.startChangeRequestWatch.mockResolvedValue({ status: 'started' })
+})
+
+describe('ChangeRequestDetail ⋯ menu items', () => {
+  // Checked against `aria-describedby={watch.off ? parts.reasonIds.watch …}` and `watch.toggle()`
+  // in DetailFoldedItems.tsx: off, the item stays a stop for the keys and a press says why.
+  it('keeps the menu’s Watch reachable when off, and says why on a press', async () => {
+    answerDetail({ ...CROWDED, detail: { ...CROWDED.detail, checksState: 'passing' } })
+    const user = userEvent.setup()
+    await renderCrowded()
+
+    const item = await reachItem(user, 'Watch')
+    expect(item).toHaveFocus()
+    expect(item).toHaveAccessibleDescription(WATCH_CHECKS_FINISHED_EXPLANATION)
+    expect(reasonOf(item)).toHaveTextContent(WATCH_CHECKS_FINISHED_EXPLANATION)
+    await user.keyboard('{Enter}')
+
+    expect(mocks.startChangeRequestWatch).not.toHaveBeenCalled()
+    expect(within(screen.getByRole('banner')).getByRole('alert')).toHaveTextContent(
+      WATCH_CHECKS_FINISHED_EXPLANATION,
+    )
+  })
+
+  // Checked against `aria-disabled={work.pending}`, `aria-describedby={notProject ? …}` and
+  // `OFF_ITEM_CLASS` in DetailFoldedItems.tsx: aria-disabled for not a project, `useMenuKeyboard`
+  // skipped the item, so a keyboard never heard why, and it looked like any other.
+  it('keeps the menu’s Work on this reachable outside every project, off, and says why', async () => {
+    answerDetail({ ...CROWDED, projectPath: null })
+    const user = userEvent.setup()
+    await renderCrowded()
+
+    const item = await reachItem(user, 'Work on this')
+    expect(item).toHaveFocus()
+    expect(item).toHaveClass('text-text-tertiary')
+    expect(item).toHaveAccessibleDescription(NOT_A_PROJECT_EXPLANATION)
+    expect(reasonOf(item)).toHaveTextContent(NOT_A_PROJECT_EXPLANATION)
+    await user.keyboard('{Enter}')
+
+    expect(mocks.workOnChangeRequest).not.toHaveBeenCalled()
+    expect(within(screen.getByRole('banner')).getByRole('alert')).toHaveTextContent(
+      NOT_A_PROJECT_EXPLANATION,
+    )
+  })
+})
