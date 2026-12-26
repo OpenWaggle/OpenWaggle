@@ -106,7 +106,9 @@ describe('a re-run check', () => {
     unmount()
   })
 
-  it('cancels the reads when the detail closes, though the inspector still shows the checks', async () => {
+  // Fails without the `readsMade` check in `useCheckRerunReads`
+  // (change-request-check-reruns.ts): the detail and the inspector each read at 5 s and 15 s.
+  it('reads once at 5 s and 15 s while the detail and the inspector both show the checks', async () => {
     mocks.readChangeRequest.mockResolvedValue(checksRead([check('run-1')]))
     const detail = renderDetail()
     const inspector = renderHookWithQueryClient(() => useChangeRequestChecks(URL), {
@@ -118,11 +120,32 @@ describe('a re-run check', () => {
     )
     const reads = mocks.readChangeRequest.mock.calls.length
 
-    detail.unmount()
     await advance(20_000)
 
-    expect(mocks.readChangeRequest).toHaveBeenCalledTimes(reads)
+    expect(mocks.readChangeRequest).toHaveBeenCalledTimes(reads + 2)
+    detail.unmount()
     inspector.unmount()
+  })
+
+  it('keeps reading while the inspector shows the checks, and stops when it closes too', async () => {
+    mocks.readChangeRequest.mockResolvedValue(checksRead([check('run-1')]))
+    const detail = renderDetail(`${URL}0`)
+    const inspector = renderHookWithQueryClient(() => useChangeRequestChecks(`${URL}0`), {
+      client: detail.client,
+    })
+    await advance(0)
+    await act(() =>
+      detail.result.current.write.write({ action: 'rerun-checks', checkIds: ['run-1'] }),
+    )
+    const reads = mocks.readChangeRequest.mock.calls.length
+
+    detail.unmount()
+    await advance(6_000)
+    expect(mocks.readChangeRequest).toHaveBeenCalledTimes(reads + 1)
+
+    inspector.unmount()
+    await advance(20_000)
+    expect(mocks.readChangeRequest).toHaveBeenCalledTimes(reads + 1)
   })
 })
 

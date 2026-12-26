@@ -7,7 +7,7 @@ import type { ChangeRequestSectionRead } from '@shared/types/linked-change-reque
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
-import { heldCheckRows } from './change-request-check-reruns'
+import { heldCheckRows, useCheckRerunReads } from './change-request-check-reruns'
 import { freshReadArguments } from './change-request-refresh'
 import { useLinkedChangeRequestEvents } from './linked-change-request-events'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
@@ -81,10 +81,12 @@ export function changeRequestConversationQueryOptions(url: string | null) {
  * The request's checks on its head, or why they could not be read: `outcome` is null while the
  * first read runs, then `{ ok: true, value }` or a failure with a `code` (`not-authenticated`,
  * `not-found`, `rate-limited` with `retryAt`, `unsupported`, ...) and a `message` to show.
- * `readAt` is when the shown outcome arrived, in epoch milliseconds.
+ * `readAt` is when the shown outcome arrived, in epoch milliseconds. Read again about 5 s and 15 s
+ * after a re-run of them, like the page's detail.
  */
 export function useChangeRequestChecks(url: string | null) {
   useLinkedChangeRequestEvents()
+  useCheckRerunReads(url)
   const query = useQuery(changeRequestChecksQueryOptions(url))
   return { outcome: query.data ?? null, refreshing: query.isFetching, readAt: query.dataUpdatedAt }
 }

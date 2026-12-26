@@ -1,15 +1,16 @@
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestCheck, ChangeRequestChecks } from '@shared/types/change-request-hosted'
-import { useQueryClient } from '@tanstack/react-query'
+import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useSyncExternalStore } from 'react'
 import { readingFresh } from './change-request-refresh'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
 
 /*
  * A check re-run, as the window shows it (ADR 0108). GitHub lists a re-run's new run some seconds
- * after it took the request; until then a read lacks the check, or still lists its old run. The
- * shown detail reads the checks again about 5 s and 15 s after a re-run, past the Host's cache.
- * Until a read lists a new run of each re-run check, that check's row is held as waiting.
+ * after it took the request; until then a read lacks the check, or still lists its old run. Every
+ * reader of the request's checks (the page's detail, the inspector) reads them again about 5 s and
+ * 15 s after a re-run, past the Host's cache. Until a read lists a new run of each re-run check,
+ * that check's row is held as waiting, for 2 minutes at most.
  */
 
 /** When the shown detail reads the checks again after a re-run, in ms after its answer. */
@@ -30,6 +31,10 @@ interface CheckRerun {
   readonly shownIds: ReadonlySet<string>
   /** The re-run checks' rows as shown then, empty once the hold ended. */
   readonly held: readonly ChangeRequestCheck[]
+  /** The last read that answered while rows were held: what the checks are once the hold ends. */
+  readonly read: ChecksOutcome | null
+  /** The timed reads one reader made, so a second reader of the request does not repeat them. */
+  readonly readsMade: Set<number>
 }
 
 const reruns = new Map<string, CheckRerun>()
@@ -51,7 +56,13 @@ export function noteCheckRerun(url: string, checkIds: readonly string[], shown: 
     headCommit: previous?.headCommit ?? null,
     shownIds: new Set(previous?.checks.map((check) => check.id) ?? []),
     held: previous?.checks.filter((check) => ids.has(check.id)) ?? [],
+    read: null,
+    readsMade: new Set(),
   })
+  notify()
+}
+
+function notify() {
   for (const listener of [...listeners]) listener()
 }
 
@@ -112,16 +123,37 @@ export function heldCheckRows(url: string, read: ChecksOutcome) {
       : []
   if (pending.length === 0) {
     // The entry stays, with nothing held, so the timed reads keep their time.
-    reruns.set(url, { ...rerun, held: [] })
+    reruns.set(url, { ...rerun, held: [], read: null })
     return read
   }
+  reruns.set(url, { ...rerun, read })
   const outcome: ChecksOutcome = { ok: true, value: mergeHeld(read.value, pending) }
   return outcome
 }
 
 /**
- * While the calling detail shows `url`, reads its checks again about 5 s and 15 s after a re-run
- * of them. Unmounting it, or showing another request, cancels the reads; no timer runs otherwise.
+ * Ends the hold of `url`'s re-run once its 2 minutes are over, with no read: the shown checks
+ * become the last read's, which keeps the time it was read.
+ */
+function endHold(queryClient: QueryClient, url: string) {
+  const rerun = reruns.get(url)
+  if (rerun === undefined || rerun.held.length === 0) return
+  reruns.set(url, { ...rerun, held: [], read: null })
+  const queryKey = changeRequestQueryKeys.changeRequestChecks(url)
+  const shown = queryClient.getQueryState<ChecksOutcome>(queryKey)
+  const held = shown?.data?.ok === true && shown.data.value.checks.some(isHeld)
+  if (rerun.read === null || !held) return
+  queryClient.setQueryData(queryKey, rerun.read, { updatedAt: shown.dataUpdatedAt })
+}
+
+function isHeld(check: ChangeRequestCheck) {
+  return check.heldForRerun === true
+}
+
+/**
+ * While the caller shows `url`'s checks, reads them again about 5 s and 15 s after a re-run of
+ * them, and ends the hold at its 2 minutes. Two readers of one request read once. Unmounting the
+ * last reader, or showing another request, cancels the reads; no timer runs otherwise.
  */
 export function useCheckRerunReads(url: string | null) {
   const queryClient = useQueryClient()
@@ -137,6 +169,9 @@ export function useCheckRerunReads(url: string | null) {
       if (wait <= 0) continue
       timers.push(
         setTimeout(() => {
+          const rerun = reruns.get(url)
+          if (rerun?.at !== at || rerun.readsMade.has(after)) return
+          rerun.readsMade.add(after)
           // The read after the write filled the Host's 10 s cache: this one reads past it.
           void readingFresh(url, () =>
             queryClient.refetchQueries({ queryKey, exact: true, type: 'active' }),
@@ -144,6 +179,9 @@ export function useCheckRerunReads(url: string | null) {
         }, wait),
       )
     }
+    timers.push(
+      setTimeout(() => endHold(queryClient, url), Math.max(0, at + RERUN_HOLD_MS - Date.now())),
+    )
     return () => {
       for (const timer of timers) clearTimeout(timer)
     }

@@ -99,8 +99,8 @@ export function useChangeRequestDetail(url: string | null) {
 /**
  * The shown request's checks on its head, as `useChangeRequestChecks` reads them for the
  * inspector (the same query), read again every minute while the window is visible and when it is
- * shown again, and about 5 s and 15 s after a re-run of them. The inspector's own hook does not
- * poll.
+ * shown again, and about 5 s and 15 s after a re-run of them. The inspector's own hook reads
+ * after a re-run too, but does not poll.
  */
 export function useChangeRequestDetailChecks(url: string | null) {
   useChangeRequestPageEvents()
