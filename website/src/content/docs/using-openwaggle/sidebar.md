@@ -76,7 +76,7 @@ These lists show the order of a new install. If your install saved a page order 
 
 ![The Pages section with its More menu open, listing Skills, Agents, Extensions, MCP and Waggle Mode, then Arrange pages…](/screenshots/sidebar-pages-more.png)
 
-A page's row shows only its name, with three exceptions. **Pull requests** shows how many open requests wait on your review, or **20+** when there are more than 20. **Usage & Cost** shows what you spent today, once you have spent something. **Scheduled tasks** shows a dot when a task needs your attention. When **Scheduled tasks** is behind **More**, the dot shows on **More**.
+A page's row shows only its name, with three exceptions. **Pull requests** shows how many open requests wait on your review, or **20+** when there are more than 20. **Usage & Cost** shows what you spent today, once you have spent something. **Scheduled tasks** shows a dot when a task needs your attention. When **Scheduled tasks** is behind **More**, the dot shows on **More**. When **Pull requests** is behind **More**, **More** shows its number, after a pull request icon.
 
 Click **Pages** to fold the section to its heading, and click it again to unfold it. OpenWaggle remembers the fold. **Projects** and **Chats** fold the same way, as [Fold Projects or Chats](#fold-projects-or-chats) describes.
 
