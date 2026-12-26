@@ -33,7 +33,8 @@ import {
   writeLabels,
   writeReviewers,
 } from './github-driver-people'
-import { readDiffFilesAtCommit, readFilePatchAtCommit } from './github-driver-files-at-commit'
+import { createGithubCompares } from './github-driver-compares'
+import { filesAtCommitReads } from './github-driver-files-at-commit'
 import { readImage } from './github-driver-images'
 import { createPullRequestNodeIds } from './github-driver-node-ids'
 import { readPermissions } from './github-driver-permissions'
@@ -103,6 +104,7 @@ export function createGithubChangeRequestDriver(given: GithubChangeRequestDriver
     ...given,
     nodeIds: given.nodeIds ?? createPullRequestNodeIds(),
   }
+  const atCommit = filesAtCommitReads(given.compares ?? createGithubCompares())
   const scopeOf = (target: ChangeRequestRepositoryTarget) => ({
     host: target.repository.host,
     repository: target.repository,
@@ -149,8 +151,8 @@ export function createGithubChangeRequestDriver(given: GithubChangeRequestDriver
     checkLogs: read(readCheckLogs),
     rerunChecks: write(rerunChecks),
     diffFiles: read(readDiffFiles),
-    diffFilesAtCommit: read(readDiffFilesAtCommit),
-    filePatchAtCommit: read(readFilePatchAtCommit),
+    diffFilesAtCommit: read(atCommit.diffFiles),
+    filePatchAtCommit: read(atCommit.filePatch),
     commits: read(readCommits),
     image: (target, input) =>
       withGithub(options, scopeOf(target), (session) =>

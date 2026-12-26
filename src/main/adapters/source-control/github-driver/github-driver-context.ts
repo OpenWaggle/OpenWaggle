@@ -10,6 +10,7 @@ import { githubApiEndpoints } from '../github-api/github-api-endpoints'
 import type { GithubApiAuth } from '../github-api/github-api-exchange'
 import type { GithubJsonValue } from '../github-api/github-api-graphql'
 import type { GithubRequestPriority } from '../github-api/github-api-rate-limit'
+import type { GithubCompares } from './github-driver-compares'
 import type { GithubRestRequest } from '../github-api/github-api-rest'
 import {
   driverFailure,
@@ -62,6 +63,8 @@ export interface GithubChangeRequestDriverOptions {
   readonly credentialFor: GithubCredentialFor
   /** The pull requests' node ids the driver has read, so a write skips reading its own. */
   readonly nodeIds?: PullRequestNodeIds
+  /** The comparisons behind a diff at a commit, shared by its file list and its patches. */
+  readonly compares?: GithubCompares
 }
 
 /**
