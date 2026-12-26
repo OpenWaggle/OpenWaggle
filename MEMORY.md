@@ -1,6 +1,6 @@
 # MEMORY.md
 
-Durable OpenWaggle project memory. Keep it technical. Do not add personal/cross-repo agent preferences here.
+Durable OpenWaggle project memory. Keep it technical. No personal/cross-repo agent preferences.
 
 An index: load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
 
@@ -28,7 +28,7 @@ An index: load only the `.agents/memory/<topic>.md` files whose trigger matches 
 - [`renderer-transcript`](.agents/memory/renderer-transcript.md): touching `features/chat` transcript rows, scrolling, streaming render or edit/fork points.
 - [`renderer`](.agents/memory/renderer.md): touching `src/renderer/src/` outside the transcript: sidebar, Summary, focus, shortcuts, React Compiler.
 - [`session-tree`](.agents/memory/session-tree.md): touching `features/session-tree`.
-- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock, attachment intake, or voice input.
+- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock, attachment intake, or voice input and its model download.
 - [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu or popover: `Popover`, `useClickOutside`, `useMenuKeyboard`, top-layer panels, or a press outside one.
 - [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
 - [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host.
