@@ -4,7 +4,10 @@ import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION } from '../change-request-review-draft-migration'
+import {
+  CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION,
+  ifNotExists,
+} from '../change-request-review-draft-migration'
 import { runMigrations } from '../database-migration-runner'
 import { APP_MIGRATIONS } from '../database-migrations'
 import { PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION } from '../parallel-waggle-group-ceiling-migration'
@@ -81,5 +84,21 @@ describe('Review draft migration', () => {
     expect(result.migrated).toEqual(result.fresh)
     expect(result.comments).toEqual([])
     expect(result.applied).toEqual([{ id: 105 }])
+  })
+})
+
+// change-request-review-draft-migration.ts matched `CREATE TABLE` and `CREATE INDEX` only, so a
+// unique index added to the target schema would fail on a database that has it.
+describe("migration 105's statements", () => {
+  it('leave every table and index already there as it is, a unique index too', () => {
+    expect(
+      ['CREATE TABLE t (a)', '\n  CREATE INDEX i ON t (a)', '  CREATE UNIQUE INDEX u ON t (a)'].map(
+        ifNotExists,
+      ),
+    ).toEqual([
+      'CREATE TABLE IF NOT EXISTS t (a)',
+      'CREATE INDEX IF NOT EXISTS i ON t (a)',
+      'CREATE UNIQUE INDEX IF NOT EXISTS u ON t (a)',
+    ])
   })
 })
