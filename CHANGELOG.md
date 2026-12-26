@@ -223,6 +223,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **error-reporting:** name process exits in error reports and send their exit code ([#753](https://github.com/OpenWaggle/OpenWaggle/pull/753))
 - **git:** read a broken .git the same way under Git 2.53 and 2.56 ([#747](https://github.com/OpenWaggle/OpenWaggle/pull/747))
 - **extensions:** stop an extension database migration from setting back a newer version another process applied ([#748](https://github.com/OpenWaggle/OpenWaggle/pull/748))
 
