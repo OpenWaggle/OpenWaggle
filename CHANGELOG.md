@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **source-control:** add the Pull requests page, with review, merge and Work on this ([#743](https://github.com/OpenWaggle/OpenWaggle/pull/743))
 - **sidebar:** restore the State strip over listed rows only ([#745](https://github.com/OpenWaggle/OpenWaggle/pull/745))
 
 ### Fixes
