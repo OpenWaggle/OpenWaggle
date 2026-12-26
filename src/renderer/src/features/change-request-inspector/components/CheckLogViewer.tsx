@@ -119,7 +119,9 @@ export function CheckLogViewer({
   }
   const closeOnEscape = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape') return
+    // The log owns this Escape: the page must not also leave the request.
     event.preventDefault()
+    event.stopPropagation()
     close()
   }
   return (
