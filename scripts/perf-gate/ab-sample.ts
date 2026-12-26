@@ -112,12 +112,12 @@ export function followProfileSessionHosts(
   const expectedRoot = comparablePath(installRoot)
   for (const pid of readProfileSessionHostPids(userDataDir)) {
     if (seenPids.has(pid)) continue
-    seenPids.add(pid)
     processes.followIfMatching(
       pid,
       (row) =>
         isSessionHostCommandLine(row.command) &&
         (expectedRoot === '' || comparablePath(row.command).includes(expectedRoot)),
+      () => seenPids.add(pid),
     )
   }
 }

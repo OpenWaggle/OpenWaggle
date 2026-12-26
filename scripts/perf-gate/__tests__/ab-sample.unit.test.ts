@@ -94,15 +94,22 @@ describe('whether an A/B sample finds its Session Host running', () => {
       1,
       '/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle --expose-gc /Applications/OpenWaggle.app/Contents/Resources/app.asar/out/main/host-boot.js',
     )
-    let rows: readonly ProcessRow[] = [window, renderer, windowsHost, recycled, otherInstallHost]
+    let rows: readonly ProcessRow[] = [window, renderer, recycled, otherInstallHost]
     const tracker = new AppProcessTracker(() => rows)
     tracker.follow(window.pid)
     const seenHostPids = new Set<number>()
     expect(hostRunning(tracker)).toBe(false)
 
+    // If a snapshot misses Host 4242 before it is observed, a later call still retries it.
+    followProfileSessionHosts(tracker, userData, installRoot, seenHostPids)
+    expect(hostRunning(tracker)).toBe(false)
+    expect(seenHostPids.has(4242)).toBe(false)
+
+    rows = [window, renderer, windowsHost, recycled, otherInstallHost]
     followProfileSessionHosts(tracker, userData, installRoot, seenHostPids)
     expect(hostRunning(tracker)).toBe(true)
     expect(tracker.observe().map((entry) => entry.pid)).toEqual([10, 11, 4242])
+    expect(seenHostPids.has(4242)).toBe(true)
 
     // After Host 4242 exits, a later launch reusing pid 4242 for another Host must not be followed.
     rows = [window, renderer]

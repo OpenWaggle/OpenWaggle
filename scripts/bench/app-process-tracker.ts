@@ -18,7 +18,10 @@ export class AppProcessTracker {
   /** Each process of the app with its command line, `null` until it is first seen. */
   private readonly known = new Map<number, string | null>()
   /** Candidate pids verified against the live process table on the next `observe`. */
-  private readonly guarded = new Map<number, (row: ProcessRow) => boolean>()
+  private readonly guarded = new Map<
+    number,
+    { readonly matches: (row: ProcessRow) => boolean; readonly onMatched?: () => void }
+  >()
   private readonly list: () => readonly ProcessRow[]
   private last: readonly ProcessRow[] = []
 
@@ -36,9 +39,24 @@ export class AppProcessTracker {
    * line (for example, a Windows Session Host launched through a short-lived PowerShell helper
    * whose parent exited before `observe` ran). Recycled or exited pids are discarded.
    */
-  followIfMatching(pid: number | undefined, matches: (row: ProcessRow) => boolean) {
+  followIfMatching(
+    pid: number | undefined,
+    matches: (row: ProcessRow) => boolean,
+    onMatched?: () => void,
+  ) {
     if (pid !== undefined && !this.known.has(pid) && !this.guarded.has(pid)) {
-      this.guarded.set(pid, matches)
+      this.guarded.set(pid, onMatched === undefined ? { matches } : { matches, onMatched })
+    }
+  }
+
+  private acceptGuarded(byPid: ReadonlyMap<number, ProcessRow>) {
+    for (const [pid, entry] of this.guarded) {
+      this.guarded.delete(pid)
+      const row = byPid.get(pid)
+      if (row !== undefined && entry.matches(row)) {
+        this.known.set(pid, row.command)
+        entry.onMatched?.()
+      }
     }
   }
 
@@ -51,11 +69,7 @@ export class AppProcessTracker {
       // It exited, or exited and another process was given its id.
       if (row === undefined || (command !== null && command !== row.command)) this.known.delete(pid)
     }
-    for (const [pid, matches] of this.guarded) {
-      this.guarded.delete(pid)
-      const row = byPid.get(pid)
-      if (row !== undefined && matches(row)) this.known.set(pid, row.command)
-    }
+    this.acceptGuarded(byPid)
     const children = new Map<number, number[]>()
     for (const row of rows) children.set(row.ppid, [...(children.get(row.ppid) ?? []), row.pid])
     const pending = [...this.known.keys()]
