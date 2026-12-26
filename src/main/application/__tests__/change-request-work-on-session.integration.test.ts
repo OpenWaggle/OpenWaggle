@@ -79,4 +79,18 @@ describe('Work on this once its Session exists', () => {
       pushesToRequest: true,
     })
   })
+
+  // change-request-work-on-flow.ts keyed its one-at-a-time queue by the raw URL.
+  it('answers two spellings of one address at once with one Session', async () => {
+    const { project } = await repositories()
+    const { call, created } = workOnWith(page(project, SAME_REPOSITORY))
+
+    const [first, second] = await Promise.all([
+      call(),
+      call('https://GitHub.com/Acme/App/pull/7/?tab=files'),
+    ])
+
+    expect(created).toHaveLength(1)
+    expect(second).toEqual(first)
+  })
 })

@@ -8,6 +8,11 @@ import type {
 import * as Effect from 'effect/Effect'
 import { boundGeneratedSessionTitle } from '@shared/session-title'
 import {
+  answeredByGitHub,
+  linkedChangeRequestKey,
+  parseChangeRequestUrl,
+} from '@shared/utils/change-request-url'
+import {
   prepareChangeRequestBranch,
   projectIsRepository,
 } from '../services/git/change-request-work-on-branch'
@@ -182,11 +187,21 @@ function oneAtATime<A, E, R>(key: string, effect: Effect.Effect<A, E, R>) {
   })
 }
 
+/**
+ * The request's identity key, so spellings of one address (case, a trailing slash, a query) wait
+ * for each other; the address itself when it does not parse. Any host may be GitHub here: the
+ * key only has to name one request the same way each time.
+ */
+function requestKeyOf(url: string) {
+  const identity = parseChangeRequestUrl(url, answeredByGitHub)
+  return identity === null ? url : linkedChangeRequestKey(identity)
+}
+
 export function workOnChangeRequestWith<E, R>(
   url: string,
   dependencies: WorkOnChangeRequestDependencies<E, R>,
 ) {
-  return oneAtATime(url, workOn(url, dependencies))
+  return oneAtATime(requestKeyOf(url), workOn(url, dependencies))
 }
 
 function workOn<E, R>(url: string, dependencies: WorkOnChangeRequestDependencies<E, R>) {

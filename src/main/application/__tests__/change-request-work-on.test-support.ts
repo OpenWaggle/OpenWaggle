@@ -110,9 +110,10 @@ export function workOnWith(read: ChangeRequestPageDetail, fakes: WorkOnFakes = {
     ...session,
     sessionId: SessionId(`existing-session-${String(index + 1)}`),
   }))
-  const call = () =>
+  /** One call, at `url` when the window spells the request's address otherwise. */
+  const call = (url: string = read.detail.url) =>
     Effect.runPromise(
-      workOnChangeRequestWith(read.detail.url, {
+      workOnChangeRequestWith(url, {
         readDetail: () => Effect.succeed(ok(read)),
         remoteName: () => Effect.succeed('origin'),
         startedSession: ({ branches, linkedBranches }) =>
