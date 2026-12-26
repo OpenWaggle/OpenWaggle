@@ -12,8 +12,7 @@ export const HEAD = 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0'
 export const BASE = 'b0b1b2b3b4b5b6b7b8b9b0b1b2b3b4b5b6b7b8b9'
 
 export const REPOSITORY: SourceControlRepositoryIdentity = {
-  // `tanstack-source` joins the provider ids in another change; the driver only echoes it.
-  provider: 'github',
+  provider: 'tanstack-source',
   host: HOST,
   owner: 'acme',
   repository: 'app',

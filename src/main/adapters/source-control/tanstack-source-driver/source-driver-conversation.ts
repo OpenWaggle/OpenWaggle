@@ -170,8 +170,8 @@ export async function submitReview(
 }
 
 /**
- * The title and description. Source documents no route that moves a pull request's base, so a
- * base change is refused before anything is sent.
+ * The title and description. Source documents no route that moves a pull request's base, so the
+ * driver leaves `editBase` off, and this refusal guards a caller that sends a base anyway.
  */
 export async function updatePullRequest(
   session: SourceSession,

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES } from '../tanstack-source-change-request-driver'
 import { bodyOf, HEAD, pathOf, refusal, reply, TARGET } from './source-fake-server'
 import { pull, sourceDriver } from './source-replies'
 
@@ -126,9 +127,10 @@ describe('TanStack Source conversation writes', () => {
     })
   })
 
-  it('edits the title and description and refuses a base change', async () => {
+  it('edits the title and description, and refuses a base change it does not declare', async () => {
     const { driver, requests } = sourceDriver([reply(pull())])
 
+    expect(TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES.editBase).toBe(false)
     expect(await driver.update?.(TARGET, { title: 'New title' })).toMatchObject({ ok: true })
     expect([requests[0]?.method, bodyOf(requests[0])]).toEqual(['PATCH', { title: 'New title' }])
     expect(await driver.update?.(TARGET, { baseRef: 'release' })).toMatchObject({

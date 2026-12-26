@@ -197,7 +197,7 @@ describe('TanStack Source driver reads', () => {
     ])
 
     const outcome = await driver.listInvolvingViewer?.({
-      target: { provider: 'github', host: HOST },
+      target: { provider: 'tanstack-source', host: HOST },
       involvement: 'mine',
       state: 'open',
       limit: 1,
