@@ -86,3 +86,8 @@ export function pathOf(request: RecordedRequest | undefined) {
   const url = new URL(request?.url ?? 'https://invalid.example/')
   return `${url.pathname.replace(/^\/api\/v1/u, '')}${url.search}`
 }
+
+export function bodyOf(request: RecordedRequest | undefined) {
+  const body: unknown = JSON.parse(request?.body ?? 'null')
+  return body
+}

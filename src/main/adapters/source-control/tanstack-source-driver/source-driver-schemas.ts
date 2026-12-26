@@ -70,7 +70,8 @@ export const CheckRunSchema = Schema.Struct({
   url: Schema.optionalKey(Schema.NullOr(Schema.String)),
   /** `github` for a synced check. */
   source: Schema.optionalKey(Schema.NullOr(Schema.String)),
-  superseded: Schema.optionalKey(Schema.Boolean),
+  /** `full`, or `superseded` for a run a re-run replaced. */
+  view: Schema.optionalKey(Schema.NullOr(Schema.String)),
 })
 export type SourceCheckRun = SchemaType<typeof CheckRunSchema>
 export const CheckRunsSchema = Schema.Array(CheckRunSchema)

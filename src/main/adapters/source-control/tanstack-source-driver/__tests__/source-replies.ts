@@ -71,7 +71,7 @@ export function checkRuns() {
     {
       view: 'full',
       jobId: 'job-11',
-      name: 'ci/test',
+      name: 'test',
       status: 'completed',
       conclusion: 'failure',
       startedAt: T0,

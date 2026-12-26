@@ -90,7 +90,7 @@ describe('TanStack Source driver reads', () => {
     })
     expect(outcome.value.checks).toEqual([
       {
-        name: 'ci/test',
+        name: 'test',
         status: 'failed',
         url: `https://${HOST}/@acme/app/ci/runs/run-5/jobs/test`,
       },

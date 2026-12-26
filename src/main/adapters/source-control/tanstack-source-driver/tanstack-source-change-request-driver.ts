@@ -23,6 +23,7 @@ import {
 } from './source-driver-reads'
 import { readInvolvingViewer } from './source-driver-search'
 import { readActivity } from './source-driver-activity'
+import { readCheckLogs, readChecks, rerunChecks } from './source-driver-checks'
 import { readCommits } from './source-driver-commits'
 import { readDiffFiles, readFileContents, readFilePatch } from './source-driver-files'
 
@@ -48,6 +49,9 @@ export const TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilit
   hostWideList: true,
   hostListFilters: ['repositories', 'draft', 'labels', 'author'],
   activity: true,
+  checks: true,
+  checkLogs: true,
+  rerunChecks: true,
   diff: true,
   commits: true,
   fileContents: true,
@@ -67,8 +71,8 @@ export function createTanstackSourceChangeRequestDriver(
     }
     return scope
   }
-  /** A read of one request. */
-  const read =
+  const bound =
+    (write: boolean) =>
     <A extends unknown[], T>(
       run: (
         session: SourceSession,
@@ -77,7 +81,13 @@ export function createTanstackSourceChangeRequestDriver(
       ) => Promise<ChangeRequestOutcome<T>>,
     ) =>
     (target: ChangeRequestTarget, ...args: A) =>
-      withSource(options, client, scopeOf(target), (session) => run(session, target, ...args))
+      withSource(options, client, scopeOf(target, write), (session) =>
+        run(session, target, ...args),
+      )
+  /** A read of one request. */
+  const read = bound(false)
+  /** A write to one request: its credential is asked for a write, never a read's. */
+  const write = bound(true)
 
   const driver: ChangeRequestDriver = {
     id: TANSTACK_SOURCE_PROVIDER_ID,
@@ -97,6 +107,9 @@ export function createTanstackSourceChangeRequestDriver(
     summary: read(readSummary),
     detail: read(readDetail),
     activity: read(readActivity),
+    checks: read(readChecks),
+    checkLogs: read(readCheckLogs),
+    rerunChecks: write(rerunChecks),
     diffFiles: read(readDiffFiles),
     filePatch: read(readFilePatch),
     fileContents: read(readFileContents),
