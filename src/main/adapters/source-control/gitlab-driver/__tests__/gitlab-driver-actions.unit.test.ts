@@ -153,23 +153,77 @@ describe('GitLab actions', () => {
       code: 'rejected',
     })
   })
+})
 
-  it('deletes the source branch in the fork it lives in', async () => {
-    const { driver, calls } = gitlab([
-      mergeRequestData({
-        sourceBranch: 'feature/thing',
-        state: 'merged',
-        sourceProject: { fullPath: 'someone/sub/app' },
-      }),
-      http(204, ''),
-    ])
+const FORK_BRANCH = 'projects/someone%2Fsub%2Fapp/repository/branches/feature%2Fthing'
+
+function sourceOf(overrides: object = {}) {
+  return mergeRequestData({
+    state: 'merged',
+    diffHeadSha: HEAD,
+    sourceBranch: 'feature/thing',
+    sourceBranchExists: true,
+    sourceProject: { fullPath: 'someone/sub/app' },
+    ...overrides,
+  })
+}
+
+describe('GitLab delete-branch', () => {
+  it('deletes the source branch in the fork it lives in when its commit is the head', async () => {
+    const { driver, calls } = gitlab([sourceOf(), ok({ commit: { id: HEAD } }), http(204, '')])
     expect(await driver.runAction?.(TARGET, { action: 'delete-branch' })).toEqual({
       ok: true,
       value: null,
     })
-    expect([methodOf(calls[1]), pathOf(calls[1])]).toEqual([
-      'DELETE',
-      'projects/someone%2Fsub%2Fapp/repository/branches/feature%2Fthing',
+    expect(calls.map((call) => [methodOf(call), pathOf(call)]).slice(1)).toEqual([
+      ['GET', FORK_BRANCH],
+      ['DELETE', FORK_BRANCH],
     ])
+  })
+
+  it.each(['opened', 'locked'])('refuses while the merge request is %s', async (state) => {
+    const { driver, calls } = gitlab([sourceOf({ state })])
+    expect(await driver.runAction?.(TARGET, { action: 'delete-branch' })).toEqual({
+      ok: false,
+      code: 'rejected',
+      message: 'Close or merge the merge request before deleting its branch.',
+    })
+    expect(calls).toHaveLength(1)
+  })
+
+  it('answers that the branch is already deleted, from the read or from GitLab', async () => {
+    const { driver, calls } = gitlab([
+      sourceOf({ sourceBranchExists: false }),
+      sourceOf(),
+      http(404, { message: '404 Branch Not Found' }),
+      sourceOf(),
+      ok({ commit: { id: HEAD } }),
+      http(404, { message: '404 Branch Not Found' }),
+    ])
+    const gone = {
+      ok: false,
+      code: 'not-found',
+      message: "The merge request's branch is already deleted.",
+    }
+    expect(await driver.runAction?.(TARGET, { action: 'delete-branch' })).toEqual(gone)
+    expect(await driver.runAction?.(TARGET, { action: 'delete-branch' })).toEqual(gone)
+    expect(await driver.runAction?.(TARGET, { action: 'delete-branch' })).toEqual(gone)
+    expect(calls).toHaveLength(6)
+  })
+
+  it('keeps a branch with commits pushed after the merge request closed', async () => {
+    const { driver, calls } = gitlab([
+      sourceOf({ state: 'closed' }),
+      ok({ commit: { id: 'pushed-later' } }),
+      sourceOf({ diffHeadSha: null }),
+      ok({ commit: { id: HEAD } }),
+    ])
+    for (let run = 0; run < 2; run += 1) {
+      expect(await driver.runAction?.(TARGET, { action: 'delete-branch' })).toMatchObject({
+        ok: false,
+        code: 'head-moved',
+      })
+    }
+    expect(calls.map(methodOf)).not.toContain('DELETE')
   })
 })

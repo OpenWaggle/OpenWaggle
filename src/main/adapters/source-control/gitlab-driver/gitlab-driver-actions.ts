@@ -12,6 +12,7 @@ import { gitlabFailure } from './gitlab-api-failure'
 import {
   mergeRequestOf,
   mergeRequestQuery,
+  ok,
   mergeRequestReply,
   mergeRequestVariables,
 } from './gitlab-driver-context'
@@ -19,8 +20,8 @@ import { mutate, requestInput, restWrite } from './gitlab-driver-mutation'
 import { repositoryOfPath } from './gitlab-driver-schemas'
 
 /*
- * Lifecycle actions, one call each but deleting the source branch, which first reads which
- * project and branch that is. A merge, and auto-merge, send the head the person read as `sha`, so
+ * Lifecycle actions, one call each but deleting the source branch, which first reads the request
+ * and the branch (three calls). A merge, and auto-merge, send the head the person read as `sha`, so
  * GitLab refuses with 409 when commits arrived since. GitLab merges with or without squashing (the
  * project's merge method decides the rest); "update branch" is GitLab's rebase. Each answers null:
  * the caller reads the request again.
@@ -67,31 +68,58 @@ async function merge(
 
 const SourceReply = mergeRequestReply(
   Schema.Struct({
-    sourceBranch: Schema.String,
     state: Schema.String,
+    diffHeadSha: Schema.NullOr(Schema.String),
+    sourceBranch: Schema.String,
+    sourceBranchExists: Schema.Boolean,
     sourceProject: Schema.NullOr(Schema.Struct({ fullPath: Schema.String })),
   }),
 )
 
-/** Deletes the source branch in the project it lives in, a fork's included. */
+const BranchSchema = Schema.Struct({ commit: Schema.Struct({ id: Schema.String }) })
+
+/** The states in which a request is done with its branch; `opened` and `locked` (merging) are not. */
+const FINISHED_STATES = new Set(['closed', 'merged'])
+
+function branchGone() {
+  return gitlabFailure('not-found', "The merge request's branch is already deleted.")
+}
+
+/**
+ * Deletes the source branch in the project it lives in, a fork's included, with the GitHub
+ * driver's rules: never while the request is open, and never when the branch has commits the
+ * request does not have (pushed after it closed). The branch's commit needs its name, which only
+ * the first read gives, so it is a second read.
+ */
 async function deleteSourceBranch(api: GitlabApi, target: ChangeRequestTarget) {
   const reply = await api.graphql({
-    query: mergeRequestQuery('sourceBranch state sourceProject { fullPath }'),
+    query: mergeRequestQuery(
+      'state diffHeadSha sourceBranch sourceBranchExists sourceProject { fullPath }',
+    ),
     variables: mergeRequestVariables(target),
     schema: SourceReply,
   })
   if (!reply.ok) return reply
   const request = mergeRequestOf(target, reply.value)
   if (!request.ok) return request
-  const source = request.value.sourceProject
-  const project = source === null ? null : repositoryOfPath(api.host, source.fullPath)
+  const { state, diffHeadSha, sourceBranch, sourceBranchExists, sourceProject } = request.value
+  if (!FINISHED_STATES.has(state)) {
+    return gitlabFailure('rejected', 'Close or merge the merge request before deleting its branch.')
+  }
+  if (!sourceBranchExists) return branchGone()
+  const project = sourceProject === null ? null : repositoryOfPath(api.host, sourceProject.fullPath)
   if (project === null) {
     return gitlabFailure('not-found', 'The source project of this merge request is gone or hidden.')
   }
-  return restWrite(api, target, {
-    method: 'DELETE',
-    path: `${projectSegment(project)}/repository/branches/${encodeURIComponent(request.value.sourceBranch)}`,
-  })
+  const path = `${projectSegment(project)}/repository/branches/${encodeURIComponent(sourceBranch)}`
+  const branch = await api.rest({ path }, BranchSchema)
+  if (!branch.ok) return branch.code === 'not-found' ? branchGone() : branch
+  if (diffHeadSha === null || branch.value.commit.id !== diffHeadSha) {
+    return gitlabFailure('head-moved', 'The branch has commits this merge request does not have.')
+  }
+  const deleted = await api.rest({ method: 'DELETE', path }, Schema.Unknown)
+  if (deleted.ok) return ok(null)
+  return deleted.code === 'not-found' ? branchGone() : deleted
 }
 
 function setDraft(api: GitlabApi, target: ChangeRequestTarget, draft: boolean) {
