@@ -135,6 +135,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0106-parallel-waggle-operations-are-one-session-control-style-contract-for-the-cli-mcp-and-the-hive-tool.md`
 - `docs/adr/0107-one-host-wide-proxy-from-pis-httpproxy-setting-or-the-shells-proxy-variables.md`
 - `docs/adr/0108-the-pull-requests-page-writes-through-one-channel-pinned-to-the-head-and-the-host-fetches-its-images.md`
+- `docs/adr/0109-tanstack-source-and-gitlab-run-on-the-provider-contract.md`
 
 ## Testing
 
