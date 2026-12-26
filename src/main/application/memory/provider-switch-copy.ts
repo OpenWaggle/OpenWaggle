@@ -195,6 +195,8 @@ function copyNotesBetween(input: CopyNotesInput) {
     const held = new HeldNotes(target.notes)
     const alwaysLoaded = yield* sharedAlwaysLoaded(input, target.notes)
     for (const note of notes) {
+      // A copy is an ordinary note where it goes, so only its line loads, never a page's text.
+      const { details: _details, ...line } = note
       if (held.has(note)) {
         tally.skipped += 1
         continue
@@ -202,7 +204,7 @@ function copyNotesBetween(input: CopyNotesInput) {
       const pinned = loadsAlways(note, input.now)
       const fits =
         !pinned ||
-        checkAlwaysLoadedSave({ alwaysLoaded, note, limitTokens: input.limitTokens }).fits
+        checkAlwaysLoadedSave({ alwaysLoaded, note: line, limitTokens: input.limitTokens }).fits
       const copy = copyFor(input, note, fits)
       const saved = yield* input.provider
         .save({ scope: PERSONAL_NOTES, note: copy, providerKey: input.to })

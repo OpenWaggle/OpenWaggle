@@ -48,6 +48,32 @@ describe('note changes', () => {
     expect(hasNoteChanges(noteChanges(seenNotes(notes), notes))).toBe(false)
   })
 
+  it("tells a Session about a page's changed text, once, and quotes the text as it is now", () => {
+    const page = (details: string) =>
+      note('ext:obsidian/vault:Rules.md', 'Rules', {
+        details,
+        providerKey: 'ext:obsidian/vault',
+        readOnly: true,
+      })
+    const seen = seenNotes(personal(page('Be brief.')))
+    const current = personal(page('Be thorough.'))
+
+    const changes = noteChanges(seen, current)
+
+    expect(changes.changed).toHaveLength(1)
+    expect(noteUpdateText(changes)).toContain(
+      '- [ext:obsidian/vault:Rules.md] Rules (its text changed)\n  > Be thorough.',
+    )
+    expect(hasNoteChanges(noteChanges(applyNoteChanges(seen, changes), current))).toBe(false)
+  })
+
+  it('says nothing of changed details the Session never loaded', () => {
+    const seen = seenNotes(personal(note('n_a', 'Likes tea.', { details: 'Green.' })))
+    const current = personal(note('n_a', 'Likes tea.', { details: 'Black.' }))
+
+    expect(hasNoteChanges(noteChanges(seen, current))).toBe(false)
+  })
+
   it("records a Session's own save and what it replaced", () => {
     const seen = seenNotes(personal(note('n_a', 'Answers in Spanish.'), note('n_b', 'Likes tea.')))
     const saved = note('n_c', 'Likes green tea.')

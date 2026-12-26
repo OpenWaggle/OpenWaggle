@@ -124,8 +124,11 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
 ## Which notes count, and the always-loaded limit
 
 `notesInEffect(notes, now)` is the one filter for the opening, `search_notes` and the limit check:
-it drops notes whose `x-openwaggle-expires` has passed. `selectAlwaysLoaded` then keeps each set's
-pinned notes in order up to the limit, and the opening reports `sets: [{scope, loaded,
+it drops notes whose `x-openwaggle-expires` has passed. `selectAlwaysLoaded` then takes each set's
+pinned notes in order, skipping one that no longer fits, so a long page keeps out no note after it.
+A read-only extension note (`openingDetails`: a page the person wrote, its `text` only a title)
+opens with its `details` quoted under its line, counts them, and a change to them is a note change
+(`SeenNote.details`); every other note opens as its line alone. The opening reports `sets: [{scope, loaded,
 overLimit}]`. Tokens are OpenWaggle's own estimate of 3 characters per token over each note's
 opening line plus its line break. It is not what compaction or Pi count, and Memory may not import
 Pi's estimators. `save_note` checks the limit before `provider.save`, without the notes it
