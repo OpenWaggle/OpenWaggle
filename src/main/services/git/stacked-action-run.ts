@@ -1,8 +1,10 @@
+import { SOURCE_CONTROL_PROVIDER_NAMES } from '@shared/types/change-request'
 import type {
   GitRunStackedActionOptions,
   GitStackedActionRunConfirmedResult,
 } from '@shared/types/git'
 import type { GitActionProgressEvent } from '@shared/types/vcs'
+import { sourceControlCliForProvider } from '@shared/types/source-control'
 import { resolveLiveRemoteUrlRepository } from '../source-control/working-tree-source-control'
 import {
   buildChangeRequestFallbackUrl,
@@ -133,8 +135,8 @@ export function createStackedActionDeps() {
       }
       const readiness = await changeRequestReadiness(sourceControl, projectPath)
       if (!readiness.ok || readiness.status.authenticated) return readiness
-      const cli = sourceControl.provider.id === 'github' ? 'gh' : 'glab'
-      const label = sourceControl.provider.id === 'github' ? 'GitHub' : 'GitLab'
+      const cli = sourceControlCliForProvider(sourceControl.provider.id)
+      const label = SOURCE_CONTROL_PROVIDER_NAMES[sourceControl.provider.id]
       return {
         ok: false,
         code: 'not-authenticated',

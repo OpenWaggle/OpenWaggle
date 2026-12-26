@@ -1,4 +1,5 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/git'
+import { repositoryWebPath } from '@shared/utils/change-request-url'
 
 export interface RepositoryChangeRequestIdentity {
   readonly reference: string
@@ -6,8 +7,19 @@ export interface RepositoryChangeRequestIdentity {
 }
 
 function repositoryPath(repository: SourceControlRepositoryIdentity) {
-  return `/${repository.owner}/${repository.repository}`
+  return repositoryWebPath(repository)
 }
+
+/** Where a request's number follows the repository's path; GitLab's paths keep their case. */
+const REQUEST_PATHS = {
+  github: { segment: '/pull/', foldsCase: true },
+  gitlab: { segment: '/-/merge_requests/', foldsCase: false },
+  // TanStack Source answers `@openwaggle/OPENWAGGLE` with `@OpenWaggle/OpenWaggle`, as GitHub does.
+  'tanstack-source': { segment: '/pull/', foldsCase: true },
+} as const satisfies Record<
+  SourceControlRepositoryIdentity['provider'],
+  { readonly segment: string; readonly foldsCase: boolean }
+>
 
 /** Explicit selector accepted by GitHub CLI's repository-scoped commands. */
 export function githubRepositorySelector(repository: SourceControlRepositoryIdentity) {
@@ -52,14 +64,11 @@ export function resolveRepositoryChangeRequestIdentity(
     if (requested.origin.toLowerCase() !== expected.origin.toLowerCase()) return null
     const expectedPath = trimTrailingSlash(expected.pathname)
     const requestedPath = trimTrailingSlash(requested.pathname)
-    const prefix =
-      repository.provider === 'github'
-        ? `${expectedPath}/pull/`
-        : `${expectedPath}/-/merge_requests/`
-    const matchesPrefix =
-      repository.provider === 'github'
-        ? requestedPath.toLowerCase().startsWith(prefix.toLowerCase())
-        : requestedPath.startsWith(prefix)
+    const { segment, foldsCase } = REQUEST_PATHS[repository.provider]
+    const prefix = `${expectedPath}${segment}`
+    const matchesPrefix = foldsCase
+      ? requestedPath.toLowerCase().startsWith(prefix.toLowerCase())
+      : requestedPath.startsWith(prefix)
     if (!matchesPrefix) return null
     const reference = requestedPath.slice(prefix.length)
     if (!/^\d+$/u.test(reference)) return null

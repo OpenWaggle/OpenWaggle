@@ -22,7 +22,8 @@ export function buildHostedChangeRequestUrl(
     return url.toString()
   }
 
-  if (payload.headRepository) return null
+  // TanStack Source's page for a new pull request takes no fields from an address.
+  if (provider === 'tanstack-source' || payload.headRepository) return null
   const url = new URL(`${repositoryUrl}/-/merge_requests/new`)
   if (headRefAvailableRemotely) {
     url.searchParams.set('merge_request[source_branch]', payload.headRef)
@@ -39,6 +40,7 @@ export function repositoryUrlFromChangeRequestUrl(
   provider: SourceControlProviderId,
   browserUrl: string,
 ) {
+  if (provider === 'tanstack-source') return null
   try {
     const url = new URL(browserUrl)
     const suffix = provider === 'github' ? '/compare' : '/-/merge_requests/new'

@@ -3,7 +3,10 @@ import type {
   SourceControlProviderId,
   SourceControlRepositoryIdentity,
 } from '@shared/types/git'
-import type { SourceControlProvider } from '../../ports/source-control-provider'
+import type {
+  SourceControlCliProviderId,
+  SourceControlProvider,
+} from '../../ports/source-control-provider'
 import { lazyModule } from '../../utils/lazy-module'
 import type { SourceControlProviderOptions } from './gh-cli-adapter'
 import {
@@ -25,7 +28,7 @@ const UNAVAILABLE: SourceControlFailure = {
  * object; none of them calls it, so none of them loads the module.
  */
 function lazyCliProvider(
-  id: SourceControlProviderId,
+  id: SourceControlCliProviderId,
   repository: SourceControlRepositoryIdentity,
   options: SourceControlProviderOptions,
 ) {
@@ -81,6 +84,7 @@ export function getSourceControlProvider(
   repository: SourceControlRepositoryIdentity | null,
   options: SourceControlProviderOptions = {},
 ) {
-  if (!id || !repository || repository.provider !== id) return null
+  // TanStack Source has no CLI adapter: its driver serves it (ADR 0109).
+  if (!id || id === 'tanstack-source' || !repository || repository.provider !== id) return null
   return lazyCliProvider(id, repository, options)
 }

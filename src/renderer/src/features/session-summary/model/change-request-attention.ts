@@ -4,9 +4,10 @@ import type { SourceControlCli, SourceControlProviderId, VcsStatus } from '@shar
 export const SOURCE_CONTROL_CLI_INSTALL_GUIDES: Readonly<Record<SourceControlCli, string>> = {
   gh: 'https://github.com/cli/cli#installation',
   glab: 'https://gitlab.com/gitlab-org/cli#installation',
+  src: 'https://source.tanstack.com/docs',
 }
 
-const WINGET_PACKAGES: Readonly<Record<SourceControlCli, string>> = {
+const WINGET_PACKAGES: Readonly<Record<Exclude<SourceControlCli, 'src'>, string>> = {
   gh: 'GitHub.cli',
   glab: 'GLab.GLab',
 }
@@ -48,14 +49,21 @@ export function changeRequestProviderFromUrl(url: string) {
 
 /**
  * The one-line install command for this platform, or null on Linux, where the package depends on
- * the distribution and the install guide is the better answer.
+ * the distribution and the install guide is the better answer. TanStack Source's `src` comes
+ * from its own install script on every platform.
  */
 export function sourceControlCliInstallCommand(
   cli: SourceControlCli,
   userAgent: string = typeof navigator === 'undefined' ? '' : navigator.userAgent,
 ) {
+  const windows = /Windows|Win32|Win64/iu.test(userAgent)
+  if (cli === 'src') {
+    return windows
+      ? 'irm https://source.tanstack.com/install.ps1 | iex'
+      : 'curl -fsSL https://source.tanstack.com/install | sh'
+  }
   if (/Mac/iu.test(userAgent)) return `brew install ${cli}`
-  if (/Windows|Win32|Win64/iu.test(userAgent)) return `winget install --id ${WINGET_PACKAGES[cli]}`
+  if (windows) return `winget install --id ${WINGET_PACKAGES[cli]}`
   return null
 }
 

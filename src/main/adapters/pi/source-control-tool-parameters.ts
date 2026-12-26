@@ -9,14 +9,21 @@ const host = Type.String({
   maxLength: MAX_HOST_LENGTH,
   description: 'Hostname from the git remote, e.g. "git.acme.io". No scheme, user, or path.',
 })
-const provider = Type.Union([Type.Literal('github'), Type.Literal('gitlab'), Type.Null()], {
-  description: 'Which software the host runs. null forgets the choice.',
-})
+const provider = Type.Union(
+  [Type.Literal('github'), Type.Literal('gitlab'), Type.Literal('tanstack-source'), Type.Null()],
+  { description: 'Which software the host runs. null forgets the choice.' },
+)
 const hostChoice = Type.Union(
-  [Type.Literal('github'), Type.Literal('gitlab'), Type.Literal('unsupported'), Type.Null()],
+  [
+    Type.Literal('github'),
+    Type.Literal('gitlab'),
+    Type.Literal('tanstack-source'),
+    Type.Literal('unsupported'),
+    Type.Null(),
+  ],
   {
     description:
-      'Which software the host runs; "unsupported" when it is neither GitHub nor GitLab, so OpenWaggle stops asking. null forgets the choice. "unsupported" is only valid for set-host-provider.',
+      'Which software the host runs; "unsupported" when it runs none of GitHub, GitLab or TanStack Source, so OpenWaggle stops asking. null forgets the choice. "unsupported" is only valid for set-host-provider.',
   },
 )
 const scope = Type.Enum(['user', 'project-local', 'project-shared'], {

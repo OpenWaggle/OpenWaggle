@@ -1,7 +1,9 @@
 import { Schema, SchemaCheck } from '@shared/schema'
+import { SOURCE_CONTROL_PROVIDER_IDS } from '@shared/types/change-request'
 import {
   CHANGE_REQUEST_OPEN_DESTINATIONS,
   isSourceControlHostName,
+  SOURCE_CONTROL_HOST_CHOICES,
 } from '@shared/types/source-control'
 
 /** Upper bounds on the per-host and per-repository source-control maps. */
@@ -10,7 +12,7 @@ const SOURCE_CONTROL_SETTINGS_LIMITS = {
   KEY_LENGTH: 512,
 } as const
 
-const sourceControlProviderIdSchema = Schema.Literals(['github', 'gitlab'])
+const sourceControlProviderIdSchema = Schema.Literals(SOURCE_CONTROL_PROVIDER_IDS)
 const changeRequestOpenDestinationSchema = Schema.Literals(CHANGE_REQUEST_OPEN_DESTINATIONS)
 
 /** A lowercase hostname, optionally with a port, as every per-host setting is keyed. */
@@ -75,7 +77,7 @@ export const sourceControlSettingsFields = {
   ),
   /** The user's own provider choice per Source control host (lowercase hostname). */
   sourceControlHostProviders: boundedRecordSchema(
-    Schema.Literals(['github', 'gitlab', 'unsupported']),
+    Schema.Literals(SOURCE_CONTROL_HOST_CHOICES),
     isSourceControlHostKey,
     'Source control host choices',
   ),

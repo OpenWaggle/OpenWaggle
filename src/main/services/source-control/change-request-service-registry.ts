@@ -2,6 +2,7 @@ import type {
   ChangeRequestCapabilities,
   ChangeRequestFailure,
 } from '@shared/types/change-request-driver'
+import { SOURCE_CONTROL_PROVIDER_NAMES } from '@shared/types/change-request'
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
 
 /*
@@ -99,11 +100,14 @@ export interface RegisteredChangeRequestDriver {
   readonly capabilities: ChangeRequestCapabilities
 }
 
-export function noDriverFailure(provider: string) {
+/** A provider OpenWaggle has no driver for yet, named with the host the request is on. */
+export function noDriverFailure(provider: string, host: string) {
+  const known: Readonly<Record<string, string>> = SOURCE_CONTROL_PROVIDER_NAMES
+  const name = known[provider] ?? provider
   const failure: ChangeRequestFailure = {
     ok: false,
     code: 'unsupported',
-    message: `OpenWaggle has no source-control driver for "${provider}".`,
+    message: `OpenWaggle cannot read ${name} requests on ${host} yet.`,
   }
   return failure
 }

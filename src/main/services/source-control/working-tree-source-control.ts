@@ -11,6 +11,7 @@ import {
   sourceControlRepositoryKey,
 } from '@shared/types/source-control'
 import { getSourceControlProvider } from '../../adapters/source-control'
+import { repositoryWebPath } from '@shared/utils/change-request-url'
 import type { SourceControlProvider } from '../../ports/source-control-provider'
 import { createLiveSourceControlResolutionDeps } from './live-resolution-deps'
 import { projectSettingsKey } from './project-root'
@@ -57,7 +58,7 @@ export interface OpenSourceControlOptions {
 }
 
 export function repositoryWebUrlFor(repository: SourceControlRepositoryIdentity) {
-  return `https://${repository.host}/${repository.owner}/${repository.repository}`
+  return `https://${repository.host}${repositoryWebPath(repository)}`
 }
 
 /** Remembers `login` as the repository's Provider account, unless it already is (ADR 0048). */

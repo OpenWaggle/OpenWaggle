@@ -34,7 +34,7 @@ describe('the Source control hosts list', () => {
       { tokens: async () => tokens, environment: () => ({ GH_TOKEN: 'ghp_env' }) },
     )
 
-    expect(overview.cliInstalled).toEqual({ gh: true, glab: false })
+    expect(overview.cliInstalled).toEqual({ gh: true, glab: false, src: false })
     expect(overview.hosts).toEqual([
       {
         host: 'bb.acme.io',

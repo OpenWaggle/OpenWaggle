@@ -1,6 +1,6 @@
 import type { SourceControlProviderId } from '@shared/types/git'
 
-/** Provider-neutral vocabulary for a change request (GitHub PR / GitLab MR). */
+/** Provider-neutral vocabulary for a change request (GitHub and TanStack Source PR, GitLab MR). */
 export interface ChangeRequestTerminology {
   /** Short label, e.g. "PR" or "MR". */
   readonly shortLabel: string
@@ -33,10 +33,21 @@ const GITLAB_TERMINOLOGY: ChangeRequestTerminology = {
   providerName: 'GitLab',
 }
 
+const TANSTACK_SOURCE_TERMINOLOGY: ChangeRequestTerminology = {
+  shortLabel: 'PR',
+  singular: 'pull request',
+  plural: 'pull requests',
+  providerName: 'TanStack Source',
+}
+
+const TERMINOLOGY: Readonly<Record<SourceControlProviderId, ChangeRequestTerminology>> = {
+  github: GITHUB_TERMINOLOGY,
+  gitlab: GITLAB_TERMINOLOGY,
+  'tanstack-source': TANSTACK_SOURCE_TERMINOLOGY,
+}
+
 export function getChangeRequestTerminology(provider: SourceControlProviderId | null | undefined) {
-  if (provider === 'github') return GITHUB_TERMINOLOGY
-  if (provider === 'gitlab') return GITLAB_TERMINOLOGY
-  return DEFAULT_CHANGE_REQUEST_TERMINOLOGY
+  return provider ? TERMINOLOGY[provider] : DEFAULT_CHANGE_REQUEST_TERMINOLOGY
 }
 
 /** e.g. "Create PR" / "Create MR". */

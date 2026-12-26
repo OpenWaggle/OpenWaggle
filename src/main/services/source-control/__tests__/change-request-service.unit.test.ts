@@ -200,7 +200,7 @@ describe('change-request service drivers and capabilities', () => {
     await expect(service.detail(gitlab)).resolves.toMatchObject({
       ok: false,
       code: 'unsupported',
-      message: expect.stringContaining('gitlab'),
+      message: 'OpenWaggle cannot read GitLab requests on github.com yet.',
     })
     await expect(service.checks(REQUEST)).resolves.toMatchObject({
       ok: false,

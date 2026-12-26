@@ -11,6 +11,7 @@ import {
   PULL_REQUEST_REQUESTER_ID,
 } from '@shared/types/agent-authorization-grants'
 import { SessionId } from '@shared/types/brand'
+import * as changeRequestTypes from '@shared/types/change-request'
 import { CONFIRMED_CHANGE_REQUEST_WRITES } from '@shared/types/change-request-write'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import * as sourceControlTypes from '@shared/types/source-control'
@@ -169,6 +170,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     PULL_REQUEST_REQUESTER_ID,
   },
   'src/shared/types/brand.ts': { SessionId },
+  'src/shared/types/change-request.ts': changeRequestTypes,
   'src/shared/types/change-request-write.ts': { CONFIRMED_CHANGE_REQUEST_WRITES },
   'src/shared/types/session-lifecycle.ts': { SESSION_LIFECYCLE_CONTRACT_VERSION },
   'src/shared/types/source-control.ts': sourceControlTypes,

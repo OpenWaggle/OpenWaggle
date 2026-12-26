@@ -33,7 +33,7 @@ function githubHost(host: string, credential: SourceControlHostEntry['credential
 
 function overview(githubCom: SourceControlHostEntry['credential']) {
   const value: SourceControlHostsOverview = {
-    cliInstalled: { gh: true, glab: true },
+    cliInstalled: { gh: true, glab: true, src: false },
     hosts: [
       githubHost('github.com', githubCom),
       githubHost('ghe.corp.example', {

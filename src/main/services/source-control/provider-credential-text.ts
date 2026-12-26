@@ -1,5 +1,8 @@
 import { match } from '@openwaggle/ts-match'
-import type { SourceControlProviderId } from '@shared/types/change-request'
+import {
+  SOURCE_CONTROL_PROVIDER_NAMES,
+  type SourceControlProviderId,
+} from '@shared/types/change-request'
 import {
   type ProviderCredentialSource,
   sourceControlCliForProvider,
@@ -12,10 +15,7 @@ import {
 
 const SETTINGS_PAGE = 'Settings > Connections > Source control'
 
-const PROVIDER_NAMES = { github: 'GitHub', gitlab: 'GitLab' } as const satisfies Record<
-  SourceControlProviderId,
-  string
->
+const PROVIDER_NAMES = SOURCE_CONTROL_PROVIDER_NAMES
 
 /** Which credential a request carried: everything a refusal may say about it. */
 export interface ProviderCredentialUse {

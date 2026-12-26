@@ -30,6 +30,7 @@ const CLI_RULES: Readonly<Record<SourceControlProviderId, ProviderCliRules | nul
     ],
   },
   gitlab: null,
+  'tanstack-source': null,
 }
 
 /** The CLI that is the provider's last credential source; null when OpenWaggle resolves none. */

@@ -46,7 +46,7 @@ type Backend = SourceControlToolBackend
 
 const NO_HOSTS: SourceControlHostsOverview = {
   hosts: [],
-  cliInstalled: { gh: false, glab: false },
+  cliInstalled: { gh: false, glab: false, src: false },
 }
 
 export interface HarnessOptions {

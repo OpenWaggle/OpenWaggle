@@ -1,10 +1,24 @@
 import type { SchemaType } from '@shared/schema'
 import type { changeRequestPreflightPayloadSchema } from '@shared/schemas/git-requests'
 import type { mergeChangeRequestPayloadSchema } from '@shared/schemas/git-session-outputs'
-import type { SourceControlAttention } from './source-control'
+import type { SourceControlAttention, SourceControlCli } from './source-control'
 
-export const SOURCE_CONTROL_PROVIDER_IDS = ['github', 'gitlab'] as const
+export const SOURCE_CONTROL_PROVIDER_IDS = ['github', 'gitlab', 'tanstack-source'] as const
 export type SourceControlProviderId = (typeof SOURCE_CONTROL_PROVIDER_IDS)[number]
+
+/** Each provider's name as a person reads it. */
+export const SOURCE_CONTROL_PROVIDER_NAMES = {
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  'tanstack-source': 'TanStack Source',
+} as const satisfies Record<SourceControlProviderId, string>
+
+/** Each provider's CLI: `gh`, `glab`, and TanStack Source's `src`. */
+export const SOURCE_CONTROL_PROVIDER_CLIS = {
+  github: 'gh',
+  gitlab: 'glab',
+  'tanstack-source': 'src',
+} as const satisfies Record<SourceControlProviderId, SourceControlCli>
 
 export interface SourceControlProviderInfo {
   readonly id: SourceControlProviderId

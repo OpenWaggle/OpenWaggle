@@ -71,6 +71,7 @@ const ENVIRONMENT_RULES: Readonly<
     },
   },
   gitlab: null,
+  'tanstack-source': null,
 }
 
 /** The variables the environment source reads from the Session Host's environment. */

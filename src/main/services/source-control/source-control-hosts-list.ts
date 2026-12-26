@@ -9,6 +9,7 @@ import {
   sourceControlCliForProvider,
   sourceControlHostKey,
 } from '@shared/types/source-control'
+import type { GithubCliHost, SourceControlCliHosts } from './cli-host-config'
 import { decideSourceControlHostProvider } from './host-provider-decision'
 import {
   type HostCredentialOverviewDeps,
@@ -124,6 +125,19 @@ async function withTokenAccount(
   return named
 }
 
+/** The provider each CLI signs in to. */
+const CLI_PROVIDERS = {
+  gh: 'github',
+  glab: 'gitlab',
+  src: 'tanstack-source',
+} as const satisfies Record<SourceControlCli, SourceControlProviderId>
+
+/** The hosts a provider's CLI holds a sign-in for; none yet for TanStack Source's `src`. */
+function cliHostsOf(cliHosts: SourceControlCliHosts, provider: SourceControlProviderId) {
+  const none: readonly GithubCliHost[] = []
+  return provider === 'tanstack-source' ? none : cliHosts[provider]
+}
+
 /** Hosts any project's approved declaration names; the Settings list shows them all. */
 function approvedDeclarationHosts(
   records: SourceControlSettings['sourceControlProjectDeclarations'],
@@ -147,15 +161,16 @@ export async function listSourceControlHosts(
   tokenAccount?: TokenAccount,
 ) {
   const resolvedDeps = { ...LIVE_SOURCE_CONTROL_CONFIGURATION_DEPS, ...deps }
-  const [settings, cliHosts, gh, glab, savedTokens] = await Promise.all([
+  const [settings, cliHosts, gh, glab, src, savedTokens] = await Promise.all([
     access.read(),
     resolvedDeps.readCliHosts(),
     resolvedDeps.isCliInstalled('gh'),
     resolvedDeps.isCliInstalled('glab'),
+    resolvedDeps.isCliInstalled('src'),
     readSavedProviderTokens(credentialDeps),
   ])
   const environment = credentialDeps.environment()
-  const cliInstalled = { gh, glab }
+  const cliInstalled = { gh, glab, src }
   const approvedDeclarations = approvedDeclarationHosts(settings.sourceControlProjectDeclarations)
   const hosts = new Set([
     ...cliHosts.github.map((entry) => entry.host),
@@ -189,9 +204,8 @@ export async function listSourceControlHosts(
     })
     const cli = decision ? sourceControlCliForProvider(decision.provider) : null
     const accounts = decision
-      ? ((decision.provider === 'github' ? cliHosts.github : cliHosts.gitlab).find(
-          (entry) => entry.host === host,
-        )?.accounts ?? [])
+      ? (cliHostsOf(cliHosts, decision.provider).find((entry) => entry.host === host)?.accounts ??
+        [])
       : []
     const installed = cli ? cliInstalled[cli] : false
     const result: SourceControlHostEntry = {
@@ -265,7 +279,7 @@ export async function connectedChangeRequestHosts(
   const listedDeps: SourceControlConfigurationDeps = {
     readCliHosts: () => cliHosts,
     isCliInstalled: async (cli) =>
-      (await cliHosts)[cli === 'gh' ? 'github' : 'gitlab'].length > 0 && isInstalled(cli),
+      cliHostsOf(await cliHosts, CLI_PROVIDERS[cli]).length > 0 && isInstalled(cli),
   }
   const overview = await listSourceControlHosts(access, listedDeps, credentialDeps)
   const hosts = overview.hosts.flatMap((entry) =>

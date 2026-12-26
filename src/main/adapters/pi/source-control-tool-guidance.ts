@@ -11,7 +11,7 @@ export function attentionNextStep(attention: SourceControlAttention | null) {
     .with(
       'choose-provider',
       ({ host }) =>
-        `Ask the user whether ${host} runs GitHub or GitLab, then call configure with change "set-host-provider" (or "declare-project-host" to share it with the project). Use provider "unsupported" if it is neither.`,
+        `Ask the user whether ${host} runs GitHub, GitLab or TanStack Source, then call configure with change "set-host-provider" (or "declare-project-host" to share it with the project). Use provider "unsupported" if it is neither.`,
     )
     .with(
       'approve-declaration',

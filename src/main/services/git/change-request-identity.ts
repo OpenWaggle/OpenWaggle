@@ -31,8 +31,9 @@ export function resolveChangeRequestIdentity(
     if (repository.origin !== requested.origin) return null
     const repositoryPath = trimTrailingSlash(repository.pathname)
     const requestPath = trimTrailingSlash(requested.pathname)
-    const prefix =
-      provider === 'github' ? `${repositoryPath}/pull/` : `${repositoryPath}/-/merge_requests/`
+    // GitHub and TanStack Source number pull requests under `/pull/`, GitLab under its own path.
+    const segment = provider === 'gitlab' ? '/-/merge_requests/' : '/pull/'
+    const prefix = `${repositoryPath}${segment}`
     if (!requestPath.startsWith(prefix)) return null
     const reference = requestPath.slice(prefix.length)
     if (!/^\d+$/u.test(reference)) return null

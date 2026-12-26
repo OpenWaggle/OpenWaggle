@@ -25,6 +25,9 @@ export interface ForkChangeRequestHead {
   readonly repository: string
 }
 
+/** The providers served by a CLI adapter; TanStack Source is served by its driver alone. */
+export type SourceControlCliProviderId = Exclude<SourceControlProviderId, 'tanstack-source'>
+
 /**
  * Source control provider port (ADR 0012). Implemented by CLI-backed adapters
  * (gh / glab). All methods return discriminated-union results and never throw;

@@ -13,7 +13,7 @@ const CLI_CONFIG_VARIABLES = [
 ] as const
 
 /**
- * Provider token variables that are set. OpenWaggle strips them from every gh and glab command
+ * Provider token variables that are set. OpenWaggle strips them from every gh, glab and src command
  * (ADR 0048); for GitHub's API it reads the ones that apply to the host (ADR 0098).
  */
 export function ignoredSourceControlTokenVariables(provider: SourceControlProviderId) {
@@ -40,6 +40,7 @@ export function getSourceControlCliEnvForAccountToken(
   const variable = match(provider)
     .with('gitlab', () => 'GITLAB_TOKEN')
     .with('github', () => (usesGithubDotComToken(host) ? 'GH_TOKEN' : 'GH_ENTERPRISE_TOKEN'))
+    .with('tanstack-source', () => 'SRC_TOKEN')
     .exhaustive()
   env[variable] = token
   return env

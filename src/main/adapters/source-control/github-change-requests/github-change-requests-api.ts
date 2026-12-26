@@ -12,7 +12,10 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
-import type { SourceControlProvider } from '../../../ports/source-control-provider'
+import type {
+  SourceControlCliProviderId,
+  SourceControlProvider,
+} from '../../../ports/source-control-provider'
 import { createGithubProvider, type SourceControlProviderOptions } from '../gh-cli-adapter'
 import { createGitlabProvider } from '../glab-cli-adapter'
 import { createGithubApiClient, type GithubApiClient } from '../github-api/github-api-client'
@@ -234,7 +237,7 @@ export { createLegacyCliChangeRequestDriver } from '../legacy-cli-change-request
  * (`getSourceControlProvider`, ../index.ts) builds it here on the first call of one of its methods.
  */
 export function createCliSourceControlProvider(
-  id: SourceControlProvider['id'],
+  id: SourceControlCliProviderId,
   repository: ChangeRequestRepositoryTarget['repository'],
   options: SourceControlProviderOptions,
 ) {

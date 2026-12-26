@@ -34,7 +34,8 @@ export interface SourceControlConfigurationDeps {
 }
 
 async function isCliInstalled(cli: SourceControlCli) {
-  const version = await runChildProcess(cli, ['--version'], {
+  // `src` has no `--version` (`src help support`), so its help stands in.
+  const version = await runChildProcess(cli, [cli === 'src' ? '--help' : '--version'], {
     env: getSourceControlCliEnv(),
     timeoutMs: CLI_VERSION_TIMEOUT_MS,
   })

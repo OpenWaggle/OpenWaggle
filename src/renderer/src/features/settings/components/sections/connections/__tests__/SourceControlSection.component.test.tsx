@@ -16,7 +16,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
 }))
 
 const OVERVIEW: SourceControlHostsOverview = {
-  cliInstalled: { gh: true, glab: false },
+  cliInstalled: { gh: true, glab: false, src: false },
   hosts: [
     {
       host: 'github.com',
