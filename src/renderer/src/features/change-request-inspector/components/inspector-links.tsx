@@ -43,6 +43,24 @@ export function providerName(provider: SourceControlProviderId | null, url: stri
   }
 }
 
+function hostOf(url: string) {
+  try {
+    return new URL(url).host.toLowerCase()
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The site a link of the request opens: the request's provider for a link on its host, else the
+ * link's host name, such as github.com for a TanStack Source check copied from GitHub. (Naming
+ * public hosts by their provider would add `publicSourceControlProvider` to the first load.)
+ */
+export function linkSiteName(provider: SourceControlProviderId | null, url: string, link: string) {
+  const host = hostOf(link)
+  return host === null || host === hostOf(url) ? providerName(provider, url) : host
+}
+
 /**
  * The provider a request's address names by its shape: GitLab's and TanStack Source's on any host,
  * GitHub's on a GitHub host. Null for an address no provider's shape fits.

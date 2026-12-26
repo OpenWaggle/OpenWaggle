@@ -9,7 +9,7 @@ import { RerunFailedButton, useCheckRerun } from './ChangeRequestCheckRerun'
 import { type CheckLogSlot, CheckRow } from './ChangeRequestCheckRow'
 import { ChangeRequestReadFailure } from './ChangeRequestReadFailure'
 import { WriteError } from './change-request-write-parts'
-import { type InspectorContext, providerName, TabReading, TruncatedNote } from './inspector-links'
+import { type InspectorContext, TabReading, TruncatedNote } from './inspector-links'
 import { useChangeRequestAbilities } from './use-change-request-abilities'
 
 const HEAD_DISPLAY_LENGTH = 12
@@ -87,9 +87,8 @@ export function ChangeRequestChecksTab({
     )
   }
   const { checks, headCommit, truncated } = outcome.value
-  const site = providerName(context.provider, url)
   const paneId = `${idPrefix}-log`
-  const row = { url, context, site, now, log, paneId, rerun: rerunChecks }
+  const row = { url, context, now, log, paneId, rerun: rerunChecks }
   const failedIds = checks
     .filter((check) => checkGroupOf(check.status) === 'failed')
     .map((c) => c.id)

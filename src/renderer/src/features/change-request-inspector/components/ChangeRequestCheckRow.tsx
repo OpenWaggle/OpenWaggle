@@ -11,7 +11,7 @@ import {
 } from '../model/change-request-check-groups'
 import { RerunCheckButton, useCheckRerun } from './ChangeRequestCheckRerun'
 import { WriteError } from './change-request-write-parts'
-import { type InspectorContext, ProviderLinkButton } from './inspector-links'
+import { type InspectorContext, linkSiteName, ProviderLinkButton } from './inspector-links'
 
 /* One check of the Checks tab: its state, name, marks, summary and the controls that act on it. */
 
@@ -66,7 +66,6 @@ function LogToggle({
 export interface RowProps {
   readonly url: string
   readonly context: InspectorContext
-  readonly site: string
   readonly now: number
   readonly log: CheckLogSlot | undefined
   readonly paneId: string
@@ -110,7 +109,7 @@ export function CheckRow({
   readonly check: ChangeRequestCheck
   readonly row: RowProps
 }) {
-  const { url, context, site, now, log, paneId, rerun } = row
+  const { url, context, now, log, paneId, rerun } = row
   const group = checkGroupOf(check.status)
   const rerunWrite = useCheckRerun(url)
   const { Icon, tone } = GROUP_ICON[group]
@@ -149,7 +148,7 @@ export function CheckRow({
             <ProviderLinkButton
               ownerKey={context.ownerKey}
               url={check.url}
-              label={`Open “${check.name}” on ${site}`}
+              label={`Open “${check.name}” on ${linkSiteName(context.provider, url, check.url)}`}
             />
           ) : null}
         </div>

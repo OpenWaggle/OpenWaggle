@@ -83,13 +83,13 @@ The description and comments show their Markdown formatted. A table fits its com
 
 When a session works on the request, a review comment on a line offers **Ask the agent**. It opens the session and adds the comment, with its code, to the composer. Nothing is sent until you send it.
 
-Images in the description and comments show inline, also in private repositories. OpenWaggle fetches each image itself, only from GitHub's own image addresses, and only PNG, JPEG, GIF and WebP up to 5 MB. An image it cannot show reads as its alt text with **See it on GitHub**. On GitHub Enterprise Server, images stored on the server itself can need a browser that is signed in, so they may show as that link.
+Images in the description and comments show inline, also in private repositories. OpenWaggle fetches each image itself, only from GitHub's own image addresses, and only PNG, JPEG, GIF and WebP up to 5 MB. An image it cannot show reads as its alt text with **See it on GitHub**. On GitHub Enterprise Server, images stored on the server itself can need a browser that is signed in, so they may show as that link. OpenWaggle fetches no images from GitLab or TanStack Source, so there each image reads as its alt text with **See it on GitLab** or **See it on TanStack Source**.
 
 ### The code
 
 **Code** shows the changed files as a tree beside one file's changes. Type in **Filter files** to narrow the tree. When the detail is narrow, **Files** shows the tree in place of the file. The button at the left of the toolbar, **Hide list**, hides the page's list so the code gets the whole width. Press it again to bring the list back.
 
-Check **Viewed** on a file once you have read it. OpenWaggle marks it viewed on GitHub too, and the toolbar counts the files you viewed.
+Check **Viewed** on a file once you have read it. OpenWaggle marks it viewed on GitHub too, and the toolbar counts the files you viewed. GitLab and TanStack Source keep no viewed marks, so their files have no **Viewed** box.
 
 The tab keeps showing the commit it opened on, so the code does not change under you while you review. When someone pushes, a bar says **This pull request has new commits.** and names the commit you see. **Load new commits** moves the tab to the new head.
 
@@ -116,7 +116,7 @@ Once GitHub takes the review, OpenWaggle removes from the draft the comments it 
 
 ### Checks and commits
 
-**Checks** lists the checks of the head commit, grouped as **Failed**, **Running**, **Passed** and **Skipped**. Each check can show the last lines of its log, with a link to the whole log on GitHub. **Re-run failed** runs every failed check again, and each failed or passed check has its own re-run button. GitHub takes a few seconds to list a re-run. Until it does, for up to 2 minutes, the check moves under **Running**, reads **Re-running…** and offers no **Log**.
+**Checks** lists the checks of the head commit, grouped as **Failed**, **Running**, **Passed** and **Skipped**. Each check can show the last lines of its log, with a link to the whole log on the site that ran it. TanStack Source keeps no log of a check it copies from GitHub, so that check's log says so, and its link opens the check on GitHub. **Re-run failed** runs every failed check again, and each failed or passed check has its own re-run button. GitHub takes a few seconds to list a re-run. Until it does, for up to 2 minutes, the check moves under **Running**, reads **Re-running…** and offers no **Log**.
 
 **Commits** lists the request's commits, oldest first, each with its checks, author, time and short SHA. **Load more commits** reads the rest of a long list.
 

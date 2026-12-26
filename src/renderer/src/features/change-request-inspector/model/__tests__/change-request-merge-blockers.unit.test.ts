@@ -181,7 +181,7 @@ describe('mergeVerdict', () => {
       ['This pull request is a draft. Mark it ready for review to merge it.', 'draft'],
       ['It has conflicts with main. Resolve them before merging.', 'blocks'],
       ['The required check “Unit” is still running.', 'waits'],
-      ['It needs an approving review.', 'blocks'],
+      ['It needs an approval.', 'blocks'],
     ])
     expect(
       kindsOf(
