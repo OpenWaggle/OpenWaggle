@@ -4,7 +4,11 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ProcessRow } from '../../bench/app-processes'
 import { AppProcessTracker } from '../../bench/app-process-tracker'
-import { selectNodeExecutionContext } from '../../perf/lib/main-inspector'
+import {
+  createInspectorTransport,
+  type InspectorSocketLike,
+  selectNodeExecutionContext,
+} from '../../perf/lib/main-inspector'
 import { hasNodeProcess, mainModuleLoaded } from '../../perf/lib/main-process-ipc'
 import {
   followProfileSessionHosts,
@@ -71,24 +75,41 @@ describe('whether an A/B sample finds its Session Host running', () => {
       [
         '11:57:25.100Z [session-host/drain] Session Host listening {"hostInstanceId":"a","processId":4242}',
         '11:57:26.100Z [session-host/drain] Session Host listening {"hostInstanceId":"b","processId":4243}',
+        '11:57:27.100Z [session-host/drain] Session Host listening {"hostInstanceId":"c","processId":4244}',
       ].join('\n'),
     )
     fs.writeFileSync(
       path.join(logs, 'openwaggle-2026-12-26.log'),
-      '11:57:25.100Z [session-host/drain] Session Host listening {"hostInstanceId":"c","processId":9999}\n',
+      '11:57:25.100Z [session-host/drain] Session Host listening {"hostInstanceId":"d","processId":9999}\n',
     )
 
-    expect(readProfileSessionHostPids(userData)).toEqual([4242, 4243])
+    expect(readProfileSessionHostPids(userData)).toEqual([4242, 4243, 4244])
 
+    const installRoot = `${CHECKOUT}/node_modules/electron/dist/Electron.app`
     // On Windows, the PowerShell helper (pid 888) has already exited, so ppid is not the window.
     const windowsHost = row(4242, 888, `${ELECTRON} --expose-gc ${CHECKOUT}/out/main/host-boot.js`)
     const recycled = row(4243, 1, 'C:\\Windows\\System32\\notepad.exe')
-    const tracker = launched([window, renderer, windowsHost, recycled])
+    const otherInstallHost = row(
+      4244,
+      1,
+      '/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle --expose-gc /Applications/OpenWaggle.app/Contents/Resources/app.asar/out/main/host-boot.js',
+    )
+    let rows: readonly ProcessRow[] = [window, renderer, windowsHost, recycled, otherInstallHost]
+    const tracker = new AppProcessTracker(() => rows)
+    tracker.follow(window.pid)
+    const seenHostPids = new Set<number>()
     expect(hostRunning(tracker)).toBe(false)
 
-    followProfileSessionHosts(tracker, userData)
+    followProfileSessionHosts(tracker, userData, installRoot, seenHostPids)
     expect(hostRunning(tracker)).toBe(true)
     expect(tracker.observe().map((entry) => entry.pid)).toEqual([10, 11, 4242])
+
+    // After Host 4242 exits, a later launch reusing pid 4242 for another Host must not be followed.
+    rows = [window, renderer]
+    expect(hostRunning(tracker)).toBe(false)
+    rows = [window, renderer, windowsHost]
+    followProfileSessionHosts(tracker, userData, installRoot, seenHostPids)
+    expect(hostRunning(tracker)).toBe(false)
   })
 })
 
@@ -175,5 +196,32 @@ describe('inspector Node.js context selection', () => {
     } finally {
       if (descriptor) Object.defineProperty(globalThis, 'process', descriptor)
     }
+  })
+
+  it('rejects pending inspector requests when the socket closes or times out', async () => {
+    const listeners = new Map<string, ((event: { readonly data?: unknown }) => void)[]>()
+    let state: number = WebSocket.OPEN
+    const socket: InspectorSocketLike = {
+      get readyState() {
+        return state
+      },
+      send: () => undefined,
+      close: () => {
+        state = WebSocket.CLOSED
+      },
+      addEventListener: (type, listener) => {
+        listeners.set(type, [...(listeners.get(type) ?? []), listener])
+      },
+    }
+    const transport = createInspectorTransport(socket)
+
+    const timedOut = transport.send('Runtime.enable', {}, Date.now() + 10)
+    await expect(timedOut).rejects.toThrow('Inspector request Runtime.enable timed out.')
+
+    const pending = transport.send('Runtime.enable')
+    state = WebSocket.CLOSED
+    for (const listener of listeners.get('close') ?? []) listener({})
+    await expect(pending).rejects.toThrow('Inspector connection closed.')
+    await expect(transport.send('Runtime.disable')).rejects.toThrow('Inspector connection closed.')
   })
 })

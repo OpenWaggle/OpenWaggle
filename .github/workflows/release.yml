@@ -607,10 +607,12 @@ jobs:
                   "repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}/update-branch" \
                   -f "expected_head_sha=${HEAD_SHA}" >/dev/null; then
                   # The branch itself, not the pull request, which shows a new head seconds later.
-                  REMOTE_HEAD=$(git ls-remote origin "refs/heads/${RELEASE_BRANCH}" | cut -f1)
+                  REMOTE_HEAD=$(git ls-remote origin "refs/heads/${RELEASE_BRANCH}" | cut -f1) || REMOTE_HEAD=""
                   if [ -z "$REMOTE_HEAD" ] || [ "$REMOTE_HEAD" = "$HEAD_SHA" ]; then
-                    echo "GitHub refused to update the release branch." >&2
-                    exit 1
+                    if [ "$(gh pr view "$PR_URL" --json headRefOid --jq '.headRefOid')" = "$HEAD_SHA" ]; then
+                      echo "GitHub refused to update the release branch." >&2
+                      exit 1
+                    fi
                   fi
                   echo "The release branch was updated by another run; validating its new head."
                 fi

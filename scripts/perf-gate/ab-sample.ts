@@ -94,10 +94,31 @@ export function readProfileSessionHostPids(userDataDir: string) {
   return [...pids]
 }
 
-/** Adds any running Session Host recorded in `userDataDir`'s logs to `processes`. */
-export function followProfileSessionHosts(processes: AppProcessTracker, userDataDir: string) {
+function comparablePath(value: string) {
+  return value.replaceAll('\\', '/').toLowerCase()
+}
+
+/**
+ * Adds any newly logged Session Host from `userDataDir`'s logs to `processes`, verified against
+ * both the Host command shape and this build's `installRoot`. `seenPids` keeps an already-stopped
+ * Host pid from an earlier launch in the same sample from ever being followed again if reused.
+ */
+export function followProfileSessionHosts(
+  processes: AppProcessTracker,
+  userDataDir: string,
+  installRoot: string,
+  seenPids: Set<number>,
+) {
+  const expectedRoot = comparablePath(installRoot)
   for (const pid of readProfileSessionHostPids(userDataDir)) {
-    processes.followIfMatching(pid, (row) => isSessionHostCommandLine(row.command))
+    if (seenPids.has(pid)) continue
+    seenPids.add(pid)
+    processes.followIfMatching(
+      pid,
+      (row) =>
+        isSessionHostCommandLine(row.command) &&
+        (expectedRoot === '' || comparablePath(row.command).includes(expectedRoot)),
+    )
   }
 }
 
@@ -160,20 +181,21 @@ async function stop(
   profile: ScratchProfile,
   launched: Launched,
   processes: AppProcessTracker,
+  seenHostPids: Set<number>,
 ) {
   // The Host is the window's child only while the window runs (and on Windows its PowerShell
   // launcher already exited): find it from ancestry and this profile's Host log before quitting.
-  followProfileSessionHosts(processes, profile.userData)
+  followProfileSessionHosts(processes, profile.userData, app.installRoot, seenHostPids)
   processes.observeOrLast()
   launched.inspector.close()
   await launched.browser.close().catch(() => undefined)
   await stopElectronApp(launched.started)
   await runAppCli(app, profile, ['host', 'stop'], CLI_TIMEOUT_MS).catch(() => undefined)
   await waitUntil('the Session Host to exit', HOST_EXIT_TIMEOUT_MS, async () => {
-    followProfileSessionHosts(processes, profile.userData)
+    followProfileSessionHosts(processes, profile.userData, app.installRoot, seenHostPids)
     return !hostRunning(processes)
   }).catch(() => undefined)
-  followProfileSessionHosts(processes, profile.userData)
+  followProfileSessionHosts(processes, profile.userData, app.installRoot, seenHostPids)
   killProcesses(processes.observeOrLast())
 }
 
@@ -196,6 +218,7 @@ export async function measureSample(input: {
   const provider = await startBenchFakeProvider()
   await configureFakeProvider(profile.piAgentDir, provider.baseUrl)
   const processes = new AppProcessTracker()
+  const seenHostPids = new Set<number>()
   try {
     const cold = await launchUntilChatReady(app, profile, processes)
     let idle: MemorySample
@@ -203,7 +226,7 @@ export async function measureSample(input: {
     let turnMs: number
     try {
       await delay(input.idleMs)
-      followProfileSessionHosts(processes, profile.userData)
+      followProfileSessionHosts(processes, profile.userData, app.installRoot, seenHostPids)
       idle = memory(app, processes)
       const turn = await proveFakeProviderRun({
         cli: (args) => runAppCli(app, profile, args, CLI_TIMEOUT_MS),
@@ -214,13 +237,13 @@ export async function measureSample(input: {
       })
       turnMs = turn.runMs
       await delay(input.idleMs)
-      followProfileSessionHosts(processes, profile.userData)
+      followProfileSessionHosts(processes, profile.userData, app.installRoot, seenHostPids)
       afterTurn = memory(app, processes)
     } finally {
-      await stop(app, profile, cold, processes)
+      await stop(app, profile, cold, processes, seenHostPids)
     }
     const warm = await launchUntilChatReady(app, profile, processes)
-    await stop(app, profile, warm, processes)
+    await stop(app, profile, warm, processes, seenHostPids)
     return {
       build: input.build,
       order: input.order,
@@ -232,7 +255,7 @@ export async function measureSample(input: {
     }
   } finally {
     // What a launch that failed left running: its Host, which the launch found before it quit.
-    followProfileSessionHosts(processes, profile.userData)
+    followProfileSessionHosts(processes, profile.userData, app.installRoot, seenHostPids)
     killProcesses(processes.observeOrLast())
     await provider.close()
     // Never throw out of `finally`: masking an earlier launch failure with a Windows `EBUSY` hides
@@ -240,7 +263,7 @@ export async function measureSample(input: {
     try {
       await removeProfileDirectory(profile.root, {
         onLocked: () => {
-          followProfileSessionHosts(processes, profile.userData)
+          followProfileSessionHosts(processes, profile.userData, app.installRoot, seenHostPids)
           killProcesses(processes.observeOrLast())
         },
       })
