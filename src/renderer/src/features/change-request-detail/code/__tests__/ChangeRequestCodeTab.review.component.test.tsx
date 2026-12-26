@@ -212,8 +212,8 @@ describe('Code tab review bar', () => {
     )
   })
 
-  // Checked against `verdicts.length === 0 || formOpen ? null` and the `focusOnMount` refs in
-  // ChangeRequestReviewBar.tsx and ChangeRequestReviewForm.tsx.
+  // Checked against `verdicts.length === 0 || formOpen ? null` and the Submit review button's ref
+  // in ChangeRequestReviewBar.tsx, and `focusOnMount` in ChangeRequestReviewForm.tsx.
   it('shows one Submit review at a time, and moves focus between the bar and the form', async () => {
     renderTab({ capabilities: REVIEWING })
     const form = await openForm()
@@ -228,5 +228,26 @@ describe('Code tab review bar', () => {
 
     await waitFor(() => expect(screen.queryByRole('form', { name: 'Submit review' })).toBeNull())
     expect(within(review).getByRole('button', { name: 'Submit review' })).toHaveFocus()
+  })
+
+  // Checked against `onFocusTaken` in ChangeRequestReviewBar.tsx: the flag that sends focus back
+  // stayed set after the first close, so the button took focus again whenever it mounted.
+  it('sends focus back once, not when Submit review comes back later for another reason', async () => {
+    const tab = renderTab({ capabilities: REVIEWING })
+    await userEvent.click(within(await openForm()).getByRole('button', { name: 'Cancel' }))
+    const review = screen.getByRole('region', { name: 'Review' })
+    await waitFor(() =>
+      expect(within(review).getByRole('button', { name: 'Submit review' })).toHaveFocus(),
+    )
+    within(review).getByRole('button', { name: 'Submit review' }).blur()
+
+    // No verdict to give for a moment: the button goes, then comes back.
+    tab.rerenderTab({ capabilities: { ...REVIEWING, reviewVerdicts: [] } })
+    await waitFor(() =>
+      expect(within(review).queryByRole('button', { name: 'Submit review' })).toBeNull(),
+    )
+    tab.rerenderTab({ capabilities: REVIEWING })
+
+    expect(await within(review).findByRole('button', { name: 'Submit review' })).not.toHaveFocus()
   })
 })

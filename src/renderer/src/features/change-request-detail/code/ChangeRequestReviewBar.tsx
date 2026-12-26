@@ -56,28 +56,32 @@ function OutdatedComments({
   )
 }
 
-/** Takes focus as it mounts: the bar's Submit review, back from the form that replaced it. */
-function focusOnMount(node: HTMLButtonElement | null) {
-  node?.focus()
-}
-
 /**
  * Opens the form. Filled once there is something to send; until then it does not outshout the
  * code. The open form has its own Submit review and Cancel, so this one is not shown beside it;
- * when the form closes, it comes back with focus (`returnFocus`).
+ * when the form closes, it comes back with focus, once (`onFocusTaken`).
  */
 function SubmitReviewButton({
   filled,
-  returnFocus,
+  onFocusTaken,
   onOpen,
 }: {
   readonly filled: boolean
-  readonly returnFocus: boolean
+  /** Set while the form has just closed: the button takes focus as it mounts, then says so. */
+  readonly onFocusTaken: (() => void) | null
   readonly onOpen: () => void
 }) {
   return (
     <Button
-      ref={returnFocus ? focusOnMount : null}
+      ref={
+        onFocusTaken === null
+          ? null
+          : (node) => {
+              if (node === null) return
+              node.focus()
+              onFocusTaken()
+            }
+      }
       variant={filled ? 'unstyled' : 'secondary'}
       className={filled ? FILLED_BUTTON : undefined}
       onClick={onOpen}
@@ -99,7 +103,8 @@ export function ChangeRequestReviewBar(
 ) {
   const { drafts, verdicts, outdated } = props
   const [formOpen, setFormOpen] = useState(false)
-  // Set as the form closes, so the bar's Submit review takes focus as it comes back.
+  // Set as the form closes, so the bar's Submit review takes focus as it comes back, and cleared
+  // once it has: a later mount for another reason (the verdicts gone and back) leaves focus be.
   const [returnFocus, setReturnFocus] = useState(false)
   const closeForm = () => {
     setFormOpen(false)
@@ -129,7 +134,7 @@ export function ChangeRequestReviewBar(
         {verdicts.length === 0 || formOpen ? null : (
           <SubmitReviewButton
             filled={drafts.comments.length > 0}
-            returnFocus={returnFocus}
+            onFocusTaken={returnFocus ? () => setReturnFocus(false) : null}
             onOpen={() => {
               setSubmitted(false)
               setFormOpen(true)
