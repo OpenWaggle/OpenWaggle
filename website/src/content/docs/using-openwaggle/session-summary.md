@@ -79,7 +79,7 @@ Committing here never opens a pull request. That is a separate action, described
 
 ## Open a pull or merge request
 
-When the session's remote is on GitHub or GitLab, **Workspace** has a **Create PR** or **Create MR** row. Choose it, check the branches, title and description, then choose **Create PR** or **Create draft PR** (**MR** on GitLab). Once the request exists, it moves to **Pull requests**, described next.
+When the session's remote is on GitHub, GitLab or TanStack Source, **Workspace** has a **Create PR** or **Create MR** row, unless OpenWaggle cannot create a request on that host. Choose it, check the branches, title and description, then choose **Create PR** or **Create draft PR** (**MR** on GitLab). **Create draft PR** shows only when the host has drafts. Once the request exists, it moves to **Pull requests**, described next.
 
 OpenWaggle creates GitHub requests through GitHub's API, with a saved token, a token variable or your `gh` sign-in, and GitLab requests through the `glab` command-line tool. If the row says something is missing, such as a credential or a sign-in, it offers the fix. [Pull and merge requests](/docs/developer-workflow/pull-requests) covers creating, inspecting and merging requests, where they open, and how OpenWaggle recognizes GitHub and GitLab hosts and accounts.
 

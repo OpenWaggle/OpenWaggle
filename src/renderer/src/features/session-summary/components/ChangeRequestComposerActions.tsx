@@ -10,6 +10,8 @@ interface ChangeRequestActionModel {
   readonly running: boolean
   readonly branchMissing: boolean
   readonly onCreate: (draft: boolean) => void
+  /** The host can open a request as a draft; without it, Create draft is not offered. */
+  readonly draftRequests: boolean
   readonly pendingResourceRecord: boolean
   readonly requestCreated: boolean
   readonly onRetryResourceRecord: () => void
@@ -55,19 +57,21 @@ function CreationActions({
   const disabledTitle = model.preflight.nativeCreationBlocked ? model.preflight.message : undefined
   return (
     <>
-      <Button
-        variant="ghost"
-        className="w-full justify-start"
-        disabled={disabled}
-        aria-disabled={ariaDisabled}
-        title={disabledTitle}
-        onClick={() => {
-          if (!model.running) model.onCreate(true)
-        }}
-      >
-        <GitPullRequest className="size-4" />
-        Create draft {model.terminology.shortLabel}
-      </Button>
+      {model.draftRequests ? (
+        <Button
+          variant="ghost"
+          className="w-full justify-start"
+          disabled={disabled}
+          aria-disabled={ariaDisabled}
+          title={disabledTitle}
+          onClick={() => {
+            if (!model.running) model.onCreate(true)
+          }}
+        >
+          <GitPullRequest className="size-4" />
+          Create draft {model.terminology.shortLabel}
+        </Button>
+      ) : null}
       <Button
         variant="subtle"
         className="w-full justify-between"

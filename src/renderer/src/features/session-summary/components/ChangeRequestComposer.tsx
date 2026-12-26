@@ -6,6 +6,7 @@ import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { useUIStore } from '@/shell/ui-store'
+import { sessionHostCapabilities } from '../model/session-host-capabilities'
 import { ChangeRequestComposerActions } from './ChangeRequestComposerActions'
 import { ChangeRequestFields } from './ChangeRequestFields'
 import { resolveBrowserUrl } from './change-request-composer-outcome'
@@ -125,6 +126,7 @@ export function ChangeRequestComposer(props: ChangeRequestComposerProps) {
               composer.creationBlocked ||
               (composer.createFeatureBranch && composer.branchName.trim().length === 0),
             onCreate: (draft) => void composer.create(draft),
+            draftRequests: sessionHostCapabilities(props.vcsStatus)?.draftRequests !== false,
             pendingResourceRecord: composer.pendingResourceRecord !== null,
             requestCreated: composer.requestCreated,
             onRetryResourceRecord: composer.retryResourceRecord,
