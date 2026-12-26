@@ -43,15 +43,18 @@ export interface ReleaseSyncOptions {
   updateFailsOnce?: boolean
   /**
    * release-pr-update.yml updates the branch too: before this run reads the PR (`before`), between
-   * its read and its own update, which GitHub then refuses (`wins`), between its read and its
-   * fetch (`before-fetch`) or its first push, which Git then refuses (`before-push`), between its
-   * update and the fetch after it (`after-update`), or while CI runs on the head this run wrote,
-   * after main advanced (`during-ci`; `cancels-ci` when that also ends the CI run). `every-push`
-   * and `every-ci` do it each time, with a new commit on main, so the run never catches up.
+   * its read and its own update, which GitHub then refuses (`wins`, and `wins-with-pr-lag` when
+   * `gh pr view` still reports the previous head for one read after the Git ref moved), between
+   * its read and its fetch (`before-fetch`) or its first push, which Git then refuses
+   * (`before-push`), between its update and the fetch after it (`after-update`), or while CI runs
+   * on the head this run wrote, after main advanced (`during-ci`; `cancels-ci` when that also ends
+   * the CI run). `every-push` and `every-ci` do it each time, with a new commit on main, so the run
+   * never catches up.
    */
   otherUpdate?:
     | 'before'
     | 'wins'
+    | 'wins-with-pr-lag'
     | 'before-fetch'
     | 'before-push'
     | 'after-update'

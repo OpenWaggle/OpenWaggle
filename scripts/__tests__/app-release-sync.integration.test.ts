@@ -107,14 +107,17 @@ describe('desktop app release branch synchronization', () => {
       expectCurrentEntry(result)
     })
 
-    it('goes on with the new head when GitHub refuses its update because the other one won', async () => {
-      const result = await runReleaseSync({ otherUpdate: 'wins' })
+    it.each(['wins', 'wins-with-pr-lag'] as const)(
+      'goes on with the new head when GitHub refuses its update because the other one won (%s)',
+      async (otherUpdate) => {
+        const result = await runReleaseSync({ otherUpdate })
 
-      expect(result.succeeded, result.stderr).toBe(true)
-      expect(result.events).toEqual(['other-update', `ci ${result.head}`])
-      expect(result.manifest).toBe(result.expectedManifest)
-      expectCurrentEntry(result)
-    })
+        expect(result.succeeded, result.stderr).toBe(true)
+        expect(result.events).toEqual(['other-update', `ci ${result.head}`])
+        expect(result.manifest).toBe(result.expectedManifest)
+        expectCurrentEntry(result)
+      },
+    )
 
     it('validates the new head when Git refuses its push because the other one won', async () => {
       const result = await runReleaseSync({ otherUpdate: 'before-push' })
