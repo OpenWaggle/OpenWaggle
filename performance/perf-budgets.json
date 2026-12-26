@@ -74,7 +74,7 @@
       "quantum": 256
     },
     "renderer.initial.entry.bytes": {
-      "value": 233472,
+      "value": 232448,
       "quantum": 1024
     },
     "renderer.initial.bytes": {
@@ -102,15 +102,15 @@
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 20512768,
+      "value": 20578304,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
-      "value": 118,
+      "value": 117,
       "quantum": 1
     },
     "renderer.chat-ready.chunks": {
-      "value": 113,
+      "value": 112,
       "quantum": 1
     },
     "host.startup.windows-powershell.first-launch": {
