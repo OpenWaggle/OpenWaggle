@@ -70,6 +70,41 @@ describe('Local Session Pull requests page revision (41)', () => {
     expect(HOST_UI_REVISION_40_REQUIRED_CHANNELS).toContain('change-request:read')
   })
 
+  it('leaves revision 40 as 1.0.0-beta.58 shipped it', () => {
+    // A released revision is frozen. A branch that joined 40 before the release and merges after
+    // it must move its channels and capabilities to the current revision, not add them here.
+    expect(HOST_UI_REVISION_40_REQUIRED_CHANNELS).toEqual([
+      'memory:list-providers',
+      'memory:update-providers',
+      'memory:provider-notes-count',
+      'memory:copy-notes',
+      'memory:import-sources',
+      'memory:import-preview',
+      'memory:import-notes',
+      'memory:resolve-note-link',
+      'memory:revoke-note-link-scheme',
+      'usage-cost:get-layout',
+      'source-control:save-host-token',
+      'source-control:remove-host-token',
+      'linked-change-requests:list',
+      'linked-change-requests:summaries',
+      'linked-change-requests:link',
+      'linked-change-requests:unlink',
+      'change-request-watch:start',
+      'change-request-watch:stop',
+      'parallel-waggle:ask-other-models',
+      'parallel-waggle:get-default-lineups',
+      'parallel-waggle:set-default-lineup',
+      'parallel-waggle:list-held-sessions',
+      'change-request:read',
+    ])
+    expect(LOCAL_SESSION_REVISION_40_CAPABILITIES).toHaveLength(52)
+    expect(LOCAL_SESSION_REVISION_40_CAPABILITIES.slice(-2)).toEqual([
+      'memory:providers-v1',
+      'sessions:parallel-waggle-v1',
+    ])
+  })
+
   it.each(HOST_UI_REVISION_41_REQUIRED_CHANNELS)(
     'sends %s only to a revision-41 Host',
     (channel) => {
