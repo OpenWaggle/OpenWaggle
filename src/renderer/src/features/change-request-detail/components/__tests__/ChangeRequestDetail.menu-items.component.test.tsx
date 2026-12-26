@@ -1,5 +1,5 @@
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -104,5 +104,30 @@ describe('ChangeRequestDetail ⋯ menu items', () => {
     expect(within(screen.getByRole('banner')).getByRole('alert')).toHaveTextContent(
       NOT_A_PROJECT_EXPLANATION,
     )
+  })
+
+  // Checked against `watchPending` held in DetailActions.tsx and read by `useWatchToggle`: the
+  // item's own state died with the menu, so reopened it showed nothing under way and a second
+  // press sent a second start.
+  it('keeps a start from the menu under way when the menu opens again, with no second start', async () => {
+    let answer: (value: unknown) => void = () => undefined
+    mocks.startChangeRequestWatch.mockReturnValue(new Promise((resolve) => (answer = resolve)))
+    const user = userEvent.setup()
+    await renderCrowded()
+
+    await reachItem(user, 'Watch')
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('menu')).toBeNull()
+    const row = within(screen.getByRole('banner')).getByRole('button', { name: 'Watch' })
+    expect(row).toHaveAttribute('aria-busy', 'true')
+    await user.click(screen.getByRole('button', { name: MENU }))
+    const item = screen.getByRole('menuitemcheckbox', { name: 'Watch' })
+    expect(item).toHaveAttribute('aria-busy', 'true')
+    expect(item).toHaveAttribute('aria-disabled', 'true')
+    await user.click(item)
+
+    expect(mocks.startChangeRequestWatch).toHaveBeenCalledTimes(1)
+    answer({ status: 'started' })
+    await waitFor(() => expect(row).not.toHaveAttribute('aria-busy'))
   })
 })

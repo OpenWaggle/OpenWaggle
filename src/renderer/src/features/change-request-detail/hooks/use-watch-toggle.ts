@@ -1,13 +1,23 @@
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import { useState } from 'react'
 import { useLinkedChangeRequestActions } from '@/queries/linked-change-requests'
 import { WATCH_CHECKS_FINISHED_EXPLANATION } from '../model/detail-words'
 
-/** Where the toggle's sentences go: a refusal, and why Watch is off. */
-interface WatchNotices {
+/** A start or stop on its way. */
+export interface WatchTogglePending {
+  readonly value: boolean
+  readonly set: (pending: boolean) => void
+}
+
+/**
+ * What the row's Watch and its ⋯ menu item share: where the sentences go (a refusal, and why Watch
+ * is off), and the pending state. The menu unmounts its item when it closes, so the state is the
+ * parent's: reopened, the item still shows the start under way and does not send a second one.
+ */
+interface WatchParts {
   readonly onNotice: (message: string | null) => void
   readonly onExplain: (message: string) => void
+  readonly watchPending: WatchTogglePending
 }
 
 /**
@@ -27,10 +37,11 @@ function checksFinished(page: ChangeRequestPageDetail) {
 export function useWatchToggle(
   session: ChangeRequestLinkedSession,
   page: ChangeRequestPageDetail,
-  notices: WatchNotices,
+  notices: WatchParts,
 ) {
   const actions = useLinkedChangeRequestActions(session.sessionId)
-  const [pending, setPending] = useState(false)
+  const pending = notices.watchPending.value
+  const setPending = notices.watchPending.set
   const off = !session.watching && checksFinished(page)
   const url = page.detail.url
   const toggle = async () => {

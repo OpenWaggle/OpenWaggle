@@ -4,7 +4,7 @@ import { Eye, FileDiff, LoaderCircle, SquareArrowOutUpRight, SquarePen } from 'l
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import type { useChangeRequestWorkOn } from '../hooks/use-change-request-work-on'
-import { useWatchToggle } from '../hooks/use-watch-toggle'
+import { useWatchToggle, type WatchTogglePending } from '../hooks/use-watch-toggle'
 import { ACTION_HEIGHT_CLASS, type ActionFold } from '../model/action-fold'
 import { NOT_A_PROJECT_EXPLANATION } from '../model/detail-words'
 import { OFF_CONTROL_CLASS } from '../model/off-control'
@@ -36,6 +36,8 @@ export interface WorkOnParts {
   /** The elements that say why Work on this and Watch are off, for the row's buttons and their
    * menu items alike: an item stands for a button the fold hides. */
   readonly reasonIds: { readonly workOn: string; readonly watch: string }
+  /** The watch's start or stop on its way, kept here so it outlives the ⋯ menu's item. */
+  readonly watchPending: WatchTogglePending
 }
 
 function WatchButton({

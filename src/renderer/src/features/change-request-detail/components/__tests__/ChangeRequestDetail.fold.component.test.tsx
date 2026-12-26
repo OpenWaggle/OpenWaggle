@@ -120,7 +120,8 @@ describe('ChangeRequestDetail action row', () => {
 
     await user.click(screen.getByRole('button', { name: 'More actions for this pull request' }))
 
-    expect(screen.getByRole('menuitemcheckbox', { name: 'Watch' })).toBeChecked()
+    // Named as the row's button is: Watching while it is on (`watch.label` in DetailFoldedItems.tsx).
+    expect(screen.getByRole('menuitemcheckbox', { name: 'Watching' })).toBeChecked()
     expect(screen.getByRole('menuitem', { name: 'Open in Changes' })).toHaveFocus()
   })
 })

@@ -1,5 +1,5 @@
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
-import { Check } from 'lucide-react'
+import { Check, LoaderCircle } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { DENSE_MENU_ITEM_CLASS } from '@/shared/ui/menu-styles'
@@ -41,23 +41,29 @@ function WatchItem({
       role="menuitemcheckbox"
       aria-checked={session.watching}
       aria-disabled={watch.pending}
+      aria-busy={watch.pending ? true : undefined}
       // Off, it stays a stop for the keys (an aria-disabled item is skipped), reads as off, and a
       // press says why under the actions. The reason is the row's, whose button this item stands for.
       aria-describedby={watch.off ? parts.reasonIds.watch : undefined}
       title={watch.title}
       className={cn(DENSE_MENU_ITEM_CLASS, watch.off && OFF_ITEM_CLASS, parts.fold.inMenu)}
       rightIcon={
-        <Check
-          aria-hidden="true"
-          className={cn('ml-auto size-3.5 text-accent', !session.watching && 'invisible')}
-        />
+        watch.pending ? (
+          <LoaderCircle aria-hidden="true" className="ml-auto size-3.5 animate-spin" />
+        ) : (
+          <Check
+            aria-hidden="true"
+            className={cn('ml-auto size-3.5 text-accent', !session.watching && 'invisible')}
+          />
+        )
       }
       onClick={() => {
         onClose()
         void watch.toggle()
       }}
     >
-      Watch
+      {/* The row's button's name, Watching while it is on. */}
+      {watch.label}
     </Button>
   )
 }
