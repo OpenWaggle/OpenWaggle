@@ -11,6 +11,19 @@ import type {
 } from '@shared/types/stream'
 import type { WaggleAgentColor, WaggleMessageMetadata } from '@shared/types/waggle'
 
+/** A retry's wait as its status row shows it (`retryStatusLabel`). */
+export interface RetryWait {
+  readonly attempt: number
+  readonly maxAttempts: number
+  readonly delayMs: number
+  /** When the wait ends, in epoch milliseconds: the row counts down to it. */
+  readonly endsAt: number
+  /** The provider whose rate-limit wait this is (#511). */
+  readonly rateLimitedBy?: string
+  /** When a wait for a usage limit to reset ends (ADR 0092): the row names the clock time. */
+  readonly retriesAt?: number
+}
+
 export type AgentInteractionEvent =
   | AgentTransportInteractionRequestEvent
   | AgentTransportInteractionResolvedEvent
@@ -153,8 +166,8 @@ export type ChatRow =
   | {
       type: 'retry-status'
       attempt: number
-      /** What the row says (`retryStatusLabel`). */
-      label: string
+      /** The wait the row counts down; its text is `retryStatusLabel` at the row's clock. */
+      wait: RetryWait
     }
   | {
       type: 'error'
