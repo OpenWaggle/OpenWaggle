@@ -149,4 +149,23 @@ describe('Code tab review summary', () => {
 
     await waitFor(() => expect(writes.body).toBe('Mine too'))
   })
+
+  // Checked against `onType(null)` where `typed` equals the draft's body in
+  // ChangeRequestReviewForm.tsx `keepBody`: a letter typed and deleted kept the field off the draft.
+  it('gives the field back to the draft when the summary typed is the saved one', async () => {
+    const { client } = renderTab({ capabilities: REVIEWING })
+    const form = await openForm()
+    const summary = within(form).getByRole('textbox', { name: 'Review summary' })
+    await userEvent.type(summary, 'x{Backspace}')
+    await userEvent.tab()
+
+    writes.body = 'Theirs'
+    await client.invalidateQueries({ queryKey: changeRequestPageKeys.reviewDrafts })
+    await waitFor(() => expect(summary).toHaveValue('Theirs'))
+    await userEvent.click(summary)
+    await userEvent.tab()
+
+    expect(draftChanges().filter((change) => change.op === 'set-body')).toEqual([])
+    expect(writes.body).toBe('Theirs')
+  })
 })

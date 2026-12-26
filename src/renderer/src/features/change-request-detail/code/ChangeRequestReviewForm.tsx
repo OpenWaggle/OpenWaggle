@@ -135,7 +135,13 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
   const saving = useRef<{ readonly text: string; readonly kept: Promise<boolean> } | null>(null)
   /** Saves the typed summary in the draft once; true once it is kept, false where it was refused. */
   const keepBody = () => {
-    if (typed === null || typed === (drafts.draft?.body ?? '')) return Promise.resolve(true)
+    if (typed === null) return Promise.resolve(true)
+    // Typed back to what the draft holds: nothing to save, and the field follows the draft again,
+    // so a summary another window saves later shows here rather than being overwritten.
+    if (typed === (drafts.draft?.body ?? '')) {
+      onType(null)
+      return Promise.resolve(true)
+    }
     if (saving.current?.text === typed) return saving.current.kept
     const text = typed
     const kept = drafts.setBody(text).then((result) => {
