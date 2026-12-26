@@ -1,7 +1,7 @@
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
 import { ExternalLink } from 'lucide-react'
-import { useState } from 'react'
+import { use, useState } from 'react'
 import {
   providerName,
   requestNoun,
@@ -9,7 +9,8 @@ import {
 } from '@/features/change-request-inspector/components'
 import { Button } from '@/shared/ui/Button'
 import { type DetailWrite, useDetailWrite } from '../hooks/use-detail-write'
-import { answerSentence } from '../model/detail-actions'
+import { ShownCodePinContext } from '../hooks/shown-code-pin'
+import { answerSentence, newCommitsSeen } from '../model/detail-actions'
 import { DetailLifecycleMenu } from './DetailLifecycleMenu'
 import { DetailMerge } from './DetailMerge'
 import { DetailWorkOn } from './DetailWorkOn'
@@ -50,7 +51,8 @@ function OpenOnHost({ page }: { readonly page: ChangeRequestPageDetail }) {
 
 /**
  * What the last write or "Work on this" answered, when it needs saying. A merge refused because
- * the head moved names the new head and offers to merge that one, once the person has seen it.
+ * the head moved names the new head, and goes once the Code tab shows the new commits; the next
+ * write from the header clears it too (`useDetailWrite`).
  */
 function ActionsNotice({
   write,
@@ -59,7 +61,9 @@ function ActionsNotice({
   readonly write: DetailWrite
   readonly notice: string | null
 }) {
-  const answer = write.answer
+  const shownPin = use(ShownCodePinContext).pin
+  const answer =
+    write.answer === null || newCommitsSeen(write.answer, shownPin) ? null : write.answer
   const sentence = notice ?? (answer === null ? null : answerSentence(answer))
   return (
     <div role="alert" className="mt-2 empty:hidden">

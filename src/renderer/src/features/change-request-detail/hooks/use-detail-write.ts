@@ -11,6 +11,12 @@ type WriteAction = ChangeRequestWrite['action']
 export interface DetailWriteAnswer {
   readonly action: WriteAction
   readonly result: ChangeRequestWriteResult
+  /** The head the write was pinned to (merge, auto-merge), null for a write that names none. */
+  readonly pin: string | null
+}
+
+function pinOf(write: ChangeRequestWrite) {
+  return 'expectedHeadCommit' in write ? (write.expectedHeadCommit ?? null) : null
 }
 
 /**
@@ -29,7 +35,7 @@ export function useDetailWrite(url: string) {
     setAnswer(null)
     try {
       const result = await write(next)
-      setAnswer({ action: next.action, result })
+      setAnswer({ action: next.action, result, pin: pinOf(next) })
       return result
     } finally {
       busy.current = false

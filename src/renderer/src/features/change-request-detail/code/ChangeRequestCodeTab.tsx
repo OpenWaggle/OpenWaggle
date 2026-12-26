@@ -6,6 +6,7 @@ import { ChangeRequestCodePanes, CodeUnavailable } from './ChangeRequestCodePane
 import { NewCommitsBanner } from './ChangeRequestCodeStates'
 import { ChangeRequestCodeToolbar } from './ChangeRequestCodeToolbar'
 import { type CodeTabWords, codeTabWords, cutShortText } from './code-tab-words'
+import { useReportCodePin } from '../hooks/shown-code-pin'
 import { usePinnedCodeReads } from './use-pinned-code-reads'
 import { MovedDraftComment } from './ChangeRequestDraftComment'
 import { ChangeRequestReviewBar } from './ChangeRequestReviewBar'
@@ -72,6 +73,7 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
     requestedPath,
     props.capabilities.diffAtCommit,
   )
+  useReportCodePin(reads.pin)
   const focusAfterRender = useFocusAfterRender(ids, treeOpen, reads.pin)
   const review = useCodeReview(url, reads.pin, props.capabilities, reads.patches)
 

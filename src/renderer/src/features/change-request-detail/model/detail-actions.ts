@@ -46,6 +46,18 @@ export function writeFailure(result: ChangeRequestWriteResult) {
 }
 
 /**
+ * A write refused because new commits arrived has said what it had to once the Code tab shows a
+ * head past the one the write was pinned to. While the tab shows that head, or no tab shows, it stays.
+ */
+export function newCommitsSeen(
+  answer: { readonly result: ChangeRequestWriteResult; readonly pin: string | null },
+  shownPin: string | null,
+) {
+  if (answer.result.status !== 'head-moved') return false
+  return answer.pin !== null && shownPin !== null && shownPin !== answer.pin
+}
+
+/**
  * What a write's answer says. A merge or an auto-merge the Host did not run because new commits
  * arrived names what the person can look at, and the head the Host saw where it says one.
  */
