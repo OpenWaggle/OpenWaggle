@@ -12,6 +12,8 @@ import {
 export const GITLAB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   ...NO_CHANGE_REQUEST_CAPABILITIES,
   listStates: ['open', 'closed', 'merged', 'all'],
+  hostWideList: true,
+  hostListFilters: ['draft', 'labels'],
   activity: true,
   checks: true,
   checkLogs: true,

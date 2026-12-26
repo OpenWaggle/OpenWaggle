@@ -3,7 +3,7 @@ import type {
   ChangeRequestRepositoryTarget,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
-import type { GitlabApi } from './gitlab-api-client'
+import { createGitlabApi, type GitlabApi } from './gitlab-api-client'
 import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from './gitlab-capabilities'
 import { runAction } from './gitlab-driver-actions'
 import { readActivity } from './gitlab-driver-activity'
@@ -29,6 +29,7 @@ import {
   writeLabels,
   writeReviewers,
 } from './gitlab-driver-people'
+import { createHostListForms, readInvolvingViewer } from './gitlab-driver-host-list'
 import { readPermissions } from './gitlab-driver-permissions'
 import { readDetail, readProjectList, readSummary, readViewer } from './gitlab-driver-reads'
 import {
@@ -43,8 +44,9 @@ import {
  * GraphQL where one document answers what several REST calls would, REST v4 for the rest. The
  * sign-in is glab's own for the host; OpenWaggle passes no token. Wording is "merge request".
  *
- * Off: `hostWideList` (the page lists GitLab per project), `viewedFilesOnHost` (GitLab keeps
- * viewed files in the browser only), `images` (ADR 0108 lets the Host fetch only from GitHub's
+ * `hostWideList` reads `currentUser`'s lists (`gitlab-driver-host-list.ts`).
+ *
+ * Off: `viewedFilesOnHost` (GitLab keeps viewed files in the browser only), `images` (ADR 0108 lets the Host fetch only from GitHub's
  * image hosts) and `liveEvents`.
  *
  * Checkout is not the driver's: it stays `glab mr checkout` on the CLI port (ADR 0098), which
@@ -65,11 +67,22 @@ export function createGitlabChangeRequests(options: GitlabChangeRequestsOptions)
     (target: G, ...args: A) =>
       guarded(name, () => run(apiFor(options, target), target, ...args))()
 
+  // Which list arguments each host refused, so an older host is asked once in the long form.
+  const hostListForms = createHostListForms()
+
   const driver: ChangeRequestDriver = {
     id: 'gitlab',
     capabilities: GITLAB_CHANGE_REQUEST_CAPABILITIES,
     viewer: on('viewer', (api) => readViewer(api)),
     list: (input) => guarded('list', () => readProjectList(apiFor(options, input.target), input))(),
+    listInvolvingViewer: (input) =>
+      guarded('listInvolvingViewer', () =>
+        readInvolvingViewer(
+          createGitlabApi(options.glab, input.target.host, options.now),
+          hostListForms,
+          input,
+        ),
+      )(),
     summary: on('summary', readSummary),
     detail: on('detail', readDetail),
     activity: on('activity', readActivity),

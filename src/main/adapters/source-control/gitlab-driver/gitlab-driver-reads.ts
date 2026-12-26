@@ -83,7 +83,7 @@ export async function readDetail(api: GitlabApi, target: ChangeRequestTarget) {
   return detail.ok ? ok(toDetail(target.repository, detail.value)) : detail
 }
 
-const LIST_STATES: Readonly<Record<ChangeRequestListState, string>> = {
+export const LIST_STATES: Readonly<Record<ChangeRequestListState, string>> = {
   open: 'opened',
   closed: 'closed',
   merged: 'merged',

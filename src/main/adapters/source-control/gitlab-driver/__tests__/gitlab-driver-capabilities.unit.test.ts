@@ -58,7 +58,6 @@ describe('GitLab capabilities', () => {
 
   it('leaves off what GitLab or the contract cannot give through glab api', () => {
     expect(driver.capabilities).toMatchObject({
-      hostWideList: false,
       images: false,
       viewedFilesOnHost: false,
       checkout: false,
@@ -66,6 +65,13 @@ describe('GitLab capabilities', () => {
       mergeMethods: ['merge', 'squash'],
       updateBranchMethods: ['rebase'],
       reviewVerdicts: ['comment', 'approve'],
+    })
+  })
+
+  it('lists across the host, applying the filters currentUser lists take', () => {
+    expect(driver.capabilities).toMatchObject({
+      hostWideList: true,
+      hostListFilters: ['draft', 'labels'],
     })
   })
 
