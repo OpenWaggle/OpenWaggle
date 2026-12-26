@@ -74,6 +74,7 @@ export function effectiveCapabilities(driver: ChangeRequestDriver) {
   effective.reviewVerdicts = driver.submitReview ? declared.reviewVerdicts : []
   effective.lineComments = effective.lineComments && effective.reviewVerdicts.length > 0
   effective.draftRequests = effective.draftRequests && effective.create
+  effective.editBase = effective.editBase && effective.edit
   const value: ChangeRequestCapabilities = effective
   return value
 }

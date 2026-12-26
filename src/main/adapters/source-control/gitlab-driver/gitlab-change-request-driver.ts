@@ -80,6 +80,7 @@ export const GITLAB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   mergeMethods: ['merge', 'squash'],
   updateBranchMethods: ['rebase'],
   edit: true,
+  editBase: true,
   comment: true,
   editComment: true,
   threadReplies: true,

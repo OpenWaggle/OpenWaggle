@@ -144,8 +144,10 @@ export interface ChangeRequestCapabilities {
   readonly actions: readonly ChangeRequestAction[]
   readonly mergeMethods: readonly ChangeRequestMergeMethod[]
   readonly updateBranchMethods: readonly ChangeRequestUpdateMethod[]
-  /** Title, description and base branch. */
+  /** Title and description. */
   readonly edit: boolean
+  /** An edit may also move the request to another base branch; needs `edit`. */
+  readonly editBase: boolean
   readonly comment: boolean
   readonly editComment: boolean
   readonly threadReplies: boolean
@@ -190,6 +192,7 @@ export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   mergeMethods: [],
   updateBranchMethods: [],
   edit: false,
+  editBase: false,
   comment: false,
   editComment: false,
   threadReplies: false,

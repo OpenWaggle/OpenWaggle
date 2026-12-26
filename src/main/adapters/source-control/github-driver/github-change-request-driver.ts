@@ -84,6 +84,7 @@ export const GITHUB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   mergeMethods: ['merge', 'squash', 'rebase'],
   updateBranchMethods: ['merge', 'rebase'],
   edit: true,
+  editBase: true,
   comment: true,
   editComment: true,
   threadReplies: true,
