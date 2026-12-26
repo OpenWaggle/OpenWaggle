@@ -130,12 +130,12 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
         },
       )
 
-      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [40] })])
+      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [41] })])
       expect(onUpgradePending).toHaveBeenCalledOnce()
       expect(launch).toHaveBeenCalledOnce()
       expect(negotiation).toMatchObject({
         accepted: true,
-        revision: 40,
+        revision: 41,
         hostInstanceId: 'host-current',
         capabilities: expect.arrayContaining(['host:machine-work-v1', 'sessions:report-wake-v1']),
       })

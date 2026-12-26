@@ -41,6 +41,7 @@ describe('runStopperCallerOf', () => {
     { callerId: 'gui:local-user', expected: { kind: 'user' } },
     { callerId: 'local-user:machine', expected: { kind: 'user' } },
     { callerId: 'local-user:app-update', expected: { kind: 'app-update' } },
+    { callerId: 'local-user:host-restart', expected: { kind: 'host-restart' } },
     {
       callerId: 'session-agent:queen:run-1',
       expected: { kind: 'session-agent', sessionId: 'queen' },

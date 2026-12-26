@@ -136,11 +136,12 @@ describe('unshipped package patterns', () => {
   })
 })
 
-// ADR 0095: the standalone build's commands run on a server's Node; the app runs its own.
+// ADR 0109: the macOS shim runs `openwaggle host …` with the app's binary as Node, through the
+// command entry the standalone build runs (ADR 0095), so the app ships it.
 describe("the desktop app's files", () => {
-  it("leave out the standalone build's command bundles", () => {
-    expect(config.files).toEqual(
-      expect.arrayContaining(['!out/main/cli-main.js', '!out/main/cli-boot.js']),
+  it("keep the command bundles the shim's host commands run", () => {
+    expect(config.files).not.toEqual(
+      expect.arrayContaining([expect.stringMatching(/out\/main\/cli-(main|boot)\.js/u)]),
     )
   })
 })

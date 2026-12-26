@@ -501,10 +501,11 @@ On Windows, starting a detached Session Host uses the built-in Windows PowerShel
 
 The installed Windows command adds Electron's `--` argument separator for you. If you run the executable directly, include it: `OpenWaggle.exe -- access profiles create ...`. For a development build, put it after the app path: `electron . -- access profiles create ...`. Without it, Electron can reject capability names such as `sessions:read`, or URL arguments, before OpenWaggle starts.
 
-The current local session protocol revision is 40, and the Session Host accepts only revision 40. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
+The current local session protocol revision is 41, and the Session Host accepts only revision 41. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
 
 | Revision | What it added |
 | --- | --- |
+| 41 | The Session Host's status (its user lookup, active runs and process ID) and the restart stop, for `openwaggle host restart` and a stale Session Host |
 | 40 | Parallel Waggle for callers other than the window (`openwaggle waggle`, the `openwaggle_waggle` MCP tool and the `hive` tool's `waggle_*` actions), and several Memory providers at once: listing them, turning one on or off, choosing where new notes go, copying notes between providers, and importing notes from other tools |
 | 39 | Installing, updating, listing and removing extensions (`openwaggle extensions`), no extension Trust step, sender-declared `wake` on `report`, `report_wake_requires_ancestor`, waking an idle session to read pending reports, and Parallel Waggle (lineups, defaults, and the group of sessions a message to several models starts) |
 | 38 | Naming the worktree folder a session deletion kept because its project folder is gone |
@@ -539,6 +540,8 @@ The current local session protocol revision is 40, and the Session Host accepts 
 | 9 | Workspace authorization and preparing visualization sources. |
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
+
+Revision 41 added what a Session Host restart needs (ADR 0109). The Session Host's `status` request answers with its instance ID, its process ID, whether a process it starts can look up your user, its active runs and its running actions. It answers while the Session Host stops, and only to you, never to an access profile or an agent. A stop with the `restart` purpose stops active runs at once and answers with the process ID. A revision 40 Session Host does not know either request. To `openwaggle host restart` it is an older Session Host handing over to this version, which it ends only after 20 seconds and only with a process record, which a revision 40 Session Host never writes. The Session Host refuses a revision 40 client when it connects.
 
 Revision 40 added several Memory providers at once (ADR 0097). The Session Host lists Comb and the Memory providers your extensions add, turns one on or off, and changes where new notes go. It also counts and copies your Personal notes from one provider to another, and imports notes from Hermes, OpenClaw or a Markdown file you choose. The notes list names the provider of each note. Revision 40 also added saving and removing a source control token, and the pull and merge requests linked to a session. A revision 39 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 39 client when it connects.
 

@@ -3,6 +3,7 @@ import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import {
   APP_UPDATE_CALLER_ID,
+  HOST_RESTART_CALLER_ID,
   HOST_SHUTDOWN_CALLER_ID,
   type InProcessInterruptCallerId,
 } from '../domain/session-control/root-session-project-reach'
@@ -77,4 +78,13 @@ export function interruptAllSessionRunsForUpdate() {
           ),
     ),
   )
+}
+
+/**
+ * A Session Host restart (ADR 0109): every active Run stops at once as the restart, so its
+ * transcript says the restart stopped it. The Host already drains, so no Worker update or queued
+ * Follow-up starts a Run in their place; a Run that cannot be stopped ends at the drain deadline.
+ */
+export function interruptAllSessionRunsForRestart() {
+  return interruptEachActiveSession(HOST_RESTART_CALLER_ID).pipe(Effect.asVoid)
 }

@@ -1,0 +1,153 @@
+/**
+ * The real dependencies of a Session Host restart (`session-host-restart.ts`) for one Local Session
+ * client: the CLI's or the desktop app's. The caller brings how it asks about active Runs and, for
+ * a Host a systemd user service runs, how that service restarts.
+ */
+import { LOCAL_HOST_CONTRACT_VERSION } from '@shared/types/local-host'
+import { readProcessStartTime } from '../adapters/node-host/node-process-start-time'
+import { runPlatformEffect } from '../platform/platform-services'
+import {
+  executeLocalSessionCommand,
+  LocalSessionHostUpgradePendingError,
+  probeLocalSessionHost,
+} from './local-session-client'
+import {
+  LocalSessionClientTimeoutError,
+  LocalSessionHostUnavailableError,
+} from './local-session-client-protocol-error'
+import {
+  ensureLocalSessionHost,
+  isLocalSessionHostUnavailable,
+} from './local-session-host-launcher'
+import { refreshLocalSessionHostEndpoint } from './local-session-paths'
+import { readSessionHostProcessRecord } from './session-host-process-record'
+import type {
+  InspectedSessionHost,
+  SessionHostRestartDependencies,
+  SessionHostStatus,
+} from './session-host-restart'
+import {
+  defaultReleaseDependencies,
+  processExists,
+  type SessionHostReleaseClient,
+  sendSessionHostStop,
+} from './session-host-update-release'
+import { lookUpOwnUser } from './session-host-user-lookup'
+
+/** A Host that has not finished its handshake in this time is not answering. */
+const INSPECT_PROBE_TIMEOUT_MS = 3_000
+
+/** Whether an error says the Host did not answer in time, rather than that it refused. */
+function isUnanswered(error: unknown) {
+  return (
+    error instanceof LocalSessionClientTimeoutError ||
+    error instanceof LocalSessionHostUnavailableError
+  )
+}
+
+/** The Host's `local-host-v1` status (revision 41, ADR 0109). */
+export async function readSessionHostStatus(client: SessionHostReleaseClient) {
+  const result = await executeLocalSessionCommand({
+    ...client,
+    paths: await refreshLocalSessionHostEndpoint(client.paths),
+    payload: {
+      contract: 'local-host-v1',
+      request: { contractVersion: LOCAL_HOST_CONTRACT_VERSION, operation: 'status' },
+    },
+  })
+  if (result.contract !== 'local-host-v1' || result.response.operation !== 'status') {
+    throw new Error('The Session Host returned an unexpected response to status.')
+  }
+  const { hostInstanceId, processId, userLookup, activeRuns, runningActions } = result.response
+  const status: SessionHostStatus = {
+    hostInstanceId,
+    processId,
+    userLookup,
+    activeRuns,
+    runningActions,
+  }
+  return status
+}
+
+/** Whether a Host runs and what it says about itself, without ever starting one. */
+export async function inspectSessionHost(client: SessionHostReleaseClient) {
+  let hostInstanceId: string
+  try {
+    const negotiation = await probeLocalSessionHost({
+      ...client,
+      paths: await refreshLocalSessionHostEndpoint(client.paths),
+      timeoutMs: INSPECT_PROBE_TIMEOUT_MS,
+    })
+    hostInstanceId = negotiation.hostInstanceId
+  } catch (error) {
+    if (error instanceof LocalSessionHostUpgradePendingError) {
+      return {
+        state: 'upgrade-pending',
+        hostInstanceId: error.hostInstanceId,
+        blockingRuns: error.blockingRuns.length,
+      } satisfies InspectedSessionHost
+    }
+    if (isLocalSessionHostUnavailable(error)) {
+      return { state: 'not-running' } satisfies InspectedSessionHost
+    }
+    if (isUnanswered(error)) return { state: 'unresponsive' } satisfies InspectedSessionHost
+    throw error
+  }
+  try {
+    return {
+      state: 'running',
+      status: await readSessionHostStatus(client),
+    } satisfies InspectedSessionHost
+  } catch (error) {
+    if (isLocalSessionHostUnavailable(error)) {
+      return { state: 'not-running' } satisfies InspectedSessionHost
+    }
+    if (isUnanswered(error)) {
+      return { state: 'unresponsive', hostInstanceId } satisfies InspectedSessionHost
+    }
+    throw error
+  }
+}
+
+export interface SessionHostRestartClientOptions {
+  /** How the caller asks about the Runs a restart stops: a count, or `null` when unknown. */
+  readonly confirmRuns: (activeRuns: number | null) => Promise<boolean>
+  /** Restarts the systemd user service that runs the Host, when one does. */
+  readonly restartService?: () => Promise<string | undefined>
+}
+
+/** How a restart proves and kills the Host of the profile whose database is `databasePath`. */
+export function sessionHostKillDependencies(databasePath: string) {
+  const dependencies: SessionHostRestartDependencies['kill'] = {
+    readProcessRecord: () => readSessionHostProcessRecord(databasePath),
+    readProcessStartTime: (pid) =>
+      runPlatformEffect(readProcessStartTime({ platform: process.platform, pid, now: Date.now })),
+    // The SQLite lock loads only for a kill, never on the window's entry graph.
+    isOwnershipLockHeld: async () =>
+      (await import('./session-host-ownership')).isSessionHostOwnershipLockHeld(databasePath),
+    kill: (pid) => process.kill(pid, 'SIGKILL'),
+  }
+  return dependencies
+}
+
+/** The restart's real dependencies for `client`. */
+export function sessionHostRestartDependencies(
+  client: SessionHostReleaseClient,
+  options: SessionHostRestartClientOptions,
+) {
+  const release = defaultReleaseDependencies(client)
+  const dependencies: SessionHostRestartDependencies = {
+    lookUpOwnUser: () => lookUpOwnUser(),
+    inspect: () => inspectSessionHost(client),
+    confirmRuns: options.confirmRuns,
+    requestStop: () => sendSessionHostStop(client, 'restart'),
+    isHostGone: isLocalSessionHostUnavailable,
+    release: { probe: release.probe, processExists },
+    kill: sessionHostKillDependencies(client.paths.databasePath),
+    start: async () => (await ensureLocalSessionHost(client)).hostInstanceId,
+    ...(options.restartService ? { restartService: options.restartService } : {}),
+    now: Date.now,
+    wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
+  }
+  return dependencies
+}

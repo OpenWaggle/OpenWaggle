@@ -10,6 +10,7 @@ import { refreshNamedProfileCaller } from '../application/local-session-derived-
 import { authenticateLocalSessionProfile } from '../application/local-session-profile-authentication'
 import {
   interruptAllSessionRuns,
+  interruptAllSessionRunsForRestart,
   interruptAllSessionRunsForUpdate,
 } from '../application/session-run-interruption'
 import { registerUpdateRunInterruption } from '../application/session-run-interruption-command'
@@ -33,7 +34,9 @@ import { ensureLocalUserCredential } from './local-user-credential'
 import { SESSION_HOST_SERVICE_SWITCH } from '../host-main-file'
 import type { SessionHostOwnership } from './session-host-ownership'
 import { recoverHostState } from './session-host-state-recovery'
+import { recordSessionHostProcess } from './session-host-process-record'
 import { readSessionHostUpgradeBlockers } from './session-host-upgrade-blockers'
+import { lookUpHostUser } from './session-host-user-lookup'
 
 type AppEffectRunner = <A, E>(effect: Effect.Effect<A, E, AppServices>) => Promise<A>
 
@@ -66,6 +69,45 @@ function machineDispatcher(runEffect: AppEffectRunner) {
 function hostRunInterruptions(runEffect: AppEffectRunner) {
   registerUpdateRunInterruption(() => runEffect(interruptAllSessionRunsForUpdate()))
   return () => runEffect(interruptAllSessionRuns())
+}
+
+/**
+ * The Host's process record (ADR 0109): written once the Host listens, while it owns the profile,
+ * so a Session Host restart can prove which process to kill, and removed as the Host stops its
+ * services, before the profile is released, so a successor's record is never the one removed.
+ */
+function hostProcessRecord(databasePath: string, stopOwnedServices: () => Promise<void>) {
+  let record: ReturnType<typeof recordSessionHostProcess> | null = null
+  return {
+    write: (hostInstanceId: string) => {
+      record = recordSessionHostProcess({ databasePath, hostInstanceId })
+    },
+    stopOwnedServices: async () => {
+      try {
+        await stopOwnedServices()
+      } finally {
+        await record?.remove()
+      }
+    },
+  }
+}
+
+/** The Host's own `local-host-v1` commands: stop and status (ADR 0039, ADR 0047, ADR 0109). */
+function dispatchHostCommand(
+  runEffect: AppEffectRunner,
+  input: Pick<
+    Parameters<typeof dispatchLocalHostCommand>[0],
+    'caller' | 'payload' | 'requestHostStop' | 'readHostState'
+  >,
+) {
+  return dispatchLocalHostCommand({
+    ...input,
+    countBlockingRuns: async () =>
+      (await runEffect(readSessionHostUpgradeBlockers)).blockingRuns.length,
+    lookUpHostUser: () => lookUpHostUser(),
+    interruptRunsForRestart: () => runEffect(interruptAllSessionRunsForRestart()),
+    processId: process.pid,
+  })
 }
 
 /**
@@ -131,6 +173,7 @@ export async function startAppSessionHost(input: {
       ),
   })
 
+  const processRecord = hostProcessRecord(input.paths.databasePath, input.stopOwnedServices)
   const host = await startLocalSessionHost({
     endpoint: input.paths.endpoint,
     databasePath: input.paths.databasePath,
@@ -156,7 +199,7 @@ export async function startAppSessionHost(input: {
     ...(input.startServicesAfterListening
       ? { startServicesAfterListening: input.startServicesAfterListening }
       : {}),
-    stopOwnedServices: input.stopOwnedServices,
+    stopOwnedServices: processRecord.stopOwnedServices,
     dispatchMachine: machineDispatcher(input.runEffect),
     dispatch: async ({
       caller,
@@ -168,19 +211,18 @@ export async function startAppSessionHost(input: {
       resolveEventCursor,
       exposeEventCursor,
       requestHostStop,
+      readHostState,
     }) => {
       const decodedPayload = decodeLocalSessionCommandPayloadForRevision(
         payload,
         negotiatedRevision,
       )
       if (decodedPayload.contract === 'local-host-v1') {
-        return dispatchLocalHostCommand({
+        return dispatchHostCommand(input.runEffect, {
           caller,
           payload: decodedPayload,
-          countBlockingRuns: async () =>
-            (await input.runEffect(readSessionHostUpgradeBlockers)).blockingRuns.length,
           requestHostStop,
-          processId: process.pid,
+          readHostState,
         })
       }
       const result = await input.runEffect(
@@ -199,5 +241,6 @@ export async function startAppSessionHost(input: {
     },
   })
   mark('host-listening')
+  processRecord.write(host.eventHub.hostInstanceId)
   return host
 }

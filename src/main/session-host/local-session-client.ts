@@ -7,6 +7,7 @@ import {
   requiredHostUiRevision,
   requiredLocalSessionCommandRevision,
 } from '@shared/schemas/local-session-command-revision'
+import { isHostRestartCommand } from '@shared/schemas/local-host-command-revision'
 import { decodeLocalSessionCommandPayload } from '@shared/schemas/local-session-protocol'
 import { HOST_UI_REVISION_37_FIRST_RUN_CHANNELS } from '@shared/types/host-ui-protocol'
 import {
@@ -131,6 +132,9 @@ function unsupportedRevisionMessage(payload: LocalSessionCommandPayload) {
   }
   if (payload.contract === 'local-update-v1') {
     return 'The connected Session Host does not support update channel commands.'
+  }
+  if (isHostRestartCommand(payload)) {
+    return 'The connected Session Host does not support reporting its status or being restarted.'
   }
   if (payload.contract === 'local-host-v1') {
     return 'The connected Session Host does not support being stopped from the CLI.'

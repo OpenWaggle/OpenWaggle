@@ -1,0 +1,108 @@
+import {
+  decodeLocalSessionCommandPayload,
+  decodeLocalSessionCommandPayloadForRevision,
+} from '@shared/schemas/local-session-protocol'
+import {
+  LOCAL_SESSION_CURRENT_REVISION,
+  LOCAL_SESSION_HOST_RESTART_REVISION,
+  LOCAL_SESSION_REVISION_40_CAPABILITIES,
+  LOCAL_SESSION_REVISION_41_CAPABILITIES,
+  LOCAL_SESSION_SUPPORTED_REVISIONS,
+} from '@shared/types/local-session-protocol-revisions'
+import { describe, expect, it } from 'vitest'
+import { supportedRevisionsForCommand } from '../local-session-client'
+import { decodeLocalSessionCommandResponse } from '../local-session-client-response'
+
+const statusPayload = {
+  contract: 'local-host-v1',
+  request: { contractVersion: 1, operation: 'status' },
+}
+const restartPayload = {
+  contract: 'local-host-v1',
+  request: { contractVersion: 1, operation: 'stop', purpose: 'restart' },
+}
+
+const statusResponse = {
+  contractVersion: 1,
+  operation: 'status',
+  hostInstanceId: 'host-1',
+  processId: 4242,
+  userLookup: 'failed',
+  activeRuns: 2,
+  runningActions: 1,
+  draining: false,
+}
+
+function decodeResponse(response: unknown) {
+  return decodeLocalSessionCommandResponse(
+    { kind: 'response', requestId: 'status', payload: { contract: 'local-host-v1', response } },
+    'status',
+  )
+}
+
+/**
+ * Revision 41 (ADR 0109): `local-host-v1` status and the restart stop. A revision-40 Host decodes
+ * the request exactly and would reject both, so they go only to a revision-41 Host.
+ */
+describe('Local Session Host restart revision (41)', () => {
+  it('is the current revision and adds the restart capability', () => {
+    expect(LOCAL_SESSION_HOST_RESTART_REVISION).toBe(41)
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(41)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([41])
+    expect(LOCAL_SESSION_REVISION_40_CAPABILITIES).not.toContain('host:restart-v1')
+    expect(LOCAL_SESSION_REVISION_41_CAPABILITIES).toContain('host:restart-v1')
+  })
+
+  it.each([
+    ['status', statusPayload],
+    ['the restart stop', restartPayload],
+  ])('sends %s only to a revision-41 Host', (_label, payload) => {
+    const command = decodeLocalSessionCommandPayload(payload)
+    expect(supportedRevisionsForCommand(command)).toEqual([41])
+    expect(() => decodeLocalSessionCommandPayloadForRevision(command, 40)).toThrow(/revision 41/)
+    expect(decodeLocalSessionCommandPayloadForRevision(command, 41)).toEqual(command)
+  })
+
+  it('keeps the plain and update stops at revision 19', () => {
+    for (const purpose of [undefined, 'update'] as const) {
+      const command = decodeLocalSessionCommandPayload({
+        contract: 'local-host-v1',
+        request: {
+          contractVersion: 1,
+          operation: 'stop',
+          ...(purpose === undefined ? {} : { purpose }),
+        },
+      })
+      expect(decodeLocalSessionCommandPayloadForRevision(command, 19)).toEqual(command)
+    }
+  })
+
+  it('refuses another purpose and a status with fields', () => {
+    expect(() =>
+      decodeLocalSessionCommandPayload({
+        contract: 'local-host-v1',
+        request: { contractVersion: 1, operation: 'stop', purpose: 'kill' },
+      }),
+    ).toThrow()
+    expect(() =>
+      decodeLocalSessionCommandPayload({
+        contract: 'local-host-v1',
+        request: { contractVersion: 1, operation: 'status', purpose: 'restart' },
+      }),
+    ).toThrow()
+  })
+
+  it('decodes the status answer exactly', () => {
+    expect(decodeResponse(statusResponse)).toEqual({
+      contract: 'local-host-v1',
+      response: statusResponse,
+    })
+    expect(decodeResponse({ ...statusResponse, activeRuns: null })).toMatchObject({
+      response: { activeRuns: null },
+    })
+    expect(() => decodeResponse({ ...statusResponse, userLookup: 'maybe' })).toThrow()
+    expect(() => decodeResponse({ ...statusResponse, stale: true })).toThrow()
+    const { processId: _processId, ...withoutProcess } = statusResponse
+    expect(() => decodeResponse(withoutProcess)).toThrow()
+  })
+})

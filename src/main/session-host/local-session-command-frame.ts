@@ -128,6 +128,11 @@ export async function executeLocalSessionCommandFrame(input: {
             runningActions: input.dependencies.liveness.ownerCount('action-run'),
           }
         },
+        readHostState: () => ({
+          hostInstanceId: input.dependencies.hostInstanceId,
+          runningActions: input.dependencies.liveness.ownerCount('action-run'),
+          draining: input.dependencies.liveness.isDraining(),
+        }),
       })
       input.releaseAdmissionReader?.()
       const refreshed = refreshedProfileId(payload)

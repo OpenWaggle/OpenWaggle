@@ -1,4 +1,5 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 40 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 41 as const
+export const LOCAL_SESSION_HOST_RESTART_REVISION = 41 as const
 export const LOCAL_SESSION_MEMORY_PROVIDERS_REVISION = 40 as const
 export const LOCAL_SESSION_WORKTREE_TOOLS_REVISION = 40 as const
 export const LOCAL_SESSION_PARALLEL_WAGGLE_OPERATIONS_REVISION = 40 as const
@@ -248,6 +249,14 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * `change-requests:list` lists requests across hosts for a view and filters, and
  * `change-requests:figure` counts those waiting on the person's review; the desktop-only
  * `change-requests-changed` event names a request the change-request service saw change.
+ * Revision 41 finds a stale Session Host and restarts it (#707, ADR 0109); revision 40 shipped in
+ * beta.58. `local-host-v1` gains the `status` operation, which answers the Host's instance and
+ * process ids, whether a process it starts can look up its user, and its active Runs and running
+ * Actions, and the stop's `purpose: 'restart'`, which interrupts the Host's Runs at once as
+ * `local-user:host-restart` and answers with its process id. A revision-40 Host decodes the
+ * request exactly and would reject both, and a revision-40 client would reject the status answer,
+ * so the window narrows to 41: an older client is refused, and a revision-41 app that finds a
+ * revision-40 Host waits for it to drain (`host_upgrade_pending`).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

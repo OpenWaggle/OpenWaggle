@@ -29,7 +29,9 @@ function sentPurposes() {
   return vi
     .mocked(executeLocalSessionCommand)
     .mock.calls.map(([input]) =>
-      input.payload.contract === 'local-host-v1' ? input.payload.request.purpose : 'other',
+      input.payload.contract === 'local-host-v1' && input.payload.request.operation === 'stop'
+        ? input.payload.request.purpose
+        : 'other',
     )
 }
 

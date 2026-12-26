@@ -1,3 +1,4 @@
+import { hostRestartCommandRevision } from './local-host-command-revision'
 import {
   HOST_BACKED_MCP_GUI_CHANNELS,
   HOST_UI_REVISION_7_NEW_CHANNELS,
@@ -310,5 +311,5 @@ export function requiredLocalSessionCommandRevision(payload: LocalSessionCommand
   const sessionControlRevision = requiredSessionControlRevision(payload)
   if (sessionControlRevision !== undefined) return sessionControlRevision
   if (payload.contract === 'host-ui-v1') return requiredHostUiRevision(payload.request)
-  return CONTRACT_REVISIONS[payload.contract]
+  return hostRestartCommandRevision(payload) ?? CONTRACT_REVISIONS[payload.contract]
 }

@@ -1,9 +1,11 @@
 import { isTaskScheduleJittered } from '@shared/domain/scheduled-tasks/task-schedule'
+import { judgeStaleSessionHost, type UserLookupResult } from '@shared/domain/stale-session-host'
 import type { BackgroundRunSnapshot } from '@shared/types/background-run'
 import type { LocalSessionCommandResult } from '@shared/types/local-session-protocol'
 import { SCHEDULED_TASKS_CONTRACT_VERSION } from '@shared/types/scheduled-task'
 import { SESSION_QUERY_CONTRACT_VERSION, type SessionQuery } from '@shared/types/session-query'
 import { STATUS_CLI_AGENT_REFUSAL } from './cli-agent-refusals'
+import { refuseEndedLogin } from './cli-own-login'
 import { writeCliStdout } from './cli-stdout'
 import { validateCommandCliOptions } from './command-cli-option-contract'
 import { appLifecycle } from './host-shell/app-lifecycle'
@@ -21,6 +23,9 @@ import {
 } from './session-host/local-session-client'
 import { isLocalSessionHostUnavailable } from './session-host/local-session-host-launcher'
 import { refreshLocalSessionHostEndpoint } from './session-host/local-session-paths'
+import type { SessionHostStatus } from './session-host/session-host-restart'
+import { readSessionHostStatus } from './session-host/session-host-restart-client'
+import { lookUpOwnUser } from './session-host/session-host-user-lookup'
 import { validateSessionsCliCombinations } from './sessions-cli-option-combinations'
 import { sessionsCliResponseText, writeSessionsCliError } from './sessions-cli-output'
 import { formatStatusReport, type HostProbe, type StatusReport } from './status-cli-report'
@@ -31,7 +36,10 @@ export { mapWithConcurrency } from './utils/map-with-concurrency'
 export const STATUS_CLI_USAGE = `OpenWaggle status
 
 Show whether the background Session Host is running and which Runs are active.
-This command never starts the Session Host. If an older Host version is running, it
+This command never starts the Session Host. It exits with status 8 when the Host is
+stale: on macOS, a Host that outlived the login it started in can no longer look up your
+user, so git, GitHub and stored accounts fail in its Runs; openwaggle host restart
+replaces it. If an older Host version is running, it
 reports that the Host will hand over to this version once its active work ends, which
 any other command would also ask it to do. Checking counts as activity, so an idle Host
 waits a little longer before it exits.
@@ -60,6 +68,10 @@ export interface StatusCliDependencies {
   /** The caller's enabled Scheduled tasks; omitted dependencies leave them out of the report. */
   readonly listScheduledTasks?: (input: ClientInput) => Promise<LocalSessionCommandResult>
   readonly writeStdout: (text: string) => Promise<void>
+  /** This process's own user lookup (ADR 0109); omitted, nothing is checked. */
+  readonly lookUpOwnUser?: () => Promise<UserLookupResult>
+  /** The Host's `local-host-v1` status; omitted, a stale Host is not named. */
+  readonly readHostStatus?: (input: ClientInput) => Promise<SessionHostStatus>
 }
 
 async function snapshotActiveRuns(input: ClientInput) {
@@ -113,6 +125,28 @@ export const defaultStatusCliDependencies: StatusCliDependencies = {
       },
     }),
   writeStdout: writeCliStdout,
+  lookUpOwnUser: () => lookUpOwnUser(),
+  readHostStatus: readSessionHostStatus,
+}
+
+/**
+ * Whether the Host is stale (ADR 0109), or undefined when it was not checked: an access profile
+ * may not read the Host's status, and a Host that does not answer it, or a lookup that could not
+ * be read, names nothing.
+ */
+async function hostIsStale(
+  input: ClientInput,
+  own: UserLookupResult,
+  dependencies: StatusCliDependencies,
+) {
+  if (input.profile || !dependencies.readHostStatus) return undefined
+  try {
+    const status = await dependencies.readHostStatus(input)
+    const verdict = judgeStaleSessionHost({ host: status.userLookup, own })
+    return verdict === 'unknown' ? undefined : verdict === 'stale'
+  } catch {
+    return undefined
+  }
 }
 
 async function enabledScheduledTasks(input: ClientInput, dependencies: StatusCliDependencies) {
@@ -206,6 +240,7 @@ export async function probeRunningHost(input: ClientInput, probe: StatusCliDepen
 export async function readStatusReport(
   arguments_: ParsedArguments,
   dependencies: StatusCliDependencies = defaultStatusCliDependencies,
+  own: UserLookupResult = 'unknown',
 ) {
   const version = dependencies.version()
   const input = await dependencies.prepareClientInput(arguments_, {
@@ -215,11 +250,12 @@ export async function readStatusReport(
   if (host.state === 'not-running') return { version, host } satisfies StatusReport
   if (host.state === 'upgrade-pending') return { version, host } satisfies StatusReport
   const snapshots = await dependencies.snapshotActiveRuns(input)
-  const [activeRuns, scheduledTasks] = await Promise.all([
+  const [activeRuns, scheduledTasks, stale] = await Promise.all([
     mapWithConcurrency(snapshots, STATUS_LOOKUP_CONCURRENCY, (run) =>
       describeActiveRun(input, run, dependencies),
     ),
     enabledScheduledTasks(input, dependencies),
+    hostIsStale(input, own, dependencies),
   ])
   return {
     version,
@@ -227,6 +263,7 @@ export async function readStatusReport(
       state: 'running',
       hostInstanceId: host.hostInstanceId,
       protocolRevision: host.revision,
+      ...(stale === undefined ? {} : { stale }),
     },
     activeRuns: [...activeRuns].sort((left, right) => left.startedAt - right.startedAt),
     ...(scheduledTasks !== undefined ? { scheduledTasks } : {}),
@@ -254,10 +291,17 @@ export async function runStatusCli(
       argumentsByRoute: { status: { minimum: 0, maximum: 0 } },
     })
     validateSessionsCliCombinations('status', parsed)
-    const report = await readStatusReport(parsed, dependencies)
+    // First: in a shell of an ended login nothing else can work, agent or not (ADR 0109).
+    const own = dependencies.lookUpOwnUser
+      ? await refuseEndedLogin(dependencies.lookUpOwnUser)
+      : 'unknown'
+    const report = await readStatusReport(parsed, dependencies, own)
     if (json) await dependencies.writeStdout(sessionsCliResponseText(envelopeCommand, report, true))
     else await dependencies.writeStdout(`${formatStatusReport(report, dependencies.now())}\n`)
-    return SESSION_CLI_EXIT.SUCCESS
+    // The report is printed either way; a stale Host is a Host that cannot do its work.
+    return report.host.state === 'running' && report.host.stale === true
+      ? SESSION_CLI_EXIT.HOST_UNAVAILABLE
+      : SESSION_CLI_EXIT.SUCCESS
   } catch (error) {
     return sessionCliExitCodeForError(writeSessionsCliError(error, json))
   }
