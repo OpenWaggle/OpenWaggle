@@ -1,4 +1,5 @@
 import { match } from '@openwaggle/ts-match'
+import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import { driverFailure } from '../github-driver/github-driver-failure'
 import type { SourceApiFailure } from './source-api-failure'
 
@@ -99,4 +100,12 @@ export function sourceChangeRequestFailure(
       ),
     )
     .exhaustive()
+}
+
+/** The request does not exist in the repository (or the account cannot see it). */
+export function pullRequestNotFound(repository: SourceControlRepositoryIdentity, number: number) {
+  return driverFailure(
+    'no-change-request',
+    `Pull request #${number} does not exist in ${repository.owner}/${repository.repository} on TanStack Source, or the account cannot see it.`,
+  )
 }

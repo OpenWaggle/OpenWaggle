@@ -1,4 +1,5 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type { GithubApiFetch } from '../../github-api/github-api-http'
 import type { SourceCredential, SourceCredentialFor } from '../source-driver-context'
 
@@ -7,6 +8,8 @@ import type { SourceCredential, SourceCredentialFor } from '../source-driver-con
 export const TOKEN = 'tsp_0123456789abcdefghijklmnopqrstuvwxyz'
 export const HOST = 'source.example.dev'
 export const T0 = Date.parse('2027-01-01T00:00:00Z')
+export const HEAD = 'a1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0'
+export const BASE = 'b0b1b2b3b4b5b6b7b8b9b0b1b2b3b4b5b6b7b8b9'
 
 export const REPOSITORY: SourceControlRepositoryIdentity = {
   // `tanstack-source` joins the provider ids in another change; the driver only echoes it.
@@ -15,6 +18,8 @@ export const REPOSITORY: SourceControlRepositoryIdentity = {
   owner: 'acme',
   repository: 'app',
 }
+
+export const TARGET: ChangeRequestTarget = { repository: REPOSITORY, number: 7 }
 
 export interface RecordedRequest {
   readonly url: string

@@ -172,6 +172,11 @@ export async function withSource<T>(
   }
 }
 
+/** `/repos/{owner}/{repo}` with each part escaped. `withSource` refuses a `.` or `..` part first. */
+export function repoPath(repository: SourceControlRepositoryIdentity) {
+  return `/repos/${encodeURIComponent(repository.owner)}/${encodeURIComponent(repository.repository)}`
+}
+
 /** A paged list: `{ items, next }`, where `next` goes back as `?cursor=`. */
 export function pagedSchema<S extends Schema.Top>(item: S) {
   return Schema.Struct({ items: Schema.Array(item), next: Schema.NullOr(Schema.String) })
