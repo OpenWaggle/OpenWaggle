@@ -143,6 +143,13 @@ export function groupCountLabel(group: PullRequestGroup) {
   return group.more.length > 0 ? `${count}+` : count
 }
 
+/** The count as a screen reader hears it after a group's heading: ", 1 request, more to show". */
+export function groupCountWords(group: PullRequestGroup) {
+  const count = group.rows.length
+  const words = `${String(count)} ${count === 1 ? 'request' : 'requests'}`
+  return group.more.length > 0 ? `, ${words}, more to show` : `, ${words}`
+}
+
 /** Every host the page has heard of, for the host menu, in the order the Host answered. */
 export function knownHosts(
   lists: readonly ({

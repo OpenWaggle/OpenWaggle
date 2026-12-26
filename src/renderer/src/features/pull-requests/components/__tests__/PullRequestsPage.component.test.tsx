@@ -50,17 +50,26 @@ describe('the list (stories 35 and 37)', () => {
     await renderPullRequestsPage()
 
     await waitFor(() => expect(rows()).toHaveLength(3))
-    const headings = screen
-      .getAllByRole('heading', { level: 3 })
-      .map((heading) => heading.textContent)
-    expect(headings).toEqual(['Needs my review1', 'Mine1', 'Other1'])
+    // Each heading is heard as its word and its count apart, though drawn as "Other 1".
+    const headings = screen.getAllByRole('heading', { level: 3 })
+    expect(headings).toHaveLength(3)
+    expect(headings[0]).toHaveAccessibleName('Needs my review, 1 request')
+    expect(headings[1]).toHaveAccessibleName('Mine, 1 request')
+    expect(headings[2]).toHaveAccessibleName('Other, 1 request')
+    expect(headings.map((heading) => heading.querySelector('[aria-hidden]')?.textContent)).toEqual([
+      '1',
+      '1',
+      '1',
+    ])
     // "Other" names no tab, so it says what it holds; the named groups need no such words.
-    const other = screen.getByRole('heading', { level: 3, name: 'Other1' })
+    const other = screen.getByRole('heading', { level: 3, name: 'Other, 1 request' })
     const otherHolds =
       'Requests that mention you or that you commented on. A request of yours, or one waiting on your review, shows here until its own group lists it.'
     expect(other).toHaveAttribute('title', otherHolds)
     expect(other).toHaveAccessibleDescription(otherHolds)
-    expect(screen.getByRole('heading', { level: 3, name: 'Mine1' })).not.toHaveAttribute('title')
+    expect(screen.getByRole('heading', { level: 3, name: 'Mine, 1 request' })).not.toHaveAttribute(
+      'title',
+    )
     expect(rows()[0]).toHaveTextContent('Fix the parser')
     expect(screen.getByRole('tab', { name: /Needs my review/ })).toHaveTextContent('1')
     // GitLab cannot tell what waits on review: said once, with nothing to press.
@@ -256,7 +265,9 @@ describe('a request shows once (Show more)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
 
     expect(await screen.findByRole('button', { name: /Older work/ })).toBeTruthy()
-    expect(screen.getAllByRole('heading', { level: 3 }).at(-1)).toHaveTextContent('Other')
+    const other = screen.getAllByRole('heading', { level: 3 }).at(-1)
+    expect(other).toHaveAccessibleName('Other, 0 requests, more to show')
+    expect(other?.querySelector('[aria-hidden]')).toHaveTextContent('0+')
   })
 })
 

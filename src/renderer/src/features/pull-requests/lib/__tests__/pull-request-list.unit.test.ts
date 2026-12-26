@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { pullRequestListContent, type ViewRead } from '../pull-request-list-content'
 import {
   groupCountLabel,
+  groupCountWords,
   groupOf,
   knownHosts,
   loadedValues,
@@ -39,6 +40,7 @@ describe('groupOf', () => {
     expect(group.more).toEqual([{ host: 'github.com', cursor: 'c-2' }])
     expect(group.failures.map((failure) => failure.host)).toEqual(['ghe.example'])
     expect(groupCountLabel(group)).toBe('3+')
+    expect(groupCountWords(group)).toBe(', 3 requests, more to show')
   })
 
   it('says a host cannot tell what waits on review, but leaves it out of "involved"', () => {

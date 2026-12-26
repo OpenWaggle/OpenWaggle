@@ -5,6 +5,7 @@ import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
 import { pullRequestListContent, staleListReadAt } from '../lib/pull-request-list-content'
 import {
   groupCountLabel,
+  groupCountWords,
   type PullRequestGroup,
   OTHER_GROUP_HINT,
   type PullRequestListTab,
@@ -65,7 +66,11 @@ function PullRequestGroupSection({
           className="sticky top-0 z-10 flex items-center gap-2 bg-bg px-2.5 pt-3 pb-1 text-xs font-semibold tracking-wider text-text-tertiary uppercase"
         >
           {PULL_REQUEST_GROUP_LABELS[group.view]}
-          <span className="font-normal tabular-nums">{groupCountLabel(group)}</span>
+          {/* Drawn as "Other 1"; heard as "Other, 1 request", not "Other1". */}
+          <span aria-hidden="true" className="font-normal tabular-nums">
+            {groupCountLabel(group)}
+          </span>
+          <span className="sr-only">{groupCountWords(group)}</span>
         </h3>
       ) : null}
       {headed && empty ? (
