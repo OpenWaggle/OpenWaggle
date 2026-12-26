@@ -19,6 +19,8 @@ export interface CliResult {
 export interface CliRunOptions {
   /** A complete child environment built by `env.ts` (for example one Provider account's token). */
   readonly env?: Readonly<Record<string, string | undefined>>
+  /** Text written to the CLI's standard input, which is then closed: a request body, for one. */
+  readonly input?: string
 }
 
 export async function runCli(
@@ -31,6 +33,7 @@ export async function runCli(
     cwd,
     env: options.env ?? getSourceControlCliEnv(),
     timeoutMs: SOURCE_CONTROL_CLI_TIMEOUT_MS,
+    ...(options.input === undefined ? {} : { input: options.input }),
   })
   return cliResult(ran)
 }

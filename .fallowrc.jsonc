@@ -101,6 +101,8 @@
     // The entry the build makes tanstack-source-module.js from
     // (scripts/vite/tanstack-source-lazy-module.ts); it imports the peers slot.
     "src/main/adapters/source-control/tanstack-source-module/tanstack-source-module-entry.ts",
+    // The entry the build makes gitlab-module.js from (scripts/vite/gitlab-lazy-module.ts).
+    "src/main/adapters/source-control/gitlab-module/gitlab-module-entry.ts",
     // Project Pi extensions: Pi loads every file here by convention; nothing imports them.
     ".pi/extensions/*.ts",
     // Tool configs loaded by name from the project root (react-doctor, oxlint).
@@ -425,6 +427,11 @@
     {
       "file": "src/main/adapters/source-control/tanstack-source-module/tanstack-source-module-peers.ts",
       "exports": ["tanstackSourcePeer"]
+    },
+    // The same for the GitLab module (scripts/vite/gitlab-lazy-module.ts).
+    {
+      "file": "src/main/adapters/source-control/gitlab-module/gitlab-module-peers.ts",
+      "exports": ["gitlabPeer"]
     },
     // The same for the pull request tools' module (scripts/vite/pull-request-tools-lazy-module.ts).
     {

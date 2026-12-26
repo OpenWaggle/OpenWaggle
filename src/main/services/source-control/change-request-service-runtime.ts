@@ -1,4 +1,3 @@
-import type { SOURCE_CONTROL_PROVIDER_IDS } from '@shared/types/change-request'
 import { sourceControlHostKey } from '@shared/types/source-control'
 import type { GithubAccountReadOptions } from '../../adapters/source-control/github-change-requests/github-account-reads'
 import {
@@ -18,37 +17,24 @@ import {
   resolvedCredential,
   unwrappedCredential,
 } from './change-request-driver-credentials'
-import { loadTanstackSourceDriver } from './change-request-provider-runtime'
+import { loadGitlabDriver, loadTanstackSourceDriver } from './change-request-provider-runtime'
 import { reportChangeRequestNotice } from './found-change-request-listener'
 import { invalidateProviderCredential, resolveProviderCredential } from './provider-credential-host'
 import { type ProviderTokenLogin, tokenLoginFor } from './provider-token-login'
 import { sourceControlSettingsAccess } from './source-control-runtime'
-import {
-  rememberingProviderForRepository,
-  rememberRepositoryAccount,
-} from './working-tree-source-control'
+import { rememberRepositoryAccount } from './working-tree-source-control'
 
 /*
- * The process's one change-request service (ADR 0098). GitHub is served by the GitHub API driver,
- * whose token comes from the Provider credential resolver and whose module loads on its first
- * call; GitLab by its CLI adapter, bound per call to the Provider account remembered for the
- * repository. Checking a request out stays on the CLI port for both (the API driver has no
- * checkout): `change-request-operations.ts` `checkoutChangeRequest`.
+ * The process's one change-request service (ADR 0098, ADR 0109). GitHub and TanStack Source are
+ * served by their API drivers, whose tokens come from the Provider credential resolver; GitLab by
+ * its `glab api` driver, with glab's own sign-in. Each driver's module loads on its first call.
+ * Checking a request out stays on the CLI port (no driver declares `checkout`):
+ * `change-request-operations.ts` `checkoutChangeRequest`.
  */
 
 let configured: LazyChangeRequestService | null = null
 let liveGithub: Promise<ReturnType<GithubChangeRequestsApi['createGithubChangeRequests']>> | null =
   null
-
-/** The CLI adapter of one provider as a change-request driver. */
-function legacyCliDriver(
-  api: GithubChangeRequestsApi,
-  id: (typeof SOURCE_CONTROL_PROVIDER_IDS)[number],
-) {
-  return api.createLegacyCliChangeRequestDriver(id, (repository) =>
-    rememberingProviderForRepository(repository, sourceControlSettingsAccess()),
-  )
-}
 
 /** The GitHub driver's credential source over the Provider credential resolver. */
 export function githubCredentialFor(
@@ -110,15 +96,15 @@ function liveGithubChangeRequests() {
 }
 
 /**
- * The drivers of the Session Host: the GitHub API driver, the TanStack Source driver (its module
- * loads on its first call) and the glab CLI driver.
+ * The drivers of the Session Host: the GitHub API driver, and the TanStack Source and GitLab
+ * drivers, each registered by its declared capabilities and loaded on its first call.
  */
 export async function liveChangeRequestDrivers(api: GithubChangeRequestsApi) {
   const github = await liveGithubChangeRequests()
   const drivers: readonly ChangeRequestDriver[] = [
     github.driver,
     api.lazyTanstackSourceDriver(loadTanstackSourceDriver),
-    legacyCliDriver(api, 'gitlab'),
+    api.lazyGitlabDriver(loadGitlabDriver),
   ]
   return drivers
 }

@@ -31,6 +31,7 @@ import {
 } from '../github-driver/github-driver-failure'
 import { createAccountRetryingDriver, type GithubAccountReadOptions } from './github-account-reads'
 import { lazyChangeRequestDriver } from '../../../services/source-control/change-request-lazy-driver'
+import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from '../gitlab-driver/gitlab-capabilities'
 import {
   TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES,
   TANSTACK_SOURCE_PROVIDER_ID,
@@ -231,11 +232,11 @@ export function createGithubChangeRequests(options: GithubChangeRequestsOptions)
 export type GithubChangeRequests = ReturnType<typeof createGithubChangeRequests>
 
 /*
- * The change-request service and the CLI driver live in this module too, so neither is part of the
- * main bundle that every process reads at startup (github-change-requests-module.ts).
+ * The change-request service lives in this module too, so it is not part of the main bundle that
+ * every process reads at startup (github-change-requests-module.ts). Any provider's first call
+ * loads it, and with it this file; the GitHub driver object is made for a GitHub call only.
  */
 export { createChangeRequestService } from '../../../services/source-control/change-request-service'
-export { createLegacyCliChangeRequestDriver } from '../legacy-cli-change-request-driver'
 
 /**
  * The TanStack Source driver, registered by its declared capabilities; `load` brings its own lazy
@@ -244,6 +245,14 @@ export { createLegacyCliChangeRequestDriver } from '../legacy-cli-change-request
 export function lazyTanstackSourceDriver(load: () => Promise<ChangeRequestDriver>) {
   return lazyChangeRequestDriver(
     { id: TANSTACK_SOURCE_PROVIDER_ID, capabilities: TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES },
+    load,
+  )
+}
+
+/** The GitLab driver, registered the same way (ADR 0109). */
+export function lazyGitlabDriver(load: () => Promise<ChangeRequestDriver>) {
+  return lazyChangeRequestDriver(
+    { id: 'gitlab', capabilities: GITLAB_CHANGE_REQUEST_CAPABILITIES },
     load,
   )
 }

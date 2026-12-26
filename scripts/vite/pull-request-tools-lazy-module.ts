@@ -5,6 +5,7 @@ import {
   PULL_REQUEST_TOOLS_PEER_SOURCES,
 } from '../../src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file'
 import { GITHUB_CHANGE_REQUESTS_LAZY_MODULE } from './github-change-requests-lazy-module'
+import { GITLAB_LAZY_MODULE } from './gitlab-lazy-module'
 import { TANSTACK_SOURCE_LAZY_MODULE } from './tanstack-source-lazy-module'
 import type { MainLazyModule } from './main-lazy-modules'
 
@@ -36,5 +37,6 @@ export const PULL_REQUEST_TOOLS_LAZY_MODULE: MainLazyModule = {
 export const SOURCE_CONTROL_LAZY_MODULES: readonly MainLazyModule[] = [
   GITHUB_CHANGE_REQUESTS_LAZY_MODULE,
   TANSTACK_SOURCE_LAZY_MODULE,
+  GITLAB_LAZY_MODULE,
   PULL_REQUEST_TOOLS_LAZY_MODULE,
 ]

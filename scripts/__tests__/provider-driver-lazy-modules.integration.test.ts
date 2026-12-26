@@ -2,10 +2,13 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { loadGitlabModule } from '../../src/main/adapters/source-control/gitlab-module/gitlab-module'
+import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from '../../src/main/adapters/source-control/gitlab-driver/gitlab-capabilities'
 import { loadTanstackSourceModule } from '../../src/main/adapters/source-control/tanstack-source-module/tanstack-source-module'
 import { TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES } from '../../src/main/adapters/source-control/tanstack-source-driver/tanstack-source-capabilities'
 import { sharedModuleCopyFailures } from '../main-bundle-lazy-modules'
 import { packageMembersRead } from '../package-members-read'
+import { GITLAB_LAZY_MODULE } from '../vite/gitlab-lazy-module'
 import { MAIN_LAZY_MODULE_DEFINE } from '../vite/main-lazy-module-define'
 import { buildMainLazyModule, type MainLazyModule } from '../vite/main-lazy-modules'
 import { TANSTACK_SOURCE_LAZY_MODULE } from '../vite/tanstack-source-lazy-module'
@@ -78,6 +81,7 @@ beforeAll(async () => {
   await mkdir(path.resolve('.tmp'), { recursive: true })
   outDir = await mkdtemp(path.resolve('.tmp', 'provider-driver-lazy-modules-'))
   await build(TANSTACK_SOURCE_LAZY_MODULE, 'loadTanstackSource', loadTanstackSourceModule)
+  await build(GITLAB_LAZY_MODULE, 'loadGitlab', loadGitlabModule)
 }, 240_000)
 
 afterAll(async () => {
@@ -90,7 +94,10 @@ function builtOf(module: MainLazyModule) {
   return result
 }
 
-const MODULES = [['TanStack Source', TANSTACK_SOURCE_LAZY_MODULE]] as const
+const MODULES = [
+  ['TanStack Source', TANSTACK_SOURCE_LAZY_MODULE],
+  ['GitLab', GITLAB_LAZY_MODULE],
+] as const
 
 describe.each(MODULES)('the emitted %s module', (_name, module) => {
   it('holds none of its peers and no package: the main bundle hands each over', () => {
@@ -174,5 +181,24 @@ describe('the drivers the emitted modules build', () => {
       id: 'tanstack-source',
       capabilities: TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES,
     })
+  })
+
+  it('makes the GitLab driver with the capabilities the service registered', () => {
+    const api = builtOf(GITLAB_LAZY_MODULE).api
+    const create: unknown =
+      typeof api === 'object' && api !== null
+        ? Reflect.get(api, 'createGitlabChangeRequests')
+        : null
+    expect(typeof create).toBe('function')
+    const made: unknown =
+      typeof create === 'function'
+        ? create({
+            glab: async () => ({ stdout: '', stderr: '', code: 1, missing: true }),
+          })
+        : null
+    const driver: unknown =
+      typeof made === 'object' && made !== null ? Reflect.get(made, 'driver') : null
+
+    expect(driver).toMatchObject({ id: 'gitlab', capabilities: GITLAB_CHANGE_REQUEST_CAPABILITIES })
   })
 })

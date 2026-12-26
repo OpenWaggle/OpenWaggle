@@ -1,11 +1,10 @@
-import {
-  type ChangeRequestCapabilities,
-  type ChangeRequestOutcome,
-  type ChangeRequestRepositoryTarget,
-  NO_CHANGE_REQUEST_CAPABILITIES,
+import type {
+  ChangeRequestOutcome,
+  ChangeRequestRepositoryTarget,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import type { GitlabApi } from './gitlab-api-client'
+import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from './gitlab-capabilities'
 import { runAction } from './gitlab-driver-actions'
 import { readActivity } from './gitlab-driver-activity'
 import { readCheckLogs, rerunChecks } from './gitlab-driver-check-runs'
@@ -54,48 +53,7 @@ import {
  * directory, so a target without `workingPath` is read like any other and the service may cache it.
  */
 
-export const GITLAB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
-  ...NO_CHANGE_REQUEST_CAPABILITIES,
-  listStates: ['open', 'closed', 'merged', 'all'],
-  activity: true,
-  checks: true,
-  checkLogs: true,
-  rerunChecks: true,
-  diff: true,
-  diffAtCommit: true,
-  commits: true,
-  fileContents: true,
-  viewerPermissions: true,
-  actions: [
-    'merge',
-    'ready',
-    'draft',
-    'close',
-    'reopen',
-    'delete-branch',
-    'update-branch',
-    'enable-auto-merge',
-    'disable-auto-merge',
-  ],
-  mergeMethods: ['merge', 'squash'],
-  updateBranchMethods: ['rebase'],
-  edit: true,
-  editBase: true,
-  comment: true,
-  editComment: true,
-  threadReplies: true,
-  resolveThreads: true,
-  reactions: true,
-  reviewVerdicts: ['comment', 'approve'],
-  lineComments: true,
-  reviewers: true,
-  labels: true,
-  create: true,
-  draftRequests: true,
-  defaultBranch: true,
-  branchLookup: true,
-  forkLookups: true,
-}
+export { GITLAB_CHANGE_REQUEST_CAPABILITIES } from './gitlab-capabilities'
 
 export function createGitlabChangeRequests(options: GitlabChangeRequestsOptions) {
   /** A call on the target's host, which never throws. */
