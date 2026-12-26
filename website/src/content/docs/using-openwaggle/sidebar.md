@@ -70,7 +70,7 @@ The other five are behind **More**:
 - **MCP**, your MCP servers. See [MCP connections](/docs/configuration/mcp).
 - **Waggle Mode**, your Sequential Waggle pairs, Parallel Waggle lineups and their defaults. See [Waggle](/docs/using-openwaggle/waggle-mode).
 
-These lists show the order of a new install. If your install saved a page order before an update added **Pull requests**, it keeps your order and puts **Pull requests** last, behind **More**. To bring it forward, choose **More**, then **Arrange pages…**, and move **Pull requests** above the line. [Arrange the pages](#arrange-the-pages) has the other ways.
+These lists show the order of a new install. An update that adds **Pull requests** puts it first too, unless you arranged your pages before. Then it keeps your order and puts **Pull requests** last, behind **More**. To bring it forward, choose **More**, then **Arrange pages…**, and move **Pull requests** above the line. [Arrange the pages](#arrange-the-pages) has the other ways.
 
 **More** shows how many pages it holds. Click it to open one of them. The settings each page holds are listed in the [Settings reference](/docs/reference/settings#sidebar-pages).
 

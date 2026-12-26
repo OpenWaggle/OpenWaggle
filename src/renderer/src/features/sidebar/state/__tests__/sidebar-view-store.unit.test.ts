@@ -236,7 +236,54 @@ describe('sidebar view store', () => {
     ])
   })
 
-  it('puts Pull requests tenth, behind More, for an order saved before the page existed', async () => {
+  it('puts Pull requests first for an install that still holds the old default order', async () => {
+    // What every install saved before #702 added Pull requests, unless the person arranged pages.
+    const oldDefault = [
+      'scheduled',
+      'memory',
+      'usage',
+      'archived',
+      'skills',
+      'agents',
+      'extensions',
+      'mcp',
+      'waggle',
+    ]
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ state: { pageOrder: oldDefault }, version: 1 }),
+    )
+
+    await relaunch()
+
+    expect(useSidebarViewStore.getState().pageOrder).toEqual(['pull-requests', ...oldDefault])
+  })
+
+  it('keeps Pull requests last once the person put it there', async () => {
+    // The old default with Pull requests after it is a choice: the page existed when it was saved.
+    const chosen = [
+      'scheduled',
+      'memory',
+      'usage',
+      'archived',
+      'skills',
+      'agents',
+      'extensions',
+      'mcp',
+      'waggle',
+      'pull-requests',
+    ]
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ state: { pageOrder: chosen }, version: 1 }),
+    )
+
+    await relaunch()
+
+    expect(useSidebarViewStore.getState().pageOrder).toEqual(chosen)
+  })
+
+  it('puts Pull requests tenth, behind More, for an order the person arranged before the page existed', async () => {
     // The nine pages an install saved before #702 added Pull requests, in a person's order.
     const saved = [
       'memory',

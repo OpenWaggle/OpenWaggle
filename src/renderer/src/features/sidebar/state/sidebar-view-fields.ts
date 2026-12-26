@@ -42,8 +42,34 @@ export function sanitizeChatsHeightPx(value: unknown) {
 }
 
 /**
+ * The default order before Pull requests joined it (issue #702). The sidebar saves the order with
+ * its other preferences, so an install up to 1.0.0-beta.58 holds exactly this unless the person
+ * arranged the pages.
+ */
+const PAGE_ORDER_BEFORE_PULL_REQUESTS: readonly SidebarPageId[] = [
+  'scheduled',
+  'memory',
+  'usage',
+  'archived',
+  'skills',
+  'agents',
+  'extensions',
+  'mcp',
+  'waggle',
+]
+
+function isOrderBeforePullRequests(order: readonly SidebarPageId[]) {
+  return (
+    order.length === PAGE_ORDER_BEFORE_PULL_REQUESTS.length &&
+    order.every((id, index) => id === PAGE_ORDER_BEFORE_PULL_REQUESTS[index])
+  )
+}
+
+/**
  * Every page once, in the person's order: unknown ids and repeats are dropped, and a page the
- * saved order does not name (one added in a later version) joins at the end.
+ * saved order does not name (one added in a later version) joins at the end. One saved order is
+ * no choice of the person's: the default from before Pull requests existed. It becomes today's
+ * default, so the new page is first there as on a new install (ADR 0093).
  */
 export function sanitizePageOrder(value: unknown) {
   // A Set keeps the first place of each page, in insertion order.
@@ -53,6 +79,7 @@ export function sanitizePageOrder(value: unknown) {
       if (typeof entry === 'string' && isSidebarPageId(entry)) order.add(entry)
     }
   }
+  if (isOrderBeforePullRequests([...order])) return [...SIDEBAR_PAGE_IDS]
   for (const id of SIDEBAR_PAGE_IDS) order.add(id)
   return [...order]
 }
