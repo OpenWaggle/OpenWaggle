@@ -24,7 +24,8 @@ type Kind<K extends SourceControlAttention['kind']> = Extract<SourceControlAtten
 const HOST_CHOICES = [
   ['github', 'GitHub'],
   ['gitlab', 'GitLab'],
-  ['unsupported', 'Neither'],
+  ['tanstack-source', 'TanStack Source'],
+  ['unsupported', 'None of these'],
 ] as const
 
 const DECLARATION_DECISIONS = [
@@ -54,23 +55,36 @@ function listedNames(names: readonly string[]) {
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`
 }
 
+/** The token variables the Host holds that do not apply to this host, as a sentence. */
+function unusedText(ignored: readonly string[], host: string) {
+  if (ignored.length === 0) return ''
+  return ` ${listedNames(ignored)} ${ignored.length === 1 ? 'does' : 'do'} not apply to ${host}.`
+}
+
 /**
  * Where the sign-in comes from. GitHub (ADR 0098): a saved token, then the Session Host's token
- * variables for the host, then gh, except checkout, which only gh does. GitLab: only glab's
- * stored sign-in.
+ * variables for the host, then gh, except checkout, which only gh does. TanStack Source (ADR
+ * 0109): a saved token, then SRC_TOKEN on src's default host, then src; Git checks its branches
+ * out. GitLab: only glab's stored sign-in.
  */
 function TokenSourcesNote({ attention }: { readonly attention: Kind<'not-signed-in'> }) {
   const ignored = attention.ignoredTokenVariables
   if (attention.provider === 'github') {
-    const unused =
-      ignored.length === 0
-        ? ''
-        : ` ${listedNames(ignored)} ${ignored.length === 1 ? 'does' : 'do'} not apply to ${attention.host}.`
+    const unused = unusedText(ignored, attention.host)
     return (
       <p className="text-xs text-text-tertiary">
         To read, create and merge pull requests, OpenWaggle uses a token saved in Settings, then the
         Session Host's token variables, then {attention.cli}'s sign-in. Checking out a pull
         request's branch needs {attention.cli}'s sign-in.{unused}
+      </p>
+    )
+  }
+  if (attention.provider === 'tanstack-source') {
+    return (
+      <p className="text-xs text-text-tertiary">
+        To read, create and merge pull requests, OpenWaggle uses a token saved in Settings, then
+        SRC_TOKEN on {attention.cli}'s default host, then {attention.cli}'s sign-in.
+        {unusedText(ignored, attention.host)}
       </p>
     )
   }
@@ -92,7 +106,7 @@ function AttentionBody({
   return matchBy(attention, 'kind')
     .with('choose-provider', (current) => (
       <>
-        <NoticeTitle>Is {current.host} GitHub or GitLab?</NoticeTitle>
+        <NoticeTitle>Is {current.host} GitHub, GitLab or TanStack Source?</NoticeTitle>
         <NoticeActions>
           {HOST_CHOICES.map(([provider, label]) => (
             <ChoiceButton

@@ -58,6 +58,9 @@ describe('changeRequestProviderFromUrl', () => {
     ['https://gitlab.example/o/r', 'gitlab'],
     ['https://example.com/o/r', null],
     ['not a url', null],
+    // Fails against the `/pull/` test that read every such address as GitHub's.
+    ['https://source.tanstack.com/@o/r/pull/7', 'tanstack-source'],
+    ['https://code.corp.example/o/r/pull/7', null],
   ] as const)('reads %s as %s', (url, provider) => {
     expect(changeRequestProviderFromUrl(url)).toBe(provider)
   })
@@ -82,6 +85,12 @@ describe('providerSiteLabel', () => {
     expect(providerSiteLabel(null, 'https://gitlab.com/o/r')).toBe('Open on GitLab')
     expect(providerSiteLabel(null, 'https://code.corp.example/o/r')).toBe(
       'Open on code.corp.example',
+    )
+    expect(providerSiteLabel('tanstack-source', 'https://src.corp.example/@o/r/pull/7')).toBe(
+      'Open on TanStack Source',
+    )
+    expect(providerSiteLabel(null, 'https://source.tanstack.com/@o/r/pull/7')).toBe(
+      'Open on TanStack Source',
     )
   })
 })

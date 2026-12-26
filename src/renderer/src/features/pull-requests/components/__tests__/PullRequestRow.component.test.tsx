@@ -88,13 +88,39 @@ describe('a request row (story 37)', () => {
     expect(button).not.toHaveTextContent('project')
   })
 
-  it('marks a GitLab merge request, and only GitLab', () => {
+  it('marks a GitLab merge request', () => {
     const gitlab = pageRow(7, {
       repository: { provider: 'gitlab', host: 'gitlab.com', owner: 'acme', repository: 'jotter' },
     })
     const { button } = renderRow(gitlab)
     expect(button).toHaveTextContent('Open merge request: Request 7')
+    expect(button).toHaveTextContent('acme/jotter !7')
     expect(within(button).getByTitle('GitLab, gitlab.com')).toHaveTextContent('GL')
+  })
+
+  // Fails against `provider === 'gitlab' ? { mark: 'GL', name: 'GitLab' } : null` in
+  // pull-request-row-presentation.ts, which drew a TanStack Source row as a GitHub one.
+  it('marks a TanStack Source pull request and numbers it as GitHub does', () => {
+    const source = pageRow(7, {
+      repository: {
+        provider: 'tanstack-source',
+        host: 'source.tanstack.com',
+        owner: 'acme',
+        repository: 'jotter',
+      },
+    })
+    const { button } = renderRow(source)
+    expect(button).toHaveTextContent('Open pull request: Request 7')
+    expect(button).toHaveTextContent('acme/jotter #7')
+    expect(within(button).getByTitle('TanStack Source, source.tanstack.com')).toHaveTextContent(
+      'SRC',
+    )
+  })
+
+  it('draws no mark for GitHub, the common case', () => {
+    const { button } = renderRow()
+    expect(button.querySelector('[title^="GitHub"]')).toBeNull()
+    expect(button).toHaveTextContent('Open pull request')
   })
 
   it('shows no Sessions line when no Session links the request', () => {

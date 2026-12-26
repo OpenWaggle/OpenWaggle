@@ -156,7 +156,9 @@ describe('Session Summary change request rows', () => {
       />,
     )
 
-    expect(screen.getByText('Is git.corp.example GitHub or GitLab?')).toBeInTheDocument()
+    expect(
+      screen.getByText('Is git.corp.example GitHub, GitLab or TanStack Source?'),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create PR' })).toBeNull()
   })
 

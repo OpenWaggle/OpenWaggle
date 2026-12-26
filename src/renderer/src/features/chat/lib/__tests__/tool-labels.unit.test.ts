@@ -81,6 +81,22 @@ describe('openWaggleToolLabel', () => {
     )
   })
 
+  // Fails against the fixed "pull request" and `#` of tool-labels-pull-requests.ts.
+  it('says "merge request" and `!` for a call that names a GitLab address', () => {
+    const url = 'https://gitlab.com/acme/app/-/merge_requests/212'
+    expect(labelOf('pull_request_read', { url }).done).toBe('Read merge request · !212')
+    expect(labelOf('pull_request_merge', { url }).running).toBe('Merging merge request · !212...')
+    expect(labelOf('pull_request_review', { verdict: 'approve', url }).requested).toBe(
+      'Requested merge request review · !212',
+    )
+    expect(labelOf('pull_request_watch', { action: 'stop', url, number: 212 }).done).toBe(
+      'Stopped merge request watch · !212',
+    )
+    expect(
+      labelOf('pull_request_read', { url: 'https://source.tanstack.com/@acme/app/pull/7' }).done,
+    ).toBe('Read pull request · #7')
+  })
+
   it('describes OpenWaggle docs lookups by query or topic', () => {
     expect(labelOf('openwaggle_docs', { action: 'search', query: 'hives' }).done).toBe(
       'Searched OpenWaggle docs · hives',

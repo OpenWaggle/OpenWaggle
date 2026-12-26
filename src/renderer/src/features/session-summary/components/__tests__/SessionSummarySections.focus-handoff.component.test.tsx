@@ -101,7 +101,7 @@ describe('Session Summary focus after a source-control fix', () => {
 
   it('moves focus to the section heading when the row goes away', async () => {
     await chooseThenResolve(
-      'Neither',
+      'None of these',
       fromPartial<VcsStatus>({ ...UNKNOWN_HOST, sourceControlAttention: null }),
     )
 

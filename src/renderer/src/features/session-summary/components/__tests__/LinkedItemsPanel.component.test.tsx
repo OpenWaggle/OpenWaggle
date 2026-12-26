@@ -20,6 +20,21 @@ const GITLAB_LINK = link({
   },
 })
 
+const SOURCE_URL = 'https://src.corp.example/@team/app/pull/7'
+
+/** A TanStack Source pull request on a self-hosted server. */
+const SOURCE_LINK = link({
+  key: 'tanstack-source:src.corp.example/@team/app#7',
+  identity: {
+    provider: 'tanstack-source',
+    host: 'src.corp.example',
+    owner: 'team',
+    repository: 'app',
+    number: 7,
+    url: SOURCE_URL,
+  },
+})
+
 const mocks = vi.hoisted(() => ({
   listLinkedChangeRequests: vi.fn(),
   getChangeRequestOpenDestination: vi.fn(),
@@ -114,6 +129,20 @@ describe('Linked items', () => {
     expect(await screen.findByRole('button', { name: '#52 actions' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: '!212 actions' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Pull and merge requests' })).toBeInTheDocument()
+  })
+
+  // Fails against `providers.size !== 1` in LinkedItemsPanel.tsx's terminologyOf, and against
+  // LinkedChangeRequestRow.tsx's siteLabel, which passed only GitHub and GitLab on, so the
+  // `/pull/7` address read as GitHub's.
+  it('says "pull requests" for GitHub and TanStack Source together, and names each site', async () => {
+    const user = userEvent.setup()
+    mocks.listLinkedChangeRequests.mockResolvedValue([link(), SOURCE_LINK])
+    renderPanel()
+
+    await user.click(await screen.findByRole('button', { name: '#7 actions' }))
+    expect(screen.getByRole('menuitem', { name: 'Open on TanStack Source' })).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Pull requests' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Link a pull request' })).toBeInTheDocument()
   })
 
   it('shows why the list failed and reads it again on request', async () => {

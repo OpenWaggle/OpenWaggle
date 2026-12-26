@@ -115,11 +115,11 @@ When OpenWaggle cannot read a request, the row and the inspector say what is mis
 | CLI missing | The install command for `gh` or `glab`. For GitHub, only when no token is saved or set |
 | Signed out | **Sign in to** and the host name |
 | No access | The accounts it tried, and **Sign in with another account** |
-| Unknown host | A one-time question: GitHub, GitLab, or **Neither** |
+| Unknown host | A one-time question: GitHub, GitLab, TanStack Source, or **None of these** |
 
-OpenWaggle looks for a missing CLI again when the window gets focus back. **Sign in to** runs `gh auth login --hostname` with that host, or the `glab` equivalent, in a new terminal tab of the session. **Sign in with another account** adds an account to the CLI when none of the accounts it tried can see the repository. Choose **Neither** for a host that is neither GitHub nor GitLab, and OpenWaggle stops asking.
+OpenWaggle looks for a missing CLI again when the window gets focus back. **Sign in to** runs `gh auth login --hostname` with that host, or the `glab` or `src` equivalent, in a new terminal tab of the session. **Sign in with another account** adds an account to the CLI when none of the accounts it tried can see the repository. Choose **None of these** for a host that is not GitHub, GitLab or TanStack Source, and OpenWaggle stops asking.
 
-The sign-in terminal tab clears `GH_TOKEN`, `GITHUB_TOKEN` and `GITLAB_TOKEN`, because the CLI refuses to sign in while they are set. The CLI handles single sign-on in your browser. For GitLab, OpenWaggle always uses `glab`'s stored sign-in and ignores the GitLab token variables.
+The sign-in terminal tab clears `GH_TOKEN`, `GITHUB_TOKEN`, `GITLAB_TOKEN` and `SRC_TOKEN`, because the CLI refuses to sign in while they are set. The CLI handles single sign-on in your browser. For GitLab, OpenWaggle always uses `glab`'s stored sign-in and ignores the GitLab token variables.
 
 When GitHub refuses a credential, the message names the one OpenWaggle used. A refused saved token says to replace or remove it in Settings. A refused token variable names the variable. If an organization requires single sign-on for the token, the message carries GitHub's link to authorize it.
 

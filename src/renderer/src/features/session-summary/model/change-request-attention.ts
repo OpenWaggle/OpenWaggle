@@ -7,6 +7,15 @@ export const SOURCE_CONTROL_CLI_INSTALL_GUIDES: Readonly<Record<SourceControlCli
   src: 'https://source.tanstack.com/docs',
 }
 
+/** TanStack Source's public host; a self-hosted one is known only from the remote. */
+const TANSTACK_SOURCE_HOST = 'source.tanstack.com'
+
+const SITE_NAMES: Readonly<Record<SourceControlProviderId, string>> = {
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  'tanstack-source': 'TanStack Source',
+}
+
 const WINGET_PACKAGES: Readonly<Record<Exclude<SourceControlCli, 'src'>, string>> = {
   gh: 'GitHub.cli',
   glab: 'GLab.GLab',
@@ -30,7 +39,11 @@ export function effectiveChangeRequestAttention(status: VcsStatus | null) {
   return local ?? null
 }
 
-/** Best-effort provider of a change request URL, for provider-specific fallback copy. */
+/**
+ * Best-effort provider of a change request URL, for provider-specific fallback copy. GitHub and
+ * TanStack Source share the `/pull/7` path, so only the host names either of them; any other host
+ * is named by itself.
+ */
 export function changeRequestProviderFromUrl(url: string) {
   let parsed: URL
   try {
@@ -41,9 +54,8 @@ export function changeRequestProviderFromUrl(url: string) {
   if (parsed.pathname.includes('/-/merge_requests/') || parsed.hostname.includes('gitlab')) {
     return 'gitlab' as const
   }
-  if (/\/pull\/\d+/u.test(parsed.pathname) || parsed.hostname.includes('github')) {
-    return 'github' as const
-  }
+  if (parsed.hostname === TANSTACK_SOURCE_HOST) return 'tanstack-source' as const
+  if (parsed.hostname.includes('github')) return 'github' as const
   return null
 }
 
@@ -68,13 +80,12 @@ export function sourceControlCliInstallCommand(
 }
 
 /**
- * Label for opening a provider page: "Open on GitHub" / "Open on GitLab", or the page's host when
- * the provider is unknown.
+ * Label for opening a provider page: "Open on GitHub", "Open on GitLab" or "Open on TanStack
+ * Source", or the page's host when the provider is unknown.
  */
 export function providerSiteLabel(provider: SourceControlProviderId | null, url: string) {
   const resolved = provider ?? changeRequestProviderFromUrl(url)
-  if (resolved === 'github') return 'Open on GitHub'
-  if (resolved === 'gitlab') return 'Open on GitLab'
+  if (resolved !== null) return `Open on ${SITE_NAMES[resolved]}`
   try {
     return `Open on ${new URL(url).hostname}`
   } catch {

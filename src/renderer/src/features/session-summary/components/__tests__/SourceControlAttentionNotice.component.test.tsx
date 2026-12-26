@@ -89,11 +89,14 @@ describe('SourceControlAttentionNotice', () => {
   it.each([
     ['GitHub', 'github'],
     ['GitLab', 'gitlab'],
-    ['Neither', 'unsupported'],
+    ['TanStack Source', 'tanstack-source'],
+    ['None of these', 'unsupported'],
   ] as const)('records %s as the provider of an unknown host', async (label, provider) => {
     const { onRecheck } = renderNotice({ kind: 'choose-provider', host: 'git.corp.example' })
 
-    expect(screen.getByText('Is git.corp.example GitHub or GitLab?')).toBeInTheDocument()
+    expect(
+      screen.getByText('Is git.corp.example GitHub, GitLab or TanStack Source?'),
+    ).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: label }))
 
     await waitFor(() => expect(onRecheck).toHaveBeenCalledOnce())
