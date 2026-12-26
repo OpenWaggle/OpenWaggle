@@ -15,6 +15,15 @@ describe('process exit reports', () => {
     })
   })
 
+  it('writes no message from a process type or path Electron did not give', () => {
+    const scrubbed = scrubSentryEvent({
+      message: 'crashed at /Users/alice/acme-secret/notes.md',
+      tags: { 'openwaggle.exited_process': 'acme-secret', 'openwaggle.process_exit': 'crashed' },
+    })
+
+    expect(scrubbed).toMatchObject({ message: 'unknown' })
+  })
+
   it('keeps the exit code of a release that sends one', () => {
     const scrubbed = scrubSentryEvent({
       message: "'GPU' process exited with 'crashed' (exit code 11)",
