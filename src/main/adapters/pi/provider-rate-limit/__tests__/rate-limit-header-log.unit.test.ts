@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { loggedRateLimitHeaders, rateLimitResponseLogData } from '../rate-limit-header-log'
+import { loggedRateLimitHeaders, rateLimitResponseLogData } from '../rate-limit-headers'
 
 const SECRET = 'sk-ant-secret-value'
 

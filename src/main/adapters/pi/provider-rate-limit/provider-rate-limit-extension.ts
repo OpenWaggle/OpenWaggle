@@ -18,8 +18,11 @@ import {
   anthropicResponseUsage,
 } from '../provider-usage/anthropic-usage'
 import { withProviderWaitSentence } from './provider-wait-sentence'
-import { rateLimitResponseLogData } from './rate-limit-header-log'
-import { PROVIDER_RATE_LIMIT_WAIT_CAP_MS, providerRateLimitWaitMs } from './rate-limit-headers'
+import {
+  PROVIDER_RATE_LIMIT_WAIT_CAP_MS,
+  providerRateLimitWaitMs,
+  rateLimitResponseLogData,
+} from './rate-limit-headers'
 
 const TOO_MANY_REQUESTS = 429
 
