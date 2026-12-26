@@ -194,9 +194,11 @@ export function mergeVerdict(input: MergeBlockerInput) {
       ? named
       : [unavailable, ...(details.merge.allowed ? [] : checks.mayBlock)]
   // The host's own sentence while its mergeability is unknown says it is still working that out
-  // (GitHub's `UNKNOWN`): it waits. Every other sentence of the host's is a refusal.
-  const hostWorking = named.length === 0 && details.mergeability === 'unknown'
-  const waits = new Set([...checks.running, ...(hostWorking && unavailable ? [unavailable] : [])])
+  // (GitHub's `UNKNOWN`): it waits. Every other sentence of the host's is a refusal, and so is each
+  // of OpenWaggle's (no merge method, no head commit, a refusal the host gave no reason for).
+  const hostOwn = details.merge.allowed ? null : details.merge.reason
+  const hostWorking = named.length === 0 && details.mergeability === 'unknown' ? hostOwn : null
+  const waits = new Set([...checks.running, ...(hostWorking === null ? [] : [hostWorking])])
   const kindOf = (blocker: string) => {
     const kind: BlockerKind = blocker === draft ? 'draft' : waits.has(blocker) ? 'waits' : 'blocks'
     return kind

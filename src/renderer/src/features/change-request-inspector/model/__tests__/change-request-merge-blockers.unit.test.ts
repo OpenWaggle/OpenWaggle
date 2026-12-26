@@ -197,4 +197,26 @@ describe('mergeVerdict', () => {
       ),
     ).toEqual([[working, 'blocks']])
   })
+
+  // Checked against `hostWorking` in change-request-merge-blockers.ts: with the mergeability
+  // unknown, every sentence of OpenWaggle's own also got the Waiting mark.
+  it('marks only the host’s own sentence as waiting while its mergeability is unknown', () => {
+    const kindsOf = (
+      merge: VcsChangeRequestDetails['merge'],
+      headCommit: string | null = 'abc',
+    ) => {
+      const verdict = mergeVerdict({
+        details: details({ mergeability: 'unknown', merge, headCommit }),
+        checks: [],
+        noun,
+        site,
+      })
+      return verdict.kind === 'blocked' ? [...verdict.kinds.values()] : verdict.kind
+    }
+
+    expect(kindsOf({ allowed: true, reason: null, methods: [] })).toEqual(['blocks'])
+    expect(kindsOf({ allowed: true, reason: null, methods: ['merge'] }, null)).toEqual(['blocks'])
+    expect(kindsOf({ allowed: false, reason: null, methods: ['merge'] })).toEqual(['blocks'])
+    expect(kindsOf({ allowed: false, reason: 'Still working.', methods: [] })).toEqual(['waits'])
+  })
 })
