@@ -82,7 +82,7 @@ function reportProcessExit(exitedProcess: string, reason: string, exitCode: numb
     // The only fact that tells the causes of a crash apart, since no native dump is uploaded.
     [PROCESS_EXIT_CODE_TAG]: String(exitCode),
   }
-  // Scrubbing drops this message like any other; the endpoint writes it again from the tags.
+  // Scrubbing drops this message like any other; the endpoint writes one from the tags.
   captureMessage(`'${exitedProcess}' process exited with '${reason}'`, {
     level: FATAL_PROCESS_EXITS.has(reason) ? 'fatal' : 'warning',
     tags,

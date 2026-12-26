@@ -116,7 +116,8 @@ function withoutValueFrameVariables(container: JsonRecord) {
  * Scrubs an error event: drops the user, machine name, breadcrumbs, request and module list,
  * keeps only allowlisted contexts, drops stack-frame variables and source lines, applies the
  * text rules, and reduces message text to error codes unless `keepsErrorReportMessageText`. The app
- * scrubs the same way before sending (src/shared/error-reporting); this is the second line.
+ * scrubs the same way before sending (src/shared/error-reporting); this is the second line. Only
+ * here does a process exit get its message, from its tags.
  */
 export function scrubSentryEvent(event: JsonRecord) {
   const scrubbed = scrubJsonRecord(
