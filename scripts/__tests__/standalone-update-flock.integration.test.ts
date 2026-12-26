@@ -104,16 +104,25 @@ function killTree(child: ChildProcess) {
 }
 
 /**
- * Writes a script under `root` that runs until killed, as a Host does, and returns its path: its
- * command line names it, for pgrep and pkill.
+ * Writes a script under `root` that signals readiness through a marker file and runs until killed,
+ * as a Host does, and returns its path and marker: the path names it for pgrep and pkill, and
+ * waiting for the marker proves the child has finished setsid(2) and execve before the launching
+ * shell exits (otherwise Effect's scoped process-group cleanup can kill it before setsid(2)).
  */
 async function lingerScript(root: string, name: string) {
   const script = path.join(root, name)
-  await fs.writeFile(script, '#!/bin/sh\nwhile :; do sleep 1; done\n', { mode: 0o755 })
+  const ready = path.join(root, `${name}.ready`)
+  await fs.writeFile(script, `#!/bin/sh\n: > "${ready}"\nwhile :; do sleep 1; done\n`, {
+    mode: 0o755,
+  })
   cleanups.push(() => {
     spawnSync('pkill', ['-KILL', '-f', script])
   })
-  return script
+  return { script, ready }
+}
+
+function waitForReadyCommand(ready: string) {
+  return `i=0; while [ ! -f "${ready}" ]; do i=$((i + 1)); [ "$i" -lt 100 ] || exit 1; sleep 0.05; done`
 }
 
 function running(script: string) {
@@ -210,42 +219,50 @@ describe.runIf(hasRealFlock())('the standalone update lock with a real flock (AD
       makeServerSystem().pipe(Effect.provide(PlatformServicesLive)),
     )
 
-    await withUpdateLock({
+    const started = await withUpdateLock({
       hostRoot: root,
       lockFile: lockOf(root),
       flock: tryFlock,
-      // As `host start` does: a process in a session of its own that outlives the command.
+      // As `host start` does: a process in a session of its own that is already running before the
+      // command exits, so Effect's scoped process-group cleanup cannot kill it before setsid(2).
       body: () =>
         Effect.runPromise(
-          system.exec('sh', ['-c', `setsid -f "${host}" >/dev/null 2>&1 </dev/null`]),
+          system.exec('sh', [
+            '-c',
+            `setsid -f "${host.script}" >/dev/null 2>&1 </dev/null; ${waitForReadyCommand(host.ready)}`,
+          ]),
         ),
     })
 
-    expect(running(host)).toBe(true)
+    expect(started.exitCode).toBe(0)
+    expect(running(host.script)).toBe(true)
     expect(await typeScriptTakes(root)).toBe(true)
   })
 
   it('lets go when install.sh ends, even with a process it started still running, but only through without_host_update_lock', async () => {
     const root = await hostRoot()
     const lingering = await lingerScript(root, 'started-by-installer')
-    const start = `sh -c '"${lingering}" >/dev/null 2>&1 </dev/null &'`
+    const startClosed = `sh -c '"${lingering.script}" >/dev/null 2>&1 </dev/null & ${waitForReadyCommand(lingering.ready)}'`
 
     const closed = await runInstallerBlock(
       ['SERVER INSTALL'],
-      `take_host_update_lock "$1"; without_host_update_lock ${start}`,
+      `take_host_update_lock "$1"; without_host_update_lock ${startClosed}`,
       [root],
     )
     expect('code' in closed ? closed.code : 0).toBe(0)
-    expect(running(lingering)).toBe(true)
+    expect(running(lingering.script)).toBe(true)
     expect(await typeScriptTakes(root)).toBe(true)
 
     // The hazard the wrapper guards against: a process that inherits descriptor 9 keeps the lock.
+    const leakedLingering = await lingerScript(root, 'leaked-by-installer')
+    const startLeaked = `sh -c '"${leakedLingering.script}" >/dev/null 2>&1 </dev/null & ${waitForReadyCommand(leakedLingering.ready)}'`
     const leaked = await runInstallerBlock(
       ['SERVER INSTALL'],
-      `take_host_update_lock "$1"; ${start}`,
+      `take_host_update_lock "$1"; ${startLeaked}`,
       [root],
     )
     expect('code' in leaked ? leaked.code : 0).toBe(0)
+    expect(running(leakedLingering.script)).toBe(true)
     expect(await typeScriptTakes(root)).toBe(false)
   })
 })
