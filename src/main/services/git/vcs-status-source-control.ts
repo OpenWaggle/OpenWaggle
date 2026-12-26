@@ -9,6 +9,7 @@ import {
   NO_OPEN_CHANGE_REQUEST,
   type OpenChangeRequestState,
 } from '../source-control/fork-change-requests'
+import { changeRequestCreationFor } from '../source-control/change-request-creation'
 import { reportFoundChangeRequest } from '../source-control/found-change-request-listener'
 import { sourceControlSettingsAccess } from '../source-control/source-control-runtime'
 import {
@@ -98,7 +99,9 @@ export async function resolveOpenChangeRequest(
   if (!refName || !primaryRemote) return NO_OPEN_CHANGE_REQUEST
   const scope = { workingPath: projectPath, refName, remote: primaryRemote }
   try {
-    return settleChangeRequest(scope, await resolveOpenChangeRequestState(projectPath, refName))
+    const { lookup, creation } = await resolveOpenChangeRequestState(projectPath, refName)
+    const state: OpenChangeRequestState = settleChangeRequest(scope, lookup)
+    return creation === undefined ? state : { ...state, changeRequestCreation: creation }
   } catch (error) {
     logger.warn('Could not look up the open change request for a working tree', {
       error: errorMessage(error),
@@ -118,18 +121,26 @@ async function resolveOpenChangeRequestState(projectPath: string, refName: strin
     probeRemote: true,
   })
   if (resolution.kind === 'undecided') {
-    return answered({ ...NO_OPEN_CHANGE_REQUEST, changeRequestAttention: resolution.attention })
+    return {
+      lookup: answered({ ...NO_OPEN_CHANGE_REQUEST, changeRequestAttention: resolution.attention }),
+    }
   }
-  if (!sourceControl) return answered(NO_OPEN_CHANGE_REQUEST)
+  if (!sourceControl) return { lookup: answered(NO_OPEN_CHANGE_REQUEST) }
   const probed =
     sourceControl.hostState.source === 'remote-refs'
       ? { sourceControlProvider: sourceControl.info, sourceControlHost: sourceControl.hostState }
       : {}
-  const current = await findCurrentChangeRequest(sourceControl, projectPath, refName, access)
+  const [current, creation] = await Promise.all([
+    findCurrentChangeRequest(sourceControl, projectPath, refName, access),
+    changeRequestCreationFor(sourceControl.info.id),
+  ])
   const attention = current.result.ok
     ? null
     : attentionForFailure(current.result, sourceControl.info)
-  return changeRequestLookupFor(sourceControl.repository, current, attention, probed)
+  return {
+    lookup: changeRequestLookupFor(sourceControl.repository, current, attention, probed),
+    creation,
+  }
 }
 
 function answered(state: ChangeRequestLookup['state']) {

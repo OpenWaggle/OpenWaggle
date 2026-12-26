@@ -7,6 +7,7 @@ import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type {
   ChangeRequestHostList,
   ChangeRequestHostRows,
+  ChangeRequestListCapabilities,
   ChangeRequestListQuery,
   ChangeRequestPageList,
 } from '@shared/types/change-request-page'
@@ -87,6 +88,12 @@ async function listAcrossHost(
   return outcome
 }
 
+function listCapabilities(capabilities: ChangeRequestCapabilities) {
+  const { listStates, hostWideList, hostListFilters } = capabilities
+  const value: ChangeRequestListCapabilities = { listStates, hostWideList, hostListFilters }
+  return value
+}
+
 interface HostListInput {
   readonly service: ChangeRequestService
   readonly host: ChangeRequestPageHost
@@ -105,6 +112,7 @@ async function listHost(input: HostListInput) {
     const part: ChangeRequestHostList = {
       ...host,
       scope: 'host',
+      capabilities: null,
       outcome: failure('unsupported', `OpenWaggle has no driver for ${host.host}.`),
     }
     return part
@@ -114,7 +122,12 @@ async function listHost(input: HostListInput) {
     scope === 'host'
       ? await listAcrossHost(service, host, query, filters)
       : await listThroughProjects({ service, host, query, filters, projects, capabilities })
-  const part: ChangeRequestHostList = { ...host, scope, outcome: withProjects(outcome, projects) }
+  const part: ChangeRequestHostList = {
+    ...host,
+    scope,
+    capabilities: listCapabilities(capabilities),
+    outcome: withProjects(outcome, projects),
+  }
   return part
 }
 
@@ -168,7 +181,12 @@ export async function listChangeRequestsForWindow(
   const result: ChangeRequestPageList = {
     hosts: parts.ok
       ? parts.value
-      : hosts.map((host) => ({ ...host, scope: 'host' as const, outcome: parts })),
+      : hosts.map((host) => ({
+          ...host,
+          scope: 'host' as const,
+          capabilities: null,
+          outcome: parts,
+        })),
   }
   return result
 }

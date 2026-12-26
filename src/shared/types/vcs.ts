@@ -11,12 +11,16 @@ import type {
   sessionGitWorkingPathVerificationSchema,
 } from '@shared/schemas/git-session-outputs'
 import type { SourceControlProviderInfo, VcsChangeRequest } from './change-request'
+import type { ChangeRequestCapabilities } from './change-request-driver'
 import type { SourceControlAttention, SourceControlHostState } from './source-control'
 
 export * from './change-request'
 export * from './source-control'
 
 // --- VCS status: Local/Remote split (WS2, ADR 0012) ---
+
+/** Whether the branch's host can create a request, and a draft one (ADR 0109). */
+export type ChangeRequestCreation = Pick<ChangeRequestCapabilities, 'create' | 'draftRequests'>
 
 export interface VcsWorkingTreeFile {
   readonly path: string
@@ -70,6 +74,11 @@ export interface RemoteVcsStatus {
   readonly changeRequestAttention: SourceControlAttention | null
   /** Provider account that found {@link changeRequest}. */
   readonly changeRequestAccount: string | null
+  /**
+   * What the remote's host can create, for the Session Summary to offer only that. Null when
+   * OpenWaggle has no driver for it; absent when no host was resolved.
+   */
+  readonly changeRequestCreation?: ChangeRequestCreation | null
   /**
    * Present only when the remote's refs decided a provider the offline Local VCS status could
    * not, so the combined status shows it before the next local refresh.

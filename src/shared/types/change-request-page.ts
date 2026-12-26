@@ -49,11 +49,22 @@ export interface ChangeRequestHostRows {
   readonly nextCursor: string | null
 }
 
+/**
+ * What a host's driver can list, for the page to offer only that (ADR 0109): the states it lists,
+ * whether it lists across the host, and the filters it applies itself in a host-wide list.
+ */
+export type ChangeRequestListCapabilities = Pick<
+  ChangeRequestCapabilities,
+  'listStates' | 'hostWideList' | 'hostListFilters'
+>
+
 /** One host's part of a list: its rows, or why it could not be read. One host never fails another. */
 export interface ChangeRequestHostList {
   readonly provider: SourceControlProviderId
   readonly host: string
   readonly scope: ChangeRequestListScope
+  /** Null when OpenWaggle has no driver for the host, or its support did not load. */
+  readonly capabilities: ChangeRequestListCapabilities | null
   readonly outcome: ChangeRequestOutcome<ChangeRequestHostRows>
 }
 

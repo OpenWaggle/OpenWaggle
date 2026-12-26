@@ -119,6 +119,25 @@ describe('source-control part of the VCS status', () => {
     })
   })
 
+  it("says what the branch's host can create, as its driver declares", async () => {
+    workingTreeAnswering({ ok: false, code: 'no-change-request', message: 'none' })
+    const findForBranch = vi.fn(async () => outcomeOf({ ok: false, code: 'no-change-request' }))
+    configureChangeRequestDrivers(
+      [
+        fakeDriver(
+          { id: 'gitlab', findForBranch, create: vi.fn() },
+          { branchLookup: true, create: true, draftRequests: false },
+        ),
+      ],
+      { ttlMs: 0 },
+    )
+
+    await expect(resolveOpenChangeRequest('/create', 'feature', REMOTE)).resolves.toMatchObject({
+      changeRequest: null,
+      changeRequestCreation: { create: true, draftRequests: false },
+    })
+  })
+
   it('keeps the remote status when resolving the host fails', async () => {
     openWorkingTreeMock.mockRejectedValue(new Error('settings unavailable'))
 
