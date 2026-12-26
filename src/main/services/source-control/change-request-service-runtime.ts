@@ -11,6 +11,7 @@ import {
   lazyChangeRequestService,
   loadGithubChangeRequests,
 } from '../../adapters/source-control/github-change-requests/github-change-requests-module'
+import { createTanstackSourceTokenLogin } from '../../adapters/source-control/tanstack-source-token-login'
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
 import type { ChangeRequestService, ChangeRequestServiceOptions } from './change-request-service'
 import { readSourceControlCliHosts } from './cli-host-config'
@@ -144,6 +145,11 @@ export async function liveChangeRequestDrivers(api: GithubChangeRequestsApi) {
   const drivers: readonly ChangeRequestDriver[] = [github.driver, legacyCliDriver(api, 'gitlab')]
   return drivers
 }
+
+/** The account a TanStack Source token signs in as (`GET /api/v1/user`), or the host's refusal. */
+export const tanstackSourceTokenLogin = createTanstackSourceTokenLogin((url, init) =>
+  globalThis.fetch(url, init),
+)
 
 /** The account a GitHub token signs in as, or GitHub's refusal; one request, never the token. */
 export async function githubTokenLogin(

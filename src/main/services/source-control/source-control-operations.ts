@@ -2,7 +2,11 @@ import { Schema, SchemaCheck } from '@shared/schema'
 import type { SourceControlConfigureRequest } from '@shared/types/source-control'
 import * as Effect from 'effect/Effect'
 import { invalidateVcsStatus } from '../git/vcs-status-cache'
-import { changeRequestService, githubTokenLogin } from './change-request-service-runtime'
+import {
+  changeRequestService,
+  githubTokenLogin,
+  tanstackSourceTokenLogin,
+} from './change-request-service-runtime'
 import {
   type HostCredentialOverviewDeps,
   LIVE_HOST_CREDENTIAL_OVERVIEW_DEPS,
@@ -10,16 +14,17 @@ import {
   saveSourceControlHostTokenOperation,
 } from './provider-credential-host'
 import { forgetRemoteRefProbes } from './live-resolution-deps'
-import { tokenLoginFor } from './provider-token-login'
+import { type ProviderTokenLogin, tokenLoginFor } from './provider-token-login'
+import {
+  checkedTokenRefusal,
+  isDecidedProviderHost,
+  type ProviderTokenLogins,
+} from './provider-token-check'
 import {
   configureSourceControl,
   resolveChangeRequestOpenDestination,
 } from './source-control-configuration'
-import {
-  checkedTokenRefusal,
-  isDecidedGithubHost,
-  listSourceControlHosts,
-} from './source-control-hosts-list'
+import { listSourceControlHosts, type TokenAccounts } from './source-control-hosts-list'
 import { sourceControlSettingsAccess } from './source-control-runtime'
 
 /* Settings, the Session Summary and the inspector read and change source control here (ADR 0048). */
@@ -33,12 +38,28 @@ export const sourceControlPathSchema = Schema.String.pipe(
 
 export const sourceControlProjectPathSchema = Schema.NullOr(sourceControlPathSchema)
 
-/** Saving a GitHub token in Settings checks it with GitHub first (ADR 0098). */
+/** The providers whose tokens the Host asks about: GitHub's viewer and TanStack Source's user. */
+const TOKEN_LOGINS: ProviderTokenLogins = {
+  github: githubTokenLogin,
+  'tanstack-source': tanstackSourceTokenLogin,
+}
+
+/** Each provider's account lookup through the Host's shared login cache. */
+function cachedTokenAccount(tokenLogin: ProviderTokenLogin) {
+  return (host: string, token: string) => tokenLoginFor(host, token, tokenLogin)
+}
+
+const TOKEN_ACCOUNTS: TokenAccounts = {
+  github: cachedTokenAccount(githubTokenLogin),
+  'tanstack-source': cachedTokenAccount(tanstackSourceTokenLogin),
+}
+
+/** Saving a GitHub or TanStack Source token in Settings checks it with its host first (ADR 0098). */
 function settingsCredentialDeps() {
   const deps: HostCredentialOverviewDeps = {
     ...LIVE_HOST_CREDENTIAL_OVERVIEW_DEPS,
-    checkToken: checkedTokenRefusal(githubTokenLogin, (host) =>
-      isDecidedGithubHost(sourceControlSettingsAccess(), host),
+    checkToken: checkedTokenRefusal(TOKEN_LOGINS, (provider, host) =>
+      isDecidedProviderHost(sourceControlSettingsAccess(), provider, host),
     ),
   }
   return deps
@@ -55,7 +76,7 @@ export function readSourceControlHosts() {
       sourceControlSettingsAccess(),
       {},
       LIVE_HOST_CREDENTIAL_OVERVIEW_DEPS,
-      (host, token) => tokenLoginFor(host, token, githubTokenLogin),
+      TOKEN_ACCOUNTS,
     ),
   )
 }
