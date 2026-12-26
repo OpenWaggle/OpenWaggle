@@ -3,12 +3,15 @@ import { TIME_UNIT } from '@shared/constants/time'
 /** The HTTP status of a provider rate limit. */
 const TOO_MANY_REQUESTS = 429
 
+const CAP_MINUTES = 15
+
 /**
- * The longest provider wait OpenWaggle retries after. A longer wait is not a short throttle: the
- * Run ends and tells the person when to try again, as a usage limit does (#511).
+ * The longest provider wait OpenWaggle retries after, shared with the connection's other Runs. A
+ * longer wait is not a short throttle: it is a Provider usage limit, which pauses a classic Run for
+ * the person (ADR 0092) and fails any other Run with the usage-limit card (#511, #735).
  */
 export const PROVIDER_RATE_LIMIT_WAIT_CAP_MS =
-  2 * TIME_UNIT.SECONDS_PER_MINUTE * TIME_UNIT.MILLISECONDS_PER_SECOND
+  CAP_MINUTES * TIME_UNIT.SECONDS_PER_MINUTE * TIME_UNIT.MILLISECONDS_PER_SECOND
 
 /**
  * A provider's reset headers for each limit it counts, with the header saying how much of that
