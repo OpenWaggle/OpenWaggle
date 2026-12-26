@@ -607,7 +607,7 @@ A **Default model** chosen deliberately for one project, which outranks the app-
 _Avoid_: project model, project selected model, project preference model
 
 **Provider rate-limit wait**:
-How long a provider asked OpenWaggle to wait after refusing a request as too many, read from its `Retry-After` or reset headers. Pi's retry of that Run waits exactly that long, and every other Run in the Session Host on the same provider connection, the Queen's or a Worker's, holds its next request until the wait is over. A wait over 15 minutes is not retried or shared: a rate limit that long becomes a **Usage-limit pause**, and any other refusal ends the Run and says when to try again.
+How long a provider asked OpenWaggle to wait after refusing a request as too many, read from its `Retry-After` or reset headers. Pi's retry of that Run waits exactly that long, and every other Run in the Session Host on the same provider connection, the Queen's or a Worker's, holds its next request until the wait is over. A wait over 15 minutes is not retried or shared: a rate limit that long becomes a **Usage-limit pause**, spent credits pause the Run as they always do, and any other refusal ends the Run and says when to try again.
 _Avoid_: backoff (Pi's own fixed retry delay), cooldown, quota
 
 **Usage window**:
