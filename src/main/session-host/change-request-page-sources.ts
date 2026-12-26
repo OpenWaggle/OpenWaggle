@@ -4,7 +4,7 @@ import { linkedChangeRequestKey, parseChangeRequestUrl } from '@shared/utils/cha
 import * as Effect from 'effect/Effect'
 import type { Settings } from '@shared/types/settings'
 import { SessionRepository, type SessionRepositoryShape } from '../ports/session-repository'
-import { getSettings } from '../store/settings'
+import { SettingsService, type SettingsServiceShape } from '../services/settings-service'
 import { changeRequestService } from '../services/source-control/change-request-service-runtime'
 import { publishSessionHostEvent } from './session-host-events'
 
@@ -91,15 +91,16 @@ const MAX_PROJECT_PATHS = 1000
 
 type UserProjects = Pick<Settings, 'projectPath' | 'recentProjects'>
 
-/** The person's projects before Settings load: none, and the Sessions' projects still count. */
-function settingsProjects() {
+/** The person's projects; Settings that cannot be read give none, and the Sessions' still count. */
+function settingsProjects(settings: SettingsServiceShape) {
   const none: UserProjects = { projectPath: null, recentProjects: [] }
-  try {
-    const settings: UserProjects = getSettings()
-    return settings
-  } catch {
-    return none
-  }
+  return settings.get().pipe(
+    Effect.map((read) => {
+      const projects: UserProjects = read
+      return projects
+    }),
+    Effect.orElseSucceed(() => none),
+  )
 }
 
 /**
@@ -134,8 +135,13 @@ export function listPageProjectPaths(
  */
 export const installChangeRequestPageSources = Effect.gen(function* () {
   const sessions = yield* SessionRepository
+  const settings = yield* SettingsService
   const releasePaths = installChangeRequestProjectPaths(() =>
-    Effect.runPromise(listPageProjectPaths(sessions, settingsProjects())),
+    Effect.runPromise(
+      settingsProjects(settings).pipe(
+        Effect.flatMap((projects) => listPageProjectPaths(sessions, projects)),
+      ),
+    ),
   )
   const publisher = createChangeRequestEventPublisher(publishSessionHostEvent)
   const releaseChanges = changeRequestService().onAnyChange(publisher.onChange)
