@@ -82,7 +82,9 @@ describe('the inspector tabs', () => {
     expect(screen.getByText('It needs an approving review.')).toBeInTheDocument()
     expect(screen.getByText('The check “Lint” failed, but it is not required.')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Checks, 2 failed' })).toBeInTheDocument()
-    expect(sectionsRead()).toEqual(['checks', 'detail'])
+    // The detail says which tabs the host fills; the Overview reads the checks.
+    expect(new Set(sectionsRead())).toEqual(new Set(['checks', 'detail']))
+    expect(sectionsRead()).toHaveLength(2)
   })
 
   // Checked against `GLYPH` in MergeVerdictGlyph.tsx and `kindOf` in change-request-merge-blockers.ts.

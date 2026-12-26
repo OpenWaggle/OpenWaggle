@@ -63,18 +63,21 @@ function counted(count: number, noun: string) {
  * Comments, reviews and review threads in the order they were written. Takes its width from its
  * container, so the same body serves the narrow inspector and a wide page. With `description`
  * (the Pull requests page), the request's description comes first and the timeline's events sit
- * between the comments.
+ * between the comments. A host that cannot read the conversation (`activity` false) is not asked:
+ * the description stands alone.
  */
 export function ChangeRequestConversationTab({
   url,
   context,
   description,
+  activity = true,
 }: {
   readonly url: string
   readonly context: InspectorContext
   readonly description?: ConversationDescription
+  readonly activity?: boolean
 }) {
-  const { outcome, refreshing, readAt } = useChangeRequestConversation(url)
+  const { outcome, refreshing, readAt } = useChangeRequestConversation(activity ? url : null)
   const abilities = useChangeRequestAbilities(url)
   const queryClient = useQueryClient()
   const now = useNow()
@@ -82,6 +85,18 @@ export function ChangeRequestConversationTab({
     void queryClient.invalidateQueries({
       queryKey: changeRequestQueryKeys.changeRequestConversation(url),
     })
+  const site = providerName(context.provider, url)
+  if (!activity) {
+    return description === undefined ? null : (
+      <div className="max-w-3xl px-4 py-3">
+        <ConversationDescriptionEntry
+          description={description}
+          subject={{ url, page: url, site }}
+          imagesReadable={abilities.images}
+        />
+      </div>
+    )
+  }
   if (outcome === null) return <TabReading>Reading the conversation…</TabReading>
   if (!outcome.ok) {
     return (
@@ -96,7 +111,6 @@ export function ChangeRequestConversationTab({
       />
     )
   }
-  const site = providerName(context.provider, url)
   const items = conversationItems(outcome.value, { timeline: description !== undefined })
   const threads = outcome.value.reviewThreads.length
   const comments = items.filter((item) => item.kind === 'comment').length

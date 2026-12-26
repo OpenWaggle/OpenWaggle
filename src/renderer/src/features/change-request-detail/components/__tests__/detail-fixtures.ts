@@ -58,7 +58,15 @@ const DETAIL: ChangeRequestDetail = {
 export const PAGE_DETAIL: ChangeRequestPageDetail = {
   detail: DETAIL,
   permissions: null,
-  capabilities: { ...NO_CHANGE_REQUEST_CAPABILITIES, checks: true, checkLogs: true, commits: true },
+  // GitHub's four tabs: the conversation, the code, the checks with their logs, the commits.
+  capabilities: {
+    ...NO_CHANGE_REQUEST_CAPABILITIES,
+    activity: true,
+    diff: true,
+    checks: true,
+    checkLogs: true,
+    commits: true,
+  },
   projectPath: null,
 }
 
