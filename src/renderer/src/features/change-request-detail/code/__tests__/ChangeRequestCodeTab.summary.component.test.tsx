@@ -109,29 +109,6 @@ describe('Code tab review summary', () => {
     ])
   })
 
-  // Checked against `summary={{ typed, onType: setTyped }}` in ChangeRequestReviewBar.tsx.
-  it('keeps a summary the draft has not taken when the form closes and opens again', async () => {
-    const refusal = {
-      status: 'refused' as const,
-      reason: 'too-long' as const,
-      message: 'Too long.',
-    }
-    writes.draftAnswers.push(refusal)
-    renderTab({ capabilities: REVIEWING })
-    const form = await openForm()
-    await userEvent.type(within(form).getByRole('textbox', { name: 'Review summary' }), 'Typed')
-    const review = screen.getByRole('region', { name: 'Review' })
-
-    await userEvent.click(
-      within(review).getByRole('button', { name: 'Submit review', expanded: true }),
-    )
-    expect(screen.queryByRole('form', { name: 'Submit review' })).toBeNull()
-    await userEvent.click(within(review).getByRole('button', { name: 'Submit review' }))
-
-    expect(screen.getByRole('textbox', { name: 'Review summary' })).toHaveValue('Typed')
-    expect(writes.body).toBe('')
-  })
-
   // Checked against `onType((current) => (current === text ? null : current))` in
   // ChangeRequestReviewForm.tsx `keepBody`: a saved summary stayed typed in the bar.
   it('shows and keeps a summary another window saved after this one saved its own', async () => {

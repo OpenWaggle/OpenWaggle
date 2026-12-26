@@ -56,22 +56,31 @@ function OutdatedComments({
   )
 }
 
-/** Filled once there is something to send; until then it does not outshout the code. */
+/** Takes focus as it mounts: the bar's Submit review, back from the form that replaced it. */
+function focusOnMount(node: HTMLButtonElement | null) {
+  node?.focus()
+}
+
+/**
+ * Opens the form. Filled once there is something to send; until then it does not outshout the
+ * code. The open form has its own Submit review and Cancel, so this one is not shown beside it;
+ * when the form closes, it comes back with focus (`returnFocus`).
+ */
 function SubmitReviewButton({
   filled,
-  expanded,
-  onToggle,
+  returnFocus,
+  onOpen,
 }: {
   readonly filled: boolean
-  readonly expanded: boolean
-  readonly onToggle: () => void
+  readonly returnFocus: boolean
+  readonly onOpen: () => void
 }) {
   return (
     <Button
+      ref={returnFocus ? focusOnMount : null}
       variant={filled ? 'unstyled' : 'secondary'}
-      aria-expanded={expanded}
       className={filled ? FILLED_BUTTON : undefined}
-      onClick={onToggle}
+      onClick={onOpen}
     >
       Submit review
     </Button>
@@ -90,6 +99,12 @@ export function ChangeRequestReviewBar(
 ) {
   const { drafts, verdicts, outdated } = props
   const [formOpen, setFormOpen] = useState(false)
+  // Set as the form closes, so the bar's Submit review takes focus as it comes back.
+  const [returnFocus, setReturnFocus] = useState(false)
+  const closeForm = () => {
+    setFormOpen(false)
+    setReturnFocus(true)
+  }
   const [outdatedOpen, setOutdatedOpen] = useState(false)
   const [submitted, setSubmitted] = useState(false)
   const [typed, setTyped] = useState<string | null>(null)
@@ -111,13 +126,13 @@ export function ChangeRequestReviewBar(
               : `${String(outdated.length)} outdated comments`}
           </Button>
         )}
-        {verdicts.length === 0 ? null : (
+        {verdicts.length === 0 || formOpen ? null : (
           <SubmitReviewButton
             filled={drafts.comments.length > 0}
-            expanded={formOpen}
-            onToggle={() => {
+            returnFocus={returnFocus}
+            onOpen={() => {
               setSubmitted(false)
-              setFormOpen(!formOpen)
+              setFormOpen(true)
             }}
           />
         )}
@@ -131,9 +146,9 @@ export function ChangeRequestReviewBar(
           outdated={outdated.length}
           summary={{ typed, onType: setTyped }}
           actions={{
-            onClose: () => setFormOpen(false),
+            onClose: closeForm,
             onSubmitted: () => {
-              setFormOpen(false)
+              closeForm()
               setSubmitted(true)
             },
             onLoadNewCommits: props.onLoadNewCommits,

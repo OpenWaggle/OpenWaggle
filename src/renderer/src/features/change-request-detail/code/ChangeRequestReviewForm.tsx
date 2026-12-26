@@ -60,6 +60,11 @@ function VerdictChoice({
 }
 
 const BODY_ROWS = 3
+
+/** Takes focus as it mounts, so the form opened from the bar starts in its summary. */
+function focusOnMount(node: HTMLTextAreaElement | null) {
+  node?.focus()
+}
 const FILLED_BUTTON =
   'inline-flex items-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-2.5 py-1.5 text-xs font-medium text-on-accent hover:brightness-110'
 
@@ -176,6 +181,8 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
       className="space-y-2 border-t border-border px-3 py-3"
     >
       <Textarea
+        // The form replaces the bar's Submit review, so focus moves into it as it opens.
+        ref={focusOnMount}
         aria-label="Review summary"
         value={body}
         rows={BODY_ROWS}

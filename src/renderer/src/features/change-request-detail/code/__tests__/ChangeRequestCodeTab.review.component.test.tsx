@@ -211,4 +211,22 @@ describe('Code tab review bar', () => {
       expect(screen.queryByRole('region', { name: 'Review' })).not.toBeInTheDocument(),
     )
   })
+
+  // Checked against `verdicts.length === 0 || formOpen ? null` and the `focusOnMount` refs in
+  // ChangeRequestReviewBar.tsx and ChangeRequestReviewForm.tsx.
+  it('shows one Submit review at a time, and moves focus between the bar and the form', async () => {
+    renderTab({ capabilities: REVIEWING })
+    const form = await openForm()
+    const review = screen.getByRole('region', { name: 'Review' })
+
+    expect(within(review).getAllByRole('button', { name: 'Submit review' })).toEqual([
+      within(form).getByRole('button', { name: 'Submit review' }),
+    ])
+    expect(within(form).getByRole('textbox', { name: 'Review summary' })).toHaveFocus()
+
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Submit review' })).toBeNull())
+    expect(within(review).getByRole('button', { name: 'Submit review' })).toHaveFocus()
+  })
 })
