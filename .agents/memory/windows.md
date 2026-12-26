@@ -33,6 +33,13 @@ folder).
 ## Electron's default profile in a scratch home (#579)
 
 `app.getPath('userData')` throws "Failed to get 'userData' path" when `USERPROFILE` has no
-`AppData\Roaming`, as QA and nightly scratch homes do. `configureAppStoragePaths` asks for it only
+`AppData\Roaming`, as nightly scratch homes do. `configureAppStoragePaths` asks for it only
 to compare it with `OPENWAGGLE_USER_DATA_DIR`, and with an override it now treats the failure as "not
 the default profile".
+
+Electron only throws there while the home has no `AppData\Local` either. In a home with `Local` and
+no `Roaming` it exits with code 3 inside `app.getPath('userData')`, which no `catch` sees. The main
+compile cache creates `AppData\Local` in the scratch home when `LOCALAPPDATA` is not passed on, and
+`buildSafeElectronEnvironment` does not pass it, so `bun run dev:debug` failed at launch on Windows.
+`prepareQaHome` (`electron-qa-home.ts`) now creates `AppData\Roaming` there. The nightly smoke
+inherits `LOCALAPPDATA`, so it did not catch this.
