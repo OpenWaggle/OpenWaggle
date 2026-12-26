@@ -11,6 +11,8 @@ import type { Rolldown } from 'vite'
  * or leave it out: the build fails when the group's chunk sits in any chunk cycle, harmless or not
  * (`ACYCLIC_RENDERER_CHUNKS`, chunk-evaluation-order-plugin.ts).
  */
+const TS_MATCH = /node_modules[\\/]@openwaggle[\\/]ts-match[\\/]/
+
 const FIRST_LOAD_SHARED_MODULES = [
   'node_modules/effect/dist/Brand.js',
   ...[
@@ -105,19 +107,19 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
     includeDependenciesRecursively: false,
   },
   /**
-   * The query runtime, Zustand's middleware and ts-match, which the first load shares with most
-   * lazy surfaces. Rolldown chunks a module by the set of lazy chunks that import it, so a new lazy
-   * page that reads a query split these into chunks of their own (the Pull requests page added
-   * four, #702). `index.html` loads them all anyway, so one chunk loads the same bytes. The
-   * router's query integration sits with the query runtime: it reaches `dehydrateQuery` only on
-   * a server, a branch the minifier drops within one chunk, while across chunks the export kept
-   * that function (about 430 bytes) in the first load. Packages
-   * only: they import no app code, so `first-load-shared`, which imports ts-match, sits in no
-   * cycle with this chunk. The menus' Popover is a `first-load-shared` member for that reason.
+   * The query runtime and Zustand's middleware, which the first load shares with most lazy
+   * surfaces. Rolldown chunks a module by the set of lazy chunks that import it, so a new lazy page
+   * that reads a query split these into chunks of their own (the Pull requests page added four,
+   * #702). `index.html` loads them all anyway, so one chunk loads the same bytes. The router's
+   * query integration sits with the query runtime: it reaches `dehydrateQuery` only on a server, a
+   * branch the minifier drops within one chunk, while across chunks the export kept that function
+   * (about 430 bytes) in the first load. Packages only: they import no app code, so this chunk sits
+   * in no cycle with `first-load-shared`. The menus' Popover is a `first-load-shared` member for
+   * that reason.
    */
   {
     name: 'first-load-runtime',
-    test: /node_modules[\\/](?:@tanstack[\\/](?:react-query|query-core|react-router-ssr-query|router-ssr-query-core)|@openwaggle[\\/]ts-match|zustand[\\/]esm[\\/]middleware)[\\/.]/,
+    test: /node_modules[\\/](?:@tanstack[\\/](?:react-query|query-core|react-router-ssr-query|router-ssr-query-core)|zustand[\\/]esm[\\/]middleware)[\\/.]/,
     tags: ['$initial'],
     includeDependenciesRecursively: false,
   },
@@ -126,11 +128,14 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    * (named by the set of lazy chunks that import it): about 500 bytes of import and export glue
    * and a request before a chat is ready, for a module of 50 to 1,200 bytes. `index.html` loads
    * them all anyway. Only first-load modules are caught (`$initial`), and only by name: a module
-   * a lazy surface alone uses stays with it.
+   * a lazy surface alone uses stays with it. ts-match, which imports nothing, joins the members
+   * that use it: in the query runtime's chunk it cost this chunk and the others an import of it,
+   * and that chunk longer names (about 90 bytes more in the first load).
    */
   {
     name: 'first-load-shared',
     test: (id) =>
+      TS_MATCH.test(id) ||
       FIRST_LOAD_SHARED_MODULES.some((module) => id.replaceAll('\\', '/').endsWith(module)),
     tags: ['$initial'],
     includeDependenciesRecursively: false,
