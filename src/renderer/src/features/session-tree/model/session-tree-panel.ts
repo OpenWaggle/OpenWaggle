@@ -34,7 +34,7 @@ export interface SessionTreeRowsView {
     readonly sessionId: SessionTreeNode['sessionId']
     readonly sourceNodeId: SessionTreeNode['id']
   } | null
-  readonly rowExpandedNodeIds: readonly SessionTreeNode['id'][]
+  readonly rowExpandedNodeIds: ReadonlySet<string>
   readonly tree: SessionTree
   readonly visibleRows: readonly SessionTreeRow[]
 }

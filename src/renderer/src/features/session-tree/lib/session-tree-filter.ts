@@ -66,6 +66,10 @@ function addVisibleAncestors(input: {
     if (!parent) {
       return
     }
+    // An included ancestor already had its own ancestors added, by its match or an earlier walk.
+    if (input.includedNodeIdSet.has(currentParentId)) {
+      return
+    }
     if (input.visibleNodeIdSet.has(currentParentId)) {
       input.includedNodeIdSet.add(currentParentId)
     }

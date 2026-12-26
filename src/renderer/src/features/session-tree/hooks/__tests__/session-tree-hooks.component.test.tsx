@@ -1,4 +1,3 @@
-import { SessionNodeId } from '@shared/types/brand'
 import type { SessionNode } from '@shared/types/session'
 import { act, fireEvent, render, renderHook, waitFor } from '@testing-library/react'
 import { type RefObject, useRef } from 'react'
@@ -153,7 +152,7 @@ describe('Session Tree hooks', () => {
       useSessionTreeKeyboardControls({
         clampedFocusIndex: 0,
         focusIndex: 0,
-        rowExpandedNodeIds: [SessionNodeId('root')],
+        rowExpandedNodeIds: new Set(['root']),
         visibleRows: rows,
         onClose,
         onFocusIndex,
@@ -194,7 +193,7 @@ describe('Session Tree hooks', () => {
       useSessionTreeKeyboardControls({
         clampedFocusIndex: 0,
         focusIndex: 0,
-        rowExpandedNodeIds: [SessionNodeId('root')],
+        rowExpandedNodeIds: new Set(['root']),
         visibleRows: rows,
         onClose,
         onFocusIndex,
