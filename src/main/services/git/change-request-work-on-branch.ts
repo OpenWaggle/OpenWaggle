@@ -63,10 +63,17 @@ async function checkedOutRefusal(projectPath: string, branch: string, holder: st
   )
 }
 
+/**
+ * A local branch the head does not contain. On the request's own branch the person may have
+ * commits to push. A fork's branch is one OpenWaggle named (`pr-<n>-<head>`) and pushes nowhere,
+ * so its usual cause is a head that was force-pushed or rebased since.
+ */
 function divergedRefusal(input: ChangeRequestBranchInput, branch: string) {
   return refusedWorkOn(
     'branch-diverged',
-    `Your local branch ${branch} has commits the ${input.noun}'s head does not have. Push them, or rename your branch, then try again.`,
+    branch === input.headRef
+      ? `Your local branch ${branch} has commits the ${input.noun}'s head does not have. Push them, or rename your branch, then try again. If the head was force-pushed or rebased, delete or rename your branch instead.`
+      : `Your local branch ${branch} has commits the ${input.noun}'s head does not have, usually because the head was force-pushed or rebased since you last worked on it. Delete or rename ${branch}, then choose Work on this again.`,
   )
 }
 

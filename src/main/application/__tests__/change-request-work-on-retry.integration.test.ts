@@ -59,4 +59,21 @@ describe('Work on this, finding the Session it started', () => {
         'Your branch feature already tracks origin/main, so OpenWaggle left it as it was: a push goes there, not to the pull request.',
     })
   })
+
+  // change-request-work-on-branch.ts:69 told the person to push a branch that pushes nowhere.
+  it("says to delete or rename a fork's branch the head no longer contains", async () => {
+    const { project, main } = await repositories()
+    await git(project, ['branch', 'pr-8-patch', main])
+    await git(project, ['commit', '--allow-empty', '-m', 'old head'])
+    await git(project, ['branch', '-f', 'pr-8-patch', 'HEAD'])
+    const { call, created } = workOnWith(page(project, { ...FORK, crossRepository: true }))
+
+    expect(await call()).toEqual({
+      status: 'refused',
+      reason: 'branch-diverged',
+      message:
+        "Your local branch pr-8-patch has commits the pull request's head does not have, usually because the head was force-pushed or rebased since you last worked on it. Delete or rename pr-8-patch, then choose Work on this again.",
+    })
+    expect(created).toEqual([])
+  })
 })
