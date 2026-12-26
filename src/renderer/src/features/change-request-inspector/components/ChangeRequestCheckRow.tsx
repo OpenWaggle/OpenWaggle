@@ -80,7 +80,7 @@ function CheckMarks({ check, now }: { readonly check: ChangeRequestCheck; readon
   const note = checkStatusNote(check.status)
   if (check.required !== true && !note && !timing) return null
   return (
-    <span className="flex shrink-0 items-center gap-2">
+    <span className="flex h-6 shrink-0 items-center gap-2">
       {check.required === true ? (
         <span className="rounded border border-border px-1 text-xs text-text-tertiary">
           Required
@@ -119,14 +119,24 @@ export function CheckRow({
   const rowLog = logOf(check, log)
   return (
     <li
-      className={cn('flex min-w-0 gap-2 px-4 py-1.5', rowLog?.openId === check.id && 'bg-bg-hover')}
+      className={cn(
+        'flex min-w-0 gap-2 px-4 py-1.5 @container/check',
+        rowLog?.openId === check.id && 'bg-bg-hover',
+      )}
     >
       <Icon className={cn('mt-1 size-3.5 shrink-0', tone)} aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-start gap-2">
-          {/* The name keeps 6rem; in a narrow pane the marks wrap below it, not over it. */}
-          <div className="flex min-h-6 min-w-0 flex-1 flex-wrap items-center gap-x-2">
-            <span className="min-w-24 flex-1 truncate text-sm text-text-primary" title={check.name}>
+          {/*
+           * The name takes two lines at most, the whole of it in its title, so checks that differ
+           * only at the end ("(1/2)", "(2/2)") read apart; the controls stay on its first line.
+           * On a narrow row the marks go under the name, which gets the width beside the controls.
+           */}
+          <div className="flex min-w-0 flex-1 flex-wrap items-start gap-x-2">
+            <span
+              className="line-clamp-2 min-w-24 flex-1 py-0.5 text-sm break-words text-text-primary @max-lg/check:basis-full"
+              title={check.name}
+            >
               {check.name}
             </span>
             <CheckMarks check={check} now={now} />
