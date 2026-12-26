@@ -62,9 +62,19 @@ export function useChangeRequestReviewDraftActions(url: string, headCommit: stri
   const queryClient = useQueryClient()
   const mutation = useMutation({
     mutationFn: (operation: ChangeRequestReviewDraftOperation) => draftOperation(url, operation),
-    onSuccess: (result) => {
+    // React Query calls the latest render's `onSuccess`, whose head may have moved during the
+    // write ("Load new commits"). The answer's `outdated` flags are the Host's for the head the
+    // write named, so it goes under that head; the shown head is read again, and the write
+    // resolves once that read has answered, so a field that drops its typed text then shows it.
+    onSuccess: async (result, operation) => {
       if (result.status !== 'saved') return
-      queryClient.setQueryData(changeRequestPageKeys.reviewDraft(url, headCommit), result)
+      const askedHead = 'headCommit' in operation ? operation.headCommit : headCommit
+      queryClient.setQueryData(changeRequestPageKeys.reviewDraft(url, askedHead), result)
+      if (askedHead === headCommit) return
+      await queryClient.invalidateQueries({
+        queryKey: changeRequestPageKeys.reviewDraft(url, headCommit),
+        exact: true,
+      })
     },
   })
   const run = mutation.mutateAsync
