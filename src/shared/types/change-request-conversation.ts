@@ -84,6 +84,10 @@ export interface ChangeRequestTimelineEvent {
   readonly text: string | null
 }
 
+/**
+ * A request's activity. Ids are unique within one answer: each comment, review, thread and
+ * timeline event appears once, even when the host listed it twice across pages.
+ */
 export interface ChangeRequestActivity {
   readonly conversation: readonly ChangeRequestComment[]
   readonly reviewThreads: readonly ChangeRequestReviewThread[]
