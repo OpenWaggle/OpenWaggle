@@ -23,6 +23,8 @@ import {
 } from './source-driver-reads'
 import { readInvolvingViewer } from './source-driver-search'
 import { readActivity } from './source-driver-activity'
+import { readCommits } from './source-driver-commits'
+import { readDiffFiles, readFileContents, readFilePatch } from './source-driver-files'
 
 /*
  * The TanStack Source driver of the change-request contract (ADR 0098), over Source's REST API.
@@ -32,6 +34,10 @@ import { readActivity } from './source-driver-activity'
  *   on the repository.
  * - `forkLookups`: a repository's `parent` and a fork's head owner were not seen in a live reply.
  * - `checkout`: the Host checks a request out with Git, not through the driver.
+ * - `diffAtCommit`: the files and diff routes take no commit, so they answer the current head.
+ * - `images`: ADR 0108 has the Host fetch only an image the item's rendered HTML shows, with no
+ *   credential. Source answers Markdown only, and a private repository's attachments need the
+ *   token, so neither rule can hold.
  */
 
 export const TANSTACK_SOURCE_PROVIDER_ID = 'tanstack-source'
@@ -42,6 +48,9 @@ export const TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilit
   hostWideList: true,
   hostListFilters: ['repositories', 'draft', 'labels', 'author'],
   activity: true,
+  diff: true,
+  commits: true,
+  fileContents: true,
   defaultBranch: true,
   branchLookup: true,
 }
@@ -88,6 +97,10 @@ export function createTanstackSourceChangeRequestDriver(
     summary: read(readSummary),
     detail: read(readDetail),
     activity: read(readActivity),
+    diffFiles: read(readDiffFiles),
+    filePatch: read(readFilePatch),
+    fileContents: read(readFileContents),
+    commits: read(readCommits),
     defaultBranch: (target) =>
       withSource(options, client, scopeOf(target), (session) => readDefaultBranch(session, target)),
     findForBranch: (target, ref) =>

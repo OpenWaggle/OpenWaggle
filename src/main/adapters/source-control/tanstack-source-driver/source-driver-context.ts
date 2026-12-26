@@ -216,3 +216,10 @@ export async function readPages<P extends { readonly next: string | null }, T>(
   }
   return ok<PagedRead<T>>({ items, next: cursor })
 }
+
+/** The page a list cursor of this driver names: 0 for none, null for one it did not give out. */
+export function pageNumberOf(cursor: string | null) {
+  if (cursor === null) return 0
+  const page = Number(cursor)
+  return Number.isSafeInteger(page) && page >= 1 ? page : null
+}
