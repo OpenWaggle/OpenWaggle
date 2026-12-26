@@ -47,19 +47,42 @@ function subscribe(listener: () => void) {
   }
 }
 
-/** Records a re-run the host took, with the checks shown before it. */
+/**
+ * Records a re-run the host took, with the checks shown before it. A re-run while an earlier one
+ * of the same head still holds rows joins it: those rows stay held, and the 2 minutes and the
+ * timed reads count from this one.
+ */
 export function noteCheckRerun(url: string, checkIds: readonly string[], shown: unknown) {
   const previous = isChecksOutcome(shown) && shown.ok ? shown.value : null
+  const headCommit = previous?.headCommit ?? null
   const ids = new Set(checkIds)
+  const live = liveRerun(url, headCommit)
+  const held = live?.held ?? []
+  const added = previous?.checks.filter((check) => ids.has(check.id)) ?? []
   reruns.set(url, {
     at: Date.now(),
-    headCommit: previous?.headCommit ?? null,
-    shownIds: new Set(previous?.checks.map((check) => check.id) ?? []),
-    held: previous?.checks.filter((check) => ids.has(check.id)) ?? [],
+    headCommit,
+    shownIds: new Set([...(live?.shownIds ?? []), ...(previous?.checks ?? []).map(idOf)]),
+    held: [...held, ...added.filter((check) => !held.some((row) => row.id === check.id))],
     read: null,
     readsMade: new Set(),
   })
   notify()
+}
+
+/** `url`'s re-run, while it holds rows of `headCommit` within its 2 minutes. */
+function liveRerun(url: string, headCommit: string | null) {
+  const rerun = reruns.get(url)
+  const live =
+    rerun !== undefined &&
+    rerun.held.length > 0 &&
+    rerun.headCommit === headCommit &&
+    Date.now() - rerun.at < RERUN_HOLD_MS
+  return live ? rerun : null
+}
+
+function idOf(check: ChangeRequestCheck) {
+  return check.id
 }
 
 function notify() {

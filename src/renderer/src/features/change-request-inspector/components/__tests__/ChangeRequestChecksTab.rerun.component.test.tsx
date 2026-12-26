@@ -76,6 +76,8 @@ describe('re-running checks', () => {
 
   it('re-runs one completed check, never a running one', async () => {
     const user = userEvent.setup()
+    // Refused, so no re-run is kept for the request: a later test's re-run would join a done one.
+    inspectorApi.writeChangeRequest.mockResolvedValue(REFUSED)
     renderWithQueryClient(<ChangeRequestChecksTab url={REQUEST_URL} context={CONTEXT} />)
 
     await user.click(await screen.findByRole('button', { name: 'Re-run Typecheck' }))

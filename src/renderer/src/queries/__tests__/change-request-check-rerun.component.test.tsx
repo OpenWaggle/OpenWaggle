@@ -224,6 +224,38 @@ describe('the hold of a re-run check', () => {
     unmount()
   })
 
+  // Fails with `reruns.set(url, ...)` replacing the entry in `noteCheckRerun`
+  // (change-request-check-reruns.ts): the second re-run dropped the first one's held row.
+  it('keeps the first re-run held when a second one re-runs another check', async () => {
+    const unit = check('unit-1', 'failed', 'unit')
+    const lint = check('lint-1', 'failed', 'lint')
+    const detail = await rerun([unit, lint], ['unit-1'], checksRead([lint]))
+    expect(shown(detail.result.current.checks.outcome)).toEqual([
+      'lint-1 failed',
+      'unit-1 pending Re-running…',
+    ])
+
+    await act(() =>
+      detail.result.current.write.write({ action: 'rerun-checks', checkIds: ['lint-1'] }),
+    )
+    await advance(0)
+
+    expect(shown(detail.result.current.checks.outcome)).toEqual([
+      'lint-1 pending Re-running…',
+      'unit-1 pending Re-running…',
+    ])
+    // Each check's new run settles its own row.
+    mocks.readChangeRequest.mockResolvedValue(
+      checksRead([lint, check('unit-2', 'pending', 'unit')]),
+    )
+    await advance(6_000)
+    expect(shown(detail.result.current.checks.outcome)).toEqual([
+      'lint-1 pending Re-running…',
+      'unit-2 pending',
+    ])
+    detail.unmount()
+  })
+
   it('outlasts a failed read, until the two minutes pass', async () => {
     const failure = { section: 'checks', outcome: { ok: false, code: 'unknown', message: 'x' } }
     const { result, client, unmount } = await rerun([check('run-1')], ['run-1'], failure)
