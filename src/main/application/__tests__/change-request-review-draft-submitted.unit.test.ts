@@ -96,4 +96,28 @@ describe('a submitted review in its draft', () => {
 
     expect(draft).toBeNull()
   })
+
+  // sqlite-change-request-review-draft-repository.ts deleted by id, so a comment edited between
+  // the read and the delete went with its new text.
+  it('keeps a comment edited after the draft was read', async () => {
+    const draft = await withDraftDatabase(
+      Effect.gen(function* () {
+        const drafts = yield* ChangeRequestReviewDraftRepository
+        yield* drafts.saveComment(comment('sent', 'Sent', HEAD_A, 1_000))
+        const read = yield* drafts.read(TARGET_KEY)
+        yield* drafts.saveComment({
+          ...comment('sent', 'Sent, then edited', HEAD_A, 2_500),
+          replace: true,
+        })
+        yield* drafts.removeSubmitted({
+          key: TARGET_KEY,
+          comments: read?.comments ?? [],
+          body: null,
+        })
+        return yield* drafts.read(TARGET_KEY)
+      }),
+    )
+
+    expect(draft?.comments.map((kept) => kept.body)).toEqual(['Sent, then edited'])
+  })
 })

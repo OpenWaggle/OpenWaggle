@@ -86,12 +86,13 @@ export interface ChangeRequestReviewDraftRepositoryShape {
   /** Deletes the draft and its comments. */
   readonly clear: (key: string) => Effect.Effect<void, SessionControlRepositoryError>
   /**
-   * After a submitted review: deletes the comments `commentIds` names, and empties the body when
-   * it is still `body` (null keeps it). Whatever was written since the caller read the draft stays.
+   * After a submitted review: deletes each of `comments` that is still as the caller read it
+   * (same body, same `updatedAt`), and empties the body when it is still `body` (null keeps it).
+   * Whatever was written or edited since the caller read the draft stays.
    */
   readonly removeSubmitted: (input: {
     readonly key: string
-    readonly commentIds: readonly string[]
+    readonly comments: readonly Pick<StoredReviewDraftComment, 'id' | 'body' | 'updatedAt'>[]
     readonly body: string | null
   }) => Effect.Effect<void, SessionControlRepositoryError>
 }

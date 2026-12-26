@@ -198,14 +198,16 @@ function makeRepository(sql: Sql) {
           }),
         )
         .pipe(Effect.mapError(repositoryError('clear-review-draft'))),
-    removeSubmitted: ({ key, commentIds, body }) =>
+    removeSubmitted: ({ key, comments, body }) =>
       sql
         .withTransaction(
           Effect.gen(function* () {
-            if (commentIds.length > 0) {
+            // A comment edited since it was read has a new body or time, so it stays.
+            for (const comment of comments) {
               yield* sql`
                 DELETE FROM change_request_review_draft_comments
-                WHERE request_key = ${key} AND id IN ${sql.in(commentIds)}
+                WHERE request_key = ${key} AND id = ${comment.id} AND body = ${comment.body}
+                  AND updated_at = ${comment.updatedAt}
               `
             }
             if (body !== null) {

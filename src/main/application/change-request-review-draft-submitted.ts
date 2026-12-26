@@ -11,9 +11,10 @@ import {
 import { draftRequestOf } from './change-request-review-drafts'
 
 /*
- * What a submitted review takes out of the draft (ADR 0108): the comments it sent, the outdated
- * comments the window said it would clear, and the body when it is still the one sent. A comment
- * or a body another window wrote after the submit began stays.
+ * What a submitted review takes out of the draft (ADR 0108): the comments it sent, every outdated
+ * comment (written on another head) last written before the submit began, whichever window wrote
+ * it, and the body when it is still the one sent. A comment or a body written after the submit
+ * began stays, and so does a comment edited between the read here and the delete.
  */
 
 export type SubmittedReview = Extract<ChangeRequestWrite, { readonly action: 'submit-review' }>
@@ -43,15 +44,15 @@ function isSent(comment: StoredReviewDraftComment, sent: SubmittedComment) {
 }
 
 /** One draft comment per sent comment, and the outdated ones written before the submit began. */
-function submittedCommentIds(draft: StoredReviewDraft, review: SubmittedReview, startedAt: number) {
-  const taken = new Set<string>()
+function submittedComments(draft: StoredReviewDraft, review: SubmittedReview, startedAt: number) {
+  const taken = new Set<StoredReviewDraftComment>()
   for (const sent of review.comments) {
-    const match = draft.comments.find((comment) => !taken.has(comment.id) && isSent(comment, sent))
-    if (match !== undefined) taken.add(match.id)
+    const match = draft.comments.find((comment) => !taken.has(comment) && isSent(comment, sent))
+    if (match !== undefined) taken.add(match)
   }
   for (const comment of draft.comments) {
     if (comment.headCommit !== review.expectedHeadCommit && comment.updatedAt < startedAt) {
-      taken.add(comment.id)
+      taken.add(comment)
     }
   }
   return [...taken]
@@ -71,7 +72,7 @@ export function removeSubmittedFromDraft(
     if (draft === null) return
     yield* repository.removeSubmitted({
       key: request.key,
-      commentIds: submittedCommentIds(draft, review, startedAt),
+      comments: submittedComments(draft, review, startedAt),
       // The window sends the body trimmed; a body changed since is not this one.
       body: draft.body.trim() === review.body ? draft.body : null,
     })
