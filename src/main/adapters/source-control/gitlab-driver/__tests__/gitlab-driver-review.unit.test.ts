@@ -8,6 +8,7 @@ import {
   type GlabReply,
   HEAD,
   http,
+  mergeRequestData,
   methodOf,
   ok,
   pathOf,
@@ -24,10 +25,19 @@ const MR = `${PROJECT}/merge_requests/7`
 const DIFF =
   '@@ -10,4 +10,5 @@ fn\n same\n-gone\n+added\n+more\n same too\n\\ No newline at end of file\n'
 
+/** The pin is the newest version. */
 const versions = ok([
-  { id: 31, head_commit_sha: 'newer', base_commit_sha: BASE, start_commit_sha: 'start' },
-  { id: 30, head_commit_sha: HEAD, base_commit_sha: BASE, start_commit_sha: 'start' },
+  { id: 31, head_commit_sha: HEAD, base_commit_sha: BASE, start_commit_sha: 'start' },
+  { id: 30, head_commit_sha: 'older', base_commit_sha: BASE, start_commit_sha: 'start' },
 ])
+
+/** Commits arrived after the pin: a newer version exists. */
+const movedVersions = ok([
+  { id: 32, head_commit_sha: 'newer', base_commit_sha: BASE, start_commit_sha: 'start' },
+  { id: 31, head_commit_sha: HEAD, base_commit_sha: BASE, start_commit_sha: 'start' },
+])
+
+const LINE_COMMENT = { path: 'src/thing.ts', line: 10, side: 'right', body: 'x' } as const
 
 const version = ok({
   diffs: [
@@ -92,7 +102,7 @@ describe('GitLab reviews', () => {
       ]),
     ).toEqual([
       ['GET', `${MR}/versions?per_page=100`, null],
-      ['GET', `${MR}/versions/30`, null],
+      ['GET', `${MR}/versions/31`, null],
       [
         'POST',
         `${MR}/draft_notes`,
@@ -139,20 +149,75 @@ describe('GitLab reviews', () => {
     expect(failed?.ok ? '' : failed?.message).toContain('pending review on GitLab')
   })
 
-  it('posts a body alone as a comment, and maps a moved head on approval', async () => {
+  it('approves with line comments only while the pin is the newest version, writing nothing otherwise', async () => {
+    const { driver, calls } = gitlab([movedVersions])
+    expect(
+      await driver.submitReview?.(TARGET, {
+        verdict: 'approve',
+        body: 'Nice',
+        expectedHeadCommit: HEAD,
+        comments: [LINE_COMMENT],
+      }),
+    ).toEqual({
+      ok: false,
+      code: 'head-moved',
+      message:
+        'New commits arrived since the review was written, so GitLab did not approve it and nothing was posted.',
+    })
+    expect(calls.map(methodOf)).toEqual(['GET'])
+  })
+
+  it('still places comments without a verdict on the version they were written on', async () => {
+    const { driver, calls } = gitlab([movedVersions, version, http(201, {}), http(204, '')])
+    expect(
+      await driver.submitReview?.(TARGET, {
+        verdict: 'comment',
+        body: '',
+        expectedHeadCommit: HEAD,
+        comments: [LINE_COMMENT],
+      }),
+    ).toEqual({ ok: true, value: null })
+    expect(pathOf(calls[1])).toBe(`${MR}/versions/31`)
+  })
+
+  it('checks the head before a body goes out with a pinned approval', async () => {
     const { driver, calls } = gitlab([
+      mergeRequestData({ diffHeadSha: HEAD }),
       http(201, {}),
+      http(201, {}),
+      mergeRequestData({ diffHeadSha: 'newer' }),
+    ])
+    const review = {
+      verdict: 'approve',
+      body: 'LGTM',
+      comments: [],
+      expectedHeadCommit: HEAD,
+    } as const
+    expect(await driver.submitReview?.(TARGET, review)).toEqual({ ok: true, value: null })
+    expect(calls.slice(1).map((call) => [pathOf(call), bodyOf(call)])).toEqual([
+      [`${MR}/notes`, { body: 'LGTM' }],
+      [`${MR}/approve`, { sha: HEAD }],
+    ])
+    expect(await driver.submitReview?.(TARGET, review)).toMatchObject({
+      ok: false,
+      code: 'head-moved',
+    })
+    expect(calls).toHaveLength(4)
+  })
+
+  it('keeps the sha on the approval as the real pin', async () => {
+    const { driver, calls } = gitlab([
       http(409, { message: 'SHA does not match HEAD of source branch' }),
     ])
     expect(
       await driver.submitReview?.(TARGET, {
         verdict: 'approve',
-        body: 'LGTM',
+        body: '',
         comments: [],
         expectedHeadCommit: HEAD,
       }),
     ).toMatchObject({ ok: false, code: 'head-moved' })
-    expect(pathOf(calls[0])).toBe(`${MR}/notes`)
+    expect(pathOf(calls[0])).toBe(`${MR}/approve`)
   })
 
   it('refuses the request-changes verdict GitLab does not take', async () => {

@@ -7,21 +7,35 @@ import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type { JsonObject } from '@shared/types/json'
 import { type GitlabApi, mergeRequestPath } from './gitlab-api-client'
 import { gitlabFailure } from './gitlab-api-failure'
-import { ok, onRequest } from './gitlab-driver-context'
+import {
+  mergeRequestOf,
+  mergeRequestQuery,
+  mergeRequestReply,
+  mergeRequestVariables,
+  ok,
+  onRequest,
+} from './gitlab-driver-context'
 import { DiffEntrySchema, type GitlabDiffEntry } from './gitlab-driver-diffs'
 import { restWrite } from './gitlab-driver-mutation'
 
 /*
  * A review on GitLab. Line comments go out as draft notes on the version the person read (its
  * head is the review's pin), then GitLab publishes them together, so they land as one review.
- * An approval is a separate call pinned to the same head. GitLab takes no "request changes"
- * verdict here; `comment` and `approve` are the verdicts declared.
+ * An approval is a separate call pinned to the same head, and it comes last. So that a moved head
+ * cannot leave comments published and the approval refused, a pinned approval first checks that
+ * the pin is still the head and answers head-moved with nothing written: the versions read does it
+ * when there are line comments (the pinned version must be the newest), a read of the head when
+ * there is a body alone. GitLab takes no "request changes" verdict here; `comment` and `approve`
+ * are the verdicts declared.
  *
- * Calls: a body alone is one; an approval adds one; line comments add the versions, the pinned
- * version, one draft per comment (and one for a body) and the publish.
+ * Calls: a body alone is one; an approval adds one, and one more read when it also has a body
+ * alone; line comments add the versions, the pinned version, one draft per comment (and one for a
+ * body) and the publish.
  */
 
 const HTTP_CONFLICT_SENTENCE = /sha does not match|head of source branch/iu
+const APPROVAL_MOVED =
+  'New commits arrived since the review was written, so GitLab did not approve it and nothing was posted.'
 const VERSIONS_PAGE = 100
 
 const VersionsSchema = Schema.Array(
@@ -37,8 +51,16 @@ const VersionSchema = Schema.Struct({ diffs: Schema.Array(DiffEntrySchema) })
 
 type Version = (typeof VersionsSchema.Type)[number]
 
-/** The pinned version and its diffs, or `head-moved` when GitLab keeps no version at the pin. */
-async function pinnedVersion(api: GitlabApi, target: ChangeRequestTarget, head: string) {
+/**
+ * The pinned version and its diffs, or `head-moved` when GitLab keeps no version at the pin, or,
+ * when `newest` (an approval), when a newer version exists.
+ */
+async function pinnedVersion(
+  api: GitlabApi,
+  target: ChangeRequestTarget,
+  head: string,
+  newest: boolean,
+) {
   const path = `${mergeRequestPath(target.repository, target.number)}/versions`
   const versions = onRequest(
     target,
@@ -46,6 +68,10 @@ async function pinnedVersion(api: GitlabApi, target: ChangeRequestTarget, head: 
   )
   if (!versions.ok) return versions
   const version = versions.value.find((entry) => entry.head_commit_sha === head)
+  const latest = Math.max(...versions.value.map((entry) => entry.id))
+  if (version !== undefined && newest && version.id !== latest) {
+    return gitlabFailure('head-moved', APPROVAL_MOVED)
+  }
   if (version === undefined) {
     return gitlabFailure(
       'head-moved',
@@ -109,7 +135,7 @@ async function publishLineComments(
   input: ChangeRequestReviewInput,
   head: string,
 ) {
-  const pinned = await pinnedVersion(api, target, head)
+  const pinned = await pinnedVersion(api, target, head, input.verdict === 'approve')
   if (!pinned.ok) return pinned
   const drafts: JsonObject[] = []
   for (const comment of input.comments) {
@@ -157,6 +183,21 @@ async function approve(api: GitlabApi, target: ChangeRequestTarget, head: string
   )
 }
 
+const HeadReply = mergeRequestReply(Schema.Struct({ diffHeadSha: Schema.NullOr(Schema.String) }))
+
+/** Before a body goes out with a pinned approval: is the pin still the head? */
+async function headIsStill(api: GitlabApi, target: ChangeRequestTarget, head: string) {
+  const reply = await api.graphql({
+    query: mergeRequestQuery('diffHeadSha'),
+    variables: mergeRequestVariables(target),
+    schema: HeadReply,
+  })
+  if (!reply.ok) return reply
+  const request = mergeRequestOf(target, reply.value)
+  if (!request.ok) return request
+  return request.value.diffHeadSha === head ? ok(null) : gitlabFailure('head-moved', APPROVAL_MOVED)
+}
+
 /** The line comments as one published review, or the body alone as a comment. */
 function writeComments(
   api: GitlabApi,
@@ -173,6 +214,18 @@ function writeComments(
     return publishLineComments(api, target, input, input.expectedHeadCommit)
   }
   if (input.body.trim() === '') return Promise.resolve(ok(null))
+  return postBody(api, target, input)
+}
+
+async function postBody(
+  api: GitlabApi,
+  target: ChangeRequestTarget,
+  input: ChangeRequestReviewInput,
+) {
+  if (input.verdict === 'approve' && input.expectedHeadCommit !== undefined) {
+    const still = await headIsStill(api, target, input.expectedHeadCommit)
+    if (!still.ok) return still
+  }
   return restWrite(api, target, {
     method: 'POST',
     path: `${mergeRequestPath(target.repository, target.number)}/notes`,
