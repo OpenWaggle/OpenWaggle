@@ -92,7 +92,8 @@ describe('re-running checks', () => {
   })
 
   // Checked against `check.heldForRerun !== true` in ChangeRequestCheckRow.tsx and in
-  // ChangeRequestChecksTab.tsx `ChecksWithLog`: a held row's log is the replaced run's.
+  // ChangeRequestChecksTab.tsx `ChecksWithLog`, and `logOf` in ChangeRequestCheckRow.tsx: a held
+  // row's log is the replaced run's.
   it('opens a check’s log, re-runs it, and offers no log of the run it replaced', async () => {
     const user = userEvent.setup()
     answer({ checks: true, rerunChecks: true, checkLogs: true })
@@ -121,6 +122,7 @@ describe('re-running checks', () => {
     // The read after the write still lists the old run: the row is held as re-running.
     expect(await panel.findByText('Re-running…')).toBeInTheDocument()
     expect(panel.queryByRole('button', { name: 'Log of Unit' })).toBeNull()
+    expect(panel.getByText('Unit').closest('li')).not.toHaveClass('bg-bg-hover')
     expect(panel.queryByText('expected kept, received removed')).toBeNull()
     expect(panel.getByRole('button', { name: 'Log of Typecheck' })).toBeInTheDocument()
   })

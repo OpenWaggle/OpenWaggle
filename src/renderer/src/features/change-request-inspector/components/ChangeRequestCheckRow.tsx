@@ -95,6 +95,14 @@ function CheckMarks({ check, now }: { readonly check: ChangeRequestCheck; readon
   )
 }
 
+/**
+ * The log slot a row offers. A row held for a re-run has the replaced run's id, so it offers no
+ * Log, and is not marked as the open one: ChecksWithLog closes the log open on it.
+ */
+function logOf(check: ChangeRequestCheck, log: CheckLogSlot | undefined) {
+  return check.heldForRerun === true ? undefined : log
+}
+
 export function CheckRow({
   check,
   row,
@@ -108,8 +116,11 @@ export function CheckRow({
   const { Icon, tone } = GROUP_ICON[group]
   // A failed check's summary is why it failed, so it is shown whole; the others' are one line.
   const description = check.description?.trim() ?? ''
+  const rowLog = logOf(check, log)
   return (
-    <li className={cn('flex min-w-0 gap-2 px-4 py-1.5', log?.openId === check.id && 'bg-bg-hover')}>
+    <li
+      className={cn('flex min-w-0 gap-2 px-4 py-1.5', rowLog?.openId === check.id && 'bg-bg-hover')}
+    >
       <Icon className={cn('mt-1 size-3.5 shrink-0', tone)} aria-hidden="true" />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-start gap-2">
@@ -120,10 +131,7 @@ export function CheckRow({
             </span>
             <CheckMarks check={check} now={now} />
           </div>
-          {/* A row held for a re-run has the replaced run's id: its log is not the new run's. */}
-          {log && check.heldForRerun !== true ? (
-            <LogToggle check={check} log={log} paneId={paneId} />
-          ) : null}
+          {rowLog ? <LogToggle check={check} log={rowLog} paneId={paneId} /> : null}
           {rerun && group !== 'running' && group !== 'skipped' ? (
             <RerunCheckButton check={check} rerun={rerunWrite} />
           ) : null}
