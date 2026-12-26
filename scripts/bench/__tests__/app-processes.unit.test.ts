@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import {
   appMemory,
-  AppProcessTracker,
   electronDistribution,
   type ProcessRow,
   parsePosixProcesses,
@@ -9,6 +8,7 @@ import {
   processRole,
   selectAppProcesses,
 } from '../app-processes'
+import { AppProcessTracker } from '../app-process-tracker'
 
 const APP = '/tmp/install/OpenWaggle.app'
 const EXE = `${APP}/Contents/MacOS/OpenWaggle`
@@ -185,6 +185,25 @@ describe('an app followed by ancestry', () => {
     tracker.follow(undefined)
 
     expect(pids()).toEqual([12, 40, 41])
+  })
+
+  it('follows a matching orphaned process by pid and ignores recycled or missing pids', () => {
+    const windowsHost = { ...host, pid: 50, ppid: 999 }
+    const windowsHostChild = { pid: 51, ppid: 50, rssBytes: 5, command: 'cmd.exe' }
+    const recycled = { pid: 60, ppid: 1, rssBytes: 1, command: '/usr/bin/unrelated' }
+    const { tracker, pids } = following([
+      window,
+      windowsHost,
+      windowsHostChild,
+      recycled,
+      ...others,
+    ])
+    tracker.follow(10)
+    tracker.followIfMatching(50, (row) => row.command.includes('session-host-internal'))
+    tracker.followIfMatching(60, (row) => row.command.includes('session-host-internal'))
+    tracker.followIfMatching(70, (row) => row.command.includes('session-host-internal'))
+
+    expect(pids()).toEqual([10, 50, 51])
   })
 })
 

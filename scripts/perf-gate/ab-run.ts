@@ -70,10 +70,10 @@ const SAMPLE_ATTEMPTS = 2
  * runner hiccup, and the advisory gate's report should not lose its timings to one. A second
  * failure ends the run.
  */
-async function measureWithRetry(input: Parameters<typeof measureSample>[0]) {
+async function measureWithRetry(input: Omit<Parameters<typeof measureSample>[0], 'attempt'>) {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await measureSample(input)
+      return await measureSample({ ...input, attempt })
     } catch (error) {
       if (attempt >= SAMPLE_ATTEMPTS) throw error
       log(

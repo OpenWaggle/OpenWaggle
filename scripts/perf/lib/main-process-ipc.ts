@@ -5,9 +5,17 @@
  * process's globals. The main bundle is CommonJS, so `process.mainModule.require` loads Electron.
  */
 
+/** Whether this V8 execution context exposes Node's `process` global. */
+export function hasNodeProcess() {
+  const currentProcess: unknown = Reflect.get(globalThis, 'process')
+  return typeof currentProcess === 'object' && currentProcess !== null
+}
+
 /** Whether the main bundle has loaded, so the functions below can load Electron through it. */
 export function mainModuleLoaded() {
-  const mainModule: unknown = Reflect.get(process, 'mainModule')
+  const currentProcess: unknown = Reflect.get(globalThis, 'process')
+  if (typeof currentProcess !== 'object' || currentProcess === null) return false
+  const mainModule: unknown = Reflect.get(currentProcess, 'mainModule')
   return (
     typeof mainModule === 'object' &&
     mainModule !== null &&

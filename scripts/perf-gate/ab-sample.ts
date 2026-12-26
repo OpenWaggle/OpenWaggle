@@ -14,7 +14,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { configureFakeProvider, FAKE_MODEL_REFERENCE } from '../perf/lib/fake-openai-provider'
-import { type AppMemory, appMemory, AppProcessTracker } from '../bench/app-processes'
+import { type AppMemory, appMemory } from '../bench/app-processes'
+import { AppProcessTracker } from '../bench/app-process-tracker'
 import { proveFakeProviderRun, startBenchFakeProvider, waitUntil } from '../bench/app-proof'
 import {
   createScratchProfile,
@@ -30,6 +31,12 @@ import { isSessionHostCommandLine } from '../bench/session-host-command-line'
 const CLI_TIMEOUT_MS = 180_000
 const HOST_EXIT_TIMEOUT_MS = 15_000
 const TURN_TIMEOUT_MS = 120_000
+const PROFILE_CLEANUP_ATTEMPTS = 10
+const PROFILE_CLEANUP_RETRY_BASE_MS = 200
+const FIRST_ATTEMPT = 1
+const HOST_LOG_FILE_PATTERN = /^openwaggle-host-.*\.log$/u
+const HOST_LISTENING_PID_PATTERN = /Session Host listening\s+\{[^}]*"processId":(\d+)/gu
+const TRANSIENT_REMOVE_CODES = new Set(['EBUSY', 'EPERM', 'EACCES', 'ENOTEMPTY'])
 
 export interface MemorySample {
   readonly rssBytes: number
@@ -45,6 +52,94 @@ export interface AbSample {
   readonly idle: MemorySample
   readonly afterTurn: MemorySample
   readonly turnMs: number
+}
+
+/** Where one sample's scratch profile lives; retries get their own folder so nothing collides. */
+export function sampleProfileDirectory(
+  root: string,
+  input: { readonly order: number; readonly build: string; readonly attempt?: number },
+) {
+  const attempt = input.attempt ?? FIRST_ATTEMPT
+  const base = `${String(input.order)}-${input.build}`
+  return path.join(root, attempt <= FIRST_ATTEMPT ? base : `${base}-attempt-${String(attempt)}`)
+}
+
+/**
+ * Process ids of Session Hosts that logged startup in `userDataDir`. On Windows the GUI starts
+ * the Host through a short-lived PowerShell helper that exits at once, so the Host's parent pid
+ * is no longer the window and ancestry tracking alone never sees it.
+ */
+export function readProfileSessionHostPids(userDataDir: string) {
+  const logsDirectory = path.join(userDataDir, 'logs')
+  let entries: string[]
+  try {
+    entries = fs.readdirSync(logsDirectory)
+  } catch {
+    return []
+  }
+  const pids = new Set<number>()
+  for (const name of entries) {
+    if (!HOST_LOG_FILE_PATTERN.test(name)) continue
+    let content: string
+    try {
+      content = fs.readFileSync(path.join(logsDirectory, name), 'utf8')
+    } catch {
+      continue
+    }
+    for (const match of content.matchAll(HOST_LISTENING_PID_PATTERN)) {
+      const pid = Number(match[1])
+      if (Number.isInteger(pid) && pid > 0) pids.add(pid)
+    }
+  }
+  return [...pids]
+}
+
+/** Adds any running Session Host recorded in `userDataDir`'s logs to `processes`. */
+export function followProfileSessionHosts(processes: AppProcessTracker, userDataDir: string) {
+  for (const pid of readProfileSessionHostPids(userDataDir)) {
+    processes.followIfMatching(pid, (row) => isSessionHostCommandLine(row.command))
+  }
+}
+
+function isTransientRemoveError(error: unknown) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    TRANSIENT_REMOVE_CODES.has(error.code)
+  )
+}
+
+/**
+ * Removes `directory`, retrying transient Windows file-lock errors (`EBUSY`, `EPERM`, `EACCES`,
+ * `ENOTEMPTY`) while exiting processes or antivirus scans finish releasing handles.
+ */
+export async function removeProfileDirectory(
+  directory: string,
+  options: {
+    readonly remove?: (target: string) => void
+    readonly onLocked?: () => void
+    readonly wait?: (ms: number) => Promise<void>
+    readonly maxAttempts?: number
+    readonly retryBaseMs?: number
+  } = {},
+) {
+  const remove =
+    options.remove ?? ((target: string) => fs.rmSync(target, { recursive: true, force: true }))
+  const wait = options.wait ?? delay
+  const maxAttempts = options.maxAttempts ?? PROFILE_CLEANUP_ATTEMPTS
+  const retryBaseMs = options.retryBaseMs ?? PROFILE_CLEANUP_RETRY_BASE_MS
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      remove(directory)
+      return
+    } catch (error) {
+      if (!isTransientRemoveError(error) || attempt >= maxAttempts) throw error
+      options.onLocked?.()
+      await wait(retryBaseMs * attempt)
+    }
+  }
 }
 
 function memory(app: InstalledElectronApp, processes: AppProcessTracker) {
@@ -66,17 +161,19 @@ async function stop(
   launched: Launched,
   processes: AppProcessTracker,
 ) {
-  // The Host is the window's child only while the window runs: find it before the window quits.
+  // The Host is the window's child only while the window runs (and on Windows its PowerShell
+  // launcher already exited): find it from ancestry and this profile's Host log before quitting.
+  followProfileSessionHosts(processes, profile.userData)
   processes.observeOrLast()
   launched.inspector.close()
   await launched.browser.close().catch(() => undefined)
   await stopElectronApp(launched.started)
   await runAppCli(app, profile, ['host', 'stop'], CLI_TIMEOUT_MS).catch(() => undefined)
-  await waitUntil(
-    'the Session Host to exit',
-    HOST_EXIT_TIMEOUT_MS,
-    async () => !hostRunning(processes),
-  ).catch(() => undefined)
+  await waitUntil('the Session Host to exit', HOST_EXIT_TIMEOUT_MS, async () => {
+    followProfileSessionHosts(processes, profile.userData)
+    return !hostRunning(processes)
+  }).catch(() => undefined)
+  followProfileSessionHosts(processes, profile.userData)
   killProcesses(processes.observeOrLast())
 }
 
@@ -87,13 +184,12 @@ export async function measureSample(input: {
   readonly app: InstalledElectronApp
   readonly build: string
   readonly order: number
+  readonly attempt?: number
   readonly root: string
   readonly idleMs: number
 }) {
   const { app } = input
-  const profile = createScratchProfile(
-    path.join(input.root, `${String(input.order)}-${input.build}`),
-  )
+  const profile = createScratchProfile(sampleProfileDirectory(input.root, input))
   const project = path.join(profile.root, 'project')
   fs.mkdirSync(project, { recursive: true })
   fs.writeFileSync(path.join(project, 'README.md'), '# Performance Gate project\n')
@@ -107,6 +203,7 @@ export async function measureSample(input: {
     let turnMs: number
     try {
       await delay(input.idleMs)
+      followProfileSessionHosts(processes, profile.userData)
       idle = memory(app, processes)
       const turn = await proveFakeProviderRun({
         cli: (args) => runAppCli(app, profile, args, CLI_TIMEOUT_MS),
@@ -117,6 +214,7 @@ export async function measureSample(input: {
       })
       turnMs = turn.runMs
       await delay(input.idleMs)
+      followProfileSessionHosts(processes, profile.userData)
       afterTurn = memory(app, processes)
     } finally {
       await stop(app, profile, cold, processes)
@@ -134,8 +232,22 @@ export async function measureSample(input: {
     }
   } finally {
     // What a launch that failed left running: its Host, which the launch found before it quit.
+    followProfileSessionHosts(processes, profile.userData)
     killProcesses(processes.observeOrLast())
     await provider.close()
-    fs.rmSync(profile.root, { recursive: true, force: true })
+    // Never throw out of `finally`: masking an earlier launch failure with a Windows `EBUSY` hides
+    // the real error, and a lingering temp folder after a measured sample must not abort the run.
+    try {
+      await removeProfileDirectory(profile.root, {
+        onLocked: () => {
+          followProfileSessionHosts(processes, profile.userData)
+          killProcesses(processes.observeOrLast())
+        },
+      })
+    } catch (cleanupError) {
+      console.warn(
+        `perf-gate: could not remove scratch profile ${profile.root}: ${String(cleanupError)}`,
+      )
+    }
   }
 }

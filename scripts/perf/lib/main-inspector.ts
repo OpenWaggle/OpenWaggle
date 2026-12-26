@@ -1,6 +1,6 @@
 import { Schema } from '@shared/schema'
 import { objectFields, unknownField } from '../../support/object-fields'
-import { defineMainNameHelper } from './main-process-ipc'
+import { defineMainNameHelper, hasNodeProcess } from './main-process-ipc'
 
 /** A minimal Chrome DevTools Protocol client for a Node inspector (the Electron main process). */
 export interface CdpClient {
@@ -54,8 +54,33 @@ async function inspectorWebSocketUrl(port: number, deadline: number) {
   throw new Error(`No Node inspector on port ${String(port)}.`)
 }
 
+/**
+ * Picks the first V8 execution context that exposes Node's `process` global, waiting until
+ * `deadline` for Electron to finish exposing it (an early Windows attach can see an internal
+ * bootstrap context before `process` is defined).
+ */
+export async function selectNodeExecutionContext(input: {
+  readonly contextIds: () => readonly number[]
+  readonly hasProcess: (executionContextId: number) => Promise<boolean>
+  readonly deadline: number
+  readonly now?: () => number
+  readonly wait?: (ms: number) => Promise<void>
+}) {
+  const now = input.now ?? Date.now
+  const wait = input.wait ?? ((ms: number) => new Promise((resolve) => setTimeout(resolve, ms)))
+  do {
+    for (const id of input.contextIds()) {
+      if (await input.hasProcess(id).catch(() => false)) return id
+    }
+    if (now() >= input.deadline) break
+    await wait(INSPECTOR_POLL_MS)
+  } while (now() < input.deadline)
+  throw new Error('The inspector reported no Node.js execution context.')
+}
+
 export async function connectInspector(port: number, timeoutMs: number) {
-  const socket = new WebSocket(await inspectorWebSocketUrl(port, Date.now() + timeoutMs))
+  const deadline = Date.now() + timeoutMs
+  const socket = new WebSocket(await inspectorWebSocketUrl(port, deadline))
   await new Promise<void>((resolve, reject) => {
     socket.addEventListener('open', () => resolve(), { once: true })
     socket.addEventListener('error', () => reject(new Error('Inspector connection failed.')), {
@@ -64,12 +89,11 @@ export async function connectInspector(port: number, timeoutMs: number) {
   })
   let nextId = 0
   const pending = new Map<number, (value: unknown) => void>()
-  // Held in an object because the message listener, not this function's flow, sets it.
-  const contexts: { main?: number } = {}
+  const contextIds = new Set<number>()
   socket.addEventListener('message', (event) => {
     const message: unknown = JSON.parse(String(event.data))
     if (Schema.is(executionContextCreatedSchema)(message)) {
-      contexts.main ??= message.params.context.id
+      contextIds.add(message.params.context.id)
       return
     }
     if (!Schema.is(cdpResponseSchema)(message)) return
@@ -82,13 +106,8 @@ export async function connectInspector(port: number, timeoutMs: number) {
       pending.set(nextId, resolve)
       socket.send(JSON.stringify({ id: nextId, method, params }))
     })
-  // Enabling Runtime reports the existing contexts before it answers; it is disabled again at once
-  // so the inspected process does not send its console calls over the socket while it is measured.
-  await send('Runtime.enable')
-  const executionContextId = contexts.main
-  await send('Runtime.disable')
-  if (executionContextId === undefined) throw new Error('The inspector reported no context.')
-  const call = async <Args extends readonly unknown[]>(
+  const callInContext = async <Args extends readonly unknown[]>(
+    executionContextId: number,
     fn: (...args: Args) => unknown,
     ...args: Args
   ) => {
@@ -105,6 +124,27 @@ export async function connectInspector(port: number, timeoutMs: number) {
     }
     return objectFields(remoteObjectSchema, result?.result)?.value
   }
-  await call(defineMainNameHelper)
-  return { send, call, close: () => socket.close() }
+  let executionContextId: number
+  try {
+    // Enabling Runtime reports the existing contexts before it answers; it is disabled again once
+    // the Node main context is found so the inspected process does not stream console calls while
+    // it is measured.
+    await send('Runtime.enable')
+    try {
+      executionContextId = await selectNodeExecutionContext({
+        contextIds: () => [...contextIds],
+        hasProcess: async (id) => (await callInContext(id, hasNodeProcess)) === true,
+        deadline,
+      })
+    } finally {
+      await send('Runtime.disable').catch(() => undefined)
+    }
+    const call = <Args extends readonly unknown[]>(fn: (...args: Args) => unknown, ...args: Args) =>
+      callInContext(executionContextId, fn, ...args)
+    await call(defineMainNameHelper)
+    return { send, call, close: () => socket.close() }
+  } catch (error) {
+    socket.close()
+    throw error
+  }
 }
