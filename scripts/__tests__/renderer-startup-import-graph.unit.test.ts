@@ -113,6 +113,11 @@ const DEFERRED_SHELL_SURFACES = [
   'features/scheduled-tasks/components/ScheduledTasksPage.tsx',
   'features/settings/components/sections/MemorySection.tsx',
   'features/settings/components/sections/ArchivedSection.tsx',
+  // The Pull requests page, its Sidebar figure and the request's detail (#702): each loads with
+  // `lazy()`, the page and figure behind `features/pull-requests`' loaders, the detail in its slot.
+  'features/pull-requests/components/PullRequestsPage.tsx',
+  'features/pull-requests/components/PullRequestsFigure.tsx',
+  'features/change-request-detail/index.ts',
   'features/github-star-prompt/components/GitHubStarPromptCard.tsx',
   'features/github-star-prompt/lib/github-star-prompt-controller.ts',
 ] as const

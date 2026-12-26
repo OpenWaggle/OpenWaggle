@@ -63,7 +63,11 @@ export function asWorktreeMutation(
  * Parses `git worktree list --porcelain`, whose records are `worktree <path>` followed by
  * `branch refs/heads/<name>` for attached worktrees (detached ones report `detached` instead).
  */
-async function branchWorktreeHolder(projectPath: string, branch: string, signal?: AbortSignal) {
+export async function branchWorktreeHolder(
+  projectPath: string,
+  branch: string,
+  signal?: AbortSignal,
+) {
   const result = await runWorktreeGit(projectPath, ['worktree', 'list', '--porcelain'], signal)
   throwIfGitAborted(signal, result)
   if (result.code !== 0) return null

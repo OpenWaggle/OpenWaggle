@@ -1,4 +1,6 @@
 import type {
+  ChangeRequestListFilterName,
+  ChangeRequestListFilters,
   ChangeRequestOutcome,
   ChangeRequestRepositoryTarget,
 } from '@shared/types/change-request-driver'
@@ -98,6 +100,23 @@ function repositoryList(core: ChangeRequestServiceCore) {
   }
 }
 
+/** The filters a driver applies itself, or null for none; the caller applies the rest. */
+function supportedFilters(
+  filters: ChangeRequestListFilters | undefined,
+  supported: readonly ChangeRequestListFilterName[],
+) {
+  if (filters === undefined) return null
+  const kept: { -readonly [K in keyof ChangeRequestListFilters]: ChangeRequestListFilters[K] } = {}
+  if (supported.includes('repositories') && filters.repositories !== undefined) {
+    kept.repositories = filters.repositories
+  }
+  if (supported.includes('draft') && filters.draft !== undefined) kept.draft = filters.draft
+  if (supported.includes('labels') && filters.labels !== undefined) kept.labels = filters.labels
+  if (supported.includes('author') && filters.author !== undefined) kept.author = filters.author
+  if (supported.includes('checks') && filters.checks !== undefined) kept.checks = filters.checks
+  return Object.keys(kept).length === 0 ? null : kept
+}
+
 function hostList(core: ChangeRequestServiceCore) {
   const cache = core.sectionCache<ChangeRequestPage>()
   const operation = 'list change requests across the host'
@@ -112,9 +131,23 @@ function hostList(core: ChangeRequestServiceCore) {
         unsupportedFailure(host, `list ${input.state} change requests`),
       )
     }
-    const bounded: ChangeRequestHostListInput = { ...input, limit: listLimit(input.limit) }
+    const filters = supportedFilters(input.filters, prepared.capabilities.hostListFilters)
+    const bounded: ChangeRequestHostListInput = {
+      target: input.target,
+      involvement: input.involvement,
+      state: input.state,
+      limit: listLimit(input.limit),
+      ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+      ...(filters === null ? {} : { filters }),
+    }
     const scope = hostListScope(provider, host)
-    const parameters = [bounded.involvement, bounded.state, bounded.limit, bounded.cursor ?? null]
+    const parameters = [
+      bounded.involvement,
+      bounded.state,
+      bounded.limit,
+      bounded.cursor ?? null,
+      filters === null ? null : JSON.stringify(filters),
+    ]
     return readThrough(cache, prepared, null, {
       key: sectionKey(scope, 'involving-viewer', parameters),
       scope,

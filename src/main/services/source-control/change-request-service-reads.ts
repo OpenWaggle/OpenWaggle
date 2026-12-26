@@ -7,6 +7,7 @@ import type { ChangeRequestOutcome, ChangeRequestTarget } from '@shared/types/ch
 import type {
   ChangeRequestCheckLog,
   ChangeRequestChecks,
+  ChangeRequestCommits,
   ChangeRequestDetail,
   ChangeRequestDiffFiles,
   ChangeRequestFileContents,
@@ -15,6 +16,7 @@ import type {
   ChangeRequestViewedFiles,
   ChangeRequestViewerPermissions,
 } from '@shared/types/change-request-hosted'
+import type { ChangeRequestImage } from '@shared/types/change-request-page'
 import type {
   ChangeRequestCheckLogInput,
   ChangeRequestDriver,
@@ -115,6 +117,52 @@ function fileKey(file: ChangeRequestFileInput) {
   return [file.path, file.previousPath ?? null]
 }
 
+/** `diffAtCommit`: the diff of the base against a named head, keyed by that commit (story 43). */
+function diffAtCommitReads(core: ChangeRequestServiceCore) {
+  return {
+    diffFilesAtCommit: requestSection<
+      ChangeRequestDiffFiles,
+      { readonly headCommit: string; readonly cursor: string | null }
+    >(core, {
+      section: 'diff-files-at-commit',
+      operation: 'read the changed files at a commit',
+      flag: 'diffAtCommit',
+      keyOf: ({ headCommit, cursor }) => [headCommit, cursor],
+      call: (driver, target, input) => driver.diffFilesAtCommit?.(target, input),
+    }),
+    filePatchAtCommit: requestSection<
+      ChangeRequestFilePatch,
+      ChangeRequestFileInput & { readonly headCommit: string }
+    >(core, {
+      section: 'file-patch-at-commit',
+      operation: 'read a file diff at a commit',
+      flag: 'diffAtCommit',
+      keyOf: (file) => [file.headCommit, ...fileKey(file)],
+      call: (driver, target, file) => driver.filePatchAtCommit?.(target, file),
+    }),
+  }
+}
+
+/**
+ * `images`: one image of the description or a comment. Not cached here: an image outgrows a
+ * section's share, and the driver keeps the images it read (ADR 0108).
+ */
+function readImage(core: ChangeRequestServiceCore) {
+  const operation = 'show images'
+  return (
+    target: ChangeRequestTarget,
+    input: { readonly source: string; readonly subjectId: string | null },
+  ) => {
+    const prepared = core.prepareRequest(target, operation, 'images')
+    if (!isPrepared(prepared)) {
+      return Promise.resolve<ChangeRequestOutcome<ChangeRequestImage>>(prepared)
+    }
+    return core.invoke(prepared, target.repository.host, operation, (driver) =>
+      driver.image?.(target, input),
+    )
+  }
+}
+
 export function createChangeRequestReads(core: ChangeRequestServiceCore) {
   return {
     summary: plainSection<ChangeRequestSummary>(
@@ -161,6 +209,15 @@ export function createChangeRequestReads(core: ChangeRequestServiceCore) {
       flag: 'diff',
       keyOf: (cursor) => [cursor],
       call: (driver, target, cursor) => driver.diffFiles?.(target, cursor),
+    }),
+    ...diffAtCommitReads(core),
+    image: readImage(core),
+    commits: requestSection<ChangeRequestCommits, string | null>(core, {
+      section: 'commits',
+      operation: 'read commits',
+      flag: 'commits',
+      keyOf: (cursor) => [cursor],
+      call: (driver, target, cursor) => driver.commits?.(target, cursor),
     }),
     filePatch: requestSection<ChangeRequestFilePatch, ChangeRequestFileInput>(core, {
       section: 'file-patch',

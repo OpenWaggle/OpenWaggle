@@ -113,4 +113,26 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // the native theme's binding and adapter, and the default rule. Against main b386ef262 the
   // startup graph counts 5,364 modules (main 5,359), four over the budget; the bytes fit.
   { name: 'main.startup.modules', from: 5_360, to: 5_376 },
+  // The Pull requests page (#702, ADR 0108), measured against main 9c00b6eb4.
+  // Its Host side loads with the pull request tools' module on the first call: the page's reads,
+  // writes and schemas, review drafts and their SQL, Work on this and the linked Sessions read
+  // (about 42,000 bytes of new files), and the GitHub driver's images, commits and pinned diff
+  // (about 8,500), with the shared comparison of a pinned diff. The modules measure 11,743,980
+  // bytes (main 11,670,121), 13,036 over the budget; code the modules repeat comes to about 500
+  // bytes, so nothing honest brings it back under.
+  { name: 'main.lazy-modules.bytes', from: 11_730_944, to: 11_796_480 },
+  // Six preload methods, one per channel of the page, each a `scopedInvoke` entry of 25 to 40
+  // bytes: 28,203 bytes (main 27,949), 43 over the budget.
+  { name: 'preload.bytes', from: 28_160, to: 28_416 },
+  // The page and the detail are two screens that load on use: 24 files more (590, main 566) and
+  // 258,711 bytes more (20,515,900, main 20,257,189), source maps included.
+  { name: 'renderer.assets.bytes', from: 20_316_160, to: 20_578_304 },
+  { name: 'renderer.assets.files', from: 568, to: 592 },
+  // The query runtime with the router's query integration, ts-match, Zustand's middleware and the
+  // Popover with its hooks are first-load-shared members, so the entry lost 2,334 bytes (232,013,
+  // main 234,347) and chat ready asks for three files fewer. The first load as a whole fits its
+  // budget unchanged: 2,030,922 of 2,031,616 bytes (main 2,029,953).
+  { name: 'renderer.initial.entry.bytes', from: 234_496, to: 232_448 },
+  { name: 'renderer.chat-ready.requests', from: 120, to: 117 },
+  { name: 'renderer.chat-ready.chunks', from: 115, to: 112 },
 ]

@@ -30,6 +30,9 @@ vi.mock('../session-host/parallel-waggle-background', () => ({
 vi.mock('../session-host/change-request-watch-installer', () => ({
   runChangeRequestWatchesBackground: recorded('change request watches'),
 }))
+vi.mock('../session-host/change-request-page-sources', () => ({
+  installChangeRequestPageSources: recorded('change request page sources'),
+}))
 vi.mock('../session-host/scheduled-task-scheduler', () => ({
   runScheduledTaskSchedulerBackground: recorded('scheduled tasks'),
 }))
@@ -123,6 +126,8 @@ describe('Host background services', () => {
     // A readiness read in a CLI-spawned Host's first seconds starts the model download, which must
     // hold the Host; the semantic indexer that once installed the hold starts only after 5 s.
     expect(started).toContain('model download hold')
+    // A window's first Pull requests page read needs its projects and its change event (ADR 0108).
+    expect(started).toContain('change request page sources')
     // Work no client request needs waits until the Host listens.
     expect(started).not.toContain('export recovery')
     expect(started).not.toContain('scratch sweep')

@@ -1,4 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { isTextEntryKeyEvent } from './hotkey-input-policy'
 
 const escapeStack: string[] = []
 const escapeEnabledById = new Map<string, boolean>()
@@ -75,6 +76,14 @@ function register(id: string, registration: EscapeRegistration) {
 function unregister(id: string) {
   registrationsById.delete(id)
   if (registrationsById.size === 0) document.removeEventListener('keydown', handleEscapeKeyDown)
+}
+
+/**
+ * For `shouldHandle`: false while focus or the key press is in a field that takes typing, so the
+ * field keeps its own Escape and what was typed in it.
+ */
+export function isEscapeOutsideTextEntry(event: KeyboardEvent) {
+  return !isTextEntryKeyEvent(event)
 }
 
 interface EscapeHotkeyOptions {

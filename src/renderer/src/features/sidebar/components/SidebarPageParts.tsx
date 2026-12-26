@@ -1,3 +1,4 @@
+import { PullRequestsSidebarFigure } from '@/features/pull-requests'
 import { SIDEBAR_PAGE_LABELS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
 
 /** A dragged page dims where it started. */
@@ -7,8 +8,9 @@ export const PAGE_ROW_CLASS =
   'no-drag flex h-7 w-full gap-2 px-2 font-normal text-sm text-text-secondary'
 
 /**
- * The figures a page row shows after its name (ADR 0093, decision 7): only the two that move while
- * the person works. Read once for the whole section, so the sidebar holds one spend query.
+ * The figures a page row shows after its name (ADR 0093, decision 7): the ones that move while the
+ * person works. Read once for the whole section, so the sidebar holds one spend query. The Pull
+ * requests figure reads itself, in the chunk it loads with.
  */
 export interface SidebarPageFigures {
   /** Today's spend as `$41.80`, or null while it is unknown or nothing was spent. */
@@ -57,6 +59,8 @@ export function SidebarPageFigure({
       </span>
     )
   }
+  // The requests waiting on the person's review load with their own chunk and read (story 34).
+  if (page === 'pull-requests') return <PullRequestsSidebarFigure glyph={false} />
   if (page === 'scheduled' && figures.scheduledNeedsAttention) {
     return (
       <span className="ml-auto flex shrink-0 items-center">

@@ -21,6 +21,20 @@ function actionState(headRefOid = HEAD) {
   })
 }
 
+function closedState(branchCommit: string | null) {
+  const target = branchCommit === null ? null : { oid: branchCommit }
+  return data({
+    repository: {
+      pullRequest: {
+        id: 'PR_kwDOAAAB',
+        state: 'MERGED',
+        headRefOid: HEAD,
+        headRef: { id: 'REF_1', target },
+      },
+    },
+  })
+}
+
 function refused(message: string) {
   return () =>
     json({ data: { mergePullRequest: null }, errors: [{ type: 'UNPROCESSABLE', message }] })
@@ -109,6 +123,33 @@ describe('GitHub driver writes', () => {
     expect(requests).toHaveLength(1)
   })
 
+  // github-driver-actions.ts deleted a closed request's branch whatever its commit.
+  it.each([MOVED, null])(
+    'keeps a branch whose commit (%s) is not the request head, and sends no delete',
+    async (branchCommit) => {
+      const { driver, requests } = githubDriver([closedState(branchCommit)])
+      const outcome = await driver.runAction?.(TARGET, { action: 'delete-branch' })
+
+      expect(outcome).toMatchObject({
+        ok: false,
+        code: 'head-moved',
+        message: 'The branch has commits this pull request does not have.',
+      })
+      expect(requests).toHaveLength(1)
+    },
+  )
+
+  it('deletes a branch whose commit is the request head', async () => {
+    const { driver, requests } = githubDriver([
+      closedState(HEAD),
+      data({ deleteRef: { clientMutationId: null } }),
+      data({ repository: { pullRequest: null } }),
+    ])
+    await driver.runAction?.(TARGET, { action: 'delete-branch' })
+
+    expect(graphqlBody(requests[1])).toMatchObject({ variables: { ref: 'REF_1' } })
+  })
+
   it.each([
     {
       name: 'before asking GitHub when the head already moved',
@@ -159,7 +200,8 @@ describe('GitHub driver writes', () => {
       expectedHeadCommit: HEAD,
       comments: [
         { path: 'src/thing.ts', line: 14, startLine: 12, side: 'right', body: 'Split this.' },
-        { path: 'src/old.ts', line: 3, side: 'left', body: 'Why remove this?' },
+        // A range is one-sided by contract: a left range starts on the left too.
+        { path: 'src/old.ts', line: 3, startLine: 1, side: 'left', body: 'Why remove this?' },
       ],
     })
     expect(outcome).toEqual({ ok: true, account: 'octo', value: null })
@@ -179,7 +221,14 @@ describe('GitHub driver writes', () => {
           startSide: 'RIGHT',
           body: 'Split this.',
         },
-        { path: 'src/old.ts', line: 3, side: 'LEFT', body: 'Why remove this?' },
+        {
+          path: 'src/old.ts',
+          line: 3,
+          side: 'LEFT',
+          startLine: 1,
+          startSide: 'LEFT',
+          body: 'Why remove this?',
+        },
       ],
     })
   })

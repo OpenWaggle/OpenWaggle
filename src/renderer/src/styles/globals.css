@@ -1346,6 +1346,25 @@
     animation-timeline: scroll(self y);
   }
 
+  /*
+   * A row that scrolls sideways (the request's tabs) fades at the edge it can still scroll
+   * toward, so a tab cut by the edge reads as more to scroll to. A row that fits has no scroll
+   * timeline, so it does not fade.
+   */
+  .edge-fade-x {
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      black var(--edge-fade-start),
+      black calc(100% - var(--edge-fade-end)),
+      transparent
+    );
+    animation-name: edge-fade-x;
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(self x);
+  }
+
   .prompt-rail-item {
     --prompt-rail-reach: 0;
     display: flex;
@@ -1411,6 +1430,19 @@
     }
   }
 
+  @keyframes edge-fade-x {
+    0%,
+    1% {
+      --edge-fade-start: 0px;
+      --edge-fade-end: 1.5rem;
+    }
+    99%,
+    100% {
+      --edge-fade-start: 1.5rem;
+      --edge-fade-end: 0px;
+    }
+  }
+
   @keyframes prompt-rail-edge-fade {
     0%,
     1% {
@@ -1455,6 +1487,18 @@
 }
 
 /* Lengths, so the prompt rail's edge fade can animate with its scroll position. */
+@property --edge-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@property --edge-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
 @property --prompt-rail-fade-top {
   syntax: "<length>";
   inherits: false;

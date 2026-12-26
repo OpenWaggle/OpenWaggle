@@ -1,0 +1,199 @@
+import { useId, useState } from 'react'
+import { useReadHostPageUrls } from '@/queries/change-request-page'
+import { listQuery, type PullRequestLists } from '../hooks/usePullRequestLists'
+import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
+import { pullRequestListContent, staleListReadAt } from '../lib/pull-request-list-content'
+import {
+  groupCountLabel,
+  groupCountWords,
+  type PullRequestGroup,
+  OTHER_GROUP_HINT,
+  type PullRequestListTab,
+  PULL_REQUEST_GROUP_LABELS,
+} from '../lib/pull-request-list-model'
+import { hasFilters } from '../lib/pull-request-filters'
+import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
+import { PullRequestHostFailureRow } from './PullRequestHostFailure'
+import { type OpenedHostPages, PullRequestHostMore } from './PullRequestHostPages'
+import { PullRequestRow } from './PullRequestRow'
+import {
+  ListReadError,
+  NoHostConnected,
+  NothingToList,
+  PullRequestRowSkeletons,
+  StaleListNotice,
+} from './PullRequestsListStates'
+import { moveBetweenRows, type PullRequestRowsFocus, rowsFocus } from './pull-request-rows-focus'
+
+/** Rows the first read shows while it runs: about a screenful of a short window. */
+const FIRST_READ_SKELETON_ROWS = 6
+
+function PullRequestGroupSection({
+  group,
+  headed,
+  filters,
+  focus,
+  pages,
+  shown,
+  onRetry,
+}: {
+  readonly group: PullRequestGroup
+  /** "All" heads each view's group; a tab of one view needs no heading. */
+  readonly headed: boolean
+  readonly filters: PullRequestLists['filters']
+  readonly focus: PullRequestRowsFocus
+  readonly pages: OpenedHostPages
+  /** What this group's later pages leave out: every first page and the groups above's later pages. */
+  readonly shown: ReadonlySet<string>
+  readonly onRetry: () => void
+}) {
+  const headingId = useId()
+  // "Other" names no tab, so its tooltip, also its accessible description, says what it holds.
+  const hint = group.view === 'involved' ? OTHER_GROUP_HINT : undefined
+  const query = listQuery(group.view, filters)
+  // One read per group keeps each under the 100 requests a read of linked Sessions takes.
+  const linkedOf = useRowsLinkedSessions(group.rows.map((row) => row.url))
+  const empty = group.rows.length === 0 && group.failures.length === 0 && group.more.length === 0
+  // "Other" shows only when it holds something or has more to read; the two named groups say
+  // when they are empty.
+  if (empty && group.view === 'involved') return null
+  return (
+    <section aria-labelledby={headed ? headingId : undefined} className="pb-2">
+      {headed ? (
+        <h3
+          id={headingId}
+          title={hint}
+          className="sticky top-0 z-10 flex items-center gap-2 bg-bg px-2.5 pt-3 pb-1 text-xs font-semibold tracking-wider text-text-tertiary uppercase"
+        >
+          {PULL_REQUEST_GROUP_LABELS[group.view]}
+          {/* Drawn as "Other 1"; heard as "Other, 1 request", not "Other1". */}
+          <span aria-hidden="true" className="font-normal tabular-nums">
+            {groupCountLabel(group)}
+          </span>
+          <span className="sr-only">{groupCountWords(group)}</span>
+        </h3>
+      ) : null}
+      {headed && empty ? (
+        <p className="px-2.5 py-2 text-xs text-text-tertiary">Nothing here.</p>
+      ) : null}
+      <ul>
+        {group.rows.map((row) => (
+          <li key={row.url}>
+            <PullRequestRow row={row} {...focus.rowProps(row.url)} linked={linkedOf(row.url)} />
+          </li>
+        ))}
+      </ul>
+      {group.failures.map((failure) => (
+        <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={onRetry} />
+      ))}
+      {group.more.map((more) => (
+        <PullRequestHostMore
+          key={more.host}
+          query={query}
+          host={more.host}
+          cursor={more.cursor}
+          named={group.more.length > 1}
+          focus={focus}
+          pages={pages}
+          hide={shown}
+        />
+      ))}
+    </section>
+  )
+}
+
+/**
+ * The list under the tabs (stories 35 to 37): "All" groups what waits on the person's review and
+ * what is theirs, each tab of one view lists that view, and every host's part sits beside the
+ * others. The list scrolls on its own, so its position stays while the detail changes.
+ */
+export function PullRequestsList({
+  lists,
+  selected,
+  pages,
+  panelId,
+  tabId,
+  onOpen,
+}: {
+  readonly lists: PullRequestLists
+  readonly selected: string | null
+  /** The later pages shown, kept by the page: the list mounts again on each tab. */
+  readonly pages: OpenedHostPages
+  readonly panelId: string
+  readonly tabId: string
+  readonly onOpen: (url: string) => void
+}) {
+  const tab: PullRequestListTab = usePullRequestsViewStore((state) => state.tab)
+  const clearFilters = usePullRequestsViewStore((state) => state.clearFilters)
+  const [focused, setFocused] = useState<string | null>(null)
+  const filtered = hasFilters(lists.choice)
+  const reads = { 'review-requested': lists.review, mine: lists.mine, involved: lists.involved }
+  const content = pullRequestListContent(tab, reads, filtered)
+  const staleSince = staleListReadAt(tab, reads)
+  const urls =
+    content.kind === 'groups'
+      ? content.groups.flatMap((group) => group.rows.map((row) => row.url))
+      : []
+  const groups = content.kind === 'groups' ? content.groups : []
+  const laterPages = useReadHostPageUrls(
+    groups.map((group) => listQuery(group.view, lists.filters)),
+    pages.has,
+  )
+  // What a group's later pages leave out: every first page, and the later pages of groups above.
+  const hiddenFrom = groups.map(
+    (_group, index) => new Set([...urls, ...laterPages.slice(0, index).flat()]),
+  )
+  // The tab stop may be on a later page: a row shown anywhere in the list keeps it.
+  const shownUrls = new Set([...urls, ...laterPages.flat()])
+  const tabStop = [focused, selected].find((url) => url !== null && shownUrls.has(url)) ?? urls[0]
+  const focus = rowsFocus({
+    selected,
+    tabStop: tabStop ?? null,
+    onOpen,
+    onFocus: setFocused,
+  })
+
+  return (
+    <div
+      id={panelId}
+      role="tabpanel"
+      aria-labelledby={tabId}
+      aria-busy={content.kind === 'loading'}
+      onKeyDown={moveBetweenRows}
+      className="@container/pr-list min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3"
+    >
+      {content.kind === 'loading' ? (
+        <PullRequestRowSkeletons rows={FIRST_READ_SKELETON_ROWS} />
+      ) : null}
+      {content.kind === 'error' ? (
+        <ListReadError error={content.error} onRetry={lists.refresh} />
+      ) : null}
+      {content.kind === 'no-host' ? <NoHostConnected /> : null}
+      {staleSince === null || content.kind === 'error' ? null : (
+        <StaleListNotice readAt={staleSince} onRetry={lists.refresh} />
+      )}
+      {content.kind === 'empty' || content.kind === 'groups'
+        ? content.shared.map((failure) => (
+            <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={lists.refresh} />
+          ))
+        : null}
+      {content.kind === 'empty' ? (
+        <NothingToList tab={tab} filtered={filtered} onClearFilters={clearFilters} />
+      ) : null}
+      {content.kind === 'groups'
+        ? content.groups.map((group, index) => (
+            <PullRequestGroupSection
+              key={group.view}
+              group={group}
+              headed={tab === 'all'}
+              filters={lists.filters}
+              focus={focus}
+              pages={pages}
+              shown={hiddenFrom[index] ?? new Set(urls)}
+              onRetry={lists.refresh}
+            />
+          ))
+        : null}
+    </div>
+  )
+}

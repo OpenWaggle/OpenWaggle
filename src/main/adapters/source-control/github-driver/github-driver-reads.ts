@@ -102,7 +102,10 @@ export async function readDetail(session: GithubSession, target: ChangeRequestTa
   })
   if (!reply.ok) return reply
   const detail = pullRequestOf(session, target, reply.value)
-  return detail.ok ? ok(toDetail(target.repository, detail.value)) : detail
+  if (!detail.ok) return detail
+  // A write to this request names it by this id (github-driver-mutation.ts).
+  session.nodeIds?.remember(session.host, target, detail.value.id)
+  return ok(toDetail(target.repository, detail.value))
 }
 
 const LIST_STATES: Readonly<Record<ChangeRequestListState, readonly string[] | null>> = {

@@ -130,7 +130,7 @@ vi.mock('@/features/hive-panel/components', () => ({
 }))
 
 // The change-request inspector loads lazily with its own tests; the stand-in exposes its target.
-vi.mock('@/features/change-request-inspector/components', () => ({
+vi.mock('@/features/change-request-inspector', () => ({
   loadChangeRequestPanel: () =>
     Promise.resolve({
       default: (props: { readonly requestUrl: string | null; readonly onClose: () => void }) => (

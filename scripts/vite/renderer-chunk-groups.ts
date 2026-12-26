@@ -43,11 +43,19 @@ const FIRST_LOAD_SHARED_MODULES = [
     'features/settings/lib/right-panel-surface-shortcuts',
     'features/terminal/lib/terminal-event-owner-alias',
     'queries/query-keys',
+    'shared/hooks/hotkey-input-policy',
+    'shared/hooks/useClickOutside',
+    'shared/hooks/useEscapeHotkey',
+    'shared/hooks/useKeepPanelInsideWindow',
+    'shared/hooks/useMenuKeyboard',
     'shared/hooks/useNow',
+    'shared/hooks/usePopover',
+    'shared/hooks/useTopLayerPopover',
     'shared/hooks/useUpdateStatus',
     'shared/lib/browser-preview-owner-work',
     'shared/lib/cn',
     'shared/lib/ipc-error-message',
+    'shared/lib/panel-fit',
     'shared/lib/right-panel-surfaces',
     'shared/lib/shortcut-display',
     'shared/lib/window-buttons',
@@ -55,7 +63,22 @@ const FIRST_LOAD_SHARED_MODULES = [
     'shell/useFullscreen',
     'shell/workspace-browser-close',
   ].map((module) => `src/renderer/src/${module}.ts`),
+  // The menus' Popover, with the hooks above, which import only React and each other.
+  'src/renderer/src/shared/ui/Popover.tsx',
 ]
+
+/**
+ * The packages `first-load-shared` takes whole: the query runtime, Zustand's middleware and
+ * ts-match, which the first load shares with most lazy surfaces and which import no app code.
+ * Rolldown chunks a module by the set of lazy chunks that import it, so a new lazy page that reads
+ * a query split these into chunks of their own (the Pull requests page added four, #702). The
+ * router's query integration comes with the query runtime: it reaches `dehydrateQuery` only on a
+ * server, a branch the minifier drops within one chunk, while across chunks the export kept that
+ * function (about 430 bytes) in the first load. In a group of their own beside this one they cost
+ * a request before chat ready and about 650 bytes of imports and longer names.
+ */
+const FIRST_LOAD_PACKAGES =
+  /node_modules[\\/](?:@openwaggle[\\/]ts-match[\\/]|@tanstack[\\/](?:react-query|query-core|react-router-ssr-query|router-ssr-query-core)[\\/]|zustand[\\/]esm[\\/]middleware)/
 
 /**
  * The chunks that must sit in no chunk cycle, whatever reads what: the build fails when one does
@@ -82,12 +105,15 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
   /**
    * The sidebar's startup modules in one chunk, with the page frame and the small modules the
    * sidebar shares with the lazy Sidebar pages and the palette: the page list and icons, and the
-   * Usage & Cost query and format behind today's spend (ADR 0093). Each of those shared modules
-   * was otherwise a chunk of its own, and the frame sat in the entry file.
+   * Usage & Cost query and format behind today's spend (ADR 0093), and the Pull requests figure's
+   * loader, the page header's slot and the pages' link parameters. Each of those shared modules
+   * was otherwise a chunk of its own, and the frame sat in the entry file. The Pull requests
+   * modules import only React and, on use, the figure's own chunk, so they bring no chunk under
+   * the group.
    */
   {
     name: 'sidebar',
-    test: /src[\\/]renderer[\\/]src[\\/](?:features[\\/]sidebar[\\/]|features[\\/]session-summary[\\/]lib[\\/]load-session-summary-components\.ts|shared[\\/]lib[\\/]sidebar-page|queries[\\/]usage-cost\.ts|features[\\/]usage-cost[\\/](?:lib[\\/]usage-cost-format|hooks[\\/]use-today-spend)\.ts|routes[\\/]-sidebar-page-route-surface\.tsx|shell[\\/]SidebarPageFrame\.tsx)/,
+    test: /src[\\/]renderer[\\/]src[\\/](?:features[\\/]sidebar[\\/]|features[\\/]session-summary[\\/]lib[\\/]load-session-summary-components\.ts|shared[\\/]lib[\\/]sidebar-page|queries[\\/]usage-cost\.ts|features[\\/]usage-cost[\\/](?:lib[\\/]usage-cost-format|hooks[\\/]use-today-spend)\.ts|features[\\/]pull-requests[\\/](?:index\.ts|pull-requests-loaders\.tsx)|routes[\\/]-sidebar-page-route-(?:surface\.tsx|search\.ts)|shell[\\/]SidebarPageFrame\.tsx|shared[\\/]ui[\\/]SidebarPageHeaderSlot\.tsx)/,
     tags: ['$initial'],
     includeDependenciesRecursively: false,
   },
@@ -96,11 +122,13 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    * (named by the set of lazy chunks that import it): about 500 bytes of import and export glue
    * and a request before a chat is ready, for a module of 50 to 1,200 bytes. `index.html` loads
    * them all anyway. Only first-load modules are caught (`$initial`), and only by name: a module
-   * a lazy surface alone uses stays with it.
+   * a lazy surface alone uses stays with it. The packages of `FIRST_LOAD_PACKAGES` join them
+   * whole.
    */
   {
     name: 'first-load-shared',
     test: (id) =>
+      FIRST_LOAD_PACKAGES.test(id) ||
       FIRST_LOAD_SHARED_MODULES.some((module) => id.replaceAll('\\', '/').endsWith(module)),
     tags: ['$initial'],
     includeDependenciesRecursively: false,

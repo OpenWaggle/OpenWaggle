@@ -3,6 +3,7 @@ import {
   Brain,
   CalendarClock,
   ChartColumn,
+  GitPullRequest,
   type LucideIcon,
   Network,
   PackageOpen,
@@ -18,6 +19,7 @@ import type { SidebarPageId } from './sidebar-pages'
  * its footer button had.
  */
 export const SIDEBAR_PAGE_ICONS: Readonly<Record<SidebarPageId, LucideIcon>> = {
+  'pull-requests': GitPullRequest,
   scheduled: CalendarClock,
   memory: Brain,
   usage: ChartColumn,

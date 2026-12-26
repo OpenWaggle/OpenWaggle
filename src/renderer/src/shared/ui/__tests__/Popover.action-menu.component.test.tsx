@@ -34,3 +34,25 @@ it('opens a choice menu on its checked item, as before', () => {
 
   expect(screen.getByRole('menuitemcheckbox', { name: 'Use MCP servers' })).toHaveFocus()
 })
+
+// Checked against `getComputedStyle(item).display !== 'none'` in useMenuKeyboard.ts: the
+// detail's ⋯ menu holds items a wide row hides, which no key can focus.
+it('steps over an item that does not show', () => {
+  render(
+    <Popover
+      open
+      role="menu"
+      focusChecked={false}
+      trigger={<Button variant="unstyled">More</Button>}
+    >
+      <Button variant="unstyled" role="menuitem" style={{ display: 'none' }}>
+        Watch
+      </Button>
+      <Button variant="unstyled" role="menuitem">
+        Close pull request
+      </Button>
+    </Popover>,
+  )
+
+  expect(screen.getByRole('menuitem', { name: 'Close pull request' })).toHaveFocus()
+})

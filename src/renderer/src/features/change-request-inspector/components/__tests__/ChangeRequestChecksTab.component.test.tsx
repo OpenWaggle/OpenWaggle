@@ -88,6 +88,33 @@ describe('the Checks tab', () => {
     )
   })
 
+  // Checked against `line-clamp-2` and `@max-lg/check:basis-full` on the check's name in
+  // ChangeRequestCheckRow.tsx.
+  it('lets a long name take two lines, whole in its title, its marks under it when narrow', async () => {
+    const name = 'CI / Node Integration Tests (2/2)'
+    answerReads({
+      checks: {
+        ok: true,
+        value: {
+          headCommit: 'abcdef1234567890',
+          state: 'passing',
+          checks: [{ id: '6', name, status: 'passed', url: null, required: true }],
+        },
+      },
+    })
+    showChecks()
+
+    const shown = await screen.findByText(name)
+    expect(shown).toHaveAttribute('title', name)
+    expect(shown).toHaveClass('line-clamp-2', 'break-words')
+    expect(shown).not.toHaveClass('truncate')
+    expect(shown.parentElement).toContainElement(screen.getByText('Required'))
+    // jsdom draws no container query: on a narrow row the name takes the whole line beside the
+    // controls, so the marks wrap under it rather than squeeze it.
+    expect(shown.closest('li')).toHaveClass('@container/check')
+    expect(shown).toHaveClass('@max-lg/check:basis-full')
+  })
+
   // An hour ahead: a rate limit offers Try again only once its time has come.
   const retryAt = Date.now() + 3_600_000
   const failures: [ChangeRequestFailure, string, boolean][] = [

@@ -96,12 +96,49 @@ export const HOST_UI_REVISION_40_PARALLEL_WAGGLE_SETTLING_CHANNELS = [
 
 /**
  * Revision 40 also carries a window's reads of one change request by its URL (issue #702), added
- * before 40 shipped: one section of it, its checks or its conversation, through the Host's
- * change-request service. A revision-39 Host does not know it.
+ * before 40 shipped: one section of it (its checks, its conversation, or a section of the Pull
+ * requests page) through the Host's change-request service, and the page's sessionless list across
+ * hosts and the Sidebar's figure of requests waiting on the person's review (ADR 0108). The Host
+ * also publishes the sessionless, desktop-only `change-requests-changed` event naming a request
+ * whose state the service saw change. A revision-39 Host knows none of them.
  */
 export const HOST_UI_REVISION_40_CHANGE_REQUEST_READ_CHANNELS = [
   'change-request:read',
+  'change-requests:list',
+  'change-requests:figure',
 ] as const satisfies readonly IpcInvokeChannel[]
+
+/**
+ * Revision 40 also carries the Pull requests page's writes, review drafts, "Work on this" and the
+ * Sessions linked to its rows (ADR 0108), added before 40 shipped. The desktop app's
+ * `change-requests:write` asks `write-candidate`, confirms a merge, a close or a branch deletion
+ * with the person, then calls `write-confirmed`. `review-draft` keeps a review's body and line
+ * comments in the Host until it is submitted, `work-on` starts a Session on a request's branch,
+ * and `linked-sessions` names the Sessions linking each listed request. A revision-39 Host knows
+ * none of them.
+ */
+export const HOST_UI_REVISION_40_CHANGE_REQUEST_PAGE_CHANNELS = [
+  'change-requests:write-candidate',
+  'change-requests:write-confirmed',
+  'change-requests:review-draft',
+  'change-requests:work-on',
+  'change-requests:linked-sessions',
+] as const satisfies readonly IpcInvokeChannel[]
+
+/** A fresh read of the request a write names, and a read of the Host's link records. */
+export const HOST_UI_REVISION_40_CHANGE_REQUEST_PAGE_READ_ONLY_CHANNELS = [
+  'change-requests:write-candidate',
+  'change-requests:linked-sessions',
+] as const satisfies readonly (typeof HOST_UI_REVISION_40_CHANGE_REQUEST_PAGE_CHANNELS)[number][]
+
+/** Revision 40's read-only channels a draining Host still answers, besides the reads listed alone. */
+export const HOST_UI_REVISION_40_READ_ONLY_CHANNELS = [
+  ...HOST_UI_REVISION_40_PARALLEL_WAGGLE_READ_ONLY_CHANNELS,
+  ...HOST_UI_REVISION_40_CHANGE_REQUEST_PAGE_READ_ONLY_CHANNELS,
+] as const
+
+export type HostUiChangeRequestPageChannel =
+  (typeof HOST_UI_REVISION_40_CHANGE_REQUEST_PAGE_CHANNELS)[number]
 
 export type HostUiLinkedChangeRequestChannel =
   | (typeof HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS)[number]
@@ -115,4 +152,5 @@ export const HOST_UI_REVISION_40_REQUIRED_CHANNELS = [
   ...HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS,
   ...HOST_UI_REVISION_40_PARALLEL_WAGGLE_CHANNELS,
   ...HOST_UI_REVISION_40_CHANGE_REQUEST_READ_CHANNELS,
+  ...HOST_UI_REVISION_40_CHANGE_REQUEST_PAGE_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]

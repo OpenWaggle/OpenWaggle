@@ -2,13 +2,13 @@ import type {
   ChangeRequestFailure,
   ChangeRequestOutcome,
 } from '@shared/types/change-request-driver'
-import type {
-  ChangeRequestSectionName,
-  ChangeRequestSectionRead,
-} from '@shared/types/linked-change-request'
+import type { ChangeRequestSectionRequest } from '@shared/types/change-request-page'
+import type { ChangeRequestSectionRead } from '@shared/types/linked-change-request'
 import { queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
+import { heldCheckRows, useCheckRerunReads } from './change-request-check-reruns'
+import { freshReadArguments } from './change-request-refresh'
 import { useLinkedChangeRequestEvents } from './linked-change-request-events'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
 
@@ -35,12 +35,12 @@ function windowFailure(message: string) {
  */
 async function readSection<T>(
   url: string,
-  section: ChangeRequestSectionName,
+  section: ChangeRequestSectionRequest,
   pick: (read: ChangeRequestSectionRead) => ChangeRequestOutcome<T> | null,
 ) {
   try {
     const outcome: ChangeRequestOutcome<T> =
-      pick(await api.readChangeRequest({ url }, section)) ??
+      pick(await api.readChangeRequest({ url }, section, ...freshReadArguments(url))) ??
       windowFailure('The Session Host answered with another part of the change request.')
     return outcome
   } catch (error) {
@@ -60,7 +60,10 @@ const pickConversation = (read: ChangeRequestSectionRead) =>
 export function changeRequestChecksQueryOptions(url: string | null) {
   return queryOptions({
     queryKey: changeRequestQueryKeys.changeRequestChecks(url ?? ''),
-    queryFn: url === null ? skipToken : () => readSection(url, 'checks', pickChecks),
+    queryFn:
+      url === null
+        ? skipToken
+        : async () => heldCheckRows(url, await readSection(url, 'checks', pickChecks)),
     staleTime: CHANGE_REQUEST_READ_STALE_MS,
   })
 }
@@ -78,10 +81,12 @@ export function changeRequestConversationQueryOptions(url: string | null) {
  * The request's checks on its head, or why they could not be read: `outcome` is null while the
  * first read runs, then `{ ok: true, value }` or a failure with a `code` (`not-authenticated`,
  * `not-found`, `rate-limited` with `retryAt`, `unsupported`, ...) and a `message` to show.
- * `readAt` is when the shown outcome arrived, in epoch milliseconds.
+ * `readAt` is when the shown outcome arrived, in epoch milliseconds. Read again about 5 s and 15 s
+ * after a re-run of them, like the page's detail.
  */
 export function useChangeRequestChecks(url: string | null) {
   useLinkedChangeRequestEvents()
+  useCheckRerunReads(url)
   const query = useQuery(changeRequestChecksQueryOptions(url))
   return { outcome: query.data ?? null, refreshing: query.isFetching, readAt: query.dataUpdatedAt }
 }

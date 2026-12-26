@@ -36,6 +36,7 @@ import { runProviderSignInChecksBackground } from './auth/provider-sign-in-opera
 import { runDesktopNotificationsBackground } from './session-host/desktop-notification-background'
 import { runHiveAncestorRefreshBackground } from './session-host/hive-ancestor-refresh-background'
 import { installHiveParentWake } from './session-host/hive-parent-wake-installer'
+import { installChangeRequestPageSources } from './session-host/change-request-page-sources'
 import { installLinkedChangeRequestSources } from './session-host/linked-change-request-sources'
 import { runParallelWaggleBackground } from './session-host/parallel-waggle-background'
 import { runScheduledTaskSchedulerBackground } from './session-host/scheduled-task-scheduler'
@@ -85,6 +86,8 @@ export function startHostBackgroundServices() {
     yield* installSessionTitleWorker
     // Before any client: its first status read can find a branch's change request to link.
     yield* installLinkedChangeRequestSources
+    // The Pull requests page's projects and its sessionless change event (ADR 0108).
+    yield* installChangeRequestPageSources
     // Before any client: a read the first status makes updates linked snapshots.
     yield* installChangeRequestSnapshotFollower
     // Before any client: a new link is read once, and a window's list reads its stale links.

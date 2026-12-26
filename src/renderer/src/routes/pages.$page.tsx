@@ -1,6 +1,7 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
 import { isSidebarPageId } from '@/shared/lib/sidebar-pages'
 import { SidebarPageRouteSurface } from './-sidebar-page-route-surface'
+import { parseSidebarPageRouteSearch } from './-sidebar-page-route-search'
 
 /** A Sidebar page (ADR 0093). It opens in the main area beside the sidebar, which stays. */
 export const Route = createFileRoute('/pages/$page')({
@@ -8,6 +9,7 @@ export const Route = createFileRoute('/pages/$page')({
   // Show sidebar, its store). Split, its chunk re-signed every module it reaches, and Rolldown cut
   // the startup chunks into more pieces. The page bodies load with lazy() inside the frame.
   codeSplitGroupings: [],
+  validateSearch: parseSidebarPageRouteSearch,
   beforeLoad: ({ params }) => {
     if (!isSidebarPageId(params.page)) redirect({ to: '/', replace: true, throw: true })
   },

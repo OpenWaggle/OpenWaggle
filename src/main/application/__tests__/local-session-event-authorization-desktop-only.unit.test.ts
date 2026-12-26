@@ -42,6 +42,13 @@ const DESKTOP_ONLY_EVENTS = [
     kind: 'parallel-waggle-group-changed',
     event: { type: 'removed', groupId: ParallelWaggleGroupId('group-1'), reason: 'archived' },
   },
+  // ADR 0108: names a request of a repository that may be private.
+  {
+    kind: 'change-requests-changed',
+    key: 'github:github.com/acme/app#7',
+    url: 'https://github.com/acme/app/pull/7',
+    change: 'write',
+  },
 ] satisfies readonly SessionHostEventEnvelope['payload'][]
 
 function envelope(payload: SessionHostEventEnvelope['payload']) {

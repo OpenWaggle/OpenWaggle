@@ -3,12 +3,13 @@ import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } f
 import { cn } from '@/shared/lib/cn'
 import { Select } from '@/shared/ui/Select'
 import type { InspectorTab } from '../model/inspector-tab'
-import { ChangeRequestChecksTab } from './ChangeRequestChecksTab'
+import { ChangeRequestChecksPane } from './ChangeRequestChecksPane'
 import { ChangeRequestConversationTab } from './ChangeRequestConversationTab'
 import { ChangeRequestInspectorTabs } from './ChangeRequestInspectorTabs'
 import { ChangeRequestMergeControls } from './ChangeRequestMergeControls'
 import { ChangeRequestOverviewTab } from './ChangeRequestOverviewTab'
 import type { InspectorContext } from './inspector-links'
+import { useChangeRequestAbilities } from './use-change-request-abilities'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
 
 const STATE_PRESENTATION: Readonly<
@@ -21,6 +22,18 @@ const STATE_PRESENTATION: Readonly<
   draft: { label: 'Draft', tone: 'text-neutral', Icon: GitPullRequestDraft },
   merged: { label: 'Merged', tone: 'text-review', Icon: GitMerge },
   closed: { label: 'Closed', tone: 'text-error-text', Icon: GitPullRequestClosed },
+}
+
+/** The checks with their logs where the host keeps them, as the Pull requests page shows them. */
+function InspectorChecks({
+  url,
+  context,
+}: {
+  readonly url: string
+  readonly context: InspectorContext
+}) {
+  const { checkLogs } = useChangeRequestAbilities(url)
+  return <ChangeRequestChecksPane url={url} context={context} logs={checkLogs} />
 }
 
 function RequestSelection({
@@ -118,7 +131,7 @@ export function ChangeRequestPanelContent({
         onSelect={onTabChange}
         renderTab={(shown) => {
           if (shown === 'checks') {
-            return <ChangeRequestChecksTab url={selected.url} context={context} />
+            return <InspectorChecks url={selected.url} context={context} />
           }
           if (shown === 'conversation') {
             return <ChangeRequestConversationTab url={selected.url} context={context} />

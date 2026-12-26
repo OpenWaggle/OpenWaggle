@@ -9,6 +9,7 @@ import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import { runAction } from './github-driver-actions'
 import { readActivity } from './github-driver-activity'
 import { readCheckLogs, readChecks } from './github-driver-checks'
+import { readCommits } from './github-driver-commits'
 import {
   type GithubChangeRequestDriverOptions,
   type GithubSession,
@@ -32,6 +33,10 @@ import {
   writeLabels,
   writeReviewers,
 } from './github-driver-people'
+import { createGithubCompares } from './github-driver-compares'
+import { filesAtCommitReads } from './github-driver-files-at-commit'
+import { readImage } from './github-driver-images'
+import { createPullRequestNodeIds } from './github-driver-node-ids'
 import { readPermissions } from './github-driver-permissions'
 import { readDetail, readRepositoryList, readSummary, readViewer } from './github-driver-reads'
 import { findForForkHead, readDefaultBranch, readForkParent } from './github-driver-repository'
@@ -53,14 +58,18 @@ export const GITHUB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   ...NO_CHANGE_REQUEST_CAPABILITIES,
   listStates: ['open', 'closed', 'merged', 'all'],
   hostWideList: true,
+  hostListFilters: ['repositories', 'draft', 'labels', 'author', 'checks'],
   activity: true,
   checks: true,
   checkLogs: true,
   rerunChecks: true,
   diff: true,
+  diffAtCommit: true,
+  commits: true,
   fileContents: true,
   viewedFilesOnHost: true,
   viewerPermissions: true,
+  images: true,
   actions: [
     'merge',
     'ready',
@@ -90,7 +99,12 @@ export const GITHUB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   forkLookups: true,
 }
 
-export function createGithubChangeRequestDriver(options: GithubChangeRequestDriverOptions) {
+export function createGithubChangeRequestDriver(given: GithubChangeRequestDriverOptions) {
+  const options: GithubChangeRequestDriverOptions = {
+    ...given,
+    nodeIds: given.nodeIds ?? createPullRequestNodeIds(),
+  }
+  const atCommit = filesAtCommitReads(given.compares ?? createGithubCompares())
   const scopeOf = (target: ChangeRequestRepositoryTarget) => ({
     host: target.repository.host,
     repository: target.repository,
@@ -137,6 +151,13 @@ export function createGithubChangeRequestDriver(options: GithubChangeRequestDriv
     checkLogs: read(readCheckLogs),
     rerunChecks: write(rerunChecks),
     diffFiles: read(readDiffFiles),
+    diffFilesAtCommit: read(atCommit.diffFiles),
+    filePatchAtCommit: read(atCommit.filePatch),
+    commits: read(readCommits),
+    image: (target, input) =>
+      withGithub(options, scopeOf(target), (session) =>
+        readImage(session, options.client, target, input),
+      ),
     filePatch: read(readFilePatch),
     fileContents: read(readFileContents),
     viewedFiles: read(readViewedFiles),

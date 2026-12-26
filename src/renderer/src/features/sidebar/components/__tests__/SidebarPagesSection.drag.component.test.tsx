@@ -26,6 +26,7 @@ vi.mock('@/features/usage-cost', () => ({
   usePrefetchUsageCostPage: () => () => {},
 }))
 vi.mock('@/features/scheduled-tasks', () => ({ useScheduledTasksNeedAttention: () => false }))
+vi.mock('@/features/pull-requests', () => ({ PullRequestsSidebarFigure: () => null }))
 
 beforeEach(() => {
   navigateMock.mockReset()
@@ -52,22 +53,28 @@ describe('dragging among the shown rows (ADR 0093, decision 4)', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
     const dataTransfer = makeDataTransfer()
 
-    fireEvent.dragStart(row('skills'), { dataTransfer })
-    expect(row('skills')).toHaveAttribute('data-dragging', 'true')
+    fireEvent.dragStart(row('archived'), { dataTransfer })
+    expect(row('archived')).toHaveAttribute('data-dragging', 'true')
     fireEvent.dragOver(row('memory'), { dataTransfer })
     fireEvent.drop(row('memory'), { dataTransfer })
-    fireEvent.dragEnd(row('skills'), { dataTransfer })
-    fireEvent.click(row('skills'), pointerClick)
+    fireEvent.dragEnd(row('archived'), { dataTransfer })
+    fireEvent.click(row('archived'), pointerClick)
 
-    expect(pageOrder().slice(0, 5)).toEqual(['scheduled', 'skills', 'memory', 'usage', 'archived'])
+    expect(pageOrder().slice(0, 5)).toEqual([
+      'pull-requests',
+      'scheduled',
+      'archived',
+      'memory',
+      'usage',
+    ])
     expect(row('memory')).not.toHaveAttribute('data-drop-target')
-    expect(row('skills')).not.toHaveAttribute('data-dragging')
+    expect(row('archived')).not.toHaveAttribute('data-dragging')
     expect(navigateMock).not.toHaveBeenCalled()
 
     // The next press is a click again.
-    fireEvent.pointerDown(row('skills'))
-    fireEvent.click(row('skills'), pointerClick)
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/pages/$page', params: { page: 'skills' } })
+    fireEvent.pointerDown(row('archived'))
+    fireEvent.click(row('archived'), pointerClick)
+    expect(navigateMock).toHaveBeenCalledWith({ to: '/pages/$page', params: { page: 'archived' } })
   })
 
   it('draws the drop line on the edge the row lands on', () => {
@@ -86,7 +93,13 @@ describe('dragging among the shown rows (ADR 0093, decision 4)', () => {
     fireEvent.dragOver(row('memory'), { dataTransfer: down })
     expect(row('memory')).not.toHaveAttribute('data-drop-target')
     fireEvent.drop(row('archived'), { dataTransfer: down })
-    expect(pageOrder().slice(0, 5)).toEqual(['scheduled', 'usage', 'archived', 'memory', 'skills'])
+    expect(pageOrder().slice(0, 5)).toEqual([
+      'pull-requests',
+      'scheduled',
+      'usage',
+      'archived',
+      'memory',
+    ])
 
     // From below, Memory lands before Scheduled tasks.
     const up = makeDataTransfer()
@@ -94,7 +107,7 @@ describe('dragging among the shown rows (ADR 0093, decision 4)', () => {
     fireEvent.dragOver(row('scheduled'), { dataTransfer: up })
     expect(row('scheduled')).toHaveAttribute('data-drop-target', 'before')
     fireEvent.drop(row('scheduled'), { dataTransfer: up })
-    expect(pageOrder().slice(0, 2)).toEqual(['memory', 'scheduled'])
+    expect(pageOrder().slice(0, 3)).toEqual(['pull-requests', 'memory', 'scheduled'])
   })
 
   it('ignores a drag that carries no page', () => {
@@ -124,19 +137,20 @@ describe('dragging into and out of More (ADR 0093, decision 4)', () => {
     fireEvent.drop(more(), { dataTransfer })
 
     expect(pageOrder()).toEqual([
+      'pull-requests',
       'memory',
       'usage',
       'archived',
       'skills',
-      'agents',
       'scheduled',
+      'agents',
       'extensions',
       'mcp',
       'waggle',
     ])
     expect(more()).not.toHaveAttribute('data-drop-target')
-    expect(row('agents')).toBeTruthy()
-    expect(screen.getByRole('status')).toHaveTextContent('Scheduled tasks, 6 of 9, in More')
+    expect(row('skills')).toBeTruthy()
+    expect(screen.getByRole('status')).toHaveTextContent('Scheduled tasks, 6 of 10, in More')
   })
 
   it('drags a More item onto a shown row, which pushes the last shown row into More', () => {
@@ -161,6 +175,7 @@ describe('dragging into and out of More (ADR 0093, decision 4)', () => {
     fireEvent.drop(row('memory'), { dataTransfer })
 
     expect(pageOrder()).toEqual([
+      'pull-requests',
       'scheduled',
       'mcp',
       'memory',

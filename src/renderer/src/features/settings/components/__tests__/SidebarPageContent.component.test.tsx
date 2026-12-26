@@ -17,6 +17,9 @@ vi.mock('../sections/ExtensionsSection', () => ({ ExtensionsSection: body('exten
 vi.mock('../sections/McpSection', () => ({ McpSection: body('mcp') }))
 vi.mock('../sections/MemorySection', () => ({ MemorySection: body('memory') }))
 vi.mock('../sections/WaggleSection', () => ({ WaggleSection: body('waggle') }))
+vi.mock('@/features/pull-requests/components', () => ({
+  PullRequestsPageBody: body('pull-requests'),
+}))
 vi.mock('@/features/scheduled-tasks/components', () => ({ ScheduledTasksPage: body('scheduled') }))
 vi.mock('@/features/skills/components', () => ({ SkillsPanel: body('skills') }))
 vi.mock('@/features/usage-cost/components', () => ({ UsageCostPageView: body('usage') }))

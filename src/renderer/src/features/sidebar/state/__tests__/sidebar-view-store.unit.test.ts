@@ -235,4 +235,27 @@ describe('sidebar view store', () => {
       'sessionSortMode',
     ])
   })
+
+  it('puts Pull requests tenth, behind More, for an order saved before the page existed', async () => {
+    // The nine pages an install saved before #702 added Pull requests, in a person's order.
+    const saved = [
+      'memory',
+      'scheduled',
+      'usage',
+      'archived',
+      'skills',
+      'agents',
+      'extensions',
+      'mcp',
+      'waggle',
+    ]
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ state: { pageOrder: saved }, version: 1 }),
+    )
+
+    await relaunch()
+
+    expect(useSidebarViewStore.getState().pageOrder).toEqual([...saved, 'pull-requests'])
+  })
 })

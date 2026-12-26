@@ -69,7 +69,7 @@ export function detailVariableDeclarations(cloud: boolean) {
 export function detailSelection(cloud: boolean) {
   return `
     ${summarySelection(cloud)}
-    id body additions deletions changedFiles
+    id body additions deletions changedFiles baseRefOid isCrossRepository
     repository { viewerPermission mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed }
     files(first: ${DETAIL_FILES}) { nodes { path additions deletions } }
     comments { totalCount }
@@ -87,6 +87,8 @@ export const DetailSchema = Schema.Struct({
   ...summaryFields,
   id: Schema.String,
   body: Schema.NullOr(Schema.String),
+  baseRefOid: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  isCrossRepository: Schema.optionalKey(Schema.Boolean),
   additions: Schema.NullOr(Schema.Number),
   deletions: Schema.NullOr(Schema.Number),
   changedFiles: Schema.NullOr(Schema.Number),
@@ -231,6 +233,10 @@ export function toDetail(repository: SourceControlRepositoryIdentity, detail: Gi
       method: toMergeMethod(detail.autoMergeRequest?.mergeMethod ?? null),
     },
     ...(behindBy === undefined ? {} : { behindBase: behindBy > 0 }),
+    baseCommit: detail.baseRefOid ?? null,
+    ...(detail.isCrossRepository === undefined
+      ? {}
+      : { crossRepository: detail.isCrossRepository }),
   }
   return value
 }

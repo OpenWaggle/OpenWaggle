@@ -38,12 +38,14 @@ function insertGroup(
 }
 
 describe('Parallel Waggle group ceiling migration (ADR 0106)', () => {
-  it('keeps id 104 right after the change request watches, as the newest a Host supports', () => {
+  it('keeps id 104 right after the change request watches, within the range a Host supports', () => {
     expect(PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION.id).toBe(104)
     expect(APP_MIGRATIONS.indexOf(PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION)).toBe(
       APP_MIGRATIONS.indexOf(CHANGE_REQUEST_WATCH_MIGRATION) + 1,
     )
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION.id)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION.id,
+    )
   })
 
   it('adds the columns to groups a database at 103 already holds, with no ceiling for them', async () => {

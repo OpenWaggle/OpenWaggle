@@ -1,3 +1,5 @@
+import { formatRelativeTime } from '@/shared/lib/format'
+
 /*
  * A time in the inspector: the clock time for today, the day for this year, the full date
  * otherwise, with the whole date and time as its title.
@@ -40,6 +42,14 @@ export function inspectorTime(epochMs: number, now: number) {
       : DATE.format(date)
   const known: InspectorTime = { label, title: FULL.format(date), iso: date.toISOString() }
   return known
+}
+
+/** The same time as an age ("3h ago"), as the Pull requests page shows it, with the same title. */
+export function relativeInspectorTime(epochMs: number, now: number) {
+  const time = inspectorTime(epochMs, now)
+  if (time.iso === undefined) return time
+  const relative: InspectorTime = { ...time, label: formatRelativeTime(epochMs, now) }
+  return relative
 }
 
 /**

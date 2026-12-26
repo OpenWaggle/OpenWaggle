@@ -44,6 +44,7 @@ describe('GitHub driver reads', () => {
             reviewDecision: 'REVIEW_REQUIRED',
             autoMergeRequest: { mergeMethod: 'SQUASH' },
             baseRef: { compare: { behindBy: 3 } },
+            isCrossRepository: true,
           }),
         },
       }),
@@ -67,6 +68,8 @@ describe('GitHub driver reads', () => {
         reviewThreadsCount: 2,
         unresolvedReviewThreadsCount: 1,
         behindBase: true,
+        // github-driver-detail.ts named no head repository, so Work on this guessed from Git.
+        crossRepository: true,
         autoMerge: { enabled: true, method: 'squash' },
         labels: [{ name: 'bug', color: 'd73a4a' }],
         requestedReviewers: [

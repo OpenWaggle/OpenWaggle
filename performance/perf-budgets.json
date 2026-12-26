@@ -54,7 +54,7 @@
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
-      "value": 11730944,
+      "value": 11796480,
       "quantum": 65536
     },
     "main.startup.modules": {
@@ -70,11 +70,11 @@
       "quantum": 1024
     },
     "preload.bytes": {
-      "value": 28160,
+      "value": 28416,
       "quantum": 256
     },
     "renderer.initial.entry.bytes": {
-      "value": 234496,
+      "value": 232448,
       "quantum": 1024
     },
     "renderer.initial.bytes": {
@@ -98,19 +98,19 @@
       "quantum": 1024
     },
     "renderer.assets.files": {
-      "value": 568,
+      "value": 592,
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 20316160,
+      "value": 20578304,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
-      "value": 120,
+      "value": 117,
       "quantum": 1
     },
     "renderer.chat-ready.chunks": {
-      "value": 115,
+      "value": 112,
       "quantum": 1
     },
     "host.startup.windows-powershell.first-launch": {
