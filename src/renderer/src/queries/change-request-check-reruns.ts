@@ -151,7 +151,9 @@ export function heldCheckRows(url: string, read: ChecksOutcome) {
     endRerun(url, rerun)
     return read
   }
-  reruns.set(url, { ...rerun, read })
+  // A name this read settled is held no more: a later re-run that joins this one takes its new
+  // run as shown before, and would otherwise hold the old run beside it.
+  reruns.set(url, { ...rerun, held: pending, read })
   const outcome: ChecksOutcome = { ok: true, value: mergeHeld(read.value, pending) }
   return outcome
 }

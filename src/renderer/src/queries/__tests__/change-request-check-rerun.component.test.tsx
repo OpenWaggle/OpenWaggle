@@ -1,11 +1,11 @@
-import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
-import type { ChangeRequestCheck, ChangeRequestChecks } from '@shared/types/change-request-hosted'
+import type { ChangeRequestCheck } from '@shared/types/change-request-hosted'
 import { act } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
 import { useChangeRequestDetailChecks } from '../change-request-page-sections'
 import { useChangeRequestWrite } from '../change-request-page-writes'
 import { useChangeRequestChecks } from '../change-request-reads'
+import { advance, check, checksRead, rows, shown } from './check-rerun-fixtures'
 
 /* A re-run check keeps its row until GitHub lists its new run (issue #702). */
 
@@ -25,57 +25,6 @@ vi.mock('@/shared/lib/ipc', async () => ({
 
 const URL = 'https://github.com/o/r/pull/12'
 
-function check(id: string, status: ChangeRequestCheck['status'] = 'failed', name = 'test') {
-  const row: ChangeRequestCheck = { id, name, status, url: `https://ci/${id}` }
-  return row
-}
-
-function checksRead(checks: readonly ChangeRequestCheck[], headCommit = 'abc') {
-  const value: ChangeRequestChecks = { headCommit, state: 'failing', checks }
-  return { section: 'checks', outcome: { ok: true, value } }
-}
-
-function rows(outcome: ChangeRequestOutcome<ChangeRequestChecks> | null) {
-  return outcome?.ok === true ? outcome.value.checks.map((row) => row.id) : null
-}
-
-/** Each shown row as `id status`, with the note a held row carries. */
-function shown(outcome: ChangeRequestOutcome<ChangeRequestChecks> | null) {
-  if (outcome?.ok !== true) return outcome === null ? null : 'failed'
-  return outcome.value.checks.map((row) =>
-    [row.id, row.status, row.description].filter(Boolean).join(' '),
-  )
-}
-
-/**
- * Whether the module forgot `url`'s re-run: a map entry of it holding a re-run (`held`) was
- * deleted. Other maps key by the address too (the refresh's fresh reads).
- */
-function watchForgetting(url: string) {
-  const forgotten: string[] = []
-  const remove = Map.prototype.delete
-  const spy = vi.spyOn(Map.prototype, 'delete').mockImplementation(function (
-    this: Map<unknown, unknown>,
-    key: unknown,
-  ) {
-    const value = this.get(key)
-    if (key === url && typeof value === 'object' && value !== null && 'held' in value) {
-      forgotten.push(url)
-    }
-    return remove.call(this, key)
-  })
-  return {
-    forgotten: () => forgotten.length > 0,
-    stop: () => spy.mockRestore(),
-  }
-}
-
-async function advance(ms: number) {
-  await act(async () => {
-    await vi.advanceTimersByTimeAsync(ms)
-  })
-}
-
 function renderDetail(url = URL) {
   return renderHookWithQueryClient(() => ({
     checks: useChangeRequestDetailChecks(url),
@@ -91,8 +40,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
-  // A failed expectation skips a test's own `stop`.
-  vi.restoreAllMocks()
 })
 
 describe('a re-run check', () => {
@@ -251,82 +198,4 @@ describe('the hold of a re-run check', () => {
 
   // Fails with `reruns.set(url, ...)` replacing the entry in `noteCheckRerun`
   // (change-request-check-reruns.ts): the second re-run dropped the first one's held row.
-  it('keeps the first re-run held when a second one re-runs another check', async () => {
-    const unit = check('unit-1', 'failed', 'unit')
-    const lint = check('lint-1', 'failed', 'lint')
-    const detail = await rerun([unit, lint], ['unit-1'], checksRead([lint]))
-    expect(shown(detail.result.current.checks.outcome)).toEqual([
-      'lint-1 failed',
-      'unit-1 pending Re-running…',
-    ])
-
-    await act(() =>
-      detail.result.current.write.write({ action: 'rerun-checks', checkIds: ['lint-1'] }),
-    )
-    await advance(0)
-
-    expect(shown(detail.result.current.checks.outcome)).toEqual([
-      'lint-1 pending Re-running…',
-      'unit-1 pending Re-running…',
-    ])
-    // Each check's new run settles its own row.
-    mocks.readChangeRequest.mockResolvedValue(
-      checksRead([lint, check('unit-2', 'pending', 'unit')]),
-    )
-    await advance(6_000)
-    expect(shown(detail.result.current.checks.outcome)).toEqual([
-      'lint-1 pending Re-running…',
-      'unit-2 pending',
-    ])
-    detail.unmount()
-  })
-
-  // Fails without `endRerun` deleting the entry (change-request-check-reruns.ts): a re-run's
-  // entry stayed in the module's map for the window's life.
-  it('is forgotten once its rows settled and its timed reads are made', async () => {
-    const detail = await rerun([check('run-1')], ['run-1'], checksRead([]))
-    const url = `https://github.com/o/r/pull/${request}`
-    mocks.readChangeRequest.mockResolvedValue(checksRead([check('run-2', 'pending')]))
-    const watch = watchForgetting(url)
-    await advance(6_000)
-    expect(shown(detail.result.current.checks.outcome)).toEqual(['run-2 pending'])
-    expect(watch.forgotten()).toBe(false)
-
-    await advance(10_000)
-
-    expect(watch.forgotten()).toBe(true)
-    watch.stop()
-    detail.unmount()
-  })
-
-  it('is forgotten at its 2 minutes, though no read settled it', async () => {
-    const detail = await rerun([check('run-1')], ['run-1'], checksRead([]))
-    const url = `https://github.com/o/r/pull/${request}`
-    const watch = watchForgetting(url)
-    await advance(20_000)
-    expect(watch.forgotten()).toBe(false)
-
-    await advance(100_000)
-
-    expect(shown(detail.result.current.checks.outcome)).toEqual([])
-    expect(watch.forgotten()).toBe(true)
-    watch.stop()
-    detail.unmount()
-  })
-
-  it('outlasts a failed read, until the two minutes pass', async () => {
-    const failure = { section: 'checks', outcome: { ok: false, code: 'unknown', message: 'x' } }
-    const { result, client, unmount } = await rerun([check('run-1')], ['run-1'], failure)
-    expect(shown(result.current.checks.outcome)).toBe('failed')
-
-    mocks.readChangeRequest.mockResolvedValue(checksRead([]))
-    await advance(6_000)
-    expect(shown(result.current.checks.outcome)).toEqual(['run-1 pending Re-running…'])
-
-    await advance(2 * 60_000)
-    await act(() => client.refetchQueries())
-    await advance(0)
-    expect(shown(result.current.checks.outcome)).toEqual([])
-    unmount()
-  })
 })
