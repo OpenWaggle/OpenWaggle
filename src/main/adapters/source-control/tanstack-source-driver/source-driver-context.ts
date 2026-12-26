@@ -1,0 +1,213 @@
+import { type DecodingSchema, decodeUnknownResult, Schema } from '@shared/schema'
+import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import type {
+  ChangeRequestFailure,
+  ChangeRequestOutcome,
+} from '@shared/types/change-request-driver'
+import * as Result from 'effect/Result'
+import { createLogger } from '../../../logger'
+import type { GithubApiFetch } from '../github-api/github-api-http'
+import { parseJsonBody } from '../github-api/github-api-response'
+import { invalidRepositoryName } from '../github-driver/github-driver-context'
+import { driverFailure } from '../github-driver/github-driver-failure'
+import { type SourceApiClient, type SourceRequest } from './source-api-client'
+import { type SourceApiFailure, unreadableFailure } from './source-api-failure'
+import {
+  type SourceCredentialSource,
+  type SourceCredentialUse,
+  sourceChangeRequestFailure,
+} from './source-driver-failure'
+
+/* What every driver call shares: the resolver's credential, the client bound to it, and
+ * contract failures. The driver never looks a token up itself. */
+
+const logger = createLogger('tanstack-source-change-request-driver')
+
+/** A Provider credential for one host, as the resolver hands it over. */
+export interface SourceCredential {
+  readonly ok: true
+  readonly token: string
+  readonly account: string | null
+  readonly source: SourceCredentialSource
+  /** `SRC_TOKEN` for an environment token; failures name it. */
+  readonly environmentVariable?: 'SRC_TOKEN'
+}
+
+/** Whether a credential is asked for a read or a write; a write is never retried as another account. */
+export type SourceCredentialOperation = 'read' | 'write'
+
+/**
+ * The only way the driver gets a token. `repository` is null for host-wide reads. A failure
+ * already carries its sentence and attention; the driver passes it on as it is.
+ */
+export type SourceCredentialFor = (input: {
+  readonly host: string
+  readonly repository: SourceControlRepositoryIdentity | null
+  readonly operation: SourceCredentialOperation
+}) => Promise<SourceCredential | ChangeRequestFailure>
+
+export interface TanstackSourceDriverOptions {
+  /** The Host's `fetch`. */
+  readonly fetch: GithubApiFetch
+  readonly credentialFor: SourceCredentialFor
+  /** Called on a 401, so the resolver drops the refused token. The call is not retried. */
+  readonly onUnauthorized: (host: string, token: string) => void
+  /** Epoch milliseconds; tests pass a fake clock. */
+  readonly now?: () => number
+  readonly timeoutMs?: number
+}
+
+export interface SourceText {
+  readonly text: string
+  readonly truncated: boolean
+  readonly headers: Headers
+}
+
+export interface SourceCall extends SourceRequest {
+  /** A refusal this call reads its own way, such as a 409 that means the head moved. */
+  readonly refusal?: (failure: SourceApiFailure) => ChangeRequestFailure | null
+}
+
+/** The client bound to one credential, answering contract outcomes. */
+export interface SourceSession {
+  readonly host: string
+  readonly credential: SourceCredentialUse
+  /** A call with a JSON answer, decoded with `schema`. */
+  readonly json: <T>(
+    request: SourceCall & { readonly schema: DecodingSchema<T> },
+  ) => Promise<ChangeRequestOutcome<T>>
+  /** A call with a text answer, such as a job log. */
+  readonly text: (request: SourceCall) => Promise<ChangeRequestOutcome<SourceText>>
+}
+
+export interface SourceScope {
+  readonly host: string
+  readonly repository: SourceControlRepositoryIdentity | null
+  readonly operation: SourceCredentialOperation
+}
+
+export function ok<T>(value: T) {
+  const outcome: ChangeRequestOutcome<T> = { ok: true, value }
+  return outcome
+}
+
+function createSession(client: SourceApiClient, credential: SourceCredential, host: string) {
+  const use: SourceCredentialUse = {
+    host,
+    source: credential.source,
+    account: credential.account,
+    ...(credential.environmentVariable === undefined
+      ? {}
+      : { environmentVariable: credential.environmentVariable }),
+  }
+  const auth = { host, token: credential.token }
+  const send = async (request: SourceCall) => {
+    const write = (request.method ?? 'GET') !== 'GET'
+    const result = await client.send(auth, request)
+    if (result.ok) return { ok: true, answer: result.answer, write } as const
+    const own = request.refusal?.(result.failure) ?? null
+    return {
+      ok: false,
+      failure: own ?? sourceChangeRequestFailure(result.failure, use, write),
+    } as const
+  }
+  const session: SourceSession = {
+    host,
+    credential: use,
+    json: async (request) => {
+      const sent = await send(request)
+      if (!sent.ok) return sent.failure
+      const parsed = parseJsonBody(sent.answer.body === '' ? 'null' : sent.answer.body)
+      const decoded = parsed.ok ? decodeUnknownResult(request.schema, parsed.value) : null
+      if (sent.answer.truncated || decoded === null || !Result.isSuccess(decoded)) {
+        const unreadable = unreadableFailure(host, sent.answer.status)
+        return sourceChangeRequestFailure(unreadable, use, sent.write)
+      }
+      return ok(decoded.success)
+    },
+    text: async (request) => {
+      const sent = await send(request)
+      if (!sent.ok) return sent.failure
+      const { body, truncated, headers } = sent.answer
+      return ok<SourceText>({ text: body, truncated, headers })
+    },
+  }
+  return session
+}
+
+/**
+ * Runs `run` with a session for `scope`'s credential and stamps the account on its answer, so
+ * the interface can say "via @login". Anything thrown becomes an `unknown` failure.
+ */
+export async function withSource<T>(
+  options: TanstackSourceDriverOptions,
+  client: SourceApiClient,
+  scope: SourceScope,
+  run: (session: SourceSession) => Promise<ChangeRequestOutcome<T>>,
+) {
+  try {
+    if (scope.repository !== null) {
+      const invalid = invalidRepositoryName(scope.repository)
+      if (invalid !== null) return invalid
+    }
+    const credential = await options.credentialFor({
+      host: scope.host,
+      repository: scope.repository,
+      operation: scope.operation,
+    })
+    if (!credential.ok) return credential
+    const outcome = await run(createSession(client, credential, scope.host))
+    if (!outcome.ok || credential.account === null) return outcome
+    const stamped: ChangeRequestOutcome<T> = { ...outcome, account: credential.account }
+    return stamped
+  } catch (error) {
+    logger.warn('TanStack Source change-request call threw', {
+      host: scope.host,
+      error: error instanceof Error ? error.name : typeof error,
+    })
+    return driverFailure(
+      'unknown',
+      `The TanStack Source driver failed unexpectedly on ${scope.host}.`,
+    )
+  }
+}
+
+/** A paged list: `{ items, next }`, where `next` goes back as `?cursor=`. */
+export function pagedSchema<S extends Schema.Top>(item: S) {
+  return Schema.Struct({ items: Schema.Array(item), next: Schema.NullOr(Schema.String) })
+}
+
+export interface PagedRead<T> {
+  readonly items: readonly T[]
+  /** Source's cursor of the page after the last one read, or null when none is left. */
+  readonly next: string | null
+}
+
+/**
+ * Up to `maxPages` pages of a list, from `cursor`, stopping early once `enough` says so.
+ */
+export async function readPages<T>(
+  session: SourceSession,
+  request: SourceCall & {
+    readonly schema: DecodingSchema<{ readonly items: readonly T[]; readonly next: string | null }>
+  },
+  input: {
+    readonly cursor: string | null
+    readonly maxPages: number
+    readonly enough?: (items: readonly T[]) => boolean
+  },
+) {
+  const items: T[] = []
+  let cursor = input.cursor
+  for (let page = 0; page < input.maxPages; page++) {
+    const reply = await session.json({
+      ...request,
+      query: { ...request.query, ...(cursor === null ? {} : { cursor }) },
+    })
+    if (!reply.ok) return reply
+    items.push(...reply.value.items)
+    cursor = reply.value.items.length === 0 ? null : reply.value.next
+    if (cursor === null || input.enough?.(items) === true) break
+  }
+  return ok<PagedRead<T>>({ items, next: cursor })
+}
