@@ -75,12 +75,13 @@ export function DetailTabs({
        * outside the scroller, which overlaps it so the chosen tab's underline covers it.
        */}
       <div className="shrink-0 border-b border-border">
-        <div className="edge-fade-x -mb-px scroll-px-2 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+        <div className="edge-fade-x -mb-px scroll-px-2 overflow-x-auto @max-md/tabs:scroll-px-1.5 overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           <div
             role="tablist"
             aria-label="Request details"
-            // A narrow strip (the list beside a 1024px window) draws its tabs closer, so more fit.
-            className="flex w-max min-w-full gap-1 px-2 @max-md/tabs:gap-0"
+            // A narrow strip (the list beside a 1024px window, 388px) draws its tabs closer, so four
+            // with three-figure counts fit without the fade (#743: 404px before, 384px now).
+            className="flex w-max min-w-full gap-1 px-2 @max-md/tabs:gap-0 @max-md/tabs:px-1.5"
           >
             {DETAIL_TABS.map((tab, index) => {
               const count = counts[tab]
@@ -97,7 +98,7 @@ export function DetailTabs({
                   onClick={() => select(tab)}
                   onKeyDown={(event) => moveBetweenTabs(event, index)}
                   className={cn(
-                    'flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm @max-md/tabs:gap-1 @max-md/tabs:px-1.5',
+                    'flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm @max-md/tabs:gap-1 @max-md/tabs:px-1',
                     tab === selected
                       ? 'border-accent text-text-primary'
                       : 'border-transparent text-text-tertiary hover:text-text-secondary',

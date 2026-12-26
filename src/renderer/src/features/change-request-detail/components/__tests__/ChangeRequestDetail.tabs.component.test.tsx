@@ -126,6 +126,18 @@ describe('ChangeRequestDetail tabs', () => {
     expect(scroller).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'edge-fade-x')
   })
 
+  // Checked against the `@max-md/tabs:` insets in DetailTabs.tsx. jsdom draws no container
+  // queries, so the classes stand in: at 1024 the strip is 388px, and four tabs with
+  // three-figure counts measured 404px, leaving Conversation under the fade.
+  it('draws the tabs closer in a narrow strip, keeping the scroll inset the strip’s', async () => {
+    await renderOnTab('commits')
+    const strip = screen.getByRole('tablist', { name: 'Request details' })
+
+    expect(strip).toHaveClass('@max-md/tabs:px-1.5')
+    expect(strip.parentElement).toHaveClass('@max-md/tabs:scroll-px-1.5')
+    expect(within(strip).getByRole('tab', { name: /^Commits/u })).toHaveClass('@max-md/tabs:px-1')
+  })
+
   it('lists commits oldest first with their checks and reads the next page on request', async () => {
     const user = userEvent.setup()
     const panel = await renderOnTab('commits')
