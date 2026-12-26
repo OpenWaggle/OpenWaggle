@@ -16,7 +16,7 @@ import { RelayedHostResult, relayingHandle } from './typed-ipc'
  * The Pull requests page's writes (ADR 0108). The person is the actor, so there is no approval
  * card: the Host checks the write against a fresh read and says whether it needs the person's
  * confirmation, which this process asks with a native dialog that starts on Cancel. The Host then
- * checks again and writes. Only this process shows the dialog, so a window cannot skip it. A
+ * writes, checking a pinned write against another fresh read first. Only this process shows the dialog, so a window cannot skip it. A
  * merge, a close or a branch deletion the Host does not ask to confirm is refused, not written.
  */
 

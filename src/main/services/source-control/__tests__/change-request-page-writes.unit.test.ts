@@ -134,6 +134,18 @@ describe('the Pull requests page writes', () => {
     })
   })
 
+  // change-request-page-writes.ts:125 read a close's detail from the cache for the dialog's words.
+  it("reads the request fresh for each confirmation's words", async () => {
+    const { driver } = writes()
+    // A service that keeps its reads a minute, as the live one keeps a detail.
+    const { backend } = pageBackend([driver], { ttlMs: 60_000 })
+
+    await candidate(backend, { action: 'close' })
+    await candidate(backend, { action: 'close' })
+
+    expect(driver.detail).toHaveBeenCalledTimes(2)
+  })
+
   it('answers head-moved with the new head and writes nothing', async () => {
     const { driver, backend } = writes()
     const moved = { ...MERGE, expectedHeadCommit: 'def5678' }

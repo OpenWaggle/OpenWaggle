@@ -19,9 +19,11 @@ import { type ChangeRequestUrlReadBackend, requestTarget } from './change-reques
 
 /*
  * The Pull requests page's writes (ADR 0108). The desktop app asks for a write's candidate, asks
- * the person to confirm what cannot be undone, then has the Host apply it; the Host checks again
- * before it writes, since time passed while the dialog was open. A pinned write compares a fresh
- * read with the head the person saw and passes the pin to the driver too. For a merge and
+ * the person to confirm what cannot be undone, then has the Host apply it. The candidate of a
+ * pinned or confirmed write reads the request fresh, so the dialog names the request as it is.
+ * Applying it checks again, since time passed while the dialog was open: a pinned write compares
+ * another fresh read with the head the person saw and passes the pin to the driver too; a close
+ * or a branch deletion is checked by the driver as it writes. For a merge and
  * auto-merge the host checks it again (`expectedHeadOid`), so a push between the check and the
  * write is refused as well; a review is attached to the commit it was written on (`commitOID`),
  * so after such a push it is submitted against the older commit, not refused.
@@ -115,14 +117,20 @@ type CheckedDetail =
   | { readonly refusal: null; readonly detail: ChangeRequestDetail }
   | { readonly refusal: WriteRefusal; readonly detail?: ChangeRequestDetail }
 
-/** The request as just read, checked against the write; a pinned write reads it fresh. */
+/**
+ * The request as just read, checked against the write. A pinned or confirmed write reads it fresh
+ * (they are rare): the pin is compared with the head now, and the dialog's words name it as it is.
+ */
 async function checkedDetail(
   service: ChangeRequestService,
   request: ChangeRequestTarget,
   write: ChangeRequestWrite,
 ) {
   const pinned = isPinned(write)
-  const detail = await service.detail(request, pinned ? { fresh: true } : {})
+  const detail = await service.detail(
+    request,
+    pinned || needsConfirmation(write) ? { fresh: true } : {},
+  )
   const checked: CheckedDetail = detail.ok
     ? { refusal: pinned ? pinRefusal(write, detail.value) : null, detail: detail.value }
     : { refusal: resultOfFailure(detail) }
