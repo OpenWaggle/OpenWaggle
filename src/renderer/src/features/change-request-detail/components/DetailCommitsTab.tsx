@@ -67,7 +67,11 @@ function CommitRow({
     <li className="flex min-h-10 min-w-0 items-center gap-2 px-4 py-1.5 hover:bg-bg-hover">
       <CommitChecks state={commit.checksState} />
       <div className="min-w-0 flex-1">
-        <p className="truncate text-sm text-text-primary" title={commit.headline}>
+        {/* A narrow panel (the list beside a 1024px window) gives the title two lines. */}
+        <p
+          className="truncate text-sm text-text-primary @max-xl:line-clamp-2 @max-xl:whitespace-normal @max-xl:break-words"
+          title={commit.headline}
+        >
           {commit.headline}
         </p>
         <p className="flex min-w-0 items-center gap-1.5 text-xs text-text-tertiary">
