@@ -163,6 +163,8 @@ export type LazyChangeRequestService = Pick<
 > & {
   /** Loads the module and builds the service, so a caller about to write learns it cannot. */
   readonly ready: () => Promise<ChangeRequestOutcome<null>>
+  /** `holdLiveEvents` of the built service; nothing until a call has built it. */
+  readonly holdLiveEvents: ChangeRequestService['holdLiveEvents']
   /** `readsWithoutCheckout` of the built service; null until a call has built it. */
   readonly readsWithoutCheckout: (provider: string) => boolean | null
   /** Any call of the service, such as the agent's pull request tools make; loads it first. */
@@ -231,6 +233,7 @@ export function lazyChangeRequestService(build: () => Promise<ChangeRequestServi
     create: (...args) => forward((service) => service.create(...args)),
     runAction: (...args) => forward((service) => service.runAction(...args)),
     invalidateAll: () => current?.invalidateAll(),
+    holdLiveEvents: (target, ms) => current?.holdLiveEvents(target, ms),
     readsWithoutCheckout: (provider) => current?.readsWithoutCheckout(provider) ?? null,
     ready: () => forward(async () => ({ ok: true, value: null })),
     use: forward,

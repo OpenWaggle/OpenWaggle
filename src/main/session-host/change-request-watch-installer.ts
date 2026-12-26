@@ -38,6 +38,7 @@ export const runChangeRequestWatchesBackground = Effect.gen(function* () {
     now: () => Date.now(),
     logic: () => loadGithubChangeRequests(),
     reads: () => ({ ...changeRequestService(), redact: redactSourceControlText }),
+    holdLiveEvents: (target, ms) => changeRequestService().holdLiveEvents(target, ms),
     deliver: deliverChangeRequestWatchWake,
   })
   const run = Effect.runPromiseWith(context)
@@ -53,6 +54,13 @@ export const runChangeRequestWatchesBackground = Effect.gen(function* () {
   const started = createChangeRequestWatchStartSignal()
   const release = onChangeRequestWatchStarted(started.notify)
   yield* Effect.addFinalizer(() => Effect.sync(release))
+  // A host's live event about a watched request reads it in a pass that starts at once.
+  const releaseEvents = changeRequestService().onAnyChange((change) => {
+    if (change.reason !== 'host-event') return
+    poller.readNow(change)
+    started.notify()
+  })
+  yield* Effect.addFinalizer(() => Effect.sync(releaseEvents))
   const loop = Effect.gen(function* () {
     while (true) {
       yield* poller.tick.pipe(
