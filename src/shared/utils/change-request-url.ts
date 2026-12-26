@@ -20,6 +20,14 @@ export const isKnownGitHubHost: GitHubHostTest = (host) =>
  */
 export const answeredByGitHub: GitHubHostTest = () => true
 
+/**
+ * Whether a provider's owner and repository names ignore case: GitHub's and TanStack Source's do
+ * (`/Acme/App` and `/acme/app` are one repository), GitLab's do not.
+ */
+export function foldsNameCase(provider: LinkedChangeRequestProviderId | null) {
+  return provider === 'github' || provider === 'tanstack-source'
+}
+
 /** Paths of a change request, by provider. Anything after the number (`/files`) is ignored. */
 const TANSTACK_SOURCE_PATH = /^\/@([^/]+)\/([^/]+)\/pull\/(\d+)(?:\/.*)?$/u
 const GITHUB_PATH = /^\/([^/@][^/]*)\/([^/]+)\/pull\/(\d+)(?:\/.*)?$/u
@@ -182,15 +190,16 @@ export function linkedChangeRequestIdentityOf(
 /**
  * The key one request has in every Session it is linked to. A request whose URL has a known shape
  * is keyed by that shape, host, repository and number, whatever URL form it came in and whether or
- * not its host was accepted as a provider's; a plain link by its URL. Only a GitHub key is
- * lower-cased: GitHub paths are case-insensitive, GitLab and TanStack Source paths are not.
+ * not its host was accepted as a provider's; a plain link by its URL. A GitHub or TanStack Source
+ * key is lower-cased, since their names ignore case ({@link foldsNameCase}); a GitLab key is not.
+ * Migration 106 lower-cased the TanStack Source keys stored before.
  */
 export function linkedChangeRequestKey(identity: LinkedChangeRequestIdentity) {
   const { host, owner, repository, number } = identity
   const shape = pathShapeOf(webUrl(identity.url)?.pathname ?? '')
   if (shape !== null && host !== null && owner !== null && repository !== null && number !== null) {
     const key = `${shape}:${host}/${owner}/${repository}#${number}`
-    return shape === 'github' ? key.toLowerCase() : key
+    return foldsNameCase(shape) ? key.toLowerCase() : key
   }
   return `url:${identity.url}`
 }

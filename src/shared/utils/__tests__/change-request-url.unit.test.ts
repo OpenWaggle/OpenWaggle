@@ -3,6 +3,7 @@ import {
   answeredByGitHub,
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestIdentityOf,
+  foldsNameCase,
   linkedChangeRequestKey,
   parseChangeRequestUrl,
 } from '../change-request-url'
@@ -160,5 +161,23 @@ describe('linkedChangeRequestKey', () => {
       'github:github.com/openwaggle/openwaggle#702',
       'github:github.com/openwaggle/openwaggle#702',
     ])
+  })
+
+  // change-request-url.ts lower-cased GitHub keys only, so two spellings were two Source links.
+  it('folds the case of a TanStack Source key, as Source ignores the case of names', () => {
+    const forms = [
+      'https://source.tanstack.com/@OpenWaggle/OpenWaggle/pull/702',
+      'https://source.tanstack.com/@openwaggle/openwaggle/pull/702/files',
+    ].map((url) => {
+      const identity = parseChangeRequestUrl(url)
+      return identity ? linkedChangeRequestKey(identity) : null
+    })
+
+    expect(forms).toEqual([
+      'tanstack-source:source.tanstack.com/openwaggle/openwaggle#702',
+      'tanstack-source:source.tanstack.com/openwaggle/openwaggle#702',
+    ])
+    expect(foldsNameCase('tanstack-source')).toBe(true)
+    expect(foldsNameCase('gitlab')).toBe(false)
   })
 })

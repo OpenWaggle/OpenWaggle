@@ -11,7 +11,6 @@ import {
 import { runMigrations } from '../database-migration-runner'
 import { APP_MIGRATIONS } from '../database-migrations'
 import { PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION } from '../parallel-waggle-group-ceiling-migration'
-import { SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID } from '../session-host-schema-identity'
 import { applyMigrations, withMigrationDatabase } from './database-migrations.test-harness'
 
 let tmpRoot = ''
@@ -34,12 +33,11 @@ function draftSchema(sql: SqlClient.SqlClient) {
 }
 
 describe('Review draft migration', () => {
-  it('keeps id 105 right after the group ceiling, as the newest a Host supports', () => {
+  it('keeps id 105 right after the group ceiling', () => {
     expect(CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION.id).toBe(105)
     expect(APP_MIGRATIONS.indexOf(CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION)).toBe(
       APP_MIGRATIONS.indexOf(PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION) + 1,
     )
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION.id)
   })
 
   it('creates on a database at 104 the tables a fresh one has, and comments go with their draft', async () => {

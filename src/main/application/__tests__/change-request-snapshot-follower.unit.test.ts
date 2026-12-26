@@ -186,6 +186,43 @@ describe('the linked change request snapshot follower', () => {
     })
   })
 
+  // change-request-snapshot-follower.ts folded the request id for GitHub only.
+  it('places checks on a TanStack Source request whatever the case of its names', async () => {
+    const sourceUrl = 'https://source.example.test/@Acme/App/pull/7'
+    const { follow, writes } = followerLinking([sourceUrl])
+    const source = { provider: 'tanstack-source', host: 'source.example.test' } as const
+    await follow({
+      kind: 'read',
+      read: {
+        kind: 'summary',
+        value: detail({
+          url: sourceUrl,
+          repository: { ...source, owner: 'Acme', repository: 'App' },
+        }),
+      },
+    })
+    await follow({
+      kind: 'read',
+      read: {
+        kind: 'checks',
+        request: { repository: { ...source, owner: 'acme', repository: 'app' }, number: 7 },
+        value: {
+          headCommit: 'abc',
+          state: 'failing',
+          checks: [{ id: '1', name: 'unit', status: 'failed', url: null }],
+        },
+      },
+    })
+
+    expect(writes).toHaveLength(2)
+    expect(writes[1]?.snapshot.checks).toEqual({
+      passed: 0,
+      failed: 1,
+      pending: 0,
+      failedNames: ['unit'],
+    })
+  })
+
   it('never fails when the write fails', async () => {
     const follower = createChangeRequestSnapshotFollower({
       write: () => Effect.fail(new Error('database is locked')),
