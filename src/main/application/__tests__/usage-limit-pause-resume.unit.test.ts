@@ -179,6 +179,23 @@ describe('the automatic resume at the reset (#735)', () => {
     expect(events.filter((event) => event.type === 'agent_interaction_resolved')).toHaveLength(1)
   })
 
+  it('ends as a stopped Run when Stop comes while the resume reads the switch', async () => {
+    useSettings(RESUME_ON)
+    const controller = new AbortController()
+    const { pause, events, resumeWaits } = await pauseWith({ controller })
+    const decision = pause.decide(failure(USAGE_LIMIT))
+    await waitForCard(events)
+
+    // The reset comes, and Stop lands before the switch has been read.
+    resumeWaits[0]?.fire()
+    controller.abort()
+
+    await expect(decision).resolves.toEqual({ kind: 'cancelled' })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    const resolved = events.filter((event) => event.type === 'agent_interaction_resolved')
+    expect(resolved).toEqual([expect.objectContaining({ status: 'cancelled' })])
+  })
+
   it('keeps a minute between two automatic resumes of one Run', async () => {
     useSettings(RESUME_ON)
     let clock = FAILED_AT
