@@ -1,4 +1,4 @@
-import type { HostUiChangeRequestPageChannel } from '@shared/types/host-ui-revision-40'
+import type { HostUiChangeRequestPageChannel } from '@shared/types/host-ui-revision-41'
 import * as Effect from 'effect/Effect'
 import {
   type ChangeRequestPageReadChannel,
