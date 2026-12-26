@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
 import { useChangeRequestDetailChecks } from '../change-request-page-sections'
 import { useChangeRequestWrite } from '../change-request-page-writes'
+import { useChangeRequestChecks } from '../change-request-reads'
 import { advance, check, checksRead, shown, watchForgetting } from './check-rerun-fixtures'
 
 /* A second re-run, and the end of a re-run's hold (issue #702). */
@@ -157,5 +158,40 @@ describe('a re-run that joins another, and the end of a hold', () => {
     await advance(0)
     expect(shown(result.current.checks.outcome)).toEqual([])
     unmount()
+  })
+
+  // Fails with `endHold` returning when the joined re-run has no read of its own
+  // (change-request-check-reruns.ts): the inspector, which does not poll, kept the row held.
+  it('reads once at its 2 minutes when no read answered since a second re-run', async () => {
+    const [a1, b1] = [check('a-1', 'failed', 'a'), check('b-1', 'failed', 'b')]
+    mocks.readChangeRequest.mockResolvedValue(checksRead([a1, b1]))
+    const url = 'https://github.com/o/r/pull/299'
+    const inspector = renderHookWithQueryClient(() => ({
+      checks: useChangeRequestChecks(url),
+      write: useChangeRequestWrite(url),
+    }))
+    await advance(0)
+    mocks.readChangeRequest.mockResolvedValue(checksRead([b1]))
+    await act(() =>
+      inspector.result.current.write.write({ action: 'rerun-checks', checkIds: ['a-1'] }),
+    )
+    await advance(0)
+    expect(shown(inspector.result.current.checks.outcome)).toEqual([
+      'b-1 failed',
+      'a-1 pending Re-running…',
+    ])
+    // From the second re-run on, the host answers no read.
+    mocks.readChangeRequest.mockReturnValue(new Promise(() => undefined))
+    void inspector.result.current.write.write({ action: 'rerun-checks', checkIds: ['b-1'] })
+    await advance(60_000)
+    expect(shown(inspector.result.current.checks.outcome)).toContain('a-1 pending Re-running…')
+    const reads = mocks.readChangeRequest.mock.calls.length
+    mocks.readChangeRequest.mockResolvedValue(checksRead([check('a-2', 'pending', 'a'), b1]))
+
+    await advance(61_000)
+
+    expect(mocks.readChangeRequest.mock.calls.length).toBe(reads + 1)
+    expect(shown(inspector.result.current.checks.outcome)).toEqual(['a-2 pending', 'b-1 failed'])
+    inspector.unmount()
   })
 })

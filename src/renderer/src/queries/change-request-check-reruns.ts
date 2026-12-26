@@ -159,8 +159,10 @@ export function heldCheckRows(url: string, read: ChecksOutcome) {
 }
 
 /**
- * Ends the hold of `url`'s re-run once its 2 minutes are over, with no read: the shown checks
- * become the last read's, which keeps the time it was read.
+ * Ends the hold of `url`'s re-run once its 2 minutes are over. The shown checks become the last
+ * read's, which keeps the time it was read. With no such read (a re-run joined since, and no read
+ * answered after it), the checks are read once, past the Host's cache: the rows as shown before
+ * the re-runs could be older than what the host lists now.
  */
 function endHold(queryClient: QueryClient, url: string) {
   const rerun = reruns.get(url)
@@ -170,7 +172,13 @@ function endHold(queryClient: QueryClient, url: string) {
   const queryKey = changeRequestQueryKeys.changeRequestChecks(url)
   const shown = queryClient.getQueryState<ChecksOutcome>(queryKey)
   const held = shown?.data?.ok === true && shown.data.value.checks.some(isHeld)
-  if (rerun.read === null || !held) return
+  if (!held) return
+  if (rerun.read === null) {
+    void readingFresh(url, () =>
+      queryClient.refetchQueries({ queryKey, exact: true, type: 'active' }),
+    )
+    return
+  }
   queryClient.setQueryData(queryKey, rerun.read, { updatedAt: shown.dataUpdatedAt })
 }
 
