@@ -52,46 +52,43 @@ function orderedChildren(
   })
 }
 
-function isHiddenByCollapsedAncestor(
-  node: SessionTreeNode,
-  nodeById: ReadonlyMap<string, SessionTreeNode>,
-  expandedNodeIdSet: ReadonlySet<string>,
-) {
-  let currentParentId = sessionTreeParentKey(node)
+/**
+ * Looks up what a node's nearest deciding ancestor says about it. `decide` answers for a parent,
+ * or returns undefined to ask that parent's own parent; `atRoot` is the answer when none decides.
+ * Every node passed on the way up shares the answer, so asking for a whole Session costs one step
+ * per node: a Session without branches is one path of thousands of nodes.
+ */
+function createAncestorLookup<TAnswer>(input: {
+  readonly nodeById: ReadonlyMap<string, SessionTreeNode>
+  readonly decide: (parent: SessionTreeNode) => TAnswer | undefined
+  readonly atRoot: TAnswer
+}) {
+  const answerById = new Map<string, TAnswer>()
 
-  while (currentParentId) {
-    const parent = nodeById.get(currentParentId)
-    if (!parent) {
-      return false
+  return (node: SessionTreeNode) => {
+    const passedIds: string[] = []
+    let answer: TAnswer | undefined
+    let current: SessionTreeNode | undefined = node
+
+    while (current && answer === undefined) {
+      const currentId = sessionTreeNodeKey(current)
+      const parentId = sessionTreeParentKey(current)
+      const parent = parentId ? input.nodeById.get(parentId) : undefined
+      // An answer can be null, so only a missing one asks further up.
+      answer = answerById.get(currentId)
+      if (answer === undefined) {
+        passedIds.push(currentId)
+        answer = parent ? input.decide(parent) : undefined
+      }
+      current = parent
     }
-    if (!expandedNodeIdSet.has(currentParentId)) {
-      return true
+
+    const settled = answer === undefined ? input.atRoot : answer
+    for (const id of passedIds) {
+      answerById.set(id, settled)
     }
-    currentParentId = sessionTreeParentKey(parent)
+    return settled
   }
-
-  return false
-}
-
-function findNearestVisibleParentId(
-  node: SessionTreeNode,
-  nodeById: ReadonlyMap<string, SessionTreeNode>,
-  visibleNodeIdSet: ReadonlySet<string>,
-) {
-  let currentParentId = sessionTreeParentKey(node)
-
-  while (currentParentId) {
-    const parent = nodeById.get(currentParentId)
-    if (!parent) {
-      return null
-    }
-    if (visibleNodeIdSet.has(currentParentId)) {
-      return parent.id
-    }
-    currentParentId = sessionTreeParentKey(parent)
-  }
-
-  return null
 }
 
 function appendChild(
@@ -111,13 +108,14 @@ function buildChildrenByVisibleParent(input: {
 }) {
   const visibleNodeIdSet = new Set(input.nodes.map(sessionTreeNodeKey))
   const childrenByParentId = new Map<string | null, SessionTreeNode[]>()
+  const nearestVisibleParentId = createAncestorLookup<SessionNodeId | null>({
+    nodeById: input.nodeById,
+    decide: (parent) => (visibleNodeIdSet.has(sessionTreeNodeKey(parent)) ? parent.id : undefined),
+    atRoot: null,
+  })
 
   for (const node of input.nodes) {
-    appendChild(
-      childrenByParentId,
-      findNearestVisibleParentId(node, input.nodeById, visibleNodeIdSet),
-      node,
-    )
+    appendChild(childrenByParentId, nearestVisibleParentId(node), node)
   }
 
   return childrenByParentId
@@ -193,7 +191,8 @@ function nextChildTraversal(input: {
   }
 }
 
-function pushRows(context: SessionTreeRowBuilderContext, input: PushRowsInput) {
+/** Appends the node's row and returns its displayed children, in order, as the rows below it. */
+function pushRow(context: SessionTreeRowBuilderContext, input: PushRowsInput) {
   const displayedChildren = getOrderedChildren(
     context,
     context.displayedChildrenByParentId,
@@ -215,8 +214,8 @@ function pushRows(context: SessionTreeRowBuilderContext, input: PushRowsInput) {
   })
 
   const next = nextChildTraversal({ row: input, displayedChildren, hasNextSibling })
-  displayedChildren.forEach((child, index) => {
-    pushRows(context, {
+  return displayedChildren.map((child, index) => {
+    const row: PushRowsInput = {
       node: child,
       visibleParentId: input.node.id,
       visualDepth: next.visualDepth,
@@ -225,16 +224,35 @@ function pushRows(context: SessionTreeRowBuilderContext, input: PushRowsInput) {
       gutterDepths: next.gutterDepths,
       siblingIndex: index,
       siblingCount: displayedChildren.length,
-    })
+    }
+    return row
   })
+}
+
+/**
+ * Depth-first with its own stack, never by recursion: a Session without branches is one chain, so
+ * recursion goes one call deeper per node and a long Session overflows the call stack.
+ */
+function pushRows(context: SessionTreeRowBuilderContext, roots: readonly PushRowsInput[]) {
+  const pending = [...roots].reverse()
+  let next = pending.pop()
+  while (next) {
+    for (const child of pushRow(context, next).reverse()) {
+      pending.push(child)
+    }
+    next = pending.pop()
+  }
 }
 
 function buildRowBuilderContext(input: BuildSessionTreeRowsInput) {
   const nodeById = new Map(input.nodes.map((node) => [sessionTreeNodeKey(node), node]))
   const expandedNodeIdSet = new Set(input.expandedNodeIds.map(String))
-  const displayedNodes = input.filteredNodes.filter(
-    (node) => !isHiddenByCollapsedAncestor(node, nodeById, expandedNodeIdSet),
-  )
+  const isHiddenByCollapsedAncestor = createAncestorLookup({
+    nodeById,
+    decide: (parent) => (expandedNodeIdSet.has(sessionTreeNodeKey(parent)) ? undefined : true),
+    atRoot: false,
+  })
+  const displayedNodes = input.filteredNodes.filter((node) => !isHiddenByCollapsedAncestor(node))
 
   const context: SessionTreeRowBuilderContext = {
     activePathIds: input.activePathIds,
@@ -253,8 +271,9 @@ export function getVisibleSessionTreeRows(input: BuildSessionTreeRowsInput) {
   const context = buildRowBuilderContext(input)
   const roots = getOrderedChildren(context, context.displayedChildrenByParentId, null)
 
-  roots.forEach((root, index) => {
-    pushRows(context, {
+  pushRows(
+    context,
+    roots.map((root, index) => ({
       node: root,
       visibleParentId: null,
       visualDepth: SESSION_TREE.LAYOUT.ROOT_VISUAL_DEPTH,
@@ -263,8 +282,8 @@ export function getVisibleSessionTreeRows(input: BuildSessionTreeRowsInput) {
       gutterDepths: [],
       siblingIndex: index,
       siblingCount: roots.length,
-    })
-  })
+    })),
+  )
 
   return context.rows
 }

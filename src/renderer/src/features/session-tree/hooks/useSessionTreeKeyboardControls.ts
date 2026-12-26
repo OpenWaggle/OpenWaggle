@@ -11,16 +11,12 @@ import type { SessionTreeRow } from '../model'
 interface SessionTreeKeyboardControlsInput {
   readonly clampedFocusIndex: number
   readonly focusIndex: number
-  readonly rowExpandedNodeIds: readonly SessionTreeNode['id'][]
+  readonly rowExpandedNodeIds: ReadonlySet<string>
   readonly visibleRows: readonly SessionTreeRow[]
   readonly onClose: () => void
   readonly onFocusIndex: (index: number) => void
   readonly onSelectNode: (node: SessionTreeNode) => void
   readonly onToggleNodeExpanded: (row: SessionTreeRow) => void
-}
-
-function isExpandedNode(node: SessionTreeNode, expandedNodeIds: readonly SessionTreeNode['id'][]) {
-  return expandedNodeIds.some((expandedNodeId) => String(expandedNodeId) === String(node.id))
 }
 
 export function useSessionTreeKeyboardControls(input: SessionTreeKeyboardControlsInput) {
@@ -48,7 +44,7 @@ export function useSessionTreeKeyboardControls(input: SessionTreeKeyboardControl
     if (!focusedRow) {
       return
     }
-    if (isExpandedNode(focusedRow.node, input.rowExpandedNodeIds)) {
+    if (input.rowExpandedNodeIds.has(String(focusedRow.node.id))) {
       input.onFocusIndex(findFirstVisibleChildIndex(input.visibleRows, input.clampedFocusIndex))
       return
     }
@@ -62,7 +58,7 @@ export function useSessionTreeKeyboardControls(input: SessionTreeKeyboardControl
     if (!focusedRow) {
       return
     }
-    if (isExpandedNode(focusedRow.node, input.rowExpandedNodeIds)) {
+    if (input.rowExpandedNodeIds.has(String(focusedRow.node.id))) {
       input.onToggleNodeExpanded(focusedRow)
       return
     }

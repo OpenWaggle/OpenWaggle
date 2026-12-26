@@ -5,17 +5,13 @@ function isActivePathNode(node: SessionTreeNode, activePathIds: ReadonlySet<stri
   return activePathIds.has(String(node.id))
 }
 
-function isExpandedNode(node: SessionTreeNode, expandedNodeIds: readonly SessionTreeNode['id'][]) {
-  return expandedNodeIds.some((expandedNodeId) => String(expandedNodeId) === String(node.id))
-}
-
 export function buildSessionTreeRowState(input: {
   readonly row: SessionTreeRow
   readonly view: SessionTreeRowsView
 }) {
   const node = input.row.node
   const activePath = isActivePathNode(node, input.view.activePathIds)
-  const expanded = isExpandedNode(node, input.view.rowExpandedNodeIds)
+  const expanded = input.view.rowExpandedNodeIds.has(String(node.id))
   const nodeBranches = input.view.tree.branches.filter((branch) => branch.headNodeId === node.id)
   const isActiveBranchHead = nodeBranches.some((branch) => branch.id === input.view.activeBranchId)
   const isDraftNode =

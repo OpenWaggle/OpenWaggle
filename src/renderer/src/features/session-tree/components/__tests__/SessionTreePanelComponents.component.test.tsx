@@ -150,7 +150,7 @@ describe('Session Tree panel components', () => {
           activePathIds: new Set(['root', 'child']),
           clampedFocusIndex: 0,
           draftBranch: { sessionId: SESSION_ID, sourceNodeId: SessionNodeId('child') },
-          rowExpandedNodeIds: [SessionNodeId('root')],
+          rowExpandedNodeIds: new Set(['root']),
           tree,
           visibleRows: rows,
         }}
@@ -176,7 +176,7 @@ function makeRowsView() {
     activePathIds: new Set<string>(),
     clampedFocusIndex: 0,
     draftBranch: null,
-    rowExpandedNodeIds: [],
+    rowExpandedNodeIds: new Set<string>(),
     tree,
     visibleRows: visibleRows({ nodes: tree.nodes }),
   }

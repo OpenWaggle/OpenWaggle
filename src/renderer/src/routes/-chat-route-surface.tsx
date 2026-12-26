@@ -41,8 +41,14 @@ function ChatRouteSidebarSlot({
 }: {
   readonly input: ComponentProps<typeof LazyChatRouteSidebar>['input']
 }) {
+  // One boundary holds every route panel, so a caught error belongs to the panel and Session that
+  // threw it: whatever the route shows next starts without it.
   return (
-    <PanelErrorBoundary name="Session sidebar" className="size-full">
+    <PanelErrorBoundary
+      name="Session sidebar"
+      className="size-full"
+      resetKey={JSON.stringify([input.workspace.sessionId, input.panel, input.rightSidebar])}
+    >
       <Suspense
         fallback={
           <output
