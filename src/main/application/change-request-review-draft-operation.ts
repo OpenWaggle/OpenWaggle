@@ -1,4 +1,5 @@
 import {
+  outdatedCommentRefusal,
   removeSubmittedFromDraft,
   type SubmittedReview,
 } from './change-request-review-draft-submitted'
@@ -73,6 +74,18 @@ export function runReviewDraftOperation(
   return draftTargetOf(target).pipe(
     Effect.flatMap((request) =>
       request === null ? Effect.succeed(UNKEYED) : run(request, operation),
+    ),
+  )
+}
+
+/** Refuses a review whose line comments the draft holds for another head (null: send it). */
+export function outdatedCommentRefusalOf(
+  target: LinkedChangeRequestTarget,
+  review: SubmittedReview,
+) {
+  return draftTargetOf(target).pipe(
+    Effect.flatMap((request) =>
+      request === null ? Effect.succeed(null) : outdatedCommentRefusal(request, review),
     ),
   )
 }
