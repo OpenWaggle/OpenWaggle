@@ -13,10 +13,7 @@ import { api } from '@/shared/lib/ipc'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { noteCheckRerun } from './change-request-check-reruns'
-import {
-  invalidateChangeRequestLists,
-  invalidateChangeRequestReads,
-} from './change-request-page-events'
+import { invalidateChangeRequestLists, readChangeRequestsNow } from './change-request-page-events'
 import { changeRequestPageKeys } from './change-request-page-keys'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
 
@@ -62,14 +59,16 @@ function showWrittenDetail(queryClient: QueryClient, url: string, detail: Change
  * `ChangeRequestWriteResult`: `done` (with the request after it, or null), `refused`,
  * `head-moved` (with the new head), `cancelled` (the person said no) or `failed`. It never
  * rejects: a call that rejected answers `failed` with "OpenWaggle could not tell whether this was
- * done", and the request, the lists and the figure are read again, as it may have been. After a `done` or `head-moved`
- * write, the request's shown reads are read again before `write` resolves, so a screen shows the
- * write as it finishes; after a submitted review its draft (which the Host clears) is read again
- * too. The lists and the figure are read again once, on the Host's `change-requests-changed` for
- * the write, which the Host publishes for every done write (`useChangeRequestPageEvents`). A `done` write's `detail` shows in
- * `useChangeRequestDetail` at once. After a `done` re-run, the shown detail reads the checks
- * again about 5 s and 15 s later (`useChangeRequestDetailChecks`). `pending` is true while one
- * runs.
+ * done", and the request, the lists and the figure are read again, as it may have been. After a
+ * `done` or `head-moved` write, the request's shown reads are read again at once, before `write`
+ * resolves, so a screen shows the write as it finishes; the Host's events for the write that
+ * land while that round runs or just after join one more round (`change-request-read-rounds`).
+ * After a submitted review its draft (which the Host clears) is read again too. The lists and the
+ * figure are read again once, on the Host's `change-requests-changed` for the write, which the
+ * Host publishes for every done write (`useChangeRequestPageEvents`). A `done` write's `detail`
+ * shows in `useChangeRequestDetail` at once. After a `done` re-run, the shown detail reads the
+ * checks again about 5 s and 15 s later (`useChangeRequestDetailChecks`). `pending` is true while
+ * one runs.
  */
 export function useChangeRequestWrite(url: string) {
   const queryClient = useQueryClient()
@@ -84,7 +83,7 @@ export function useChangeRequestWrite(url: string) {
         })
         const key = keyOf(url)
         void invalidateChangeRequestLists(queryClient)
-        await invalidateChangeRequestReads(queryClient, key === null ? [] : [key])
+        await readChangeRequestsNow(queryClient, key === null ? [] : [key])
         return UNKNOWN_OUTCOME
       }
     },
@@ -101,7 +100,7 @@ export function useChangeRequestWrite(url: string) {
         void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.reviewDrafts })
       }
       const key = keyOf(url)
-      await invalidateChangeRequestReads(queryClient, key === null ? [] : [key])
+      await readChangeRequestsNow(queryClient, key === null ? [] : [key])
     },
   })
   return { write: mutation.mutateAsync, pending: mutation.isPending }

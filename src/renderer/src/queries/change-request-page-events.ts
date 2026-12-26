@@ -8,6 +8,7 @@ import { api } from '@/shared/lib/ipc'
 import { sharedQuerySubscription, useSharedQuerySubscription } from './shared-query-subscription'
 import { changeRequestPageKeys } from './change-request-page-keys'
 import { changeRequestQueryKeys } from './linked-change-request-keys'
+import { readRoundsNow, readRoundsSoon, stopReadRounds } from './change-request-read-rounds'
 
 /*
  * Keeps the Pull requests page, the Sidebar's figure and the inspector's reads current. The Host
@@ -43,6 +44,16 @@ export function invalidateChangeRequestReads(queryClient: QueryClient, keys: Ite
   return queryClient.invalidateQueries({
     predicate: (query) => isChangedRead(query.queryKey, changed),
   })
+}
+
+/**
+ * Reads these requests' sections again at once, as a write does; the events that follow within
+ * `READ_ROUND_GAP_MS` of the round settling join one more round (`change-request-read-rounds`).
+ */
+export function readChangeRequestsNow(queryClient: QueryClient, keys: Iterable<string>) {
+  return readRoundsNow(queryClient, keys, (changed) =>
+    invalidateChangeRequestReads(queryClient, changed),
+  )
 }
 
 /** Reads the lists and the figure again, which may show any request. */
@@ -115,7 +126,9 @@ function subscribe(queryClient: QueryClient) {
     if (!active || pending.size === 0) return
     const keys = [...pending]
     pending.clear()
-    void invalidateChangeRequestReads(queryClient, keys)
+    readRoundsSoon(queryClient, keys, (changed) =>
+      invalidateChangeRequestReads(queryClient, changed),
+    )
     listRefresh ??= setTimeout(() => {
       listRefresh = null
       void invalidateChangeRequestLists(queryClient)
@@ -144,6 +157,7 @@ function subscribe(queryClient: QueryClient) {
   return () => {
     active = false
     if (listRefresh !== null) clearTimeout(listRefresh)
+    stopReadRounds(queryClient)
     stopEvents()
     stopResync()
     stopLaunches()
