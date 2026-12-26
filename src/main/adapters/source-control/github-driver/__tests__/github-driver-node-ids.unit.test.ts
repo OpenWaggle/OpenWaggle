@@ -87,4 +87,18 @@ describe('GitHub pull request node ids', () => {
     expect(ids.get('github.com', { ...TARGET, number: 355 })).toBe('id-355')
     expect(ids.get('ghe.acme.io', { ...TARGET, number: 355 })).toBeNull()
   })
+
+  // github-driver-node-ids.ts read an id without refreshing it, so the cache dropped the oldest
+  // written, however recently a write had used it.
+  it('drops the id used longest ago, not the one remembered first', () => {
+    const ids = createPullRequestNodeIds()
+    for (let number = 1; number <= 256; number += 1) {
+      ids.remember('github.com', { ...TARGET, number }, `id-${String(number)}`)
+    }
+    expect(ids.get('github.com', { ...TARGET, number: 1 })).toBe('id-1')
+    ids.remember('github.com', { ...TARGET, number: 257 }, 'id-257')
+
+    expect(ids.get('github.com', { ...TARGET, number: 1 })).toBe('id-1')
+    expect(ids.get('github.com', { ...TARGET, number: 2 })).toBeNull()
+  })
 })
