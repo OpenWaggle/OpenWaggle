@@ -85,6 +85,47 @@ describe('ChangeRequestDetail tabs', () => {
     expect(toggle).toHaveFocus()
   })
 
+  // Checked against the `scrollIntoView` effect in DetailTabs.tsx.
+  it('scrolls the chosen tab into the strip, from the link and from a click', async () => {
+    const user = userEvent.setup()
+    const scrolled = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
+    await renderOnTab('commits')
+
+    const strip = screen.getByRole('tablist', { name: 'Request details' })
+    const commits = within(strip).getByRole('tab', { name: /^Commits/u })
+    expect(scrolled.mock.contexts).toContain(commits)
+    const checks = within(strip).getByRole('tab', { name: /^Checks/u })
+    await user.click(checks)
+    expect(scrolled.mock.contexts.at(-1)).toBe(checks)
+    expect(scrolled).toHaveBeenLastCalledWith({ block: 'nearest', inline: 'nearest' })
+  })
+
+  // Checked against `countsText` in the deps of the `scrollIntoView` effect, and `scroll-px-2`,
+  // in DetailTabs.tsx: a count that arrives late widens the tabs past the strip's inset.
+  it('scrolls the chosen tab into the strip again once its count arrives, inset kept', async () => {
+    const scrolled = vi.spyOn(HTMLElement.prototype, 'scrollIntoView')
+    await renderOnTab('commits')
+    const strip = screen.getByRole('tablist', { name: 'Request details' })
+    const commits = within(strip).getByRole('tab', { name: /^Commits/u })
+    const before = scrolled.mock.contexts.filter((element) => element === commits).length
+
+    await within(strip).findByRole('tab', { name: /^Commits, /u })
+
+    expect(scrolled.mock.contexts.filter((element) => element === commits).length).toBeGreaterThan(
+      before,
+    )
+    expect(strip.parentElement).toHaveClass('scroll-px-2')
+  })
+
+  // Checked against the scroller's `overflow-y-hidden` and `edge-fade-x` in DetailTabs.tsx: the
+  // chosen tab's underline overlaps the line under the strip, which made it scroll by 1px.
+  it('scrolls the strip only sideways, fading the edge it can scroll toward', async () => {
+    await renderOnTab('commits')
+    const scroller = screen.getByRole('tablist', { name: 'Request details' }).parentElement
+
+    expect(scroller).toHaveClass('overflow-x-auto', 'overflow-y-hidden', 'edge-fade-x')
+  })
+
   it('lists commits oldest first with their checks and reads the next page on request', async () => {
     const user = userEvent.setup()
     const panel = await renderOnTab('commits')

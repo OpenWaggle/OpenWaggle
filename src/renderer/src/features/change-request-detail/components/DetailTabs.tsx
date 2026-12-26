@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, useId, useState } from 'react'
+import { type KeyboardEvent, type ReactNode, useEffect, useId, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { DETAIL_TABS, type DetailTab, type DetailTabCount } from '../model/detail-tab'
@@ -57,48 +57,66 @@ export function DetailTabs({
     setVisited(new Set([...mounted, tab]))
     onSelect(tab)
   }
+  // The chosen tab is scrolled into the strip, also when it was chosen by the page's link, and
+  // again once the counts arrive and widen the tabs.
+  const countsText = DETAIL_TABS.map((tab) => counts[tab]?.text ?? '').join(' ')
+  useEffect(() => {
+    document
+      .getElementById(`${idPrefix}-tab-${selected}`)
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }, [idPrefix, selected, countsText])
   return (
     <div className="@container/tabs flex min-h-0 flex-1 flex-col">
-      <div
-        role="tablist"
-        aria-label="Request details"
-        // A narrow strip (the list beside a 1024px window) draws its tabs closer, so the four fit
-        // with their counts; a longer count still scrolls the strip.
-        className="flex shrink-0 gap-1 overflow-x-auto border-b border-border px-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden @max-md/tabs:gap-0 @max-md/tabs:px-1"
-      >
-        {DETAIL_TABS.map((tab, index) => {
-          const count = counts[tab]
-          return (
-            <Button
-              key={tab}
-              id={`${idPrefix}-tab-${tab}`}
-              variant="unstyled"
-              role="tab"
-              aria-selected={tab === selected}
-              aria-controls={mounted.has(tab) ? `${idPrefix}-panel-${tab}` : undefined}
-              aria-label={count ? `${TAB_LABEL[tab]}, ${count.spoken}` : undefined}
-              tabIndex={tab === selected ? 0 : -1}
-              onClick={() => select(tab)}
-              onKeyDown={(event) => moveBetweenTabs(event, index)}
-              className={cn(
-                '-mb-px flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm @max-md/tabs:gap-1 @max-md/tabs:px-1.5',
-                tab === selected
-                  ? 'border-accent text-text-primary'
-                  : 'border-transparent text-text-tertiary hover:text-text-secondary',
-              )}
-            >
-              {TAB_LABEL[tab]}
-              {count ? (
-                <span
-                  aria-hidden="true"
-                  className={cn('text-xs tabular-nums', count.tone ?? 'text-text-tertiary')}
+      {/*
+       * The strip scrolls sideways when the four tabs and their counts do not fit, and fades at
+       * the edge it can scroll toward. Its inset sits on the row inside the scroller, so the last
+       * tab keeps it too once the strip scrolls, and the scroll padding keeps it when a tab is
+       * scrolled into view by a few pixels. The line under the tabs stays whole: it is drawn
+       * outside the scroller, which overlaps it so the chosen tab's underline covers it.
+       */}
+      <div className="shrink-0 border-b border-border">
+        <div className="edge-fade-x -mb-px scroll-px-2 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div
+            role="tablist"
+            aria-label="Request details"
+            // A narrow strip (the list beside a 1024px window) draws its tabs closer, so more fit.
+            className="flex w-max min-w-full gap-1 px-2 @max-md/tabs:gap-0"
+          >
+            {DETAIL_TABS.map((tab, index) => {
+              const count = counts[tab]
+              return (
+                <Button
+                  key={tab}
+                  id={`${idPrefix}-tab-${tab}`}
+                  variant="unstyled"
+                  role="tab"
+                  aria-selected={tab === selected}
+                  aria-controls={mounted.has(tab) ? `${idPrefix}-panel-${tab}` : undefined}
+                  aria-label={count ? `${TAB_LABEL[tab]}, ${count.spoken}` : undefined}
+                  tabIndex={tab === selected ? 0 : -1}
+                  onClick={() => select(tab)}
+                  onKeyDown={(event) => moveBetweenTabs(event, index)}
+                  className={cn(
+                    'flex h-9 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm @max-md/tabs:gap-1 @max-md/tabs:px-1.5',
+                    tab === selected
+                      ? 'border-accent text-text-primary'
+                      : 'border-transparent text-text-tertiary hover:text-text-secondary',
+                  )}
                 >
-                  {count.text}
-                </span>
-              ) : null}
-            </Button>
-          )
-        })}
+                  {TAB_LABEL[tab]}
+                  {count ? (
+                    <span
+                      aria-hidden="true"
+                      className={cn('text-xs tabular-nums', count.tone ?? 'text-text-tertiary')}
+                    >
+                      {count.text}
+                    </span>
+                  ) : null}
+                </Button>
+              )
+            })}
+          </div>
+        </div>
       </div>
       {DETAIL_TABS.map((tab) =>
         mounted.has(tab) ? (
