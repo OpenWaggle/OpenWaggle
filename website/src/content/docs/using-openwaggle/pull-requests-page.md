@@ -184,7 +184,7 @@ Once a session works on the request, the header offers:
 
 ## Requests outside your projects
 
-You can read, review, change and merge any request your account can see, whether or not its repository is one of your projects. When it is not, the header shows **Not a project** beside the repository, the row shows the folder icon, and **Work on this** is off. Point at any of them to read **This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.**
+You can read, review, change and merge any request your account can see, whether or not its repository is one of your projects. When it is not, the header shows **Not a project** beside the repository, the row shows the folder icon, and **Work on this** is off. Point at any of them to read **This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.** Choosing **Work on this** shows the same sentence under the actions.
 
 To work on such a request, add a clone of its repository as a project. Its rows then lose the icon, the header loses **Not a project**, and **Work on this** turns on.
 

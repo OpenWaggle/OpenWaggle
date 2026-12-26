@@ -109,7 +109,7 @@ describe('Code tab line-comment composer', () => {
     expect(add).toHaveAccessibleDescription(
       'Its lines were on the previous commits. Select lines in the new ones to add it.',
     )
-    expect(add).toHaveClass('aria-disabled:opacity-50')
+    expect(add).toHaveClass('aria-disabled:text-text-tertiary', 'aria-disabled:hover:bg-bg')
     await userEvent.click(add)
     fireEvent.keyDown(moved, { key: 'Enter', metaKey: true })
     expect(draftChanges()).toEqual([])

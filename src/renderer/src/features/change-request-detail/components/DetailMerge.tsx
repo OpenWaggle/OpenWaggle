@@ -10,6 +10,7 @@ import { Popover } from '@/shared/ui/Popover'
 import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
 import type { DetailWrite } from '../hooks/use-detail-write'
 import { allowsAction } from '../model/detail-actions'
+import { OFF_CONTROL_CLASS } from '../model/off-control'
 
 const METHOD_LABEL: Readonly<Record<ChangeRequestMergeMethod, string>> = {
   merge: 'Create a merge commit',
@@ -108,7 +109,7 @@ export function DetailMerge({
       variant="secondary"
       size="sm"
       radius="none"
-      className="rounded-l-md align-top"
+      className={cn('rounded-l-md align-top', OFF_CONTROL_CLASS)}
       aria-disabled={off || write.running !== null}
       title={reason ?? undefined}
       // The title shows to a pointer only; a screen reader reads the reason as the description.

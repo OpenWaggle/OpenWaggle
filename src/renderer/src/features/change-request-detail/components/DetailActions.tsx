@@ -7,6 +7,7 @@ import {
   requestNoun,
   useOpenProviderLink,
 } from '@/features/change-request-inspector/components'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { type DetailWrite, useDetailWrite } from '../hooks/use-detail-write'
 import { ShownCodePinContext } from '../hooks/shown-code-pin'
@@ -59,22 +60,34 @@ function ActionsNotice({
   notice,
 }: {
   readonly write: DetailWrite
-  readonly notice: string | null
+  readonly notice: Notice | null
 }) {
   const shownPin = use(ShownCodePinContext).pin
   const answer =
     write.answer === null || newCommitsSeen(write.answer, shownPin) ? null : write.answer
-  const sentence = notice ?? (answer === null ? null : answerSentence(answer))
+  const sentence = answer === null ? null : answerSentence(answer)
+  const shown: Notice | null =
+    notice ?? (sentence === null ? null : { message: sentence, refusal: true })
   return (
     <div role="alert" className="mt-2 empty:hidden">
-      {sentence === null ? null : <p className="text-xs text-error-text">{sentence}</p>}
+      {shown === null ? null : (
+        <p className={cn('text-xs', shown.refusal ? 'text-error-text' : 'text-text-secondary')}>
+          {shown.message}
+        </p>
+      )}
     </div>
   )
 }
 
+/** A sentence under the actions: a refusal, or why an action is off when the person asks. */
+interface Notice {
+  readonly message: string
+  readonly refusal: boolean
+}
+
 export function DetailActions({ page }: { readonly page: ChangeRequestPageDetail }) {
   const detailWrite = useDetailWrite(page.detail.url)
-  const [notice, setNotice] = useState<string | null>(null)
+  const [notice, setNotice] = useState<Notice | null>(null)
   /* One sentence at a time: a new write clears the last notice, and a notice the last answer. */
   const write: DetailWrite = {
     ...detailWrite,
@@ -85,12 +98,16 @@ export function DetailActions({ page }: { readonly page: ChangeRequestPageDetail
   }
   const onNotice = (message: string | null) => {
     detailWrite.dismiss()
-    setNotice(message)
+    setNotice(message === null ? null : { message, refusal: true })
+  }
+  const onExplain = (message: string) => {
+    detailWrite.dismiss()
+    setNotice({ message, refusal: false })
   }
   return (
     <div className="mt-2 @xl/header:mt-3">
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <DetailWorkOn page={page} onNotice={onNotice} />
+        <DetailWorkOn page={page} onNotice={onNotice} onExplain={onExplain} />
         <DetailMerge page={page} write={write} />
         <OpenOnHost page={page} />
         <DetailLifecycleMenu page={page} write={write} />

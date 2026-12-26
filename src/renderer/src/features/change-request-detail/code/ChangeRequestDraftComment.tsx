@@ -7,11 +7,10 @@ import { Button } from '@/shared/ui/Button'
 import { Spinner } from '@/shared/ui/Spinner'
 import { Textarea } from '@/shared/ui/Textarea'
 import { isPlaced, lineRangeText, type PatchLines, toReviewComment } from './draft-lines'
+import { OFF_CONTROL_CLASS } from '../model/off-control'
 import type { ReviewDrafts } from './use-review-drafts'
 
 const TEXTAREA_ROWS = 3
-/** An action that cannot act yet stays focusable and reads as off, as the detail's composers do. */
-const OFF_ACTION_CLASS = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
 /** An action that waits for its write: it says so instead of reading as off. */
 const PENDING_ACTION_CLASS = 'aria-disabled:cursor-progress aria-disabled:opacity-60'
 /**
@@ -78,7 +77,7 @@ function DraftComposer({
           aria-disabled={empty || saving}
           // A moved comment's reason is the paragraph above, read with the button it keeps off.
           aria-describedby={moved ? reasonId : undefined}
-          className={saving ? PENDING_ACTION_CLASS : OFF_ACTION_CLASS}
+          className={saving ? PENDING_ACTION_CLASS : OFF_CONTROL_CLASS}
           leftIcon={saving ? <Spinner size="sm" /> : undefined}
           onClick={empty || saving ? undefined : drafts.save}
         >

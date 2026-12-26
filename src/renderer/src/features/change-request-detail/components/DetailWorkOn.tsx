@@ -1,13 +1,14 @@
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { Eye, FileDiff, LoaderCircle, SquareArrowOutUpRight, SquarePen } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { requestNoun } from '@/features/change-request-inspector/components'
 import { useLinkedChangeRequestActions } from '@/queries/linked-change-requests'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { useChangeRequestWorkOn } from '../hooks/use-change-request-work-on'
 import { NOT_A_PROJECT_EXPLANATION } from '../model/detail-words'
+import { OFF_CONTROL_CLASS } from '../model/off-control'
 
 /*
  * "Work on this" (story 44) and the Session that already works on the request: "Open Session"
@@ -77,11 +78,15 @@ function closed(state: ChangeRequestPageDetail['detail']['state']) {
 export function DetailWorkOn({
   page,
   onNotice,
+  onExplain,
 }: {
   readonly page: ChangeRequestPageDetail
-  /** A sentence to show under the actions, or null to clear it. */
+  /** A refusal to show under the actions, or null to clear it. */
   readonly onNotice: (message: string | null) => void
+  /** Why an action is off, to show under the actions as a plain note. */
+  readonly onExplain: (message: string) => void
 }) {
+  const reasonId = useId()
   const { detail, projectPath } = page
   const work = useChangeRequestWorkOn(detail.url, onNotice)
   const session = work.session
@@ -91,22 +96,34 @@ export function DetailWorkOn({
       : `Start a Session in a worktree on ${detail.headRef}`
   // The page's one filled action, while it can work: a merged or closed request cannot be worked
   // on (the Host refuses it), and one outside every project draws plain and off.
-  const filled = session === null && projectPath !== null
+  const notProject = projectPath === null
+  const filled = session === null && !notProject
   const workOn = closed(detail.state) ? null : (
-    <Button
-      variant={filled ? 'unstyled' : 'secondary'}
-      className={filled ? ACCENT_FILL : undefined}
-      aria-disabled={projectPath === null || work.pending}
-      aria-busy={work.pending ? true : undefined}
-      title={workTitle}
-      // No icon on a narrow detail, so the actions keep to one row.
-      leftIcon={<SquarePen className="size-3.5 @max-xl/header:hidden" aria-hidden="true" />}
-      onClick={() => {
-        if (projectPath !== null) void work.start()
-      }}
-    >
-      {work.pending ? 'Starting…' : 'Work on this'}
-    </Button>
+    <>
+      {notProject ? (
+        <span id={reasonId} className="sr-only">
+          {NOT_A_PROJECT_EXPLANATION}
+        </span>
+      ) : null}
+      <Button
+        variant={filled ? 'unstyled' : 'secondary'}
+        className={filled ? ACCENT_FILL : OFF_CONTROL_CLASS}
+        aria-disabled={notProject || work.pending}
+        aria-busy={work.pending ? true : undefined}
+        // The title shows to a pointer; the description is read with the button, and pressing it
+        // says the reason under the actions, where a keyboard reaches it too.
+        aria-describedby={notProject ? reasonId : undefined}
+        title={workTitle}
+        // No icon on a narrow detail, so the actions keep to one row.
+        leftIcon={<SquarePen className="size-3.5 @max-xl/header:hidden" aria-hidden="true" />}
+        onClick={() => {
+          if (notProject) onExplain(NOT_A_PROJECT_EXPLANATION)
+          else void work.start()
+        }}
+      >
+        {work.pending ? 'Starting…' : 'Work on this'}
+      </Button>
+    </>
   )
   if (session === null) return workOn
   return (

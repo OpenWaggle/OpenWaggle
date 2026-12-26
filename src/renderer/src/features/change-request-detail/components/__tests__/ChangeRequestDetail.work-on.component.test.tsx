@@ -1,12 +1,13 @@
 import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { QueryClientProvider } from '@tanstack/react-query'
-import { screen, waitFor } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRendererQueryClient } from '@/queries/query-client'
 import { useUIStore } from '@/shell/ui-store'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
+import { NOT_A_PROJECT_EXPLANATION } from '../../model/detail-words'
 import { ChangeRequestDetail } from '../ChangeRequestDetail'
 import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
 
@@ -210,15 +211,27 @@ describe('ChangeRequestDetail work on this', () => {
     )
   })
 
-  it('keeps Work on this off for a repository that is no project here', async () => {
+  // Checked against `aria-describedby={notProject ? reasonId : undefined}`, `OFF_CONTROL_CLASS`
+  // and `onExplain(NOT_A_PROJECT_EXPLANATION)` in DetailWorkOn.tsx.
+  it('keeps Work on this off for a repository that is no project here, and says why', async () => {
     answerWith(pageWith({ projectPath: null }))
     const user = userEvent.setup()
     await renderDetail()
 
     const work = screen.getByRole('button', { name: 'Work on this' })
     expect(work).toHaveAttribute('aria-disabled', 'true')
-    await user.click(work)
+    expect(work).toHaveAccessibleDescription(NOT_A_PROJECT_EXPLANATION)
+    // The reason is an element of the page, not only the title, which reads unevenly.
+    const reason = document.getElementById(work.getAttribute('aria-describedby') ?? '')
+    expect(reason).toHaveTextContent(NOT_A_PROJECT_EXPLANATION)
+    expect(work).toHaveClass('aria-disabled:cursor-default', 'aria-disabled:hover:bg-bg')
+    work.focus()
+    await user.keyboard('{Enter}')
+
     expect(mocks.workOnChangeRequest).not.toHaveBeenCalled()
+    const note = within(screen.getByRole('banner')).getByRole('alert')
+    expect(note).toHaveTextContent(NOT_A_PROJECT_EXPLANATION)
+    expect(note.firstElementChild).not.toHaveClass('text-error-text')
   })
 
   it('offers no Work on this on a merged request, which the Host would refuse', async () => {
