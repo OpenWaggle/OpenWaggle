@@ -43,7 +43,10 @@ describe('GitHub repositories no signed-in account can see', () => {
       accountPreference: { preferredLogin: null, remember: async () => undefined },
     })
 
-    await expect(provider?.listChangeRequests('/work')).resolves.toMatchObject({
+    // The create fails, and the read for a request already open on the branch finds no account.
+    const created = provider?.openChangeRequest('/work', { headRef: 'feat', title: 'T' })
+
+    await expect(created).resolves.toMatchObject({
       ok: false,
       attention: {
         kind: 'no-account-access',

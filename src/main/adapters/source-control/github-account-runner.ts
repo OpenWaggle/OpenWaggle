@@ -24,8 +24,6 @@ export interface GithubAccountRunner {
    * remembered account, else gh's active account. A write is never retried as someone else.
    */
   readonly runWrite: (args: readonly string[], cwd: string) => Promise<CliResult>
-  /** The account the last successful command ran as, when known. */
-  readonly account: () => string | null
   /** Every account tried when none could see the repository; null otherwise. */
   readonly unreachableBy: () => readonly string[] | null
 }
@@ -66,7 +64,6 @@ function orderedCandidates(accounts: readonly AccountCandidate[], preferred: str
 export function createGithubAccountRunner(host: string, preference: ProviderAccountPreference) {
   let chosen: AccountCandidate | null = null
   let chosenEnv: Readonly<Record<string, string | undefined>> | undefined
-  let lastAccount: string | null = null
   let unreachable: readonly string[] | null = null
 
   async function envFor(candidate: AccountCandidate, cwd: string) {
@@ -127,7 +124,6 @@ export function createGithubAccountRunner(host: string, preference: ProviderAcco
       if (isRepositoryAccessFailure(attempt.result)) continue
       chosen = candidate
       chosenEnv = attempt.env
-      lastAccount = candidate.login
       if (attempt.result.code === 0) await rememberIfNew(candidate)
       return attempt.result
     }
@@ -146,14 +142,12 @@ export function createGithubAccountRunner(host: string, preference: ProviderAcco
     const attempt = await runAs(candidate, args, cwd)
     // Never fall back to another identity for a write: say which account could not be used.
     if (!attempt) return unreadableTokenResult(candidate.login)
-    lastAccount = candidate.login
     return attempt.result
   }
 
   const runner: GithubAccountRunner = {
     run,
     runWrite,
-    account: () => lastAccount,
     unreachableBy: () => unreachable,
   }
   return runner

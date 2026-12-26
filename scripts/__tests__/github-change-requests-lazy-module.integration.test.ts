@@ -128,7 +128,7 @@ describe('the emitted GitHub change-request module', () => {
     const provider = api?.createCliSourceControlProvider('gitlab', repository, {})
 
     expect(provider?.id).toBe('gitlab')
-    expect(provider?.account()).toBeNull()
+    expect(provider?.checkoutChangeRequest).toEqual(expect.any(Function))
   })
 
   it('builds the change-request service over the GitHub driver it holds', async () => {

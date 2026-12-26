@@ -1,8 +1,8 @@
-import type { VcsChangeRequestDetails } from '@shared/types/git'
+import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
 import { fromAny } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { afterEach, type Mock, vi } from 'vitest'
-import { createLegacyCliChangeRequestDriver } from '../../adapters/source-control/legacy-cli-change-request-driver'
+import { fakeDriver } from '../../services/source-control/__tests__/change-request-service-fixtures'
 import { configureChangeRequestDrivers } from '../../services/source-control/change-request-service-runtime'
 import {
   mergeConfirmedSessionChangeRequest,
@@ -23,10 +23,10 @@ interface LifecycleMocks {
   readonly sessionFolderMissingSentence: TestMock
   readonly resolveSourceControlProvider: TestMock
   readonly runGit: TestMock
-  readonly listChangeRequests: TestMock
-  readonly getChangeRequestDetails: TestMock
-  readonly mergeChangeRequest: TestMock
-  readonly resolveChangeRequestForRef: TestMock
+  /** The change-request driver's list, detail and merge (`runAction`) of the repository. */
+  readonly list: TestMock
+  readonly detail: TestMock
+  readonly runAction: TestMock
   readonly listResourcePage: TestMock
   readonly findResourceByLocator: TestMock
   /** The Session's Linked change requests, as `listForSession` answers them. */
@@ -43,10 +43,9 @@ const hoistedLifecycleMocks: LifecycleMocks = vi.hoisted(() => ({
   sessionFolderMissingSentence: vi.fn(),
   resolveSourceControlProvider: vi.fn(),
   runGit: vi.fn(),
-  listChangeRequests: vi.fn(),
-  getChangeRequestDetails: vi.fn(),
-  mergeChangeRequest: vi.fn(),
-  resolveChangeRequestForRef: vi.fn(),
+  list: vi.fn(),
+  detail: vi.fn(),
+  runAction: vi.fn(),
   listResourcePage: vi.fn(),
   findResourceByLocator: vi.fn(),
   listLinks: vi.fn(),
@@ -179,8 +178,17 @@ export function registeredHandler(name: string) {
     : undefined
 }
 
-export function details(overrides: Partial<VcsChangeRequestDetails> = {}) {
-  const result: VcsChangeRequestDetails = {
+/** A request of `url`'s repository, as the driver reads it; github.com/o/r#7 by default. */
+export function details(overrides: Partial<ChangeRequestDetail> = {}) {
+  const url = overrides.url ?? 'https://github.com/o/r/pull/7'
+  const [, owner = 'o', repository = 'r', number = '7'] =
+    /^https:\/\/[^/]+\/([^/]+)\/([^/]+)\/pull\/(\d+)/u.exec(url) ?? []
+  const result: ChangeRequestDetail = {
+    repository: { provider: 'github', host: 'github.com', owner, repository },
+    number: Number(number),
+    checksState: 'none',
+    updatedAt: null,
+    body: null,
     title: 'Feature',
     url: 'https://github.com/o/r/pull/7',
     baseRef: 'main',
@@ -206,6 +214,11 @@ export function details(overrides: Partial<VcsChangeRequestDetails> = {}) {
   return result
 }
 
+/** A driver's answer, read as the signed-in account. */
+export function found(value: ChangeRequestDetail) {
+  return { ok: true, value, account: 'octocat' } as const
+}
+
 export function resetLifecycleHandlers() {
   hoistedLifecycleMocks.typedHandle.mockReset()
   hoistedLifecycleMocks.registrationKinds.clear()
@@ -218,13 +231,13 @@ export function resetLifecycleHandlers() {
     stderr: '',
     missing: false,
   })
-  hoistedLifecycleMocks.listChangeRequests.mockReset().mockResolvedValue({
+  // The driver lists the repository's own requests only.
+  hoistedLifecycleMocks.list.mockReset().mockResolvedValue({
     ok: true,
-    changeRequests: [
-      details(),
-      details({ title: 'Second', url: 'https://github.com/o/r/pull/8' }),
-      details({ title: 'Foreign', url: 'https://github.com/o/other/pull/9' }),
-    ],
+    value: {
+      items: [details(), details({ title: 'Second', url: 'https://github.com/o/r/pull/8' })],
+      nextCursor: null,
+    },
   })
   hoistedLifecycleMocks.listResourcePage.mockReset().mockReturnValue(
     Effect.succeed({
@@ -241,36 +254,31 @@ export function resetLifecycleHandlers() {
   )
   hoistedLifecycleMocks.findResourceByLocator.mockReset().mockReturnValue(Effect.succeed(null))
   hoistedLifecycleMocks.listLinks.mockReset().mockReturnValue(Effect.succeed([]))
-  hoistedLifecycleMocks.resolveChangeRequestForRef
-    .mockReset()
-    .mockResolvedValue({ ok: true, changeRequest: details() })
-  hoistedLifecycleMocks.getChangeRequestDetails
-    .mockReset()
-    .mockResolvedValue({ ok: true, changeRequest: details() })
-  hoistedLifecycleMocks.mergeChangeRequest
-    .mockReset()
-    .mockResolvedValue({ ok: true, changeRequest: details({ state: 'merged' }) })
+  hoistedLifecycleMocks.detail.mockReset().mockResolvedValue(found(details()))
+  hoistedLifecycleMocks.runAction.mockReset().mockResolvedValue(found(details({ state: 'merged' })))
   hoistedLifecycleMocks.invokeConfiguredHostUi.mockReset().mockImplementation(emulateHost)
-  const provider = {
-    id: 'github',
-    listChangeRequests: hoistedLifecycleMocks.listChangeRequests,
-    getChangeRequestDetails: hoistedLifecycleMocks.getChangeRequestDetails,
-    mergeChangeRequest: hoistedLifecycleMocks.mergeChangeRequest,
-    resolveChangeRequestForRef: hoistedLifecycleMocks.resolveChangeRequestForRef,
-    account: () => 'octocat',
-    forkParent: async () => ({ ok: true, parent: null }),
-    findChangeRequestForForkHead: async () => ({
-      ok: false,
-      code: 'no-change-request',
-      message: 'No pull request found for ref.',
-    }),
-  }
-  // The inspector reads its detail through the change-request service; give it the same CLI.
+  // The inspector reads and merges through the change-request service, never caching a read.
   configureChangeRequestDrivers([
-    createLegacyCliChangeRequestDriver('github', async () => fromAny(provider)),
+    fakeDriver(
+      {
+        cachesReads: false,
+        needsCheckout: true,
+        list: fromAny(hoistedLifecycleMocks.list),
+        detail: fromAny(hoistedLifecycleMocks.detail),
+        summary: async () => found(details()),
+        runAction: fromAny(hoistedLifecycleMocks.runAction),
+        findForBranch: async () => found(details()),
+      },
+      {
+        actions: ['merge'],
+        mergeMethods: ['merge', 'squash', 'rebase'],
+        branchLookup: true,
+        forkLookups: true,
+      },
+    ),
   ])
   hoistedLifecycleMocks.resolveSourceControlProvider.mockReset().mockResolvedValue({
-    provider,
+    provider: { id: 'github' },
     info: { id: 'github', host: 'github.com' },
     repository: { provider: 'github', host: 'github.com', owner: 'o', repository: 'r' },
     remoteName: 'origin',

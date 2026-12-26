@@ -1,5 +1,30 @@
-import type { SourceControlFailure } from '@shared/types/git'
+import type { SourceControlFailure, SourceControlRepositoryIdentity } from '@shared/types/git'
 import type { CliResult } from './cli-runner'
+
+/** Runs one repository-scoped gh command, possibly as a specific Provider account. */
+export type GhRun = (args: readonly string[], cwd: string) => Promise<CliResult>
+
+/** None of the host's signed-in accounts can see the repository. */
+export function noAccountAccessFailure(
+  repository: SourceControlRepositoryIdentity,
+  accounts: readonly string[],
+) {
+  const name = `${repository.owner}/${repository.repository}`
+  const failure: SourceControlFailure = {
+    ok: false,
+    code: 'not-authenticated',
+    message: `None of your GitHub accounts on ${repository.host} can see ${name}.`,
+    attention: {
+      kind: 'no-account-access',
+      provider: 'github',
+      host: repository.host,
+      cli: 'gh',
+      repository: name,
+      accounts,
+    },
+  }
+  return failure
+}
 
 export function cliMissingFailure() {
   const failure: SourceControlFailure = {

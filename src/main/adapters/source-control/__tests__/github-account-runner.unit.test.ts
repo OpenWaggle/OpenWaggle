@@ -54,7 +54,6 @@ describe('choosing the GitHub account that can see a repository', () => {
 
     expect(runCliMock).toHaveBeenCalledTimes(1)
     expect(tokenEnv(runCliMock.mock.calls[0] ?? [])).toBeUndefined()
-    expect(runner.account()).toBe('jdoe')
     expect(remember).not.toHaveBeenCalled()
   })
 
@@ -77,7 +76,6 @@ describe('choosing the GitHub account that can see a repository', () => {
       ['auth', 'token', '--hostname', 'github.com', '--user', 'jdoe_acme'],
     ])
     expect(tokenEnv(runCliMock.mock.calls[2] ?? [])).toMatchObject({ GH_TOKEN: 'gho_acme_token' })
-    expect(runner.account()).toBe('jdoe_acme')
     expect(remember).toHaveBeenCalledWith('jdoe_acme')
   })
 
@@ -191,7 +189,6 @@ describe('choosing the GitHub account that can see a repository', () => {
 
     expect(runCliMock).toHaveBeenCalledTimes(2)
     expect(tokenEnv(runCliMock.mock.calls[1] ?? [])).toMatchObject({ GH_TOKEN: 'gho_acme_token' })
-    expect(runner.account()).toBe('jdoe_acme')
   })
 
   it('replaces a remembered account that lost access with the one that works', async () => {

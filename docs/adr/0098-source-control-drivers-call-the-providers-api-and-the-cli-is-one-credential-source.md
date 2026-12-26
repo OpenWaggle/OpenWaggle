@@ -24,6 +24,8 @@ GitLab stays on its CLI because `glab` already handles self-hosted instances, cu
 
 One GitHub operation stays on the CLI for now: checking out a request's branch runs `gh pr checkout`, so it needs the `gh` sign-in even when a token serves every other call.
 
+Since stage 2 of PR 5 of #702 every provider has a driver, and the CLI port of ADR 0012 (`SourceControlProvider`) keeps three methods: the CLI sign-in check that the create preflight reads, checking out a request's branch (`gh pr checkout`, `glab mr checkout`), and a CLI create that no path calls any more, since the drivers create requests. Reading, listing, merging and the branch and fork lookups go through the drivers only, and the CLI driver that wrapped the port is gone.
+
 **One credential resolver per Source control host.** For GitHub it tries, in order: a token saved in Settings, a token in the Session Host's environment (`GH_TOKEN`, or `GH_ENTERPRISE_TOKEN` with `GH_HOST`), then `gh auth token` for the **Provider account** remembered for the repository. Every failure names the source and account it used. A GitHub App device sign-in may be added later as another source. A saved token is a secret and is stored like a provider API key, never in project files or logs.
 
 **One provider contract with capability flags.** Each driver declares what its host supports, and the interface hides what a host lacks. A second provider is then a driver, not a second interface.

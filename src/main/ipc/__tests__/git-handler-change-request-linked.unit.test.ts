@@ -11,6 +11,7 @@ import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   details,
+  found,
   lifecycleMocks,
   registeredHandler,
   resetLifecycleHandlers,
@@ -48,10 +49,7 @@ function linksAre(...links: LinkedChangeRequest[]) {
 
 function detailsAre(url: string, title: string) {
   const reference = url.split('/').at(-1) ?? ''
-  lifecycleMocks.getChangeRequestDetails.mockResolvedValue({
-    ok: true,
-    changeRequest: details({ url, reference, title }),
-  })
+  lifecycleMocks.detail.mockResolvedValue(found(details({ url, reference, title })))
 }
 
 function openPanel(url: string) {
@@ -81,7 +79,7 @@ describe('the inspector and the requests a Session links', () => {
       code: 'invalid-target',
       message: 'This change request does not belong to the opened Session.',
     })
-    expect(lifecycleMocks.getChangeRequestDetails).not.toHaveBeenCalled()
+    expect(lifecycleMocks.detail).not.toHaveBeenCalled()
   })
 
   it('opens a linked request in a repository the working tree does not push to', async () => {

@@ -5,7 +5,7 @@ import type {
   SourceControlFailure,
   SourceControlRepositoryIdentity,
 } from '@shared/types/git'
-import { mapGhPullRequest } from './change-request-parse'
+import { mapGhPullRequest } from './change-request-summary-parse'
 import type { CliResult } from './cli-runner'
 import { jsonStringProperty, runGh, runGhWrite, safeJsonParse } from './gh-cli-run'
 import {

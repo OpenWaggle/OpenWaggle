@@ -1,6 +1,23 @@
+import { safeDecodeUnknown } from '@shared/schema'
+import { jsonObjectSchema } from '@shared/schemas/validation'
 import type { ChangeRequestState, VcsChangeRequest } from '@shared/types/git'
 import type { UncheckedFields } from '@shared/types/unchecked-fields'
-import { asObject, asString } from './change-request-parse-shared'
+
+/*
+ * What `gh pr view --json` and `glab mr view -F json` say of the request a CLI create opened. The
+ * change-request drivers read everything else through the hosts' APIs.
+ */
+
+function asObject(value: unknown) {
+  const decoded = safeDecodeUnknown(jsonObjectSchema, value)
+  return decoded.success ? decoded.data : null
+}
+
+function asString(value: unknown) {
+  if (typeof value !== 'string') return null
+  const trimmed = value.trim()
+  return trimmed.length > 0 ? trimmed : null
+}
 
 /** The `gh pr view --json` fields a summary reads; each is checked where it is read. */
 interface GhPullRequestSummary {

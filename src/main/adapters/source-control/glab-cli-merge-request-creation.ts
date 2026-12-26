@@ -6,7 +6,7 @@ import type {
   SourceControlFailure,
   SourceControlRepositoryIdentity,
 } from '@shared/types/git'
-import { mapGlabMergeRequest } from './change-request-parse'
+import { mapGlabMergeRequest } from './change-request-summary-parse'
 import { type CliResult, runCli } from './cli-runner'
 import {
   gitlabRepositorySelector,

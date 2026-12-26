@@ -24,18 +24,13 @@ const REPOSITORY = {
 } as const
 
 function cliAdapter() {
-  let account: string | null = null
   const adapter = fromPartial<SourceControlProvider>({
     id: 'gitlab',
-    authStatus: vi.fn(async () => {
-      account = 'dana'
-      return {
-        ok: true as const,
-        status: { authenticated: true, account: 'dana', host: 'gitlab.com' },
-      }
-    }),
-    listChangeRequests: vi.fn(async () => ({ ok: true as const, changeRequests: [] })),
-    account: () => account,
+    authStatus: vi.fn(async () => ({
+      ok: true as const,
+      status: { authenticated: true, account: 'dana', host: 'gitlab.com' },
+    })),
+    checkoutChangeRequest: vi.fn(async () => ({ ok: true as const, reference: '3' })),
   })
   return adapter
 }
@@ -55,7 +50,6 @@ describe('the CLI-backed provider of a repository', () => {
     const provider = getSourceControlProvider('gitlab', REPOSITORY)
 
     expect(provider?.id).toBe('gitlab')
-    expect(provider?.account()).toBeNull()
     expect(loadGithubChangeRequests).not.toHaveBeenCalled()
   })
 
@@ -73,16 +67,15 @@ describe('the CLI-backed provider of a repository', () => {
     const provider = getSourceControlProvider('gitlab', REPOSITORY, options)
 
     await expect(provider?.authStatus('/work')).resolves.toMatchObject({ ok: true })
-    await expect(provider?.listChangeRequests('/work')).resolves.toEqual({
+    await expect(provider?.checkoutChangeRequest('/work', '3')).resolves.toEqual({
       ok: true,
-      changeRequests: [],
+      reference: '3',
     })
 
     expect(loadGithubChangeRequests).toHaveBeenCalledTimes(1)
     expect(createCliSourceControlProvider).toHaveBeenCalledTimes(1)
     expect(createCliSourceControlProvider).toHaveBeenCalledWith('gitlab', REPOSITORY, options)
     expect(adapter.authStatus).toHaveBeenCalledWith('/work')
-    expect(provider?.account()).toBe('dana')
   })
 
   it('answers that the module could not load, and loads it again on the next call', async () => {
@@ -98,7 +91,10 @@ describe('the CLI-backed provider of a repository', () => {
       code: 'unknown',
       message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE,
     })
-    await expect(provider?.forkParent('/work')).resolves.toEqual({ ok: false })
+    await expect(provider?.checkoutChangeRequest('/work', '3')).resolves.toMatchObject({
+      ok: false,
+      message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE,
+    })
     await expect(provider?.authStatus('/work')).resolves.toMatchObject({ ok: true })
     expect(loadGithubChangeRequests).toHaveBeenCalledTimes(3)
   })
