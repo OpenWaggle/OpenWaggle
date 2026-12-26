@@ -310,12 +310,12 @@ describe('a Source control host row token', () => {
     expect(within(row).getByRole('group', { name: /^Remove the token/u })).toBeInTheDocument()
   })
 
-  it('says where GitHub and GitLab requests get their sign-in', async () => {
+  it('says where each provider’s requests get their sign-in', async () => {
     await renderSection()
 
     const intro = screen.getByText(/^GitHub requests try a token saved here/u)
     expect(intro).toHaveTextContent(
-      'GitHub requests try a token saved here, then a token variable such as GH_TOKEN, then your gh sign-in. Checking out a pull request always uses gh. GitLab uses glab.',
+      "GitHub requests try a token saved here, then a token variable such as GH_TOKEN, then your gh sign-in. Checking out a pull request always uses gh. TanStack Source requests try a token saved here, then SRC_TOKEN on src's default host, then your src sign-in. GitLab uses glab.",
     )
   })
 })

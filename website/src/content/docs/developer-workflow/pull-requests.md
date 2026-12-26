@@ -161,11 +161,11 @@ OpenWaggle works with github.com, gitlab.com, GitHub Enterprise Server and self-
 6. A host name that contains `github` or `gitlab`.
 7. The request refs the remote advertises (`refs/pull/*` or `refs/merge-requests/*`). OpenWaggle remembers the answer for the host.
 
-If none of these answers, the Session Summary asks you once. Bitbucket, Azure DevOps, Codeberg and gitea.com remotes, and Azure DevOps or Bitbucket Server repository paths, count as other forges and are never asked about, unless a check higher in the list says otherwise. A self-hosted Gitea or Forgejo server advertises the same refs as GitHub, so OpenWaggle may take it for GitHub. Set it to **Neither** in Settings.
+If none of these answers, the Session Summary asks you once. Bitbucket, Azure DevOps, Codeberg and gitea.com remotes, and Azure DevOps or Bitbucket Server repository paths, count as other forges and are never asked about, unless a check higher in the list says otherwise. A self-hosted Gitea or Forgejo server advertises the same refs as GitHub, so OpenWaggle may take it for GitHub. Set it to **None of these** in Settings.
 
 OpenWaggle resolves SSH host aliases from `~/.ssh/config` to the real host first, and `glab`'s `ssh_host` setting maps an SSH host back to its GitLab instance. It never contacts the API of a server you have not confirmed just to identify it.
 
-**Settings > Connections > Source control** lists every host OpenWaggle knows, including hosts from project settings you approved, how it decided each host's provider, and the accounts the CLI holds. There you can change a host's provider, mark it as **Neither**, add a host before you clone from it, or forget a provider you chose or OpenWaggle detected.
+**Settings > Connections > Source control** lists every host OpenWaggle knows, including hosts from project settings you approved, how it decided each host's provider, and the accounts the CLI holds. There you can change a host's provider to GitHub, GitLab or TanStack Source, mark it as **None of these**, add a host before you clone from it, or forget a provider you chose or OpenWaggle detected.
 
 ## Use several accounts on one host
 

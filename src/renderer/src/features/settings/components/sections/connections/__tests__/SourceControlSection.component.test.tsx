@@ -111,13 +111,15 @@ describe('SourceControlSection', () => {
     expect(within(named).getByText('From the host name')).toBeInTheDocument()
     expect(within(named).getByText('Not signed in')).toBeInTheDocument()
     const unsupported = hostRow('svn.corp.example')
-    expect(within(unsupported).getByText('Not GitHub or GitLab')).toBeInTheDocument()
+    expect(
+      within(unsupported).getByText('Not GitHub, GitLab or TanStack Source'),
+    ).toBeInTheDocument()
     expect(within(unsupported).getByLabelText('Provider for svn.corp.example')).toHaveValue(
       'unsupported',
     )
   })
 
-  it('marks a host as neither GitHub nor GitLab and resets it', async () => {
+  it('marks a host as none of the providers and resets it', async () => {
     renderWithQueryClient(<SourceControlSection />)
     await screen.findByRole('listitem', { name: 'github.com' })
 

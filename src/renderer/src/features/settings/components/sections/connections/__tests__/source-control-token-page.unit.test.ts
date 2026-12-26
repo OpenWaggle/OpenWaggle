@@ -11,6 +11,17 @@ describe('sourceControlTokenPage', () => {
     )
   })
 
+  // Fails against `if (provider !== 'github') return null` in source-control-token-page.ts.
+  it('opens a TanStack Source host’s token page', () => {
+    expect(sourceControlTokenPage('tanstack-source', 'source.tanstack.com')).toBe(
+      'https://source.tanstack.com/settings/tokens',
+    )
+    expect(sourceControlTokenPage('tanstack-source', 'src.corp.example')).toBe(
+      'https://src.corp.example/settings/tokens',
+    )
+    expect(sourceControlTokenPage('tanstack-source', 'src-work')).toBeNull()
+  })
+
   it('gives no link where the page is not certain', () => {
     // An SSH alias and an SSH port are not web addresses; GitLab tokens are not saved here.
     expect(sourceControlTokenPage('github', 'github-work')).toBeNull()
