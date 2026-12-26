@@ -164,6 +164,23 @@ describe('searchSessionTreeNodes', () => {
     ).toEqual(['head'])
   })
 
+  it('keeps every visible ancestor of many matches on one path of tens of thousands of nodes', () => {
+    // Walking to the root for each match is quadratic and times this test out.
+    const nodes = Array.from({ length: 50_000 }, (_, index) =>
+      node({
+        id: `node-${String(index)}`,
+        parentId: index === 0 ? null : `node-${String(index - 1)}`,
+        ...(index % 2 === 0
+          ? { kind: 'user_message', role: 'user', contentText: index === 0 ? 'Start' : 'Match' }
+          : { kind: 'custom' }),
+      }),
+    )
+    const filteredNodes = filterSessionTreeNodes(nodes, 'default')
+
+    // The root does not match and stays as an ancestor; the filtered-out custom nodes do not.
+    expect(searchSessionTreeNodes({ nodes, filteredNodes, query: 'match' })).toEqual(filteredNodes)
+  })
+
   it('returns the filtered nodes unchanged for blank searches', () => {
     const nodes = [node({ id: 'root', kind: 'user_message', role: 'user' })]
 
