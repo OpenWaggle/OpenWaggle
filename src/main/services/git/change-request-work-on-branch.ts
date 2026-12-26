@@ -127,8 +127,12 @@ async function prepareUnderLock(input: ChangeRequestBranchInput, head: FetchedCh
     )
   }
   const targetRef = head.trackingRef ?? head.headRef
-  const target = (await commitOf(input.projectPath, targetRef)) ?? head.headCommit
-  const upstreamBefore = await upstreamOf(input.projectPath, branch)
+  // Two reads of the repository, so they run at once; neither changes it.
+  const [targetCommit, upstreamBefore] = await Promise.all([
+    commitOf(input.projectPath, targetRef),
+    upstreamOf(input.projectPath, branch),
+  ])
+  const target = targetCommit ?? head.headCommit
   const refused = await setBranch(input, branch, target)
   if (refused !== null) return refused
   const requestUpstream = `${input.remoteName}/${input.headRef}`
