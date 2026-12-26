@@ -1,6 +1,7 @@
 import { Schema } from '@shared/schema'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type {
+  ChangeRequestFailure,
   ChangeRequestOutcome,
   ChangeRequestRepositoryTarget,
   ChangeRequestTarget,
@@ -48,7 +49,10 @@ export function mergeRequestNotFound(repository: SourceControlRepositoryIdentity
 }
 
 /** A REST 404 on a request's own path names the request, not a bare "not found". */
-export function onRequest<T>(target: ChangeRequestTarget, outcome: ChangeRequestOutcome<T>) {
+export function onRequest<T extends { readonly ok: true }>(
+  target: ChangeRequestTarget,
+  outcome: T | ChangeRequestFailure,
+) {
   return !outcome.ok && outcome.code === 'not-found'
     ? mergeRequestNotFound(target.repository, target.number)
     : outcome
@@ -61,8 +65,9 @@ export function mergeRequestReply<S extends Schema.Top>(mergeRequest: S) {
   })
 }
 
-export function mergeRequestQuery(selection: string) {
-  return `query MergeRequest($fullPath: ID!, $iid: String!) {
+/** A query of one request; `declarations` declares any variable beyond `$fullPath` and `$iid`. */
+export function mergeRequestQuery(selection: string, declarations = '') {
+  return `query MergeRequest($fullPath: ID!, $iid: String!${declarations}) {
     project(fullPath: $fullPath) { mergeRequest(iid: $iid) { ${selection} } }
   }`
 }

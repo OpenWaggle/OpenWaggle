@@ -7,6 +7,9 @@ import {
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import type { GitlabApi } from './gitlab-api-client'
 import { readActivity } from './gitlab-driver-activity'
+import { readCommits } from './gitlab-driver-commits'
+import { readDiffFiles, readFileContents, readFilePatch } from './gitlab-driver-files'
+import { readDiffFilesAtCommit, readFilePatchAtCommit } from './gitlab-driver-versions'
 import { apiFor, type GitlabChangeRequestsOptions, guarded } from './gitlab-driver-context'
 import { readPermissions } from './gitlab-driver-permissions'
 import { readDetail, readProjectList, readSummary, readViewer } from './gitlab-driver-reads'
@@ -23,7 +26,8 @@ import {
  * sign-in is glab's own for the host; OpenWaggle passes no token. Wording is "merge request".
  *
  * Off: `hostWideList` (the page lists GitLab per project), `viewedFilesOnHost` (GitLab keeps
- * viewed files in the browser only), `liveEvents`, and `checkout`, which stays `glab mr checkout`
+ * viewed files in the browser only), `images` (ADR 0108 lets the Host fetch only from GitHub's
+ * image hosts), `liveEvents`, and `checkout`, which stays `glab mr checkout`
  * on the CLI port, outside the driver.
  */
 
@@ -31,6 +35,10 @@ export const GITLAB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   ...NO_CHANGE_REQUEST_CAPABILITIES,
   listStates: ['open', 'closed', 'merged', 'all'],
   activity: true,
+  diff: true,
+  diffAtCommit: true,
+  commits: true,
+  fileContents: true,
   viewerPermissions: true,
   defaultBranch: true,
   branchLookup: true,
@@ -55,6 +63,12 @@ export function createGitlabChangeRequests(options: GitlabChangeRequestsOptions)
     summary: on('summary', readSummary),
     detail: on('detail', readDetail),
     activity: on('activity', readActivity),
+    diffFiles: on('diffFiles', readDiffFiles),
+    filePatch: on('filePatch', readFilePatch),
+    diffFilesAtCommit: on('diffFilesAtCommit', readDiffFilesAtCommit),
+    filePatchAtCommit: on('filePatchAtCommit', readFilePatchAtCommit),
+    fileContents: on('fileContents', readFileContents),
+    commits: on('commits', readCommits),
     permissions: on('permissions', readPermissions),
     defaultBranch: on('defaultBranch', readDefaultBranch),
     findForBranch: on('findForBranch', findForBranch),
