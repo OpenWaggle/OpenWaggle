@@ -7,6 +7,13 @@ Read this reference when using `.promise`, safe terminals, `isMatching` / `asser
 Use promise builders when the matched **input itself** is `Promise<T>` or `T | PromiseLike<T>`. Pass the promise-producing expression directly instead of awaiting into a temporary variable first.
 
 ```ts
+import { matchBy } from '@openwaggle/ts-match'
+
+type Order = { state: 'paid'; id: string } | { state: 'pending'; id: string }
+type OrderDecision = { type: 'ship'; id: string } | { type: 'review' }
+declare function fetchOrder(id: string): Promise<Order>
+declare const orderId: string
+
 const outcome = await matchBy
   .promise(fetchOrder(orderId), 'state')
   .returnType<OrderDecision>()

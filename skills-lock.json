@@ -217,11 +217,11 @@
         {
           "repository": "https://github.com/OpenWaggle/ts-match",
           "path": "skills/ts-match",
-          "ref": "ecdaca4ae9aa5f4106e3dc099eca381857c1fc0a",
-          "hash": "sha256-169edcb9b1f61f938ce7e9b92fd7208e91831e3dfd05032e7b03bf2b95d92183"
+          "ref": "0062ce800af0a1b8e266cca5420e8da2f0abff35",
+          "hash": "sha256-2c3e0538c00efa0f1ae6919e4437eaea7faea50748d8a38ee3f272b2ee780234"
         }
       ],
-      "hash": "sha256-169edcb9b1f61f938ce7e9b92fd7208e91831e3dfd05032e7b03bf2b95d92183"
+      "hash": "sha256-2c3e0538c00efa0f1ae6919e4437eaea7faea50748d8a38ee3f272b2ee780234"
     },
     "unslop": {
       "upstream": [

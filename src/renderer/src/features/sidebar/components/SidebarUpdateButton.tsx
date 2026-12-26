@@ -73,15 +73,15 @@ function DownloadRing({ percent }: { readonly percent: number | null }) {
 }
 
 function UpdateGlyph({ indicator }: { readonly indicator: UpdateIndicator }) {
-  return matchBy(indicator, 'kind').cases({
-    downloading: (downloading) => <DownloadRing percent={downloading.percent} />,
-    ready: () => <CircleArrowUp aria-hidden="true" className="size-3.5" />,
-    waiting: () => <Clock aria-hidden="true" className="size-3.5" />,
-    failed: () => <TriangleAlert aria-hidden="true" className="size-3.5" />,
-    installing: () => (
+  return matchBy(indicator, 'kind')
+    .with('downloading', (downloading) => <DownloadRing percent={downloading.percent} />)
+    .with('ready', () => <CircleArrowUp aria-hidden="true" className="size-3.5" />)
+    .with('waiting', () => <Clock aria-hidden="true" className="size-3.5" />)
+    .with('failed', () => <TriangleAlert aria-hidden="true" className="size-3.5" />)
+    .with('installing', () => (
       <Loader2 aria-hidden="true" className="size-3.5 animate-spin motion-reduce:animate-none" />
-    ),
-  })
+    ))
+    .exhaustive()
 }
 
 function runInstall(install: 'install' | 'install-now') {

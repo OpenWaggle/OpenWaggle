@@ -33,6 +33,7 @@ Fixes shipped: Fast gate per push (static checks split into Unit / Integration &
 ## Filed under "Tooling Memory"
 
 - TypeScript 7 uses Oxlint with tsgolint for type-aware TypeScript rules. ESLint remains for repository-specific, TanStack, and import-cycle rules; transitive `@typescript-eslint/*` utilities come from those third-party plugins and are not OpenWaggle's TypeScript parser.
+- `matchBy` in `@openwaggle/ts-match` 1.8.0 did not narrow a union member whose discriminant was itself a union (`{ kind: 'ready' | 'failed' }`) across separate `.with(...)` calls, so `ExtensionSessionSummarySection` and `SidebarUpdateButton` used `.cases({ ... })`. Fixed in 1.8.1 (OpenWaggle/ts-match#43); both components use chained `.with(...).exhaustive()`.
 
 ## Filed under "Startup compatibility needs persisted-profile tests"
 

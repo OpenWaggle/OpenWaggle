@@ -61,9 +61,9 @@ function rowValue(row: ExtensionSessionSummaryRowView) {
 
 function stateView(state: ExtensionSessionSummaryView['state']) {
   if (state === undefined) return null
-  return matchBy(state, 'status').cases({
-    ready: () => null,
-    loading: ({ message }) => (
+  return matchBy(state, 'status')
+    .with('ready', () => null)
+    .with('loading', ({ message }) => (
       <div
         aria-hidden="true"
         className="flex min-h-7 items-center gap-2 px-1.5 text-xs text-text-tertiary"
@@ -74,8 +74,8 @@ function stateView(state: ExtensionSessionSummaryView['state']) {
         />
         <span className="min-w-0 truncate">{message ?? 'Loading extension data'}</span>
       </div>
-    ),
-    live: ({ message }) => (
+    ))
+    .with('live', ({ message }) => (
       <div
         aria-hidden="true"
         className="flex min-h-7 items-center gap-2 px-1.5 text-xs text-text-secondary"
@@ -83,14 +83,14 @@ function stateView(state: ExtensionSessionSummaryView['state']) {
         <Radio aria-hidden="true" className="size-3.5 shrink-0 text-progress" />
         <span className="min-w-0 truncate">{message ?? 'Live'}</span>
       </div>
-    ),
-    failure: ({ message }) => (
+    ))
+    .with('failure', ({ message }) => (
       <div role="alert" className="flex min-h-7 items-center gap-2 px-1.5 text-xs text-error-text">
         <AlertCircle aria-hidden="true" className="size-3.5 shrink-0" />
         <span className="min-w-0 break-words">{message}</span>
       </div>
-    ),
-  })
+    ))
+    .exhaustive()
 }
 
 function stateAnnouncement(state: ExtensionSessionSummaryView['state']) {
