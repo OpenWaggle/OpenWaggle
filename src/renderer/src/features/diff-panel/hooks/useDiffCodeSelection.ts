@@ -8,20 +8,24 @@ function selectedFilePath(paths: Iterable<string>, itemId: string) {
 }
 
 /**
- * The lines a comment covers. A range on one side covers its lines; a range from one side to the
- * other has no line numbers in common, so the comment sits on its end line and that line's side:
- * a review comment carries one side.
+ * The lines a comment can cover. A range on one side stays as dragged. A range from one side to the
+ * other has no line numbers in common, and a review comment carries one side, so it narrows to its
+ * end line on that line's side: the view highlights the line the comment goes on.
  */
-function commentLocation(filePath: string, range: SelectedLineRange) {
+function oneSide(range: SelectedLineRange) {
   const endSide = range.endSide ?? range.side
-  const crosses = range.side !== endSide
-  const start = crosses ? range.end : Math.min(range.start, range.end)
-  const end = crosses ? range.end : Math.max(range.start, range.end)
+  if (endSide === undefined || range.side === endSide) return range
+  const narrowed: SelectedLineRange = { start: range.end, end: range.end, side: endSide, endSide }
+  return narrowed
+}
+
+/** The lines a range on one side covers, either way it was dragged. */
+function commentLocation(filePath: string, range: SelectedLineRange) {
   const location: ReviewCommentLocation = {
     filePath,
-    line: start,
-    endLine: end,
-    lineType: endSide === 'deletions' ? 'remove' : 'add',
+    line: Math.min(range.start, range.end),
+    endLine: Math.max(range.start, range.end),
+    lineType: (range.endSide ?? range.side) === 'deletions' ? 'remove' : 'add',
   }
   return location
 }
@@ -33,14 +37,16 @@ export function useDiffCodeSelection(
   const [selection, setSelection] = useState<CodeViewLineSelection | null>(null)
   const handleSelectionChange = useCallback(
     (next: CodeViewLineSelection | null) => {
-      setSelection(next)
       if (next === null) {
+        setSelection(null)
         onSetActiveComment(null)
         return
       }
+      const range = oneSide(next.range)
+      setSelection({ ...next, range })
       const filePath = selectedFilePath(patchByPath.keys(), next.id)
       if (filePath === undefined) return
-      onSetActiveComment(commentLocation(filePath, next.range))
+      onSetActiveComment(commentLocation(filePath, range))
     },
     [onSetActiveComment, patchByPath],
   )
