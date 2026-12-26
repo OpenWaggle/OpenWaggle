@@ -85,6 +85,23 @@ describe('Code tab file pages', () => {
     expect(readsOf('files')).toEqual([null])
   })
 
+  // Checked against `moved ? 'moved'` before `'host-limit'` in use-pinned-code-reads.ts.
+  it('blames the new commits, not the host, for a file a push added to a list read in full', async () => {
+    host.pages.set(null, ok({ files: [A, B], nextCursor: null }))
+    const { rerenderTab } = renderTab({ changedFiles: 2 })
+    expect(await screen.findByText('b.ts')).toBeInTheDocument()
+
+    rerenderTab({ headCommit: 'bbbbbbbbbb', changedFiles: 3 })
+
+    expect(listEnd()).toHaveTextContent(
+      'This pull request has new commits, so 1 more file is not listed here until you load them.',
+    )
+    expect(screen.queryByText(/GitHub lists only/u)).toBeNull()
+    // Read at the new head, the host still lists two: that limit is the host's.
+    await userEvent.click(screen.getByRole('button', { name: 'Load new commits' }))
+    expect(await screen.findByText(/GitHub lists only the first 2 files/u)).toBeInTheDocument()
+  })
+
   // Checked against `reads.listedAtCommit || (count === 0 && at !== undefined)`.
   it('says GitHub compares only its first files where the list was read at the pin', async () => {
     host.pages.set(null, ok({ files: [A, B], nextCursor: null }))

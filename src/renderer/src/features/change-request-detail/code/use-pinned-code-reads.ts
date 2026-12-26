@@ -111,22 +111,27 @@ type PinnedStateApi = ReturnType<typeof usePinnedState>
 
 /**
  * Why the list ends before the request's last file with no page to ask for: GitHub compares only
- * its first 300 files at a commit, the head moved before the rest were paged, or the host lists no
- * more. Null while a page waits for "Load more files". The tab says so where the total is known.
+ * its first 300 files at a commit, the head moved (pages left unread, or files its new commits
+ * added), or the host lists no more. Null while a page waits for "Load more files". The tab says
+ * so where the total is known.
  */
 export type ListCutShort = 'at-commit' | 'moved' | 'host-limit'
 
-/** Why the read pages end where they do: null while one more waits or none was read. */
+/**
+ * Why the read pages end where they do: null while one more waits or none was read. Once the head
+ * moved, a list read at the head is short by the new commits' files, whether or not a page was left
+ * over; a host's own limit shows again after "Load new commits".
+ */
 function cutShortOf(reads: PinnedReads, moved: boolean) {
   const lastPage = reads.pages.at(-1)
   const none: ListCutShort | null = null
   if (lastPage === undefined) return none
   const reason: ListCutShort | null = reads.listedAtCommit
     ? 'at-commit'
-    : lastPage.nextCursor === null
-      ? 'host-limit'
-      : moved
-        ? 'moved'
+    : moved
+      ? 'moved'
+      : lastPage.nextCursor === null
+        ? 'host-limit'
         : null
   return reason
 }
