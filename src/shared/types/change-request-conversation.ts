@@ -97,7 +97,7 @@ export interface ChangeRequestReviewCommentDraft {
   readonly path: string
   readonly line: number
   readonly side: ChangeRequestDiffSide
-  /** First line of a range, when the comment covers several. */
+  /** First line of a range, when the comment covers several; on `side` too, as a range is one-sided. */
   readonly startLine?: number
   readonly body: string
 }

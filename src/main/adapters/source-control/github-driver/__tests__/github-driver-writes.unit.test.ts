@@ -200,7 +200,8 @@ describe('GitHub driver writes', () => {
       expectedHeadCommit: HEAD,
       comments: [
         { path: 'src/thing.ts', line: 14, startLine: 12, side: 'right', body: 'Split this.' },
-        { path: 'src/old.ts', line: 3, side: 'left', body: 'Why remove this?' },
+        // A range is one-sided by contract: a left range starts on the left too.
+        { path: 'src/old.ts', line: 3, startLine: 1, side: 'left', body: 'Why remove this?' },
       ],
     })
     expect(outcome).toEqual({ ok: true, account: 'octo', value: null })
@@ -220,7 +221,14 @@ describe('GitHub driver writes', () => {
           startSide: 'RIGHT',
           body: 'Split this.',
         },
-        { path: 'src/old.ts', line: 3, side: 'LEFT', body: 'Why remove this?' },
+        {
+          path: 'src/old.ts',
+          line: 3,
+          side: 'LEFT',
+          startLine: 1,
+          startSide: 'LEFT',
+          body: 'Why remove this?',
+        },
       ],
     })
   })

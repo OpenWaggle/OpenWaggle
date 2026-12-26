@@ -29,6 +29,10 @@ const headCommit = Schema.String.pipe(Schema.check(SchemaCheck.pattern(/^[0-9a-f
 const mergeMethod = Schema.Literals(['merge', 'squash', 'rebase'])
 const line = Schema.Number.pipe(Schema.check(SchemaCheck.int(), SchemaCheck.positive()))
 
+/**
+ * A line comment. A range is one-sided by contract: `startLine` is on `side`, as `line` is, so
+ * there is no `startSide`. The window collapses a selection that crosses sides to its end line.
+ */
 const reviewComment = Schema.Struct({
   path: text(MAX_PATH_LENGTH),
   line,

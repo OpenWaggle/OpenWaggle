@@ -249,6 +249,7 @@ const REVIEW_EVENTS: Readonly<Record<ChangeRequestReviewVerdict, string>> = {
 function reviewThreads(comments: readonly ChangeRequestReviewCommentDraft[]) {
   return comments.map((comment) => {
     const side = comment.side === 'left' ? 'LEFT' : 'RIGHT'
+    // A range is one-sided by contract (change-request-write.ts): it starts on the side it ends.
     const range: Record<string, GithubJsonValue> =
       comment.startLine === undefined || comment.startLine === comment.line
         ? {}
