@@ -77,8 +77,11 @@ describe('the list (stories 35 and 37)', () => {
     expect(tabs[1]).toHaveAccessibleName('Needs my review, 1 request')
     expect(tabs[2]).toHaveAccessibleName('Mine, 1 request')
     expect(tabs[1]?.querySelector('[aria-hidden]')).toHaveTextContent(/^1$/)
-    // GitLab cannot tell what waits on review: said once, with nothing to press.
-    expect(screen.getByText(/gitlab.com said unsupported/)).toBeTruthy()
+    // GitLab cannot tell what waits on review: said once in a quiet line, with no failure mark
+    // and nothing to press. Failed against the CircleAlert row PullRequestHostFailure.tsx drew
+    // for every failure.
+    const cannot = screen.getByText(/gitlab.com said unsupported/)
+    expect(cannot.closest('[data-qa]')?.querySelector('svg')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 

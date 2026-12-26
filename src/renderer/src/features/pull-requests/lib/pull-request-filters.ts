@@ -1,5 +1,10 @@
 import type { CHANGE_REQUEST_LIST_CHECKS } from '@shared/schemas/change-request-page'
-import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
+import type { ChangeRequestCapabilities } from '@shared/types/change-request-driver'
+import type {
+  ChangeRequestHostList,
+  ChangeRequestListQuery,
+} from '@shared/types/change-request-page'
+import { hostCapabilities } from './pull-request-host-capabilities'
 
 /*
  * Story 36's filters as the page holds them: one choice per filter, null for "any". The Host's
@@ -83,4 +88,24 @@ export function chipValue(
     return choice.draft ? 'Drafts only' : 'No drafts'
   }
   return choice[chip]
+}
+
+/** The flag a filter's field needs; the others are on every request. */
+const FILTER_NEEDS: Partial<Record<PullRequestFilterChip, keyof ChangeRequestCapabilities>> = {
+  checks: 'checks',
+  draft: 'draftRequests',
+  label: 'labels',
+}
+
+/**
+ * Whether "+ Filter" offers `chip`: some host on the page can say what it filters on, or does not
+ * say what it can do. A host without checks has no row the Checks filter could keep.
+ */
+export function offersFilter(chip: PullRequestFilterChip, parts: readonly ChangeRequestHostList[]) {
+  const flag = FILTER_NEEDS[chip]
+  if (flag === undefined || parts.length === 0) return true
+  return parts.some((part) => {
+    const capabilities = hostCapabilities(part)
+    return capabilities === null || capabilities[flag] === true
+  })
 }

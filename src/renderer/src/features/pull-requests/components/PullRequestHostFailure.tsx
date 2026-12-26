@@ -14,10 +14,25 @@ function needsConnection(failure: ChangeRequestFailure) {
 }
 
 /**
+ * A host that cannot answer the view (a host listed through projects asked what waits on the
+ * person's review): one quiet line with no mark and nothing to press, since it is no failure and
+ * nothing would change the answer.
+ */
+function HostCannotAnswer({ host, message }: { readonly host: string; readonly message: string }) {
+  return (
+    <p
+      data-qa="pull-request-host-note"
+      className="min-w-0 px-2.5 py-1.5 text-xs break-words text-text-tertiary"
+    >
+      <span className="text-text-secondary">{host}</span>: {message}
+    </p>
+  )
+}
+
+/**
  * One host that could not be read, as one quiet row beside the hosts that answered: its name, the
  * reason it gave, and what to do. A missing sign-in leads to Settings > Connections; anything else
- * reads again, and a rate limit says when the host takes calls again. A host that cannot do what
- * the view asks says so and offers nothing, since nothing would change the answer.
+ * reads again, and a rate limit says when the host takes calls again.
  */
 export function PullRequestHostFailureRow({
   entry,
@@ -28,6 +43,9 @@ export function PullRequestHostFailureRow({
 }) {
   const navigate = useNavigate()
   const { failure } = entry
+  if (failure.code === 'unsupported') {
+    return <HostCannotAnswer host={entry.host} message={failure.message} />
+  }
   const retryAt = failure.code === 'rate-limited' && failure.retryAt !== undefined
   return (
     <div
@@ -41,7 +59,7 @@ export function PullRequestHostFailureRow({
           <span>: {failure.message}</span>
           {retryAt ? <span> Try again after {CLOCK.format(failure.retryAt)}.</span> : null}
         </p>
-        {failure.code === 'unsupported' ? null : needsConnection(failure) ? (
+        {needsConnection(failure) ? (
           <Button
             variant="link"
             size="none"

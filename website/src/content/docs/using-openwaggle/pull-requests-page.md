@@ -56,6 +56,8 @@ Saved views show under the tabs. Click one to open its tab and filters. The view
 
 A host that fails gets one quiet row in the list, with the host's name and its reason, and the other hosts' requests still show. **Open Settings > Connections** appears when you need to sign in. Otherwise **Retry** reads it again. When GitHub limits how often OpenWaggle reads, the row says when to try again.
 
+A host that cannot answer a tab, such as one that cannot tell which requests wait on your review, says so in one line with nothing to press. It is not a failure, and the other hosts' requests show as usual.
+
 ## Read a request
 
 The request's header shows its title and number, a state badge (**Open**, **Draft**, **Merged** or **Closed**), and a sentence such as "mkoval wants to merge 3 commits into `main` from `fix-login`". Each branch name has a copy button. Next come the repository, when the request last changed, and the actions. Under them, **Reviewers** shows who was asked and where each stands, **Labels** the labels, and **Merge** what blocks a merge.
