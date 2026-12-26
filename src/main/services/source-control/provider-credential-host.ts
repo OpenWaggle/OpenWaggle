@@ -15,6 +15,7 @@ import * as Effect from 'effect/Effect'
 import type * as Redacted from 'effect/Redacted'
 import { homeDirectory } from '../../adapters/platform/platform-info'
 import { runCli } from '../../adapters/source-control/cli-runner'
+import { sourceControlCliInvocation } from '../../adapters/source-control/tanstack-source-cli'
 import { getSourceControlCliEnv, readEnvironmentVariables } from '../../env'
 import { createLogger } from '../../logger'
 import type { ProviderTokenStore, SavedProviderToken } from '../../ports/provider-token-store'
@@ -65,7 +66,10 @@ export const LIVE_PROVIDER_CREDENTIAL_DEPS: ProviderCredentialDeps = {
   tokens: liveProviderTokenStore,
   environment: () => readEnvironmentVariables(PROVIDER_CREDENTIAL_ENVIRONMENT_VARIABLES),
   cliHosts: () => readSourceControlCliHosts(),
-  runCli: (command, args, cwd) => runCli(command, args, cwd, { env: tokenCliEnvironment() }),
+  runCli: async (cli, args, cwd) => {
+    const run = await sourceControlCliInvocation(cli, args)
+    return runCli(run.command, run.args, cwd, { env: tokenCliEnvironment() })
+  },
   rememberedAccount: async (repositoryKey) =>
     (await sourceControlSettingsAccess().read()).sourceControlRepositoryAccounts[repositoryKey] ??
     null,
