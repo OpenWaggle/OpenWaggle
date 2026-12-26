@@ -44,9 +44,11 @@ export function providerWaitSentence(input: ProviderWaitSentenceInput) {
   return `${input.providerName} asked to wait until ${input.resetTime} before the next request.`
 }
 
-/** Whether an error carries the sentence of a rate limit that long, made a usage limit above. */
-export function isLongRateLimit(errorMessage: string) {
-  return /usage limit reached: resets in ~\d+ (?:min|h) \(/u.test(errorMessage)
+/** Whether an error carries either sentence above: its provider asked for a wait over the cap. */
+export function hasProviderWaitSentence(errorMessage: string) {
+  return /usage limit reached: resets in ~\d+ (?:min|h) \(|asked to wait until .+ before the next request\./u.test(
+    errorMessage,
+  )
 }
 
 /** The provider's error with the sentence on its own line. */

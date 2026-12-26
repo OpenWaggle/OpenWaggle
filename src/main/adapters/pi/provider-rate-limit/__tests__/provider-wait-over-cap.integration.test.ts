@@ -125,6 +125,35 @@ describe('a provider wait over the cap is a usage limit (#735)', () => {
     )
   })
 
+  it("gives the pause the headers' reset for a quota error Pi would never retry", async () => {
+    const now = Date.parse('2026-12-23T19:22:37.000Z')
+    const backend = await provider([
+      tooManyRequests(
+        { 'retry-after': '7200' },
+        'You exceeded your current quota.',
+        'insufficient_quota',
+      ),
+      answer('never'),
+    ])
+    const pause = pauseDeciding({ kind: 'stop' })
+    const run = await piRun({
+      providerId: 'limited',
+      baseUrl: backend.baseUrl,
+      backoffs: createProviderBackoffs(),
+      pause,
+      now: () => now,
+    })
+
+    await run.session.prompt('hello')
+
+    expect(backend.requestTimes).toHaveLength(1)
+    // The provider's own words: they already say why it stopped.
+    expect(run.lastReply()?.errorMessage).not.toContain('asked to wait until')
+    expect(pause.decide).toHaveBeenCalledWith(
+      expect.objectContaining({ resetsAt: now + 7_200_000 }),
+    )
+  })
+
   it.each([
     ['no header', {}],
     [

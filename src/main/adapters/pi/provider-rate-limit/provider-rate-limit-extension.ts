@@ -239,8 +239,14 @@ export function createRunProviderRateLimits(input: RunProviderRateLimitsInput) {
       const response = lastResponse
       lastResponse = undefined
       if (!response || message.stopReason !== 'error') return undefined
-      // Usage limits, credits and auth errors: Pi does not retry them, and neither does this.
-      if (!isRetryableAssistantError(message)) return undefined
+      // Usage limits, credits and auth errors: Pi does not retry them, and neither does this. The
+      // pause still gets the reset their headers named.
+      if (!isRetryableAssistantError(message)) {
+        if ((response.waitMs ?? 0) > PROVIDER_RATE_LIMIT_WAIT_CAP_MS) {
+          failedReplyResets.note(message, response.receivedAt + (response.waitMs ?? 0))
+        }
+        return undefined
+      }
       return onRateLimitedReply(message, response, ctx)
     })
 
