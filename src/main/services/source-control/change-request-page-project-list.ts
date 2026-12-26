@@ -66,23 +66,36 @@ function hostRepositories(
   return [...byName.values()]
 }
 
+/**
+ * A view the host cannot answer. GitLab's driver on this branch answers none of them (its CLI
+ * names no author), so a GitLab host says that once, whatever the view.
+ */
+function unlisted(host: ChangeRequestPageHost, sentence: string) {
+  return failure(
+    'unsupported',
+    host.provider === 'gitlab'
+      ? `OpenWaggle does not list merge requests from ${host.host} yet. Open one from a session's Summary.`
+      : sentence,
+  )
+}
+
 /** Why this host cannot answer the view, or null when it can. */
 function refusal(input: ProjectListInput) {
   const { host, query, capabilities } = input
   if (query.view === 'review-requested') {
-    return failure(
-      'unsupported',
+    return unlisted(
+      host,
       `OpenWaggle cannot tell which requests on ${host.host} wait on your review yet.`,
     )
   }
   if (query.view === 'involved') {
-    return failure(
-      'unsupported',
+    return unlisted(
+      host,
       `OpenWaggle cannot tell which requests on ${host.host} involve you yet. Use "Mine" there.`,
     )
   }
   if (!capabilities.listStates.includes(query.state)) {
-    return failure('unsupported', `OpenWaggle cannot list ${query.state} requests on ${host.host}.`)
+    return unlisted(host, `OpenWaggle cannot list ${query.state} requests on ${host.host}.`)
   }
   return null
 }
@@ -117,10 +130,7 @@ export async function listThroughProjects(input: ProjectListInput) {
       : await service.viewer({ repository: first.repository, workingPath: first.projectPath })
   if (viewer !== null && !viewer.ok) return viewer
   if (rows.some((row) => row.author === null)) {
-    return failure(
-      'unsupported',
-      `OpenWaggle cannot tell who opened the requests on ${host.host} yet.`,
-    )
+    return unlisted(host, `OpenWaggle cannot tell who opened the requests on ${host.host} yet.`)
   }
   const login = viewer === null ? null : fold(viewer.value.login)
   const value: SummaryRows = {

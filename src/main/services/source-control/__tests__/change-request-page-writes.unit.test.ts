@@ -141,7 +141,8 @@ describe('the Pull requests page writes', () => {
     await expect(candidate(backend, moved)).resolves.toEqual({
       status: 'head-moved',
       headCommit: HEAD,
-      message: 'The request head changed. Refresh and review the latest commit before merging.',
+      message:
+        'New commits arrived, so this was not merged. Look at them in Commits or Code, then merge again.',
     })
     await expect(
       apply(backend, {

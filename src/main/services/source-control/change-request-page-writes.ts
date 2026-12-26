@@ -92,6 +92,24 @@ function pinRefusal(write: Pinned, detail: ChangeRequestDetail) {
   )
 }
 
+/**
+ * What the page says when new commits stopped a merge or auto-merge, whichever check saw them: the
+ * Host's read before the write, or the host's refusal of it. A review keeps its own sentence.
+ */
+const HEAD_MOVED_SENTENCES: Partial<Record<ChangeRequestWrite['action'], string>> = {
+  merge:
+    'New commits arrived, so this was not merged. Look at them in Commits or Code, then merge again.',
+  'enable-auto-merge':
+    'New commits arrived, so auto-merge was not turned on. Look at them in Commits or Code, then try again.',
+}
+
+function worded(write: ChangeRequestWrite, result: ChangeRequestWriteResult) {
+  const sentence = HEAD_MOVED_SENTENCES[write.action]
+  if (result.status !== 'head-moved' || sentence === undefined) return result
+  const moved: ChangeRequestWriteResult = { ...result, message: sentence }
+  return moved
+}
+
 /** The request as just read, or why the write cannot go ahead; a refusal may come with no read. */
 type CheckedDetail =
   | { readonly refusal: null; readonly detail: ChangeRequestDetail }
@@ -198,7 +216,7 @@ export function changeRequestWriteCandidate(
     const confirm = needsConfirmation(write)
     if (!confirm && !isPinned(write)) return READY
     const checked = await checkedDetail(service, request, write)
-    if (checked.refusal !== null) return checked.refusal
+    if (checked.refusal !== null) return worded(write, checked.refusal)
     if (!confirm) return READY
     askedToConfirm(request, write)
     const candidate: ChangeRequestWriteCandidate = {
@@ -219,8 +237,8 @@ export function applyChangeRequestWrite(
     if (needsConfirmation(write) && !tookConfirmation(request, write)) return NOT_CONFIRMED
     if (isPinned(write)) {
       const checked = await checkedDetail(service, request, write)
-      if (checked.refusal !== null) return checked.refusal
+      if (checked.refusal !== null) return worded(write, checked.refusal)
     }
-    return resultOf(await applyWrite(service, request, write))
+    return worded(write, resultOf(await applyWrite(service, request, write)))
   })
 }

@@ -235,10 +235,9 @@ function workOn<E, R>(url: string, dependencies: WorkOnChangeRequestDependencies
     const { detail, projectPath } = read.value
     const noun = detail.repository.provider === 'gitlab' ? 'merge request' : 'pull request'
     if (projectPath === null) {
-      const { host, owner, repository } = detail.repository
       return refused(
         'not-a-project',
-        `No project here holds ${host}/${owner}/${repository}. Add a clone of it as a project to work on this ${noun}. You can still read and review it.`,
+        'This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.',
       )
     }
     if (detail.state === 'merged' || detail.state === 'closed') return closedRefusal(detail, noun)

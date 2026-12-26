@@ -149,7 +149,13 @@ describe('workOnChangeRequestWith against real Git', () => {
     const missing = workOn(page(path.join(root, 'gone'), SAME_REPOSITORY))
     const merged = workOn(page(project, SAME_REPOSITORY, 'merged'))
 
-    expect(await noProject.run).toMatchObject({ status: 'refused', reason: 'not-a-project' })
+    // change-request-work-on-flow.ts said "No project here holds …", not the decided sentence.
+    expect(await noProject.run).toMatchObject({
+      status: 'refused',
+      reason: 'not-a-project',
+      message:
+        'This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.',
+    })
     expect(await missing.run).toMatchObject({ status: 'refused', reason: 'project-missing' })
     expect(await merged.run).toMatchObject({ status: 'refused', reason: 'request-closed' })
     expect([noProject, missing, merged].flatMap((attempt) => attempt.created)).toEqual([])
