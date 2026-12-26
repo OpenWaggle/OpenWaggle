@@ -59,7 +59,9 @@ export function hostApi() {
   return {
     listHostChangeRequests: vi.fn(listHostChangeRequests),
     readChangeRequestFigure: vi.fn(async () => ({ count: 0, capped: false, hosts: [] })),
-    readChangeRequestLinkedSessions: vi.fn(async () => ({ requests: [] })),
+    readChangeRequestLinkedSessions: vi.fn<OpenWaggleApi['readChangeRequestLinkedSessions']>(
+      async () => ({ requests: [] }),
+    ),
     readChangeRequest: vi.fn<OpenWaggleApi['readChangeRequest']>(async (target, request) =>
       answerRequest(target, request),
     ),
@@ -80,6 +82,22 @@ export function hostChanged(url: string, key: string) {
         cursor: { hostInstanceId: 'host', sequence: 1 },
         timestamp: 1,
         payload: { kind: 'change-requests-changed', key, url, change: 'write' },
+      })
+    }
+  })
+}
+
+/** The Host publishes `session-list-changed` for the Session, as a delete or an archive does. */
+export function hostSessionListChanged(
+  sessionId: string,
+  change: 'created' | 'updated' | 'archived' | 'unarchived' | 'deleted',
+) {
+  act(() => {
+    for (const listener of host.listeners) {
+      listener({
+        cursor: { hostInstanceId: 'host', sequence: 1 },
+        timestamp: 1,
+        payload: { kind: 'session-list-changed', sessionId, change },
       })
     }
   })

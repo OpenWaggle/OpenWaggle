@@ -17,8 +17,9 @@ import { readRoundsNow, readRoundsSoon, stopReadRounds } from './change-request-
  * read again at once, and the lists and the figure, whose rows may show it, at most once in
  * `LIST_REFRESH_MS`. Those are host-wide searches (GitHub allows 30 a minute), and a change the
  * Host's watch saw drops the host's cached lists, so a burst of events would otherwise search
- * again for each. A Session's links changing reads the rows' linked Sessions again. Every hook of
- * the page shares one subscription per query client, held while any is mounted.
+ * again for each. A Session's links changing reads the rows' linked Sessions again, and so does a
+ * Session they show being deleted, archived or unarchived. Every hook of the page shares one
+ * subscription per query client, held while any is mounted.
  */
 
 /** How long the lists and the figure wait for more changes before they are read again. */
@@ -87,6 +88,21 @@ function showsSession(data: ChangeRequestLinkedSessions | undefined, sessionId: 
   )
 }
 
+/** The changes of a Session that the linked Sessions show: gone, or `archived` turned. */
+const LINK_SHOWN_CHANGES: ReadonlySet<string> = new Set(['deleted', 'archived', 'unarchived'])
+
+/** Reads again the linked Sessions that show this Session, which was deleted or (un)archived. */
+function readSessionLinksAgain(queryClient: QueryClient, sessionId: string) {
+  const reads = queryClient.getQueriesData<ChangeRequestLinkedSessions>({
+    queryKey: changeRequestPageKeys.linkedSessionsRoot,
+  })
+  for (const [queryKey, data] of reads) {
+    if (showsSession(data, sessionId)) {
+      void queryClient.invalidateQueries({ queryKey, exact: true })
+    }
+  }
+}
+
 /**
  * Reads again the linked Sessions that show a Session whose worktree came to be, and every read
  * not answered yet: until then the Host answers `onRequestBranch` false ("Open in Changes"). Once
@@ -138,6 +154,13 @@ function subscribe(queryClient: QueryClient) {
     // A Session's links or watches changed: the rows' linked Sessions may have too.
     if (event.payload.kind === 'session-change-requests-changed') {
       void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.linkedSessionsRoot })
+      return
+    }
+    if (
+      event.payload.kind === 'session-list-changed' &&
+      LINK_SHOWN_CHANGES.has(event.payload.change)
+    ) {
+      readSessionLinksAgain(queryClient, event.payload.sessionId)
       return
     }
     if (event.payload.kind !== 'change-requests-changed') return
