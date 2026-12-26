@@ -1,13 +1,14 @@
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import type { ChangeRequestWrite } from '@shared/types/change-request-write'
 import { Ellipsis } from 'lucide-react'
-import { useState } from 'react'
+import { type ReactNode, useState } from 'react'
 import { requestNoun } from '@/features/change-request-inspector/components'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 import { DENSE_MENU_ITEM_CLASS } from '@/shared/ui/menu-styles'
 import type { DetailWrite } from '../hooks/use-detail-write'
+import { ACTION_HEIGHT_CLASS, type ActionFold } from '../model/action-fold'
 import { allowsAction } from '../model/detail-actions'
 
 interface LifecycleItem {
@@ -55,35 +56,49 @@ function lifecycleItems(page: ChangeRequestPageDetail) {
   return items
 }
 
+/** Whether the ⋯ menu has items of its own, so its button shows at every width. */
+export function hasLifecycleItems(page: ChangeRequestPageDetail) {
+  return lifecycleItems(page).length > 0
+}
+
 /**
  * The request's lifecycle (story 31): ready or draft, update branch, close or reopen, delete the
  * branch. Each item shows only where the host and the person's permissions allow it; closing and
- * deleting the branch are confirmed by the desktop app, starting on Cancel.
+ * deleting the branch are confirmed by the desktop app, starting on Cancel. On a narrow row the
+ * buttons that gave way come first (`folded`), each shown only while its button is not, and the
+ * menu's button shows once one of them is there (`fold`).
  */
 export function DetailLifecycleMenu({
   page,
   write,
+  fold,
+  folded,
 }: {
   readonly page: ChangeRequestPageDetail
   readonly write: DetailWrite
+  readonly fold: Pick<ActionFold, 'hasMenu' | 'menu' | 'movesToMenu' | 'separator'>
+  readonly folded: (close: () => void) => ReactNode
 }) {
   const [open, setOpen] = useState(false)
   const items = lifecycleItems(page)
-  if (items.length === 0) return null
   const label = `More actions for this ${requestNoun(page.detail.repository.provider)}`
+  const close = () => setOpen(false)
+  if (!fold.hasMenu) return null
   return (
     <Popover
       open={open}
       onOpenChange={setOpen}
       placement="bottom-end"
       role="menu"
+      // An action menu: it opens on its first item, not on a Watch that is on.
+      focusChecked={false}
       ariaLabel={label}
-      className="min-w-56 p-1"
+      className="w-max min-w-56 p-1"
       trigger={
         <Button
           variant="secondary"
           size="sm"
-          className="px-1.5"
+          className={cn('px-1.5', ACTION_HEIGHT_CLASS, fold.menu)}
           aria-label={label}
           title={label}
           aria-expanded={open}
@@ -93,6 +108,9 @@ export function DetailLifecycleMenu({
         </Button>
       }
     >
+      {folded(close)}
+      {/* As the app's other menus divide their groups. */}
+      {fold.movesToMenu ? <hr className={cn('my-1 border-border-light', fold.separator)} /> : null}
       {items.map((item) => (
         <Button
           key={item.label}
@@ -101,7 +119,7 @@ export function DetailLifecycleMenu({
           aria-disabled={write.running !== null}
           className={cn(DENSE_MENU_ITEM_CLASS, item.danger === true && 'text-error-text')}
           onClick={() => {
-            setOpen(false)
+            close()
             void write.run(item.write)
           }}
         >

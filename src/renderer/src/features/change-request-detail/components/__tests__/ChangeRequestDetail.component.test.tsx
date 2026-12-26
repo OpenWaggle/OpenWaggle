@@ -133,8 +133,8 @@ describe('ChangeRequestDetail', () => {
     expect(repository).toHaveClass(FOLDS_ON_NARROW)
     expect(within(header).getByText('Reviewers').parentElement).toHaveClass(FOLDS_ON_NARROW)
     expect(within(header).getByText('Merge').parentElement).not.toHaveClass(FOLDS_ON_NARROW)
-    // Beside Work on this and Merge, the host's button is its icon alone on a narrow header.
-    expect(within(header).getByText('GitHub')).toHaveClass('@max-xl/header:hidden')
+    // Work on this and the host's button fit the narrowest row, so the host's keeps its name.
+    expect(within(header).getByText('GitHub').getAttribute('class')).toBe('')
 
     await user.click(details)
 

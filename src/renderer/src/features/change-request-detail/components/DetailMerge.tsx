@@ -8,7 +8,9 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
+import type { ChangeRequestWrite } from '@shared/types/change-request-write'
 import type { DetailWrite } from '../hooks/use-detail-write'
+import { ACTION_HEIGHT_CLASS, type ActionFold, SHORT_MERGE_LABEL } from '../model/action-fold'
 import { allowsAction } from '../model/detail-actions'
 import { OFF_CONTROL_CLASS } from '../model/off-control'
 
@@ -51,6 +53,13 @@ function mergeOffer(page: ChangeRequestPageDetail) {
   }
 }
 
+/** Every label Merge can show for this request, for the row's fold; none where it is not offered. */
+export function mergeLabels(page: ChangeRequestPageDetail) {
+  const methods = mergeMethods(page)
+  if (mergeOffer(page) === null || methods.length === 0) return []
+  return [...methods.map((method) => METHOD_LABEL[method]), 'Merging…']
+}
+
 function MethodItems({
   methods,
   chosen,
@@ -79,6 +88,35 @@ function MethodItems({
   )
 }
 
+/** The menu's auto-merge switch: on where the host allows it and it is off, else off. */
+function AutoMergeItem({
+  autoMergeOn,
+  start,
+  write,
+  onClose,
+}: {
+  readonly autoMergeOn: boolean | null
+  /** The write that turns it on, pinned to the head; null while the head is unknown. */
+  readonly start: ChangeRequestWrite | null
+  readonly write: DetailWrite
+  readonly onClose: () => void
+}) {
+  if (autoMergeOn === null || (!autoMergeOn && start === null)) return null
+  return (
+    <Button
+      variant="unstyled"
+      role="menuitem"
+      className={DENSE_MENU_ITEM_CLASS}
+      onClick={() => {
+        onClose()
+        void write.run(autoMergeOn || start === null ? { action: 'disable-auto-merge' } : start)
+      }}
+    >
+      {autoMergeOn ? 'Turn off auto-merge' : 'Merge when checks pass'}
+    </Button>
+  )
+}
+
 /**
  * Merge, with its method and auto-merge in the menu beside it. A merge is pinned to the head the
  * person saw (`headCommit`); the desktop app asks before it merges. Off whenever the host would
@@ -88,9 +126,11 @@ function MethodItems({
 export function DetailMerge({
   page,
   write,
+  fold,
 }: {
   readonly page: ChangeRequestPageDetail
   readonly write: DetailWrite
+  readonly fold: Pick<ActionFold, 'icons' | 'mergeLong' | 'mergeShort'>
 }) {
   const methods = mergeMethods(page)
   const [chosen, setChosen] = useState<ChangeRequestMergeMethod | null>(null)
@@ -114,15 +154,23 @@ export function DetailMerge({
       title={reason ?? undefined}
       // The title shows to a pointer only; a screen reader reads the reason as the description.
       aria-describedby={reason === null ? undefined : reasonId}
-      // No icon on a narrow detail, so the actions keep to one row.
-      leftIcon={<GitMerge className="size-3.5 @max-xl/header:hidden" aria-hidden="true" />}
+      // The full method stays its name where a narrow row shows the short one.
+      aria-label={merging ? undefined : METHOD_LABEL[method]}
+      leftIcon={<GitMerge className={cn('size-3.5', fold.icons)} aria-hidden="true" />}
       onClick={() => {
         close()
         if (reason !== null || head === null) return
         void write.run({ action: 'merge', method, expectedHeadCommit: head })
       }}
     >
-      {merging ? 'Merging…' : METHOD_LABEL[method]}
+      {merging ? (
+        'Merging…'
+      ) : (
+        <>
+          <span className={fold.mergeLong}>{METHOD_LABEL[method]}</span>
+          <span className={fold.mergeShort}>{SHORT_MERGE_LABEL[METHOD_LABEL[method]]}</span>
+        </>
+      )}
     </Button>
   )
   const chevron = (
@@ -131,7 +179,7 @@ export function DetailMerge({
       variant="secondary"
       size="sm"
       radius="none"
-      className="-ml-px rounded-r-md px-1.5 align-top"
+      className={cn('-ml-px rounded-r-md px-1.5 align-top', ACTION_HEIGHT_CLASS)}
       aria-label="Merge options"
       aria-haspopup="menu"
       aria-expanded={menuOpen}
@@ -169,32 +217,14 @@ export function DetailMerge({
             close()
           }}
         />
-        {offer.autoMergeOn === false && head !== null ? (
-          <Button
-            variant="unstyled"
-            role="menuitem"
-            className={DENSE_MENU_ITEM_CLASS}
-            onClick={() => {
-              close()
-              void write.run({ action: 'enable-auto-merge', method, expectedHeadCommit: head })
-            }}
-          >
-            Merge when checks pass
-          </Button>
-        ) : null}
-        {offer.autoMergeOn === true ? (
-          <Button
-            variant="unstyled"
-            role="menuitem"
-            className={DENSE_MENU_ITEM_CLASS}
-            onClick={() => {
-              close()
-              void write.run({ action: 'disable-auto-merge' })
-            }}
-          >
-            Turn off auto-merge
-          </Button>
-        ) : null}
+        <AutoMergeItem
+          autoMergeOn={offer.autoMergeOn}
+          start={
+            head === null ? null : { action: 'enable-auto-merge', method, expectedHeadCommit: head }
+          }
+          write={write}
+          onClose={close}
+        />
       </Popover>
     </div>
   )

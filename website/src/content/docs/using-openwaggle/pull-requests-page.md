@@ -62,6 +62,8 @@ The request's header shows its title and number, a state badge (**Open**, **Draf
 
 When the detail is narrow, **Details** beside the branches shows or hides the repository, reviewers and labels, so the actions and the tabs stay in view.
 
+The actions stay on one line at every width. As the detail narrows, **GitHub** and then **Watch** show their icon alone, then the buttons lose their icons, then **Watch** and **GitHub** move into the **…** menu, then **Open in Changes** and **Work on this**. On the narrowest detail, the merge button says its method's short name, such as **Squash**. A button keeps its name when it shows its icon alone or moves into the menu, so pointing at it or a screen reader still says what it does.
+
 The detail has four tabs: **Conversation**, **Code**, **Checks** and **Commits**. Each tab's label carries a count: comments, changed files, failed checks or passed out of all, and commits. The Left and Right arrow keys, `Home` and `End` move between them.
 
 The open request's details and checks update every minute while the window is showing. A change you make here shows at once, in every window. OpenWaggle reads the lists, and the number on the **Pull requests** row in the sidebar, again 5 seconds after it sees a request change. That covers a change made in any window or by an agent, and one OpenWaggle notices when it reads the request, for example while a session watches it. It also reads the number every 5 minutes. Use **Refresh** when you want the latest at once.
@@ -129,7 +131,7 @@ A control shows only when GitHub and your permissions on the repository allow it
 
 `Cmd+Enter` or `Ctrl+Enter` saves the title and the description, and `Escape` cancels. A label or reviewer changes as soon as you click it.
 
-The **…** button at the end of the actions, **More actions for this pull request**, holds the rest:
+The **…** button at the end of the actions, **More actions for this pull request**, holds the actions a narrow detail moved out of the line, then the rest:
 
 - **Mark ready for review** on a draft, and **Convert to draft** on an open request.
 - **Update branch with a merge** and **Update branch by rebase**, when the base branch has commits the request lacks.

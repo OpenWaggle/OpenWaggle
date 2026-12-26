@@ -1,0 +1,131 @@
+import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
+import { Check } from 'lucide-react'
+import { cn } from '@/shared/lib/cn'
+import { Button } from '@/shared/ui/Button'
+import { DENSE_MENU_ITEM_CLASS } from '@/shared/ui/menu-styles'
+import { useWatchToggle } from '../hooks/use-watch-toggle'
+import { NOT_A_PROJECT_EXPLANATION } from '../model/detail-words'
+import { changesTitle, isClosed, workOnTitle } from './detail-work-on-words'
+import type { WorkOnParts } from './DetailWorkOn'
+
+/*
+ * The row's buttons that moved into the ⋯ menu on a narrow row (`action-fold.ts`): each item is
+ * shown only where its button is not, so every action stays one click and one tab stop away, by
+ * the same name. A chosen item closes the menu before it acts.
+ */
+
+interface FoldedProps {
+  readonly parts: WorkOnParts
+  /** Opens the request on its host, as the row's button does. */
+  readonly host: { readonly label: string; readonly open: () => void }
+  readonly onClose: () => void
+}
+
+function WatchItem({
+  session,
+  parts,
+  onClose,
+}: {
+  readonly session: ChangeRequestLinkedSession
+  readonly parts: WorkOnParts
+  readonly onClose: () => void
+}) {
+  const watch = useWatchToggle(session, parts.page.detail.url, parts.onNotice)
+  return (
+    <Button
+      variant="unstyled"
+      role="menuitemcheckbox"
+      aria-checked={session.watching}
+      aria-disabled={watch.pending}
+      title={watch.title}
+      className={cn(DENSE_MENU_ITEM_CLASS, parts.fold.inMenu)}
+      rightIcon={
+        <Check
+          aria-hidden="true"
+          className={cn('ml-auto size-3.5 text-accent', !session.watching && 'invisible')}
+        />
+      }
+      onClick={() => {
+        onClose()
+        void watch.toggle()
+      }}
+    >
+      Watch
+    </Button>
+  )
+}
+
+/** Open in Changes and Work on this, where a Session links the request. */
+function LinkedItems({
+  session,
+  parts,
+  onClose,
+}: {
+  readonly session: ChangeRequestLinkedSession
+  readonly parts: WorkOnParts
+  readonly onClose: () => void
+}) {
+  const { page, work, fold } = parts
+  const notProject = page.projectPath === null
+  const itemClass = cn(DENSE_MENU_ITEM_CLASS, fold.linkedInMenu)
+  return (
+    <>
+      {work.onBranch ? (
+        <Button
+          variant="unstyled"
+          role="menuitem"
+          title={changesTitle(page, session)}
+          className={itemClass}
+          onClick={() => {
+            onClose()
+            work.open(session.sessionId, 'diff')
+          }}
+        >
+          Open in Changes
+        </Button>
+      ) : null}
+      {isClosed(page) ? null : (
+        <Button
+          variant="unstyled"
+          role="menuitem"
+          aria-disabled={notProject || work.pending}
+          title={workOnTitle(page)}
+          className={itemClass}
+          onClick={() => {
+            onClose()
+            if (notProject) parts.onExplain(NOT_A_PROJECT_EXPLANATION)
+            else void work.start()
+          }}
+        >
+          {work.pending ? 'Starting…' : 'Work on this'}
+        </Button>
+      )}
+    </>
+  )
+}
+
+export function DetailFoldedItems({ parts, host, onClose }: FoldedProps) {
+  const { fold, work } = parts
+  const session = work.session
+  // A row that fits at every width moves nothing in, so the menu holds only its own items.
+  if (!fold.movesToMenu) return null
+  return (
+    <>
+      {session !== null && fold.linkedMovesToMenu ? (
+        <LinkedItems session={session} parts={parts} onClose={onClose} />
+      ) : null}
+      {session === null ? null : <WatchItem session={session} parts={parts} onClose={onClose} />}
+      <Button
+        variant="unstyled"
+        role="menuitem"
+        className={cn(DENSE_MENU_ITEM_CLASS, parts.fold.inMenu)}
+        onClick={() => {
+          onClose()
+          host.open()
+        }}
+      >
+        {host.label}
+      </Button>
+    </>
+  )
+}

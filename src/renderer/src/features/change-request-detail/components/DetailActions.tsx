@@ -12,9 +12,13 @@ import { Button } from '@/shared/ui/Button'
 import { type DetailWrite, useDetailWrite } from '../hooks/use-detail-write'
 import { ShownCodePinContext } from '../hooks/shown-code-pin'
 import { answerSentence, newCommitsSeen } from '../model/detail-actions'
+import { useChangeRequestWorkOn } from '../hooks/use-change-request-work-on'
+import { ACTION_HEIGHT_CLASS, type ActionFold, actionFold } from '../model/action-fold'
+import { actionRowOf } from './detail-action-row'
+import { DetailFoldedItems } from './DetailFoldedItems'
 import { DetailLifecycleMenu } from './DetailLifecycleMenu'
 import { DetailMerge } from './DetailMerge'
-import { DetailWorkOn } from './DetailWorkOn'
+import { DetailWorkOn, type WorkOnParts } from './DetailWorkOn'
 
 /*
  * The request's actions, in the order the approved mock-up gives them: Work on this (or Open
@@ -22,30 +26,40 @@ import { DetailWorkOn } from './DetailWorkOn'
  * lifecycle menu. Edit sits on the title (`DetailEditForm`) and on the description's card
  * (`DescriptionEditor`). Each control shows only where the host's capabilities and the person's
  * permissions allow it; a write's refusal or failure shows under the row, beside the controls
- * that asked.
+ * that asked. The row keeps to one line: as it narrows, its buttons give way (`action-fold.ts`).
  */
 
-function OpenOnHost({ page }: { readonly page: ChangeRequestPageDetail }) {
+/** The request on its host: its name, and opening it. */
+function useHostLink(page: ChangeRequestPageDetail) {
   const open = useOpenProviderLink('')
   const { detail } = page
   const provider = detail.repository.provider
   const site = providerName(provider, detail.url)
-  const beside = detail.state === 'open' || detail.state === 'draft'
-  const label = `Open ${requestNoun(provider)} ${changeRequestNumberText(provider, detail.number)} on ${site}`
+  return {
+    site,
+    label: `Open ${requestNoun(provider)} ${changeRequestNumberText(provider, detail.number)} on ${site}`,
+    open: () => open(detail.url),
+  }
+}
+
+function OpenOnHost({
+  host,
+  fold,
+}: {
+  readonly host: ReturnType<typeof useHostLink>
+  readonly fold: ActionFold
+}) {
   return (
     <Button
       variant="secondary"
       size="sm"
-      aria-label={label}
-      title={label}
+      aria-label={host.label}
+      title={host.label}
+      className={cn(ACTION_HEIGHT_CLASS, fold.toMenu)}
       leftIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
-      onClick={() => open(detail.url)}
+      onClick={host.open}
     >
-      {/*
-       * Its icon alone on a narrow detail beside Work on this and Merge, so the actions keep to
-       * one row; the accessible name stays. A merged or closed request has the room for the word.
-       */}
-      <span className={beside ? '@max-xl/header:hidden' : undefined}>{site}</span>
+      <span className={fold.hostLabel}>{host.site}</span>
     </Button>
   )
 }
@@ -104,13 +118,23 @@ export function DetailActions({ page }: { readonly page: ChangeRequestPageDetail
     detailWrite.dismiss()
     setNotice({ message, refusal: false })
   }
+  const work = useChangeRequestWorkOn(page.detail.url, onNotice)
+  const host = useHostLink(page)
+  const fold = actionFold(actionRowOf(page, work, host.site))
+  const parts: WorkOnParts = { page, work, fold, onNotice, onExplain }
   return (
-    <div className="mt-2 @xl/header:mt-3">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <DetailWorkOn page={page} onNotice={onNotice} onExplain={onExplain} />
-        <DetailMerge page={page} write={write} />
-        <OpenOnHost page={page} />
-        <DetailLifecycleMenu page={page} write={write} />
+    <div className="mt-2 @container/actions @xl/header:mt-3">
+      {/* One line at every width: the fold, not wrapping, makes the room. */}
+      <div className="flex min-w-0 items-center gap-1.5">
+        <DetailWorkOn parts={parts} />
+        <DetailMerge page={page} write={write} fold={fold} />
+        <OpenOnHost host={host} fold={fold} />
+        <DetailLifecycleMenu
+          page={page}
+          write={write}
+          fold={fold}
+          folded={(close) => <DetailFoldedItems parts={parts} host={host} onClose={close} />}
+        />
       </div>
       <ActionsNotice write={write} notice={notice} />
     </div>

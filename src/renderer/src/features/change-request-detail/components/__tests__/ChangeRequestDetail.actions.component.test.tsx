@@ -12,6 +12,7 @@ import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
 /* The header's writes (stories 31 and 32): merge and the lifecycle menu. Work on this has its own file. */
 
 const HEAD = PAGE_DETAIL.detail.headCommit ?? ''
+const NUMBER = `#${String(PAGE_DETAIL.detail.number)}`
 
 const mocks = vi.hoisted(() => ({
   readChangeRequest: vi.fn(),
@@ -173,7 +174,9 @@ describe('ChangeRequestDetail merge', () => {
     expect(screen.queryByRole('menuitem', { name: 'Merge when checks pass' })).toBeNull()
     await user.keyboard('{Escape}')
     await user.click(screen.getByRole('button', { name: 'More actions for this pull request' }))
+    // The first item stands in for the host's button where a narrow row moves it into the menu.
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      `Open pull request ${NUMBER} on GitHub`,
       'Close pull request',
     ])
   })
@@ -191,6 +194,7 @@ describe('ChangeRequestDetail lifecycle', () => {
 
     await user.click(screen.getByRole('button', { name: 'More actions for this pull request' }))
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      `Open pull request ${NUMBER} on GitHub`,
       'Convert to draft',
       'Close pull request',
     ])

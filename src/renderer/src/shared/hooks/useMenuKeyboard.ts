@@ -25,12 +25,18 @@ export function useMenuKeyboard(input: {
   const focusChecked = input.focusChecked ?? true
   const restoreFocusRef = useRef<HTMLElement | null>(null)
 
-  /** The panel's enabled items, in document order. */
+  /**
+   * The panel's enabled items that show, in document order. An item a narrow layout hides
+   * (`display: none`, as the detail's folded actions are) cannot take focus, so it is no stop.
+   */
   const items = useCallback(() => {
     const panel = panelRef.current
     if (panel === null) return []
     return [...panel.querySelectorAll<HTMLElement>(MENU_ITEM_SELECTOR)].filter(
-      (item) => !item.hasAttribute('disabled') && item.getAttribute('aria-disabled') !== 'true',
+      (item) =>
+        !item.hasAttribute('disabled') &&
+        item.getAttribute('aria-disabled') !== 'true' &&
+        getComputedStyle(item).display !== 'none',
     )
   }, [panelRef])
 
