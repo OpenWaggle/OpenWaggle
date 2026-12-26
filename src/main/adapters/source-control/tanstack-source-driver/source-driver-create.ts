@@ -4,7 +4,7 @@ import type {
   ChangeRequestFailure,
   ChangeRequestRepositoryTarget,
 } from '@shared/types/change-request-driver'
-import { invalidSegmentName } from '../github-driver/github-driver-context'
+import { invalidSegmentName } from '../change-request-driver-support'
 import { driverFailure } from '../github-driver/github-driver-failure'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { ok, repoPath, type SourceSession } from './source-driver-context'

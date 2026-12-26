@@ -1,12 +1,14 @@
-import {
-  type ChangeRequestCapabilities,
-  type ChangeRequestOutcome,
-  type ChangeRequestRepositoryTarget,
-  type ChangeRequestTarget,
-  NO_CHANGE_REQUEST_CAPABILITIES,
+import type {
+  ChangeRequestOutcome,
+  ChangeRequestRepositoryTarget,
+  ChangeRequestTarget,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import type { SourceApiClient } from './source-api-client'
+import {
+  TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES,
+  TANSTACK_SOURCE_PROVIDER_ID,
+} from './tanstack-source-capabilities'
 import {
   type SourceScope,
   type SourceSession,
@@ -65,38 +67,7 @@ import { readDiffFiles, readFileContents, readFilePatch } from './source-driver-
  *   token, so neither rule can hold.
  */
 
-export const TANSTACK_SOURCE_PROVIDER_ID = 'tanstack-source'
-
-export const TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
-  ...NO_CHANGE_REQUEST_CAPABILITIES,
-  listStates: ['open', 'closed', 'merged', 'all'],
-  hostWideList: true,
-  hostListFilters: ['repositories', 'draft', 'labels', 'author'],
-  activity: true,
-  checks: true,
-  checkLogs: true,
-  rerunChecks: true,
-  diff: true,
-  commits: true,
-  fileContents: true,
-  actions: ['merge', 'ready', 'draft', 'close', 'reopen', 'update-branch', 'disable-auto-merge'],
-  mergeMethods: ['merge', 'squash', 'rebase'],
-  updateBranchMethods: ['merge', 'rebase'],
-  edit: true,
-  comment: true,
-  editComment: true,
-  threadReplies: true,
-  resolveThreads: true,
-  reviewVerdicts: ['comment', 'approve', 'request-changes'],
-  lineComments: true,
-  reviewers: true,
-  labels: true,
-  create: true,
-  draftRequests: true,
-  defaultBranch: true,
-  branchLookup: true,
-  liveEvents: true,
-}
+export { TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES } from './tanstack-source-capabilities'
 
 export function createTanstackSourceChangeRequestDriver(
   options: TanstackSourceDriverOptions,

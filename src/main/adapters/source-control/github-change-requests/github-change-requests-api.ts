@@ -30,6 +30,11 @@ import {
   repositoryNotVisible,
 } from '../github-driver/github-driver-failure'
 import { createAccountRetryingDriver, type GithubAccountReadOptions } from './github-account-reads'
+import { lazyChangeRequestDriver } from '../../../services/source-control/change-request-lazy-driver'
+import {
+  TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES,
+  TANSTACK_SOURCE_PROVIDER_ID,
+} from '../tanstack-source-driver/tanstack-source-capabilities'
 
 export interface GithubChangeRequestsOptions {
   readonly fetch: GithubApiFetch
@@ -231,6 +236,17 @@ export type GithubChangeRequests = ReturnType<typeof createGithubChangeRequests>
  */
 export { createChangeRequestService } from '../../../services/source-control/change-request-service'
 export { createLegacyCliChangeRequestDriver } from '../legacy-cli-change-request-driver'
+
+/**
+ * The TanStack Source driver, registered by its declared capabilities; `load` brings its own lazy
+ * module on the first call (ADR 0109), so a GitHub call never loads it.
+ */
+export function lazyTanstackSourceDriver(load: () => Promise<ChangeRequestDriver>) {
+  return lazyChangeRequestDriver(
+    { id: TANSTACK_SOURCE_PROVIDER_ID, capabilities: TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES },
+    load,
+  )
+}
 
 /**
  * The gh or glab CLI adapter bound to one repository (ADR 0012). The main bundle's provider

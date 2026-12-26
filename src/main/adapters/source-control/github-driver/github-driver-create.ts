@@ -9,13 +9,8 @@ import type {
   ChangeRequestRepositoryTarget,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
-import {
-  type GithubSession,
-  invalidRepositoryName,
-  invalidSegmentName,
-  ok,
-  repoPath,
-} from './github-driver-context'
+import { type GithubSession, ok, repoPath } from './github-driver-context'
+import { invalidRepositoryName, invalidSegmentName } from '../change-request-driver-support'
 import { driverFailure } from './github-driver-failure'
 import { toRequestState } from './github-driver-pull-request'
 import { findForForkHead, readDefaultBranch } from './github-driver-repository'

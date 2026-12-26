@@ -10,7 +10,7 @@ import type {
 import { sectionPath } from '@shared/utils/git-patch-paths'
 import { isBinarySection, patchSections } from '@shared/utils/turn-diff-parse'
 import type { ChangeRequestFileInput } from '../../../ports/change-request-driver'
-import { invalidFilePath } from '../github-driver/github-driver-context'
+import { invalidFilePath } from '../change-request-driver-support'
 import { driverFailure } from '../github-driver/github-driver-failure'
 import { ok, pageNumberOf, repoPath, type SourceSession } from './source-driver-context'
 import { pullPath } from './source-driver-reads'

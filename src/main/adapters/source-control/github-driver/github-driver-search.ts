@@ -20,7 +20,7 @@ import {
   summarySelection,
   toSummary,
 } from './github-driver-pull-request'
-import { pageSize } from './github-driver-reads'
+import { pageSize } from '../change-request-driver-support'
 import { PAGE_INFO, PageInfoSchema } from './github-driver-schemas'
 
 /*

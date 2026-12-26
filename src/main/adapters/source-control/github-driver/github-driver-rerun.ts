@@ -2,7 +2,8 @@ import type { ChangeRequestOutcome, ChangeRequestTarget } from '@shared/types/ch
 import type { ChangeRequestCheckRerun } from '@shared/types/change-request-hosted'
 import type { ChangeRequestCheckSelection } from '../../../ports/change-request-driver'
 import type { GithubCheck } from './github-driver-check-contexts'
-import { ACCOUNT_FAILURES, readGithubChecks, selectChecks } from './github-driver-checks'
+import { readGithubChecks, selectChecks } from './github-driver-checks'
+import { ACCOUNT_FAILURES } from '../change-request-driver-support'
 import { type GithubSession, ok, repoPath } from './github-driver-context'
 import { IgnoredBody } from './github-driver-schemas'
 

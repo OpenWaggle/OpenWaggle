@@ -17,10 +17,9 @@ import {
 import { pullRequestNotFound, repositoryNotVisible } from './github-driver-failure'
 import { SummaryRowSchema, summarySelection, toSummary } from './github-driver-pull-request'
 import { nodesOf, PAGE_INFO, PageInfoSchema } from './github-driver-schemas'
+import { pageSize } from '../change-request-driver-support'
 
 /* The required reads: the viewer, a repository's list, one request's summary and detail. */
-
-const MAX_PAGE_SIZE = 100
 
 /** The `repository { pullRequest { … } }` envelope of a read of one request. */
 export function pullRequestReply<S extends Schema.Top>(pullRequest: S) {
@@ -47,10 +46,6 @@ export function pullRequestOf<P>(
     return pullRequestNotFound(target.repository, target.number)
   }
   return ok(data.repository.pullRequest)
-}
-
-export function pageSize(limit: number) {
-  return Math.min(Math.max(1, Math.floor(limit)), MAX_PAGE_SIZE)
 }
 
 const ViewerReply = Schema.Struct({

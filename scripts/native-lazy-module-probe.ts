@@ -35,6 +35,7 @@ import { TOML_MODULE_FILE_NAME } from '../src/main/adapters/toml/toml-module-fil
 import { FAST_GLOB_MODULE_FILE_NAME } from '../src/main/adapters/fast-glob/fast-glob-module-file'
 import { WS_MODULE_FILE_NAME } from '../src/main/adapters/ws/ws-module-file'
 import { GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME } from '../src/main/adapters/source-control/github-change-requests/github-change-requests-module-file'
+import { TANSTACK_SOURCE_MODULE_FILE_NAME } from '../src/main/adapters/source-control/tanstack-source-module/tanstack-source-module-file'
 import { PULL_REQUEST_TOOLS_MODULE_FILE_NAME } from '../src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
@@ -73,6 +74,7 @@ export const LAZY_MODULE_PROBE_EXPORTS = [
     fileName: GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME,
     exportName: 'loadGithubChangeRequests',
   },
+  { fileName: TANSTACK_SOURCE_MODULE_FILE_NAME, exportName: 'loadTanstackSource' },
   { fileName: PULL_REQUEST_TOOLS_MODULE_FILE_NAME, exportName: 'loadPullRequestTools' },
 ] as const
 

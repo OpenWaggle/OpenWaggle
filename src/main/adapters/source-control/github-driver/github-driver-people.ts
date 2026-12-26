@@ -9,13 +9,8 @@ import type {
 } from '@shared/types/change-request-conversation'
 import type { ChangeRequestOutcome, ChangeRequestTarget } from '@shared/types/change-request-driver'
 import { createLogger } from '../../../logger'
-import {
-  type GithubSession,
-  invalidSegmentName,
-  ok,
-  repoPath,
-  repoVariables,
-} from './github-driver-context'
+import { type GithubSession, ok, repoPath, repoVariables } from './github-driver-context'
+import { invalidSegmentName } from '../change-request-driver-support'
 import { REQUESTED_REVIEWER, RequestedReviewerSchema } from './github-driver-detail'
 import { repositoryNotVisible, pullRequestNotFound } from './github-driver-failure'
 import {

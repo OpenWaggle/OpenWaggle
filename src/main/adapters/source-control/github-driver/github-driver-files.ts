@@ -8,7 +8,8 @@ import type {
   ChangeRequestFilePatch,
 } from '@shared/types/change-request-hosted'
 import type { ChangeRequestFileInput } from '../../../ports/change-request-driver'
-import { type GithubSession, invalidFilePath, ok, repoPath } from './github-driver-context'
+import { type GithubSession, ok, repoPath } from './github-driver-context'
+import { invalidFilePath } from '../change-request-driver-support'
 import { driverFailure } from './github-driver-failure'
 
 /*

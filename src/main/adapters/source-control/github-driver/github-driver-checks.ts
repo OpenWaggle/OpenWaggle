@@ -1,9 +1,5 @@
 import { Schema } from '@shared/schema'
-import type {
-  ChangeRequestFailure,
-  ChangeRequestOutcome,
-  ChangeRequestTarget,
-} from '@shared/types/change-request-driver'
+import type { ChangeRequestOutcome, ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type {
   ChangeRequestCheckLog,
   ChangeRequestChecks,
@@ -17,6 +13,7 @@ import {
 } from './github-driver-check-contexts'
 import { type GithubSession, ok, repoPath, repoVariables } from './github-driver-context'
 import { driverFailure } from './github-driver-failure'
+import { ACCOUNT_FAILURES } from '../change-request-driver-support'
 import { checksStateOfRollup } from './github-driver-pull-request'
 import { pullRequestOf, pullRequestQuery, pullRequestReply } from './github-driver-reads'
 import { nodesOf, PAGE_INFO, PageInfoSchema } from './github-driver-schemas'
@@ -152,13 +149,6 @@ export function selectChecks(read: GithubChecksRead, checkIds: readonly string[]
   }
   return ok(selected)
 }
-
-/** Failures that concern the account, not one check: they fail the whole call. */
-export const ACCOUNT_FAILURES: ReadonlySet<ChangeRequestFailure['code']> = new Set([
-  'not-authenticated',
-  'rate-limited',
-  'cancelled',
-])
 
 /** The last `lines` lines of `text`, and whether anything was cut. */
 function tailLines(text: string, lines: number, cut: boolean) {

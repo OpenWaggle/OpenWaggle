@@ -1,7 +1,5 @@
 import type { SOURCE_CONTROL_PROVIDER_IDS } from '@shared/types/change-request'
-import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import { sourceControlHostKey } from '@shared/types/source-control'
-import * as Redacted from 'effect/Redacted'
 import type { GithubAccountReadOptions } from '../../adapters/source-control/github-change-requests/github-account-reads'
 import {
   GITHUB_CHANGE_REQUESTS_UNAVAILABLE,
@@ -11,12 +9,17 @@ import {
   lazyChangeRequestService,
   loadGithubChangeRequests,
 } from '../../adapters/source-control/github-change-requests/github-change-requests-module'
-import { createTanstackSourceTokenLogin } from '../../adapters/source-control/tanstack-source-token-login'
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
 import type { ChangeRequestService, ChangeRequestServiceOptions } from './change-request-service'
 import { readSourceControlCliHosts } from './cli-host-config'
+import {
+  type NameToken,
+  type ResolveCredential,
+  resolvedCredential,
+  unwrappedCredential,
+} from './change-request-driver-credentials'
+import { loadTanstackSourceDriver } from './change-request-provider-runtime'
 import { reportChangeRequestNotice } from './found-change-request-listener'
-import type { ProviderCredentialRequest, ProviderCredentialResult } from './provider-credential'
 import { invalidateProviderCredential, resolveProviderCredential } from './provider-credential-host'
 import { type ProviderTokenLogin, tokenLoginFor } from './provider-token-login'
 import { sourceControlSettingsAccess } from './source-control-runtime'
@@ -47,48 +50,15 @@ function legacyCliDriver(
   )
 }
 
-type ResolveCredential = (request: ProviderCredentialRequest) => Promise<ProviderCredentialResult>
-
-/** The account a saved or environment token signs in as, or null when it cannot be learned. */
-type NameToken = (host: string, token: string) => Promise<string | null>
-
-/**
- * The GitHub driver's credential source over the Provider credential resolver. The token leaves
- * its `Redacted` wrapper only here, on its way to the request; a resolver failure keeps its
- * message (which names the source and account it tried) and its attention. A saved or
- * environment token names no account, so `nameToken` learns it (once per token), and a read
- * never fails for want of it.
- */
+/** The GitHub driver's credential source over the Provider credential resolver. */
 export function githubCredentialFor(
   resolve: ResolveCredential = resolveProviderCredential,
   nameToken: NameToken | null = null,
 ) {
   const credentialFor: LazyGithubChangeRequestsOptions['credentialFor'] = async (input) => {
-    const result = await resolve({
-      provider: 'github',
-      host: input.host,
-      operation: input.operation,
-      ...(input.repository === null
-        ? {}
-        : { repository: `${input.repository.owner}/${input.repository.repository}` }),
-      ...(input.account === undefined ? {} : { account: input.account }),
-    })
-    if (!result.ok) {
-      const failure: ChangeRequestFailure = {
-        ok: false,
-        code: result.code,
-        message: result.message,
-        ...(result.attention === undefined ? {} : { attention: result.attention }),
-      }
-      return failure
-    }
-    const { credential } = result
-    const token = Redacted.value(credential.token)
-    const account =
-      credential.account ??
-      (credential.source === 'cli' || nameToken === null
-        ? null
-        : await nameToken(input.host, token).catch(() => null))
+    const credential = await resolvedCredential('github', input, resolve)
+    if ('ok' in credential) return credential
+    const { token, account } = await unwrappedCredential(credential, input.host, nameToken)
     return {
       ok: true,
       token,
@@ -139,17 +109,19 @@ function liveGithubChangeRequests() {
   return liveGithub
 }
 
-/** The drivers of the Session Host: the GitHub API driver and the glab CLI driver. */
+/**
+ * The drivers of the Session Host: the GitHub API driver, the TanStack Source driver (its module
+ * loads on its first call) and the glab CLI driver.
+ */
 export async function liveChangeRequestDrivers(api: GithubChangeRequestsApi) {
   const github = await liveGithubChangeRequests()
-  const drivers: readonly ChangeRequestDriver[] = [github.driver, legacyCliDriver(api, 'gitlab')]
+  const drivers: readonly ChangeRequestDriver[] = [
+    github.driver,
+    api.lazyTanstackSourceDriver(loadTanstackSourceDriver),
+    legacyCliDriver(api, 'gitlab'),
+  ]
   return drivers
 }
-
-/** The account a TanStack Source token signs in as (`GET /api/v1/user`), or the host's refusal. */
-export const tanstackSourceTokenLogin = createTanstackSourceTokenLogin((url, init) =>
-  globalThis.fetch(url, init),
-)
 
 /** The account a GitHub token signs in as, or GitHub's refusal; one request, never the token. */
 export async function githubTokenLogin(

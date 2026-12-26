@@ -2,11 +2,8 @@ import { Schema, SchemaCheck } from '@shared/schema'
 import type { SourceControlConfigureRequest } from '@shared/types/source-control'
 import * as Effect from 'effect/Effect'
 import { invalidateVcsStatus } from '../git/vcs-status-cache'
-import {
-  changeRequestService,
-  githubTokenLogin,
-  tanstackSourceTokenLogin,
-} from './change-request-service-runtime'
+import { tanstackSourceTokenLogin } from './change-request-provider-runtime'
+import { changeRequestService, githubTokenLogin } from './change-request-service-runtime'
 import {
   type HostCredentialOverviewDeps,
   LIVE_HOST_CREDENTIAL_OVERVIEW_DEPS,
