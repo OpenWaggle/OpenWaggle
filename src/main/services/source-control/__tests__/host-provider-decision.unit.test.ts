@@ -7,7 +7,7 @@ import {
 const NO_SIGNALS: SourceControlHostSignals = {
   userChoices: {},
   approvedDeclarations: {},
-  cliHosts: { github: [], gitlab: [] },
+  cliHosts: { github: [], gitlab: [], 'tanstack-source': [] },
   credentialHelpers: {},
   detectedHosts: {},
 }
@@ -51,6 +51,7 @@ describe('deciding which provider a Source control host belongs to', () => {
     const cliHosts = {
       github: [{ host: 'code.acme.io', accounts: [] }],
       gitlab: [{ host: 'git.acme.io', sshHost: null, accounts: [] }],
+      'tanstack-source': [],
     }
     expect(decideSourceControlHostProvider('code.acme.io', 'acme', signals({ cliHosts }))).toEqual({
       provider: 'github',
@@ -66,6 +67,7 @@ describe('deciding which provider a Source control host belongs to', () => {
     const cliHosts = {
       github: [{ host: 'git.acme.io', accounts: [] }],
       gitlab: [{ host: 'git.acme.io', sshHost: null, accounts: [] }],
+      'tanstack-source': [],
     }
     expect(decideSourceControlHostProvider('git.acme.io', 'acme', signals({ cliHosts }))).toBeNull()
   })

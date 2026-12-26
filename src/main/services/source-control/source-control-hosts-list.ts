@@ -9,7 +9,6 @@ import {
   sourceControlCliForProvider,
   sourceControlHostKey,
 } from '@shared/types/source-control'
-import type { GithubCliHost, SourceControlCliHosts } from './cli-host-config'
 import { decideSourceControlHostProvider } from './host-provider-decision'
 import {
   type HostCredentialOverviewDeps,
@@ -133,11 +132,6 @@ const CLI_PROVIDERS = {
 } as const satisfies Record<SourceControlCli, SourceControlProviderId>
 
 /** The hosts a provider's CLI holds a sign-in for; none yet for TanStack Source's `src`. */
-function cliHostsOf(cliHosts: SourceControlCliHosts, provider: SourceControlProviderId) {
-  const none: readonly GithubCliHost[] = []
-  return provider === 'tanstack-source' ? none : cliHosts[provider]
-}
-
 /** Hosts any project's approved declaration names; the Settings list shows them all. */
 function approvedDeclarationHosts(
   records: SourceControlSettings['sourceControlProjectDeclarations'],
@@ -204,8 +198,7 @@ export async function listSourceControlHosts(
     })
     const cli = decision ? sourceControlCliForProvider(decision.provider) : null
     const accounts = decision
-      ? (cliHostsOf(cliHosts, decision.provider).find((entry) => entry.host === host)?.accounts ??
-        [])
+      ? (cliHosts[decision.provider].find((entry) => entry.host === host)?.accounts ?? [])
       : []
     const installed = cli ? cliInstalled[cli] : false
     const result: SourceControlHostEntry = {
@@ -279,7 +272,7 @@ export async function connectedChangeRequestHosts(
   const listedDeps: SourceControlConfigurationDeps = {
     readCliHosts: () => cliHosts,
     isCliInstalled: async (cli) =>
-      cliHostsOf(await cliHosts, CLI_PROVIDERS[cli]).length > 0 && isInstalled(cli),
+      (await cliHosts)[CLI_PROVIDERS[cli]].length > 0 && isInstalled(cli),
   }
   const overview = await listSourceControlHosts(access, listedDeps, credentialDeps)
   const hosts = overview.hosts.flatMap((entry) =>

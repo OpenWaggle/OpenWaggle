@@ -30,6 +30,7 @@ function hosts(github: readonly { readonly host: string }[]) {
   const readCliHosts = async () => ({
     github: github.map(({ host }) => ({ host, accounts: [{ login: 'mona', active: true }] })),
     gitlab: [],
+    'tanstack-source': [],
   })
   return connectedChangeRequestHosts(access, { readCliHosts }, credentialDeps)
 }

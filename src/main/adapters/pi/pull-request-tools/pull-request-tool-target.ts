@@ -113,9 +113,6 @@ async function fromUrl(env: PullRequestToolEnv, url: string) {
   if (parsed.number === null) {
     return failed('invalid-target', `"${url}" is not the address of a pull or merge request.`)
   }
-  if (parsed.provider === 'tanstack-source') {
-    return failed('unsupported', 'OpenWaggle cannot read TanStack Source requests yet.')
-  }
   const resolved = await env.call.backend.resolveRemoteRepository(
     env.workingPath,
     `https://${parsed.host}/${parsed.owner}/${parsed.repository}.git`,

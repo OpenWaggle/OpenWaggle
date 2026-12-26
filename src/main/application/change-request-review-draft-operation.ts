@@ -33,7 +33,7 @@ const UNKEYED: ChangeRequestReviewDraftResult = {
     'OpenWaggle cannot keep a review draft for this request because it cannot read its address.',
 }
 
-/** The request an address names on a host with a driver, as the page's reads find it, or null. */
+/** The request an address names on a host whose provider is known, as the page's reads find it. */
 function draftTargetOf(target: LinkedChangeRequestTarget) {
   return Effect.promise(() => requestTarget(target, sourceControlSettingsAccess)).pipe(
     Effect.map((request) => ('ok' in request ? null : request)),

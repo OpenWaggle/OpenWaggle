@@ -10,7 +10,7 @@ export function offlineResolutionDeps(overrides: Partial<SourceControlRemoteReso
     readPrimaryRemote: async () => ({ name: 'origin', url: 'git@github.com:acme/app.git' }),
     readPreferences: async () => ({ userChoices: {}, detectedHosts: {}, projectDeclarations: {} }),
     readProjectDeclarations: async () => ({}),
-    readCliHosts: async () => ({ github: [], gitlab: [] }),
+    readCliHosts: async () => ({ github: [], gitlab: [], 'tanstack-source': [] }),
     readCredentialHelpers: async () => ({}),
     resolveSshHostName: async (alias) => alias,
     probeRemoteRefs: async () => null,

@@ -203,6 +203,7 @@ describe('the Source control hosts list', () => {
         { host: 'not.acme.io', accounts: [] },
       ],
       gitlab: [],
+      'tanstack-source': [],
     })
     const decided = (host: string) => isDecidedGithubHost(access, host, readCliHosts)
 

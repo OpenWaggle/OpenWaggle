@@ -11,7 +11,7 @@ import { memoryAccess } from './source-control-settings-memory'
 
 const SAVED_AT = Date.UTC(2026, 11, 20)
 const NO_CLI = {
-  readCliHosts: async () => ({ github: [], gitlab: [] }),
+  readCliHosts: async () => ({ github: [], gitlab: [], 'tanstack-source': [] }),
   isCliInstalled: async () => false,
 }
 

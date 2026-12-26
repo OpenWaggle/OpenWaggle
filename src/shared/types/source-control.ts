@@ -166,6 +166,7 @@ export interface SourceControlHostsOverview {
 export const PUBLIC_SOURCE_CONTROL_HOSTS: Readonly<Record<string, SourceControlProviderId>> = {
   'github.com': 'github',
   'gitlab.com': 'gitlab',
+  'source.tanstack.com': 'tanstack-source',
 }
 
 /** github.com, gitlab.com, and GitHub Enterprise Cloud data-residency hosts (`*.ghe.com`). */
