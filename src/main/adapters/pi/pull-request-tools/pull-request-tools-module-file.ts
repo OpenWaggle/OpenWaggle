@@ -63,6 +63,7 @@ export const PULL_REQUEST_TOOLS_PEER_SOURCES = [
   'src/shared/utils/change-request-url.ts',
   'src/shared/utils/source-control-presentation.ts',
   'src/shared/utils/utf8-byte-length.ts',
+  'src/shared/utils/worktree.ts',
 ] as const
 
 /** The packages the tools import, all of which the main bundle holds. */

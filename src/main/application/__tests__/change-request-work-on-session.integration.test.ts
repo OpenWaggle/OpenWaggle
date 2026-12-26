@@ -58,8 +58,9 @@ describe('Work on this once its Session exists', () => {
     expect(links).toHaveLength(2)
   })
 
-  // sqlite-workspace-worktree-branch.ts found no Session whose worktree was never named, so a
-  // retry after a failed naming made a second Session.
+  // A failed naming leaves the worktree on its born name, `ow/session-<workspace>`; the flow read
+  // a null branch (change-request-work-on-started.ts `found.branch === null`), which never comes,
+  // so the retry made a second Session.
   it('names the worktree of the Session a failed call started, instead of starting another', async () => {
     const { project } = await repositories()
     const naming = [false, true]
@@ -78,6 +79,23 @@ describe('Work on this once its Session exists', () => {
       branch: 'feature',
       pushesToRequest: true,
     })
+  })
+
+  // Accepted in ADR 0108: the person linked their own Session, never run, to this request.
+  it("puts a pending Session the person linked on the request's branch", async () => {
+    const { project } = await repositories()
+    const { call, created } = workOnWith(page(project, SAME_REPOSITORY), {
+      existing: [{ linked: false }, { linked: true }],
+    })
+
+    expect(await call()).toEqual({
+      status: 'started',
+      sessionId: 'existing-session-2',
+      projectPath: project,
+      branch: 'feature',
+      pushesToRequest: true,
+    })
+    expect(created).toEqual([])
   })
 
   // change-request-work-on-flow.ts keyed its one-at-a-time queue by the raw URL.

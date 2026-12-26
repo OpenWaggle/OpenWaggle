@@ -46,7 +46,7 @@ export const SqliteChangeRequestSessionWorkspacesLive = Layer.effect(
       startedWorktreeSession: (input) =>
         startedWorktreeSession(sql, input).pipe(
           Effect.map((found) =>
-            found === null ? null : { sessionId: SessionId(found.sessionId), branch: found.branch },
+            found === null ? null : { ...found, sessionId: SessionId(found.sessionId) },
           ),
           Effect.mapError(repositoryError('started-worktree-session')),
         ),

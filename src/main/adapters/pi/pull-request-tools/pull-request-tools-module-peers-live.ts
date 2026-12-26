@@ -17,6 +17,7 @@ import * as sourceControlTypes from '@shared/types/source-control'
 import * as changeRequestUrl from '@shared/utils/change-request-url'
 import * as sourceControlPresentation from '@shared/utils/source-control-presentation'
 import * as utf8ByteLength from '@shared/utils/utf8-byte-length'
+import * as worktree from '@shared/utils/worktree'
 import * as Clock from 'effect/Clock'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
@@ -174,6 +175,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
   'src/shared/utils/change-request-url.ts': changeRequestUrl,
   'src/shared/utils/source-control-presentation.ts': sourceControlPresentation,
   'src/shared/utils/utf8-byte-length.ts': utf8ByteLength,
+  'src/shared/utils/worktree.ts': worktree,
   '@openwaggle/ts-match': { match, matchBy },
   'effect/Clock': { currentTimeMillis: Clock.currentTimeMillis },
   'effect/Context': { Service: Context.Service },

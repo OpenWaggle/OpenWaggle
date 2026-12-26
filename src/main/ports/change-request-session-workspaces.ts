@@ -33,8 +33,12 @@ export interface ChangeRequestLinkingSession {
 /** The Session Work on this already started for a request, and its worktree's branch. */
 export interface StartedWorktreeSession {
   readonly sessionId: SessionId
-  /** Null for a pending worktree no branch was named for yet. */
-  readonly branch: string | null
+  readonly branch: string
+  /**
+   * The worktree is pending and still on the name it was born with (`ow/session-<workspace>`):
+   * Work on this names it after the request's branch instead of starting another Session.
+   */
+  readonly unnamed: boolean
 }
 
 export interface ChangeRequestSessionWorkspacesShape {
@@ -51,8 +55,8 @@ export interface ChangeRequestSessionWorkspacesShape {
   }) => Effect.Effect<boolean, SessionControlRepositoryError>
   /**
    * The unarchived Session of `projectPath` whose live managed worktree is named after one of
-   * `branches`, or after one of `linkedBranches` when it links `requestKey`, or is pending with no
-   * branch named when it links `requestKey`; the one linking `requestKey` first, null when none.
+   * `branches`, or after one of `linkedBranches` when it links `requestKey`, or is pending on its
+   * born name when it links `requestKey`; the one linking `requestKey` first, null when none.
    */
   readonly startedWorktreeSession: (input: {
     readonly requestKey: string | null

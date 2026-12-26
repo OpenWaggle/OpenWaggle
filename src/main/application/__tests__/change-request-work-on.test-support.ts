@@ -5,6 +5,7 @@ import { promisify } from 'node:util'
 import { SessionId } from '@shared/types/brand'
 import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
+import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
 import { detail, ok } from '../../services/source-control/__tests__/change-request-service-fixtures'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
@@ -87,15 +88,26 @@ export function page(
 export interface WorkOnFakes {
   readonly nameWorktreeBranch?: () => Effect.Effect<boolean, Error>
   readonly link?: () => Effect.Effect<boolean, Error>
-  /** Sessions of the project before the call: on a branch, linking the request or not. */
-  readonly existing?: readonly { readonly branch: string; readonly linked: boolean }[]
+  /**
+   * Sessions of the project before the call: on a branch, linking the request or not. A branch
+   * left out is the pending worktree's born name, as the Host writes it.
+   */
+  readonly existing?: readonly { readonly branch?: string; readonly linked: boolean }[]
 }
 
 interface FakeSession {
   readonly sessionId: SessionId
-  /** Null until the worktree is named, as a pending worktree is. */
-  branch: string | null
+  /** `ow/session-<workspace>`, the name the Host gives a new worktree (workspace-plan.ts). */
+  readonly born: string
+  branch: string
   linked: boolean
+}
+
+/** A pending Session as the Host makes it: its worktree on its born name. */
+function bornSession(sessionId: SessionId, linked: boolean) {
+  const born = sessionWorktreeBranchForId(`workspace-${sessionId}`)
+  const session: FakeSession = { sessionId, born, branch: born, linked }
+  return session
 }
 
 /**
@@ -106,10 +118,10 @@ interface FakeSession {
 export function workOnWith(read: ChangeRequestPageDetail, fakes: WorkOnFakes = {}) {
   const created: NewChangeRequestSession[] = []
   const links: LinkedRequest[] = []
-  const sessions: FakeSession[] = (fakes.existing ?? []).map((session, index) => ({
-    ...session,
-    sessionId: SessionId(`existing-session-${String(index + 1)}`),
-  }))
+  const sessions: FakeSession[] = (fakes.existing ?? []).map((session, index) => {
+    const born = bornSession(SessionId(`existing-session-${String(index + 1)}`), session.linked)
+    return { ...born, branch: session.branch ?? born.born }
+  })
   /** One call, at `url` when the window spells the request's address otherwise. */
   const call = (url: string = read.detail.url) =>
     Effect.runPromise(
@@ -118,18 +130,20 @@ export function workOnWith(read: ChangeRequestPageDetail, fakes: WorkOnFakes = {
         remoteName: () => Effect.succeed('origin'),
         startedSession: ({ branches, linkedBranches }) =>
           Effect.sync(() => {
-            const found = sessions.find(({ branch, linked }) =>
-              branch === null
-                ? linked
-                : branches.includes(branch) || (linked && linkedBranches.includes(branch)),
+            const found = sessions.find(
+              ({ branch, born, linked }) =>
+                branches.includes(branch) ||
+                (linked && (linkedBranches.includes(branch) || branch === born)),
             )
-            return found === undefined ? null : { sessionId: found.sessionId, branch: found.branch }
+            if (found === undefined) return null
+            const { sessionId, branch, born } = found
+            return { sessionId, branch, unnamed: branch === born }
           }),
         createSession: (input) =>
           Effect.sync(() => {
             created.push(input)
             const sessionId = SessionId(`work-on-session-${String(created.length)}`)
-            sessions.push({ sessionId, branch: null, linked: false })
+            sessions.push(bornSession(sessionId, false))
             return sessionId
           }),
         nameWorktreeBranch: (sessionId, branch) =>

@@ -75,8 +75,9 @@ export interface WorkOnChangeRequestDependencies<E, R> {
 
 export interface StartedSession {
   readonly sessionId: SessionId
-  /** Null for a Session whose pending worktree no branch was named for yet. */
-  readonly branch: string | null
+  readonly branch: string
+  /** Its worktree is pending on the name it was born with, so Work on this names it. */
+  readonly unnamed: boolean
 }
 
 /** What Work on this links of the request it read. */
@@ -110,7 +111,7 @@ function readRefusal(failure: Extract<ChangeRequestOutcome<unknown>, { ok: false
 
 /**
  * Makes or moves the request's branch, then puts a Session's worktree on it: a new Session, or
- * `resume`, one an earlier call started whose worktree was never named.
+ * `resume`, a Session linking the request whose pending worktree is still on its born name.
  */
 function startBranch<E, R>(
   page: ChangeRequestPageDetail & { readonly projectPath: string },

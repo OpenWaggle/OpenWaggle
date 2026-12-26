@@ -94,7 +94,8 @@ function startedBranches(detail: ChangeRequestPageDetail['detail']) {
 
 /**
  * The Session Work on this already started for the request, linked again; `resume` when its
- * worktree was never put on a branch, so the caller names it; null when there is none.
+ * pending worktree is still on its born name (a naming that failed, or a Session the person
+ * linked and never ran), so the caller names it; null when there is none.
  */
 export function alreadyStarted<E, R>(
   page: ChangeRequestPageDetail & { readonly projectPath: string },
@@ -109,7 +110,7 @@ export function alreadyStarted<E, R>(
       ...startedBranches(detail),
     })
     if (found === null) return null
-    if (found.branch === null) return { resume: found.sessionId }
+    if (found.unnamed) return { resume: found.sessionId }
     const linked = yield* linkTo(found.sessionId, detail, dependencies)
     const push = yield* pushTarget(page, remoteName, found.branch)
     return startedWith(
