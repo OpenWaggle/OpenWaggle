@@ -1,6 +1,7 @@
 import type { WorkOnChangeRequestRefusal } from '@shared/types/change-request-work-on'
 import { networkGitOptions, runGit } from '../../adapters/git/run-git'
 import { planChangeRequestFetch } from './change-request-refs'
+import { type GitHostCredential, gitHostCredentialEnvironment } from './git-host-credential'
 import { runWithGitNetworkLock } from './mutation-lock'
 
 /*
@@ -22,6 +23,10 @@ export interface ChangeRequestHeadInput {
   readonly noun: string
   /** The head is in another repository, as the host reports it; null when the host does not say. */
   readonly crossRepository: boolean | null
+  /** The token Git signs in to the remote's host with; null leaves Git's own sign-in. */
+  readonly gitCredential?: GitHostCredential | null
+  /** What a failed fetch tells the person to do, in place of checking their sign-in. */
+  readonly signInAdvice?: string
 }
 
 export interface WorkOnRefused {
@@ -48,7 +53,7 @@ function fetchFailed(input: ChangeRequestHeadInput, stderr: string) {
   const why = stderr.trim().split('\n').at(-1)?.trim()
   return refusedWorkOn(
     'fetch-failed',
-    `Could not fetch the ${input.noun}'s head from ${input.remoteName}${why ? `: ${why}` : ''}. Check your connection and your sign-in for that remote, then try again.`,
+    `Could not fetch the ${input.noun}'s head from ${input.remoteName}${why ? `: ${why}` : ''}. ${input.signInAdvice ?? 'Check your connection and your sign-in for that remote, then try again.'}`,
   )
 }
 
@@ -68,13 +73,18 @@ export async function isAncestor(projectPath: string, ancestor: string, descenda
   return result.code === 0
 }
 
+/** The variables that sign Git in with the request's credential, when there is one. */
+function signedIn(input: ChangeRequestHeadInput) {
+  return gitHostCredentialEnvironment(input.gitCredential ?? null)
+}
+
 /** Whether the remote has a branch of the head's name; a fork's head's is never asked for. */
 async function listsHeadBranch(input: ChangeRequestHeadInput) {
   if (input.crossRepository === true) return { code: 0, listed: false, stderr: '' }
   const listed = await runGit(
     input.projectPath,
     ['ls-remote', input.remoteName, `refs/heads/${input.headRef}`],
-    networkGitOptions(HEAD_FETCH_TIMEOUT_MS),
+    networkGitOptions(HEAD_FETCH_TIMEOUT_MS, signedIn(input)),
   )
   return { code: listed.code, listed: listed.stdout.trim() !== '', stderr: listed.stderr }
 }
@@ -94,7 +104,7 @@ async function fetchUnderNetworkLock(
   const fetched = await runGit(
     input.projectPath,
     ['fetch', input.remoteName, ...refspecs],
-    networkGitOptions(HEAD_FETCH_TIMEOUT_MS),
+    networkGitOptions(HEAD_FETCH_TIMEOUT_MS, signedIn(input)),
   )
   if (fetched.code !== 0) return fetchFailed(input, fetched.stderr)
   return { branchListed, trackingRef }

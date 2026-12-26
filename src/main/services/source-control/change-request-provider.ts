@@ -10,9 +10,17 @@ import { vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import { buildHostedChangeRequestUrl } from '@shared/utils/change-request-browser-url'
 import type { SourceControlProvider } from '../../ports/source-control-provider'
 import { changeRequestService } from './change-request-service-runtime'
+
+// Work on this, in the pull request tools' module, reaches it through this peer (ADR 0098).
+export { gitSignInFor } from './git-host-sign-in'
 import { resolvesProviderCredentials } from './provider-credential'
 import { sourceControlSettingsAccess } from './source-control-runtime'
-import { openWorkingTreeSourceControl, repositoryWebUrlFor } from './working-tree-source-control'
+import type { SourceControlSettingsAccess } from './source-control-settings-access'
+import {
+  type OpenSourceControlOptions,
+  openWorkingTreeSourceControl,
+  repositoryWebUrlFor,
+} from './working-tree-source-control'
 
 export async function buildChangeRequestFallbackUrl(
   projectPath: string,
@@ -60,6 +68,31 @@ export async function resolveSourceControlProvider(
     remoteName: sourceControl.remote.name,
     remoteUrl: sourceControl.remote.url,
     webUrl: sourceControl.webUrl,
+  }
+}
+
+/**
+ * The repository and remote behind a working tree's primary remote, decided as
+ * {@link resolveSourceControlProvider} decides them, whether or not the provider has a CLI
+ * adapter: TanStack Source has none (its driver serves it, ADR 0109), so the provider read answers
+ * null for it. `provider` is the CLI adapter when there is one.
+ */
+export async function resolveSourceControlRepository(
+  projectPath: string,
+  access: SourceControlSettingsAccess = sourceControlSettingsAccess(),
+  options: OpenSourceControlOptions = {},
+) {
+  const { resolution, sourceControl } = await openWorkingTreeSourceControl(projectPath, access, {
+    probeRemote: false,
+    ...options,
+  })
+  if (resolution.kind !== 'resolved') return null
+  const { repository, remote } = resolution
+  return {
+    repository,
+    info: { id: repository.provider, host: repository.host },
+    remoteName: remote.name,
+    provider: sourceControl?.provider ?? null,
   }
 }
 

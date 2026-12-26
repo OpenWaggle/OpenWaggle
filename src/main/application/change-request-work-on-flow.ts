@@ -5,6 +5,7 @@ import type {
   WorkOnChangeRequestRefusal,
   WorkOnChangeRequestResult,
 } from '@shared/types/change-request-work-on'
+import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import * as Effect from 'effect/Effect'
 import { boundGeneratedSessionTitle } from '@shared/session-title'
 import {
@@ -16,6 +17,7 @@ import {
   prepareChangeRequestBranch,
   projectIsRepository,
 } from '../services/git/change-request-work-on-branch'
+import type { GitSignIn } from '../services/git/git-host-credential'
 import {
   alreadyStarted,
   keptUpstreamWarning,
@@ -48,6 +50,10 @@ export interface WorkOnChangeRequestDependencies<E, R> {
   ) => Effect.Effect<ChangeRequestOutcome<ChangeRequestPageDetail>, E, R>
   /** The project's remote that holds the request's repository, or null when it has none. */
   readonly remoteName: (projectPath: string) => Effect.Effect<string | null, E, R>
+  /** How Git signs in to the repository's host to fetch the request's head. */
+  readonly gitSignIn: (
+    repository: SourceControlRepositoryIdentity,
+  ) => Effect.Effect<GitSignIn, E, R>
   /**
    * The Session Work on this already started for the request in the project, on one of
    * `branches`, or on one of `linkedBranches` when it links the request, or null: a retry or a
@@ -122,6 +128,7 @@ function startBranch<E, R>(
   const { detail, projectPath } = page
   const gitLab = detail.repository.provider === 'gitlab'
   return Effect.gen(function* () {
+    const signIn = yield* dependencies.gitSignIn(detail.repository)
     const prepared = yield* prepareChangeRequestBranch({
       projectPath,
       remoteName,
@@ -131,6 +138,8 @@ function startBranch<E, R>(
       noun: gitLab ? 'merge request' : 'pull request',
       forkPrefix: gitLab ? 'mr' : 'pr',
       crossRepository: detail.crossRepository ?? null,
+      gitCredential: signIn.credential,
+      ...(signIn.advice === null ? {} : { signInAdvice: signIn.advice }),
     })
     if (!prepared.ok) return refused(prepared.reason, prepared.message)
     const sessionId =
