@@ -69,12 +69,12 @@ describe('action row fold', () => {
   it('gives way in order: GitHub to its icon, then Watch, then both into the menu', () => {
     const host = belowPx(LINKED, 'host-icon')
     const watch = belowPx(LINKED, 'watch-icon')
-    const menu = belowPx(LINKED, 'to-menu')
+    const menu = belowPx(LINKED, 'into-menu')
 
     expect(host).toBeGreaterThan(watch)
     expect(watch).toBeGreaterThan(menu)
-    expect(menu).toBeGreaterThan(belowPx(LINKED, 'linked-to-menu'))
-    expect(belowPx(LINKED, 'linked-to-menu')).toBeGreaterThan(belowPx(LINKED, 'short-merge'))
+    expect(menu).toBeGreaterThan(belowPx(LINKED, 'linked-into-menu'))
+    expect(belowPx(LINKED, 'linked-into-menu')).toBeGreaterThan(belowPx(LINKED, 'short-merge'))
   })
 
   // Checked against `TEXT_PX` in action-fold.ts: the longest merge label needs more room.

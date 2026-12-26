@@ -113,8 +113,8 @@ export type FoldStep =
   | 'host-icon'
   | 'watch-icon'
   | 'no-icons'
-  | 'to-menu'
-  | 'linked-to-menu'
+  | 'into-menu'
+  | 'linked-into-menu'
   | 'short-merge'
 
 /** How far the row has given way: the steps applied. */
@@ -127,7 +127,7 @@ function buttonPx(label: string, icon: boolean) {
 /** The width of each of the row's linked and leading buttons, Merge with its chevron, in px. */
 function leadingPx(row: ActionRow, steps: Steps) {
   const icons = !steps.has('no-icons')
-  const linked = steps.has('linked-to-menu') ? [] : row.linked
+  const linked = steps.has('linked-into-menu') ? [] : row.linked
   const lead = row.lead === null ? [] : [row.lead]
   const labels = steps.has('short-merge')
     ? row.merge.map((label) => SHORT_MERGE_LABEL[label] ?? label)
@@ -139,10 +139,10 @@ function leadingPx(row: ActionRow, steps: Steps) {
 
 /** The width of Watch, the host's button and the ⋯ menu's, where the row shows them, in px. */
 function trailingPx(row: ActionRow, steps: Steps) {
-  const inRow = !steps.has('to-menu')
+  const inRow = !steps.has('into-menu')
   const watchPx = steps.has('watch-icon') ? ICON_BUTTON_PX : buttonPx('Watching', true)
   const hostPx = steps.has('host-icon') ? ICON_BUTTON_PX : buttonPx(row.host, true)
-  const menuHolds = row.menu || !inRow || (steps.has('linked-to-menu') && row.linked.length > 0)
+  const menuHolds = row.menu || !inRow || (steps.has('linked-into-menu') && row.linked.length > 0)
   return [
     ...(row.watch && inRow ? [watchPx] : []),
     ...(inRow ? [hostPx] : []),
@@ -170,8 +170,8 @@ function stepsOf(row: ActionRow) {
     'host-icon',
     ...(row.watch ? (['watch-icon'] as const) : []),
     'no-icons',
-    'to-menu',
-    ...(row.linked.length > 0 ? (['linked-to-menu'] as const) : []),
+    'into-menu',
+    ...(row.linked.length > 0 ? (['linked-into-menu'] as const) : []),
     ...(row.merge.length > 0 ? (['short-merge'] as const) : []),
   ]
   return steps
@@ -192,7 +192,7 @@ export function foldPoints(row: ActionRow) {
 export function actionFold(row: ActionRow) {
   const points = foldPoints(row)
   const at = (step: FoldStep) => points.get(step) ?? 'never'
-  const menuFrom = at('to-menu')
+  const menuFrom = at('into-menu')
   return {
     hostLabel: hideBelow(at('host-icon')),
     watchLabel: hideBelow(at('watch-icon')),
@@ -203,10 +203,10 @@ export function actionFold(row: ActionRow) {
     toMenu: hideBelow(menuFrom),
     inMenu: showBelow(menuFrom),
     /** Open in Changes and a linked request's Work on this move into the menu at some width. */
-    linkedMovesToMenu: at('linked-to-menu') !== 'never',
+    linkedMovesToMenu: at('linked-into-menu') !== 'never',
     /** Open in Changes and a linked request's Work on this. */
-    linkedToMenu: hideBelow(at('linked-to-menu')),
-    linkedInMenu: showBelow(at('linked-to-menu')),
+    linkedToMenu: hideBelow(at('linked-into-menu')),
+    linkedInMenu: showBelow(at('linked-into-menu')),
     mergeLong: hideBelow(at('short-merge')),
     mergeShort: showBelow(at('short-merge')),
     /** The ⋯ menu is there: it has items of its own, or something moves in at some width. */
