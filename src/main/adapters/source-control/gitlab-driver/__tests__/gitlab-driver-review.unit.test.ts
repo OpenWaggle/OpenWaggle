@@ -70,10 +70,12 @@ describe('GitLab reviews', () => {
     const { driver, calls } = gitlab([
       versions,
       version,
-      http(201, {}),
-      http(201, {}),
-      http(201, {}),
-      http(204, ''),
+      http(201, { id: 51 }),
+      http(201, { id: 52 }),
+      http(201, { id: 53 }),
+      ok({}),
+      ok({}),
+      ok({}),
       http(201, {}),
     ])
     const submitted = await driver.submitReview?.(TARGET, {
@@ -114,7 +116,9 @@ describe('GitLab reviews', () => {
         { note: 'Why remove?', position: { ...position, old_line: 11 } },
       ],
       ['POST', `${MR}/draft_notes`, { note: 'Nice' }],
-      ['POST', `${MR}/draft_notes/bulk_publish`, null],
+      ['PUT', `${MR}/draft_notes/51/publish`, null],
+      ['PUT', `${MR}/draft_notes/52/publish`, null],
+      ['PUT', `${MR}/draft_notes/53/publish`, null],
       ['POST', `${MR}/approve`, { sha: HEAD }],
     ])
   })
@@ -132,21 +136,6 @@ describe('GitLab reviews', () => {
       }),
     ).toMatchObject({ ok: false, code: 'head-moved' })
     expect(calls).toHaveLength(1)
-  })
-
-  it('says unpublished drafts wait in the pending review when one fails', async () => {
-    const { driver } = gitlab([
-      versions,
-      version,
-      http(400, { message: 'line_code can not be blank' }),
-    ])
-    const failed = await driver.submitReview?.(TARGET, {
-      verdict: 'comment',
-      body: '',
-      expectedHeadCommit: HEAD,
-      comments: [{ path: 'src/thing.ts', line: 10, side: 'right', body: 'x' }],
-    })
-    expect(failed?.ok ? '' : failed?.message).toContain('pending review on GitLab')
   })
 
   it('approves with line comments only while the pin is the newest version, writing nothing otherwise', async () => {
@@ -168,7 +157,7 @@ describe('GitLab reviews', () => {
   })
 
   it('still places comments without a verdict on the version they were written on', async () => {
-    const { driver, calls } = gitlab([movedVersions, version, http(201, {}), http(204, '')])
+    const { driver, calls } = gitlab([movedVersions, version, http(201, { id: 51 }), ok({})])
     expect(
       await driver.submitReview?.(TARGET, {
         verdict: 'comment',

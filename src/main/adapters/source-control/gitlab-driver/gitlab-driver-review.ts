@@ -17,10 +17,11 @@ import {
 } from './gitlab-driver-context'
 import { DiffEntrySchema, type GitlabDiffEntry } from './gitlab-driver-diffs'
 import { restWrite } from './gitlab-driver-mutation'
+import { postDrafts } from './gitlab-driver-review-drafts'
 
 /*
  * A review on GitLab. Line comments go out as draft notes on the version the person read (its
- * head is the review's pin), then GitLab publishes them together, so they land as one review.
+ * head is the review's pin), then are published by id (`gitlab-driver-review-drafts.ts`).
  * An approval is a separate call pinned to the same head, and it comes last. So that a moved head
  * cannot leave comments published and the approval refused, a pinned approval first checks that
  * the pin is still the head and answers head-moved with nothing written: the versions read does it
@@ -29,8 +30,8 @@ import { restWrite } from './gitlab-driver-mutation'
  * are the verdicts declared.
  *
  * Calls: a body alone is one; an approval adds one, and one more read when it also has a body
- * alone; line comments add the versions, the pinned version, one draft per comment (and one for a
- * body) and the publish.
+ * alone; line comments add the versions, the pinned version, and one draft and one publish per
+ * comment and for a body: 2 + 2 × (N + 1 when there is a body), and an approval's one.
  */
 
 const HTTP_CONFLICT_SENTENCE = /sha does not match|head of source branch/iu
@@ -151,17 +152,7 @@ async function publishLineComments(
     drafts.push({ note: comment.body, position: positionOf(pinned.value.version, entry, comment) })
   }
   if (input.body.trim() !== '') drafts.push({ note: input.body })
-  const path = `${mergeRequestPath(target.repository, target.number)}/draft_notes`
-  for (const draft of drafts) {
-    const made = await restWrite(api, target, { method: 'POST', path, body: draft })
-    if (!made.ok) {
-      return gitlabFailure(
-        made.code,
-        `${made.message} The comments saved before it wait unpublished in your pending review on GitLab.`,
-      )
-    }
-  }
-  return restWrite(api, target, { method: 'POST', path: `${path}/bulk_publish` })
+  return postDrafts(api, target, drafts)
 }
 
 async function approve(api: GitlabApi, target: ChangeRequestTarget, head: string | undefined) {
