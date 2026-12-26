@@ -44,7 +44,8 @@ export function sanitizeChatsHeightPx(value: unknown) {
 /**
  * The default order before Pull requests joined it (issue #702). The sidebar saves the order with
  * its other preferences, so an install up to 1.0.0-beta.58 holds exactly this unless the person
- * arranged the pages.
+ * arranged the pages. Change it only to drop a page that `SIDEBAR_PAGE_IDS` drops: a saved order
+ * is compared with it after the ids that no longer exist are dropped.
  */
 const PAGE_ORDER_BEFORE_PULL_REQUESTS: readonly SidebarPageId[] = [
   'scheduled',

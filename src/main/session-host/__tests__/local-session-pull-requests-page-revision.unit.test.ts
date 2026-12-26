@@ -99,6 +99,39 @@ describe('Local Session Pull requests page revision (41)', () => {
     }
   })
 
+  it.each([
+    ['names no section', [{ kind: 'value', value: TARGET }], 40],
+    ['leaves the section undefined', [{ kind: 'value', value: TARGET }, { kind: 'undefined' }], 40],
+    [
+      'names a section no Host knows',
+      [
+        { kind: 'value', value: TARGET },
+        { kind: 'value', value: 'bogus' },
+      ],
+      41,
+    ],
+    [
+      'sends null for the section',
+      [
+        { kind: 'value', value: TARGET },
+        { kind: 'value', value: null },
+      ],
+      41,
+    ],
+    [
+      'passes the third argument as undefined',
+      [{ kind: 'value', value: TARGET }, { kind: 'value', value: 'checks' }, { kind: 'undefined' }],
+      41,
+    ],
+  ] as const)(
+    'needs the revision its arguments decide for a read that %s',
+    (_what, args, revision) => {
+      // Either Host refuses the first four. What matters is that none reaches a revision-40 Host
+      // in a form it would decode as something else.
+      expect(requiredHostUiRevision({ channel: 'change-request:read', args })).toBe(revision)
+    },
+  )
+
   it('answers the page’s two reads while the Host drains', () => {
     for (const channel of HOST_UI_REVISION_41_READ_ONLY_CHANNELS) {
       expect(isReadOnlyHostUiInvocation(channel, [])).toBe(true)

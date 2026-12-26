@@ -41,6 +41,7 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 }
 
 const COPY = { from: 'comb', to: 'ext:obsidian/vault' }
+const REQUEST = { url: 'https://github.com/acme/widgets/pull/7' }
 
 /*
  * Revision 40 runs Memory providers together (ADR 0097). A revision-39 Host does not know the
@@ -50,7 +51,7 @@ const COPY = { from: 'comb', to: 'ext:obsidian/vault' }
 describe('Local Session Memory providers revision (40)', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('is the current revision, and advertises Memory providers from it', () => {
+  it('advertises Memory providers from revision 40, one behind the current one', () => {
     expect(LOCAL_SESSION_MEMORY_PROVIDERS_REVISION).toBe(40)
     expect(LOCAL_SESSION_CURRENT_REVISION).toBe(41)
     expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([41])
@@ -103,10 +104,13 @@ describe('Local Session Memory providers revision (40)', () => {
     ['change-request-watch:start', 'watching change requests'],
     ['change-request-watch:stop', 'watching change requests'],
     ['change-request:read', "reading a change request's checks and conversation"],
+    ['change-request:read', 'the Pull requests page', [REQUEST, 'detail']],
+    ['change-request:read', 'the Pull requests page', [REQUEST, 'checks', { fresh: true }]],
     ['change-requests:list', 'the Pull requests page'],
     ['source-control:save-host-token', 'saving source control tokens'],
     ['source-control:remove-host-token', 'saving source control tokens'],
-  ] as const)('names what a revision-39 Host lacks before sending %s', async (channel, lacks) => {
+  ] as const)('names what a revision-39 Host lacks before sending %s (%s)', async (...row) => {
+    const [channel, lacks, args] = row
     vi.mocked(openLocalSessionConnection).mockResolvedValue(
       fromPartial({
         socket: { destroy: vi.fn() },
@@ -124,7 +128,7 @@ describe('Local Session Memory providers revision (40)', () => {
     await expect(
       executeLocalSessionCommand({
         paths: resolveLocalSessionHostPaths({ userDataRoot: '/test-profile' }),
-        payload: hostUi(channel),
+        payload: hostUi(channel, args),
         clientKind: 'gui',
         clientVersion: 'test',
         supportedRevisions: [39],
