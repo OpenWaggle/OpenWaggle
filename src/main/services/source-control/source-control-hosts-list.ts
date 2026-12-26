@@ -1,6 +1,7 @@
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import {
   type ProviderCredentialInUse,
+  type SourceControlCli,
   type SourceControlHostCredentialState,
   type SourceControlHostEntry,
   type SourceControlHostsOverview,
@@ -224,18 +225,42 @@ export async function listSourceControlHosts(
   return overview
 }
 
+/** How long the page trusts a CLI's installed check: installing gh or glab is rare. */
+const CLI_CHECK_KEEP_MS = 60_000
+const cliChecks = new Map<
+  SourceControlCli,
+  { readonly at: number; readonly installed: Promise<boolean> }
+>()
+
+/** The live installed check, run at most once a minute per CLI. */
+function rememberedCliInstalled(cli: SourceControlCli) {
+  const kept = cliChecks.get(cli)
+  if (kept !== undefined && Date.now() - kept.at < CLI_CHECK_KEEP_MS) return kept.installed
+  const installed = LIVE_SOURCE_CONTROL_CONFIGURATION_DEPS.isCliInstalled(cli)
+  cliChecks.set(cli, { at: Date.now(), installed })
+  return installed
+}
+
 /**
  * The hosts the Pull requests page reads (ADR 0108): each with a decided provider and a
  * credential in use now, and github.com when only an environment token names it. None when
  * nothing is connected, so a person with no account makes no host call; one who signs in later
- * is read at the next call.
+ * is read at the next call. A CLI is checked only when its config lists a host, and its answer
+ * is kept a minute, so a CLI installed since is seen within that minute.
  */
 export async function connectedChangeRequestHosts(
   access: SourceControlSettingsAccess,
   deps: Partial<SourceControlConfigurationDeps> = {},
   credentialDeps: HostCredentialOverviewDeps = LIVE_HOST_CREDENTIAL_OVERVIEW_DEPS,
 ) {
-  const overview = await listSourceControlHosts(access, deps, credentialDeps)
+  const cliHosts = (deps.readCliHosts ?? LIVE_SOURCE_CONTROL_CONFIGURATION_DEPS.readCliHosts)()
+  const isInstalled = deps.isCliInstalled ?? rememberedCliInstalled
+  const listedDeps: SourceControlConfigurationDeps = {
+    readCliHosts: () => cliHosts,
+    isCliInstalled: async (cli) =>
+      (await cliHosts)[cli === 'gh' ? 'github' : 'gitlab'].length > 0 && isInstalled(cli),
+  }
+  const overview = await listSourceControlHosts(access, listedDeps, credentialDeps)
   const hosts = overview.hosts.flatMap((entry) =>
     entry.provider === null || entry.unsupported || (entry.credential?.inUse ?? null) === null
       ? []

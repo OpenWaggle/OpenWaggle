@@ -83,6 +83,7 @@ export function dispatchChangeRequestPageRead(
     if (hosts?.length === 0) return empty
     const { api, cause } = yield* loadChangeRequestPageModule
     if (api === null) return yield* unavailable(channel, cause)
-    return yield* api.runChangeRequestPageRead(channel, args, LIVE_PULL_REQUEST_TOOL_BACKEND)
+    // The hosts just read serve the module too, so one read asks for them once.
+    return yield* api.runChangeRequestPageRead(channel, args, LIVE_PULL_REQUEST_TOOL_BACKEND, hosts)
   })
 }

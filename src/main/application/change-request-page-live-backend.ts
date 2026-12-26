@@ -4,6 +4,7 @@ import { changeRequestProjectPaths } from '../session-host/change-request-page-s
 import type {
   ChangeRequestPageBackend,
   ChangeRequestProjectRepository,
+  ChangeRequestPageHost,
 } from '../services/source-control/change-request-page-backend'
 import { createProjectCatalogue } from '../services/source-control/change-request-project-catalogue'
 import { createLiveSourceControlResolutionDeps } from '../services/source-control/live-resolution-deps'
@@ -52,12 +53,18 @@ const catalogue = createProjectCatalogue({
   concurrency: PROJECT_RESOLUTION_CONCURRENCY,
 })
 
-/** The live backend of the page's reads and writes, over the service the tools use. */
-export function liveChangeRequestPageBackend(tools: PullRequestToolBackend) {
+/**
+ * The live backend of the page's reads and writes, over the service the tools use. `hosts` is the
+ * answer the routing already read for this call; without it the backend reads them itself.
+ */
+export function liveChangeRequestPageBackend(
+  tools: PullRequestToolBackend,
+  hosts: readonly ChangeRequestPageHost[] | null = null,
+) {
   const backend: ChangeRequestPageBackend = {
     service: tools.service,
     access: tools.access,
-    hosts: liveHosts,
+    hosts: hosts === null ? liveHosts : async () => hosts,
     projects: catalogue.projects,
     projectOf: catalogue.projectOf,
   }

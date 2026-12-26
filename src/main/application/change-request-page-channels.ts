@@ -15,7 +15,10 @@ import {
   writeChangeRequestFromWindow,
 } from '../services/source-control/change-request-page-api'
 import { createLogger } from '../logger'
-import type { ChangeRequestPageBackend } from '../services/source-control/change-request-page-backend'
+import type {
+  ChangeRequestPageBackend,
+  ChangeRequestPageHost,
+} from '../services/source-control/change-request-page-backend'
 import { listChangeRequestLinkedSessions } from './change-request-linked-sessions'
 import { liveChangeRequestPageBackend } from './change-request-page-live-backend'
 import {
@@ -108,13 +111,17 @@ function withTarget<A, E, R>(
   )
 }
 
-/** Runs one of the page's reads over the service the pull request tools use. */
+/**
+ * Runs one of the page's reads over the service the pull request tools use, with the connected
+ * hosts the routing read for this call when it read them.
+ */
 export function runChangeRequestPageRead(
   channel: ChangeRequestPageReadChannel,
   args: readonly unknown[],
   tools: PullRequestToolBackend,
+  hosts: readonly ChangeRequestPageHost[] | null = null,
 ) {
-  const backend = liveChangeRequestPageBackend(tools)
+  const backend = liveChangeRequestPageBackend(tools, hosts)
   return match(channel)
     .with('change-requests:list', () =>
       requireHostUiArgCount(args, 1, TWO_ARGUMENTS).pipe(

@@ -7,6 +7,7 @@ import {
 } from '../../../application/change-request-page-channels'
 import { SqliteChangeRequestReviewDraftRepositoryLive } from '../../sqlite-change-request-review-draft-repository'
 import { SqliteChangeRequestSessionWorkspacesLive } from '../../sqlite-change-request-session-workspaces'
+import type { ChangeRequestPageHost } from '../../../services/source-control/change-request-page-backend'
 import type { PullRequestToolBackend } from './pull-request-tool-context'
 
 /*
@@ -19,8 +20,9 @@ export function runChangeRequestPageRead(
   channel: ChangeRequestPageReadChannel,
   args: readonly unknown[],
   tools: PullRequestToolBackend,
+  hosts: readonly ChangeRequestPageHost[] | null = null,
 ) {
-  return runRead(channel, args, tools)
+  return runRead(channel, args, tools, hosts)
 }
 
 export function runChangeRequestPageChannel(

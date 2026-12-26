@@ -9,19 +9,33 @@ import { dispatchChangeRequestPageRead } from '../host-ui-change-request-page-ch
 
 const loads = vi.hoisted(() => {
   const hosts: { readonly provider: string; readonly host: string }[] = []
-  return { module: 0, hosts }
+  const handed: unknown[] = []
+  return { module: 0, hosts, reads: 0, handed }
 })
 
 vi.mock('../../adapters/pi/pull-request-tools/pull-request-tools-extension', () => ({
   LIVE_PULL_REQUEST_TOOL_BACKEND: {},
   loadPullRequestTools: async () => {
     loads.module += 1
-    return { runChangeRequestPageRead: () => Effect.succeed('read in the module') }
+    return {
+      runChangeRequestPageRead: (
+        _channel: string,
+        _args: unknown,
+        _tools: unknown,
+        hosts: unknown,
+      ) => {
+        loads.handed.push(hosts)
+        return Effect.succeed('read in the module')
+      },
+    }
   },
 }))
 
 vi.mock('../../services/source-control/source-control-hosts-list', () => ({
-  connectedChangeRequestHosts: async () => loads.hosts,
+  connectedChangeRequestHosts: async () => {
+    loads.reads += 1
+    return loads.hosts
+  },
 }))
 
 vi.mock('../../services/source-control/source-control-runtime', () => ({
@@ -32,6 +46,8 @@ describe('the routing of the Pull requests page reads', () => {
   beforeEach(() => {
     loads.module = 0
     loads.hosts = []
+    loads.reads = 0
+    loads.handed = []
   })
 
   it('answers the figure and the list empty, loading no module, with no connected host', async () => {
@@ -54,6 +70,9 @@ describe('the routing of the Pull requests page reads', () => {
     )
 
     expect(figure).toBe('read in the module')
+    // host-ui-change-request-page-channels.ts read the hosts, then the module read them again.
+    expect(loads.reads).toBe(1)
+    expect(loads.handed).toEqual([[{ provider: 'github', host: 'github.com' }]])
     loads.hosts = []
     await Effect.runPromise(dispatchChangeRequestPageRead('change-request:read', []))
     expect(loads.module).toBe(2)
