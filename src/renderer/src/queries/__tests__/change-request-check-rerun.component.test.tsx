@@ -47,6 +47,29 @@ function shown(outcome: ChangeRequestOutcome<ChangeRequestChecks> | null) {
   )
 }
 
+/**
+ * Whether the module forgot `url`'s re-run: a map entry of it holding a re-run (`held`) was
+ * deleted. Other maps key by the address too (the refresh's fresh reads).
+ */
+function watchForgetting(url: string) {
+  const forgotten: string[] = []
+  const remove = Map.prototype.delete
+  const spy = vi.spyOn(Map.prototype, 'delete').mockImplementation(function (
+    this: Map<unknown, unknown>,
+    key: unknown,
+  ) {
+    const value = this.get(key)
+    if (key === url && typeof value === 'object' && value !== null && 'held' in value) {
+      forgotten.push(url)
+    }
+    return remove.call(this, key)
+  })
+  return {
+    forgotten: () => forgotten.length > 0,
+    stop: () => spy.mockRestore(),
+  }
+}
+
 async function advance(ms: number) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(ms)
@@ -68,6 +91,8 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.useRealTimers()
+  // A failed expectation skips a test's own `stop`.
+  vi.restoreAllMocks()
 })
 
 describe('a re-run check', () => {
@@ -253,6 +278,39 @@ describe('the hold of a re-run check', () => {
       'lint-1 pending Re-running…',
       'unit-2 pending',
     ])
+    detail.unmount()
+  })
+
+  // Fails without `endRerun` deleting the entry (change-request-check-reruns.ts): a re-run's
+  // entry stayed in the module's map for the window's life.
+  it('is forgotten once its rows settled and its timed reads are made', async () => {
+    const detail = await rerun([check('run-1')], ['run-1'], checksRead([]))
+    const url = `https://github.com/o/r/pull/${request}`
+    mocks.readChangeRequest.mockResolvedValue(checksRead([check('run-2', 'pending')]))
+    const watch = watchForgetting(url)
+    await advance(6_000)
+    expect(shown(detail.result.current.checks.outcome)).toEqual(['run-2 pending'])
+    expect(watch.forgotten()).toBe(false)
+
+    await advance(10_000)
+
+    expect(watch.forgotten()).toBe(true)
+    watch.stop()
+    detail.unmount()
+  })
+
+  it('is forgotten at its 2 minutes, though no read settled it', async () => {
+    const detail = await rerun([check('run-1')], ['run-1'], checksRead([]))
+    const url = `https://github.com/o/r/pull/${request}`
+    const watch = watchForgetting(url)
+    await advance(20_000)
+    expect(watch.forgotten()).toBe(false)
+
+    await advance(100_000)
+
+    expect(shown(detail.result.current.checks.outcome)).toEqual([])
+    expect(watch.forgotten()).toBe(true)
+    watch.stop()
     detail.unmount()
   })
 

@@ -13,8 +13,9 @@ import { changeRequestQueryKeys } from './linked-change-request-keys'
  * that check's row is held as waiting, for 2 minutes at most.
  */
 
-/** When the shown detail reads the checks again after a re-run, in ms after its answer. */
-const RERUN_READS_MS = [5_000, 15_000] as const
+/** When a reader of the checks reads them again after a re-run, in ms after its answer. */
+const LAST_RERUN_READ_MS = 15_000
+const RERUN_READS_MS = [5_000, LAST_RERUN_READ_MS] as const
 /** The longest a re-run check's row is held. */
 const RERUN_HOLD_MS = 2 * 60_000
 /** What a held row says while its new run is not listed. */
@@ -139,14 +140,15 @@ function mergeHeld(value: ChangeRequestChecks, held: readonly ChangeRequestCheck
  */
 export function heldCheckRows(url: string, read: ChecksOutcome) {
   const rerun = reruns.get(url)
-  if (rerun === undefined || rerun.held.length === 0 || !read.ok) return read
+  if (rerun === undefined) return read
+  if (rerun.held.length === 0) endRerun(url, rerun)
+  if (rerun.held.length === 0 || !read.ok) return read
   const pending =
     Date.now() - rerun.at < RERUN_HOLD_MS && read.value.headCommit === rerun.headCommit
       ? unsettled(rerun, read.value.checks)
       : []
   if (pending.length === 0) {
-    // The entry stays, with nothing held, so the timed reads keep their time.
-    reruns.set(url, { ...rerun, held: [], read: null })
+    endRerun(url, rerun)
     return read
   }
   reruns.set(url, { ...rerun, read })
@@ -160,13 +162,27 @@ export function heldCheckRows(url: string, read: ChecksOutcome) {
  */
 function endHold(queryClient: QueryClient, url: string) {
   const rerun = reruns.get(url)
-  if (rerun === undefined || rerun.held.length === 0) return
-  reruns.set(url, { ...rerun, held: [], read: null })
+  if (rerun === undefined) return
+  endRerun(url, rerun)
+  if (rerun.held.length === 0) return
   const queryKey = changeRequestQueryKeys.changeRequestChecks(url)
   const shown = queryClient.getQueryState<ChecksOutcome>(queryKey)
   const held = shown?.data?.ok === true && shown.data.value.checks.some(isHeld)
   if (rerun.read === null || !held) return
   queryClient.setQueryData(queryKey, rerun.read, { updatedAt: shown.dataUpdatedAt })
+}
+
+/**
+ * Ends `url`'s hold. The entry is dropped once its last timed read is made; until then it stays,
+ * with nothing held, so the timed reads keep their time.
+ */
+function endRerun(url: string, rerun: CheckRerun) {
+  if (Date.now() - rerun.at < LAST_RERUN_READ_MS) {
+    reruns.set(url, { ...rerun, held: [], read: null })
+    return
+  }
+  reruns.delete(url)
+  notify()
 }
 
 function isHeld(check: ChangeRequestCheck) {

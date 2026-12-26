@@ -68,6 +68,7 @@ function changed() {
 
 afterEach(() => {
   vi.useRealTimers()
+  vi.restoreAllMocks()
 })
 
 beforeEach(() => {
@@ -143,5 +144,24 @@ describe("rounds of a request's reads", () => {
     expect(mocks.readChangeRequest).toHaveBeenCalledTimes(3)
     await wait(1000)
     await act(() => writing)
+  })
+
+  // Fails without the `delete` in `stopReadRounds` (change-request-read-rounds.ts): the request's
+  // emptied entry stayed in the client's map until the client went away.
+  it('keeps no entry for a request whose waiting round the closing events dropped', async () => {
+    const { result, unmount } = renderHookWithQueryClient(() => useChangeRequestDetail(URL))
+    await waitFor(() => expect(result.current.outcome).not.toBeNull())
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    answerReadsIn(400)
+    changed()
+    await wait(100)
+    changed()
+    // The first round settled at 400 ms; the one it wanted waits 300 ms more.
+    await wait(400)
+    const deleted = vi.spyOn(Map.prototype, 'delete')
+
+    unmount()
+
+    expect(deleted.mock.calls.some(([key]) => key === KEY)).toBe(true)
   })
 })

@@ -81,11 +81,16 @@ export function readRoundsSoon(queryClient: QueryClient, keys: Iterable<string>,
   }
 }
 
-/** Drops the rounds waiting for this client, whose events stopped. */
+/**
+ * Drops the rounds waiting for this client, whose events stopped, and the entries left with
+ * nothing to run. A running round's entry stays until the round settles, which deletes it.
+ */
 export function stopReadRounds(queryClient: QueryClient) {
-  for (const rounds of ROUNDS.get(queryClient)?.values() ?? []) {
+  const byKey = ROUNDS.get(queryClient)
+  for (const [key, rounds] of byKey ?? []) {
     if (rounds.timer !== null) clearTimeout(rounds.timer)
     rounds.timer = null
     rounds.wanted = false
+    if (rounds.running === 0) byKey?.delete(key)
   }
 }
