@@ -11,6 +11,13 @@ import {
   prepareChangeRequestBranch,
   projectIsRepository,
 } from '../services/git/change-request-work-on-branch'
+import {
+  alreadyStarted,
+  keptUpstreamWarning,
+  linkTo,
+  NOT_LINKED,
+  startedWith,
+} from './change-request-work-on-started'
 
 /*
  * "Work on this" (issue #702 story 44, ADR 0108): a new Session in the request's project whose
@@ -91,19 +98,6 @@ function closedRefusal(detail: ChangeRequestPageDetail['detail'], noun: string) 
       )
 }
 
-type Started = Extract<WorkOnChangeRequestResult, { status: 'started' }>
-
-/** What is wrong with a Session that exists, said once with the answer that names it. */
-function startedWith(started: Started, problems: readonly (string | null)[]) {
-  const said = problems.filter((problem) => problem !== null)
-  const result: WorkOnChangeRequestResult =
-    said.length === 0 ? started : { ...started, warning: said.join(' ') }
-  return result
-}
-
-const NOT_LINKED =
-  'The request could not be linked to it, so link it from the Session to watch it there.'
-
 function readRefusal(failure: Extract<ChangeRequestOutcome<unknown>, { ok: false }>) {
   return refused(failure.code === 'unsupported' ? 'unsupported' : 'fetch-failed', failure.message)
 }
@@ -152,71 +146,11 @@ function startBranch<E, R>(
           : `The Session's worktree could not be put on ${prepared.branch}, so its first Run starts on a branch of its own; check out ${prepared.branch} there.`,
         prepared.keptUpstream === null
           ? null
-          : `Your branch ${prepared.branch} already tracks ${prepared.keptUpstream}, so OpenWaggle left it as it was: a push goes there, not to the ${gitLab ? 'merge request' : 'pull request'}.`,
+          : keptUpstreamWarning(prepared.branch, prepared.keptUpstream, detail),
         linked ? null : NOT_LINKED,
       ],
     )
   }).pipe(Effect.uninterruptible)
-}
-
-function linkTo<E, R>(
-  sessionId: SessionId,
-  detail: ChangeRequestPageDetail['detail'],
-  dependencies: WorkOnChangeRequestDependencies<E, R>,
-) {
-  return dependencies
-    .link(sessionId, {
-      url: detail.url,
-      title: detail.title,
-      headRef: detail.headRef,
-      baseRef: detail.baseRef,
-    })
-    .pipe(Effect.catch(() => Effect.succeed(false)))
-}
-
-/**
- * The branches a Session Work on this started for the request can be on. A fork's request is
- * never on the bare head name, so a Session there is someone else's. When the host does not say
- * whether the head is a fork's, the bare name counts only for a Session that links the request:
- * Git decided which name the first call made, and an unlinked Session on that name may be
- * unrelated work.
- */
-function startedBranches(detail: ChangeRequestPageDetail['detail']) {
-  const prefix = detail.repository.provider === 'gitlab' ? 'mr' : 'pr'
-  const forkBranch = `${prefix}-${String(detail.number)}-${detail.headRef}`
-  const none: readonly string[] = []
-  if (detail.crossRepository === true) return { branches: [forkBranch], linkedBranches: none }
-  if (detail.crossRepository === false) {
-    return { branches: [detail.headRef, forkBranch], linkedBranches: none }
-  }
-  return { branches: [forkBranch], linkedBranches: [detail.headRef] }
-}
-
-/** The Session Work on this already started for the request, linked again, or null. */
-function alreadyStarted<E, R>(
-  page: ChangeRequestPageDetail & { readonly projectPath: string },
-  dependencies: WorkOnChangeRequestDependencies<E, R>,
-) {
-  const { detail, projectPath } = page
-  return Effect.gen(function* () {
-    const found = yield* dependencies.startedSession({
-      url: detail.url,
-      projectPath,
-      ...startedBranches(detail),
-    })
-    if (found === null) return null
-    const linked = yield* linkTo(found.sessionId, detail, dependencies)
-    return startedWith(
-      {
-        status: 'started',
-        sessionId: found.sessionId,
-        projectPath,
-        branch: found.branch,
-        pushesToRequest: found.branch === detail.headRef && detail.crossRepository !== true,
-      },
-      [linked ? null : NOT_LINKED],
-    )
-  })
 }
 
 /** The calls for one request run one after the other, so a second click finds the first's. */
@@ -274,7 +208,7 @@ function workOn<E, R>(url: string, dependencies: WorkOnChangeRequestDependencies
       )
     }
     const page = { ...read.value, projectPath }
-    const started = yield* alreadyStarted(page, dependencies)
+    const started = yield* alreadyStarted(page, remoteName, dependencies)
     if (started !== null) return started
     return yield* startBranch(page, remoteName, dependencies)
   })

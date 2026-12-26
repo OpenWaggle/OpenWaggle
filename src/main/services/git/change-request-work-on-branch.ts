@@ -93,7 +93,7 @@ async function moveExistingBranch(
 }
 
 /** The upstream a local branch tracks (`origin/main`), or null when it has none or is new. */
-async function upstreamOf(projectPath: string, branch: string) {
+export async function upstreamOf(projectPath: string, branch: string) {
   const result = await runGit(projectPath, [
     'rev-parse',
     '--abbrev-ref',

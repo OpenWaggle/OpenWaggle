@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { FORK, page, repositories, workOnWith } from './change-request-work-on.test-support'
+import {
+  FORK,
+  git,
+  page,
+  repositories,
+  SAME_REPOSITORY,
+  workOnWith,
+} from './change-request-work-on.test-support'
 
 /* Which Session a Work on this call answers as the one it already started (#743 review 2a). */
 
@@ -32,5 +39,24 @@ describe('Work on this, finding the Session it started', () => {
     expect(await unlinked.call()).toMatchObject({ sessionId: 'work-on-session-1' })
     expect(await linked.call()).toMatchObject({ sessionId: 'existing-session-1', branch: 'patch' })
     expect(linked.created).toEqual([])
+  })
+
+  // change-request-work-on-flow.ts answered a found Session with pushesToRequest: true and no
+  // warning, though its branch kept its own upstream on the first call.
+  it('says again on a retry that a branch kept its own upstream', async () => {
+    const { project } = await repositories()
+    await git(project, ['branch', '--track', 'feature', 'origin/main'])
+    const { call } = workOnWith(page(project, { ...SAME_REPOSITORY, crossRepository: false }))
+
+    const first = await call()
+    const retry = await call()
+
+    expect(retry).toEqual(first)
+    expect(retry).toMatchObject({
+      sessionId: 'work-on-session-1',
+      pushesToRequest: false,
+      warning:
+        'Your branch feature already tracks origin/main, so OpenWaggle left it as it was: a push goes there, not to the pull request.',
+    })
   })
 })
