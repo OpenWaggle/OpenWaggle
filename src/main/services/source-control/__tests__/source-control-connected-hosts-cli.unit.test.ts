@@ -10,7 +10,9 @@ import { memoryAccess } from './source-control-settings-memory'
 
 const spawned = vi.hoisted(() => {
   const commands: string[] = []
-  return { commands }
+  /** Each check's answer in turn; a yes once these run out. */
+  const answers: boolean[] = []
+  return { commands, answers }
 })
 
 vi.mock('../../../adapters/git/child-process-run', () => ({
@@ -18,7 +20,7 @@ vi.mock('../../../adapters/git/child-process-run', () => ({
     spawned.commands.push(command)
     return {}
   },
-  exitedCleanly: () => true,
+  exitedCleanly: () => spawned.answers.shift() ?? true,
 }))
 
 const credentialDeps = { tokens: async () => memoryTokenStore([]), environment: () => ({}) }
@@ -34,6 +36,7 @@ function hosts(github: readonly { readonly host: string }[]) {
 
 afterEach(() => {
   spawned.commands = []
+  spawned.answers = []
   vi.restoreAllMocks()
 })
 
@@ -55,6 +58,20 @@ describe("the page's CLI checks", () => {
     now.mockReturnValue(1_060_001)
     await hosts([{ host: 'github.com' }])
 
+    expect(spawned.commands).toEqual(['gh', 'gh'])
+  })
+
+  // source-control-hosts-list.ts kept a no for the minute, so a gh that timed out on a busy start
+  // read as absent until the minute was over.
+  it('checks again at the next call after a no', async () => {
+    vi.spyOn(Date, 'now').mockReturnValue(2_000_000)
+    spawned.answers = [false, true]
+
+    const first = await hosts([{ host: 'github.com' }])
+    const second = await hosts([{ host: 'github.com' }])
+
+    expect(first).toEqual([])
+    expect(second).toEqual([{ provider: 'github', host: 'github.com' }])
     expect(spawned.commands).toEqual(['gh', 'gh'])
   })
 })

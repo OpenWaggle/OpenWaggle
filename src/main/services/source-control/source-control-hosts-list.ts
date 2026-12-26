@@ -232,11 +232,18 @@ const cliChecks = new Map<
   { readonly at: number; readonly installed: Promise<boolean> }
 >()
 
-/** The live installed check, run at most once a minute per CLI. */
+/**
+ * The live installed check, run at most once a minute per CLI. Only a yes is kept: a no may be
+ * the `--version` timeout on a busy start, so the next call checks again.
+ */
 function rememberedCliInstalled(cli: SourceControlCli) {
   const kept = cliChecks.get(cli)
   if (kept !== undefined && Date.now() - kept.at < CLI_CHECK_KEEP_MS) return kept.installed
-  const installed = LIVE_SOURCE_CONTROL_CONFIGURATION_DEPS.isCliInstalled(cli)
+  // The check resolves a failed spawn as a no (child-process-run.ts), so it never rejects.
+  const installed = LIVE_SOURCE_CONTROL_CONFIGURATION_DEPS.isCliInstalled(cli).then((yes) => {
+    if (!yes) cliChecks.delete(cli)
+    return yes
+  })
   cliChecks.set(cli, { at: Date.now(), installed })
   return installed
 }
@@ -246,7 +253,7 @@ function rememberedCliInstalled(cli: SourceControlCli) {
  * credential in use now, and github.com when only an environment token names it. None when
  * nothing is connected, so a person with no account makes no host call; one who signs in later
  * is read at the next call. A CLI is checked only when its config lists a host, and its answer
- * is kept a minute, so a CLI installed since is seen within that minute.
+ * is kept a minute when it is a yes, so a CLI installed since is seen within that minute.
  */
 export async function connectedChangeRequestHosts(
   access: SourceControlSettingsAccess,
