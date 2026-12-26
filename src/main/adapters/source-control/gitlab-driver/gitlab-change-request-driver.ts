@@ -6,13 +6,30 @@ import {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import type { GitlabApi } from './gitlab-api-client'
+import { runAction } from './gitlab-driver-actions'
 import { readActivity } from './gitlab-driver-activity'
 import { readCheckLogs, rerunChecks } from './gitlab-driver-check-runs'
 import { readChecks } from './gitlab-driver-checks'
 import { readCommits } from './gitlab-driver-commits'
+import {
+  addComment,
+  replyToThread,
+  setReaction,
+  setThreadResolved,
+  updateComment,
+  updateMergeRequest,
+} from './gitlab-driver-conversation'
+import { createMergeRequest } from './gitlab-driver-create'
 import { readDiffFiles, readFileContents, readFilePatch } from './gitlab-driver-files'
+import { submitReview } from './gitlab-driver-review'
 import { readDiffFilesAtCommit, readFilePatchAtCommit } from './gitlab-driver-versions'
 import { apiFor, type GitlabChangeRequestsOptions, guarded } from './gitlab-driver-context'
+import {
+  readLabelCandidates,
+  readReviewerCandidates,
+  writeLabels,
+  writeReviewers,
+} from './gitlab-driver-people'
 import { readPermissions } from './gitlab-driver-permissions'
 import { readDetail, readProjectList, readSummary, readViewer } from './gitlab-driver-reads'
 import {
@@ -45,6 +62,31 @@ export const GITLAB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   commits: true,
   fileContents: true,
   viewerPermissions: true,
+  actions: [
+    'merge',
+    'ready',
+    'draft',
+    'close',
+    'reopen',
+    'delete-branch',
+    'update-branch',
+    'enable-auto-merge',
+    'disable-auto-merge',
+  ],
+  mergeMethods: ['merge', 'squash'],
+  updateBranchMethods: ['rebase'],
+  edit: true,
+  comment: true,
+  editComment: true,
+  threadReplies: true,
+  resolveThreads: true,
+  reactions: true,
+  reviewVerdicts: ['comment', 'approve'],
+  lineComments: true,
+  reviewers: true,
+  labels: true,
+  create: true,
+  draftRequests: true,
   defaultBranch: true,
   branchLookup: true,
   forkLookups: true,
@@ -78,6 +120,19 @@ export function createGitlabChangeRequests(options: GitlabChangeRequestsOptions)
     fileContents: on('fileContents', readFileContents),
     commits: on('commits', readCommits),
     permissions: on('permissions', readPermissions),
+    runAction: on('runAction', runAction),
+    update: on('update', updateMergeRequest),
+    comment: on('comment', addComment),
+    updateComment: on('updateComment', updateComment),
+    replyToThread: on('replyToThread', replyToThread),
+    setThreadResolved: on('setThreadResolved', setThreadResolved),
+    setReaction: on('setReaction', setReaction),
+    submitReview: on('submitReview', submitReview),
+    reviewerCandidates: on('reviewerCandidates', readReviewerCandidates),
+    setReviewers: on('setReviewers', writeReviewers),
+    labelCandidates: on('labelCandidates', readLabelCandidates),
+    setLabels: on('setLabels', writeLabels),
+    create: on('create', createMergeRequest),
     defaultBranch: on('defaultBranch', readDefaultBranch),
     findForBranch: on('findForBranch', findForBranch),
     forkParent: on('forkParent', readForkParent),

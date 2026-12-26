@@ -1,0 +1,194 @@
+import { Schema } from '@shared/schema'
+import type {
+  ChangeRequestReviewCommentDraft,
+  ChangeRequestReviewInput,
+} from '@shared/types/change-request-conversation'
+import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
+import type { JsonObject } from '@shared/types/json'
+import { type GitlabApi, mergeRequestPath } from './gitlab-api-client'
+import { gitlabFailure } from './gitlab-api-failure'
+import { ok, onRequest } from './gitlab-driver-context'
+import { DiffEntrySchema, type GitlabDiffEntry } from './gitlab-driver-diffs'
+import { restWrite } from './gitlab-driver-mutation'
+
+/*
+ * A review on GitLab. Line comments go out as draft notes on the version the person read (its
+ * head is the review's pin), then GitLab publishes them together, so they land as one review.
+ * An approval is a separate call pinned to the same head. GitLab takes no "request changes"
+ * verdict here; `comment` and `approve` are the verdicts declared.
+ *
+ * Calls: a body alone is one; an approval adds one; line comments add the versions, the pinned
+ * version, one draft per comment (and one for a body) and the publish.
+ */
+
+const HTTP_CONFLICT_SENTENCE = /sha does not match|head of source branch/iu
+const VERSIONS_PAGE = 100
+
+const VersionsSchema = Schema.Array(
+  Schema.Struct({
+    id: Schema.Number,
+    head_commit_sha: Schema.String,
+    base_commit_sha: Schema.String,
+    start_commit_sha: Schema.String,
+  }),
+)
+
+const VersionSchema = Schema.Struct({ diffs: Schema.Array(DiffEntrySchema) })
+
+type Version = (typeof VersionsSchema.Type)[number]
+
+/** The pinned version and its diffs, or `head-moved` when GitLab keeps no version at the pin. */
+async function pinnedVersion(api: GitlabApi, target: ChangeRequestTarget, head: string) {
+  const path = `${mergeRequestPath(target.repository, target.number)}/versions`
+  const versions = onRequest(
+    target,
+    await api.rest({ path, query: { per_page: VERSIONS_PAGE } }, VersionsSchema),
+  )
+  if (!versions.ok) return versions
+  const version = versions.value.find((entry) => entry.head_commit_sha === head)
+  if (version === undefined) {
+    return gitlabFailure(
+      'head-moved',
+      'The merge request has no version at the head these comments were written on. Read it again and write the comments on its current diff.',
+    )
+  }
+  const read = onRequest(target, await api.rest({ path: `${path}/${version.id}` }, VersionSchema))
+  return read.ok ? ok({ version, diffs: read.value.diffs }) : read
+}
+
+/**
+ * The other side's line of a commented line: none for an added or removed line, the matching
+ * line for an unchanged one, which GitLab needs both numbers of.
+ */
+export function otherSideLine(diff: string, side: 'left' | 'right', line: number) {
+  let oldLine = 0
+  let newLine = 0
+  for (const text of diff.split('\n')) {
+    const hunk = /^@@ -(?<old>\d+)(?:,\d+)? \+(?<new>\d+)/u.exec(text)?.groups
+    if (hunk !== undefined) {
+      oldLine = Number(hunk.old)
+      newLine = Number(hunk.new)
+      continue
+    }
+    const mark = text.charAt(0)
+    // A "No newline at end of file" marker belongs to the line before it.
+    if (mark === '\\') continue
+    const here = side === 'right' ? newLine : oldLine
+    if (mark === ' ' && here === line) return side === 'right' ? oldLine : newLine
+    if (mark !== '+') oldLine += 1
+    if (mark !== '-') newLine += 1
+  }
+  return null
+}
+
+function positionOf(
+  version: Version,
+  entry: GitlabDiffEntry,
+  comment: ChangeRequestReviewCommentDraft,
+) {
+  const other = otherSideLine(entry.diff ?? '', comment.side, comment.line)
+  const lines =
+    comment.side === 'right'
+      ? { new_line: comment.line, ...(other === null ? {} : { old_line: other }) }
+      : { old_line: comment.line, ...(other === null ? {} : { new_line: other }) }
+  const position: JsonObject = {
+    position_type: 'text',
+    base_sha: version.base_commit_sha,
+    start_sha: version.start_commit_sha,
+    head_sha: version.head_commit_sha,
+    old_path: entry.old_path,
+    new_path: entry.new_path,
+    ...lines,
+  }
+  return position
+}
+
+async function publishLineComments(
+  api: GitlabApi,
+  target: ChangeRequestTarget,
+  input: ChangeRequestReviewInput,
+  head: string,
+) {
+  const pinned = await pinnedVersion(api, target, head)
+  if (!pinned.ok) return pinned
+  const drafts: JsonObject[] = []
+  for (const comment of input.comments) {
+    const entry = pinned.value.diffs.find(
+      (diff) => diff.new_path === comment.path || diff.old_path === comment.path,
+    )
+    if (entry === undefined) {
+      return gitlabFailure(
+        'rejected',
+        `${comment.path} is not among the files this version changes.`,
+      )
+    }
+    drafts.push({ note: comment.body, position: positionOf(pinned.value.version, entry, comment) })
+  }
+  if (input.body.trim() !== '') drafts.push({ note: input.body })
+  const path = `${mergeRequestPath(target.repository, target.number)}/draft_notes`
+  for (const draft of drafts) {
+    const made = await restWrite(api, target, { method: 'POST', path, body: draft })
+    if (!made.ok) {
+      return gitlabFailure(
+        made.code,
+        `${made.message} The comments saved before it wait unpublished in your pending review on GitLab.`,
+      )
+    }
+  }
+  return restWrite(api, target, { method: 'POST', path: `${path}/bulk_publish` })
+}
+
+async function approve(api: GitlabApi, target: ChangeRequestTarget, head: string | undefined) {
+  const approved = await restWrite(api, target, {
+    method: 'POST',
+    path: `${mergeRequestPath(target.repository, target.number)}/approve`,
+    ...(head === undefined ? {} : { body: { sha: head } }),
+  })
+  if (
+    approved.ok ||
+    approved.code !== 'rejected' ||
+    !HTTP_CONFLICT_SENTENCE.test(approved.message)
+  ) {
+    return approved
+  }
+  return gitlabFailure(
+    'head-moved',
+    'New commits arrived since the review was written, so GitLab did not approve it.',
+  )
+}
+
+/** The line comments as one published review, or the body alone as a comment. */
+function writeComments(
+  api: GitlabApi,
+  target: ChangeRequestTarget,
+  input: ChangeRequestReviewInput,
+) {
+  if (input.comments.length > 0) {
+    // The contract pins every review with line comments; a review without a pin cannot place them.
+    if (input.expectedHeadCommit === undefined) {
+      return Promise.resolve(
+        gitlabFailure('invalid-target', 'Line comments need the head they were written on.'),
+      )
+    }
+    return publishLineComments(api, target, input, input.expectedHeadCommit)
+  }
+  if (input.body.trim() === '') return Promise.resolve(ok(null))
+  return restWrite(api, target, {
+    method: 'POST',
+    path: `${mergeRequestPath(target.repository, target.number)}/notes`,
+    body: { body: input.body },
+  })
+}
+
+export async function submitReview(
+  api: GitlabApi,
+  target: ChangeRequestTarget,
+  input: ChangeRequestReviewInput,
+) {
+  if (input.verdict === 'request-changes') {
+    return gitlabFailure('unsupported', 'GitLab takes no "request changes" review here.')
+  }
+  const written = await writeComments(api, target, input)
+  if (!written.ok) return written
+  return input.verdict === 'approve' ? approve(api, target, input.expectedHeadCommit) : ok(null)
+}
