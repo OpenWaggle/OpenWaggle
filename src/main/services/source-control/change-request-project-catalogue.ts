@@ -4,8 +4,8 @@ import { type ChangeRequestProjectRepository, sameRepository } from './change-re
 /*
  * The repositories of the person's projects, for the Pull requests page (issue #702). Each
  * project's remote is read from its Git config and kept for a while. A read while one runs joins
- * it, a stale answer is served while it is read again (and kept when that read fails), and a
- * project that is no longer one is forgotten. A detail asks for one repository and stops at the first project that holds it.
+ * it, a stale answer is served while it is read again (and kept for another while when that read
+ * fails, which is told once), and a project that is no longer one is forgotten. A detail asks for one repository and stops at the first project that holds it.
  */
 
 interface CatalogueDependencies {
@@ -13,7 +13,7 @@ interface CatalogueDependencies {
   readonly paths: () => Promise<readonly string[]>
   /** The repository a project's primary remote names, or null. Should not reject. */
   readonly resolve: (projectPath: string) => Promise<ChangeRequestProjectRepository | null>
-  /** Told when reading a stale project again failed; its stale answer stays. */
+  /** Told once when reading a stale project again failed; its stale answer stays. */
   readonly staleReadFailed: (projectPath: string, cause: unknown) => void
   readonly now: () => number
   readonly ttlMs: number
@@ -42,15 +42,25 @@ export function createProjectCatalogue(dependencies: CatalogueDependencies) {
     return settled
   }
 
+  /**
+   * Reads a stale project again unless a read runs. A failed read keeps the stale answer with the
+   * time it failed, so the next try waits the usual interval, and is told once, not per reader.
+   */
+  function refresh(projectPath: string, cached: Resolved) {
+    if (running.has(projectPath)) return
+    readAgain(projectPath).catch((cause: unknown) => {
+      if (resolved.get(projectPath) === cached) {
+        resolved.set(projectPath, { at: dependencies.now(), value: cached.value })
+      }
+      dependencies.staleReadFailed(projectPath, cause)
+    })
+  }
+
   /** The project's repository; a stale one is answered at once and read again behind it. */
   function repositoryOf(projectPath: string) {
     const cached = resolved.get(projectPath)
     if (cached === undefined) return readAgain(projectPath)
-    if (dependencies.now() - cached.at >= dependencies.ttlMs) {
-      readAgain(projectPath).catch((cause: unknown) =>
-        dependencies.staleReadFailed(projectPath, cause),
-      )
-    }
+    if (dependencies.now() - cached.at >= dependencies.ttlMs) refresh(projectPath, cached)
     return Promise.resolve(cached.value)
   }
 

@@ -93,21 +93,24 @@ describe("the page's project catalogue", () => {
   })
 
   // change-request-project-catalogue.ts read a stale project again with `void readAgain`, so a
-  // read that threw was an unhandled rejection.
-  it('keeps the stale answer when reading it again fails, and says so', async () => {
-    const { instance, clock, state, failures } = catalogue(['/a'])
+  // read that threw was an unhandled rejection; then it tried again on every read and told each
+  // joined reader's failure (#743 review 3a).
+  it('keeps the stale answer when reading it again fails, says so once, and waits to retry', async () => {
+    const { instance, clock, state, failures, resolved } = catalogue(['/a'])
     await instance.projects()
     clock.now = TTL_MS
     state.fail = true
 
-    const stale = await instance.projects()
+    const [stale, joined] = await Promise.all([instance.projects(), instance.projects()])
     await new Promise((resolve) => setTimeout(resolve, 0))
-    // The failed read kept the stale entry, so this read answers it and tries again.
-    const after = await instance.projects()
+    const soon = await instance.projects()
+    clock.now = 2 * TTL_MS
+    await instance.projects()
     await new Promise((resolve) => setTimeout(resolve, 0))
 
     expect(stale.map((entry) => entry.projectPath)).toEqual(['/a'])
-    expect(after).toEqual(stale)
+    expect([joined, soon]).toEqual([stale, stale])
+    expect(resolved).toEqual(['/a', '/a', '/a'])
     expect(failures).toEqual([
       '/a: Error: git config is unreadable',
       '/a: Error: git config is unreadable',
