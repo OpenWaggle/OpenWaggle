@@ -6,6 +6,7 @@ import {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import type { GitlabApi } from './gitlab-api-client'
+import { readActivity } from './gitlab-driver-activity'
 import { apiFor, type GitlabChangeRequestsOptions, guarded } from './gitlab-driver-context'
 import { readPermissions } from './gitlab-driver-permissions'
 import { readDetail, readProjectList, readSummary, readViewer } from './gitlab-driver-reads'
@@ -29,6 +30,7 @@ import {
 export const GITLAB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   ...NO_CHANGE_REQUEST_CAPABILITIES,
   listStates: ['open', 'closed', 'merged', 'all'],
+  activity: true,
   viewerPermissions: true,
   defaultBranch: true,
   branchLookup: true,
@@ -52,6 +54,7 @@ export function createGitlabChangeRequests(options: GitlabChangeRequestsOptions)
     list: (input) => guarded('list', () => readProjectList(apiFor(options, input.target), input))(),
     summary: on('summary', readSummary),
     detail: on('detail', readDetail),
+    activity: on('activity', readActivity),
     permissions: on('permissions', readPermissions),
     defaultBranch: on('defaultBranch', readDefaultBranch),
     findForBranch: on('findForBranch', findForBranch),
