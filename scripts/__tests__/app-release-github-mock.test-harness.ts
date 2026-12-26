@@ -63,7 +63,14 @@ git() {
   command git "$@"
 }
 fixture_pr() {
-  jq -nc --arg sha "$(git --git-dir "$TEST_REMOTE" rev-parse "$TEST_BRANCH")" \
+  local sha
+  if [ -f "$TEST_ADVANCED.pr-lag" ]; then
+    sha=$(cat "$TEST_ADVANCED.pr-lag")
+    rm -f "$TEST_ADVANCED.pr-lag"
+  else
+    sha=$(git --git-dir "$TEST_REMOTE" rev-parse "$TEST_BRANCH")
+  fi
+  jq -nc --arg sha "$sha" \
     --arg branch "$TEST_BRANCH" --arg status "$TEST_MERGE_STATUS" \
     --arg state "$(if [ -f "$TEST_PR_CLOSED" ]; then echo CLOSED; else echo OPEN; fi)" \
     --arg version "$TEST_VERSION" \
@@ -108,7 +115,10 @@ gh() {
         return 1
       fi
       test "$6" = "expected_head_sha=$(git --git-dir "$TEST_REMOTE" rev-parse "$TEST_BRANCH")"
-      if [ "$TEST_OTHER_UPDATE" = 'wins' ]; then
+      if [ "$TEST_OTHER_UPDATE" = 'wins' ] || [ "$TEST_OTHER_UPDATE" = 'wins-with-pr-lag' ]; then
+        if [ "$TEST_OTHER_UPDATE" = 'wins-with-pr-lag' ]; then
+          git --git-dir "$TEST_REMOTE" rev-parse "$TEST_BRANCH" > "$TEST_ADVANCED.pr-lag"
+        fi
         fixture_other_run_updates_branch
         echo "gh: expected head sha didn't match current head ref. (HTTP 422)" >&2
         return 1
@@ -167,6 +177,9 @@ gh() {
   esac
 }
 sleep() {
+  if [ "$TEST_OTHER_UPDATE" = 'wins-with-pr-lag' ]; then
+    return 0
+  fi
   echo 'Unexpected polling delay' >&2
   return 1
 }
