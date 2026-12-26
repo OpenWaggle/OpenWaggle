@@ -217,7 +217,7 @@ describe('pull_request_update', () => {
         setLabels: vi.fn(async () => ok(null)),
         labelCandidates: vi.fn(async () => ok({ candidates: [], truncated: false })),
       },
-      capabilities: { edit: true, labels: true },
+      capabilities: { edit: true, editBase: true, labels: true },
     })
 
     const result = await run('pull_request_update', {

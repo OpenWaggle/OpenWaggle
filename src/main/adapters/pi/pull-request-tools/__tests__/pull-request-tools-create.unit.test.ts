@@ -26,7 +26,7 @@ describe('pull_request_create', () => {
 
     expect(draft).toMatchObject({
       isError: true,
-      text: 'OpenWaggle cannot create draft change requests on github.com: its provider does not support it here.',
+      text: 'OpenWaggle cannot create draft pull requests on github.com: GitHub does not offer it.',
     })
     expect(authorize).not.toHaveBeenCalled()
     expect(create).not.toHaveBeenCalled()

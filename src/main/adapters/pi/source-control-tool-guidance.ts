@@ -1,8 +1,20 @@
 import { matchBy } from '@openwaggle/ts-match'
+import type { SourceControlProviderId } from '@shared/types/change-request'
 import {
   type SourceControlAttention,
   sourceControlSignInCommand,
 } from '@shared/types/source-control'
+
+/**
+ * Where OpenWaggle finds a token for a provider that takes one (ADR 0098, ADR 0109): a token saved
+ * in Settings, then the Host's token variables, then the CLI's sign-in. GitLab takes glab's alone.
+ */
+const TOKEN_ORDER: Partial<Record<SourceControlProviderId, (host: string) => string>> = {
+  github: (host) =>
+    `To read, create and merge pull requests, OpenWaggle uses a token saved in Settings > Connections > Source control, then the Session Host's token variables for ${host}, then the gh sign-in; the user may save a token there instead. Checking out a pull request's branch always needs the gh sign-in.`,
+  'tanstack-source': () =>
+    'To read, create and merge pull requests, OpenWaggle uses a token saved in Settings > Connections > Source control, then SRC_TOKEN for the default TanStack Source host, then the src sign-in; the user may save a token there instead.',
+}
 
 /** What the agent should do, or tell the user to do, about an attention item. */
 export function attentionNextStep(attention: SourceControlAttention | null) {
@@ -25,9 +37,8 @@ export function attentionNextStep(attention: SourceControlAttention | null) {
     )
     .with('not-signed-in', ({ provider, host, ignoredTokenVariables }) => {
       const steps = `The user must sign in to ${host}: use "Sign in" in the Session Summary, or run \`${sourceControlSignInCommand(provider, host)}\` in a terminal. Do not run the login yourself.`
-      if (provider === 'github') {
-        // ADR 0098: a token saved in Settings, then the Host's token variables, then gh.
-        const order = `To read, create and merge pull requests, OpenWaggle uses a token saved in Settings > Connections > Source control, then the Session Host's token variables for ${host}, then the gh sign-in; the user may save a token there instead. Checking out a pull request's branch always needs the gh sign-in.`
+      const order = TOKEN_ORDER[provider]?.(host)
+      if (order !== undefined) {
         return ignoredTokenVariables.length > 0
           ? `${steps} ${order} ${ignoredTokenVariables.join(', ')} ${ignoredTokenVariables.length === 1 ? 'does' : 'do'} not apply to ${host}.`
           : `${steps} ${order}`

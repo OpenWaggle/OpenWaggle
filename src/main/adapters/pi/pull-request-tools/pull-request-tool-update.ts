@@ -79,8 +79,13 @@ function fieldsChange(params: PullRequestUpdateParameters) {
   const change: Change = {
     name: 'fields',
     grant: 'edit',
-    offered: (capabilities) => capabilities.edit,
-    operation: 'edit change requests',
+    // A host may edit a title and a description but keep the base (TanStack Source).
+    offered: (capabilities) =>
+      capabilities.edit && (params.base === undefined || capabilities.editBase),
+    operation:
+      params.base === undefined
+        ? 'edit change requests'
+        : 'move change requests to another base branch',
     describe: [
       ...(params.title === undefined ? [] : [`set the title to "${params.title}"`]),
       ...(params.base === undefined ? [] : [`set the base to ${params.base}`]),

@@ -172,6 +172,13 @@ function invalidReviewPin(lineComments: number, expected: string | undefined) {
 }
 
 /** `pull_request_review`: a verdict, with line comments pinned to the head they were written on. */
+/** What each review verdict does, for the refusal of a host that cannot. */
+const REVIEW_OPERATIONS = {
+  approve: 'approve in a review',
+  'request-changes': 'request changes in a review',
+  comment: 'submit a review that only comments',
+} as const
+
 export async function reviewPullRequest(
   env: PullRequestToolEnv,
   params: PullRequestReviewParameters,
@@ -190,9 +197,7 @@ export async function reviewPullRequest(
     (capabilities) =>
       capabilities.reviewVerdicts.includes(verdict) &&
       (lineComments === 0 || capabilities.lineComments),
-    lineComments === 0
-      ? `submit a review that says "${verdict}"`
-      : 'submit line comments with a review',
+    lineComments === 0 ? REVIEW_OPERATIONS[verdict] : 'submit line comments with a review',
   )
   if (missing) return missing
   const pinned = expected === undefined ? null : await pinnedHead(env, target, expected)
