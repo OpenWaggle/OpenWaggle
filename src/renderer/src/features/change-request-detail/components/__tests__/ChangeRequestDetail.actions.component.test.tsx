@@ -9,10 +9,9 @@ import { renderInMemoryRouter } from '@/test-utils/memory-router'
 import { ChangeRequestDetail } from '../ChangeRequestDetail'
 import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
 
-/* The header's writes (stories 31, 32 and 44): merge, the lifecycle menu and "Work on this". */
+/* The header's writes (stories 31 and 32): merge and the lifecycle menu. Work on this has its own file. */
 
 const HEAD = PAGE_DETAIL.detail.headCommit ?? ''
-const KEY = `github:github.com/acme/tools#${String(PAGE_DETAIL.detail.number)}`
 
 const mocks = vi.hoisted(() => ({
   readChangeRequest: vi.fn(),
@@ -254,93 +253,5 @@ describe('ChangeRequestDetail confirmed writes', () => {
     await user.click(screen.getByRole('button', { name: 'Squash and merge' }))
 
     expect(await screen.findByText('GitHub did not answer.')).toBeVisible()
-  })
-})
-
-describe('ChangeRequestDetail work on this', () => {
-  it('opens the Session it started', async () => {
-    const user = userEvent.setup()
-    mocks.workOnChangeRequest.mockResolvedValue({
-      status: 'started',
-      sessionId: 'session-9',
-      projectPath: '/work/tools',
-      branch: 'mk/glab-timeout',
-      pushesToRequest: true,
-    })
-    const { router } = await renderDetail()
-
-    await user.click(screen.getByRole('button', { name: 'Work on this' }))
-
-    expect(mocks.workOnChangeRequest).toHaveBeenCalledWith({ url: REQUEST_URL })
-    await waitFor(() => expect(router.state.location.pathname).toBe('/sessions/session-9'))
-  })
-
-  it('reads a refusal as what to do', async () => {
-    const user = userEvent.setup()
-    mocks.workOnChangeRequest.mockResolvedValue({
-      status: 'refused',
-      reason: 'branch-checked-out',
-      message: 'mk/glab-timeout is checked out in /work/tools. Switch it away, then try again.',
-    })
-    await renderDetail()
-
-    await user.click(screen.getByRole('button', { name: 'Work on this' }))
-
-    expect(
-      await screen.findByText(
-        'mk/glab-timeout is checked out in /work/tools. Switch it away, then try again.',
-      ),
-    ).toBeInTheDocument()
-  })
-
-  it('offers the linked Session first, then Work on this, and watches on that Session', async () => {
-    const user = userEvent.setup()
-    mocks.readChangeRequestLinkedSessions.mockResolvedValue({
-      requests: [
-        {
-          key: KEY,
-          sessions: [
-            {
-              sessionId: 'session-3',
-              title: 'Fix the glab timeout',
-              projectPath: '/work/tools',
-              watching: false,
-              archived: false,
-            },
-          ],
-        },
-      ],
-    })
-    mocks.startChangeRequestWatch.mockResolvedValue({ status: 'started' })
-    await renderDetail()
-
-    const open = await screen.findByRole('button', { name: 'Open Session' })
-    const work = screen.getByRole('button', { name: 'Work on this' })
-    expect(open.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Watch' }))
-
-    expect(mocks.startChangeRequestWatch).toHaveBeenCalledWith(
-      'session-3',
-      { url: REQUEST_URL },
-      'checks',
-    )
-  })
-
-  it('keeps Work on this off for a repository that is no project here', async () => {
-    answerWith(pageWith({ projectPath: null }))
-    const user = userEvent.setup()
-    await renderDetail()
-
-    const work = screen.getByRole('button', { name: 'Work on this' })
-    expect(work).toHaveAttribute('aria-disabled', 'true')
-    await user.click(work)
-    expect(mocks.workOnChangeRequest).not.toHaveBeenCalled()
-  })
-
-  it('offers no Work on this on a merged request, which the Host would refuse', async () => {
-    answerWith(pageWith({ detail: { ...pageWith().detail, state: 'merged' } }))
-    await renderDetail()
-    expect(screen.queryByRole('button', { name: 'Work on this' })).toBeNull()
-    expect(screen.getByText('GitHub')).not.toHaveClass('@max-xl/header:hidden')
   })
 })

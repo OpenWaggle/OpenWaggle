@@ -159,6 +159,8 @@ The worktree's branch depends on where the request comes from:
 
 OpenWaggle makes the branch without touching the project's own folder. It refuses, and says what to do, when the branch is checked out in another folder, when your local branch has commits the request lacks, or when the request is merged or closed.
 
+Sometimes the session starts but a later step fails. The worktree may not be on the branch, your existing branch may keep its own upstream, or the request may not link. The session still opens, and a message over it says what went wrong and what to do. It stays until you close it.
+
 Once a session works on the request, the header offers:
 
 - **Open Session**, which opens the newest session that works on it.

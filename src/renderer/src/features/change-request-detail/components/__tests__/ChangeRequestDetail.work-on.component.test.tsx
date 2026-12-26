@@ -1,0 +1,230 @@
+import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
+import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createRendererQueryClient } from '@/queries/query-client'
+import { useUIStore } from '@/shell/ui-store'
+import { renderInMemoryRouter } from '@/test-utils/memory-router'
+import { ChangeRequestDetail } from '../ChangeRequestDetail'
+import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
+
+/* "Work on this" (story 44): the Session it starts or opens, and what the Host says with it. */
+
+const KEY = `github:github.com/acme/tools#${String(PAGE_DETAIL.detail.number)}`
+
+const mocks = vi.hoisted(() => ({
+  readChangeRequest: vi.fn(),
+  workOnChangeRequest: vi.fn(),
+  readChangeRequestLinkedSessions: vi.fn(),
+  startChangeRequestWatch: vi.fn(),
+}))
+
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    readChangeRequest: mocks.readChangeRequest,
+    workOnChangeRequest: mocks.workOnChangeRequest,
+    readChangeRequestLinkedSessions: mocks.readChangeRequestLinkedSessions,
+    startChangeRequestWatch: mocks.startChangeRequestWatch,
+  }),
+}))
+
+/** The fixture request, open and mergeable, with what the host and the person may do. */
+function pageWith(overrides: Partial<ChangeRequestPageDetail> = {}) {
+  const page: ChangeRequestPageDetail = {
+    ...PAGE_DETAIL,
+    detail: {
+      ...PAGE_DETAIL.detail,
+      merge: { allowed: true, reason: null, methods: ['squash', 'merge'] },
+      mergeability: 'mergeable',
+      reviewDecision: 'approved',
+      checksState: 'passing',
+    },
+    capabilities: {
+      ...NO_CHANGE_REQUEST_CAPABILITIES,
+      actions: ['merge', 'enable-auto-merge', 'draft', 'close'],
+      mergeMethods: ['squash', 'merge'],
+    },
+    projectPath: '/work/tools',
+    ...overrides,
+  }
+  return page
+}
+
+const STARTED = {
+  status: 'started',
+  sessionId: 'session-9',
+  projectPath: '/work/tools',
+  branch: 'mk/glab-timeout',
+  pushesToRequest: true,
+} as const
+
+type SectionRequest = Parameters<typeof answerSection>[1]
+
+function answerWith(page: ChangeRequestPageDetail) {
+  mocks.readChangeRequest.mockImplementation((target: unknown, request: SectionRequest) =>
+    request === 'detail'
+      ? Promise.resolve({ section: 'detail', outcome: { ok: true, value: page } })
+      : answerSection(target, request),
+  )
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  answerWith(pageWith())
+  mocks.readChangeRequestLinkedSessions.mockResolvedValue({ requests: [] })
+  useUIStore.getState().clearToast()
+})
+
+async function renderDetail() {
+  const view = await renderInMemoryRouter(
+    <QueryClientProvider client={createRendererQueryClient()}>
+      <ChangeRequestDetail
+        url={REQUEST_URL}
+        onClose={vi.fn()}
+        listHidden={false}
+        onToggleList={vi.fn()}
+      />
+    </QueryClientProvider>,
+    '/pages/pull-requests',
+  )
+  await screen.findByRole('heading', { name: /Host: bound glab api calls/u })
+  return view
+}
+
+describe('ChangeRequestDetail work on this', () => {
+  it('opens the Session it started', async () => {
+    const user = userEvent.setup()
+    mocks.workOnChangeRequest.mockResolvedValue({
+      status: 'started',
+      sessionId: 'session-9',
+      projectPath: '/work/tools',
+      branch: 'mk/glab-timeout',
+      pushesToRequest: true,
+    })
+    const { router } = await renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Work on this' }))
+
+    expect(mocks.workOnChangeRequest).toHaveBeenCalledWith({ url: REQUEST_URL })
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sessions/session-9'))
+  })
+
+  // Checked against `persistent: true` and `message: result.warning` in
+  // use-change-request-work-on.ts.
+  it('opens the Session it started and says once, over it, what went wrong after', async () => {
+    const user = userEvent.setup()
+    const warning =
+      'The worktree could not move to mk/glab-timeout, so switch to it in the Session.'
+    mocks.workOnChangeRequest.mockResolvedValue({ ...STARTED, warning })
+    const { router } = await renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Work on this' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sessions/session-9'))
+    expect(useUIStore.getState().toastData).toEqual({
+      message: warning,
+      variant: 'error',
+      persistent: true,
+    })
+    expect(screen.queryByText(warning)).toBeNull()
+  })
+
+  it('opens a Session started without a warning and shows no toast', async () => {
+    const user = userEvent.setup()
+    mocks.workOnChangeRequest.mockResolvedValue(STARTED)
+    const { router } = await renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Work on this' }))
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/sessions/session-9'))
+    expect(useUIStore.getState().toastData).toBeNull()
+  })
+
+  // Checked against `onNotice(result.message)` in use-change-request-work-on.ts.
+  it('reads a busy repository as what to do, and opens nothing', async () => {
+    const user = userEvent.setup()
+    const message = 'Another OpenWaggle window is using this repository. Try again in a moment.'
+    mocks.workOnChangeRequest.mockResolvedValue({
+      status: 'refused',
+      reason: 'repository-busy',
+      message,
+    })
+    const { router } = await renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Work on this' }))
+
+    expect(await screen.findByText(message)).toBeVisible()
+    expect(router.state.location.pathname).toBe('/pages/pull-requests')
+  })
+
+  it('reads a refusal as what to do', async () => {
+    const user = userEvent.setup()
+    mocks.workOnChangeRequest.mockResolvedValue({
+      status: 'refused',
+      reason: 'branch-checked-out',
+      message: 'mk/glab-timeout is checked out in /work/tools. Switch it away, then try again.',
+    })
+    await renderDetail()
+
+    await user.click(screen.getByRole('button', { name: 'Work on this' }))
+
+    expect(
+      await screen.findByText(
+        'mk/glab-timeout is checked out in /work/tools. Switch it away, then try again.',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('offers the linked Session first, then Work on this, and watches on that Session', async () => {
+    const user = userEvent.setup()
+    mocks.readChangeRequestLinkedSessions.mockResolvedValue({
+      requests: [
+        {
+          key: KEY,
+          sessions: [
+            {
+              sessionId: 'session-3',
+              title: 'Fix the glab timeout',
+              projectPath: '/work/tools',
+              watching: false,
+              archived: false,
+            },
+          ],
+        },
+      ],
+    })
+    mocks.startChangeRequestWatch.mockResolvedValue({ status: 'started' })
+    await renderDetail()
+
+    const open = await screen.findByRole('button', { name: 'Open Session' })
+    const work = screen.getByRole('button', { name: 'Work on this' })
+    expect(open.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    await user.click(screen.getByRole('button', { name: 'Watch' }))
+
+    expect(mocks.startChangeRequestWatch).toHaveBeenCalledWith(
+      'session-3',
+      { url: REQUEST_URL },
+      'checks',
+    )
+  })
+
+  it('keeps Work on this off for a repository that is no project here', async () => {
+    answerWith(pageWith({ projectPath: null }))
+    const user = userEvent.setup()
+    await renderDetail()
+
+    const work = screen.getByRole('button', { name: 'Work on this' })
+    expect(work).toHaveAttribute('aria-disabled', 'true')
+    await user.click(work)
+    expect(mocks.workOnChangeRequest).not.toHaveBeenCalled()
+  })
+
+  it('offers no Work on this on a merged request, which the Host would refuse', async () => {
+    answerWith(pageWith({ detail: { ...pageWith().detail, state: 'merged' } }))
+    await renderDetail()
+    expect(screen.queryByRole('button', { name: 'Work on this' })).toBeNull()
+    expect(screen.getByText('GitHub')).not.toHaveClass('@max-xl/header:hidden')
+  })
+})
