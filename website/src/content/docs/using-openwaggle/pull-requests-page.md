@@ -64,7 +64,7 @@ When the detail is narrow, **Details** beside the branches shows or hides the re
 
 The detail has four tabs: **Conversation**, **Code**, **Checks** and **Commits**. Each tab's label carries a count: comments, changed files, failed checks or passed out of all, and commits. The Left and Right arrow keys, `Home` and `End` move between them.
 
-The open request's details and checks update every minute while the window is showing. A change you make here shows at once, in every window. The lists do not reload on a timer, so use **Refresh** when you want the latest.
+The open request's details and checks update every minute while the window is showing. A change you make here shows at once, in every window. OpenWaggle reads the lists, and the number on the **Pull requests** row in the sidebar, again 5 seconds after it sees a request change. That covers a change made in any window or by an agent, and one OpenWaggle notices when it reads the request, for example while a session watches it. It also reads the number every 5 minutes. Use **Refresh** when you want the latest at once.
 
 ### The conversation
 
