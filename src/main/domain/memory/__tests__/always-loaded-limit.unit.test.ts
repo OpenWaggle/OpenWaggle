@@ -30,6 +30,24 @@ describe('the always-loaded limit (#622 decision 16)', () => {
     expect(selectAlwaysLoaded(notes, 800)).toEqual({ loaded: notes, overLimit: 0 })
   })
 
+  it("counts a page's text, and a page too long to load keeps out no note after it", () => {
+    const page = {
+      ...noteOf(1, 60),
+      details: 'x'.repeat(400),
+      providerKey: 'ext:obsidian/vault',
+      readOnly: true as const,
+    }
+    const after = noteOf(2, 60)
+
+    // The page's line and break (60), its quoted text (4 + 400) and the line break before it.
+    expect(alwaysLoadedTokens([page])).toBe(155)
+    expect(selectAlwaysLoaded([page, after], 100)).toEqual({ loaded: [after], overLimit: 1 })
+    expect(selectAlwaysLoaded([page, after], 200).overLimit).toBe(0)
+    expect(checkAlwaysLoadedSave({ alwaysLoaded: [], note: page, limitTokens: 100 })).toMatchObject(
+      { fits: false, neededTokens: 155 },
+    )
+  })
+
   it('refuses a save that would take the set past the limit, saying by how much', () => {
     const saved = [noteOf(1, 150), noteOf(2, 110)]
     expect(

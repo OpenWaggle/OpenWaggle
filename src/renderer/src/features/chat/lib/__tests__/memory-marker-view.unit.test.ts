@@ -55,6 +55,25 @@ describe('loadedNotesLabel', () => {
   })
 })
 
+describe('notesChangedEntries', () => {
+  it('strikes through no earlier title when only the text of a page changed', () => {
+    const origin = { kind: 'unknown' as const }
+    const page = { noteId: 'a', scope: 'personal' as const, text: 'Rules', origin }
+    const changed = update({
+      changed: [
+        { ...page, previousText: 'Rules' },
+        { ...page, noteId: 'b', previousText: 'Old rules' },
+      ],
+    })
+
+    expect(
+      notesChangedEntries({ kind: 'changed', updates: [changed] }).map(
+        (entry) => entry.previousText,
+      ),
+    ).toEqual([undefined, 'Old rules'])
+  })
+})
+
 describe('notesChangedLabel', () => {
   it('says where the notes changed and how', () => {
     const fromChat = update({

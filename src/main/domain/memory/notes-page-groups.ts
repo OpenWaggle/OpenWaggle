@@ -8,6 +8,7 @@ import {
   type AlwaysLoadedSaveCheck,
   alwaysLoadedTokens,
   checkAlwaysLoadedSave,
+  type OpeningNote,
   selectAlwaysLoaded,
 } from './always-loaded-limit'
 import { isNoteExpired, type Note } from './note'
@@ -40,8 +41,8 @@ export function groupNotesForPage(notes: readonly Note[], now: number, limitToke
   return groups
 }
 
-/** The tokens one note takes in the opening, its ID and line included. */
-export function noteOpeningTokens(note: Pick<Note, 'id' | 'text'>) {
+/** The tokens one note takes in the opening: its line with its ID, and a page's text. */
+export function noteOpeningTokens(note: OpeningNote) {
   return alwaysLoadedTokens([note])
 }
 

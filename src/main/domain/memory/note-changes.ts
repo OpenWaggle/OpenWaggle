@@ -3,6 +3,7 @@
  * Session opens with its notes as they were, and a later change reaches it as a short update.
  * Harness-neutral: an Agent harness only delivers the text.
  */
+import { memoryOpeningLine, openingDetails } from './always-loaded-limit'
 import type { Note, NoteId, NoteScope } from './note'
 
 /** A note as a Session was last shown it, in its opening or in an update. */
@@ -10,6 +11,8 @@ export interface SeenNote {
   readonly scope: NoteScope
   readonly id: NoteId
   readonly text: string
+  /** The page's text the Session was shown with the note, for one that loads it (`openingDetails`). */
+  readonly details?: string
 }
 
 /** A note of one of the sets a Run reads, as it is now. */
@@ -40,11 +43,20 @@ function noteKey(scope: NoteScope, id: NoteId) {
   return `${scopeKey(scope)}\n${id}`
 }
 
+function seenNote({ scope, note }: ScopedNote) {
+  const details = openingDetails(note)
+  const seen: SeenNote = {
+    scope,
+    id: note.id,
+    text: note.text,
+    ...(details === undefined ? {} : { details }),
+  }
+  return seen
+}
+
 /** The notes a Session is shown when it opens with these. */
 export function seenNotes(current: readonly ScopedNote[]) {
-  return current.map(
-    ({ scope, note }) => ({ scope, id: note.id, text: note.text }) satisfies SeenNote,
-  )
+  return current.map(seenNote)
 }
 
 /** What changed between the notes a Session was shown and the ones it would open with now. */
@@ -59,7 +71,9 @@ export function noteChanges(seen: readonly SeenNote[], current: readonly ScopedN
       added.push(entry)
       continue
     }
-    if (before.text !== entry.note.text) changed.push({ ...entry, previousText: before.text })
+    if (before.text !== entry.note.text || before.details !== openingDetails(entry.note)) {
+      changed.push({ ...entry, previousText: before.text })
+    }
   }
   const removed = seen.filter((note) => !currentKeys.has(noteKey(note.scope, note.id)))
   const changes: NoteChanges = { added, changed, removed }
@@ -73,21 +87,23 @@ export function hasNoteChanges(changes: NoteChanges) {
 /** The notes a Session was shown, once it is also shown these changes. */
 export function applyNoteChanges(seen: readonly SeenNote[], changes: NoteChanges) {
   const gone = new Set(changes.removed.map((note) => noteKey(note.scope, note.id)))
-  const textByKey = new Map(
-    [...changes.changed, ...changes.added].map(({ scope, note }) => [
-      noteKey(scope, note.id),
-      note.text,
+  const shownByKey = new Map(
+    [...changes.changed, ...changes.added].map((entry) => [
+      noteKey(entry.scope, entry.note.id),
+      seenNote(entry),
     ]),
   )
   const kept = seen
     .filter((note) => !gone.has(noteKey(note.scope, note.id)))
     .map((note) => {
       const key = noteKey(note.scope, note.id)
-      const text = textByKey.get(key)
-      textByKey.delete(key)
-      return text === undefined ? note : { ...note, text }
+      const shown = shownByKey.get(key)
+      shownByKey.delete(key)
+      return shown ?? note
     })
-  const appended = changes.added.filter(({ scope, note }) => textByKey.has(noteKey(scope, note.id)))
+  const appended = changes.added.filter(({ scope, note }) =>
+    shownByKey.has(noteKey(scope, note.id)),
+  )
   return [...kept, ...seenNotes(appended)]
 }
 
@@ -128,6 +144,12 @@ function group<Item>(
   return [...byLabel].flatMap(([label, lines]) => ['', heading(label), ...lines])
 }
 
+/** A changed note: its line and what it said before, or a page's line and its text as it is now. */
+function changedLine({ note, previousText }: ChangedNote) {
+  const was = note.text === previousText ? 'its text changed' : `was: ${previousText}`
+  return memoryOpeningLine({ ...note, text: `${note.text} (${was})` })
+}
+
 /**
  * The update a Session reads at its next message. It ranks below what the user says, as the
  * notes at the start do (decision 15), and names each note by ID so the agent can correct it.
@@ -141,13 +163,13 @@ export function noteUpdateText(changes: NoteChanges) {
       (label) => `Added to ${label}:`,
       changes.added,
       (entry) => entry.scope,
-      ({ note }) => `- [${note.id}] ${note.text}`,
+      ({ note }) => memoryOpeningLine(note),
     ),
     ...group(
       (label) => `Changed in ${label}:`,
       changes.changed,
       (entry) => entry.scope,
-      ({ note, previousText }) => `- [${note.id}] ${note.text} (was: ${previousText})`,
+      changedLine,
     ),
     ...group(
       (label) => `Removed from ${label}, or set to load on demand:`,
