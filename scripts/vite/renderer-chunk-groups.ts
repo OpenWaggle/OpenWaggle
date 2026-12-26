@@ -43,6 +43,7 @@ const FIRST_LOAD_SHARED_MODULES = [
     'features/settings/lib/right-panel-surface-shortcuts',
     'features/terminal/lib/terminal-event-owner-alias',
     'queries/query-keys',
+    'shared/hooks/hotkey-input-policy',
     'shared/hooks/useClickOutside',
     'shared/hooks/useEscapeHotkey',
     'shared/hooks/useKeepPanelInsideWindow',

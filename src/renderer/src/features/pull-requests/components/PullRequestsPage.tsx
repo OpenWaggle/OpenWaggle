@@ -1,7 +1,6 @@
 import { GitPullRequest } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { isTextEntryKeyEvent } from '@/shared/hooks/hotkey-input-policy'
-import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
+import { isEscapeOutsideTextEntry, useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { cn } from '@/shared/lib/cn'
 import { usePageLayout } from '../hooks/usePageLayout'
 import { usePullRequestLists } from '../hooks/usePullRequestLists'
@@ -49,7 +48,7 @@ const OWN_ESCAPE = '[role="menu"], [role="listbox"], [role="dialog"]'
  * Escape (a composer cancels, a filter clears) and what was typed in it, which leaving would lose.
  */
 function leavesRequest(event: KeyboardEvent) {
-  if (isTextEntryKeyEvent(event)) return false
+  if (!isEscapeOutsideTextEntry(event)) return false
   const target = event.target
   return !(target instanceof Element && target.closest(OWN_ESCAPE) !== null)
 }
