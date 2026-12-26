@@ -2,7 +2,7 @@ import { matchBy } from '@openwaggle/ts-match'
 import type { ChangeRequestReviewVerdict } from '@shared/types/change-request-hosted'
 import type { ChangeRequestReviewDraftComment } from '@shared/types/change-request-review-draft'
 import type { ChangeRequestWriteResult } from '@shared/types/change-request-write'
-import { type SubmitEvent, useState } from 'react'
+import { type SubmitEvent, useRef, useState } from 'react'
 import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
 import { Button } from '@/shared/ui/Button'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
@@ -83,13 +83,21 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
   const body = typed ?? drafts.draft?.body ?? ''
   const verdict = chosen !== null && verdicts.includes(chosen) ? chosen : (verdicts[0] ?? null)
 
-  /** Saves the typed summary in the draft; true once it is kept, false where it was refused. */
-  const keepBody = async () => {
-    if (typed === null || typed === (drafts.draft?.body ?? '')) return true
-    const result = await drafts.setBody(typed)
-    if (result.status === 'saved') return true
-    setAnswer({ kind: 'refused', message: `Your summary was not saved. ${result.message}` })
-    return false
+  // The last save of the summary: Cancel blurs the field, and the blur's save answers both.
+  const saving = useRef<{ readonly text: string; readonly kept: Promise<boolean> } | null>(null)
+  /** Saves the typed summary in the draft once; true once it is kept, false where it was refused. */
+  const keepBody = () => {
+    if (typed === null || typed === (drafts.draft?.body ?? '')) return Promise.resolve(true)
+    if (saving.current?.text === typed) return saving.current.kept
+    const kept = drafts.setBody(typed).then((result) => {
+      if (result.status === 'saved') return true
+      // A refused summary is tried again on the next blur or Cancel.
+      saving.current = null
+      setAnswer({ kind: 'refused', message: `Your summary was not saved. ${result.message}` })
+      return false
+    })
+    saving.current = { text: typed, kept }
+    return kept
   }
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault()

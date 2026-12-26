@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { detailWith, file, host, ok, patch, readsOf, resetHost } from './code-tab-host'
 import { renderTab } from './code-tab.test-harness'
-import { release, resetWrites, writes, writesOf } from './code-tab-writes'
+import { draftChanges, release, resetWrites, writes, writesOf } from './code-tab-writes'
 
 /*
  * The Code tab's review bar and its Submit review form (story 41). Each test names the production
@@ -203,14 +203,15 @@ describe('Code tab review bar', () => {
     )
   })
 
-  // Checked against `if (result.status === 'saved') return true` in ChangeRequestReviewForm.tsx `keepBody`.
-  it('keeps the form open with the summary and the reason when the draft refuses it', async () => {
+  // Checked against `if (result.status === 'saved') return true` and, for the second Cancel,
+  // `saving.current = null` in ChangeRequestReviewForm.tsx `keepBody`.
+  it('keeps the form open with the summary and the reason when the draft refuses it, and tries again', async () => {
     const refusal = {
       status: 'refused' as const,
       reason: 'too-long' as const,
       message: 'Too long.',
     }
-    writes.draftAnswers.push(refusal, refusal)
+    writes.draftAnswers.push(refusal)
     renderTab({ capabilities: REVIEWING })
     const form = await openForm()
     const summary = within(form).getByRole('textbox', { name: 'Review summary' })
@@ -223,6 +224,28 @@ describe('Code tab review bar', () => {
     )
     expect(screen.getByRole('form', { name: 'Submit review' })).toBe(form)
     expect(summary).toHaveValue('A long summary')
+
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }))
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Submit review' })).toBeNull())
+    expect(writes.body).toBe('A long summary')
+  })
+
+  // Checked against `if (saving.current?.text === typed) return saving.current.kept` in
+  // ChangeRequestReviewForm.tsx `keepBody`: Cancel's blur and its click once saved it twice.
+  it('saves the summary once on Cancel, and closes the form', async () => {
+    renderTab({ capabilities: REVIEWING })
+    const form = await openForm()
+    await userEvent.type(
+      within(form).getByRole('textbox', { name: 'Review summary' }),
+      'Looks good',
+    )
+
+    await userEvent.click(within(form).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Submit review' })).toBeNull())
+    expect(draftChanges().filter((change) => change.op === 'set-body')).toEqual([
+      expect.objectContaining({ op: 'set-body', body: 'Looks good' }),
+    ])
   })
 
   // Checked against `summary={{ typed, onType: setTyped }}` in ChangeRequestReviewBar.tsx.
