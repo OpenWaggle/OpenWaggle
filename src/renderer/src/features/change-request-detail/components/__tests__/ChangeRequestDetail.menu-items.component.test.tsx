@@ -1,3 +1,4 @@
+import type { ChangeRequestChecks } from '@shared/types/change-request-hosted'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -6,8 +7,8 @@ import {
   NOT_A_PROJECT_EXPLANATION,
   WATCH_CHECKS_FINISHED_EXPLANATION,
 } from '../../model/detail-words'
-import { CROWDED, linkedSession, renderCrowded } from './action-row-fixtures'
-import { answerSection } from './detail-fixtures'
+import { answerPage, CROWDED, linkedSession, renderCrowded } from './action-row-fixtures'
+import { CHECKS } from './detail-fixtures'
 
 /*
  * The ⋯ menu's items for the row's buttons that moved into it on a narrow row: an item that is
@@ -32,14 +33,8 @@ vi.mock('@/shared/lib/ipc', async () => ({
   }),
 }))
 
-type SectionRequest = Parameters<typeof answerSection>[1]
-
-function answerDetail(page: ChangeRequestPageDetail) {
-  mocks.readChangeRequest.mockImplementation((target: unknown, request: SectionRequest) =>
-    request === 'detail'
-      ? Promise.resolve({ section: 'detail', outcome: { ok: true, value: page } })
-      : answerSection(target, request),
-  )
+function answerDetail(page: ChangeRequestPageDetail, checks?: ChangeRequestChecks) {
+  mocks.readChangeRequest.mockImplementation(answerPage(page, checks))
 }
 
 /** Opens the menu from the keyboard and moves down to the named item, as a person would. */
@@ -69,9 +64,16 @@ describe('ChangeRequestDetail ⋯ menu items', () => {
   // Checked against `aria-describedby={watch.off ? parts.reasonIds.watch …}` and `watch.toggle()`
   // in DetailFoldedItems.tsx: off, the item stays a stop for the keys and a press says why.
   it('keeps the menu’s Watch reachable when off, and says why on a press', async () => {
-    answerDetail({ ...CROWDED, detail: { ...CROWDED.detail, checksState: 'passing' } })
+    // Every check of the head finished: the Host would end a watch at once.
+    answerDetail({ ...CROWDED, detail: { ...CROWDED.detail, checksState: 'failing' } }, CHECKS)
     const user = userEvent.setup()
     await renderCrowded()
+    // Off once the checks list answers: the failing rollup alone keeps Watch on.
+    await waitFor(() =>
+      expect(
+        within(screen.getByRole('banner')).getByRole('button', { name: 'Watch' }),
+      ).toHaveAttribute('aria-disabled', 'true'),
+    )
 
     const item = await reachItem(user, 'Watch')
     expect(item).toHaveFocus()

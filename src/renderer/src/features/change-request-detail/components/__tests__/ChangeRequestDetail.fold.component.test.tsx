@@ -2,8 +2,8 @@ import { screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { NARROWEST_ROW_PX } from '../../model/action-fold'
-import { CROWDED, linkedSession, renderCrowded } from './action-row-fixtures'
-import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
+import { answerPage, CROWDED, linkedSession, renderCrowded } from './action-row-fixtures'
+import { PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
 
 /*
  * The header's action row keeps to one line (issue #702, QA round 2). jsdom draws no container
@@ -28,15 +28,9 @@ vi.mock('@/shared/lib/ipc', async () => ({
   }),
 }))
 
-type SectionRequest = Parameters<typeof answerSection>[1]
-
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.readChangeRequest.mockImplementation((target: unknown, request: SectionRequest) =>
-    request === 'detail'
-      ? Promise.resolve({ section: 'detail', outcome: { ok: true, value: CROWDED } })
-      : answerSection(target, request),
-  )
+  mocks.readChangeRequest.mockImplementation(answerPage(CROWDED))
   mocks.readChangeRequestLinkedSessions.mockResolvedValue(linkedSession(false))
   mocks.startChangeRequestWatch.mockResolvedValue({ status: 'started' })
 })

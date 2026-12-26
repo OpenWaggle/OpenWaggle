@@ -1,3 +1,4 @@
+import type { ChangeRequestChecks } from '@shared/types/change-request-hosted'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
 import { ExternalLink } from 'lucide-react'
@@ -99,7 +100,14 @@ interface Notice {
   readonly refusal: boolean
 }
 
-export function DetailActions({ page }: { readonly page: ChangeRequestPageDetail }) {
+export function DetailActions({
+  page,
+  headChecks,
+}: {
+  readonly page: ChangeRequestPageDetail
+  /** The checks list the detail already reads, for Watch; null until it answers. */
+  readonly headChecks: ChangeRequestChecks | null
+}) {
   const detailWrite = useDetailWrite(page.detail.url)
   const [notice, setNotice] = useState<Notice | null>(null)
   /* One sentence at a time: a new write clears the last notice, and a notice the last answer. */
@@ -124,7 +132,16 @@ export function DetailActions({ page }: { readonly page: ChangeRequestPageDetail
   const reasonIds = { workOn: useId(), watch: useId() }
   const [watching, setWatching] = useState(false)
   const watchPending = { value: watching, set: setWatching }
-  const parts: WorkOnParts = { page, work, fold, onNotice, onExplain, reasonIds, watchPending }
+  const parts: WorkOnParts = {
+    page,
+    work,
+    fold,
+    onNotice,
+    onExplain,
+    reasonIds,
+    watchPending,
+    headChecks,
+  }
   return (
     <div className="mt-2 @container/actions @xl/header:mt-3">
       {/* One line at every width: the fold, not wrapping, makes the room. */}

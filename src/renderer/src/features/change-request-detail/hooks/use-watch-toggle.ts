@@ -1,7 +1,9 @@
+import type { ChangeRequestChecks } from '@shared/types/change-request-hosted'
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { useLinkedChangeRequestActions } from '@/queries/linked-change-requests'
 import { WATCH_CHECKS_FINISHED_EXPLANATION } from '../model/detail-words'
+import { headChecksFinished } from '../model/watch-checks'
 
 /** A start or stop on its way. */
 export interface WatchTogglePending {
@@ -18,15 +20,8 @@ interface WatchParts {
   readonly onNotice: (message: string | null) => void
   readonly onExplain: (message: string) => void
   readonly watchPending: WatchTogglePending
-}
-
-/**
- * A watch lasts until the head's checks finish. Once they have, the Host ends a new watch on its
- * first read with nothing to say (`change-request-watch-poller.ts`), so Watch flicked to Watching
- * and back without a word. With no checks, or none read yet, the Host still waits for some.
- */
-function checksFinished(page: ChangeRequestPageDetail) {
-  return page.detail.checksState === 'passing' || page.detail.checksState === 'failing'
+  /** The checks list the detail reads, or null until it answers or when it failed. */
+  readonly headChecks: ChangeRequestChecks | null
 }
 
 /**
@@ -42,7 +37,10 @@ export function useWatchToggle(
   const actions = useLinkedChangeRequestActions(session.sessionId)
   const pending = notices.watchPending.value
   const setPending = notices.watchPending.set
-  const off = !session.watching && checksFinished(page)
+  // A watch lasts until the head's checks finish. Once they have (`headChecksFinished`, the Host's
+  // rule), the Host ends a new watch on its first read with nothing to say, so Watch flicked to
+  // Watching and back without a word. A watching Session can always stop.
+  const off = !session.watching && headChecksFinished(page.detail, notices.headChecks)
   const url = page.detail.url
   const toggle = async () => {
     if (pending) return

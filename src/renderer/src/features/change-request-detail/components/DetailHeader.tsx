@@ -1,4 +1,5 @@
 import type { ChangeRequestState } from '@shared/types/change-request'
+import type { ChangeRequestChecks } from '@shared/types/change-request-hosted'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import {
   ChevronDown,
@@ -73,6 +74,8 @@ export interface DetailHeaderProps {
   readonly page: ChangeRequestPageDetail
   /** The request's commits, once the commits read says; null until then. */
   readonly commitCount: number | null
+  /** The head's checks list the detail reads, for Watch; null until it answers or when it failed. */
+  readonly headChecks: ChangeRequestChecks | null
   readonly now: number
   readonly onClose: () => void
   /** Labels, reviewers and the merge verdict, under the actions. */
@@ -83,7 +86,14 @@ export interface DetailHeaderProps {
  * The request at the top of the detail: its title and number, its state, what it merges, where
  * it lives, the actions, and (as children) its labels, reviewers and what blocks a merge.
  */
-export function DetailHeader({ page, commitCount, now, onClose, children }: DetailHeaderProps) {
+export function DetailHeader({
+  page,
+  commitCount,
+  headChecks,
+  now,
+  onClose,
+  children,
+}: DetailHeaderProps) {
   const [detailsOpen, setDetailsOpen] = useState(false)
   return (
     <header
@@ -97,6 +107,7 @@ export function DetailHeader({ page, commitCount, now, onClose, children }: Deta
       <DetailHeaderFacts
         page={page}
         commitCount={commitCount}
+        headChecks={headChecks}
         now={now}
         details={{ open: detailsOpen, onToggle: () => setDetailsOpen(!detailsOpen) }}
       >
@@ -141,6 +152,7 @@ function DetailsToggle({
 function DetailHeaderFacts({
   page,
   commitCount,
+  headChecks,
   now,
   details,
   children,
@@ -176,7 +188,7 @@ function DetailHeaderFacts({
           Updated <RelativeTime iso={detail.updatedAt} now={now} />
         </span>
       </p>
-      <DetailActions page={page} />
+      <DetailActions page={page} headChecks={headChecks} />
       {children}
     </>
   )

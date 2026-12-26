@@ -77,6 +77,15 @@ export const CHECKS: ChangeRequestChecks = {
   ],
 }
 
+/** The same head with one check still running: a watch until checks finish keeps going. */
+export const RUNNING_CHECKS: ChangeRequestChecks = {
+  ...CHECKS,
+  checks: [
+    ...CHECKS.checks,
+    { id: 'c-3', name: 'Integration Tests', status: 'pending', url: null, required: true },
+  ],
+}
+
 export const ACTIVITY: ChangeRequestActivity = {
   conversation: [
     {

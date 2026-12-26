@@ -1,3 +1,4 @@
+import type { ChangeRequestChecks } from '@shared/types/change-request-hosted'
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { Eye, FileDiff, LoaderCircle, SquareArrowOutUpRight, SquarePen } from 'lucide-react'
@@ -38,6 +39,8 @@ export interface WorkOnParts {
   readonly reasonIds: { readonly workOn: string; readonly watch: string }
   /** The watch's start or stop on its way, kept here so it outlives the ⋯ menu's item. */
   readonly watchPending: WatchTogglePending
+  /** The head's checks list as the detail reads it, which says whether a watch would end at once. */
+  readonly headChecks: ChangeRequestChecks | null
 }
 
 function WatchButton({

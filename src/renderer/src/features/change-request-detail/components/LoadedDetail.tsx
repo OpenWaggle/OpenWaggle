@@ -89,7 +89,13 @@ export function LoadedDetail({ url, page, onClose, listHidden, onToggleList }: L
   }
   return (
     <ShownCodePinContext value={{ pin: codePin, onPin: setCodePin }}>
-      <DetailHeader page={page} commitCount={commitCount} now={now} onClose={onClose}>
+      <DetailHeader
+        page={page}
+        commitCount={commitCount}
+        headChecks={checks?.ok === true ? checks.value : null}
+        now={now}
+        onClose={onClose}
+      >
         <DetailFacts page={page} checks={checkList} activity={activity} />
       </DetailHeader>
       <DetailTabs

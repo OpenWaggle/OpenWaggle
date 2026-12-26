@@ -12,7 +12,8 @@ import {
   WATCH_CHECKS_FINISHED_EXPLANATION,
 } from '../../model/detail-words'
 import { ChangeRequestDetail } from '../ChangeRequestDetail'
-import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
+import { answerPage } from './action-row-fixtures'
+import { CHECKS, PAGE_DETAIL, REQUEST_URL, RUNNING_CHECKS } from './detail-fixtures'
 
 /* "Work on this" (story 44): the Session it starts or opens, and what the Host says with it. */
 
@@ -64,14 +65,13 @@ const STARTED = {
   pushesToRequest: true,
 } as const
 
-type SectionRequest = Parameters<typeof answerSection>[1]
+function answerWith(page: ChangeRequestPageDetail, checks = CHECKS) {
+  mocks.readChangeRequest.mockImplementation(answerPage(page, checks))
+}
 
-function answerWith(page: ChangeRequestPageDetail) {
-  mocks.readChangeRequest.mockImplementation((target: unknown, request: SectionRequest) =>
-    request === 'detail'
-      ? Promise.resolve({ section: 'detail', outcome: { ok: true, value: page } })
-      : answerSection(target, request),
-  )
+/** Waits for the checks list to answer: the Checks tab says its count once it has. */
+async function checksRead() {
+  await screen.findByRole('tab', { name: /^Checks, /u })
 }
 
 beforeEach(() => {
@@ -202,13 +202,19 @@ describe('ChangeRequestDetail work on this', () => {
     ).toBeInTheDocument()
   })
 
+  // Checked against `!checks.checks.some(… 'pending')` in watch-checks.ts: a host's rollup says
+  // failing while other checks still run, and the Host keeps that watch to report the rest.
   it('offers the linked Session first, then Work on this, and watches on that Session', async () => {
     const user = userEvent.setup()
-    // Checks still running: a watch has something to wait for.
-    answerWith(pageWith({ detail: { ...pageWith().detail, checksState: 'pending' } }))
+    // One check failed and one still runs: a watch has something to wait for.
+    answerWith(
+      pageWith({ detail: { ...pageWith().detail, checksState: 'failing' } }),
+      RUNNING_CHECKS,
+    )
     linkSession()
     mocks.startChangeRequestWatch.mockResolvedValue({ status: 'started' })
     await renderDetail()
+    await checksRead()
 
     const open = await screen.findByRole('button', { name: 'Open Session' })
     const work = screen.getByRole('button', { name: 'Work on this' })
@@ -256,13 +262,17 @@ describe('ChangeRequestDetail work on this', () => {
     expect(screen.getByText('GitHub')).not.toHaveClass('@max-xl/header:hidden')
   })
 
-  // Checked against `off` (`checksFinished`) and its `onExplain` in use-watch-toggle.ts, and the
-  // Watch button's `aria-describedby` in DetailWorkOn.tsx: once the head's checks had finished, the
-  // Host ended a new watch on its first read, and Watch flicked to Watching and back unexplained.
+  // Checked against `off` (`headChecksFinished`, given the list LoadedDetail reads) and its
+  // `onExplain` in use-watch-toggle.ts, and the Watch button's `aria-describedby` in
+  // DetailWorkOn.tsx: once every check of the head had finished, the Host ended a new watch on its
+  // first read, and Watch flicked to Watching and back unexplained.
   it('keeps Watch off once the checks have finished, and says why rather than starting a watch', async () => {
+    // A failing rollup, and every check of the head finished.
+    answerWith(pageWith({ detail: { ...pageWith().detail, checksState: 'failing' } }), CHECKS)
     linkSession()
     const user = userEvent.setup()
     await renderDetail()
+    await checksRead()
 
     const watch = await screen.findByRole('button', { name: 'Watch' })
     expect(watch).toHaveAttribute('aria-disabled', 'true')
