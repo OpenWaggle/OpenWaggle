@@ -93,7 +93,8 @@ export interface WorkOnFakes {
 
 interface FakeSession {
   readonly sessionId: SessionId
-  readonly branch: string
+  /** Null until the worktree is named, as a pending worktree is. */
+  branch: string | null
   linked: boolean
 }
 
@@ -116,10 +117,10 @@ export function workOnWith(read: ChangeRequestPageDetail, fakes: WorkOnFakes = {
         remoteName: () => Effect.succeed('origin'),
         startedSession: ({ branches, linkedBranches }) =>
           Effect.sync(() => {
-            const found = sessions.find(
-              (session) =>
-                branches.includes(session.branch) ||
-                (session.linked && linkedBranches.includes(session.branch)),
+            const found = sessions.find(({ branch, linked }) =>
+              branch === null
+                ? linked
+                : branches.includes(branch) || (linked && linkedBranches.includes(branch)),
             )
             return found === undefined ? null : { sessionId: found.sessionId, branch: found.branch }
           }),
@@ -127,10 +128,18 @@ export function workOnWith(read: ChangeRequestPageDetail, fakes: WorkOnFakes = {
           Effect.sync(() => {
             created.push(input)
             const sessionId = SessionId(`work-on-session-${String(created.length)}`)
-            sessions.push({ sessionId, branch: input.branch, linked: false })
+            sessions.push({ sessionId, branch: null, linked: false })
             return sessionId
           }),
-        nameWorktreeBranch: fakes.nameWorktreeBranch ?? (() => Effect.succeed(true)),
+        nameWorktreeBranch: (sessionId, branch) =>
+          (fakes.nameWorktreeBranch ?? (() => Effect.succeed(true)))().pipe(
+            Effect.tap((named) =>
+              Effect.sync(() => {
+                const session = sessions.find((entry) => entry.sessionId === sessionId)
+                if (session !== undefined && named) session.branch = branch
+              }),
+            ),
+          ),
         link: (sessionId, request) =>
           (fakes.link ?? (() => Effect.succeed(true)))().pipe(
             Effect.tap((linked) =>

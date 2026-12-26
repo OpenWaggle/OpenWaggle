@@ -70,7 +70,8 @@ export interface WorkOnChangeRequestDependencies<E, R> {
 
 export interface StartedSession {
   readonly sessionId: SessionId
-  readonly branch: string
+  /** Null for a Session whose pending worktree no branch was named for yet. */
+  readonly branch: string | null
 }
 
 /** What Work on this links of the request it read. */
@@ -102,10 +103,15 @@ function readRefusal(failure: Extract<ChangeRequestOutcome<unknown>, { ok: false
   return refused(failure.code === 'unsupported' ? 'unsupported' : 'fetch-failed', failure.message)
 }
 
+/**
+ * Makes or moves the request's branch, then puts a Session's worktree on it: a new Session, or
+ * `resume`, one an earlier call started whose worktree was never named.
+ */
 function startBranch<E, R>(
   page: ChangeRequestPageDetail & { readonly projectPath: string },
   remoteName: string,
   dependencies: WorkOnChangeRequestDependencies<E, R>,
+  resume: SessionId | null,
 ) {
   const { detail, projectPath } = page
   const gitLab = detail.repository.provider === 'gitlab'
@@ -121,12 +127,14 @@ function startBranch<E, R>(
       crossRepository: detail.crossRepository ?? null,
     })
     if (!prepared.ok) return refused(prepared.reason, prepared.message)
-    const sessionId = yield* dependencies.createSession({
-      projectPath,
-      title: boundGeneratedSessionTitle(`#${String(detail.number)} ${detail.title.trim()}`),
-      branch: prepared.branch,
-      baseRef: prepared.baseRef,
-    })
+    const sessionId =
+      resume ??
+      (yield* dependencies.createSession({
+        projectPath,
+        title: boundGeneratedSessionTitle(`#${String(detail.number)} ${detail.title.trim()}`),
+        branch: prepared.branch,
+        baseRef: prepared.baseRef,
+      }))
     // The Session exists from here: what fails now is said with it, never as a failure.
     const named = yield* dependencies
       .nameWorktreeBranch(sessionId, prepared.branch)
@@ -209,7 +217,7 @@ function workOn<E, R>(url: string, dependencies: WorkOnChangeRequestDependencies
     }
     const page = { ...read.value, projectPath }
     const started = yield* alreadyStarted(page, remoteName, dependencies)
-    if (started !== null) return started
-    return yield* startBranch(page, remoteName, dependencies)
+    if (started !== null && !('resume' in started)) return started
+    return yield* startBranch(page, remoteName, dependencies, started?.resume ?? null)
   })
 }

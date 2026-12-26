@@ -94,11 +94,18 @@ describe('the Session Work on this already started', () => {
             ${'person'}, ${1})
         `
         const linked = yield* find()
-        return { member: member?.session_id, unlinked, linked }
+        yield* sql`
+          UPDATE workspace_resources SET lifecycle_state = ${'pending'}, worktree_branch = NULL
+          WHERE id = ${'workspace-parent'}
+        `
+        const unnamed = yield* find()
+        return { member: member?.session_id, unlinked, linked, unnamed }
       }).pipe(Effect.provide(layer)),
     )
 
     expect(result.unlinked).toBeNull()
     expect(result.linked).toEqual({ sessionId: result.member, branch: 'patch' })
+    // A pending worktree whose naming failed, found by its link (#743 review 2a).
+    expect(result.unnamed).toEqual({ sessionId: result.member, branch: null })
   })
 })

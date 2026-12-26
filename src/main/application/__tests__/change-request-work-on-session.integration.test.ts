@@ -57,4 +57,26 @@ describe('Work on this once its Session exists', () => {
     expect(first).toMatchObject({ status: 'started', sessionId: 'work-on-session-1' })
     expect(links).toHaveLength(2)
   })
+
+  // sqlite-workspace-worktree-branch.ts found no Session whose worktree was never named, so a
+  // retry after a failed naming made a second Session.
+  it('names the worktree of the Session a failed call started, instead of starting another', async () => {
+    const { project } = await repositories()
+    const naming = [false, true]
+    const { call, created } = workOnWith(page(project, SAME_REPOSITORY), {
+      nameWorktreeBranch: () => Effect.succeed(naming.shift() ?? true),
+    })
+
+    await call()
+    const retry = await call()
+
+    expect(created).toHaveLength(1)
+    expect(retry).toEqual({
+      status: 'started',
+      sessionId: 'work-on-session-1',
+      projectPath: project,
+      branch: 'feature',
+      pushesToRequest: true,
+    })
+  })
 })

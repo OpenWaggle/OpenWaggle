@@ -33,14 +33,15 @@ export function nameWorktreeBranch(
 
 interface StartedRow {
   readonly session_id: string
-  readonly worktree_branch: string
+  readonly worktree_branch: string | null
 }
 
 /**
  * The Session Work on this already started for a request: unarchived, in `projectPath`, with a
  * managed worktree that is not gone, named after one of `branches`, or after one of
- * `linkedBranches` when the Session links the request. One the request is linked to comes first,
- * then the latest. Null when there is none.
+ * `linkedBranches` when the Session links the request, or pending with no branch named yet when it
+ * links the request (its naming failed). One the request is linked to comes first, then the
+ * latest. Null when there is none.
  */
 export function startedWorktreeSession(
   sql: SqlClient.SqlClient,
@@ -67,7 +68,9 @@ export function startedWorktreeSession(
     WHERE session.archived = 0 AND session.project_path = ${input.projectPath}
       AND workspace.kind = ${'managed-worktree'}
       AND workspace.lifecycle_state IN ('pending', 'materializing', 'ready')
-      AND (workspace.worktree_branch IN ${sql.in([...input.branches])} OR ${linkedBranch})
+      AND (workspace.worktree_branch IN ${sql.in([...input.branches])} OR ${linkedBranch}
+        OR (link.session_id IS NOT NULL AND workspace.lifecycle_state = 'pending'
+          AND workspace.worktree_branch IS NULL))
     ORDER BY (link.session_id IS NOT NULL) DESC, session.created_at DESC
     LIMIT 1
   `.pipe(

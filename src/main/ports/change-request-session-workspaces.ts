@@ -33,7 +33,8 @@ export interface ChangeRequestLinkingSession {
 /** The Session Work on this already started for a request, and its worktree's branch. */
 export interface StartedWorktreeSession {
   readonly sessionId: SessionId
-  readonly branch: string
+  /** Null for a pending worktree no branch was named for yet. */
+  readonly branch: string | null
 }
 
 export interface ChangeRequestSessionWorkspacesShape {
@@ -50,8 +51,8 @@ export interface ChangeRequestSessionWorkspacesShape {
   }) => Effect.Effect<boolean, SessionControlRepositoryError>
   /**
    * The unarchived Session of `projectPath` whose live managed worktree is named after one of
-   * `branches`, or after one of `linkedBranches` when it links `requestKey`, the one linking
-   * `requestKey` first; null when there is none.
+   * `branches`, or after one of `linkedBranches` when it links `requestKey`, or is pending with no
+   * branch named when it links `requestKey`; the one linking `requestKey` first, null when none.
    */
   readonly startedWorktreeSession: (input: {
     readonly requestKey: string | null
