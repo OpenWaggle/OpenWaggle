@@ -4,15 +4,17 @@ import { type ChangeRequestProjectRepository, sameRepository } from './change-re
 /*
  * The repositories of the person's projects, for the Pull requests page (issue #702). Each
  * project's remote is read from its Git config and kept for a while. A read while one runs joins
- * it, a stale answer is served while it is read again, and a project that is no longer one is
- * forgotten. A detail asks for one repository and stops at the first project that holds it.
+ * it, a stale answer is served while it is read again (and kept when that read fails), and a
+ * project that is no longer one is forgotten. A detail asks for one repository and stops at the first project that holds it.
  */
 
 interface CatalogueDependencies {
   /** The person's project paths, in the Sidebar's order. */
   readonly paths: () => Promise<readonly string[]>
-  /** The repository a project's primary remote names, or null. Never rejects. */
+  /** The repository a project's primary remote names, or null. Should not reject. */
   readonly resolve: (projectPath: string) => Promise<ChangeRequestProjectRepository | null>
+  /** Told when reading a stale project again failed; its stale answer stays. */
+  readonly staleReadFailed: (projectPath: string, cause: unknown) => void
   readonly now: () => number
   readonly ttlMs: number
   /** Projects resolved at once. */
@@ -44,7 +46,11 @@ export function createProjectCatalogue(dependencies: CatalogueDependencies) {
   function repositoryOf(projectPath: string) {
     const cached = resolved.get(projectPath)
     if (cached === undefined) return readAgain(projectPath)
-    if (dependencies.now() - cached.at >= dependencies.ttlMs) void readAgain(projectPath)
+    if (dependencies.now() - cached.at >= dependencies.ttlMs) {
+      readAgain(projectPath).catch((cause: unknown) =>
+        dependencies.staleReadFailed(projectPath, cause),
+      )
+    }
     return Promise.resolve(cached.value)
   }
 

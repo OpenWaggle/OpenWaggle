@@ -48,6 +48,8 @@ async function projectRepository(projectPath: string) {
 const catalogue = createProjectCatalogue({
   paths: async () => (await changeRequestProjectPaths()?.()) ?? [],
   resolve: projectRepository,
+  staleReadFailed: (projectPath, cause) =>
+    logger.warn("Could not read a project's remote again", { projectPath, cause: String(cause) }),
   now: Date.now,
   ttlMs: PROJECT_REPOSITORY_TTL_MS,
   concurrency: PROJECT_RESOLUTION_CONCURRENCY,

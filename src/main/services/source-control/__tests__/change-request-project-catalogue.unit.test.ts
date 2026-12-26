@@ -26,18 +26,21 @@ function catalogue(paths: string[]) {
   const clock = { now: 0 }
   const resolved: string[] = []
   const waiting: (() => void)[] = []
-  const state = { hold: false }
+  const state = { hold: false, fail: false }
+  const failures: string[] = []
   const instance = createProjectCatalogue({
     paths: async () => paths,
     resolve: async (projectPath) => {
       resolved.push(projectPath)
       if (state.hold) await new Promise<void>((resolve) => waiting.push(resolve))
+      if (state.fail) throw new Error('git config is unreadable')
       const entry: ChangeRequestProjectRepository = {
         projectPath,
         repository: repository(projectPath.slice(1)),
       }
       return entry
     },
+    staleReadFailed: (projectPath, cause) => failures.push(`${projectPath}: ${String(cause)}`),
     now: () => clock.now,
     ttlMs: TTL_MS,
     concurrency: CONCURRENCY,
@@ -45,7 +48,7 @@ function catalogue(paths: string[]) {
   const release = () => {
     for (const resolve of waiting.splice(0)) resolve()
   }
-  return { instance, clock, resolved, state, release }
+  return { instance, clock, resolved, state, release, failures }
 }
 
 describe("the page's project catalogue", () => {
@@ -87,5 +90,27 @@ describe("the page's project catalogue", () => {
     await instance.projects()
 
     expect(resolved).toEqual(['/a', '/b', '/b'])
+  })
+
+  // change-request-project-catalogue.ts read a stale project again with `void readAgain`, so a
+  // read that threw was an unhandled rejection.
+  it('keeps the stale answer when reading it again fails, and says so', async () => {
+    const { instance, clock, state, failures } = catalogue(['/a'])
+    await instance.projects()
+    clock.now = TTL_MS
+    state.fail = true
+
+    const stale = await instance.projects()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    // The failed read kept the stale entry, so this read answers it and tries again.
+    const after = await instance.projects()
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(stale.map((entry) => entry.projectPath)).toEqual(['/a'])
+    expect(after).toEqual(stale)
+    expect(failures).toEqual([
+      '/a: Error: git config is unreadable',
+      '/a: Error: git config is unreadable',
+    ])
   })
 })
