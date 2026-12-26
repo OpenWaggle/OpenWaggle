@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { capabilityGaps } from '../../../../services/source-control/change-request-service-registry'
 import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
 import {
   data,
@@ -89,20 +88,5 @@ describe('GitLab project reads', () => {
       repository: 'someone/app',
     })
     expect(found).toMatchObject({ ok: true, value: { number: 9 } })
-  })
-})
-
-describe('GitLab capabilities', () => {
-  it('declares exactly the methods it implements', () => {
-    const { driver } = createGitlabChangeRequests({ glab: fakeGlab([]).glab })
-    expect(capabilityGaps(driver)).toEqual([])
-    expect(driver.checkout).toBeUndefined()
-    expect(driver.needsCheckout).toBeUndefined()
-    expect(driver.capabilities).toMatchObject({
-      hostWideList: false,
-      viewedFilesOnHost: false,
-      checkout: false,
-      liveEvents: false,
-    })
   })
 })

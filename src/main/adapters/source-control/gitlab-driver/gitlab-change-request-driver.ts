@@ -46,8 +46,12 @@ import {
  *
  * Off: `hostWideList` (the page lists GitLab per project), `viewedFilesOnHost` (GitLab keeps
  * viewed files in the browser only), `images` (ADR 0108 lets the Host fetch only from GitHub's
- * image hosts), `liveEvents`, and `checkout`, which stays `glab mr checkout`
- * on the CLI port, outside the driver.
+ * image hosts) and `liveEvents`.
+ *
+ * Checkout is not the driver's: it stays `glab mr checkout` on the CLI port (ADR 0098), which
+ * the Host calls with a working tree. Nothing here needs one, so `needsCheckout` is absent: every
+ * call names the project by its path and the host by `--hostname`, and the runner gets no working
+ * directory, so a target without `workingPath` is read like any other and the service may cache it.
  */
 
 export const GITLAB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
