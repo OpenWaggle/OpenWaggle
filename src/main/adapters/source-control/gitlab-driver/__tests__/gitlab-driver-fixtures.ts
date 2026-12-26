@@ -131,3 +131,76 @@ export function queryOf(call: GlabCall | undefined) {
   const body = bodyOf(call)
   return typeof body === 'object' && body !== null && 'query' in body ? String(body.query) : ''
 }
+
+/** A merge request as the summary selection answers it. */
+export function summaryNode(overrides: object = {}) {
+  return {
+    iid: '7',
+    title: 'Add the thing',
+    webUrl: `https://${HOST}/acme/platform/app/-/merge_requests/7`,
+    state: 'opened',
+    draft: false,
+    sourceBranch: 'feature/thing',
+    targetBranch: 'main',
+    diffHeadSha: HEAD,
+    updatedAt: '2027-01-01T10:00:00Z',
+    detailedMergeStatus: 'MERGEABLE',
+    conflicts: false,
+    approved: true,
+    author: {
+      username: 'mona',
+      name: 'Mona Lisa',
+      avatarUrl: '/uploads/-/system/user/avatar/1/a.png',
+      bot: false,
+    },
+    approvedBy: { nodes: [{ username: 'hubot' }] },
+    reviewers: {
+      nodes: [
+        {
+          username: 'hubot',
+          name: 'Hu Bot',
+          avatarUrl: null,
+          bot: false,
+          mergeRequestInteraction: { reviewState: 'APPROVED' },
+        },
+      ],
+    },
+    headPipeline: { status: 'SUCCESS' },
+    labels: { nodes: [{ title: 'bug', color: '#d73a4a', description: null }] },
+    ...overrides,
+  }
+}
+
+/** A merge request as the detail selection answers it. */
+export function detailNode(overrides: object = {}) {
+  return {
+    ...summaryNode(),
+    id: 'gid://gitlab/MergeRequest/700',
+    description: 'Does the thing.',
+    sourceProjectId: 11,
+    targetProjectId: 11,
+    squashOnMerge: false,
+    squashReadOnly: false,
+    autoMergeEnabled: false,
+    divergedFromTargetBranch: false,
+    userNotesCount: 4,
+    resolvableDiscussionsCount: 3,
+    resolvedDiscussionsCount: 1,
+    diffRefs: { baseSha: BASE },
+    diffStatsSummary: { additions: 10, deletions: 2, fileCount: 1 },
+    diffStats: [{ path: 'src/thing.ts', additions: 10, deletions: 2 }],
+    userPermissions: { canMerge: true },
+    headPipeline: {
+      status: 'FAILED',
+      jobs: {
+        nodes: [{ name: 'test', status: 'FAILED', webPath: '/acme/platform/app/-/jobs/91' }],
+      },
+    },
+    ...overrides,
+  }
+}
+
+/** `project { mergeRequest }` carrying `node`. */
+export function mergeRequestData(node: unknown) {
+  return data({ project: { mergeRequest: node } })
+}
