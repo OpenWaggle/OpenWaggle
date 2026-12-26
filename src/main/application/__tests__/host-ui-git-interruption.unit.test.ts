@@ -26,9 +26,10 @@ vi.mock('../../services/source-control/change-request-provider', async (importOr
   ...(await importOriginal<
     typeof import('../../services/source-control/change-request-provider')
   >()),
-  resolveSourceControlProvider: async () => ({
+  resolveSourceControlRepository: async () => ({
     provider: { checkoutChangeRequest: providerCall },
-    repository: null,
+    repository: { provider: 'github', host: 'github.com', owner: 'acme', repository: 'app' },
+    info: { id: 'github', host: 'github.com' },
     remoteName: 'origin',
   }),
 }))

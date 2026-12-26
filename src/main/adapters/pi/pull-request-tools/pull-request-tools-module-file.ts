@@ -40,6 +40,7 @@ export const PULL_REQUEST_TOOLS_PEER_SOURCES = [
   'src/main/logger.ts',
   'src/main/platform/platform-services.ts',
   'src/main/services/git/change-request-refs.ts',
+  'src/main/services/git/change-request-work-on-head.ts',
   'src/main/services/git/git-mutation-bounds.ts',
   'src/main/services/git/mutation-lock.ts',
   'src/main/services/source-control/change-request-provider.ts',

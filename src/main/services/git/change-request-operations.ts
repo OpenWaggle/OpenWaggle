@@ -8,6 +8,7 @@ import type {
   ListedChangeRequest,
   SourceControlFailure,
   SourceControlProviderId,
+  SourceControlRepositoryIdentity,
 } from '@shared/types/git'
 import type { ChangeRequestAdoption } from '@shared/types/ipc-invoke-git'
 import { resolveAutoFeatureBranchName } from '@shared/utils/git-stacked-action'
@@ -18,12 +19,14 @@ import { invalidateGitStatusCache } from '../git-status-cache'
 import {
   buildChangeRequestFallbackUrl,
   changeRequestReadiness,
-  resolveSourceControlProvider,
   resolveSourceControlRepository,
 } from '../source-control/change-request-provider'
 import { changeRequestService } from '../source-control/change-request-service-runtime'
+import { gitSignInFor } from '../source-control/git-host-sign-in'
 import { listGitBranches } from './branch-list'
+import { checkoutChangeRequestWithGit } from './change-request-git-checkout'
 import { planChangeRequestFetch } from './change-request-refs'
+import { type GitSignIn, gitHostCredentialEnvironment } from './git-host-credential'
 import {
   boundGitMutation,
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
@@ -88,6 +91,7 @@ async function fetchChangeRequestRef(
   repositoryPath: string,
   remoteName: string,
   changeRequestUrl: string,
+  signIn: GitSignIn,
 ) {
   const plan = planChangeRequestFetch(changeRequestUrl)
   if (plan === null) {
@@ -103,13 +107,17 @@ async function fetchChangeRequestRef(
     repositoryPath,
     ['fetch', remoteName, refspec],
     // A fetch reaches the network on an interactive path, so it is bounded and never prompts.
-    networkGitOptions(CHANGE_REQUEST_FETCH_TIMEOUT_MS),
+    networkGitOptions(
+      CHANGE_REQUEST_FETCH_TIMEOUT_MS,
+      gitHostCredentialEnvironment(signIn.credential),
+    ),
   )
   if (result.code !== 0) {
+    const said = result.stderr.trim() || `Could not fetch ${plan.remoteRef}.`
     return {
       ok: false,
       code: 'unknown',
-      message: result.stderr.trim() || `Could not fetch ${plan.remoteRef}.`,
+      message: signIn.advice === null ? said : `${said} ${signIn.advice}`,
     } satisfies ChangeRequestCheckoutResult
   }
   // The base ref the session should use: a local ref that exists regardless of forks.
@@ -167,7 +175,7 @@ export function listedChangeRequestOf(summary: ChangeRequestSummary) {
 /** The repository's open change requests, through the change-request service. */
 export function listChangeRequests(projectPath: string) {
   return Effect.gen(function* () {
-    const sourceControl = yield* Effect.promise(() => resolveSourceControlProvider(projectPath))
+    const sourceControl = yield* Effect.promise(() => resolveSourceControlRepository(projectPath))
     if (!sourceControl) return NO_PROVIDER
     const outcome = yield* Effect.promise(() =>
       changeRequestService().list({
@@ -183,7 +191,44 @@ export function listChangeRequests(projectPath: string) {
   })
 }
 
-/** Checks out a change request, or only fetches its head (`adoption`), under the mutation lock. */
+/**
+ * The request a Session's checkout names, by its address or its head branch, for a provider
+ * whose checkout Git does: the service reads it, so its number and head are the host's.
+ */
+async function requestToCheckOut(
+  repository: SourceControlRepositoryIdentity,
+  repositoryPath: string,
+  reference: string,
+) {
+  const identity = resolveRepositoryChangeRequestIdentity(repository, reference)
+  const target = { repository, workingPath: repositoryPath }
+  return identity === null
+    ? changeRequestService().findForBranch(target, reference)
+    : changeRequestService().summary({ ...target, number: Number(identity.reference) })
+}
+
+/** A checkout of a provider with no CLI (TanStack Source), by Git. */
+async function checkoutWithGit(
+  repository: SourceControlRepositoryIdentity,
+  repositoryPath: string,
+  remoteName: string,
+  reference: string,
+) {
+  const request = await requestToCheckOut(repository, repositoryPath, reference)
+  if (!request.ok) return toSourceControlFailure(request)
+  return checkoutChangeRequestWithGit({
+    repositoryPath,
+    remoteName,
+    request: request.value,
+    signIn: await gitSignInFor(repository),
+  })
+}
+
+/**
+ * Checks out a change request, or only fetches its head (`adoption`), under the mutation lock.
+ * GitHub and GitLab check out with `gh` and `glab`; TanStack Source, which has no CLI adapter,
+ * with Git (`checkoutChangeRequestWithGit`).
+ */
 export function checkoutChangeRequest(
   repositoryPath: string,
   reference: string,
@@ -193,11 +238,12 @@ export function checkoutChangeRequest(
     repositoryPath,
     Effect.gen(function* () {
       const sourceControl = yield* Effect.promise(() =>
-        resolveSourceControlProvider(repositoryPath),
+        resolveSourceControlRepository(repositoryPath),
       )
       if (!sourceControl) return NO_PROVIDER
+      const { repository, remoteName, provider } = sourceControl
       if (adoption === 'fetch') {
-        const identity = resolveRepositoryChangeRequestIdentity(sourceControl.repository, reference)
+        const identity = resolveRepositoryChangeRequestIdentity(repository, reference)
         if (!identity) {
           return {
             ok: false,
@@ -205,15 +251,20 @@ export function checkoutChangeRequest(
             message: `The change request does not belong to this repository.`,
           } as const
         }
+        const signIn = yield* Effect.promise(() => gitSignInFor(repository))
         return yield* Effect.promise(() =>
           boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
-            fetchChangeRequestRef(repositoryPath, sourceControl.remoteName, identity.url),
+            fetchChangeRequestRef(repositoryPath, remoteName, identity.url, signIn),
           ),
         )
       }
       // `gh pr checkout` and `glab mr checkout` run with the CLI runner's one-minute timeout.
       const checkout = yield* Effect.promise(() =>
-        sourceControl.provider.checkoutChangeRequest(repositoryPath, reference),
+        provider === null
+          ? boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
+              checkoutWithGit(repository, repositoryPath, remoteName, reference),
+            )
+          : provider.checkoutChangeRequest(repositoryPath, reference),
       )
       // Like a branch checkout, it moved this tree's HEAD: every window watching it re-reads it.
       if (checkout.ok) {
@@ -221,7 +272,7 @@ export function checkoutChangeRequest(
         invalidateVcsStatus(repositoryPath)
         return checkout
       }
-      return checkoutFailure(sourceControl.repository.provider, sourceControl.info.host, checkout)
+      return checkoutFailure(repository.provider, sourceControl.info.host, checkout)
     }),
     { refused: refusedGitMutation, waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS },
   ).pipe(Effect.uninterruptible)
