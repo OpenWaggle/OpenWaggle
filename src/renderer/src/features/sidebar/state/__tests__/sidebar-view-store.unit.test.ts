@@ -259,6 +259,32 @@ describe('sidebar view store', () => {
     expect(useSidebarViewStore.getState().pageOrder).toEqual(['pull-requests', ...oldDefault])
   })
 
+  it('still knows the old default when the saved order repeats a page or names one that is gone', async () => {
+    // Both are dropped before the order is compared, as they are for any saved order.
+    const oldDefault = [
+      'scheduled',
+      'memory',
+      'memory',
+      'a-page-that-is-gone',
+      'usage',
+      'archived',
+      'skills',
+      'agents',
+      'extensions',
+      'mcp',
+      'waggle',
+    ]
+    window.localStorage.setItem(
+      STORAGE_KEY,
+      JSON.stringify({ state: { pageOrder: oldDefault }, version: 1 }),
+    )
+
+    await relaunch()
+
+    expect(useSidebarViewStore.getState().pageOrder[0]).toBe('pull-requests')
+    expect(useSidebarViewStore.getState().pageOrder).toHaveLength(10)
+  })
+
   it('keeps Pull requests last once the person put it there', async () => {
     // The old default with Pull requests after it is a choice: the page existed when it was saved.
     const chosen = [
