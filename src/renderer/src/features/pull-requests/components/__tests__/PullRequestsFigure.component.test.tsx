@@ -36,7 +36,7 @@ describe('the Pull requests row’s figure (story 34)', () => {
     const { rerender } = render(<PullRequestsFigure glyph={false} />)
     expect(document.querySelector('[data-qa="sidebar-page-review-glyph"]')).toBeNull()
 
-    rerender(<PullRequestsFigure glyph />)
+    rerender(<PullRequestsFigure glyph id="more-row-review" />)
     const glyph = document.querySelector('[data-qa="sidebar-page-review-glyph"]')
     // lucide's GitPullRequest, drawn in currentColor at the text's size, before the number.
     expect(glyph).toHaveClass('lucide-git-pull-request', 'size-3')
@@ -44,6 +44,8 @@ describe('the Pull requests row’s figure (story 34)', () => {
     expect(glyph?.nextSibling).toHaveTextContent(',')
     expect(figure()).toHaveClass('text-text-muted', 'text-xs', 'flex', 'items-center')
     expect(figure()).toHaveTextContent(', 4 waiting on your review')
+    // The More row names itself and takes these words as its description, by this id.
+    expect(figure()).toHaveAttribute('id', 'more-row-review')
   })
 
   it('says "20+" when the hosts only say at least that many', () => {

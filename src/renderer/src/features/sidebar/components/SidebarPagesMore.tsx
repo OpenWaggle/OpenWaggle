@@ -57,29 +57,6 @@ function moreHoldsAttention(pages: readonly SidebarPageId[], figures: SidebarPag
   return figures.scheduledNeedsAttention && pages.includes('scheduled')
 }
 
-/** The More row's end: the dot and the review figure of pages behind it, then their count. */
-function MoreRowFigures({
-  pages,
-  figures,
-  reviewFigureId,
-}: {
-  readonly pages: readonly SidebarPageId[]
-  readonly figures: SidebarPageFigures
-  readonly reviewFigureId: string
-}) {
-  return (
-    <span className="ml-auto flex shrink-0 items-center gap-1.5">
-      {moreHoldsAttention(pages, figures) ? <PageAttentionDot /> : null}
-      {pages.includes('pull-requests') ? (
-        <span id={reviewFigureId} className="flex">
-          <PullRequestsSidebarFigure glyph />
-        </span>
-      ) : null}
-      <span className="text-xs text-text-muted tabular-nums">{pages.length}</span>
-    </span>
-  )
-}
-
 /**
  * The More row: the count of the pages it holds, and a menu that opens them and ends with
  * "Arrange pages…" (ADR 0093, decision 4). A page in the menu keeps its figure, and the row shows
@@ -147,7 +124,11 @@ export function SidebarPagesMore({
           >
             <MoreHorizontal aria-hidden="true" className="size-3.5 shrink-0 text-text-tertiary" />
             <span>More</span>
-            <MoreRowFigures pages={pages} figures={figures} reviewFigureId={reviewFigureId} />
+            <span className="ml-auto flex shrink-0 items-center gap-1.5">
+              {moreHoldsAttention(pages, figures) ? <PageAttentionDot /> : null}
+              {holdsReview ? <PullRequestsSidebarFigure glyph id={reviewFigureId} /> : null}
+              <span className="text-xs text-text-muted tabular-nums">{pages.length}</span>
+            </span>
           </Button>
         }
       >

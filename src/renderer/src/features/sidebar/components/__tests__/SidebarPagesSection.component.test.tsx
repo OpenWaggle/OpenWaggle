@@ -39,9 +39,9 @@ vi.mock('@/features/scheduled-tasks', () => ({
 // Its figure reads the Host in a chunk of its own; PullRequestsFigure's tests cover it. Here it
 // draws what PullRequestsFigure draws for `figures.review`.
 vi.mock('@/features/pull-requests', () => ({
-  PullRequestsSidebarFigure: ({ glyph }: { readonly glyph: boolean }) =>
+  PullRequestsSidebarFigure: ({ glyph, id }: { readonly glyph: boolean; readonly id?: string }) =>
     figures.review === null ? null : (
-      <span data-qa="sidebar-page-review-figure" data-glyph={String(glyph)}>
+      <span id={id} data-qa="sidebar-page-review-figure" data-glyph={String(glyph)}>
         <span className="sr-only">, </span>
         {figures.review}
         <span className="sr-only"> waiting on your review</span>

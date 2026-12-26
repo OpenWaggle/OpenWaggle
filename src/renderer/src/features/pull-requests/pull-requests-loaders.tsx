@@ -1,4 +1,5 @@
 import { lazy, Suspense } from 'react'
+import type { PullRequestsFigureProps } from './components/PullRequestsFigure'
 
 /*
  * The first load's side of the Pull requests page: the Sidebar's figure, which loads in a chunk of
@@ -14,12 +15,12 @@ const LoadedPullRequestsFigure = lazy(() =>
 
 /**
  * The figure after the page's name in the Sidebar, with the page's glyph before it where `glyph`
- * (the More row); nothing until its chunk and its read answer.
+ * (the More row), and `id` for the row's description; nothing until its chunk and its read answer.
  */
-export function PullRequestsSidebarFigure({ glyph }: { readonly glyph: boolean }) {
+export function PullRequestsSidebarFigure(props: PullRequestsFigureProps) {
   return (
     <Suspense fallback={null}>
-      <LoadedPullRequestsFigure glyph={glyph} />
+      <LoadedPullRequestsFigure {...props} />
     </Suspense>
   )
 }
