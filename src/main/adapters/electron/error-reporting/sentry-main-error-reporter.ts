@@ -30,6 +30,13 @@ import {
   ERROR_REPORTING_TUNNEL_URL,
   errorReportingDataCollection,
 } from '@shared/error-reporting/error-report-constants'
+import {
+  EXITED_PROCESS_TAG,
+  PROCESS_EXIT_CODE_TAG,
+  PROCESS_EXIT_TAG,
+  processExitReportMessage,
+  REPORTED_PROCESS_EXITS,
+} from '@shared/error-reporting/error-report-process-exit'
 import { app, ipcMain } from 'electron'
 import { describeError } from '../../../error-description'
 import { createLogger } from '../../../logger'
@@ -54,18 +61,6 @@ const logger = createLogger('sentry-main-error-reporter')
  * the renderer leaves out with the other default integrations.
  */
 const RENDERER_SCOPE_CHANNEL = 'sentry-ipc.scope'
-/** Tags naming an Electron helper process that ended and how it ended. */
-const EXITED_PROCESS_TAG = 'openwaggle.exited_process'
-const PROCESS_EXIT_TAG = 'openwaggle.process_exit'
-
-/** How an Electron child or renderer process may end that is reported as an error event. */
-const REPORTED_PROCESS_EXITS: ReadonlySet<string> = new Set([
-  'abnormal-exit',
-  'crashed',
-  'oom',
-  'launch-failed',
-  'integrity-failure',
-])
 const FATAL_PROCESS_EXITS: ReadonlySet<string> = new Set([
   'crashed',
   'oom',
@@ -80,37 +75,39 @@ type SentryIntegration = Extract<
 
 export type SentryMainErrorReporterInput = ErrorReporterStartInput
 
-type ProcessExitListener = (exitedProcess: string, reason: string) => void
-
-function listenToElectronProcessExits(listener: ProcessExitListener) {
-  app.on('child-process-gone', (_event, details) => listener(details.type, details.reason))
-  app.on('render-process-gone', (_event, _contents, details) =>
-    listener('renderer', details.reason),
-  )
-}
-
-function reportProcessExit(exitedProcess: string, reason: string) {
+function reportProcessExit(exitedProcess: string, reason: string, exitCode: number) {
   if (!REPORTED_PROCESS_EXITS.has(reason)) return
-  // The message is dropped by scrubbing like any other; the tags and fingerprint keep the facts.
-  captureMessage(`'${exitedProcess}' process exited with '${reason}'`, {
+  const tags = {
+    [EXITED_PROCESS_TAG]: exitedProcess,
+    [PROCESS_EXIT_TAG]: reason,
+    // The only fact that tells the causes of a crash apart, since no native dump is uploaded.
+    [PROCESS_EXIT_CODE_TAG]: String(exitCode),
+  }
+  // Scrubbing drops the message text and rebuilds it from the tags.
+  captureMessage(processExitReportMessage(tags) ?? 'process exit', {
     level: FATAL_PROCESS_EXITS.has(reason) ? 'fatal' : 'warning',
-    tags: { [EXITED_PROCESS_TAG]: exitedProcess, [PROCESS_EXIT_TAG]: reason },
+    tags,
+    // Without the exit code, so one kind of exit stays one issue with its codes listed as a tag.
     fingerprint: ['process-exit', exitedProcess, reason],
   })
 }
 
 /**
- * Reports an Electron child or renderer process that ended abnormally, by its process type and
- * exit reason only. It replaces the SDK's child-process integration, which also instruments every
- * Node.js child process and worker thread of the app and reports errors the app handles.
+ * Reports an Electron child or renderer process that ended abnormally, by its process type, exit
+ * reason and exit code only. It replaces the SDK's child-process integration, which also
+ * instruments every Node.js child process and worker thread of the app and reports errors the app
+ * handles.
  */
-export function processExitIntegration(
-  listen: (listener: ProcessExitListener) => void = listenToElectronProcessExits,
-) {
+export function processExitIntegration() {
   return {
     name: 'OpenWaggleProcessExit',
     setupOnce() {
-      listen(reportProcessExit)
+      app.on('child-process-gone', (_event, { type, reason, exitCode }) =>
+        reportProcessExit(type, reason, exitCode),
+      )
+      app.on('render-process-gone', (_event, _contents, { reason, exitCode }) =>
+        reportProcessExit('renderer', reason, exitCode),
+      )
     },
   } satisfies SentryIntegration
 }

@@ -197,7 +197,7 @@ An error report covers one of these:
 
 - an error the app reports on purpose
 - an error that nothing else handled, which the report tags as `unhandled`
-- an Electron helper or renderer process that ended abnormally, reported only by its process type and exit reason
+- an Electron helper or renderer process that ended abnormally, reported only by its process type, exit reason and exit code
 
 A report keeps only these fields:
 
@@ -205,13 +205,14 @@ A report keeps only these fields:
 | --- | --- |
 | Error type | The error's class name. A type defined by code outside the app, such as a Pi extension, becomes `Error` |
 | Code | A short code, such as an HTTP status (`http-429`) or a Node.js code (`ECONNRESET`) |
+| Process exit | For an Electron helper or renderer process that ended abnormally, its type, such as `GPU`, why it ended, such as `crashed`, and its exit code |
 | Stack trace | Scrubbed as described below |
 | Time and process | When it happened and which OpenWaggle process reported it |
 | App | App version and build channel |
 | Method | For an unhandled rejection from one of the app's own API calls, the method's name, such as `getSettings`, taken from OpenWaggle's own bridge |
 | System | Operating system name and version, CPU architecture, and the Electron, Chrome and Node.js versions |
 
-The app drops the message text of every report, because a message can quote your files, commands or model output. The one exception is a handled error that the app reports as an application error, which it does only where the message cannot hold your content. Today that is one report: when the app or its Session Host fails to start, or the Session Host stops on an error, the app reports a summary built only from fixed values. It names the process, the type of each error in the chain, any Node.js error code, and, for a built-in Windows helper, the step it reached, its exit code and signal, and a Windows error code, for example `session-host: Error <- WindowsUserOnlySecurityError stage=compile exit=1`. Any other error type becomes `Error`, unless it is built in or one of the app's named startup errors. The summary never includes an error message, path or helper output.
+The app drops the message text of every report, because a message can quote your files, commands or model output. For a process that ended abnormally, it writes a new message from the process type, exit reason and exit code. The one exception is a handled error that the app reports as an application error, which it does only where the message cannot hold your content. Today that is one report: when the app or its Session Host fails to start, or the Session Host stops on an error, the app reports a summary built only from fixed values. It names the process, the type of each error in the chain, any Node.js error code, and, for a built-in Windows helper, the step it reached, its exit code and signal, and a Windows error code, for example `session-host: Error <- WindowsUserOnlySecurityError stage=compile exit=1`. Any other error type becomes `Error`, unless it is built in or one of the app's named startup errors. The summary never includes an error message, path or helper output.
 
 ### What the app replaces
 

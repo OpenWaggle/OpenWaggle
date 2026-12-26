@@ -68,7 +68,7 @@ Turning statistics off deletes everything queued and not yet sent. A few install
 
 ## Error reports
 
-An error report covers an error the app reports on purpose, an error nothing else handled, or an Electron helper or renderer process that ended abnormally. It keeps the error type, a short code such as `http-429` or `ECONNRESET`, the stack trace, when it happened, which process reported it, the app version and build channel, and the operating system and runtime versions.
+An error report covers an error the app reports on purpose, an error nothing else handled, or an Electron helper or renderer process that ended abnormally. For such a process it keeps the process type, why it ended and its exit code. Otherwise it keeps the error type, a short code such as `http-429` or `ECONNRESET`, and the stack trace. Every report also says when it happened, which process reported it, the app version and build channel, and the operating system and runtime versions.
 
 The app drops the message text of every report, because a message can quote your files, commands or model output. The one exception is the report of why the app or its Session Host could not start, or why the Session Host stopped on an error, whose message the app builds only from fixed values such as error types and codes. Before a report leaves your machine, the app replaces your home directory with `~`, temporary and scratch folders with placeholders, session and run IDs with `<id>`, and stack frames from code outside the app with `<external>`. [Error reports](/docs/reference/usage-statistics-fields#error-reports) lists every field the app keeps and every replacement it makes. The app sends no screenshots or session replays, and native crash dumps stay on your machine.
 
@@ -175,4 +175,4 @@ Neither a stored entry nor a published total carries an identifier, so OpenWaggl
 
 This page and [Usage statistics fields](/docs/reference/usage-statistics-fields) describe everything the endpoint accepts. When that changes, they change with it.
 
-Last updated on 15 December 2026.
+Last updated on 26 December 2026.

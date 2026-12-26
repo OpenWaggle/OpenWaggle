@@ -29,7 +29,7 @@ const sentry = vi.hoisted(() => {
 
 vi.mock('@sentry/electron/main', () => sentry)
 const electron = vi.hoisted(() => ({
-  app: { on: vi.fn() },
+  app: { on: vi.fn<(event: string, listener: (...args: readonly unknown[]) => void) => void>() },
   ipcMain: { removeAllListeners: vi.fn() },
 }))
 
@@ -62,34 +62,40 @@ describe('process exit integration', () => {
     vi.clearAllMocks()
   })
 
-  it('reports an abnormal end of an Electron helper or renderer by type and reason only', () => {
-    let report: ((exitedProcess: string, reason: string) => void) | undefined
-    const integration = processExitIntegration((listener) => {
-      report = listener
-    })
-
-    integration.setupOnce?.()
-    report?.('GPU', 'crashed')
-    report?.('renderer', 'abnormal-exit')
-    report?.('Utility', 'clean-exit')
-    report?.('renderer', 'killed')
+  it('reports an abnormal end of an Electron helper or renderer by type, reason and exit code only', () => {
+    processExitIntegration().setupOnce()
+    const emit = (event: string, ...args: readonly unknown[]) => {
+      for (const [name, listener] of electron.app.on.mock.calls) {
+        if (name === event) listener({}, ...args)
+      }
+    }
+    const gpu = { type: 'GPU', serviceName: 'GPU', name: 'GPU' }
+    emit('child-process-gone', { ...gpu, reason: 'crashed', exitCode: -2147483645 })
+    emit('render-process-gone', {}, { reason: 'abnormal-exit', exitCode: 1 })
+    emit('child-process-gone', { type: 'Utility', reason: 'clean-exit', exitCode: 0 })
+    emit('render-process-gone', {}, { reason: 'killed', exitCode: 15 })
 
     expect(sentry.captureMessage.mock.calls).toEqual([
       [
-        "'GPU' process exited with 'crashed'",
+        "'GPU' process exited with 'crashed' (exit code -2147483645)",
         {
           level: 'fatal',
-          tags: { 'openwaggle.exited_process': 'GPU', 'openwaggle.process_exit': 'crashed' },
+          tags: {
+            'openwaggle.exited_process': 'GPU',
+            'openwaggle.process_exit': 'crashed',
+            'openwaggle.process_exit_code': '-2147483645',
+          },
           fingerprint: ['process-exit', 'GPU', 'crashed'],
         },
       ],
       [
-        "'renderer' process exited with 'abnormal-exit'",
+        "'renderer' process exited with 'abnormal-exit' (exit code 1)",
         {
           level: 'warning',
           tags: {
             'openwaggle.exited_process': 'renderer',
             'openwaggle.process_exit': 'abnormal-exit',
+            'openwaggle.process_exit_code': '1',
           },
           fingerprint: ['process-exit', 'renderer', 'abnormal-exit'],
         },

@@ -297,11 +297,24 @@ describe('scrubErrorReportEvent', () => {
 
   it('reduces a captured message to a code', () => {
     const event = scrubbed(
-      { message: "'GPU' process exited with 'crashed'", tags: APPLICATION_TAGS },
+      { message: 'Failed reading /Users/alice/notes.md', tags: APPLICATION_TAGS },
       {},
     )
 
     expect(event.message).toBe('unknown')
     expect(event.tags).toEqual(APPLICATION_TAGS)
+  })
+
+  // OPENWAGGLE-A and OPENWAGGLE-B: both GPU process exits reached Sentry titled `unknown`.
+  it("rebuilds a process exit's message from its tags, never from the message sent", () => {
+    const tags = {
+      'openwaggle.exited_process': 'GPU',
+      'openwaggle.process_exit': 'crashed',
+      'openwaggle.process_exit_code': '-1073741819',
+    }
+    const event = scrubbed({ message: 'crashed at /Users/alice/notes.md', tags }, {})
+
+    expect(event.message).toBe("'GPU' process exited with 'crashed' (exit code -1073741819)")
+    expect(event.tags).toEqual(tags)
   })
 })

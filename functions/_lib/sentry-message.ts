@@ -7,6 +7,7 @@ import {
   HTTP_ERROR_CODE_PATTERN,
   leadingNodeErrorCode,
   NODE_ERROR_CODE_PATTERN,
+  processExitReportMessage,
 } from '../../src/shared/error-reporting/error-report-rules'
 import { isRecord } from './http'
 import { type JsonRecord, updateList, updateRecord, withoutKeys } from './json-record'
@@ -76,13 +77,19 @@ function logentryMessage(logentry: JsonRecord) {
   return message
 }
 
-/** The event with only error types and codes left of its message text. */
+/**
+ * The event with only error types and codes left of its message text. A process exit's message is
+ * rebuilt from its tags.
+ */
 export function withoutMessageText(event: JsonRecord) {
   const coded = updateRecord(event, 'exception', (exception) =>
     updateList(exception, 'values', withCodeValue),
   )
-  const { message: eventMessage, logentry: eventLogentry } = coded
-  const message = 'message' in coded ? { message: messageCode(eventMessage) } : {}
+  const { message: eventMessage, logentry: eventLogentry, tags } = coded
+  const message =
+    'message' in coded
+      ? { message: processExitReportMessage(tags) ?? messageCode(eventMessage) }
+      : {}
   const logentry = isRecord(eventLogentry)
     ? { logentry: { message: messageCode(logentryMessage(eventLogentry) ?? eventMessage) } }
     : {}
