@@ -60,7 +60,7 @@ export function SidebarPageFigure({
     )
   }
   // The requests waiting on the person's review load with their own chunk and read (story 34).
-  if (page === 'pull-requests') return <PullRequestsSidebarFigure />
+  if (page === 'pull-requests') return <PullRequestsSidebarFigure glyph={false} />
   if (page === 'scheduled' && figures.scheduledNeedsAttention) {
     return (
       <span className="ml-auto flex shrink-0 items-center">

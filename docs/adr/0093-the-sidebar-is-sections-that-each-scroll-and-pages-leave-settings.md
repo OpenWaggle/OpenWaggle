@@ -56,7 +56,7 @@ Unlike the pre-2026-12-22 strip, the chips read no separate Host terminal or int
 
 ## Amendment of 2026-12-24: a tenth page, Pull requests
 
-Issue #702 adds a tenth page, **Pull requests**, first in the default order, so the default rows are Pull requests, Scheduled tasks, Memory, Usage & Cost and Archived items, and Skills joins Agents, Extensions, MCP and Waggle Mode behind More. A saved order keeps its places and gets the new page at its end, behind More, as any page added later does. The row's figure is the count of open requests waiting on the person's review, "20+" when the hosts cap it, and nothing when it is zero or no host is connected.
+Issue #702 adds a tenth page, **Pull requests**, first in the default order, so the default rows are Pull requests, Scheduled tasks, Memory, Usage & Cost and Archived items, and Skills joins Agents, Extensions, MCP and Waggle Mode behind More. A saved order keeps its places and gets the new page at its end, behind More, as any page added later does. The row's figure is the count of open requests waiting on the person's review, "20+" when the hosts cap it, and nothing when it is zero or no host is connected. While Pull requests sits behind More, the More row shows the figure too, after the pull request glyph, so it does not read as one number with the row's count of pages.
 
 ## Considered options
 

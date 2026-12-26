@@ -12,11 +12,14 @@ const LoadedPullRequestsFigure = lazy(() =>
   })),
 )
 
-/** The figure after the page's name in the Sidebar; nothing until its chunk and its read answer. */
-export function PullRequestsSidebarFigure() {
+/**
+ * The figure after the page's name in the Sidebar, with the page's glyph before it where `glyph`
+ * (the More row); nothing until its chunk and its read answer.
+ */
+export function PullRequestsSidebarFigure({ glyph }: { readonly glyph: boolean }) {
   return (
     <Suspense fallback={null}>
-      <LoadedPullRequestsFigure />
+      <LoadedPullRequestsFigure glyph={glyph} />
     </Suspense>
   )
 }

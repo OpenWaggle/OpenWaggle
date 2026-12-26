@@ -72,7 +72,7 @@ function MoreRowFigures({
       {moreHoldsAttention(pages, figures) ? <PageAttentionDot /> : null}
       {pages.includes('pull-requests') ? (
         <span id={reviewFigureId} className="flex">
-          <PullRequestsSidebarFigure />
+          <PullRequestsSidebarFigure glyph />
         </span>
       ) : null}
       <span className="text-xs text-text-muted tabular-nums">{pages.length}</span>

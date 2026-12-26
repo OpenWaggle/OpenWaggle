@@ -39,9 +39,9 @@ vi.mock('@/features/scheduled-tasks', () => ({
 // Its figure reads the Host in a chunk of its own; PullRequestsFigure's tests cover it. Here it
 // draws what PullRequestsFigure draws for `figures.review`.
 vi.mock('@/features/pull-requests', () => ({
-  PullRequestsSidebarFigure: () =>
+  PullRequestsSidebarFigure: ({ glyph }: { readonly glyph: boolean }) =>
     figures.review === null ? null : (
-      <span data-qa="sidebar-page-review-figure">
+      <span data-qa="sidebar-page-review-figure" data-glyph={String(glyph)}>
         <span className="sr-only">, </span>
         {figures.review}
         <span className="sr-only"> waiting on your review</span>
@@ -114,12 +114,16 @@ describe('page row figures (ADR 0093, decision 7)', () => {
     expect(more).toHaveAccessibleName('More pages, 5')
     expect(more).toHaveAccessibleDescription(/4\s*waiting on your review/)
     expect(more).toHaveTextContent('4')
+    // Beside the More row's count of pages, the figure carries the Pull requests glyph.
+    const reviewFigure = '[data-qa="sidebar-page-review-figure"]'
+    expect(more?.querySelector(reviewFigure)).toHaveAttribute('data-glyph', 'true')
 
     const menu = openMore()
     const item = within(menu)
       .getAllByRole('menuitem')
       .find((entry) => entry.getAttribute('data-page') === 'pull-requests')
     expect(item).toHaveTextContent('4 waiting on your review')
+    expect(item?.querySelector(reviewFigure)).toHaveAttribute('data-glyph', 'false')
   })
 
   it('starts loading Usage & Cost when its row or More item is pointed at or focused, and no other page', () => {

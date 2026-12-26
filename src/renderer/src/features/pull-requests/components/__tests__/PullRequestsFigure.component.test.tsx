@@ -26,27 +26,42 @@ beforeEach(() => {
 describe('the Pull requests row’s figure (story 34)', () => {
   it('shows the requests waiting on the person’s review, named for a screen reader', () => {
     read.figure = { count: 3, capped: false, hosts: [GITHUB] }
-    render(<PullRequestsFigure />)
+    render(<PullRequestsFigure glyph={false} />)
     expect(figure()).toHaveTextContent(', 3 waiting on your review')
     expect(screen.getByText('3', { exact: false })).toHaveClass('tabular-nums')
   })
 
+  it('puts the Pull requests glyph before the number on the More row, in the figure’s colour', () => {
+    read.figure = { count: 4, capped: false, hosts: [GITHUB] }
+    const { rerender } = render(<PullRequestsFigure glyph={false} />)
+    expect(document.querySelector('[data-qa="sidebar-page-review-glyph"]')).toBeNull()
+
+    rerender(<PullRequestsFigure glyph />)
+    const glyph = document.querySelector('[data-qa="sidebar-page-review-glyph"]')
+    // lucide's GitPullRequest, drawn in currentColor at the text's size, before the number.
+    expect(glyph).toHaveClass('lucide-git-pull-request', 'size-3')
+    expect(glyph).toHaveAttribute('aria-hidden', 'true')
+    expect(glyph?.nextSibling).toHaveTextContent(',')
+    expect(figure()).toHaveClass('text-text-muted', 'text-xs', 'flex', 'items-center')
+    expect(figure()).toHaveTextContent(', 4 waiting on your review')
+  })
+
   it('says "20+" when the hosts only say at least that many', () => {
     read.figure = { count: 20, capped: true, hosts: [GITHUB] }
-    render(<PullRequestsFigure />)
+    render(<PullRequestsFigure glyph={false} />)
     expect(figure()).toHaveTextContent('20+')
   })
 
   it('shows nothing while unknown, when nothing waits, or when no host is connected', () => {
-    const { rerender } = render(<PullRequestsFigure />)
+    const { rerender } = render(<PullRequestsFigure glyph={false} />)
     expect(figure()).toBeNull()
 
     read.figure = { count: 0, capped: false, hosts: [GITHUB] }
-    rerender(<PullRequestsFigure />)
+    rerender(<PullRequestsFigure glyph={false} />)
     expect(figure()).toBeNull()
 
     read.figure = { count: 0, capped: false, hosts: [] }
-    rerender(<PullRequestsFigure />)
+    rerender(<PullRequestsFigure glyph={false} />)
     expect(figure()).toBeNull()
   })
 })
