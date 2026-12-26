@@ -7,6 +7,7 @@ import {
 } from '../../github-api/__tests__/github-api-fake-server'
 import { createGithubChangeRequestDriver } from '../github-change-request-driver'
 import { createGithubCompares } from '../github-driver-compares'
+import type { GithubCredential } from '../github-driver-context'
 import { HEAD, TARGET } from './github-driver-fixtures'
 
 /*
@@ -30,11 +31,11 @@ function driverOver(replies: FakeReply[], account = 'octo') {
   const clock = { now: 0 }
   const { client, requests } = fakeGithub(replies)
   const compares = createGithubCompares(() => clock.now)
-  const driverAs = (login: string) =>
+  const driverAs = (login: string | null, source: GithubCredential['source'] = 'cli') =>
     createGithubChangeRequestDriver({
       client,
       compares,
-      credentialFor: async () => ({ ok: true, token: TOKEN, account: login, source: 'cli' }),
+      credentialFor: async () => ({ ok: true, token: TOKEN, account: login, source }),
     })
   return { driver: driverAs(account), driverAs, requests, clock }
 }
@@ -94,6 +95,17 @@ describe('a diff at a commit', () => {
     expect([first?.ok, again?.ok, other?.ok]).toEqual([false, true, true])
     expect(requests).toHaveLength(6)
   })
+
+  // github-driver-files-at-commit.ts keyed by `account ?? source`, so a saved token with no known
+  // login shared the comparison of a gh account whose login is "settings".
+  it("keeps one credential source's answer from another's", async () => {
+    const { driverAs, requests } = driverOver([pull, compare, pull, compare])
+
+    await driverAs('settings', 'cli').filePatchAtCommit?.(TARGET, { ...AT_HEAD, path: 'a.ts' })
+    await driverAs(null, 'settings').filePatchAtCommit?.(TARGET, { ...AT_HEAD, path: 'a.ts' })
+
+    expect(requests).toHaveLength(4)
+  })
 })
 
 describe("a driver's comparisons", () => {
@@ -105,6 +117,7 @@ describe("a driver's comparisons", () => {
       return { ok: true as const, value: [] }
     }
     const key = (head: string) => ({
+      source: 'cli',
       account: 'octo',
       host: 'github.com',
       owner: 'acme',

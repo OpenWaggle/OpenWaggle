@@ -8,7 +8,8 @@ import type { FileSchema } from './github-driver-files'
  * head, and every read made while it is on its way waits for the same answer. A comparison of two
  * commit ids never changes and is kept until it is the oldest of `MAX_COMPARES`. One against a
  * name that moves (the request's base branch) is kept `MOVING_COMPARE_KEEP_MS`. A failure is not
- * kept. Each answer is the account's that read it.
+ * kept. Each answer is the credential's that read it: its source and its account, as the image
+ * cache keys them, so two tokens of one source with no known login do not share one.
  */
 
 /** The most comparisons a driver keeps; the one used longest ago goes first. */
@@ -24,7 +25,10 @@ type ComparedFiles = ChangeRequestOutcome<readonly GithubComparedFile[]>
 
 /** What a comparison is of: whose read, where, and its two ends. */
 export interface GithubCompareKey {
-  readonly account: string
+  /** Where the credential came from (gh, a saved token, the environment). */
+  readonly source: string
+  /** Null when the credential names no login. */
+  readonly account: string | null
   readonly host: string
   readonly owner: string
   readonly repository: string
@@ -39,7 +43,7 @@ interface Entry {
 
 function keyText(key: GithubCompareKey) {
   const place = `${key.host}/${key.owner}/${key.repository}`.toLowerCase()
-  return `${key.account}\n${place}\n${key.base}...${key.head}`
+  return `${key.source}\n${key.account ?? ''}\n${place}\n${key.base}...${key.head}`
 }
 
 function keepMsOf(key: GithubCompareKey) {

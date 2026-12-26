@@ -31,7 +31,8 @@ function compareKey(
   head: string,
 ) {
   const key: GithubCompareKey = {
-    account: session.credential.account ?? session.credential.source,
+    source: session.credential.source,
+    account: session.credential.account,
     host: session.host,
     owner: target.repository.owner,
     repository: target.repository.repository,
