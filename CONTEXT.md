@@ -540,6 +540,14 @@ _Avoid_: force restart, parallel host, app relaunch
 The unexpected termination of the Session Host that interrupts owned live runs without proving whether their external side effects completed.
 _Avoid_: run failure, graceful shutdown, host handoff
 
+**Stale Session Host**:
+A **Session Host** that still runs but can no longer look up its own user, because the macOS login it started in has ended. Work it starts cannot reach git remotes, GitHub or stored accounts. A Host from another login that still works is not stale.
+_Avoid_: old Host (an older version, see **Session Host handoff**), dead Host, unreachable Host
+
+**Session Host restart**:
+Ending the running **Session Host** on the person's request and leaving a fresh one from their current login. It interrupts active runs, and a Host that does not exit in time is killed, which is a **Session Host loss** for the runs it still had.
+_Avoid_: force restart, Session Host handoff, app relaunch
+
 **Session Host cutover migration**:
 The one-time alpha migration that builds and validates the complete canonical Session Host database from the previous OpenWaggle database, then atomically installs it without maintaining legacy read or write paths.
 _Avoid_: lazy backfill, dual read, compatibility shim, database reset
