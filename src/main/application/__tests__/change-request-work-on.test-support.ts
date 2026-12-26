@@ -87,40 +87,59 @@ export function page(
 export interface WorkOnFakes {
   readonly nameWorktreeBranch?: () => Effect.Effect<boolean, Error>
   readonly link?: () => Effect.Effect<boolean, Error>
+  /** Sessions of the project before the call: on a branch, linking the request or not. */
+  readonly existing?: readonly { readonly branch: string; readonly linked: boolean }[]
+}
+
+interface FakeSession {
+  readonly sessionId: SessionId
+  readonly branch: string
+  linked: boolean
 }
 
 /**
  * Work on this against real Git, with the Host's steps faked: a created Session is found again by
- * the next call (as the Host's lookup finds a Session on the branch), and each is numbered.
+ * the next call (as the Host's lookup finds a Session on the branch, or on a linked-only branch
+ * once it links the request), and each is numbered.
  */
 export function workOnWith(read: ChangeRequestPageDetail, fakes: WorkOnFakes = {}) {
   const created: NewChangeRequestSession[] = []
   const links: LinkedRequest[] = []
+  const sessions: FakeSession[] = (fakes.existing ?? []).map((session, index) => ({
+    ...session,
+    sessionId: SessionId(`existing-session-${String(index + 1)}`),
+  }))
   const call = () =>
     Effect.runPromise(
       workOnChangeRequestWith(read.detail.url, {
         readDetail: () => Effect.succeed(ok(read)),
         remoteName: () => Effect.succeed('origin'),
-        startedSession: ({ branches }) =>
+        startedSession: ({ branches, linkedBranches }) =>
           Effect.sync(() => {
-            const index = created.findIndex((session) => branches.includes(session.branch))
-            const found = created[index]
-            return found === undefined
-              ? null
-              : {
-                  sessionId: SessionId(`work-on-session-${String(index + 1)}`),
-                  branch: found.branch,
-                }
+            const found = sessions.find(
+              (session) =>
+                branches.includes(session.branch) ||
+                (session.linked && linkedBranches.includes(session.branch)),
+            )
+            return found === undefined ? null : { sessionId: found.sessionId, branch: found.branch }
           }),
         createSession: (input) =>
           Effect.sync(() => {
             created.push(input)
-            return SessionId(`work-on-session-${String(created.length)}`)
+            const sessionId = SessionId(`work-on-session-${String(created.length)}`)
+            sessions.push({ sessionId, branch: input.branch, linked: false })
+            return sessionId
           }),
         nameWorktreeBranch: fakes.nameWorktreeBranch ?? (() => Effect.succeed(true)),
-        link: (_sessionId, request) =>
+        link: (sessionId, request) =>
           (fakes.link ?? (() => Effect.succeed(true)))().pipe(
-            Effect.tap(() => Effect.sync(() => void links.push(request))),
+            Effect.tap((linked) =>
+              Effect.sync(() => {
+                links.push(request)
+                const session = sessions.find((entry) => entry.sessionId === sessionId)
+                if (session !== undefined && linked) session.linked = true
+              }),
+            ),
           ),
       }),
     )

@@ -129,6 +129,7 @@ function startedSession(input: {
   readonly url: string
   readonly projectPath: string
   readonly branches: readonly string[]
+  readonly linkedBranches: readonly string[]
 }) {
   return Effect.gen(function* () {
     const settings = yield* Effect.promise(() => sourceControlSettingsAccess().read())
@@ -141,6 +142,7 @@ function startedSession(input: {
       requestKey: identity === null ? null : linkedChangeRequestKey(identity),
       projectPath: input.projectPath,
       branches: input.branches,
+      linkedBranches: input.linkedBranches,
     })
   })
 }

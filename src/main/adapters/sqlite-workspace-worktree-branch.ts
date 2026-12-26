@@ -38,8 +38,9 @@ interface StartedRow {
 
 /**
  * The Session Work on this already started for a request: unarchived, in `projectPath`, with a
- * managed worktree named after one of `branches` that is not gone. One the request is linked to
- * comes first, then the latest. Null when there is none.
+ * managed worktree that is not gone, named after one of `branches`, or after one of
+ * `linkedBranches` when the Session links the request. One the request is linked to comes first,
+ * then the latest. Null when there is none.
  */
 export function startedWorktreeSession(
   sql: SqlClient.SqlClient,
@@ -47,8 +48,14 @@ export function startedWorktreeSession(
     readonly requestKey: string | null
     readonly projectPath: string
     readonly branches: readonly string[]
+    readonly linkedBranches: readonly string[]
   },
 ) {
+  const linkedBranch =
+    input.linkedBranches.length === 0
+      ? sql`0`
+      : sql`(link.session_id IS NOT NULL
+          AND workspace.worktree_branch IN ${sql.in([...input.linkedBranches])})`
   return sql<StartedRow>`
     SELECT binding.session_id, workspace.worktree_branch
     FROM session_workspace_bindings AS binding
@@ -60,7 +67,7 @@ export function startedWorktreeSession(
     WHERE session.archived = 0 AND session.project_path = ${input.projectPath}
       AND workspace.kind = ${'managed-worktree'}
       AND workspace.lifecycle_state IN ('pending', 'materializing', 'ready')
-      AND workspace.worktree_branch IN ${sql.in([...input.branches])}
+      AND (workspace.worktree_branch IN ${sql.in([...input.branches])} OR ${linkedBranch})
     ORDER BY (link.session_id IS NOT NULL) DESC, session.created_at DESC
     LIMIT 1
   `.pipe(

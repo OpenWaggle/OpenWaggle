@@ -38,12 +38,14 @@ export interface WorkOnChangeRequestDependencies<E, R> {
   readonly remoteName: (projectPath: string) => Effect.Effect<string | null, E, R>
   /**
    * The Session Work on this already started for the request in the project, on one of
-   * `branches`, or null: a retry or a second click answers that Session instead of a new one.
+   * `branches`, or on one of `linkedBranches` when it links the request, or null: a retry or a
+   * second click answers that Session instead of a new one.
    */
   readonly startedSession: (input: {
     readonly url: string
     readonly projectPath: string
     readonly branches: readonly string[]
+    readonly linkedBranches: readonly string[]
   }) => Effect.Effect<StartedSession | null, E, R>
   readonly createSession: (input: NewChangeRequestSession) => Effect.Effect<SessionId, E, R>
   /** Names the new Session's pending worktree after `branch`; false when it was not pending. */
@@ -172,18 +174,35 @@ function linkTo<E, R>(
     .pipe(Effect.catch(() => Effect.succeed(false)))
 }
 
+/**
+ * The branches a Session Work on this started for the request can be on. A fork's request is
+ * never on the bare head name, so a Session there is someone else's. When the host does not say
+ * whether the head is a fork's, the bare name counts only for a Session that links the request:
+ * Git decided which name the first call made, and an unlinked Session on that name may be
+ * unrelated work.
+ */
+function startedBranches(detail: ChangeRequestPageDetail['detail']) {
+  const prefix = detail.repository.provider === 'gitlab' ? 'mr' : 'pr'
+  const forkBranch = `${prefix}-${String(detail.number)}-${detail.headRef}`
+  const none: readonly string[] = []
+  if (detail.crossRepository === true) return { branches: [forkBranch], linkedBranches: none }
+  if (detail.crossRepository === false) {
+    return { branches: [detail.headRef, forkBranch], linkedBranches: none }
+  }
+  return { branches: [forkBranch], linkedBranches: [detail.headRef] }
+}
+
 /** The Session Work on this already started for the request, linked again, or null. */
 function alreadyStarted<E, R>(
   page: ChangeRequestPageDetail & { readonly projectPath: string },
   dependencies: WorkOnChangeRequestDependencies<E, R>,
 ) {
   const { detail, projectPath } = page
-  const prefix = detail.repository.provider === 'gitlab' ? 'mr' : 'pr'
   return Effect.gen(function* () {
     const found = yield* dependencies.startedSession({
       url: detail.url,
       projectPath,
-      branches: [detail.headRef, `${prefix}-${String(detail.number)}-${detail.headRef}`],
+      ...startedBranches(detail),
     })
     if (found === null) return null
     const linked = yield* linkTo(found.sessionId, detail, dependencies)
@@ -193,7 +212,7 @@ function alreadyStarted<E, R>(
         sessionId: found.sessionId,
         projectPath,
         branch: found.branch,
-        pushesToRequest: found.branch === detail.headRef,
+        pushesToRequest: found.branch === detail.headRef && detail.crossRepository !== true,
       },
       [linked ? null : NOT_LINKED],
     )

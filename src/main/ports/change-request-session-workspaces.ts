@@ -50,12 +50,14 @@ export interface ChangeRequestSessionWorkspacesShape {
   }) => Effect.Effect<boolean, SessionControlRepositoryError>
   /**
    * The unarchived Session of `projectPath` whose live managed worktree is named after one of
-   * `branches`, the one linking `requestKey` first; null when there is none.
+   * `branches`, or after one of `linkedBranches` when it links `requestKey`, the one linking
+   * `requestKey` first; null when there is none.
    */
   readonly startedWorktreeSession: (input: {
     readonly requestKey: string | null
     readonly projectPath: string
     readonly branches: readonly string[]
+    readonly linkedBranches: readonly string[]
   }) => Effect.Effect<StartedWorktreeSession | null, SessionControlRepositoryError>
 }
 
