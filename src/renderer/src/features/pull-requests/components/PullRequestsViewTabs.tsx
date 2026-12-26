@@ -4,6 +4,7 @@ import { Button } from '@/shared/ui/Button'
 import type { PullRequestLists } from '../hooks/usePullRequestLists'
 import {
   groupCountLabel,
+  groupCountWords,
   groupOf,
   PULL_REQUEST_LIST_TABS,
   PULL_REQUEST_TAB_LABELS,
@@ -30,11 +31,14 @@ function moveBetweenTabs(event: KeyboardEvent<HTMLButtonElement>, index: number)
   }
 }
 
-/** A view's count once it is read: "Needs my review" counts the requests waiting on the person. */
-function tabCount(tab: PullRequestListTab, lists: PullRequestLists) {
+/**
+ * A view's group once it is read, for its count: "Needs my review" counts the requests waiting on
+ * the person.
+ */
+function tabGroup(tab: PullRequestListTab, lists: PullRequestLists) {
   if (tab === 'all') return null
   const read = tab === 'mine' ? lists.mine : lists.review
-  return read.result === null ? null : groupCountLabel(groupOf(tab, read.result))
+  return read.result === null ? null : groupOf(tab, read.result)
 }
 
 /**
@@ -58,7 +62,7 @@ export function PullRequestsViewTabs({
         className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]"
       >
         {PULL_REQUEST_LIST_TABS.map((tab, index) => {
-          const count = tabCount(tab, lists)
+          const group = tabGroup(tab, lists)
           return (
             <Button
               key={tab}
@@ -78,8 +82,14 @@ export function PullRequestsViewTabs({
               )}
             >
               {PULL_REQUEST_TAB_LABELS[tab]}
-              {count === null ? null : (
-                <span className="text-xs text-text-tertiary tabular-nums">{count}</span>
+              {/* Drawn as "Mine 1"; heard as "Mine, 1 request", not "Mine1". */}
+              {group === null ? null : (
+                <>
+                  <span aria-hidden="true" className="text-xs text-text-tertiary tabular-nums">
+                    {groupCountLabel(group)}
+                  </span>
+                  <span className="sr-only">{groupCountWords(group)}</span>
+                </>
               )}
             </Button>
           )

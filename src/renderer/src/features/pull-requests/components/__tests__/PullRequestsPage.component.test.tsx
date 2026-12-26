@@ -71,7 +71,12 @@ describe('the list (stories 35 and 37)', () => {
       'title',
     )
     expect(rows()[0]).toHaveTextContent('Fix the parser')
-    expect(screen.getByRole('tab', { name: /Needs my review/ })).toHaveTextContent('1')
+    // Each tab is heard as its word and its count apart, though drawn as "Mine 1".
+    const tabs = screen.getAllByRole('tab')
+    expect(tabs[0]).toHaveAccessibleName('All')
+    expect(tabs[1]).toHaveAccessibleName('Needs my review, 1 request')
+    expect(tabs[2]).toHaveAccessibleName('Mine, 1 request')
+    expect(tabs[1]?.querySelector('[aria-hidden]')).toHaveTextContent(/^1$/)
     // GitLab cannot tell what waits on review: said once, with nothing to press.
     expect(screen.getByText(/gitlab.com said unsupported/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
@@ -164,7 +169,9 @@ describe('later pages', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
 
     expect(await screen.findByRole('button', { name: /Older work/ })).toBeTruthy()
-    expect(screen.getByRole('tab', { name: /Mine/ })).toHaveTextContent('1+')
+    const mine = screen.getByRole('tab', { name: /Mine/ })
+    expect(mine.querySelector('[aria-hidden]')).toHaveTextContent(/^1\+$/)
+    expect(mine).toHaveAccessibleName('Mine, 1 request, more to show')
     expect(api.listHostChangeRequests).toHaveBeenCalledWith(
       expect.objectContaining({ view: 'mine', page: { host: 'github.com', cursor: 'next' } }),
     )
