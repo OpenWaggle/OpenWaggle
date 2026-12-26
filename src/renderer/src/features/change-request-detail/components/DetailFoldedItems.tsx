@@ -30,15 +30,22 @@ function WatchItem({
   readonly parts: WorkOnParts
   readonly onClose: () => void
 }) {
-  const watch = useWatchToggle(session, parts.page.detail.url, parts.onNotice)
+  const watch = useWatchToggle(session, parts.page, parts)
   return (
     <Button
       variant="unstyled"
       role="menuitemcheckbox"
       aria-checked={session.watching}
       aria-disabled={watch.pending}
+      // Off, it stays a stop for the keys (an aria-disabled item is skipped), reads as off, and a
+      // press says why under the actions. The reason is the row's, whose button this item stands for.
+      aria-describedby={watch.off ? parts.watchReasonId : undefined}
       title={watch.title}
-      className={cn(DENSE_MENU_ITEM_CLASS, parts.fold.inMenu)}
+      className={cn(
+        DENSE_MENU_ITEM_CLASS,
+        watch.off && 'text-text-tertiary hover:text-text-tertiary',
+        parts.fold.inMenu,
+      )}
       rightIcon={
         <Check
           aria-hidden="true"

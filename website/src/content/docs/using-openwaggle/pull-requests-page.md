@@ -182,7 +182,7 @@ Once a session works on the request, the header offers:
 - **Open Session**, which opens the newest session that works on it.
 - **Open in Changes**, which opens that session's Changes panel, when its worktree has the request's branch checked out.
 - **Work on this**, which opens the session it started before while that session is still on the request's branch, and otherwise starts a new one.
-- **Watch**, which tells that session when the checks fail or pass. It shows **Watching** while it runs. Click it again to stop. See [Watch a request](/docs/developer-workflow/pull-requests#watch-a-request) for what a watch sends.
+- **Watch**, which tells that session when the checks fail or pass. It shows **Watching** while it runs. Click it again to stop. Once the checks on the head have finished, **Watch** is off, since a watch would end at once. Choosing it says so under the actions. Watch again after the next push. See [Watch a request](/docs/developer-workflow/pull-requests#watch-a-request) for what a watch sends.
 
 ## Requests outside your projects
 

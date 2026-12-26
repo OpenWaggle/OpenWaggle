@@ -1,7 +1,7 @@
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
 import { ExternalLink } from 'lucide-react'
-import { use, useState } from 'react'
+import { use, useId, useState } from 'react'
 import {
   providerName,
   requestNoun,
@@ -121,7 +121,8 @@ export function DetailActions({ page }: { readonly page: ChangeRequestPageDetail
   const work = useChangeRequestWorkOn(page.detail.url, onNotice)
   const host = useHostLink(page)
   const fold = actionFold(actionRowOf(page, work, host.site))
-  const parts: WorkOnParts = { page, work, fold, onNotice, onExplain }
+  const watchReasonId = useId()
+  const parts: WorkOnParts = { page, work, fold, onNotice, onExplain, watchReasonId }
   return (
     <div className="mt-2 @container/actions @xl/header:mt-3">
       {/* One line at every width: the fold, not wrapping, makes the room. */}

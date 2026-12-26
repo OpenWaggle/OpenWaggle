@@ -33,5 +33,9 @@ export function mergeSentenceShortLead(state: ChangeRequestState, commits: numbe
 }
 
 /** Why a request outside every project can be read but not worked on (story 45), said one way. */
+/** Why Watch is off: the head's checks have finished, so a watch until they finish would end at once. */
+export const WATCH_CHECKS_FINISHED_EXPLANATION =
+  'The checks on this head have finished, so a watch would end at once. Watch after the next push to hear how its checks end.'
+
 export const NOT_A_PROJECT_EXPLANATION =
   'This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.'

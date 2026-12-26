@@ -34,6 +34,8 @@ export interface WorkOnParts {
   readonly onNotice: (message: string | null) => void
   /** Why an action is off, to show under the actions as a plain note. */
   readonly onExplain: (message: string) => void
+  /** The element that says why Watch is off, for the row's button and its menu item alike. */
+  readonly watchReasonId: string
 }
 
 function WatchButton({
@@ -43,31 +45,43 @@ function WatchButton({
   readonly session: ChangeRequestLinkedSession
   readonly parts: WorkOnParts
 }) {
-  const watch = useWatchToggle(session, parts.page.detail.url, parts.onNotice)
+  const watch = useWatchToggle(session, parts.page, parts)
   return (
-    <Button
-      variant="secondary"
-      size="sm"
-      aria-pressed={session.watching}
-      aria-busy={watch.pending ? true : undefined}
-      aria-label={watch.label}
-      title={watch.title}
-      className={cn(
-        ACTION_HEIGHT_CLASS,
-        session.watching && 'border-accent/40 text-accent',
-        parts.fold.toMenu,
-      )}
-      leftIcon={
-        watch.pending ? (
-          <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
-        ) : (
-          <Eye className="size-3.5" aria-hidden="true" />
-        )
-      }
-      onClick={() => void watch.toggle()}
-    >
-      <span className={parts.fold.watchLabel}>{watch.label}</span>
-    </Button>
+    <>
+      {watch.off ? (
+        <span id={parts.watchReasonId} className="sr-only">
+          {watch.title}
+        </span>
+      ) : null}
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-pressed={session.watching}
+        aria-busy={watch.pending ? true : undefined}
+        // Off and still pressable, as Work on this is: a press says why under the actions.
+        aria-disabled={watch.off}
+        aria-describedby={watch.off ? parts.watchReasonId : undefined}
+        aria-label={watch.label}
+        title={watch.title}
+        className={cn(
+          ACTION_HEIGHT_CLASS,
+          OFF_CONTROL_CLASS,
+          // As variants, so they beat the secondary Button's own border and text colours.
+          'aria-pressed:border-accent/40 aria-pressed:text-accent aria-pressed:hover:text-accent',
+          parts.fold.toMenu,
+        )}
+        leftIcon={
+          watch.pending ? (
+            <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+          ) : (
+            <Eye className="size-3.5" aria-hidden="true" />
+          )
+        }
+        onClick={() => void watch.toggle()}
+      >
+        <span className={parts.fold.watchLabel}>{watch.label}</span>
+      </Button>
+    </>
   )
 }
 

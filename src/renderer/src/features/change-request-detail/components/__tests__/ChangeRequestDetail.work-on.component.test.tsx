@@ -7,7 +7,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRendererQueryClient } from '@/queries/query-client'
 import { useUIStore } from '@/shell/ui-store'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
-import { NOT_A_PROJECT_EXPLANATION } from '../../model/detail-words'
+import {
+  NOT_A_PROJECT_EXPLANATION,
+  WATCH_CHECKS_FINISHED_EXPLANATION,
+} from '../../model/detail-words'
 import { ChangeRequestDetail } from '../ChangeRequestDetail'
 import { answerSection, PAGE_DETAIL, REQUEST_URL } from './detail-fixtures'
 
@@ -92,6 +95,27 @@ async function renderDetail() {
   )
   await screen.findByRole('heading', { name: /Host: bound glab api calls/u })
   return view
+}
+
+/** One Session links the request, not watching it. */
+function linkSession() {
+  mocks.readChangeRequestLinkedSessions.mockResolvedValue({
+    requests: [
+      {
+        key: KEY,
+        sessions: [
+          {
+            sessionId: 'session-3',
+            title: 'Fix the glab timeout',
+            projectPath: '/work/tools',
+            watching: false,
+            archived: false,
+            onRequestBranch: false,
+          },
+        ],
+      },
+    ],
+  })
 }
 
 describe('ChangeRequestDetail work on this', () => {
@@ -180,29 +204,20 @@ describe('ChangeRequestDetail work on this', () => {
 
   it('offers the linked Session first, then Work on this, and watches on that Session', async () => {
     const user = userEvent.setup()
-    mocks.readChangeRequestLinkedSessions.mockResolvedValue({
-      requests: [
-        {
-          key: KEY,
-          sessions: [
-            {
-              sessionId: 'session-3',
-              title: 'Fix the glab timeout',
-              projectPath: '/work/tools',
-              watching: false,
-              archived: false,
-            },
-          ],
-        },
-      ],
-    })
+    // Checks still running: a watch has something to wait for.
+    answerWith(pageWith({ detail: { ...pageWith().detail, checksState: 'pending' } }))
+    linkSession()
     mocks.startChangeRequestWatch.mockResolvedValue({ status: 'started' })
     await renderDetail()
 
     const open = await screen.findByRole('button', { name: 'Open Session' })
     const work = screen.getByRole('button', { name: 'Work on this' })
     expect(open.compareDocumentPosition(work) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    await user.click(screen.getByRole('button', { name: 'Watch' }))
+    const watch = screen.getByRole('button', { name: 'Watch' })
+    // Checked against the `aria-pressed:` colours in DetailWorkOn.tsx: as plain classes, the
+    // secondary Button's `text-text-secondary` won and Watching looked like Watch.
+    expect(watch).toHaveClass('aria-pressed:text-accent', 'aria-pressed:border-accent/40')
+    await user.click(watch)
 
     expect(mocks.startChangeRequestWatch).toHaveBeenCalledWith(
       'session-3',
@@ -239,5 +254,28 @@ describe('ChangeRequestDetail work on this', () => {
     await renderDetail()
     expect(screen.queryByRole('button', { name: 'Work on this' })).toBeNull()
     expect(screen.getByText('GitHub')).not.toHaveClass('@max-xl/header:hidden')
+  })
+
+  // Checked against `off` (`checksFinished`) and its `onExplain` in use-watch-toggle.ts, and the
+  // Watch button's `aria-describedby` in DetailWorkOn.tsx: once the head's checks had finished, the
+  // Host ended a new watch on its first read, and Watch flicked to Watching and back unexplained.
+  it('keeps Watch off once the checks have finished, and says why rather than starting a watch', async () => {
+    linkSession()
+    const user = userEvent.setup()
+    await renderDetail()
+
+    const watch = await screen.findByRole('button', { name: 'Watch' })
+    expect(watch).toHaveAttribute('aria-disabled', 'true')
+    expect(watch).toHaveAccessibleDescription(WATCH_CHECKS_FINISHED_EXPLANATION)
+    // An element of the page says it, not only the title, which reads unevenly.
+    expect(document.getElementById(watch.getAttribute('aria-describedby') ?? '')).toHaveTextContent(
+      WATCH_CHECKS_FINISHED_EXPLANATION,
+    )
+    expect(watch).toHaveClass('aria-disabled:cursor-default')
+    await user.click(watch)
+
+    expect(mocks.startChangeRequestWatch).not.toHaveBeenCalled()
+    const note = within(screen.getByRole('banner')).getByRole('alert')
+    expect(note).toHaveTextContent(WATCH_CHECKS_FINISHED_EXPLANATION)
   })
 })
