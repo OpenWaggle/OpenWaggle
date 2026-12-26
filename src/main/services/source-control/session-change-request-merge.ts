@@ -1,5 +1,8 @@
 import type { SessionId } from '@shared/types/brand'
-import type { ChangeRequestMergeMethod } from '@shared/types/change-request'
+import type {
+  ChangeRequestMergeMethod,
+  SourceControlProviderId,
+} from '@shared/types/change-request'
 import type {
   ChangeRequestDetailsResult,
   ChangeRequestMergeCandidateResult,
@@ -13,6 +16,7 @@ import {
   toSourceControlFailure,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
+import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import * as Effect from 'effect/Effect'
 import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../git/git-mutation-bounds'
 import { refusedGitMutation, withGitMutationLock } from '../git/mutation-lock'
@@ -27,9 +31,14 @@ import {
   verifiedDetails,
 } from './session-change-requests'
 
-/** What the person reads when the head moved after they reviewed it, before or during a merge. */
-const HEAD_MOVED_MESSAGE =
-  'The request head changed. Refresh and review the latest commit before merging.'
+/**
+ * What the person reads when the head moved after they reviewed it, before or during a merge: the
+ * Pull requests page's sentence (change-request-page-writes.ts), in the provider's noun.
+ */
+function headMovedMessage(provider: SourceControlProviderId) {
+  const noun = getChangeRequestTerminology(provider).singular
+  return `New commits arrived, so this ${noun} was not merged. Look at them, then merge again.`
+}
 
 type MergeRefusal =
   | { readonly code: 'head-moved'; readonly message: string }
@@ -50,8 +59,11 @@ export function mergeRefusal(
   request: Pick<VcsChangeRequestDetails, 'headCommit' | 'merge'>,
   method: ChangeRequestMergeMethod,
   expectedHeadCommit: string,
+  provider: SourceControlProviderId,
 ) {
-  if (request.headCommit !== expectedHeadCommit) return refusal('head-moved', HEAD_MOVED_MESSAGE)
+  if (request.headCommit !== expectedHeadCommit) {
+    return refusal('head-moved', headMovedMessage(provider))
+  }
   if (!request.merge.allowed) {
     return refusal('rejected', request.merge.reason ?? 'The provider currently blocks this merge.')
   }
@@ -73,7 +85,12 @@ function validateMergeCandidate(
 ) {
   const verified = verifiedDetails(bound, result)
   if (!verified.ok) return verified
-  const refusal = mergeRefusal(verified.changeRequest, payload.method, payload.expectedHeadCommit)
+  const refusal = mergeRefusal(
+    verified.changeRequest,
+    payload.method,
+    payload.expectedHeadCommit,
+    bound.binding.info.id,
+  )
   if (refusal) {
     return invalidMerge(refusal.message) satisfies VcsChangeRequestDetails | SourceControlFailure
   }
@@ -107,7 +124,7 @@ async function mergeResult(
   outcome: ChangeRequestOutcome<ChangeRequestDetail | null>,
 ) {
   if (!outcome.ok) {
-    if (outcome.code === 'head-moved') return invalidMerge(HEAD_MOVED_MESSAGE)
+    if (outcome.code === 'head-moved') return invalidMerge(headMovedMessage(bound.binding.info.id))
     const failure: ChangeRequestDetailsResult = toSourceControlFailure(outcome)
     return failure
   }

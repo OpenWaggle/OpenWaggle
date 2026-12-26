@@ -4,6 +4,7 @@ import { redactSourceControlText } from '../adapters/pi/source-control-tool-reda
 import { loadGithubChangeRequests } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { SessionId } from '@shared/types/brand'
 import {
+  installWatchChecksReader,
   listSessionChangeRequestWatches,
   onChangeRequestWatchStarted,
   startChangeRequestWatch,
@@ -17,6 +18,7 @@ import {
   CHANGE_REQUEST_WATCH_TICK_MS,
   createChangeRequestWatchPoller,
 } from './change-request-watch-poller'
+import { watchChecksFinished } from './change-request-watch-checks-finished'
 import { createChangeRequestWatchStartSignal } from './change-request-watch-start-signal'
 
 const logger = createLogger('change-request-watch')
@@ -51,6 +53,10 @@ export const runChangeRequestWatchesBackground = Effect.gen(function* () {
     list: (sessionId) => run(listSessionChangeRequestWatches(SessionId(sessionId))),
   })
   yield* Effect.addFinalizer(() => Effect.sync(releaseAgent))
+  const releaseChecks = installWatchChecksReader((identity) =>
+    watchChecksFinished(changeRequestService())(identity),
+  )
+  yield* Effect.addFinalizer(() => Effect.sync(releaseChecks))
   const started = createChangeRequestWatchStartSignal()
   const release = onChangeRequestWatchStarted(started.notify)
   yield* Effect.addFinalizer(() => Effect.sync(release))

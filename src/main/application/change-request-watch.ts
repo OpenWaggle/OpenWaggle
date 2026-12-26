@@ -13,6 +13,7 @@ import {
   linkedChangeRequestIdentityOf,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
+import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import * as Effect from 'effect/Effect'
 import { ChangeRequestWatchRepository } from '../ports/change-request-watch-repository'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
@@ -42,13 +43,51 @@ function publishWatchChanged(sessionId: SessionId) {
   publishSessionHostEvent({ kind: 'session-change-requests-changed', sessionId })
 }
 
+/** Whether a request's head checks have all finished; null when they could not be read. */
+type ChecksFinished = (identity: WatchableIdentity) => Promise<boolean | null>
+
+let readChecksFinished: ChecksFinished | null = null
+
+/**
+ * The Session Host's read of a request's checks for a start until they finish
+ * (change-request-watch-installer.ts). Without it a start reads nothing, as in a test.
+ */
+export function installWatchChecksReader(read: ChecksFinished) {
+  readChecksFinished = read
+  return () => {
+    if (readChecksFinished === read) readChecksFinished = null
+  }
+}
+
 function refused(reason: ChangeRequestWatchRefusal, message: string) {
   const result: StartChangeRequestWatchResult = { status: 'refused', reason, message }
   return result
 }
 
+type WatchableIdentity = LinkedChangeRequestIdentity & {
+  readonly provider: NonNullable<LinkedChangeRequestIdentity['provider']>
+  readonly host: string
+  readonly owner: string
+  readonly repository: string
+  readonly number: number
+}
+
+/**
+ * A watch until checks finish whose checks have finished would end on its first read with nothing
+ * to say, so the start says so instead (a read that fails starts it).
+ */
+async function finishedChecksRefusal(identity: WatchableIdentity) {
+  const finished = await readChecksFinished?.(identity).catch(() => null)
+  if (finished !== true) return null
+  const noun = getChangeRequestTerminology(identity.provider).singular
+  return refused(
+    'finished',
+    `The checks of this ${noun} have finished, so there is nothing left to wait for.`,
+  )
+}
+
 /** A request OpenWaggle has a change-request driver for, named in full. */
-function isWatchable(identity: LinkedChangeRequestIdentity) {
+function isWatchable(identity: LinkedChangeRequestIdentity): identity is WatchableIdentity {
   return (
     SOURCE_CONTROL_PROVIDER_IDS.some((provider) => provider === identity.provider) &&
     identity.host !== null &&
@@ -75,10 +114,11 @@ export function startChangeRequestWatch(
       return refused('not-watchable', 'This change request was unlinked from the session.')
     }
     const { link } = linked
-    if (!isWatchable(link.identity)) {
+    const { identity } = link
+    if (!isWatchable(identity)) {
       return refused(
         'not-watchable',
-        'OpenWaggle can watch pull requests on GitHub and merge requests on GitLab only.',
+        'OpenWaggle can watch pull requests on GitHub and TanStack Source and merge requests on GitLab only.',
       )
     }
     const state = link.snapshot?.state
@@ -87,6 +127,10 @@ export function startChangeRequestWatch(
         'finished',
         `This change request is already ${state}, so there is nothing to watch.`,
       )
+    }
+    if (options.until === 'checks') {
+      const finished = yield* Effect.promise(() => finishedChecksRefusal(identity))
+      if (finished !== null) return finished
     }
     const repository = yield* ChangeRequestWatchRepository
     const outcome = yield* repository.upsert({

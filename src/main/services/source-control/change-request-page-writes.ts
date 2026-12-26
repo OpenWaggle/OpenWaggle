@@ -79,7 +79,12 @@ function resultOfFailure(failure: ChangeRequestFailure, headCommit: string | nul
 /** Why a pinned write cannot go ahead on the request as just read, or null. */
 function pinRefusal(write: Pinned, detail: ChangeRequestDetail) {
   if (write.action === 'merge') {
-    const refused = mergeRefusal(detail, write.method, write.expectedHeadCommit)
+    const refused = mergeRefusal(
+      detail,
+      write.method,
+      write.expectedHeadCommit,
+      detail.repository.provider,
+    )
     if (refused === null) return null
     return resultOfFailure({ ok: false, ...refused }, detail.headCommit)
   }
