@@ -25,6 +25,22 @@ import { readInvolvingViewer } from './source-driver-search'
 import { readActivity } from './source-driver-activity'
 import { readCheckLogs, readChecks, rerunChecks } from './source-driver-checks'
 import { readCommits } from './source-driver-commits'
+import { runAction } from './source-driver-actions'
+import {
+  addComment,
+  replyToThread,
+  setThreadResolved,
+  submitReview,
+  updateComment,
+  updatePullRequest,
+} from './source-driver-conversation'
+import { createPullRequest } from './source-driver-create'
+import {
+  readLabelCandidates,
+  readReviewerCandidates,
+  writeLabels,
+  writeReviewers,
+} from './source-driver-people'
 import { readDiffFiles, readFileContents, readFilePatch } from './source-driver-files'
 
 /*
@@ -34,8 +50,15 @@ import { readDiffFiles, readFileContents, readFilePatch } from './source-driver-
  * - `viewerPermissions`: Source answers no per-request permissions, only `viewerCanAdminister`
  *   on the repository.
  * - `forkLookups`: a repository's `parent` and a fork's head owner were not seen in a live reply.
+ * - `reactions`: Source's reactions are MCP tools with no documented REST route.
+ * - `viewedFilesOnHost`: Source keeps no viewed-file marks.
+ * - `enable-auto-merge`: Source's auto-merge takes no head, so a push after it is turned on would
+ *   merge unseen. `disable-auto-merge` is on: it needs no pin.
+ * - `delete-branch`: Source deletes a head branch only within a merge, which the contract's merge
+ *   cannot ask for, and documents no route that deletes a branch or ref.
  * - `checkout`: the Host checks a request out with Git, not through the driver.
- * - `diffAtCommit`: the files and diff routes take no commit, so they answer the current head.
+ * - `diffAtCommit`: the files and diff routes take no commit. A live read with `commit`, `sha`,
+ *   `ref`, `head` or `version` set answered the current head each time, so none is relied on.
  * - `images`: ADR 0108 has the Host fetch only an image the item's rendered HTML shows, with no
  *   credential. Source answers Markdown only, and a private repository's attachments need the
  *   token, so neither rule can hold.
@@ -55,6 +78,20 @@ export const TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilit
   diff: true,
   commits: true,
   fileContents: true,
+  actions: ['merge', 'ready', 'draft', 'close', 'reopen', 'update-branch', 'disable-auto-merge'],
+  mergeMethods: ['merge', 'squash', 'rebase'],
+  updateBranchMethods: ['merge', 'rebase'],
+  edit: true,
+  comment: true,
+  editComment: true,
+  threadReplies: true,
+  resolveThreads: true,
+  reviewVerdicts: ['comment', 'approve', 'request-changes'],
+  lineComments: true,
+  reviewers: true,
+  labels: true,
+  create: true,
+  draftRequests: true,
   defaultBranch: true,
   branchLookup: true,
 }
@@ -114,6 +151,21 @@ export function createTanstackSourceChangeRequestDriver(
     filePatch: read(readFilePatch),
     fileContents: read(readFileContents),
     commits: read(readCommits),
+    runAction: write(runAction),
+    update: write(updatePullRequest),
+    comment: write(addComment),
+    updateComment: write(updateComment),
+    replyToThread: write(replyToThread),
+    setThreadResolved: write(setThreadResolved),
+    submitReview: write(submitReview),
+    reviewerCandidates: read(readReviewerCandidates),
+    setReviewers: write(writeReviewers),
+    labelCandidates: read(readLabelCandidates),
+    setLabels: write(writeLabels),
+    create: (target, payload) =>
+      withSource(options, client, scopeOf(target, true), (session) =>
+        createPullRequest(session, target, payload),
+      ),
     defaultBranch: (target) =>
       withSource(options, client, scopeOf(target), (session) => readDefaultBranch(session, target)),
     findForBranch: (target, ref) =>

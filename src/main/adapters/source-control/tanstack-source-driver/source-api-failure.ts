@@ -41,7 +41,7 @@ export interface SourceApiFailure {
 }
 
 const MAX_SOURCE_TEXT = 400
-const CONFLICT = 409
+export const HTTP_CONFLICT = 409
 const SECONDS_PER_MINUTE = 60
 /** "Try again in 30 seconds." or "in 2 minutes", Source's words on a 429. */
 const TRY_AGAIN = /try again in (?<amount>\d+) (?<unit>second|minute)s?/iu
@@ -89,7 +89,7 @@ function kindOfStatus(status: number) {
     .with(HTTP_STATUS.UNAUTHORIZED, () => 'unauthenticated')
     .with(HTTP_STATUS.FORBIDDEN, () => 'forbidden')
     .with(HTTP_STATUS.NOT_FOUND, () => 'not-found')
-    .with(CONFLICT, () => 'conflict')
+    .with(HTTP_CONFLICT, () => 'conflict')
     .with(HTTP_STATUS.TOO_MANY_REQUESTS, () => 'rate-limited')
     .otherwise(() => 'rejected')
 }
