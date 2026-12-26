@@ -1,9 +1,10 @@
 import type { VcsChangeRequestDetails } from '@shared/types/git'
-import { CheckCircle2, CircleAlert, CircleDashed, XCircle } from 'lucide-react'
+import { CircleAlert } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { useChangeRequestChecks } from '@/queries/change-request-reads'
 import { mergeVerdict } from '../model/change-request-merge-blockers'
 import { ChangeRequestDescription } from './ChangeRequestDescription'
+import { MergeVerdictGlyph } from './MergeVerdictGlyph'
 import { ChangeRequestChangedFiles, ChangeRequestDetailSummary } from './ChangeRequestPanelDetails'
 import { type InspectorContext, providerName, requestNoun } from './inspector-links'
 
@@ -46,7 +47,6 @@ function MergeBlockers({
     noun: requestNoun(context.provider),
     site: providerName(context.provider, url),
   })
-  const waiting = new Set(verdict.kind === 'finished' ? [] : verdict.waiting)
   return (
     <section aria-labelledby={headingId} className="border-b border-border px-4 py-3">
       <h3 id={headingId} className="mb-2 text-xs font-semibold text-text-secondary">
@@ -61,7 +61,7 @@ function MergeBlockers({
           </VerdictLine>
         ) : null}
         {verdict.kind === 'clear' ? (
-          <VerdictLine icon={<CheckCircle2 className="size-3.5 text-success" aria-hidden="true" />}>
+          <VerdictLine icon={<MergeVerdictGlyph kind="clear" />}>
             Nothing blocks a merge.
           </VerdictLine>
         ) : null}
@@ -70,14 +70,7 @@ function MergeBlockers({
           : verdict.blockers.map((blocker) => (
               <VerdictLine
                 key={blocker}
-                icon={
-                  // What waits (checks running, a review missing) looks as a running check does.
-                  waiting.has(blocker) ? (
-                    <CircleDashed className="size-3.5 text-warning" aria-hidden="true" />
-                  ) : (
-                    <XCircle className="size-3.5 text-error" aria-hidden="true" />
-                  )
-                }
+                icon={<MergeVerdictGlyph kind={verdict.kinds.get(blocker) ?? 'blocks'} />}
               >
                 {blocker}
               </VerdictLine>
@@ -85,10 +78,7 @@ function MergeBlockers({
         {verdict.kind === 'finished'
           ? null
           : verdict.notes.map((note) => (
-              <VerdictLine
-                key={note}
-                icon={<CircleAlert className="size-3.5 text-text-tertiary" aria-hidden="true" />}
-              >
+              <VerdictLine key={note} icon={<MergeVerdictGlyph kind="note" />}>
                 {note}
               </VerdictLine>
             ))}

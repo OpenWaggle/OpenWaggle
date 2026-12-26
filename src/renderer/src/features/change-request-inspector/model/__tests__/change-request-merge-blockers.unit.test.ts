@@ -29,6 +29,7 @@ function details(overrides: Partial<VcsChangeRequestDetails> = {}) {
   return value
 }
 
+const REQUIRED_RUNNING = [{ name: 'Unit', status: 'pending' as const, required: true }]
 const noun = 'pull request'
 const site = 'GitHub'
 
@@ -47,7 +48,7 @@ describe('mergeVerdict', () => {
     expect(verdict).toEqual({
       kind: 'clear',
       blockers: [],
-      waiting: [],
+      kinds: new Map(),
       notes: [
         'The check “Lint” failed, but it is not required.',
         'The checks “Docs” and “Bench” were cancelled, but they are not required.',
@@ -154,11 +155,46 @@ describe('mergeVerdict', () => {
     expect(verdict).toEqual({
       kind: 'clear',
       blockers: [],
-      waiting: [],
+      kinds: new Map(),
       notes: [
         'The check “Docs” failed, but it is not required.',
         'The check “Lint” failed, and GitHub has not said whether it is required.',
       ],
     })
+  })
+
+  // Checked against `kindOf` and `hostWorking` in change-request-merge-blockers.ts.
+  it('tells what needs fixing from what waits and from a draft', () => {
+    const kindsOf = (overrides: Partial<VcsChangeRequestDetails>, checks = REQUIRED_RUNNING) => {
+      const verdict = mergeVerdict({ details: details(overrides), checks, noun, site })
+      return verdict.kind === 'blocked' ? [...verdict.kinds] : verdict.kind
+    }
+    const working = 'GitHub is still working out whether this pull request can merge.'
+    expect(
+      kindsOf({
+        state: 'draft',
+        mergeability: 'conflicting',
+        reviewDecision: 'review-required',
+        merge: { allowed: false, reason: 'Draft.', methods: ['merge'] },
+      }),
+    ).toEqual([
+      ['This pull request is a draft. Mark it ready for review to merge it.', 'draft'],
+      ['It has conflicts with main. Resolve them before merging.', 'blocks'],
+      ['The required check “Unit” is still running.', 'waits'],
+      ['It needs an approving review.', 'blocks'],
+    ])
+    expect(
+      kindsOf(
+        { mergeability: 'unknown', merge: { allowed: false, reason: working, methods: [] } },
+        [],
+      ),
+    ).toEqual([[working, 'waits']])
+    // The same sentence while the host knows the request can merge is a refusal.
+    expect(
+      kindsOf(
+        { mergeability: 'blocked', merge: { allowed: false, reason: working, methods: [] } },
+        [],
+      ),
+    ).toEqual([[working, 'blocks']])
   })
 })

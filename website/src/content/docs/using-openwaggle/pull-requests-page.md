@@ -140,7 +140,7 @@ The **…** button at the end of the actions, **More actions for this pull reque
 
 The merge button names its method, such as **Squash and merge**. Its arrow, **Merge options**, picks **Create a merge commit**, **Squash and merge** or **Rebase and merge**, among those the repository allows. When the repository allows auto-merge, the menu also offers **Merge when checks pass**, and **Turn off auto-merge** once it is on.
 
-The **Merge** row in the header says **Nothing blocks a merge.**, or lists what does, such as a failing required check or a missing approval. While something blocks it, the merge button is off, and pointing at it shows why. The reasons are the same as the inspector's, listed under [Check and merge a request](/docs/developer-workflow/pull-requests#check-and-merge-a-request).
+The **Merge** row in the header says **Nothing blocks a merge.**, or lists what does, such as a failing required check or a missing approval. A red cross marks what someone has to fix: conflicts, a failed required check, requested changes or a missing approval. A dashed circle marks what clears by itself, such as a required check still running or GitHub still working out whether the request can merge. A draft gets the draft mark. While something blocks it, the merge button is off, and pointing at it shows why. The reasons are the same as the inspector's, listed under [Check and merge a request](/docs/developer-workflow/pull-requests#check-and-merge-a-request).
 
 ### What asks before it acts
 

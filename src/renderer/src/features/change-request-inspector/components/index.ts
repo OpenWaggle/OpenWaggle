@@ -19,3 +19,4 @@ export {
 } from './inspector-links'
 export { InspectorMarkdownContext, type MarkdownImages } from './inspector-markdown'
 export { CopyButton } from './CopyButton'
+export { MergeVerdictGlyph } from './MergeVerdictGlyph'

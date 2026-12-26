@@ -75,6 +75,22 @@ describe('ChangeRequestDetail', () => {
     expect(blocker).toHaveAttribute('title', blocker.textContent)
   })
 
+  // Checked against `kind={verdict.kinds.get(blocker) ?? 'blocks'}` in DetailFacts.tsx.
+  it('marks a draft quietly and a failed required check as blocking, each glyph named', async () => {
+    mocks.readChangeRequest.mockImplementation(
+      answerSectionWith({ ...PAGE_DETAIL, detail: { ...PAGE_DETAIL.detail, state: 'draft' } }),
+    )
+    await renderDetail()
+    const header = screen.getByRole('banner')
+    const glyphOf = async (sentence: RegExp) =>
+      within((await within(header).findByText(sentence)).closest('li') ?? header).getByRole('img')
+
+    const draft = await glyphOf(/is a draft/u)
+    expect(draft).toHaveAccessibleName('Draft')
+    expect(draft).not.toHaveClass('text-error')
+    expect(await glyphOf(/Typecheck & Lint/u)).toHaveAccessibleName('Blocks the merge')
+  })
+
   // Checked against `aria-describedby={reason === null ? undefined : reasonId}` in DetailMerge.tsx.
   it('says why Merge is off to a screen reader, not only in its title', async () => {
     const reason = 'Required checks must pass before this pull request can merge.'

@@ -1,17 +1,13 @@
 import type { ChangeRequestActivity } from '@shared/types/change-request-conversation'
 import type { ChangeRequestCheck, ChangeRequestLabel } from '@shared/types/change-request-hosted'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import {
-  CheckCircle2,
-  CircleAlert,
-  CircleDashed,
-  Clock,
-  MessageSquare,
-  MinusCircle,
-  XCircle,
-} from 'lucide-react'
+import { CheckCircle2, Clock, MessageSquare, MinusCircle, XCircle } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
-import { providerName, requestNoun } from '@/features/change-request-inspector/components'
+import {
+  MergeVerdictGlyph,
+  providerName,
+  requestNoun,
+} from '@/features/change-request-inspector/components'
 import { mergeVerdict } from '@/features/change-request-inspector/model'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -107,12 +103,11 @@ function Blockers({
   if (verdict.kind === 'clear') {
     return (
       <p className="flex items-center gap-1.5 text-text-secondary">
-        <CheckCircle2 className="size-3.5 shrink-0 text-success" aria-hidden="true" />
+        <MergeVerdictGlyph kind="clear" />
         Nothing blocks a merge.
       </p>
     )
   }
-  const waiting = new Set(verdict.waiting)
   const hidden = showAll ? 0 : Math.max(0, verdict.blockers.length - SHOWN_BLOCKERS)
   const shown = hidden > 0 ? verdict.blockers.slice(0, SHOWN_BLOCKERS) : verdict.blockers
   return (
@@ -120,11 +115,7 @@ function Blockers({
       <ul id={listId} className="space-y-1">
         {shown.map((blocker) => (
           <li key={blocker} className="flex min-w-0 gap-1.5 text-text-secondary">
-            {waiting.has(blocker) ? (
-              <CircleDashed className="mt-0.5 size-3.5 shrink-0 text-warning" aria-hidden="true" />
-            ) : (
-              <XCircle className="mt-0.5 size-3.5 shrink-0 text-error" aria-hidden="true" />
-            )}
+            <MergeVerdictGlyph kind={verdict.kinds.get(blocker) ?? 'blocks'} className="mt-0.5" />
             {/*
              * Two lines at most on a narrow header: a sentence naming every running check would
              * push the tabs down. The whole of it stays in its title, and the Checks tab lists them.
@@ -136,7 +127,7 @@ function Blockers({
         ))}
         {verdict.notes.map((note) => (
           <li key={note} className="flex min-w-0 gap-1.5 text-text-tertiary">
-            <CircleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+            <MergeVerdictGlyph kind="note" className="mt-0.5" />
             <span className="min-w-0 break-words">{note}</span>
           </li>
         ))}
