@@ -78,8 +78,8 @@ describe('Code tab line-comment composer', () => {
     await waitFor(() => expect(draftChanges()).toHaveLength(1))
   })
 
-  // Checked against `moved !== null` in use-review-drafts.ts `save` and `drafts.moved === null` in
-  // ChangeRequestDraftComment.tsx `draftReview`.
+  // Checked against `moved !== null` in use-review-drafts.ts `save`, `drafts.moved === null` in
+  // ChangeRequestDraftComment.tsx `draftReview`, and its `aria-describedby={moved ? reasonId …}`.
   it('keeps a comment written before Load new commits off the new lines until it is placed again', async () => {
     const { rerenderTab, props } = renderTab({ capabilities: WRITING })
     await userEvent.type(await openComposer(), 'Half')
@@ -96,6 +96,10 @@ describe('Code tab line-comment composer', () => {
     expect(screen.queryByRole('textbox', { name: 'Comment on lines 1–2' })).toBeNull()
     const add = screen.getByRole('button', { name: 'Add to review' })
     expect(add).toHaveAttribute('aria-disabled', 'true')
+    expect(add).toHaveAccessibleDescription(
+      'Its lines were on the previous commits. Select lines in the new ones to add it.',
+    )
+    expect(add).toHaveClass('aria-disabled:opacity-50')
     await userEvent.click(add)
     fireEvent.keyDown(moved, { key: 'Enter', metaKey: true })
     expect(draftChanges()).toEqual([])

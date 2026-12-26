@@ -1,6 +1,6 @@
 import type { ChangeRequestReviewDraftComment } from '@shared/types/change-request-review-draft'
 import { MessageSquare } from 'lucide-react'
-import type { CSSProperties } from 'react'
+import { type CSSProperties, useId } from 'react'
 import type { DiffCodeViewReview } from '@/features/diff-panel/components'
 import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { Button } from '@/shared/ui/Button'
@@ -14,6 +14,10 @@ const TEXTAREA_ROWS = 3
 const COMMENT_WIDTH_STYLE: CSSProperties & { '--diff-comment-width': string } = {
   '--diff-comment-width': 'min(40rem, calc(100cqw - 4rem))',
 }
+/** An action that cannot act yet stays focusable and reads as off, as the detail's composers do. */
+const OFF_ACTION_CLASS = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
+/** An action that waits for its write: it says so instead of reading as off. */
+const PENDING_ACTION_CLASS = 'aria-disabled:cursor-progress aria-disabled:opacity-60'
 const CARD_CLASS =
   'sticky left-0 flex w-(--diff-comment-width) flex-col gap-2 border-y border-border bg-diff-header-bg px-3 py-2'
 
@@ -39,6 +43,7 @@ function DraftComposer({
   readonly drafts: ReviewDrafts
   readonly heading: string
 }) {
+  const reasonId = useId()
   const { editor } = drafts.state
   if (editor === null) return null
   const { saving, error } = drafts.state
@@ -59,7 +64,7 @@ function DraftComposer({
         onKeyDown={onKeyDown}
       />
       {moved ? (
-        <p className="text-xs text-text-secondary">
+        <p id={reasonId} className="text-xs text-text-secondary">
           Its lines were on the previous commits. Select lines in the new ones to add it.
         </p>
       ) : null}
@@ -70,6 +75,9 @@ function DraftComposer({
         <Button
           variant="secondary"
           aria-disabled={empty || saving}
+          // A moved comment's reason is the paragraph above, read with the button it keeps off.
+          aria-describedby={moved ? reasonId : undefined}
+          className={saving ? PENDING_ACTION_CLASS : OFF_ACTION_CLASS}
           leftIcon={saving ? <Spinner size="sm" /> : undefined}
           onClick={empty || saving ? undefined : drafts.save}
         >
