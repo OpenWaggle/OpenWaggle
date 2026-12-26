@@ -19,6 +19,7 @@ import {
   buildChangeRequestFallbackUrl,
   changeRequestReadiness,
   resolveSourceControlProvider,
+  resolveSourceControlRepository,
 } from '../source-control/change-request-provider'
 import { changeRequestService } from '../source-control/change-request-service-runtime'
 import { listGitBranches } from './branch-list'
@@ -123,7 +124,7 @@ export function preflightChangeRequest(
   return Effect.gen(function* () {
     const plannedHeadRef = yield* Effect.promise(() => planChangeRequestHead(projectPath, payload))
     const plannedPayload = { ...payload, headRef: plannedHeadRef }
-    const sourceControl = yield* Effect.promise(() => resolveSourceControlProvider(projectPath))
+    const sourceControl = yield* Effect.promise(() => resolveSourceControlRepository(projectPath))
     if (!sourceControl) {
       const browserUrl = yield* Effect.promise(() =>
         buildChangeRequestFallbackUrl(projectPath, plannedPayload, false),

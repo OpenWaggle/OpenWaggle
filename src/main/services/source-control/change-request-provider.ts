@@ -104,7 +104,8 @@ export async function resolveSourceControlRepository(
  */
 export async function changeRequestReadiness(
   sourceControl: {
-    readonly provider: SourceControlProvider
+    /** The CLI adapter; null for a provider that has none (TanStack Source). */
+    readonly provider: SourceControlProvider | null
     readonly info: SourceControlProviderInfo
     readonly repository: SourceControlRepositoryIdentity
   },
@@ -115,6 +116,14 @@ export async function changeRequestReadiness(
     // before anything is committed or pushed.
     const loaded = await changeRequestService().ready()
     if (!loaded.ok) return toSourceControlFailure(loaded)
+    if (sourceControl.provider === null) {
+      const unsupported: SourceControlAuthResult = {
+        ok: false,
+        code: 'unknown',
+        message: 'OpenWaggle cannot sign in to this source control provider.',
+      }
+      return unsupported
+    }
     return sourceControl.provider.authStatus(projectPath)
   }
   // Asked with the credential the create will use, so a refusal comes before the push.
