@@ -108,13 +108,16 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    * The query runtime, Zustand's middleware and ts-match, which the first load shares with most
    * lazy surfaces. Rolldown chunks a module by the set of lazy chunks that import it, so a new lazy
    * page that reads a query split these into chunks of their own (the Pull requests page added
-   * four, #702). `index.html` loads them all anyway, so one chunk loads the same bytes. Packages
+   * four, #702). `index.html` loads them all anyway, so one chunk loads the same bytes. The
+   * router's query integration sits with the query runtime: it reaches `dehydrateQuery` only on
+   * a server, a branch the minifier drops within one chunk, while across chunks the export kept
+   * that function (about 430 bytes) in the first load. Packages
    * only: they import no app code, so `first-load-shared`, which imports ts-match, sits in no
    * cycle with this chunk. The menus' Popover is a `first-load-shared` member for that reason.
    */
   {
     name: 'first-load-runtime',
-    test: /node_modules[\\/](?:@tanstack[\\/](?:react-query|query-core)|@openwaggle[\\/]ts-match|zustand[\\/]esm[\\/]middleware)[\\/.]/,
+    test: /node_modules[\\/](?:@tanstack[\\/](?:react-query|query-core|react-router-ssr-query|router-ssr-query-core)|@openwaggle[\\/]ts-match|zustand[\\/]esm[\\/]middleware)[\\/.]/,
     tags: ['$initial'],
     includeDependenciesRecursively: false,
   },
