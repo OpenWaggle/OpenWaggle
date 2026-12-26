@@ -77,7 +77,7 @@ describe('process exit integration', () => {
 
     expect(sentry.captureMessage.mock.calls).toEqual([
       [
-        "'GPU' process exited with 'crashed' (exit code -2147483645)",
+        "'GPU' process exited with 'crashed'",
         {
           level: 'fatal',
           tags: {
@@ -89,7 +89,7 @@ describe('process exit integration', () => {
         },
       ],
       [
-        "'renderer' process exited with 'abnormal-exit' (exit code 1)",
+        "'renderer' process exited with 'abnormal-exit'",
         {
           level: 'warning',
           tags: {

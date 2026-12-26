@@ -14,7 +14,7 @@
  * - Only an error the app reported itself as a handled `application` error keeps its message
  *   text. Every other report keeps its error types and a code from OpenWaggle's error
  *   classification: an unhandled error or one from tool execution or a provider response can
- *   quote files, commands or model output. A process exit's message is rebuilt from its tags.
+ *   quote files, commands or model output.
  * - The text rules then replace home directories, temporary and scratch folders, UUIDs and long
  *   hex runs in every string and key, except the event id and release Sentry needs verbatim.
  */
@@ -39,7 +39,6 @@ import {
   keepsErrorReportMessageText,
   leadingNodeErrorCode,
   NODE_ERROR_CODE_PATTERN,
-  processExitReportMessage,
   scrubErrorReportDebugMeta,
   scrubErrorReportExceptionType,
   scrubErrorReportFrameLocation,
@@ -197,9 +196,7 @@ function dropMessageText(event: ErrorReportEvent, originalException: unknown) {
   if (event.logentry) {
     event.logentry = { message: errorReportCode(event.logentry.message ?? event.message) }
   }
-  if (event.message !== undefined) {
-    event.message = processExitReportMessage(event.tags) ?? errorReportCode(event.message)
-  }
+  if (event.message !== undefined) event.message = errorReportCode(event.message)
   delete event.extra
 }
 

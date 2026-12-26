@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { scrubSentryEvent } from '../sentry-scrub'
 
+// OPENWAGGLE-A and OPENWAGGLE-B: both GPU process exits reached Sentry titled `unknown`.
 describe('process exit reports', () => {
   it('names the exit of a release that sent only `unknown` and the tags', () => {
     const tags = {
@@ -26,7 +27,7 @@ describe('process exit reports', () => {
 
   it('keeps the exit code of a release that sends one', () => {
     const scrubbed = scrubSentryEvent({
-      message: "'GPU' process exited with 'crashed' (exit code 11)",
+      message: 'unknown',
       tags: {
         'openwaggle.exited_process': 'GPU',
         'openwaggle.process_exit': 'crashed',

@@ -1,10 +1,11 @@
 /**
  * The message of a report about an Electron helper or renderer process that ended abnormally.
- * Both scrubbers, the app's and the statistics endpoint's, rebuild it from the report's tags
- * instead of keeping the text sent, and only from the process types and reasons Electron defines
- * and an integer exit code, so it can hold no user content. The endpoint does it too because
- * releases up to 1.0.0-beta.58 send the message as `unknown` beside the same tags. Like the other
- * rules it uses no path alias, so the endpoint can bundle it.
+ * The app drops the text of every message, so such a report arrives as `unknown` beside its tags,
+ * and the statistics endpoint writes the message from those tags: only from the process types and
+ * reasons Electron defines and an integer exit code, so it can hold no user content. Doing it at
+ * the endpoint names the reports of releases already out too, and keeps the code out of the
+ * standalone Host and CLI bundles, which have no Electron process to report. It uses no path alias,
+ * so the endpoint can bundle it.
  */
 import { isObjectValue } from '../utils/object-shape'
 

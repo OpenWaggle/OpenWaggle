@@ -7,8 +7,8 @@ import {
   HTTP_ERROR_CODE_PATTERN,
   leadingNodeErrorCode,
   NODE_ERROR_CODE_PATTERN,
-  processExitReportMessage,
 } from '../../src/shared/error-reporting/error-report-rules'
+import { processExitReportMessage } from '../../src/shared/error-reporting/error-report-process-exit'
 import { isRecord } from './http'
 import { type JsonRecord, updateList, updateRecord, withoutKeys } from './json-record'
 

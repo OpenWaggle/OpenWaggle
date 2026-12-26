@@ -26,7 +26,6 @@
  *
  * A report keeps message text only when the app reported it itself as a handled `application`
  * error ({@link keepsErrorReportMessageText}); every other report keeps only error types and codes.
- * A process exit's message is rebuilt from its tags ({@link processExitReportMessage}).
  */
 import { ERROR_REPORT_ORIGIN_TAG } from './error-report-constants'
 import { namedGroups } from '../utils/regex-named-groups'
@@ -41,7 +40,6 @@ export {
   scrubErrorReportExceptionType,
   scrubErrorReportFrameLocation,
 } from './error-report-code-rules'
-export { processExitReportMessage } from './error-report-process-exit'
 export {
   isStartupFailureSummaryMessage,
   isStartupFailureSummaryReport,

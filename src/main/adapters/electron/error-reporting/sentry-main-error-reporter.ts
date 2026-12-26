@@ -34,7 +34,6 @@ import {
   EXITED_PROCESS_TAG,
   PROCESS_EXIT_CODE_TAG,
   PROCESS_EXIT_TAG,
-  processExitReportMessage,
   REPORTED_PROCESS_EXITS,
 } from '@shared/error-reporting/error-report-process-exit'
 import { app, ipcMain } from 'electron'
@@ -83,8 +82,8 @@ function reportProcessExit(exitedProcess: string, reason: string, exitCode: numb
     // The only fact that tells the causes of a crash apart, since no native dump is uploaded.
     [PROCESS_EXIT_CODE_TAG]: String(exitCode),
   }
-  // Scrubbing drops the message text and rebuilds it from the tags.
-  captureMessage(processExitReportMessage(tags) ?? 'process exit', {
+  // Scrubbing drops this message like any other; the endpoint writes it again from the tags.
+  captureMessage(`'${exitedProcess}' process exited with '${reason}'`, {
     level: FATAL_PROCESS_EXITS.has(reason) ? 'fatal' : 'warning',
     tags,
     // Without the exit code, so one kind of exit stays one issue with its codes listed as a tag.
