@@ -184,7 +184,7 @@ describe('TanStack Source API client', () => {
         readPages(
           session,
           { path: '/things', query: { state: 'all' }, schema: pagedSchema(User) },
-          { cursor: null, maxPages: 2 },
+          { cursor: null, maxPages: 2, itemsOf: (page) => page.items },
         ),
     )
 

@@ -22,6 +22,7 @@ import {
   readViewer,
 } from './source-driver-reads'
 import { readInvolvingViewer } from './source-driver-search'
+import { readActivity } from './source-driver-activity'
 
 /*
  * The TanStack Source driver of the change-request contract (ADR 0098), over Source's REST API.
@@ -40,6 +41,7 @@ export const TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilit
   listStates: ['open', 'closed', 'merged', 'all'],
   hostWideList: true,
   hostListFilters: ['repositories', 'draft', 'labels', 'author'],
+  activity: true,
   defaultBranch: true,
   branchLookup: true,
 }
@@ -85,6 +87,7 @@ export function createTanstackSourceChangeRequestDriver(
       ),
     summary: read(readSummary),
     detail: read(readDetail),
+    activity: read(readActivity),
     defaultBranch: (target) =>
       withSource(options, client, scopeOf(target), (session) => readDefaultBranch(session, target)),
     findForBranch: (target, ref) =>

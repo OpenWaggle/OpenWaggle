@@ -189,17 +189,16 @@ export interface PagedRead<T> {
 }
 
 /**
- * Up to `maxPages` pages of a list, from `cursor`, stopping early once `enough` says so.
+ * Up to `maxPages` pages of a list, from `cursor`.
+ * `itemsOf` picks a page's items; its `next` goes back as `?cursor=`.
  */
-export async function readPages<T>(
+export async function readPages<P extends { readonly next: string | null }, T>(
   session: SourceSession,
-  request: SourceCall & {
-    readonly schema: DecodingSchema<{ readonly items: readonly T[]; readonly next: string | null }>
-  },
+  request: SourceCall & { readonly schema: DecodingSchema<P> },
   input: {
     readonly cursor: string | null
     readonly maxPages: number
-    readonly enough?: (items: readonly T[]) => boolean
+    readonly itemsOf: (page: P) => readonly T[]
   },
 ) {
   const items: T[] = []
@@ -210,9 +209,10 @@ export async function readPages<T>(
       query: { ...request.query, ...(cursor === null ? {} : { cursor }) },
     })
     if (!reply.ok) return reply
-    items.push(...reply.value.items)
-    cursor = reply.value.items.length === 0 ? null : reply.value.next
-    if (cursor === null || input.enough?.(items) === true) break
+    const read = input.itemsOf(reply.value)
+    items.push(...read)
+    cursor = read.length === 0 ? null : reply.value.next
+    if (cursor === null) break
   }
   return ok<PagedRead<T>>({ items, next: cursor })
 }
