@@ -31,6 +31,11 @@ if (typeof URL.createObjectURL === 'undefined') {
   }
 }
 
+// jsdom lays nothing out, so it has no scrolling to do.
+if (typeof Element.prototype.scrollIntoView === 'undefined') {
+  Element.prototype.scrollIntoView = function scrollIntoView() {}
+}
+
 if (typeof URL.revokeObjectURL === 'undefined') {
   URL.revokeObjectURL = function revokeObjectURL() {}
 }

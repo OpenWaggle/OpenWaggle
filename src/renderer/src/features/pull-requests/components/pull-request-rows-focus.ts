@@ -1,0 +1,51 @@
+import type { KeyboardEvent } from 'react'
+import { PULL_REQUEST_ROW_SELECTOR } from './PullRequestRow'
+
+/**
+ * The list's keyboard model: one row is a tab stop (the last focused, else the open request, else
+ * the first), the arrow keys, Home and End move between rows across groups and hosts, and Enter or
+ * Space opens the focused row, as a button does.
+ */
+export interface PullRequestRowsFocus {
+  readonly rowProps: (url: string) => {
+    readonly selected: boolean
+    readonly tabbable: boolean
+    readonly onOpen: (url: string) => void
+    readonly onFocus: (url: string) => void
+  }
+}
+
+export function rowsFocus(input: {
+  readonly selected: string | null
+  readonly tabStop: string | null
+  readonly onOpen: (url: string) => void
+  readonly onFocus: (url: string) => void
+}) {
+  const focus: PullRequestRowsFocus = {
+    rowProps: (url) => ({
+      selected: url === input.selected,
+      tabbable: url === input.tabStop,
+      onOpen: input.onOpen,
+      onFocus: input.onFocus,
+    }),
+  }
+  return focus
+}
+
+const MOVES: Readonly<Record<string, (index: number, count: number) => number>> = {
+  ArrowDown: (index, count) => Math.min(index + 1, count - 1),
+  ArrowUp: (index) => Math.max(index - 1, 0),
+  Home: () => 0,
+  End: (_index, count) => count - 1,
+}
+
+/** Moves focus between the rows inside the element the key was pressed in. */
+export function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
+  const move = MOVES[event.key]
+  if (move === undefined || event.altKey || event.metaKey || event.ctrlKey) return
+  const rows = [...event.currentTarget.querySelectorAll<HTMLElement>(PULL_REQUEST_ROW_SELECTOR)]
+  const index = rows.findIndex((row) => row === document.activeElement)
+  if (index < 0) return
+  event.preventDefault()
+  rows[move(index, rows.length)]?.focus()
+}

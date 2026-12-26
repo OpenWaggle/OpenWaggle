@@ -25,6 +25,13 @@ import { PAGE_INFO } from './github-driver-schemas'
  * A pull request's conversation, review threads and timeline. One query reads the first page of
  * all four connections; each later round asks again only for those with more pages, up to
  * `MAX_ROUNDS`. Whatever is left past that makes the answer `truncated`.
+ *
+ * GitHub's cursor does not hold its place among items with the same time: on a timeline where a
+ * rebase gave many commits one committedDate, the next page starts a few items early, so it lists
+ * again some items the last page had and skips as many others (#743 read 2 again and skipped 2 at
+ * its first page boundary). The answer keeps each id once, where it was first read, which is
+ * where one read of the whole list puts it. A repeat means items were skipped, so it also makes
+ * the answer `truncated`.
  */
 
 const PAGE = 100
@@ -76,7 +83,27 @@ function present<T>(nodes: readonly (T | null)[] | null) {
   return (nodes ?? []).flatMap((node) => (node === null ? [] : [node]))
 }
 
-function toActivity(collected: Collected, truncated: boolean) {
+/** Each node once, where it was first read; a node with no id is kept as it is. */
+function firstOfEach<T extends { readonly id?: string }>(nodes: readonly T[]) {
+  const seen = new Set<string>()
+  return nodes.filter((node) => {
+    if (node.id === undefined) return true
+    if (seen.has(node.id)) return false
+    seen.add(node.id)
+    return true
+  })
+}
+
+function toActivity(read: Collected, truncated: boolean) {
+  const collected: Collected = {
+    comments: firstOfEach(read.comments),
+    reviews: firstOfEach(read.reviews),
+    reviewThreads: firstOfEach(read.reviewThreads),
+    timelineItems: firstOfEach(read.timelineItems),
+  }
+  const repeated = CONNECTIONS.some(
+    (connection) => collected[connection].length < read[connection].length,
+  )
   const conversation: ChangeRequestComment[] = [
     ...collected.comments.map((comment) => toComment(comment, 'comment')),
     ...collected.reviews.map(toReview),
@@ -90,6 +117,7 @@ function toActivity(collected: Collected, truncated: boolean) {
     }),
     truncated:
       truncated ||
+      repeated ||
       collected.reviewThreads.some((thread) => {
         return thread.comments.totalCount > present(thread.comments.nodes).length
       }),

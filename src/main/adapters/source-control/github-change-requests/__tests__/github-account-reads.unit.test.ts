@@ -2,6 +2,7 @@ import type { SourceControlRepositoryIdentity } from '@shared/types/change-reque
 import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import { describe, expect, it, vi } from 'vitest'
 import { json, quotaHeaders, T0 } from '../../github-api/__tests__/github-api-fake-server'
+import { detailRow } from '../../github-driver/__tests__/github-driver-fixtures'
 import type { GithubCredentialFor } from '../../github-driver/github-driver-context'
 import type { GithubCliAccount } from '../github-account-reads'
 import { createGithubChangeRequests } from '../github-change-requests-api'
@@ -19,6 +20,9 @@ const REPOSITORY: SourceControlRepositoryIdentity = {
   repository: 'app',
 }
 const TARGET: ChangeRequestTarget = { repository: REPOSITORY, number: 7, workingPath: '/work' }
+const HEAD = 'a'.repeat(40)
+
+type Driver = ReturnType<typeof createGithubChangeRequests>['driver']
 
 const ACCOUNTS: readonly GithubCliAccount[] = [
   { login: 'me-personal', active: true },
@@ -182,7 +186,7 @@ describe('reading GitHub as the gh account that can see the repository', () => {
   })
 
   it('never tries another account with a saved token, which is host-wide', async () => {
-    const saved = 'github_pat_saved000000000000000000000000'
+    const saved = 'settings-token-value'
     const { driver, server, rememberAccount } = github({
       replies: { [saved]: notVisible },
       saved,
@@ -224,5 +228,66 @@ describe('reading GitHub as the gh account that can see the repository', () => {
     expect(credential.asked).toEqual([
       { host: 'github.com', repository: REPOSITORY, operation: 'write' },
     ])
+  })
+
+  // github-account-reads.ts spread `...plain` for these four, so they never tried another account.
+  it.each([
+    ['commits', (driver: Driver) => driver.commits?.(TARGET, null)],
+    [
+      'diffFilesAtCommit',
+      (driver: Driver) => driver.diffFilesAtCommit?.(TARGET, { headCommit: HEAD, cursor: null }),
+    ],
+    [
+      'filePatchAtCommit',
+      (driver: Driver) => driver.filePatchAtCommit?.(TARGET, { path: 'a.ts', headCommit: HEAD }),
+    ],
+    [
+      'image',
+      (driver: Driver) =>
+        driver.image?.(TARGET, { source: 'https://github.com/x.png', subjectId: null }),
+    ],
+  ])(
+    'tries %s as the next gh account when the active one cannot see the repository',
+    async (_name, read) => {
+      const hidden = () => json({ message: 'Not Found' }, { status: 404 })
+      const { driver, server } = github({
+        replies: { [TOKENS['me-personal'] ?? '']: hidden, [TOKENS['me-work'] ?? '']: hidden },
+      })
+
+      await read(driver)
+
+      expect(server.sentWith.at(0)).toBe(TOKENS['me-personal'])
+      expect(server.sentWith).toContain(TOKENS['me-work'])
+    },
+  )
+})
+
+// github-change-request-driver.ts made a node-id cache per driver, and the retrying driver makes a
+// driver per read attempt, so the driver that wrote never had the id a read had found.
+describe('a write after a read, through the account-retrying driver', () => {
+  it('names the pull request by the id the read found: one request for the write', async () => {
+    const operations: string[] = []
+    const replies = [
+      () => json({ data: { repository: { pullRequest: detailRow() } } }),
+      () => json({ data: { updatePullRequest: { clientMutationId: null } } }),
+    ]
+    const changeRequests = createGithubChangeRequests({
+      fetch: async (_url, init) => {
+        operations.push(JSON.parse(typeof init.body === 'string' ? init.body : '{}').operationName)
+        return replies.shift()?.() ?? json({ message: 'no reply' }, { status: 599 })
+      },
+      credentialFor: credentialFor().resolve,
+      onUnauthorized: vi.fn(),
+      accounts: {
+        cliAccounts: async () => ACCOUNTS,
+        rememberAccount: vi.fn(async () => undefined),
+      },
+    })
+
+    await changeRequests.driver.detail(TARGET)
+    const outcome = await changeRequests.driver.update?.(TARGET, { title: 'Better title' })
+
+    expect(outcome).toMatchObject({ ok: true })
+    expect(operations).toEqual(['PullRequestDetail', 'UpdatePullRequest'])
   })
 })

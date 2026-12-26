@@ -61,6 +61,7 @@ import {
   PARALLEL_WAGGLE_GROUP_MIGRATION_ID,
   CHANGE_REQUEST_WATCH_MIGRATION_ID,
   PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION_ID,
+  CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION_ID,
 } from './session-host-schema-identity'
 
 export const SESSION_HOST_ALPHA_BASELINE_ID = 26
@@ -174,6 +175,7 @@ const currentIdentities = [
   { id: PARALLEL_WAGGLE_GROUP_MIGRATION_ID, name: 'parallel-waggle-groups' },
   { id: CHANGE_REQUEST_WATCH_MIGRATION_ID, name: 'session-change-request-watches' },
   { id: PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION_ID, name: 'parallel-waggle-group-ceiling' },
+  { id: CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION_ID, name: 'change-request-review-drafts' },
 ]
 
 export interface MigrationIdentity {

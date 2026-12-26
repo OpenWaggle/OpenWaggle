@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { SessionLifecycleRepository } from '../../ports/session-lifecycle-repository'
 import { SessionWorkspaceResourceRepository } from '../../ports/session-workspace-resource-repository'
 import { SqliteSessionWorkspaceResourceRepositoryLive } from '../sqlite-session-workspace-resource-repository'
+import { nameWorktreeBranch } from '../sqlite-workspace-worktree-branch'
 import {
   makeSessionLifecycleTestLayer,
   rootLifecycleInput,
@@ -50,6 +51,32 @@ describe('SQLite Session Workspace removal admission', () => {
         ).toBe(0)
       }).pipe(Effect.provide(layer)),
     )
+  })
+
+  it("names a pending managed worktree's branch and leaves a born one alone", async () => {
+    const layer = makeLayer(path.join(temporaryRoot, 'name-branch.sqlite'))
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        const repository = yield* SessionWorkspaceResourceRepository
+        const members = yield* sql<{ readonly session_id: string }>`
+          SELECT session_id FROM session_workspace_bindings WHERE workspace_id = 'workspace-parent'
+        `
+        const sessionId = SessionId(members[0]?.session_id ?? 'missing')
+        yield* sql`
+          UPDATE workspace_resources
+          SET kind = ${'managed-worktree'}, lifecycle_state = ${'pending'}
+          WHERE id = ${'workspace-parent'}
+        `
+        const pending = yield* nameWorktreeBranch(sql, { sessionId, branch: 'feature' })
+        yield* sql`UPDATE workspace_resources SET lifecycle_state = ${'ready'}`
+        const born = yield* nameWorktreeBranch(sql, { sessionId, branch: 'other' })
+        const bound = yield* repository.getBound(sessionId)
+        return { pending, born, branch: bound?.worktreeBranch }
+      }).pipe(Effect.provide(layer)),
+    )
+
+    expect(result).toEqual({ pending: true, born: false, branch: 'feature' })
   })
 
   it('atomically reserves only a ready unbound managed worktree', async () => {

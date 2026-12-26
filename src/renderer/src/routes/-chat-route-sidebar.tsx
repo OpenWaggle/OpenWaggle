@@ -1,7 +1,7 @@
 import { match } from '@openwaggle/ts-match'
 import { chatFolderOf } from '@shared/domain/chat-session'
 import { type ComponentProps, lazy, Suspense } from 'react'
-import { loadChangeRequestPanel } from '@/features/change-request-inspector/components'
+import { loadChangeRequestPanel } from '@/features/change-request-inspector'
 import { loadChatDiffPane } from '@/features/chat/components'
 import type { useChatPanelSections } from '@/features/chat/hooks'
 import type { useExtensionSidePanelContributions } from '@/features/extensions'

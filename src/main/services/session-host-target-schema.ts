@@ -1,4 +1,5 @@
 import { SESSION_CHANGE_REQUEST_LINK_SCHEMA_STATEMENTS } from './session-host-change-request-link-schema'
+import { CHANGE_REQUEST_REVIEW_DRAFT_SCHEMA_STATEMENTS } from './session-host-change-request-review-draft-schema'
 import { SESSION_CHANGE_REQUEST_WATCH_SCHEMA_STATEMENTS } from './session-host-change-request-watch-schema'
 import { CURRENT_SESSION_LINEAGE_SCHEMA_STATEMENTS } from './database-session-lineage-schema'
 import { SESSION_AGENT_ORIGIN_SCHEMA_STATEMENTS } from './session-host-agent-origin-schema'
@@ -60,6 +61,7 @@ export const SESSION_CONTROL_TARGET_SCHEMA_STATEMENTS = [
   ...SESSION_PROJECT_MOVE_SCHEMA_STATEMENTS,
   ...SESSION_CHANGE_REQUEST_LINK_SCHEMA_STATEMENTS,
   ...SESSION_CHANGE_REQUEST_WATCH_SCHEMA_STATEMENTS,
+  ...CHANGE_REQUEST_REVIEW_DRAFT_SCHEMA_STATEMENTS,
   `
   CREATE TABLE session_derivations (
     derived_session_id TEXT PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,

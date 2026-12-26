@@ -1,10 +1,13 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import { sourceControlHostKey } from '@shared/types/source-control'
 import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
 import type { ChangeRequestChangeListener } from './change-request-service-changes'
 import {
   type ChangeRequestReadListener,
   createChangeRequestServiceCore,
+  hostListScope,
+  requestScope,
 } from './change-request-service-core'
 import { createChangeRequestReads } from './change-request-service-reads'
 import { createChangeRequestDriverRegistry } from './change-request-service-registry'
@@ -73,6 +76,23 @@ export function createChangeRequestService(options: ChangeRequestServiceOptions)
     invalidate: (target: RequestReference) => {
       core.dropRequest({ repository: target.repository, number: target.number })
       core.notify(target, 'invalidated')
+    },
+    /**
+     * Drop one request's cached reads without telling anyone: the person asked to read it fresh,
+     * so nothing changed yet. A read that answers differently then reports the change.
+     */
+    forget: (target: RequestReference) => {
+      const scope = requestScope(target)
+      core.drop((cached) => cached === scope)
+    },
+    /** Drop a host's cached lists and those of its repositories, to read them fresh. */
+    forgetHostLists: (provider: string, host: string) => {
+      const hostLists = hostListScope(provider, host)
+      const repositories = `${provider}:${sourceControlHostKey(host)}/`
+      core.drop(
+        (cached) =>
+          cached === hostLists || (cached.startsWith(repositories) && cached.endsWith('|lists')),
+      )
     },
     /** Drop everything cached about a repository, its lists and requests included. */
     invalidateRepository: (repository: SourceControlRepositoryIdentity) => {

@@ -243,6 +243,11 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Revision 40 also carries saved approvals listed as an object, added before 40 shipped:
  * `authorization-grants:list` answers `{ grants, machineUnreadable? }` rather than a bare list, so
  * Settings can say when this machine's approvals could not be read.
+ * Revision 40 also carries the Pull requests page's sessionless channels (issue #702, ADR 0108),
+ * added before 40 shipped: `change-request:read` reads the page's sections by a request's address,
+ * `change-requests:list` lists requests across hosts for a view and filters, and
+ * `change-requests:figure` counts those waiting on the person's review; the desktop-only
+ * `change-requests-changed` event names a request the change-request service saw change.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

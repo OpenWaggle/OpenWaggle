@@ -27,7 +27,7 @@ Set `OPENWAGGLE_USER_DATA_DIR` to use another folder. The desktop app, the Sessi
 
 | Path | Contents |
 | --- | --- |
-| `session-host/session-host.sqlite` | The session database: sessions, transcripts, the session tree, app settings, pinned sessions and their order, Hives, delegations, scheduled tasks, and each project's private project actions and overrides |
+| `session-host/session-host.sqlite` | The session database: sessions, transcripts, the session tree, app settings, pinned sessions and their order, Hives, delegations, scheduled tasks, the review drafts of the **Pull requests** page, and each project's private project actions and overrides |
 | `session-host/pre-cutover-openwaggle.sqlite` | The recovery copy kept when an upgrade migrated an older `openwaggle.db`. See [Recover an older session database](/docs/configuration/session-recovery#recover-an-older-session-database) |
 | `session-host/` | Also the Session Host's ownership files and its socket. See [The Session Host's socket](#the-session-hosts-socket) |
 | `session-host/host-launch.pid` | While OpenWaggle starts the Session Host, the ID of the process starting it, so a command started at the same time waits for that Session Host instead of starting another. OpenWaggle removes it once the Session Host answers |

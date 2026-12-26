@@ -1,0 +1,161 @@
+import { SessionId } from '@shared/types/brand'
+import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
+import { fireEvent, render, screen, within } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { pageRow } from '../../lib/__tests__/pull-requests.test-utils'
+import { NOT_A_PROJECT_HINT, PullRequestRow } from '../PullRequestRow'
+
+const NOT_A_PROJECT_WORDS =
+  'This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.'
+import { linkedSessionsLabel } from '../PullRequestRowSessions'
+
+const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }))
+vi.mock('@tanstack/react-router', () => ({ useNavigate: () => navigateMock }))
+
+function session(id: string, overrides: Partial<ChangeRequestLinkedSession> = {}) {
+  const linked: ChangeRequestLinkedSession = {
+    sessionId: SessionId(id),
+    title: `Session ${id}`,
+    projectPath: '/work/jotter',
+    watching: false,
+    archived: false,
+    onRequestBranch: false,
+    ...overrides,
+  }
+  return linked
+}
+
+function renderRow(
+  row = pageRow(7),
+  linked: readonly ChangeRequestLinkedSession[] = [],
+  onOpen = vi.fn(),
+) {
+  render(
+    <PullRequestRow
+      row={row}
+      selected={false}
+      tabbable
+      linked={linked}
+      onOpen={onOpen}
+      onFocus={vi.fn()}
+    />,
+  )
+  return { onOpen, button: screen.getByRole('button', { name: /Request 7/ }) }
+}
+
+beforeEach(() => navigateMock.mockReset())
+
+describe('a request row (story 37)', () => {
+  it('names the state, title, repository, author, checks and age, and opens on click', () => {
+    const { button, onOpen } = renderRow(pageRow(7, { reviewDecision: 'approved' }))
+
+    expect(button).toHaveTextContent('Open pull request: Request 7')
+    expect(button).toHaveTextContent('acme/jotter #7')
+    expect(button).toHaveTextContent('octo')
+    expect(within(button).getByTitle('Checks pass')).toHaveClass('text-success')
+    expect(button).toHaveTextContent('Approved')
+    expect(button.querySelector('time')).toHaveAttribute('dateTime', '2026-12-17T10:00:00.000Z')
+
+    fireEvent.click(button)
+    expect(onOpen).toHaveBeenCalledWith(pageRow(7).url)
+  })
+
+  it('says a request whose checks have not finished has them running, as the sidebar does', () => {
+    const { button } = renderRow(pageRow(7, { checksState: 'pending' }))
+    expect(within(button).getByTitle('Checks running')).toHaveClass('text-warning')
+    expect(button).toHaveTextContent('Checks running')
+  })
+
+  it('gives the title two lines, with the whole title in its tooltip', () => {
+    const title = 'chore(appearance): make every screen read correctly in the light theme'
+    const { button } = renderRow(pageRow(7, { title: `Request 7 ${title}` }))
+    const line = within(button).getByTitle(`Request 7 ${title}`)
+    expect(line).toHaveClass('line-clamp-2')
+  })
+
+  it('marks a repository that is no project here with a quiet glyph and its reason (story 45)', () => {
+    const { button } = renderRow(pageRow(7, { projectPath: null }))
+    // The page, the detail and the Host say "not a project" in these words (the user guide's).
+    const mark = within(button).getByTitle(NOT_A_PROJECT_WORDS)
+    expect(mark).toHaveClass('text-text-muted')
+    expect(mark).toHaveTextContent(/^, not a project$/)
+    expect(mark.querySelector('svg')).toBeTruthy()
+  })
+
+  it('adds nothing for a repository that is a project here', () => {
+    const { button } = renderRow()
+    expect(within(button).queryByTitle(NOT_A_PROJECT_HINT)).toBeNull()
+    expect(button).not.toHaveTextContent('project')
+  })
+
+  it('marks a GitLab merge request, and only GitLab', () => {
+    const gitlab = pageRow(7, {
+      repository: { provider: 'gitlab', host: 'gitlab.com', owner: 'acme', repository: 'jotter' },
+    })
+    const { button } = renderRow(gitlab)
+    expect(button).toHaveTextContent('Open merge request: Request 7')
+    expect(within(button).getByTitle('GitLab, gitlab.com')).toHaveTextContent('GL')
+  })
+
+  it('shows no Sessions line when no Session links the request', () => {
+    renderRow()
+    expect(screen.getAllByRole('button')).toHaveLength(1)
+  })
+})
+
+describe('the Sessions that link a row (story 37)', () => {
+  it('words the count and the watching', () => {
+    expect(linkedSessionsLabel([session('a')])).toBe('1 session')
+    expect(linkedSessionsLabel([session('a', { watching: true })])).toBe('watched by 1 session')
+    expect(linkedSessionsLabel([session('a'), session('b', { watching: true })])).toBe(
+      '2 sessions, 1 watching',
+    )
+    expect(
+      linkedSessionsLabel([session('a', { watching: true }), session('b', { watching: true })]),
+    ).toBe('watched by 2 sessions')
+  })
+
+  it('opens the one Session at once, without opening the request', () => {
+    const { onOpen } = renderRow(pageRow(7), [session('a', { watching: true })])
+
+    fireEvent.click(screen.getByRole('button', { name: 'watched by 1 session: open Session a' }))
+
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: '/sessions/$sessionId',
+      params: { sessionId: 'a' },
+    })
+    expect(onOpen).not.toHaveBeenCalled()
+  })
+
+  it('lists several in a menu, and opens the one chosen', () => {
+    renderRow(pageRow(7), [session('a'), session('b', { watching: true })])
+
+    fireEvent.click(screen.getByRole('button', { name: '2 sessions, 1 watching' }))
+    const menu = screen.getByRole('menu', { name: 'Linked sessions' })
+    const items = within(menu).getAllByRole('menuitem')
+    expect(items.map((item) => item.textContent)).toEqual(['Session a', 'Session b'])
+    expect(within(items[1] ?? menu).getByRole('img', { name: 'Watching' })).toBeTruthy()
+
+    fireEvent.click(items[1] ?? menu)
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: '/sessions/$sessionId',
+      params: { sessionId: 'b' },
+    })
+  })
+
+  it('keeps the list one Tab stop: the Sessions control follows its row', () => {
+    render(
+      <PullRequestRow
+        row={pageRow(7)}
+        selected={false}
+        tabbable={false}
+        linked={[session('a')]}
+        onOpen={vi.fn()}
+        onFocus={vi.fn()}
+      />,
+    )
+    for (const button of screen.getAllByRole('button')) {
+      expect(button).toHaveAttribute('tabIndex', '-1')
+    }
+  })
+})

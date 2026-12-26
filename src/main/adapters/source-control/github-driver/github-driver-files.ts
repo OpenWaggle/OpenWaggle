@@ -27,7 +27,7 @@ const MAX_PATCH_PAGES = 10
 const MAX_CONTENT_BYTES = 5 * 1024 * 1024
 const RAW = 'application/vnd.github.raw+json'
 
-const FileSchema = Schema.Struct({
+export const FileSchema = Schema.Struct({
   filename: Schema.String,
   previous_filename: Schema.optionalKey(Schema.String),
   status: Schema.String,
@@ -45,7 +45,7 @@ const CHANGES: ReadonlyMap<string, ChangeRequestFileChange> = new Map([
   ['copied', 'copied'],
 ])
 
-function toDiffFile(file: GithubFile) {
+export function toDiffFile(file: GithubFile) {
   const value: ChangeRequestDiffFile = {
     path: file.filename,
     previousPath: file.previous_filename ?? null,

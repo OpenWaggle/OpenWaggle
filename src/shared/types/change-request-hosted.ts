@@ -62,6 +62,8 @@ export const CHANGE_REQUEST_INVOLVEMENTS = [
   'authored',
   'review-requested',
   'assigned',
+  /** Authored by or assigned to the viewer. */
+  'mine',
 ] as const
 export type ChangeRequestInvolvement = (typeof CHANGE_REQUEST_INVOLVEMENTS)[number]
 
@@ -95,12 +97,39 @@ export interface ChangeRequestDetail extends VcsChangeRequestDetails, ChangeRequ
   readonly autoMerge?: ChangeRequestAutoMerge
   /** The base branch has commits the head lacks. */
   readonly behindBase?: boolean
+  /** The commit the base branch pointed at when the host last compared it. */
+  readonly baseCommit?: string | null
+  /** The head is in another repository (a fork's), as the host reports it; absent when unknown. */
+  readonly crossRepository?: boolean
 }
 
 export interface ChangeRequestPage {
   readonly items: readonly ChangeRequestSummary[]
   /** Opaque position to pass back for the next page; null on the last page. */
   readonly nextCursor: string | null
+  /** How many requests match in all, when the host says so in the same answer. */
+  readonly totalCount?: number
+}
+
+/** One commit of a change request, oldest first in a page. */
+export interface ChangeRequestCommit {
+  readonly oid: string
+  /** The first line of the commit message. */
+  readonly headline: string
+  /** The author as the commit names them, and their account when the host links one. */
+  readonly authorName: string | null
+  readonly author: ChangeRequestActor | null
+  /** ISO time the commit was authored. */
+  readonly authoredAt: string | null
+  /** The commit's checks, rolled up; `none` when nothing reported on it. */
+  readonly checksState: ChangeRequestChecksState
+}
+
+export interface ChangeRequestCommits {
+  readonly commits: readonly ChangeRequestCommit[]
+  /** Opaque position of the next (newer) page; null on the last page. */
+  readonly nextCursor: string | null
+  readonly totalCount: number | null
 }
 
 export interface ChangeRequestCheck {
@@ -113,6 +142,11 @@ export interface ChangeRequestCheck {
   readonly description?: string
   readonly startedAt?: string
   readonly completedAt?: string
+  /**
+   * Set by the window, never by the Host: the row of a check re-run whose new run the host does
+   * not list yet. It keeps the old run's id, so its log would be the old run's.
+   */
+  readonly heldForRerun?: true
 }
 
 export interface ChangeRequestChecks {

@@ -1,0 +1,150 @@
+import type { WorkOnChangeRequestRefusal } from '@shared/types/change-request-work-on'
+import { networkGitOptions, runGit } from '../../adapters/git/run-git'
+import { planChangeRequestFetch } from './change-request-refs'
+import { runWithGitNetworkLock } from './mutation-lock'
+
+/*
+ * "Work on this" (issue #702 story 44), its network half: the request's head comes down by the
+ * request's address, as `fetchChangeRequestRef` fetches it, so a fork's head works, and no working
+ * tree is touched. The remote's branch of the head's name comes down too when there is one, so the
+ * caller can tell a same-repository request (that branch holds the head) from a fork's.
+ */
+
+/** Longer than a ref advertisement, because this transfers objects. */
+const HEAD_FETCH_TIMEOUT_MS = 30_000
+
+export interface ChangeRequestHeadInput {
+  readonly projectPath: string
+  readonly remoteName: string
+  readonly url: string
+  readonly headRef: string
+  /** "pull request" or "merge request", for the sentences a person reads. */
+  readonly noun: string
+  /** The head is in another repository, as the host reports it; null when the host does not say. */
+  readonly crossRepository: boolean | null
+}
+
+export interface WorkOnRefused {
+  readonly ok: false
+  readonly reason: WorkOnChangeRequestRefusal
+  readonly message: string
+}
+
+export interface FetchedChangeRequestHead {
+  readonly ok: true
+  /** The local ref holding the request's head commit, under `refs/openwaggle/`. */
+  readonly headRef: string
+  readonly headCommit: string
+  /** The remote-tracking ref of the head's branch when the remote has one that holds the head. */
+  readonly trackingRef: string | null
+}
+
+export function refusedWorkOn(reason: WorkOnChangeRequestRefusal, message: string) {
+  const refused: WorkOnRefused = { ok: false, reason, message }
+  return refused
+}
+
+function fetchFailed(input: ChangeRequestHeadInput, stderr: string) {
+  const why = stderr.trim().split('\n').at(-1)?.trim()
+  return refusedWorkOn(
+    'fetch-failed',
+    `Could not fetch the ${input.noun}'s head from ${input.remoteName}${why ? `: ${why}` : ''}. Check your connection and your sign-in for that remote, then try again.`,
+  )
+}
+
+export async function validBranchName(projectPath: string, branch: string) {
+  const result = await runGit(projectPath, ['check-ref-format', '--branch', branch])
+  return result.code === 0
+}
+
+export async function commitOf(projectPath: string, ref: string) {
+  const result = await runGit(projectPath, ['rev-parse', '--verify', '--quiet', `${ref}^{commit}`])
+  return result.code === 0 ? result.stdout.trim() : null
+}
+
+/** Whether `ancestor` is `descendant` or one of its ancestors. */
+export async function isAncestor(projectPath: string, ancestor: string, descendant: string) {
+  const result = await runGit(projectPath, ['merge-base', '--is-ancestor', ancestor, descendant])
+  return result.code === 0
+}
+
+/** Whether the remote has a branch of the head's name; a fork's head's is never asked for. */
+async function listsHeadBranch(input: ChangeRequestHeadInput) {
+  if (input.crossRepository === true) return { code: 0, listed: false, stderr: '' }
+  const listed = await runGit(
+    input.projectPath,
+    ['ls-remote', input.remoteName, `refs/heads/${input.headRef}`],
+    networkGitOptions(HEAD_FETCH_TIMEOUT_MS),
+  )
+  return { code: listed.code, listed: listed.stdout.trim() !== '', stderr: listed.stderr }
+}
+
+async function fetchUnderNetworkLock(
+  input: ChangeRequestHeadInput,
+  plan: { readonly remoteRef: string; readonly localRef: string },
+) {
+  const listed = await listsHeadBranch(input)
+  if (listed.code !== 0) return fetchFailed(input, listed.stderr)
+  const branchListed = listed.listed
+  const trackingRef = `refs/remotes/${input.remoteName}/${input.headRef}`
+  const refspecs = [
+    `+${plan.remoteRef}:${plan.localRef}`,
+    ...(branchListed ? [`+refs/heads/${input.headRef}:${trackingRef}`] : []),
+  ]
+  const fetched = await runGit(
+    input.projectPath,
+    ['fetch', input.remoteName, ...refspecs],
+    networkGitOptions(HEAD_FETCH_TIMEOUT_MS),
+  )
+  if (fetched.code !== 0) return fetchFailed(input, fetched.stderr)
+  return { branchListed, trackingRef }
+}
+
+/** Whether the remote's branch of the head's name is the request's own branch. */
+async function isRequestBranch(
+  input: ChangeRequestHeadInput,
+  headCommit: string,
+  fetched: { readonly branchListed: boolean; readonly trackingRef: string },
+) {
+  if (!fetched.branchListed) return false
+  if (input.crossRepository !== null) return !input.crossRepository
+  // The host does not say: the branch is the request's when it holds the head. The numbered ref
+  // can lag a push by a moment, so holding, not equality, is what counts.
+  return isAncestor(input.projectPath, headCommit, fetched.trackingRef)
+}
+
+/**
+ * Fetches the request's head into `refs/openwaggle/change-requests/<number>`, and the remote's
+ * branch of the head's name when it is the request's own: the host says whether the head is a
+ * fork's, and Git decides only when it does not. A head name Git refuses is refused before any
+ * network call.
+ */
+export async function fetchChangeRequestHead(input: ChangeRequestHeadInput) {
+  if (!(await validBranchName(input.projectPath, input.headRef))) {
+    return refusedWorkOn(
+      'unsupported',
+      `The ${input.noun}'s branch ${input.headRef} is not a name Git accepts here.`,
+    )
+  }
+  const plan = planChangeRequestFetch(input.url)
+  if (plan === null) {
+    return refusedWorkOn(
+      'unsupported',
+      `OpenWaggle cannot tell which ${input.noun} ${input.url} is, so it cannot check it out.`,
+    )
+  }
+  const fetched = await runWithGitNetworkLock(input.projectPath, () =>
+    fetchUnderNetworkLock(input, plan),
+  )
+  if ('ok' in fetched) return fetched
+  const headCommit = await commitOf(input.projectPath, plan.localRef)
+  if (headCommit === null) return fetchFailed(input, '')
+  const holdsHead = await isRequestBranch(input, headCommit, fetched)
+  const head: FetchedChangeRequestHead = {
+    ok: true,
+    headRef: plan.localRef,
+    headCommit,
+    trackingRef: holdsHead ? fetched.trackingRef : null,
+  }
+  return head
+}

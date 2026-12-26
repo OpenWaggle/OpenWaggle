@@ -30,13 +30,18 @@ export type MergeVerdict =
   | {
       readonly kind: 'blocked' | 'clear'
       readonly blockers: readonly string[]
-      /**
-       * The blockers that wait rather than failed: required checks still running, an approving
-       * review still missing. They clear on their own; the others need someone to act.
-       */
-      readonly waiting: readonly string[]
+      /** How each blocker reads (`blockerKind`), keyed by its sentence. */
+      readonly kinds: ReadonlyMap<string, BlockerKind>
       readonly notes: readonly string[]
     }
+
+/**
+ * What kind of thing a blocker is, which its glyph says. `blocks` needs someone to fix it: a
+ * conflict, a failed required check, requested changes, a review still required, or a host's
+ * refusal. `waits` clears on its own: required checks still running, or the host still working
+ * out whether the request can merge. `draft` is the author's choice, not a fault.
+ */
+export type BlockerKind = 'blocks' | 'waits' | 'draft'
 
 /** `“A”`, `“A” and “B”`, `“A”, “B” and “C”`. */
 function quotedList(names: readonly string[]) {
@@ -170,10 +175,9 @@ export function mergeVerdict(input: MergeBlockerInput) {
     return finished
   }
   const checks = checkBlockers(input.checks)
+  const draft = `This ${noun} is a draft. Mark it ready for review to merge it.`
   const named = [
-    ...(details.state === 'draft'
-      ? [`This ${noun} is a draft. Mark it ready for review to merge it.`]
-      : []),
+    ...(details.state === 'draft' ? [draft] : []),
     ...(details.mergeability === 'conflicting'
       ? [`It has conflicts with ${details.baseRef}. Resolve them before merging.`]
       : []),
@@ -189,11 +193,20 @@ export function mergeVerdict(input: MergeBlockerInput) {
     named.length > 0 || unavailable === null
       ? named
       : [unavailable, ...(details.merge.allowed ? [] : checks.mayBlock)]
-  const waits = new Set([...checks.running, REVIEW_MISSING])
+  // The host's own sentence while its mergeability is unknown says it is still working that out
+  // (GitHub's `UNKNOWN`): it waits. Every other sentence of the host's is a refusal, and so is each
+  // of OpenWaggle's (no merge method, no head commit, a refusal the host gave no reason for).
+  const hostOwn = details.merge.allowed ? null : details.merge.reason
+  const hostWorking = named.length === 0 && details.mergeability === 'unknown' ? hostOwn : null
+  const waits = new Set([...checks.running, ...(hostWorking === null ? [] : [hostWorking])])
+  const kindOf = (blocker: string) => {
+    const kind: BlockerKind = blocker === draft ? 'draft' : waits.has(blocker) ? 'waits' : 'blocks'
+    return kind
+  }
   const verdict: MergeVerdict = {
     kind: blockers.length === 0 ? 'clear' : 'blocked',
     blockers,
-    waiting: blockers.filter((blocker) => waits.has(blocker)),
+    kinds: new Map(blockers.map((blocker) => [blocker, kindOf(blocker)])),
     notes: failureNotes(input.checks, input.site),
   }
   return verdict

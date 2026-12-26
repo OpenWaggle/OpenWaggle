@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
+import * as Effect from 'effect/Effect'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { AgentAuthorizationScopeKey } from '../../src/shared/types/agent-authorization-grants'
 import {
@@ -29,6 +30,11 @@ let handedOver: PullRequestToolsPeers | null = null
 let api: Awaited<ReturnType<typeof loadPullRequestToolsModule>> | null = null
 
 const requireFile = createRequire(import.meta.url)
+
+/** Runs one of the module's channels to its Exit; its effects are the main bundle's Effect's. */
+function runExit(effect: Effect.Effect<unknown, unknown>) {
+  return Effect.runPromise(Effect.exit(effect))
+}
 
 /** Requires the built file as the app does, keeping the peers the loader hands it. */
 const RECORDING_RUNTIME = {
@@ -89,10 +95,19 @@ describe('the emitted pull request tools module', () => {
   // tool call that reads it.
   it.each([
     ['@openwaggle/ts-match', '@openwaggle/ts-match'],
+    ['effect/Clock', 'effect/Clock'],
+    ['effect/Context', 'effect/Context'],
+    ['effect/Effect', 'effect/Effect'],
+    ['effect/Layer', 'effect/Layer'],
+    ['effect/sql/SqlClient', 'effect/sql/SqlClient'],
     ['typebox/value', 'typebox/value'],
     ['@shared/schema', 'src/shared/schema.ts'],
     ['@shared/schemas/source-control', 'src/shared/schemas/source-control.ts'],
+    ['@shared/schemas/linked-change-request', 'src/shared/schemas/linked-change-request.ts'],
     ['@shared/schemas/validation', 'src/shared/schemas/validation.ts'],
+    ['@shared/session-title', 'src/shared/session-title.ts'],
+    ['@shared/types/brand', 'src/shared/types/brand.ts'],
+    ['@shared/types/session-lifecycle', 'src/shared/types/session-lifecycle.ts'],
     ['@shared/types/agent-authorization-grants', 'src/shared/types/agent-authorization-grants.ts'],
   ] as const)('is handed every member it reads of %s', async (specifier, peer) => {
     const modules = await Promise.all(
@@ -116,7 +131,8 @@ describe('the emitted pull request tools module', () => {
     expect(typeof api?.runPullRequestTool).toBe('function')
     expect(typeof api?.readSourceControlStatus).toBe('function')
     expect(typeof api?.configureSessionSourceControl).toBe('function')
-    expect(typeof api?.readChangeRequestSectionByUrl).toBe('function')
+    expect(typeof api?.runChangeRequestPageRead).toBe('function')
+    expect(typeof api?.runChangeRequestPageChannel).toBe('function')
   })
 
   it("keeps, finds and revokes an approval in this machine's file through the peers", async () => {
@@ -141,7 +157,7 @@ describe('the emitted pull request tools module', () => {
 
   it("reads a section by a request's URL only on a host Settings make GitHub", async () => {
     const backend = (hostProviders: Record<string, 'github'>) =>
-      fromPartial<Parameters<NonNullable<typeof api>['readChangeRequestSectionByUrl']>[2]>({
+      fromPartial<Parameters<NonNullable<typeof api>['runChangeRequestPageRead']>[2]>({
         access: () => ({
           read: async () => ({
             sourceControlHostProviders: hostProviders,
@@ -151,16 +167,24 @@ describe('the emitted pull request tools module', () => {
         service: () => ({ use: async () => ({ ok: true, value: 'checks read' }) }),
       })
     const target = { url: 'https://code.example.com/acme/app/pull/7' }
+    const read = (section: string, hostProviders: Record<string, 'github'>) => {
+      const effect = api?.runChangeRequestPageRead(
+        'change-request:read',
+        [target, section],
+        backend(hostProviders),
+      )
+      return effect === undefined ? Promise.reject(new Error('no module')) : runExit(effect)
+    }
 
-    await expect(
-      api?.readChangeRequestSectionByUrl(target, 'checks', backend({})),
-    ).resolves.toMatchObject({ outcome: { ok: false, code: 'unsupported' } })
-    await expect(
-      api?.readChangeRequestSectionByUrl(
-        target,
-        'checks',
-        backend({ 'code.example.com': 'github' }),
-      ),
-    ).resolves.toEqual({ section: 'checks', outcome: { ok: true, value: 'checks read' } })
+    await expect(read('checks', {})).resolves.toMatchObject({
+      _tag: 'Success',
+      value: { outcome: { ok: false, code: 'unsupported' } },
+    })
+    await expect(read('checks', { 'code.example.com': 'github' })).resolves.toMatchObject({
+      _tag: 'Success',
+      value: { section: 'checks', outcome: { ok: true, value: 'checks read' } },
+    })
+    // The section is decoded in the module, so the main bundle holds no schema of it.
+    await expect(read('everything', {})).resolves.toMatchObject({ _tag: 'Failure' })
   })
 })

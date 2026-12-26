@@ -38,6 +38,7 @@ export const docsNav: NavSection[] = [
       { title: 'Session pop-out', slug: 'using-openwaggle/session-pop-out' },
       { title: 'Reviewing changes and Git', slug: 'developer-workflow/git-integration' },
       { title: 'Pull and merge requests', slug: 'developer-workflow/pull-requests' },
+      { title: 'Pull requests page', slug: 'using-openwaggle/pull-requests-page' },
       { title: 'Browser preview', slug: 'developer-workflow/browser-preview' },
       { title: 'Web search', slug: 'using-openwaggle/web-search' },
       { title: 'Terminal', slug: 'developer-workflow/built-in-terminal' },

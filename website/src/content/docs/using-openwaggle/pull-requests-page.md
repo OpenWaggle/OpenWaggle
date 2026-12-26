@@ -1,0 +1,195 @@
+---
+title: "The Pull requests page"
+description: "Find the pull requests that wait on your review, read and review one, change or merge it, and start a session on it from the Pull requests page."
+order: 4
+section: "Using OpenWaggle"
+kind: "guide"
+---
+
+The **Pull requests** page lists the open pull requests you take part in on every GitHub host you connected, whether or not a session works on them. Pick one to read its conversation, review its code, re-run its checks, merge it, or start a session on its branch. It is the place to go through your review queue. To open a request for a session's own branch, or to follow one from a session, use the [Session Summary and the inspector](/docs/developer-workflow/pull-requests) instead.
+
+The page reads GitHub with the credential you chose in [Choose the GitHub credential](/docs/developer-workflow/pull-requests#choose-the-github-credential). Everything you do here acts as that account, as if you did it on GitHub.
+
+## Open the page
+
+Click **Pull requests** under **Pages** in the sidebar. Its row shows how many open requests wait on your review, as [Open a page](/docs/using-openwaggle/sidebar#open-a-page) describes.
+
+The list sits on the left and the open request on the right. Until you pick one, the right side says **Choose a request to read it here.** When the page is narrower than 672 pixels, it shows one side at a time. Picking a request opens it over the list. The **X** button in its header, **Back to the list**, takes you back to the row you came from. `Escape` does the same, except while you type in a field or a menu is open, where it acts on the field or the menu.
+
+If no source control host is connected, the page says **No source control host connected** and offers **Open Connections**, which opens **Settings > Connections**.
+
+## Find a request
+
+Three tabs sit above the list. Each counts its requests, with a **+** when a host has more than the first page.
+
+- **Needs my review** lists the requests whose authors asked you for a review.
+- **Mine** lists the requests you opened or are assigned to.
+- **All** shows both groups, then **Other**, the requests that mention you or that you commented on. A request shows once, in the first group that holds it. A request of yours, or one waiting on your review, can show under **Other** until its own group has read it. Point at the **Other** heading to read this.
+
+The list holds open requests only, newest change first. It reads up to 50 requests per host at first, and **Show more** at the end of a group reads the next ones. When several hosts have more, each gets its own button, such as **Show more from github.com**.
+
+**All hosts**, in the bar at the top of the page, picks one host to list, or all of them. **Refresh** beside it reads the lists and the open request again from the hosts.
+
+**+ Filter** under the tabs adds a filter:
+
+- **Project**, the requests of one project's repository. It offers the projects of the rows shown and your recent projects.
+- **Checks**, **Passing**, **Failing** or **Running**.
+- **Draft**, **Drafts only** or **No drafts**.
+- **Label**, one label's name.
+- **Author**, a login.
+
+Each filter shows as a chip with its value. Click the chip to change it, or its **X** to clear it. **Clear all** shows once two filters are on, the host included. The page keeps your tab and filters until you quit the app.
+
+### What a row tells you
+
+A row shows the request's state icon and its title, then the repository and number and when it last changed. Below that are the author, a checks icon, the review state (**Approved**, **Changes requested** or **Review required**), and up to two labels when the list is wide enough. Point at the checks icon to read it, such as **Checks running**. A folder icon with a slash after the repository means the repository is not a project in OpenWaggle. See [Requests outside your projects](#requests-outside-your-projects).
+
+When sessions work on the request, a last line says how many, such as **1 session**, **watched by 1 session** or **3 sessions, 1 watching**. Click it to open the session, or pick one from its menu when there are several.
+
+### Save a view
+
+To come back to a tab and its filters, click the bookmark button at the end of the tabs, **Save view**. OpenWaggle suggests a name from the tab and filters, such as `Mine · Failing`. Change it if you like, then choose **Save view**.
+
+Saved views show under the tabs. Click one to open its tab and filters. The view that matches what the list shows is highlighted. Each view's menu has **Rename** and **Remove**, and **Undo** brings back a view you just removed. OpenWaggle keeps up to 30 saved views on this computer.
+
+### When a host cannot be read
+
+A host that fails gets one quiet row in the list, with the host's name and its reason, and the other hosts' requests still show. **Open Settings > Connections** appears when you need to sign in. Otherwise **Retry** reads it again. When GitHub limits how often OpenWaggle reads, the row says when to try again.
+
+## Read a request
+
+The request's header shows its title and number, a state badge (**Open**, **Draft**, **Merged** or **Closed**), and a sentence such as "mkoval wants to merge 3 commits into `main` from `fix-login`". Each branch name has a copy button. Next come the repository, when the request last changed, and the actions. Under them, **Reviewers** shows who was asked and where each stands, **Labels** the labels, and **Merge** what blocks a merge.
+
+When the detail is narrow, **Details** beside the branches shows or hides the repository, reviewers and labels, so the actions and the tabs stay in view.
+
+The actions stay on one line at every width. As the detail narrows, **GitHub** and then **Watch** show their icon alone, then the buttons lose their icons, then **Watch** and **GitHub** move into the **…** menu. Once a session works on the request, **Open in Changes** and **Work on this** follow them. **Watch** shows only once a session works on the request, and **Open in Changes** only while that session has the request's branch checked out. A **Work on this** that starts the first session stays in the line. On the narrowest detail, the merge button says its method's short name, such as **Squash**. A button keeps its name when it shows its icon alone or moves into the menu, so pointing at it or a screen reader still says what it does. An action that is off in the line is off in the menu too, and choosing it says why under the actions.
+
+The detail has four tabs: **Conversation**, **Code**, **Checks** and **Commits**. Each tab's label carries a count: comments, changed files, failed checks or passed out of all, and commits. The Left and Right arrow keys, `Home` and `End` move between them.
+
+The open request's details and checks update every minute while the window is showing. A change you make here shows at once, in every window. OpenWaggle reads the lists, and the number on the **Pull requests** row in the sidebar, again 5 seconds after it sees a request change. That covers a change made in any window or by an agent, and one OpenWaggle notices when it reads the request, for example while a session watches it. It also reads the number every 5 minutes. Use **Refresh** when you want the latest at once.
+
+### The conversation
+
+**Conversation** starts with the request's description, then lists comments, reviews, review threads and events such as pushes, in the order they happened. A review thread shows the lines of code it is about. A resolved thread starts folded.
+
+- To comment, write in **Leave a comment** at the end and choose **Comment**.
+- To answer a review thread, choose **Reply**. **Resolve** marks the thread resolved, and **Unresolve** opens it again.
+- To react, choose **Add a reaction** and pick one of eight. Click a reaction you gave to take it back.
+- To edit your own comment or review, use its pencil, **Edit this comment** or **Edit this review**.
+
+`Cmd+Enter` on macOS or `Ctrl+Enter` on Windows and Linux sends, and `Escape` cancels. If GitHub refuses, the sentence shows under the field and your text stays.
+
+The description and comments show their Markdown formatted. A table fits its comment and wraps its text. When the detail is narrow, or a table has more columns than fit, the table scrolls sideways inside its comment, and the page itself never scrolls sideways.
+
+When a session works on the request, a review comment on a line offers **Ask the agent**. It opens the session and adds the comment, with its code, to the composer. Nothing is sent until you send it.
+
+Images in the description and comments show inline, also in private repositories. OpenWaggle fetches each image itself, only from GitHub's own image addresses, and only PNG, JPEG, GIF and WebP up to 5 MB. An image it cannot show reads as its alt text with **See it on GitHub**. On GitHub Enterprise Server, images stored on the server itself can need a browser that is signed in, so they may show as that link.
+
+### The code
+
+**Code** shows the changed files as a tree beside one file's changes. Type in **Filter files** to narrow the tree. When the detail is narrow, **Files** shows the tree in place of the file. The button at the left of the toolbar, **Hide list**, hides the page's list so the code gets the whole width. Press it again to bring the list back.
+
+Check **Viewed** on a file once you have read it. OpenWaggle marks it viewed on GitHub too, and the toolbar counts the files you viewed.
+
+The tab keeps showing the commit it opened on, so the code does not change under you while you review. When someone pushes, a bar says **This pull request has new commits.** and names the commit you see. **Load new commits** moves the tab to the new head.
+
+The tree reads the request's files 100 at a time. The toolbar counts what it has read, such as `100 of 327 files`, and **Load more files** at the end of the tree reads the next 100. GitHub lists at most 3,000 files for a request. For a larger one, the toolbar says `Only 3,000 of 3,109 files listed`, the end of the tree says **GitHub lists only the first 3,000 files, so 109 more files are not listed here.**, and **See all files on GitHub** opens the whole list.
+
+After a push, the tree reads no more pages until you choose **Load new commits**, and its end says how many files it has not listed. A file you had not opened yet still shows as it was at the commit you see. For that, OpenWaggle asks GitHub to compare the commit with the base branch, and GitHub compares only the first 300 files. A file past them says so and sends you to GitHub.
+
+### Write a review
+
+1. In **Code**, click a line, or select a range of lines, to open a comment box.
+2. Write the comment and choose **Add to review**. It shows as a draft on its lines. You can edit or delete it.
+3. Add as many comments as you need. The bar above the files counts them, such as **2 draft comments, kept until you submit the review.**
+4. Choose **Submit review**. Add a summary if you like, pick **Comment**, **Approve** or **Request changes**, and choose **Submit review**.
+
+On your own pull request GitHub takes only a comment, so the form offers no choice and says **This review is a comment.**
+
+OpenWaggle keeps a review's draft on this computer until you submit it. It stays after you quit the app, and every window shows the same draft. A draft holds up to 200 comments.
+
+A draft comment whose lines are gone after **Load new commits** becomes outdated. The bar counts them, such as **1 outdated comment**, and lists them with **Delete**. Submitting the review does not send outdated comments.
+
+A comment you were still writing when you chose **Load new commits** moves above the files and keeps its text. It cannot go on the old lines. Select lines in the new commits to put it there, or choose **Discard**.
+
+Once GitHub takes the review, OpenWaggle removes from the draft the comments it sent, the outdated comments and the summary. A comment or summary you wrote in another window while the review was sending stays in the draft.
+
+### Checks and commits
+
+**Checks** lists the checks of the head commit, grouped as **Failed**, **Running**, **Passed** and **Skipped**. Each check can show the last lines of its log, with a link to the whole log on GitHub. **Re-run failed** runs every failed check again, and each failed or passed check has its own re-run button. GitHub takes a few seconds to list a re-run. Until it does, for up to 2 minutes, the check moves under **Running**, reads **Re-running…** and offers no **Log**.
+
+**Commits** lists the request's commits, oldest first, each with its checks, author, time and short SHA. **Load more commits** reads the rest of a long list.
+
+## Change a request
+
+A control shows only when GitHub and your permissions on the repository allow it.
+
+- **Title and base branch.** Click the pencil beside the title, **Edit title**. The title turns into a **Title** field in place. While the request is open, a **Base branch** field sits beside it. Change either, then choose **Save**.
+- **Description.** The header does not edit the description. Click the pencil on the description's card at the top of **Conversation**, **Edit description**, change the text in place and choose **Save**.
+- **Labels.** Click the pencil on the **Labels** row, **Edit labels**, and click a label to add or remove it.
+- **Reviewers.** Click the pencil on the **Reviewers** row, **Edit reviewers**. Type in **Search people and teams** and click a person or team to ask them, or to stop asking. You can change reviewers only while the request is open.
+
+`Cmd+Enter` or `Ctrl+Enter` saves the title and the description, and `Escape` cancels. A label or reviewer changes as soon as you click it.
+
+The **…** button at the end of the actions, **More actions for this pull request**, holds the actions a narrow detail moved out of the line, then the rest:
+
+- **Mark ready for review** on a draft, and **Convert to draft** on an open request.
+- **Update branch with a merge** and **Update branch by rebase**, when the base branch has commits the request lacks.
+- **Close pull request**, and **Reopen pull request** once it is closed.
+- **Delete branch**, once the request is merged or closed.
+
+## Merge a request
+
+The merge button names its method, such as **Squash and merge**. Its arrow, **Merge options**, picks **Create a merge commit**, **Squash and merge** or **Rebase and merge**, among those the repository allows. When the repository allows auto-merge, the menu also offers **Merge when checks pass**, and **Turn off auto-merge** once it is on.
+
+The **Merge** row in the header says **Nothing blocks a merge.**, or lists what does, such as a failing required check or a missing approval. A red cross marks what someone has to fix: conflicts, a failed required check, requested changes or a missing approval. A dashed circle marks what clears by itself, such as a required check still running or GitHub still working out whether the request can merge. A draft gets the draft mark. While something blocks it, the merge button is off, and pointing at it shows why. The reasons are the same as the inspector's, listed under [Check and merge a request](/docs/developer-workflow/pull-requests#check-and-merge-a-request).
+
+### What asks before it acts
+
+A merge, closing a request and deleting its branch each open a dialog first, with **Cancel** chosen. The dialog names the request and its branches, and for a merge the method and the head commit. Press `Escape` or choose **Cancel** to stop, and nothing changes. Every other change on this page happens as soon as you choose it.
+
+### When new commits arrive while you look
+
+A merge, **Merge when checks pass** and a review are tied to the head commit you looked at. Just before it sends one, OpenWaggle reads the request again. If someone pushed in the meantime, it sends nothing and says so:
+
+- A merge says **New commits arrived (now at abc1234), so this was not merged. Look at them in Commits or Code, then merge again.**
+- **Merge when checks pass** says **New commits arrived (now at abc1234), so auto-merge was not turned on. Look at them in Commits or Code, then try again.**
+- A review says **This pull request has new commits, so the review was not sent. Your comments and summary are kept.**
+
+The page has already read the request again by then. Before you merge again, look at the new commits in **Commits**, or choose **Load new commits** in **Code**. For a review, choose **Load new commits**, check your comments on the new code, and submit again.
+
+## Work on a request
+
+**Work on this** starts a session on the request's branch. OpenWaggle creates the session in the project that holds the repository, in a new worktree, titled with the request's number and title, and opens it. The request is linked to the session, so it shows in the session's [Summary](/docs/using-openwaggle/session-summary#follow-the-sessions-pull-requests) and its row.
+
+The worktree's branch depends on where the request comes from:
+
+- A request from a branch of the repository itself gets a local branch with the same name, which tracks that branch. A push from the session updates the request.
+- A request from a fork gets a local branch named `pr-NUMBER-BRANCH`, which tracks nothing.
+
+OpenWaggle makes the branch without touching the project's own folder. It refuses, and says what to do, when the branch is checked out in another folder, when your local branch has commits the request lacks, when the request is merged or closed, or when another OpenWaggle process is changing the repository and does not finish in time. That refusal names the process.
+
+If **Work on this** already started a session on the request's branch in that project, and you have not archived it, choosing **Work on this** again opens that session instead of starting another.
+
+Sometimes OpenWaggle creates the session but a later step fails. It still opens the session, with a message over it that stays until you close it. The message says one of these:
+
+- The worktree could not be put on the request's branch, so the session's first run starts on a branch of its own. Check out the request's branch there.
+- Your local branch already tracks another branch, so OpenWaggle left it as it was. A push goes there, not to the request.
+- The request could not be linked to the session. Link it from the session to watch it there.
+
+Once a session works on the request, the header offers:
+
+- **Open Session**, which opens the newest session that works on it.
+- **Open in Changes**, which opens that session's Changes panel, when its worktree has the request's branch checked out.
+- **Work on this**, which opens the session it started before while that session is still on the request's branch, and otherwise starts a new one.
+- **Watch**, which tells that session when the checks fail or pass. It shows **Watching** while it runs. Click it again to stop. Once every check on the head has finished, **Watch** is off, since a watch would end at once. While a check still runs, **Watch** stays on, even after another has failed. Choosing it says so under the actions. Watch again after the next push. See [Watch a request](/docs/developer-workflow/pull-requests#watch-a-request) for what a watch sends.
+
+## Requests outside your projects
+
+You can read, review, change and merge any request your account can see, whether or not its repository is one of your projects. When it is not, the header shows **Not a project** beside the repository, the row shows the folder icon, and **Work on this** is off. Point at any of them to read **This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.** Choosing **Work on this** shows the same sentence under the actions.
+
+To work on such a request, add a clone of its repository as a project. Its rows then lose the icon, the header loses **Not a project**, and **Work on this** turns on.
+
+## GitLab
+
+The page does not list GitLab merge requests yet. For a GitLab host, the list says **OpenWaggle does not list merge requests from gitlab.com yet. Open one from a session's Summary.**, with that host's name. [Pull and merge requests](/docs/developer-workflow/pull-requests) shows how to open one from a session's Summary.

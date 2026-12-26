@@ -1,6 +1,7 @@
 import type { SchemaType } from '@shared/schema'
 import type { sessionHostEventCursorSchema } from '@shared/schemas/session-host-event-cursor'
 import type { OAuthFlowStatus } from './auth'
+import type { ChangeRequestsChangedEvent } from './change-request-page'
 import type { RunMode, WorktreeLaunchProgress } from './background-run'
 import type { SupportedModelId } from './brand'
 import type { DesktopNotification } from './desktop-notification'
@@ -184,6 +185,7 @@ export type SessionHostEventPayload =
       readonly kind: 'session-change-requests-changed'
       readonly sessionId: string
     }
+  | ChangeRequestsChangedEvent
   | {
       /**
        * A Parallel Waggle group changed (ADR 0100): the Host publishes its whole summary on every
@@ -218,6 +220,7 @@ export type SessionlessHostEventPayload = Extract<
       | 'worktree-inventory-changed'
       | 'memory-providers-changed'
       | 'parallel-waggle-group-changed'
+      | 'change-requests-changed'
   }
 >
 
@@ -234,6 +237,7 @@ const sessionlessHostEventKinds: ReadonlySet<string> = new Set([
   'worktree-inventory-changed',
   'memory-providers-changed',
   'parallel-waggle-group-changed',
+  'change-requests-changed',
 ] satisfies readonly SessionlessHostEventPayload['kind'][])
 
 export function isSessionlessHostEvent(
@@ -248,8 +252,8 @@ const DESKTOP_APP_CALLER_ID = 'gui:local-user'
 /**
  * Sessionless events only the desktop app receives (ADR 0079), not `openwaggle hive watch`: sign-in
  * links, device codes, open-URL requests, machine progress, Memory provider changes, the absolute
- * path of a worktree a Session deletion kept (#634), and a Parallel Waggle group's project folder
- * and replies (ADR 0100). The one list event admission and
+ * path of a worktree a Session deletion kept (#634), a Parallel Waggle group's project folder
+ * and replies (ADR 0100), and the change requests the person's credential reads (ADR 0108). The one list event admission and
  * authorization both read; adding a kind is a foundation change.
  */
 export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
@@ -260,6 +264,7 @@ export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
   'session-deletion-kept-worktree',
   'worktree-inventory-changed',
   'parallel-waggle-group-changed',
+  'change-requests-changed',
 ] as const satisfies readonly SessionlessHostEventPayload['kind'][]
 
 const desktopOnlyKinds: ReadonlySet<string> = new Set(DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS)

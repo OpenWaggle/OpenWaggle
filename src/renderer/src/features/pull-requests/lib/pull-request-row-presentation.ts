@@ -1,0 +1,75 @@
+import type {
+  ChangeRequestReviewDecision,
+  ChangeRequestState,
+  SourceControlProviderId,
+} from '@shared/types/change-request'
+import type { ChangeRequestChecksState } from '@shared/types/change-request-hosted'
+import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
+import {
+  CircleCheck,
+  CircleDashed,
+  CircleX,
+  GitMerge,
+  GitPullRequest,
+  GitPullRequestClosed,
+  GitPullRequestDraft,
+} from 'lucide-react'
+
+/*
+ * How a list row says a request's state, checks and review, with the colour roles the Session's
+ * glyph and the inspector use (open success, draft neutral, merged review, closed error). The
+ * page's chunk takes no module of the Session Summary's chunk (`change-request-links/lib`), so the
+ * few lines it needs are its own.
+ */
+
+const STATE = {
+  open: { Icon: GitPullRequest, tone: 'text-success', word: 'Open' },
+  draft: { Icon: GitPullRequestDraft, tone: 'text-neutral', word: 'Draft' },
+  merged: { Icon: GitMerge, tone: 'text-review', word: 'Merged' },
+  closed: { Icon: GitPullRequestClosed, tone: 'text-error-text', word: 'Closed' },
+} as const satisfies Record<ChangeRequestState, unknown>
+
+export function rowState(state: ChangeRequestState) {
+  return STATE[state]
+}
+
+/** Checks as a row shows them; none when nothing reported or the host did not say. */
+const CHECKS = {
+  passing: { Icon: CircleCheck, tone: 'text-success', word: 'Checks pass' },
+  failing: { Icon: CircleX, tone: 'text-error-text', word: 'Checks fail' },
+  pending: { Icon: CircleDashed, tone: 'text-warning', word: 'Checks running' },
+} as const satisfies Partial<Record<ChangeRequestChecksState, unknown>>
+
+export function rowChecks(state: ChangeRequestChecksState) {
+  return state === 'passing' || state === 'failing' || state === 'pending' ? CHECKS[state] : null
+}
+
+/** The review decision a row names; null when none was asked for or the host did not say. */
+const REVIEW: Partial<Record<ChangeRequestReviewDecision, { tone: string; word: string }>> = {
+  approved: { tone: 'text-success', word: 'Approved' },
+  'changes-requested': { tone: 'text-error-text', word: 'Changes requested' },
+  'review-required': { tone: 'text-text-tertiary', word: 'Review required' },
+}
+
+export function rowReview(decision: ChangeRequestReviewDecision) {
+  return REVIEW[decision] ?? null
+}
+
+/** "pull request" or "merge request", from the row's provider. */
+export function requestNoun(provider: SourceControlProviderId) {
+  return getChangeRequestTerminology(provider).singular
+}
+
+/** The provider a row names with a mark of its own: every one but GitHub, the common case. */
+export function providerMark(provider: SourceControlProviderId) {
+  return provider === 'gitlab' ? { mark: 'GL', name: 'GitLab' } : null
+}
+
+const FULL_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+/** The row's update time: epoch milliseconds and the full time for its title; null when unknown. */
+export function rowUpdatedAt(updatedAt: string | null) {
+  const time = updatedAt === null ? Number.NaN : Date.parse(updatedAt)
+  if (Number.isNaN(time)) return null
+  return { time, iso: new Date(time).toISOString(), title: FULL_TIME.format(time) }
+}

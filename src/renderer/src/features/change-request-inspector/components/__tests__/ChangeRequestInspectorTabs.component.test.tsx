@@ -74,7 +74,7 @@ describe('the inspector tabs', () => {
     })
   })
 
-  it('names each blocker on the Overview and reads only what it shows', async () => {
+  it('names each blocker on the Overview and reads only what it shows, with the description', async () => {
     renderWithQueryClient(inspector())
 
     expect(await screen.findByText('The required check “Unit” failed.')).toBeInTheDocument()
@@ -82,18 +82,28 @@ describe('the inspector tabs', () => {
     expect(screen.getByText('It needs an approving review.')).toBeInTheDocument()
     expect(screen.getByText('The check “Lint” failed, but it is not required.')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Checks, 2 failed' })).toBeInTheDocument()
-    expect(sectionsRead()).toEqual(['checks'])
+    expect(sectionsRead()).toEqual(['checks', 'detail'])
   })
 
-  it('draws what still waits as a running check, and what failed in red', async () => {
+  // Checked against `GLYPH` in MergeVerdictGlyph.tsx and `kindOf` in change-request-merge-blockers.ts.
+  it('draws what still waits as a running check, and what needs fixing in red, each named', async () => {
     renderWithQueryClient(inspector())
-    /** The class of the icon beside a blocker's sentence. */
-    const iconOf = async (sentence: string) =>
-      (await screen.findByText(sentence)).closest('li')?.querySelector('svg')?.getAttribute('class')
+    /** The glyph beside a blocker's sentence. */
+    const glyphOf = async (sentence: string) =>
+      within((await screen.findByText(sentence)).closest('li') ?? document.body).getByRole('img')
 
-    expect(await iconOf('The required check “Build” is still running.')).toContain('text-warning')
-    expect(await iconOf('It needs an approving review.')).toContain('lucide-circle-dashed')
-    expect(await iconOf('The required check “Unit” failed.')).toContain('text-error')
+    const running = await glyphOf('The required check “Build” is still running.')
+    expect(running).toHaveAccessibleName('Waiting')
+    expect(running).toHaveClass('lucide-circle-dashed', 'text-warning')
+    const review = await glyphOf('It needs an approving review.')
+    expect(review).toHaveAccessibleName('Blocks the merge')
+    expect(review).toHaveClass('text-error')
+    expect(await glyphOf('The required check “Unit” failed.')).toHaveAccessibleName(
+      'Blocks the merge',
+    )
+    expect(await glyphOf('The check “Lint” failed, but it is not required.')).toHaveAccessibleName(
+      'Note',
+    )
   })
 
   it('moves between tabs with the arrow, Home and End keys and reads each tab once shown', async () => {

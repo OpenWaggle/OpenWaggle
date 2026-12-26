@@ -1,4 +1,5 @@
 import type { SessionId } from '@shared/types/brand'
+import type { ChangeRequestMergeMethod } from '@shared/types/change-request'
 import type {
   ChangeRequestDetailsResult,
   ChangeRequestMergeCandidateResult,
@@ -26,14 +27,44 @@ import {
   verifiedDetails,
 } from './session-change-requests'
 
+/** What the person reads when the head moved after they reviewed it, before or during a merge. */
+const HEAD_MOVED_MESSAGE =
+  'The request head changed. Refresh and review the latest commit before merging.'
+
+type MergeRefusal =
+  | { readonly code: 'head-moved'; readonly message: string }
+  | { readonly code: 'rejected'; readonly message: string }
+
+function refusal(code: MergeRefusal['code'], message: string) {
+  const value: MergeRefusal = { code, message }
+  return value
+}
+
+/**
+ * Why a merge of `method` pinned to `expectedHeadCommit` cannot go ahead on the request as just
+ * read, or null: the Session's merge (#736) and the Pull requests page's merge ask the same
+ * question with the same words. The main bundle hands it to the pull request tools' module
+ * (pull-request-tools-module-peers-live.ts).
+ */
+export function mergeRefusal(
+  request: Pick<VcsChangeRequestDetails, 'headCommit' | 'merge'>,
+  method: ChangeRequestMergeMethod,
+  expectedHeadCommit: string,
+) {
+  if (request.headCommit !== expectedHeadCommit) return refusal('head-moved', HEAD_MOVED_MESSAGE)
+  if (!request.merge.allowed) {
+    return refusal('rejected', request.merge.reason ?? 'The provider currently blocks this merge.')
+  }
+  if (!request.merge.methods.includes(method)) {
+    return refusal('rejected', `The provider does not support the selected ${method} merge method.`)
+  }
+  return null
+}
+
 function invalidMerge(message: string) {
   const failure: SourceControlFailure = { ok: false, code: 'invalid-target', message }
   return failure
 }
-
-/** What the person reads when the head moved after they reviewed it, before or during a merge. */
-const HEAD_MOVED_MESSAGE =
-  'The request head changed. Refresh and review the latest commit before merging.'
 
 function validateMergeCandidate(
   bound: BoundRequest,
@@ -42,18 +73,9 @@ function validateMergeCandidate(
 ) {
   const verified = verifiedDetails(bound, result)
   if (!verified.ok) return verified
-  if (verified.changeRequest.headCommit !== payload.expectedHeadCommit) {
-    return invalidMerge(HEAD_MOVED_MESSAGE) satisfies VcsChangeRequestDetails | SourceControlFailure
-  }
-  if (!verified.changeRequest.merge.allowed) {
-    return invalidMerge(
-      verified.changeRequest.merge.reason ?? 'The provider currently blocks this merge.',
-    ) satisfies VcsChangeRequestDetails | SourceControlFailure
-  }
-  if (!verified.changeRequest.merge.methods.includes(payload.method)) {
-    return invalidMerge(
-      `The provider does not support the selected ${payload.method} merge method.`,
-    ) satisfies VcsChangeRequestDetails | SourceControlFailure
+  const refusal = mergeRefusal(verified.changeRequest, payload.method, payload.expectedHeadCommit)
+  if (refusal) {
+    return invalidMerge(refusal.message) satisfies VcsChangeRequestDetails | SourceControlFailure
   }
   return verified.changeRequest
 }

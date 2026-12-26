@@ -7,6 +7,7 @@
  * appears at the end and a removed one is dropped.
  */
 export const SIDEBAR_PAGE_IDS = [
+  'pull-requests',
   'scheduled',
   'memory',
   'usage',
@@ -21,6 +22,7 @@ export const SIDEBAR_PAGE_IDS = [
 export type SidebarPageId = (typeof SIDEBAR_PAGE_IDS)[number]
 
 export const SIDEBAR_PAGE_LABELS: Readonly<Record<SidebarPageId, string>> = {
+  'pull-requests': 'Pull requests',
   scheduled: 'Scheduled tasks',
   memory: 'Memory',
   usage: 'Usage & Cost',

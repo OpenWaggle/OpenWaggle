@@ -15,7 +15,7 @@ import {
 import type { ProviderCredentialRequest, ProviderCredentialResult } from '../provider-credential'
 import { detail, fakeDriver, ok, REPOSITORY } from './change-request-service-fixtures'
 
-const TOKEN = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789'
+const TOKEN = 'test-token-value'
 
 function resolving(result: ProviderCredentialResult) {
   const asked: ProviderCredentialRequest[] = []
