@@ -132,6 +132,11 @@ describe('glab api failures', () => {
       http(404, { message: '404 Project Not Found' }),
       { code: 'not-found', message: '404 Project Not Found' },
     ],
+    [
+      '400',
+      http(400, { message: '400 Bad request - Note {:line_code=>["can\'t be blank"]}' }),
+      { code: 'rejected', message: '400 Bad request - Note {:line_code=>["can\'t be blank"]}' },
+    ],
     ['405', http(405, { message: '405 Method Not Allowed' }), { code: 'rejected' }],
     [
       '406',
@@ -171,6 +176,12 @@ describe('glab api failures', () => {
   it('reads RateLimit-Reset as an epoch time when no Retry-After is sent', async () => {
     const { api: gitlab } = api([http(429, {}, { 'RateLimit-Reset': '1800000100' })])
     expect(await gitlab.rest({ path: 'p' }, Project)).toMatchObject({ retryAt: 1_800_000_100_000 })
+  })
+
+  it('says a write GitLab refused with 400 was not applied', async () => {
+    const { api: gitlab } = api([http(400, { message: '400 Bad request - title is missing' })])
+    const failure = await gitlab.rest({ method: 'POST', path: 'p', body: {} }, Project)
+    expect(failure.ok ? '' : failure.message).not.toContain('outcome is not known')
   })
 
   it('says a write whose answer was lost may have been applied', async () => {

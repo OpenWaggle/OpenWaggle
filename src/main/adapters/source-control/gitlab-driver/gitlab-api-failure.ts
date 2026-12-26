@@ -7,6 +7,7 @@ import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
  * from what glab printed about its configuration.
  */
 
+const HTTP_BAD_REQUEST = 400
 const HTTP_UNAUTHORIZED = 401
 const HTTP_FORBIDDEN = 403
 const HTTP_NOT_FOUND = 404
@@ -106,7 +107,10 @@ export function gitlabStatusFailure(
       retryAt === null ? {} : { retryAt },
     )
   }
+  // GitLab answers these before it changes anything: a missing or invalid field, a state that
+  // forbids the call, a stale pin, a failed validation.
   if (
+    status === HTTP_BAD_REQUEST ||
     status === HTTP_METHOD_NOT_ALLOWED ||
     status === HTTP_NOT_ACCEPTABLE ||
     status === HTTP_CONFLICT ||
