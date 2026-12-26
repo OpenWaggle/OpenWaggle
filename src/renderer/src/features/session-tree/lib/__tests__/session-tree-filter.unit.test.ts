@@ -164,21 +164,29 @@ describe('searchSessionTreeNodes', () => {
     ).toEqual(['head'])
   })
 
-  it('keeps every visible ancestor of many matches on one path of tens of thousands of nodes', () => {
-    // Walking to the root for each match is quadratic and times this test out.
-    const nodes = Array.from({ length: 50_000 }, (_, index) =>
-      node({
-        id: `node-${String(index)}`,
-        parentId: index === 0 ? null : `node-${String(index - 1)}`,
-        ...(index % 2 === 0
-          ? { kind: 'user_message', role: 'user', contentText: index === 0 ? 'Start' : 'Match' }
-          : { kind: 'custom' }),
-      }),
-    )
+  it('reads each node of a long path a few times, not once for every match below it', () => {
+    let parentReads = 0
+    const nodes = Array.from({ length: 2_000 }, (_, index) => {
+      const parentId = index === 0 ? null : SessionNodeId(`node-${String(index - 1)}`)
+      return {
+        ...node({
+          id: `node-${String(index)}`,
+          ...(index % 2 === 0
+            ? { kind: 'user_message', role: 'user', contentText: index === 0 ? 'Start' : 'Match' }
+            : { kind: 'custom' }),
+        }),
+        get parentId() {
+          parentReads += 1
+          return parentId
+        },
+      }
+    })
     const filteredNodes = filterSessionTreeNodes(nodes, 'default')
+    const found = searchSessionTreeNodes({ nodes, filteredNodes, query: 'match' })
 
     // The root does not match and stays as an ancestor; the filtered-out custom nodes do not.
-    expect(searchSessionTreeNodes({ nodes, filteredNodes, query: 'match' })).toEqual(filteredNodes)
+    expect(found.map((item) => item.id)).toEqual(filteredNodes.map((item) => item.id))
+    expect(parentReads).toBeLessThan(nodes.length * 5)
   })
 
   it('returns the filtered nodes unchanged for blank searches', () => {
