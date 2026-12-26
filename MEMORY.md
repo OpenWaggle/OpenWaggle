@@ -1,12 +1,10 @@
 # MEMORY.md
 
-Durable OpenWaggle project memory. Keep this compact and technical. Do not add personal/cross-repo agent preferences here.
+Durable OpenWaggle project memory. Keep it technical. Do not add personal/cross-repo agent preferences here.
 
-This file is an index. Load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
+An index: load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
 
 ## Topics
-
-Each line names a topic and its trigger:
 
 - [`architecture-and-conventions`](.agents/memory/architecture-and-conventions.md): before any non-trivial change: process boundaries, where Pi SDK imports live, dirty-tree rule.
 - [`pi-runtime`](.agents/memory/pi-runtime.md): touching `src/main/adapters/pi/`, `packages/pi-*`, Pi upgrades, Pi extensions, Pi session files or tool schemas.
@@ -28,9 +26,9 @@ Each line names a topic and its trigger:
 - [`access-and-authorization`](.agents/memory/access-and-authorization.md): touching authorization modes, grants, approvals, caller ceilings or catalog-wide reach.
 - [`cli`](.agents/memory/cli.md): touching the `openwaggle` CLI, CLI profiles and credentials, or CLI exit and error kinds.
 - [`renderer-transcript`](.agents/memory/renderer-transcript.md): touching `features/chat` transcript rows, scrolling, streaming render or edit/fork points.
-- [`renderer`](.agents/memory/renderer.md): touching `src/renderer/src/` outside the transcript: composer, sidebar, Summary, focus, shortcuts, React Compiler.
-- [`session-tree`](.agents/memory/session-tree.md): touching `features/session-tree`, or any code that walks a Session's nodes.
-- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock, attachment intake, or voice input and its model download.
+- [`renderer`](.agents/memory/renderer.md): touching `src/renderer/src/` outside the transcript: sidebar, Summary, focus, shortcuts, React Compiler.
+- [`session-tree`](.agents/memory/session-tree.md): touching `features/session-tree`.
+- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock, attachment intake, or voice input.
 - [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu or popover: `Popover`, `useClickOutside`, `useMenuKeyboard`, top-layer panels, or a press outside one.
 - [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
 - [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host.
