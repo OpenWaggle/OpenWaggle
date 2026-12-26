@@ -1,10 +1,10 @@
 import type { VcsChangeRequestDetails } from '@shared/types/git'
 import { GitMerge } from 'lucide-react'
 import { useId } from 'react'
-import { providerSiteLabel } from '@/features/session-summary/components'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
+import { openOnLabel } from './inspector-links'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
 
 /** The merge method and Merge, both off whenever a merge cannot run. */
@@ -104,7 +104,7 @@ export function ChangeRequestMergeControls({
         fullWidth
         ownerKey={controller.ownerKey}
         url={selected.url}
-        label={providerSiteLabel(controller.snapshot?.provider.id ?? null, selected.url)}
+        label={openOnLabel(controller.snapshot?.provider.id ?? null, selected.url)}
       />
     </div>
   )

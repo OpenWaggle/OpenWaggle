@@ -3,6 +3,7 @@ import type {
   ChangeRequestReviewThread,
 } from '@shared/types/change-request-conversation'
 import type { SourceControlProviderId } from '@shared/types/git'
+import { linkedChangeRequestIdentityFromUrl } from '@shared/utils/change-request-url'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { ExternalLink } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
@@ -40,6 +41,21 @@ export function providerName(provider: SourceControlProviderId | null, url: stri
   } catch {
     return 'the provider'
   }
+}
+
+/**
+ * The provider a request's address names by its shape: GitLab's and TanStack Source's on any host,
+ * GitHub's on a GitHub host. Null for an address no provider's shape fits.
+ */
+export function providerOfUrl(url: string) {
+  const provider: SourceControlProviderId | null =
+    linkedChangeRequestIdentityFromUrl(url)?.provider ?? null
+  return provider
+}
+
+/** "Open on GitHub": the provider's name where it is known, else the address's host. */
+export function openOnLabel(provider: SourceControlProviderId | null, url: string) {
+  return `Open on ${providerName(provider ?? providerOfUrl(url), url)}`
 }
 
 export function requestNoun(provider: SourceControlProviderId | null) {

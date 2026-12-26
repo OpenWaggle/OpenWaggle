@@ -7,7 +7,6 @@ import { GitPullRequest, RefreshCw, X } from 'lucide-react'
 import { useState } from 'react'
 import {
   ChangeRequestWatchToggle,
-  providerSiteLabel,
   SourceControlAttentionNotice,
 } from '@/features/session-summary/components'
 import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
@@ -19,7 +18,7 @@ import { retryTime } from '../model/change-request-time'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestPanelContent } from './ChangeRequestPanelContent'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
-import { providerName } from './inspector-links'
+import { openOnLabel, providerName, providerOfUrl, requestNoun } from './inspector-links'
 import { type InspectorMarkdown, InspectorMarkdownContext } from './inspector-markdown'
 import { useReadRateLimit } from './use-read-rate-limit'
 import {
@@ -72,12 +71,14 @@ function ChangeRequestPanelHeader({
 }) {
   const url = controller.selected?.url ?? null
   const limitedUntil = useReadRateLimit(url, tab)
-  const site = providerName(controller.snapshot?.provider.id ?? null, url ?? '')
+  const provider = controller.snapshot?.provider.id ?? (url === null ? null : providerOfUrl(url))
+  const site = providerName(provider, url ?? '')
+  const noun = requestNoun(provider)
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
       <GitPullRequest className="size-4 shrink-0 text-text-tertiary" aria-hidden="true" />
       <h2 className="min-w-0 flex-1 truncate text-sm font-semibold text-text-primary">
-        {controller.snapshot?.provider.id === 'gitlab' ? 'Merge request' : 'Pull request'}
+        {`${noun.charAt(0).toUpperCase()}${noun.slice(1)}`}
       </h2>
       <ChangeRequestWatchToggleSlot sessionId={sessionId} linked={linked} />
       <Button
@@ -141,7 +142,7 @@ function ChangeRequestPanelFailure({
           <ChangeRequestWebsiteButton
             ownerKey={controller.ownerKey}
             url={controller.requestUrl}
-            label={providerSiteLabel(null, controller.requestUrl)}
+            label={openOnLabel(null, controller.requestUrl)}
           />
         ) : null}
       </div>

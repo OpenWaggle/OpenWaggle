@@ -1,4 +1,9 @@
-import type { ChangeRequestState, VcsChangeRequestDetails } from '@shared/types/git'
+import type {
+  ChangeRequestState,
+  SourceControlProviderId,
+  VcsChangeRequestDetails,
+} from '@shared/types/git'
+import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Select } from '@/shared/ui/Select'
@@ -64,11 +69,19 @@ function RequestSelection({
   )
 }
 
+/** `!12` on GitLab, `#12` elsewhere; a reference that is no number as the host gave it. */
+function referenceText(provider: SourceControlProviderId | null, reference: string) {
+  const number = Number(reference)
+  return Number.isInteger(number) ? changeRequestNumberText(provider, number) : reference
+}
+
 function RequestIdentity({
   details,
+  provider,
   account,
 }: {
   readonly details: VcsChangeRequestDetails
+  readonly provider: SourceControlProviderId | null
   readonly account: string | null
 }) {
   const state = STATE_PRESENTATION[details.state]
@@ -87,7 +100,7 @@ function RequestIdentity({
           <state.Icon className="size-3.5" aria-hidden="true" />
           {state.label}
         </span>
-        <span className="shrink-0 font-mono">#{details.reference}</span>
+        <span className="shrink-0 font-mono">{referenceText(provider, details.reference)}</span>
         <span className="min-w-0 max-w-full truncate font-mono" title={branches}>
           {branches}
         </span>
@@ -122,7 +135,11 @@ export function ChangeRequestPanelContent({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-4 pt-3 pb-3">
         <RequestSelection controller={controller} onSelectRequest={onSelectRequest} />
-        <RequestIdentity details={selected} account={controller.snapshot?.account ?? null} />
+        <RequestIdentity
+          details={selected}
+          provider={context.provider}
+          account={controller.snapshot?.account ?? null}
+        />
       </div>
       <ChangeRequestInspectorTabs
         url={selected.url}

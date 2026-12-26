@@ -8,6 +8,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
 import { TextInput } from '@/shared/ui/TextInput'
 import { writeFailure } from '../model/detail-actions'
+import { BASE_BRANCH_LABEL } from '../model/detail-words'
 import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { EditSaveRow } from './EditSaveRow'
 
@@ -121,7 +122,7 @@ export function DetailEditForm({ page, titleHeight, onClose }: DetailEditFormPro
           <EditSaveRow {...row}>
             <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
               <label htmlFor={`${ids}-base`} className="shrink-0 text-xs text-text-tertiary">
-                {provider === 'gitlab' ? 'Target branch' : 'Base branch'}
+                {BASE_BRANCH_LABEL[provider]}
               </label>
               <TextInput
                 id={`${ids}-base`}
