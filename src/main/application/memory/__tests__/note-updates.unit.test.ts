@@ -9,15 +9,17 @@ import { createFileSeenNotesStore } from '../../../adapters/memory/file-seen-not
 import { type Note, NoteId, PERSONAL_NOTES } from '../../../domain/memory/note'
 import type { AgentKernelRunMemory } from '../../../ports/agent-kernel-memory'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
+import type { MemoryProviderShape } from '../../../ports/memory-provider'
 import { prepareRunMemory } from '../run-memory'
+import { recordingProvider, userPage } from './read-only-notes.test-support'
 
 const environment = { current: () => Effect.succeed('env-home') }
 
 async function harness() {
   const root = await temporaryTestDirectory('note-updates-')
-  const provider = createCombMemoryProvider({ personalFolder: path.join(root, 'personal') })
+  const comb = createCombMemoryProvider({ personalFolder: path.join(root, 'personal') })
   const seenNotes = createFileSeenNotesStore(path.join(root, 'seen'))
-  const prepare = async (chatId: string) => {
+  const prepare = async (chatId: string, provider: MemoryProviderShape = comb) => {
     const memory = await Effect.runPromise(
       prepareRunMemory({
         settings: { ...DEFAULT_SETTINGS, memoryInChats: true },
@@ -33,7 +35,7 @@ async function harness() {
     if (!memory) throw new Error('Expected the Chat Run to get Memory')
     return memory
   }
-  return { root, provider, seenNotes, prepare }
+  return { root, provider: comb, seenNotes, prepare }
 }
 
 async function save(memory: AgentKernelRunMemory, text: string) {
@@ -148,6 +150,26 @@ describe('note updates for an open Session', () => {
 
     expect(restored.pendingUpdates).toHaveLength(1)
     expect(restored.pendingUpdates[0]?.updateId).not.toBe(added.pendingUpdates[0]?.updateId)
+  })
+
+  it("opens with a pinned page's text, and tells an open Chat when the page changes", async () => {
+    const { prepare } = await harness()
+    const vault = (details: string) =>
+      recordingProvider([userPage({ load: 'always', details })]).provider
+    const first = await prepare('chat-a', vault('Window seat, always.'))
+    expect(first.opening).toMatchObject({
+      kind: 'loaded',
+      text: expect.stringContaining('Travel\n  > Window seat, always.'),
+      notes: [{ text: 'Travel' }],
+    })
+    deliver(first)
+    expect((await prepare('chat-a', vault('Window seat, always.'))).pendingUpdates).toEqual([])
+
+    const changed = await prepare('chat-a', vault('Aisle seat.'))
+
+    expect(changed.pendingUpdates[0]?.text).toContain('Travel (its text changed)\n  > Aisle seat.')
+    deliver(changed)
+    expect((await prepare('chat-a', vault('Aisle seat.'))).pendingUpdates).toEqual([])
   })
 
   it('gives no update when the record of what a Session was shown cannot be read', async () => {

@@ -70,7 +70,7 @@ To approve every save yourself, whatever the agent read, turn on **Ask me before
 
 Open the **Memory** page. Under **Personal notes**, the page groups your notes the way sessions load them:
 
-- **Always loaded** notes are at the start of every session. A meter beside the heading shows how much of the **Always-loaded limit** they take, such as `220 / 800 tokens`.
+- **Always loaded** notes are at the start of every session. A page you wrote yourself, such as one in your Obsidian vault, loads with its text. Any other note loads as its one line, without its details. A meter beside the heading shows how much of the **Always-loaded limit** they take, such as `220 / 800 tokens`.
 - **On demand** notes stay out of that list. The agent finds them when it searches your notes.
 - **Expired** notes have passed their end date. Sessions no longer load them and searches no longer find them.
 
@@ -90,7 +90,7 @@ Open chats get a change you make here with your next message in them, like a cha
 
 **Pin: always load** moves a note to **Always loaded**, and **Unpin: load on demand** moves it back. Pinned notes count toward the **Always-loaded limit**, 800 tokens unless you change it. If pinning a note would pass the limit, OpenWaggle refuses and says by how much. Unpin or shorten another note first, or raise the limit. When the agent tries to save a pinned note past the limit, the save fails and changes nothing, and the agent is told to shorten the note, merge it with one you have, or save it on demand.
 
-Lowering the limit deletes nothing. If your pinned notes no longer fit, the meter turns red, the page says how many notes sessions leave out, and those notes show **Not loaded: over the limit**. Sessions load the pinned notes oldest first, as many as fit. The line at the top of a new chat then adds how many it left out.
+Lowering the limit deletes nothing. If your pinned notes no longer fit, the meter turns red, the page says how many notes sessions leave out, and those notes show **Not loaded: over the limit**. Sessions go through the pinned notes in the order the page lists them and load each one that still fits. A long page takes much of the limit, so raise it if you pin long pages. The line at the top of a new chat then adds how many it left out.
 
 A note with an **Until** date applies through the end of that day, in your computer's time zone, then expires. The agent can give a note an end date when it saves it, and you can set or clear one with **Edit**. **No end date** clears it. OpenWaggle never deletes an expired note by itself. **Delete expired** removes all of them at once.
 

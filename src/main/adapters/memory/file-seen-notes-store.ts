@@ -29,6 +29,7 @@ const seenNotesFileSchema = Schema.Struct({
       ]),
       id: Schema.String,
       text: Schema.String,
+      details: Schema.optionalKey(Schema.String),
     }),
   ),
 })

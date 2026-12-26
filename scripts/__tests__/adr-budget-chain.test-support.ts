@@ -135,4 +135,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'renderer.initial.entry.bytes', from: 234_496, to: 232_448 },
   { name: 'renderer.chat-ready.requests', from: 120, to: 117 },
   { name: 'renderer.chat-ready.chunks', from: 115, to: 112 },
+  // A pinned vault page opens Sessions with its text (ADR 0097). main left 460 bytes of room under
+  // the CLI's budget, and cli-main.js now measures 9,503,172 bytes (main 9,502,260), 452 over.
+  { name: 'main.startup.cli-node.bytes', from: 9_502_720, to: 9_568_256 },
 ]
