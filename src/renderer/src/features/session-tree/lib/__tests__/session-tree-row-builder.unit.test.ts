@@ -108,6 +108,19 @@ describe('getVisibleSessionTreeRows', () => {
     expect(rows[FIRST_ROW_INDEX]?.hasExpandableChildren).toBe(true)
     expect(rows[FIRST_ROW_INDEX]?.hasDisplayedChildren).toBe(false)
   })
+
+  it('lists every row of a Session with tens of thousands of nodes on one path', () => {
+    // A Session without branches is one chain, each node the child of the one before.
+    const ids = Array.from({ length: 50_000 }, (_, index) => `node-${String(index)}`)
+    const chain = ids.map((id, index) =>
+      node({ id, parentId: ids[index - 1] ?? null, depth: index, order: index }),
+    )
+    const rows = visibleRows({ nodes: chain, expandedNodeIds: ids })
+
+    expect(rowIds(rows)).toEqual(ids)
+    expect(rows.at(-1)?.visibleParentId).toBe(SessionNodeId('node-49998'))
+    expect(rows.at(-1)?.visualDepth).toBe(0)
+  })
 })
 
 describe('getVisibleSessionTreeNodes', () => {

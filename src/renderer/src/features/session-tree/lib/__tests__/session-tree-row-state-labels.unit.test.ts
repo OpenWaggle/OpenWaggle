@@ -86,7 +86,7 @@ describe('session tree row labels and state', () => {
         activePathIds: new Set([String(targetNode.id)]),
         clampedFocusIndex: 0,
         draftBranch: { sessionId: SessionId('session-1'), sourceNodeId: targetNode.id },
-        rowExpandedNodeIds: [targetNode.id],
+        rowExpandedNodeIds: new Set([String(targetNode.id)]),
         tree: viewTree,
         visibleRows: [],
       },

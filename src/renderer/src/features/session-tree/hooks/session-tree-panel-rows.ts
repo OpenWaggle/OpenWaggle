@@ -111,7 +111,7 @@ export function buildSessionTreePanelRows(input: BuildSessionTreePanelRowsInput)
     activePathIds,
     clampedFocusIndex: clampSessionTreeFocusIndex(input.focusIndex, visibleRows.length),
     expandedNodeIds,
-    rowExpandedNodeIds,
+    rowExpandedNodeIds: new Set(rowExpandedNodeIds.map(String)),
     searchActive,
     visibleNodes: visibleRows.map((row) => row.node),
     visibleRows,
