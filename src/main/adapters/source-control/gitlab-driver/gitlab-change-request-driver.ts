@@ -7,6 +7,8 @@ import {
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import type { GitlabApi } from './gitlab-api-client'
 import { readActivity } from './gitlab-driver-activity'
+import { readCheckLogs, rerunChecks } from './gitlab-driver-check-runs'
+import { readChecks } from './gitlab-driver-checks'
 import { readCommits } from './gitlab-driver-commits'
 import { readDiffFiles, readFileContents, readFilePatch } from './gitlab-driver-files'
 import { readDiffFilesAtCommit, readFilePatchAtCommit } from './gitlab-driver-versions'
@@ -35,6 +37,9 @@ export const GITLAB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   ...NO_CHANGE_REQUEST_CAPABILITIES,
   listStates: ['open', 'closed', 'merged', 'all'],
   activity: true,
+  checks: true,
+  checkLogs: true,
+  rerunChecks: true,
   diff: true,
   diffAtCommit: true,
   commits: true,
@@ -63,6 +68,9 @@ export function createGitlabChangeRequests(options: GitlabChangeRequestsOptions)
     summary: on('summary', readSummary),
     detail: on('detail', readDetail),
     activity: on('activity', readActivity),
+    checks: on('checks', readChecks),
+    checkLogs: on('checkLogs', readCheckLogs),
+    rerunChecks: on('rerunChecks', rerunChecks),
     diffFiles: on('diffFiles', readDiffFiles),
     filePatch: on('filePatch', readFilePatch),
     diffFilesAtCommit: on('diffFilesAtCommit', readDiffFilesAtCommit),
