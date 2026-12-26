@@ -20,7 +20,7 @@ const { defaultReleaseDependencies } = await import('../session-host-update-rele
 const stopped = (processId?: number) => {
   const result: LocalSessionCommandResult = fromPartial({
     contract: 'local-host-v1',
-    response: { hostInstanceId: 'host-1', ...(processId ? { processId } : {}) },
+    response: { operation: 'stop', hostInstanceId: 'host-1', ...(processId ? { processId } : {}) },
   })
   return result
 }

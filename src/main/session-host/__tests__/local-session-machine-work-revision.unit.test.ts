@@ -24,6 +24,7 @@ import {
   LOCAL_SESSION_REVISION_38_CAPABILITIES,
   LOCAL_SESSION_REVISION_39_CAPABILITIES,
   LOCAL_SESSION_REVISION_40_CAPABILITIES,
+  LOCAL_SESSION_REVISION_41_CAPABILITIES,
   LOCAL_SESSION_RUN_START_MODEL_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
 } from '@shared/types/local-session-protocol-revisions'
@@ -61,11 +62,12 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     expect(LOCAL_SESSION_REVISION_38_CAPABILITIES).toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_REVISION_39_CAPABILITIES).toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_REVISION_40_CAPABILITIES).toContain('host:machine-work-v1')
-    expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_40_CAPABILITIES)
+    expect(LOCAL_SESSION_REVISION_41_CAPABILITIES).toContain('host:machine-work-v1')
+    expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_41_CAPABILITIES)
   })
 
-  it.each([[[33]], [[34]], [[34, 33]], [[35]], [[36]], [[37]], [[38]], [[39]]])(
-    'refuses a client that offers only %j, the beta.52 to beta.57 apps and revision-39 builds',
+  it.each([[[33]], [[34]], [[34, 33]], [[35]], [[36]], [[37]], [[38]], [[39]], [[40]]])(
+    'refuses a client that offers only %j, the beta.52 to beta.58 apps',
     (offered) => {
       expect(negotiateLocalSessionProtocol(hello(offered), 'host')).toEqual({
         accepted: false,
