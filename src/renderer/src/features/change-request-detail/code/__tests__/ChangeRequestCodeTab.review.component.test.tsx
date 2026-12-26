@@ -73,18 +73,15 @@ async function openForm() {
 }
 
 describe('Code tab review bar', () => {
-  // Checked against `permissions === null || permissions.reviewVerdicts.includes(verdict)` in use-code-review.ts.
+  // Checked against `permissions === null || permissions.reviewVerdicts.includes(verdict)` in
+  // use-code-review.ts, and `if (verdicts.length === 1 && only !== undefined)` in
+  // ChangeRequestReviewForm.tsx `VerdictChoice`: one verdict is said, not offered as a choice.
   it('offers the verdicts the person may give, and every verdict where that is unknown', async () => {
     host.detail = detailWith(PERMISSIONS)
     const first = renderTab({ capabilities: REVIEWING })
     let form = await openForm()
-    await waitFor(() =>
-      expect(
-        within(form)
-          .getAllByRole('radio')
-          .map((radio) => radio.textContent),
-      ).toEqual(['Comment']),
-    )
+    expect(await within(form).findByText('This review is a comment.')).toBeVisible()
+    expect(within(form).queryByRole('radiogroup')).toBeNull()
     first.unmount()
 
     host.detail = detailWith(null)
@@ -96,6 +93,18 @@ describe('Code tab review bar', () => {
         .getAllByRole('radio')
         .map((radio) => radio.textContent),
     ).toEqual(['Comment', 'Approve', 'Request changes'])
+  })
+
+  // Checked against `ONLY_VERDICT_TEXT` in ChangeRequestReviewForm.tsx.
+  it('says what a review of the one other verdict the person may give will be', async () => {
+    host.detail = detailWith({ ...PERMISSIONS, reviewVerdicts: ['approve'] })
+    const first = renderTab({ capabilities: REVIEWING })
+    expect(await within(await openForm()).findByText(/^This review approves the /u)).toBeVisible()
+    first.unmount()
+
+    host.detail = detailWith({ ...PERMISSIONS, reviewVerdicts: ['request-changes'] })
+    renderTab({ capabilities: REVIEWING })
+    expect(await within(await openForm()).findByText('This review requests changes.')).toBeVisible()
   })
 
   // Checked against `expectedHeadCommit: pin` in ChangeRequestReviewForm.tsx `submit`.

@@ -102,6 +102,8 @@ After a push, the tree reads no more pages until you choose **Load new commits**
 3. Add as many comments as you need. The bar above the files counts them, such as **2 draft comments, kept until you submit the review.**
 4. Choose **Submit review**. Add a summary if you like, pick **Comment**, **Approve** or **Request changes**, and choose **Submit review**.
 
+On your own pull request GitHub takes only a comment, so the form offers no choice and says **This review is a comment.**
+
 OpenWaggle keeps a review's draft on this computer until you submit it. It stays after you quit the app, and every window shows the same draft. A draft holds up to 200 comments.
 
 A draft comment whose lines are gone after **Load new commits** becomes outdated. The bar counts them, such as **1 outdated comment**, and lists them with **Delete**. Submitting the review does not send outdated comments.

@@ -17,6 +17,48 @@ const VERDICT_LABEL: Readonly<Record<ChangeRequestReviewVerdict, string>> = {
   approve: 'Approve',
   'request-changes': 'Request changes',
 }
+/** The one verdict the person may give, said instead of a choice of one. */
+const ONLY_VERDICT_TEXT: Readonly<
+  Record<ChangeRequestReviewVerdict, (words: CodeTabWords) => string>
+> = {
+  comment: () => 'This review is a comment.',
+  approve: (words) => `This review approves the ${words.noun}.`,
+  'request-changes': () => 'This review requests changes.',
+}
+
+/**
+ * The verdict: a choice where the person may give more than one, as GitHub's review form offers
+ * them; with one (an author's own request takes only Comment) no choice is drawn, as t3code does,
+ * and a line says what the review will be, since Submit review does not.
+ */
+function VerdictChoice({
+  verdicts,
+  verdict,
+  pending,
+  words,
+  onSelect,
+}: {
+  readonly verdicts: readonly ChangeRequestReviewVerdict[]
+  readonly verdict: ChangeRequestReviewVerdict | null
+  readonly pending: boolean
+  readonly words: CodeTabWords
+  readonly onSelect: (verdict: ChangeRequestReviewVerdict) => void
+}) {
+  const [only] = verdicts
+  if (verdicts.length === 1 && only !== undefined) {
+    return <p className="text-xs text-text-secondary">{ONLY_VERDICT_TEXT[only](words)}</p>
+  }
+  return (
+    <SegmentedRadioGroup
+      label="Verdict"
+      options={verdicts.map((value) => ({ value, label: VERDICT_LABEL[value] }))}
+      value={verdict}
+      pending={pending}
+      onSelect={onSelect}
+    />
+  )
+}
+
 const BODY_ROWS = 3
 const FILLED_BUTTON =
   'inline-flex items-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-2.5 py-1.5 text-xs font-medium text-on-accent hover:brightness-110'
@@ -134,11 +176,11 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
         onChange={(event) => onType(event.target.value)}
         onBlur={() => void keepBody()}
       />
-      <SegmentedRadioGroup
-        label="Verdict"
-        options={verdicts.map((value) => ({ value, label: VERDICT_LABEL[value] }))}
-        value={verdict}
+      <VerdictChoice
+        verdicts={verdicts}
+        verdict={verdict}
         pending={pending}
+        words={words}
         onSelect={setChosen}
       />
       {note === null ? null : <p className="text-xs text-text-tertiary">{note}</p>}
