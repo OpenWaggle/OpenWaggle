@@ -137,8 +137,14 @@ describe('the usage-limit notice (ADR 0092)', () => {
     await emit(paused('second', 'i2', 'openai-codex', resumesAt))
     expect(ledger.list()[0]?.body).toMatch(/^2 Sessions waiting, resuming at /u)
 
+    // One time for Runs that resume at different times would be wrong for some of them.
+    await emit(paused('worker', 'i3', 'openai-codex', resumesAt + 2 * 60 * 60_000))
+    expect(ledger.list()[0]?.body).toBe('3 Sessions waiting')
+    await emit(answered('worker', 'i3'))
+    expect(ledger.list()[0]?.body).toMatch(/^2 Sessions waiting, resuming at /u)
+
     // A Session that waits for the person (no resume time) takes the promise away.
-    await emit(paused('worker', 'i3'))
+    await emit(paused('worker', 'i4'))
     expect(ledger.list()[0]?.body).toBe('3 Sessions waiting')
   })
 })

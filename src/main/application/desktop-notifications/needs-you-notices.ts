@@ -49,14 +49,20 @@ export interface NeedsYouNoticesDependencies {
   readonly resumesAtUsageLimitReset?: () => Effect.Effect<boolean>
 }
 
+/** Resume times this close read as one time in the notice, which shows minutes. */
+const SAME_RESUME_TIME_MS = 60_000
+
 /**
- * When every waiting Run of a group resumes by itself, the earliest of those times; undefined when
- * the switch is off or one of them waits for the person (#735).
+ * When every waiting Run of a group resumes by itself at the same time, that time; undefined when
+ * the switch is off, one of them waits for the person, or their times differ, since one time would
+ * then be wrong for some of them (#735).
  */
 function groupResumesAt(group: readonly WaitingUsageLimitSession[], now: number) {
   const times = group.map((entry) => entry.pause.resumesAt)
   if (times.some((at) => at === undefined || at <= now)) return undefined
-  return Math.min(...times.filter((at) => at !== undefined))
+  const known = times.filter((at) => at !== undefined)
+  const first = Math.min(...known)
+  return Math.max(...known) - first < SAME_RESUME_TIME_MS ? first : undefined
 }
 
 /**
