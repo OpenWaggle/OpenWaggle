@@ -4,6 +4,7 @@ import { changeRequestReviewDraftOperationSchema } from '@shared/schemas/change-
 import { linkedChangeRequestTargetSchema } from '@shared/schemas/linked-change-request'
 import type { HostUiChangeRequestPageChannel } from '@shared/types/host-ui-revision-40'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
+import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import type { PullRequestToolBackend } from '../adapters/pi/pull-request-tools/pull-request-tool-context'
 import {
@@ -13,13 +14,15 @@ import {
   readReviewFigureFromWindow,
   writeChangeRequestFromWindow,
 } from '../services/source-control/change-request-page-api'
+import { createLogger } from '../logger'
 import type { ChangeRequestPageBackend } from '../services/source-control/change-request-page-backend'
 import { listChangeRequestLinkedSessions } from './change-request-linked-sessions'
 import { liveChangeRequestPageBackend } from './change-request-page-live-backend'
 import {
-  clearReviewDraftOf,
+  removeSubmittedReviewOf,
   runReviewDraftOperation,
 } from './change-request-review-draft-operation'
+import { submittedReviewOf } from './change-request-review-draft-submitted'
 import { workOnChangeRequest } from './change-request-work-on'
 import {
   invalidHostUiInput,
@@ -27,6 +30,8 @@ import {
   TWO_ARGUMENTS,
 } from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
+
+const logger = createLogger('change-request-page-channels')
 
 /*
  * The Pull requests page's channels past their routing (issue #702, ADR 0108): the list, the
@@ -55,9 +60,20 @@ function answered<T>(read: () => Promise<ChangeRequestWindowAnswer<T>>) {
   )
 }
 
-function isReviewSubmission(raw: unknown) {
-  return (
-    typeof raw === 'object' && raw !== null && 'action' in raw && raw.action === 'submit-review'
+/** The review is submitted either way: a draft left behind is logged and the person's to clear. */
+function removeSubmitted(target: LinkedChangeRequestTarget, raw: unknown, startedAt: number) {
+  const review = submittedReviewOf(raw)
+  if (review === null) return Effect.void
+  return removeSubmittedReviewOf(target, review, startedAt).pipe(
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        logger.warn('A submitted review stayed in its draft', {
+          url: target.url,
+          operation: error.operation,
+          cause: String(error.cause),
+        })
+      }),
+    ),
   )
 }
 
@@ -67,14 +83,14 @@ function write(
   raw: unknown,
   backend: ChangeRequestPageBackend,
 ) {
-  return answered(() => writeChangeRequestFromWindow(target, raw, phase, backend)).pipe(
-    Effect.tap((answer) =>
-      phase === 'apply' && answer.status === 'done' && isReviewSubmission(raw)
-        ? // The review is submitted either way; a draft left behind is the person's to clear.
-          clearReviewDraftOf(target).pipe(Effect.catch(() => Effect.void))
-        : Effect.void,
-    ),
-  )
+  return Effect.gen(function* () {
+    const startedAt = yield* Clock.currentTimeMillis
+    const answer = yield* answered(() => writeChangeRequestFromWindow(target, raw, phase, backend))
+    if (phase === 'apply' && answer.status === 'done') {
+      yield* removeSubmitted(target, raw, startedAt)
+    }
+    return answer
+  })
 }
 
 /** A read's target, its section and its optional read options. */

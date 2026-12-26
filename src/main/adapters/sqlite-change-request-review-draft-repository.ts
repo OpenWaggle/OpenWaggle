@@ -198,6 +198,26 @@ function makeRepository(sql: Sql) {
           }),
         )
         .pipe(Effect.mapError(repositoryError('clear-review-draft'))),
+    removeSubmitted: ({ key, commentIds, body }) =>
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            if (commentIds.length > 0) {
+              yield* sql`
+                DELETE FROM change_request_review_draft_comments
+                WHERE request_key = ${key} AND id IN ${sql.in(commentIds)}
+              `
+            }
+            if (body !== null) {
+              yield* sql`
+                UPDATE change_request_review_drafts SET body = ''
+                WHERE request_key = ${key} AND body = ${body}
+              `
+            }
+            yield* dropIfEmpty(sql, key)
+          }),
+        )
+        .pipe(Effect.mapError(repositoryError('remove-submitted-review-draft'))),
   })
 }
 

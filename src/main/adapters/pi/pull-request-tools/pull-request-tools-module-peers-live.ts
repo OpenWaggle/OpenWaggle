@@ -192,7 +192,6 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     succeed: Effect.succeed,
     suspend: Effect.suspend,
     sync: Effect.sync,
-    tap: Effect.tap,
     tapError: Effect.tapError,
     uninterruptible: Effect.uninterruptible,
     void: Effect.void,

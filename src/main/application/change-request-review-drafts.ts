@@ -61,7 +61,7 @@ const CANONICAL_PATHS: Readonly<Record<ChangeRequestTarget['repository']['provid
 }
 
 /** The request a draft belongs to, keyed as a window keys its reads; null for an odd address. */
-function draftRequestOf(target: ChangeRequestTarget) {
+export function draftRequestOf(target: ChangeRequestTarget) {
   const { provider, host, owner, repository } = target.repository
   const raw = `https://${host}/${owner}/${repository}/${CANONICAL_PATHS[provider]}/${String(target.number)}`
   const identity = parseChangeRequestUrl(raw, answeredByGitHub)

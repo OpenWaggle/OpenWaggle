@@ -1,3 +1,7 @@
+import {
+  removeSubmittedFromDraft,
+  type SubmittedReview,
+} from './change-request-review-draft-submitted'
 import { matchBy } from '@openwaggle/ts-match'
 import type { SchemaType } from '@shared/schema'
 import type { changeRequestReviewDraftOperationSchema } from '@shared/schemas/change-request-review-draft'
@@ -73,9 +77,18 @@ export function runReviewDraftOperation(
   )
 }
 
-/** Clears the draft of the request an address names; an address with no key has none. */
-export function clearReviewDraftOf(target: LinkedChangeRequestTarget) {
+/**
+ * Takes a review a window submitted out of the draft of the request an address names; an address
+ * with no key has none. `startedAt` is the Host's time when the submit began.
+ */
+export function removeSubmittedReviewOf(
+  target: LinkedChangeRequestTarget,
+  review: SubmittedReview,
+  startedAt: number,
+) {
   return draftTargetOf(target).pipe(
-    Effect.flatMap((request) => (request === null ? Effect.void : clearReviewDraft(request))),
+    Effect.flatMap((request) =>
+      request === null ? Effect.void : removeSubmittedFromDraft(request, review, startedAt),
+    ),
   )
 }
