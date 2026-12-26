@@ -26,6 +26,8 @@ interface FakeWrites {
   writeAnswers: ChangeRequestWriteResult[]
   /** Holds every write until `release` is called, to see a pending state. */
   hold: boolean
+  /** Holds every draft change the same way. */
+  holdDrafts: boolean
 }
 
 export const writes: FakeWrites = {
@@ -35,6 +37,7 @@ export const writes: FakeWrites = {
   readRefusal: null,
   writeAnswers: [],
   hold: false,
+  holdDrafts: false,
 }
 
 let held: (() => void)[] = []
@@ -78,16 +81,21 @@ function applyDraft(operation: ChangeRequestReviewDraftOperation) {
   return draftAt(operation.op === 'clear' ? null : operation.headCommit)
 }
 
+function heldUntilRelease() {
+  return new Promise<void>((resolve) => {
+    held.push(resolve)
+  })
+}
+
 export const changeRequestReviewDraft = vi.fn(
-  async (_target: unknown, operation: ChangeRequestReviewDraftOperation) => applyDraft(operation),
+  async (_target: unknown, operation: ChangeRequestReviewDraftOperation) => {
+    if (writes.holdDrafts && operation.op !== 'read') await heldUntilRelease()
+    return applyDraft(operation)
+  },
 )
 
 export const writeChangeRequest = vi.fn(async (_target: unknown, write: ChangeRequestWrite) => {
-  if (writes.hold) {
-    await new Promise<void>((resolve) => {
-      held.push(resolve)
-    })
-  }
+  if (writes.hold) await heldUntilRelease()
   const answer: ChangeRequestWriteResult = writes.writeAnswers.shift() ?? {
     status: 'done',
     detail: null,
@@ -116,6 +124,7 @@ export function resetWrites() {
   writes.readRefusal = null
   writes.writeAnswers = []
   writes.hold = false
+  writes.holdDrafts = false
   held = []
   nextId = 1
   changeRequestReviewDraft.mockClear()

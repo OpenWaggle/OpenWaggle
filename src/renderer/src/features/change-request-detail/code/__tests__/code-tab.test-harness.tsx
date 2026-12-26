@@ -1,5 +1,5 @@
 import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
-import { QueryClientProvider } from '@tanstack/react-query'
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { vi } from 'vitest'
 import { REQUEST_URL } from './code-tab-host'
 import { render, type RenderResult } from '@testing-library/react'
@@ -25,6 +25,8 @@ export function tabProps(overrides: Partial<ChangeRequestCodeTabProps> = {}) {
 
 export interface RenderedTab extends RenderResult {
   readonly props: ChangeRequestCodeTabProps
+  /** The tab's query cache, for a test that stands in for another window's change. */
+  readonly client: QueryClient
   readonly rerenderTab: (next: Partial<ChangeRequestCodeTabProps>) => void
 }
 
@@ -41,6 +43,7 @@ export function renderTab(overrides: Partial<ChangeRequestCodeTabProps> = {}) {
   const rendered: RenderedTab = {
     ...result,
     props,
+    client,
     rerenderTab: (next: Partial<ChangeRequestCodeTabProps>) => result.rerender(ui(next)),
   }
   return rendered

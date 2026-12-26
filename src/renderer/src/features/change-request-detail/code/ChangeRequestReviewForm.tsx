@@ -2,7 +2,7 @@ import { matchBy } from '@openwaggle/ts-match'
 import type { ChangeRequestReviewVerdict } from '@shared/types/change-request-hosted'
 import type { ChangeRequestReviewDraftComment } from '@shared/types/change-request-review-draft'
 import type { ChangeRequestWriteResult } from '@shared/types/change-request-write'
-import { type SubmitEvent, useRef, useState } from 'react'
+import { type Dispatch, type SetStateAction, type SubmitEvent, useRef, useState } from 'react'
 import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
 import { Button } from '@/shared/ui/Button'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
@@ -83,12 +83,13 @@ export interface ReviewFormProps {
   readonly outdated: number
   readonly words: CodeTabWords
   /**
-   * The summary typed since the draft was read, null for none. The bar holds it, so closing the
-   * form or a refused save never loses it; the Host keeps it once saved.
+   * The summary typed and not saved yet, null for none. The bar holds it, so closing the form or a
+   * refused save never loses it. Once the draft keeps it, it goes back to null and the field shows
+   * the draft's summary again, as another window may change it.
    */
   readonly summary: {
     readonly typed: string | null
-    readonly onType: (typed: string | null) => void
+    readonly onType: Dispatch<SetStateAction<string | null>>
   }
   readonly actions: {
     readonly onClose: () => void
@@ -131,14 +132,20 @@ export function ChangeRequestReviewForm(props: ReviewFormProps) {
   const keepBody = () => {
     if (typed === null || typed === (drafts.draft?.body ?? '')) return Promise.resolve(true)
     if (saving.current?.text === typed) return saving.current.kept
-    const kept = drafts.setBody(typed).then((result) => {
-      if (result.status === 'saved') return true
-      // A refused summary is tried again on the next blur or Cancel.
+    const text = typed
+    const kept = drafts.setBody(text).then((result) => {
+      // Either way the next change is saved again: a kept text is no longer typed, and a refused
+      // one is tried again on the next blur or Cancel.
       saving.current = null
+      if (result.status === 'saved') {
+        // Text typed during the save is newer than the draft and stays.
+        onType((current) => (current === text ? null : current))
+        return true
+      }
       setAnswer({ kind: 'refused', message: `Your summary was not saved. ${result.message}` })
       return false
     })
-    saving.current = { text: typed, kept }
+    saving.current = { text, kept }
     return kept
   }
   const submit = (event: SubmitEvent<HTMLFormElement>) => {
