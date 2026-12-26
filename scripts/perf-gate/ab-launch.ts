@@ -14,7 +14,7 @@
  * time, so each is ms after spawn either way.
  */
 import type { Browser, Page } from '@playwright/test'
-import type { AppProcessTracker } from '../bench/app-processes'
+import type { AppProcessTracker } from '../bench/app-process-tracker'
 import {
   type InstalledElectronApp,
   type ScratchProfile,

@@ -77,6 +77,7 @@ only when it has jobs.
 Ordered by last sighting; each failed on a commit that passed on a rerun, on `main`, or on two
 unrelated branches.
 
+- `standalone-update-flock.integration.test.ts`, "lets go when openwaggle update ends, even with a Host it started still running" (24 December, PR #746 CI run 51609678697, failing Release run 51609531858): `expect(running(host)).toBe(true)` received `false`. Fixed in the test: `system.exec` runs through Effect's `NodeChildProcessSpawner`, which spawns POSIX commands detached and sends `SIGTERM` to `-pid(sh)` in its scope finalizer even on exit 0; `setsid -f` returned before its child finished `setsid(2)`, so under load the finalizer killed the child before it left `sh`'s process group. The linger script now writes a ready marker that the launcher waits for before exiting (matching real `host start`).
 - `terminal-process-shutdown-tree` "confirms a closed tty from exact pid absence" (23 December, local pre-push at load 22): a production bug, the absence proof was skipped once the snapshot budget ran out under load; fixed in `terminal-process-control.ts`; its cases now live in `terminal-process-shutdown-closed-tty.unit.test.ts`.
 - `session-lines-atomic-write` `sessionFileState` (1 ms off, 21–23 December, local pre-push): the test floored a float mtime while the code truncates bigint nanoseconds; fixed by reading the bigint stat in the test.
 - `gui-startup-host-draining` (leftover `models/transformers`, 22 December, local pre-push): fake timers fired the voice model download after teardown; fixed by #714's voice-model mock.
@@ -238,9 +239,35 @@ First run on `main`, 17 December, after #631 merged (`e40bcae16`): `release-pr-u
 changes: its merge commit landed 11 s after the merge of #631 (7 s after the run was created).
 `release.yml`'s prepare step (run 49999710153) began 30 s after the merge (26 s after its run was
 created), fetched the already updated branch, pushed its release commit on top and reported the PR
-ready after its CI watch, so the update landed first as measured and no fallback ran. Still not
-seen on GitHub: the conflict wording `release-pr-update.yml` matches ("merge conflict"), a
-`release.yml` run losing the race, and the stale-merge recovery.
+ready after its CI watch, so the update landed first as measured and no fallback ran. On 25
+December (run 51841272024 on #747), `release.yml` lost the race with `release-pr-update.yml`
+(run 51841272143) at `update-branch` (HTTP 422 `expected head sha didn’t match current head ref.`),
+and 252 ms later `gh pr view --json headRefOid` still returned the old SHA because PR metadata lags
+seconds behind the Git branch ref. `release.yml` now checks `git ls-remote origin
+"refs/heads/${RELEASE_BRANCH}"` on `update-branch` refusal, the same way `push_release_head` does,
+before the polling loop waits for `gh pr view` to catch up (`app-release-sync.integration.test.ts`,
+`wins-with-pr-lag`). Still not seen on GitHub: the conflict wording `release-pr-update.yml`
+matches ("merge conflict") and the stale-merge recovery.
+
+## Electron Bench Windows A/B `EBUSY` streak (16 to 26 December 2026)
+
+Every scheduled `Electron Bench` run from 16 to 26 December failed in `Nightly A/B win32-x64` at
+`ab-sample.ts`'s `finally` (`Error: EBUSY: resource busy or locked, rm 'D:\a\_temp\ab\0-base'`),
+with three causes stacked together:
+
+- On Windows, `launchWindowsHeadlessProcess` starts the Session Host via a short-lived PowerShell
+  helper that exits immediately, so the Host's `ppid` is not the window and `AppProcessTracker`
+  never saw it. `hostRunning` returned `false` at once after `host stop`, `killProcesses` left the
+  Host running, and `fs.rmSync` hit `EBUSY` on open files in `0-base`. `ab-sample.ts` now also
+  follows verified Session Host PIDs from the scratch profile's `logs/openwaggle-host-*.log` via
+  `AppProcessTracker.followIfMatching`.
+- `fs.rmSync` in `finally` ran with no retries and threw out of `finally`, masking real launch
+  failures (including a 23 December `ReferenceError: process is not defined` in `mainModuleLoaded`
+  when the inspector attached early on Windows), and `measureWithRetry` reused `0-base` instead of
+  a fresh directory. `main-inspector.ts` now selects an execution context that exposes `process`,
+  `mainModuleLoaded` reads `globalThis.process` safely, retries use a distinct attempt directory,
+  and profile cleanup retries transient lock errors (`EBUSY`/`EPERM`/`EACCES`/`ENOTEMPTY`) and logs
+  rather than throwing out of `finally`.
 
 The ruleset change went live on 17 December. `package-release:bootstrap --execute` stops at its
 npm login preflight (`npm whoami` 401) before the GitHub step, so the payload of
