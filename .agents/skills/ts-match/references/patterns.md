@@ -22,6 +22,11 @@ Literal equality uses `Object.is`. Plain objects match structurally (extra keys 
 Composes two or more patterns that must all match the same value. Captures (`P.select` / `P.collect`) commit only when all members succeed.
 
 ```ts
+import { match, P } from '@openwaggle/ts-match'
+
+type AuditEvent = { kind: 'create' | 'update' | 'read'; actorId?: string }
+declare const event: AuditEvent
+
 const hasActor = { actorId: P.string }
 const isWrite = { kind: P.union('create', 'update') }
 
@@ -50,6 +55,8 @@ match(['u1', 42, 'u2']).with(
 ## Compiled structural handlers (`match.handler<T>()`)
 
 ```ts
+type Item = { type: 'text'; body: string } | { type: 'count'; value: number }
+
 const summarize = match
   .handler<Item>()
   .returnType<string>()

@@ -15,7 +15,7 @@
         "@napi-rs/keyring": "2.1.3",
         "@openwaggle/extension-sdk": "workspace:*",
         "@openwaggle/pi-waggle": "workspace:*",
-        "@openwaggle/ts-match": "1.8.0",
+        "@openwaggle/ts-match": "1.8.1",
         "@openwaggle/waggle-core": "workspace:*",
         "@openwaggle/web-access": "github:OpenWaggle/web-access#501867853461eb587a5c24311dedcbba7c406f56",
         "@silvia-odwyer/photon-node": "0.3.4",
@@ -824,7 +824,7 @@
 
     "@openwaggle/pi-waggle": ["@openwaggle/pi-waggle@workspace:packages/pi-waggle"],
 
-    "@openwaggle/ts-match": ["@openwaggle/ts-match@1.8.0", "", { "peerDependencies": { "eslint": ">=9.0.0" }, "optionalPeers": ["eslint"], "bin": { "ts-match": "dist/cli/bin.js" } }, "sha512-k58I7697OIIiZNnYeXOh2FAixx/wTphzefF+5WCjH6VoJUjYX+mRfNXgOM67DpvZWEU4n6nQ+24r5tJFoKbHRw=="],
+    "@openwaggle/ts-match": ["@openwaggle/ts-match@1.8.1", "", { "peerDependencies": { "eslint": ">=9.0.0" }, "optionalPeers": ["eslint"], "bin": { "ts-match": "dist/cli/bin.js" } }, "sha512-+IPEg/98xvjJAHGtBeJyo5qGYVWD5YrYe0nsl9GBVGz+QhLjUDC6lUUzr8WzMeZdODIaLrLBNrrXPqSrjEkMWA=="],
 
     "@openwaggle/waggle-core": ["@openwaggle/waggle-core@workspace:packages/waggle-core"],
 

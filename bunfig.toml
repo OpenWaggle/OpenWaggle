@@ -25,9 +25,9 @@ minimumReleaseAge = 604800
 # Any other exception is one exact `name@version` with its reason, @openwaggle/ts-match
 # included. Remove it once that version is seven days old; it exempts nothing after that.
 minimumReleaseAgeExcludes = [
-  # OpenWaggle's own pattern-matching library, published with provenance on 2026-12-23; remove on
-  # 2026-12-30.
-  "@openwaggle/ts-match@1.8.0",
+  # OpenWaggle's own pattern-matching library, published with provenance on 2026-12-24; remove on
+  # 2026-12-31.
+  "@openwaggle/ts-match@1.8.1",
   "@earendil-works/pi-agent-core",
   "@earendil-works/pi-ai",
   "@earendil-works/pi-codemode",
