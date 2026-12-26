@@ -215,7 +215,13 @@ export const ALL_PERMISSIONS: ChangeRequestViewerPermissions = {
 
 export const EDITABLE_PAGE_DETAIL: ChangeRequestPageDetail = {
   ...PAGE_DETAIL,
-  capabilities: { ...PAGE_DETAIL.capabilities, edit: true, labels: true, reviewers: true },
+  capabilities: {
+    ...PAGE_DETAIL.capabilities,
+    edit: true,
+    editBase: true,
+    labels: true,
+    reviewers: true,
+  },
 }
 
 export const LABEL_CANDIDATES: ChangeRequestLabelCandidates = {

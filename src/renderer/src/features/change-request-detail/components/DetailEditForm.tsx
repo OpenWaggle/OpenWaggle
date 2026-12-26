@@ -12,7 +12,8 @@ import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { EditSaveRow } from './EditSaveRow'
 
 /*
- * Story 40: the request's title and, while it is open, its base branch, edited in the title's
+ * Story 40: the request's title and, while it is open and the host can move it, its base branch,
+ * edited in the title's
  * place in the header. The description is edited on its card in the conversation
  * (`DescriptionEditor`), where it is read.
  */
@@ -52,8 +53,10 @@ export function DetailEditForm({ page, titleHeight, onClose }: DetailEditFormPro
   const [baseRef, setBaseRef] = useState(detail.baseRef)
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  // A merged or closed request merges nowhere: its base no longer changes.
-  const baseEditable = detail.state === 'open' || detail.state === 'draft'
+  // A merged or closed request merges nowhere: its base no longer changes. A host without
+  // `editBase` edits the title only.
+  const baseEditable =
+    page.capabilities.editBase && (detail.state === 'open' || detail.state === 'draft')
   const ready = title.trim() !== '' && baseRef.trim() !== ''
 
   // The caret starts at the title's beginning, so a title longer than the field shows its start.
