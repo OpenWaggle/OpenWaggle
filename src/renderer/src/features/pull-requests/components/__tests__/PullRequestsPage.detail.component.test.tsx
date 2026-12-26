@@ -102,6 +102,23 @@ describe('the list beside the request (story 38)', () => {
     expect(row('Update docs')).toHaveFocus()
   })
 
+  // Checked against `shouldHandle: leavesRequest` in PullRequestsPage.tsx.
+  it('on a narrow page leaves Escape in a text field to the field, and keeps the request', async () => {
+    setWidth(500)
+    const search = `?request=${encodeURIComponent(REQUEST_URL)}&tab=code`
+    const { router } = await renderPullRequestsPage(search)
+    const filter = await screen.findByRole(
+      'textbox',
+      { name: 'Filter files', hidden: true },
+      { timeout: 5000 },
+    )
+
+    fireEvent.keyDown(filter, { key: 'Escape' })
+
+    expect(router.state.location.search).toEqual({ request: REQUEST_URL, tab: 'code' })
+    expect(pane('Request')).toBeVisible()
+  })
+
   it('on a narrow page offers no list control, and Back to the list returns to the list', async () => {
     // A 760 px window leaves the page narrower than the list and detail need side by side.
     setWidth(444)
