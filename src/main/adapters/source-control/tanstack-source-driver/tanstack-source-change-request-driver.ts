@@ -35,6 +35,7 @@ import {
   updatePullRequest,
 } from './source-driver-conversation'
 import { createPullRequest } from './source-driver-create'
+import { followSourceEvents, REAL_TIMING } from './source-driver-events'
 import {
   readLabelCandidates,
   readReviewerCandidates,
@@ -94,6 +95,7 @@ export const TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilit
   draftRequests: true,
   defaultBranch: true,
   branchLookup: true,
+  liveEvents: true,
 }
 
 export function createTanstackSourceChangeRequestDriver(
@@ -168,6 +170,8 @@ export function createTanstackSourceChangeRequestDriver(
       ),
     defaultBranch: (target) =>
       withSource(options, client, scopeOf(target), (session) => readDefaultBranch(session, target)),
+    subscribeEvents: (target, onChange) =>
+      followSourceEvents(options, REAL_TIMING, target, onChange),
     findForBranch: (target, ref) =>
       withSource(options, client, scopeOf(target), (session) =>
         findForBranch(session, target, ref),
