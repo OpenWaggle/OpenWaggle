@@ -52,7 +52,8 @@ describe('Local Session kept-worktrees revision (38)', () => {
 
   it('is supported through the current Host revision, and advertises kept worktrees from 38', () => {
     expect(LOCAL_SESSION_KEPT_WORKTREES_REVISION).toBe(38)
-    // Revision 39 added extension installs, 40 Memory providers and 41 the Pull requests page on top.
+    // Revision 39 added extension installs, 40 Memory providers, and 41 the Pull requests page and
+    // the usage-limit resume on top.
     expect(LOCAL_SESSION_CURRENT_REVISION).toBe(41)
     expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([41])
     expect(LOCAL_SESSION_REVISION_37_CAPABILITIES).not.toContain('sessions:kept-worktrees-v1')

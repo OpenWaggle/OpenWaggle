@@ -14,6 +14,7 @@ import { ChatInstructionsSetting } from './ChatInstructionsSetting'
 import { CliAvailabilityNotice } from './CliAvailabilityNotice'
 import { PiSessionContinuationSetting } from './PiSessionContinuationSetting'
 import { UpdateChannelSetting } from './UpdateChannelSetting'
+import { UsageLimitResumeSetting } from './UsageLimitResumeSetting'
 import { UsageStatisticsSetting } from './UsageStatisticsSetting'
 import { VoiceLanguageSetting } from './VoiceLanguageSetting'
 import { getStatusRow } from './update-status-row'
@@ -153,6 +154,7 @@ export function GeneralSection() {
       <VoiceLanguageSetting />
 
       <CompactionThresholdSetting />
+      <UsageLimitResumeSetting />
 
       <PiSessionContinuationSetting />
 

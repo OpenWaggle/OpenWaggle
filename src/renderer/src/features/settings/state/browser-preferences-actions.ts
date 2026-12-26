@@ -34,6 +34,7 @@ type BrowserAndScalarActions = Pick<
   | 'setEnableAgentBrowserAccess'
   | 'setWebSearch'
   | 'setVoiceLanguage'
+  | 'setResumeAtUsageLimitReset'
 >
 
 function mergeSettings(set: PreferencesSet, patch: Partial<Settings>) {
@@ -103,5 +104,6 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setEnableAgentBrowserAccess: (value) => persistSetting('enableAgentBrowserAccess', value, set),
     setWebSearch: (value) => persistSetting('webSearch', value, set),
     setVoiceLanguage: (value) => persistSetting('voiceLanguage', value, set),
+    setResumeAtUsageLimitReset: (value) => persistSetting('resumeAtUsageLimitReset', value, set),
   } satisfies BrowserAndScalarActions
 }

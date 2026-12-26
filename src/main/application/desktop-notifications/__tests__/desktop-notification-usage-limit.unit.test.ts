@@ -3,7 +3,12 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 import { session, setup, shownKinds } from './desktop-notification-observer.test-harness'
 
-function paused(sessionId: string, interactionId: string, provider = 'openai-codex') {
+function paused(
+  sessionId: string,
+  interactionId: string,
+  provider = 'openai-codex',
+  resumesAt?: number,
+) {
   return fromPartial<SessionHostEventPayload>({
     kind: 'session-transport',
     sessionId,
@@ -25,6 +30,7 @@ function paused(sessionId: string, interactionId: string, provider = 'openai-cod
           providerName: provider === 'openai-codex' ? 'ChatGPT' : provider,
           model: `${provider}/model`,
           choices: [],
+          ...(resumesAt === undefined ? {} : { resetsAt: resumesAt, resumesAt }),
         },
       },
     },
@@ -93,5 +99,46 @@ describe('the usage-limit notice (ADR 0092)', () => {
       'usage-limit:openai-codex',
     ])
     expect(hostShown.map((shown) => shown.sound)).toEqual(['system', 'system', 'none'])
+  })
+
+  it('regroups Runs that tried again and were refused again in one notification (#735)', async () => {
+    const { emit, ledger, hostShown, fixture } = setup({ sessions: SESSIONS })
+    fixture.desktopConnected = false
+    await emit(paused('root', 'i1'))
+    await emit(paused('second', 'i2'))
+    await emit(paused('worker', 'i3'))
+
+    // Try again for all: each request goes, and each Run is refused again in its own time.
+    await emit(answered('root', 'i1'))
+    await emit(paused('root', 'i4'))
+    await emit(answered('second', 'i2'))
+    await emit(answered('worker', 'i3'))
+    await emit(paused('worker', 'i6'))
+    await emit(paused('second', 'i5'))
+
+    expect(ledger.list()).toEqual([
+      expect.objectContaining({
+        id: 'usage-limit:openai-codex',
+        body: '3 Sessions waiting',
+        target: { kind: 'usage-limit', provider: 'openai-codex', sessionId: 'root' },
+      }),
+    ])
+    // One sound, for the first pause; the regrouping updates the one notice silently.
+    expect(hostShown.filter((shown) => shown.sound === 'system')).toHaveLength(1)
+  })
+
+  it('says when the Runs resume while the switch is on (#735)', async () => {
+    const resumesAt = Date.now() + 60 * 60_000
+    const { emit, ledger, fixture } = setup({ sessions: SESSIONS })
+    await emit(paused('root', 'i1', 'openai-codex', resumesAt))
+    expect(ledger.list()[0]?.body).toBe('1 Session waiting')
+
+    fixture.resumeAtUsageLimitReset = true
+    await emit(paused('second', 'i2', 'openai-codex', resumesAt))
+    expect(ledger.list()[0]?.body).toMatch(/^2 Sessions waiting, resuming at /u)
+
+    // A Session that waits for the person (no resume time) takes the promise away.
+    await emit(paused('worker', 'i3'))
+    expect(ledger.list()[0]?.body).toBe('3 Sessions waiting')
   })
 })

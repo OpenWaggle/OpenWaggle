@@ -45,6 +45,18 @@ export interface NeedsYouNoticesDependencies {
   readonly facts: DesktopNotificationFactsShape
   /** The strongest request a Run has parked for the person on the Session, if any. */
   readonly pendingRequest: (sessionId: string) => HivePendingRequest | null
+  /** Whether "Resume runs when a usage limit resets" is on (#735); off when not given. */
+  readonly resumesAtUsageLimitReset?: () => Effect.Effect<boolean>
+}
+
+/**
+ * When every waiting Run of a group resumes by itself, the earliest of those times; undefined when
+ * the switch is off or one of them waits for the person (#735).
+ */
+function groupResumesAt(group: readonly WaitingUsageLimitSession[], now: number) {
+  const times = group.map((entry) => entry.pause.resumesAt)
+  if (times.some((at) => at === undefined || at <= now)) return undefined
+  return Math.min(...times.filter((at) => at !== undefined))
 }
 
 /**
@@ -186,21 +198,39 @@ export class NeedsYouNotices {
     const group = rawGroup ? sortedWaitingGroup(rawGroup) : []
     const first = group[0]
     if (!first) return Effect.void
-    const notice = usageLimitNotice({
-      limit: first.pause.limit,
-      providerName: first.pause.providerName,
-      ...(first.pause.resetsAt === undefined ? {} : { resetsAt: first.pause.resetsAt }),
-      waitingSessions: new Set(group.map((entry) => entry.sessionId)).size,
-      now: this.now(),
-    })
+    const readSwitch = this.dependencies.resumesAtUsageLimitReset ?? (() => Effect.succeed(false))
+    return readSwitch().pipe(
+      Effect.flatMap((resumeOn) => {
+        const now = this.now()
+        const resumesAt = resumeOn ? groupResumesAt(group, now) : undefined
+        const notice = usageLimitNotice({
+          limit: first.pause.limit,
+          providerName: first.pause.providerName,
+          ...(first.pause.resetsAt === undefined ? {} : { resetsAt: first.pause.resetsAt }),
+          ...(resumesAt === undefined ? {} : { resumesAt }),
+          waitingSessions: new Set(group.map((entry) => entry.sessionId)).size,
+          now,
+        })
+        return this.showNotice(provider, first.sessionId, notice, first.pause, occurredAt)
+      }),
+    )
+  }
+
+  private showNotice(
+    provider: string,
+    firstSessionId: string,
+    notice: ReturnType<typeof usageLimitNotice>,
+    pause: AgentLoopUsageLimitPause,
+    occurredAt: number,
+  ) {
     return this.dependencies.ledger.show({
-      target: this.target(provider, first.sessionId),
+      target: this.target(provider, firstSessionId),
       candidate: NEEDS_YOU_USAGE_LIMIT,
       // Needs you is never muted, so no Session's mute applies.
       subject: { sessionId: null, projectPath: null },
       title: { title: notice.headline },
       body: notice.waiting,
-      preview: first.pause.providerMessage ?? null,
+      preview: pause.providerMessage ?? null,
       occurredAt,
     })
   }

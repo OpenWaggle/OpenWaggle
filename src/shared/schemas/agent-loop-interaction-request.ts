@@ -94,7 +94,10 @@ export const agentLoopNoteApprovalSchema = Schema.Struct({
  * models the person may continue on (`usageLimitModelChoices`), none preselected; `thinkingLevel`
  * is the Run's current thinking level when paused and `choiceThinkingLevels` lists the levels each
  * offered model supports (revision 40, #689); `resetsAt` is when the provider said the limit
- * resets, absent when it did not say, which hides Wait for reset; `providerMessage` is the
+ * resets, absent when it did not say, which hides Wait for reset; `resumesAt` is when the Host
+ * settles the pause itself with Wait for reset if "Resume runs when a usage limit resets" is on
+ * then (revision 41, #735): set for a provider usage limit whose reset was still ahead when the
+ * pause opened, whatever the setting says, and never for credits; `providerMessage` is the
  * provider's own text.
  */
 export const agentLoopUsageLimitPauseSchema = Schema.Struct({
@@ -108,6 +111,7 @@ export const agentLoopUsageLimitPauseSchema = Schema.Struct({
     Schema.Record(Schema.String, Schema.Array(thinkingLevelSchema)),
   ),
   resetsAt: Schema.optionalKey(Schema.Number),
+  resumesAt: Schema.optionalKey(Schema.Number),
   providerMessage: Schema.optionalKey(Schema.String),
 })
 

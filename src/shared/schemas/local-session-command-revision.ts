@@ -75,6 +75,7 @@ import {
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
 import { deletesSavedNotes, pullRequestsPageRevision } from './local-session-argument-revisions'
+import { usageLimitResumeRevision } from './local-session-usage-limit-resume-revision'
 
 /** Whether `channels` lists `channel`; an area that lists none yet holds no channel. */
 function includesChannel(channels: readonly string[], channel: string) {
@@ -292,6 +293,8 @@ export function isWorktreesListQuery(payload: LocalSessionCommandPayload) {
 }
 
 export function requiredLocalSessionCommandRevision(payload: LocalSessionCommandPayload) {
+  const usageLimitResume = usageLimitResumeRevision(payload)
+  if (usageLimitResume !== undefined) return usageLimitResume
   if (isWorktreesListQuery(payload)) return LOCAL_SESSION_WORKTREE_TOOLS_REVISION
   if (isChatsSearchQuery(payload)) return LOCAL_SESSION_MEMORY_REVISION
   if (isChatMoveCommand(payload)) return LOCAL_SESSION_CHATS_REVISION

@@ -3,6 +3,7 @@ import { clampThinkingLevel } from '@shared/utils/thinking-levels'
 import { useNavigate } from '@tanstack/react-router'
 import { useProviderStore } from '@/features/providers/state'
 import { useSessionStore } from '@/features/sessions/state'
+import { usePreferencesStore } from '@/features/settings/state'
 import { DOCKED_CARD_TITLE_ATTRIBUTE, useDockedCardFold } from '@/shared/hooks/useDockedCardFold'
 import { useDockedCardTopInView } from '@/shared/hooks/useDockedCardTopInView'
 import { cn } from '@/shared/lib/cn'
@@ -45,6 +46,7 @@ export const USAGE_LIMIT_PAUSE_HOST = {
   useDockedCardTopInView,
   useFoldedRequestInView,
   useNavigate,
+  usePreferencesStore,
   useProviderStore,
   useResponseSubmission,
   useSessionStore,
