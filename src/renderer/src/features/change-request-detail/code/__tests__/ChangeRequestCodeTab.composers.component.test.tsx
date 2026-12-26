@@ -62,6 +62,16 @@ describe('Code tab line-comment composer', () => {
     expect(draftChanges()).toEqual([])
   })
 
+  // Checked against `CARD_CLASS` in ChangeRequestDraftComment.tsx: the surface once stopped 4rem
+  // short of the row, at a width of its own, and read in the code's monospace type.
+  it('fills the row the diff gives it, in the app’s type', async () => {
+    renderTab({ capabilities: WRITING })
+    const card = (await openComposer()).closest('div.flex-col')
+
+    expect(card).toHaveClass('w-full', 'font-sans')
+    expect(card).not.toHaveAttribute('style')
+  })
+
   // Checked against `if (event.nativeEvent.isComposing) return` in shared/lib/composer-keys.ts.
   it('leaves Enter and Escape to an input method while it composes', async () => {
     renderTab({ capabilities: WRITING })

@@ -1,6 +1,6 @@
 import type { ChangeRequestReviewDraftComment } from '@shared/types/change-request-review-draft'
 import { MessageSquare } from 'lucide-react'
-import { type CSSProperties, useId } from 'react'
+import { useId } from 'react'
 import type { DiffCodeViewReview } from '@/features/diff-panel/components'
 import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { Button } from '@/shared/ui/Button'
@@ -10,16 +10,17 @@ import { isPlaced, lineRangeText, type PatchLines, toReviewComment } from './dra
 import type { ReviewDrafts } from './use-review-drafts'
 
 const TEXTAREA_ROWS = 3
-/** As the Changes panel's comments: bounded by the diff's visible width, not its longest line. */
-const COMMENT_WIDTH_STYLE: CSSProperties & { '--diff-comment-width': string } = {
-  '--diff-comment-width': 'min(40rem, calc(100cqw - 4rem))',
-}
 /** An action that cannot act yet stays focusable and reads as off, as the detail's composers do. */
 const OFF_ACTION_CLASS = 'aria-disabled:cursor-not-allowed aria-disabled:opacity-50'
 /** An action that waits for its write: it says so instead of reading as off. */
 const PENDING_ACTION_CLASS = 'aria-disabled:cursor-progress aria-disabled:opacity-60'
+/**
+ * A comment's surface under its lines. It fills the row the diff gives it, which runs from the
+ * gutter to the panel's right edge and stays in view while the code scrolls sideways, so no strip
+ * of the selected line's tint is left beside it. It reads in the app's type, not the code's.
+ */
 const CARD_CLASS =
-  'sticky left-0 flex w-(--diff-comment-width) flex-col gap-2 border-y border-border bg-diff-header-bg px-3 py-2'
+  'flex w-full flex-col gap-2 border-y border-border bg-diff-header-bg px-3 py-2 font-sans'
 
 function CommentHeading({ text, draft }: { readonly text: string; readonly draft: boolean }) {
   return (
@@ -51,7 +52,7 @@ function DraftComposer({
   const empty = editor.text.trim() === '' || moved
   const onKeyDown = composerKeyDown({ save: drafts.save, cancel: drafts.cancel })
   return (
-    <div className={CARD_CLASS} style={COMMENT_WIDTH_STYLE}>
+    <div className={CARD_CLASS}>
       <CommentHeading text={heading} draft={false} />
       <Textarea
         autoFocus
@@ -108,7 +109,7 @@ export function DraftCommentCard({
   }
   const deletion = drafts.deletion(comment.id)
   return (
-    <div className={CARD_CLASS} style={COMMENT_WIDTH_STYLE}>
+    <div className={CARD_CLASS}>
       <div className="flex items-center gap-1">
         <CommentHeading text={heading} draft />
         <span className="ml-auto flex shrink-0 items-center gap-1">
