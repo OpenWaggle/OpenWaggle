@@ -8,6 +8,7 @@ import {
   HOST,
   TARGET,
   variablesOf,
+  queryOf,
 } from './gitlab-driver-fixtures'
 
 function gitlab(replies: readonly GlabReply[]) {
@@ -25,7 +26,7 @@ function note(id: number, overrides: object = {}) {
     url: `https://${HOST}/acme/platform/app/-/merge_requests/7#note_${id}`,
     author: { username: 'mona', name: 'Mona Lisa', avatarUrl: null, bot: false },
     systemNoteMetadata: null,
-    userPermissions: { adminNote: true, createNote: true },
+    userPermissions: { adminNote: true, createNote: true, resolveNote: true },
     awardEmoji: { nodes: [] },
     position: null,
     ...overrides,
@@ -37,7 +38,6 @@ function discussion(id: string, notes: unknown[], overrides: object = {}) {
     id: `gid://gitlab/Discussion/${id}`,
     resolvable: false,
     resolved: false,
-    userPermissions: { resolveNote: true },
     notes: { pageInfo: { hasNextPage: false }, nodes: notes },
     ...overrides,
   }
@@ -90,7 +90,7 @@ describe('GitLab activity', () => {
           't1',
           [
             note(2, { position: position(HEAD) }),
-            note(3, { userPermissions: { adminNote: false, createNote: true } }),
+            note(3, { userPermissions: { adminNote: false, createNote: true, resolveNote: true } }),
           ],
           {
             resolvable: true,
@@ -100,7 +100,11 @@ describe('GitLab activity', () => {
         discussion('t2', [note(4, { position: position('0ld', { newLine: null, oldLine: 3 }) })], {
           resolvable: true,
         }),
-        discussion('t3', [note(5)], { resolvable: true, userPermissions: { resolveNote: false } }),
+        discussion(
+          't3',
+          [note(5, { userPermissions: { adminNote: true, createNote: true, resolveNote: false } })],
+          { resolvable: true },
+        ),
         discussion('s1', [
           note(6, {
             system: true,
@@ -212,6 +216,25 @@ describe('GitLab activity', () => {
       ok: true,
       value: { truncated: true, reviewThreads: [{ truncated: true }] },
     })
+  })
+
+  it("gitlab-driver-activity-map.ts toThread takes the right to resolve from the thread's first note", async () => {
+    // A thread's own `userPermissions` came in GitLab 17.11; asking it failed every Conversation
+    // on GitLab 16.3 to 17.10. GitLab resolves a thread for whoever may resolve its first note.
+    const may = { adminNote: false, createNote: true, resolveNote: true }
+    const { driver, calls } = gitlab([
+      page([
+        discussion('t1', [note(1, { userPermissions: may }), note(2)], { resolvable: true }),
+        discussion('t2', [note(3, { userPermissions: { ...may, resolveNote: false } })], {
+          resolvable: true,
+        }),
+      ]),
+    ])
+    expect(await driver.activity?.(TARGET)).toMatchObject({
+      ok: true,
+      value: { reviewThreads: [{ viewerCanResolve: true }, { viewerCanResolve: false }] },
+    })
+    expect(queryOf(calls[0])).not.toMatch(/resolved\s+userPermissions/u)
   })
 
   it('answers a missing merge request on any page', async () => {

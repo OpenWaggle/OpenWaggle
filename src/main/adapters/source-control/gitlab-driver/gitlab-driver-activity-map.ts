@@ -29,14 +29,14 @@ export const NOTES_PER_DISCUSSION = 100
 const NOTE = `id body system createdAt lastEditedAt url
   author { ${ACTOR} }
   systemNoteMetadata { action }
-  userPermissions { adminNote createNote }
+  userPermissions { adminNote createNote resolveNote }
   awardEmoji { nodes { name user { username } } }
   position { newPath oldPath newLine oldLine diffRefs { headSha } }`
 
 export const DISCUSSIONS = `discussions(first: $first, after: $after) {
   ${PAGE_INFO}
   nodes {
-    id resolvable resolved userPermissions { resolveNote }
+    id resolvable resolved
     notes(first: ${NOTES_PER_DISCUSSION}) { pageInfo { hasNextPage } nodes { ${NOTE} } }
   }
 }`
@@ -50,7 +50,11 @@ const NoteSchema = Schema.Struct({
   url: Schema.NullOr(Schema.String),
   author: Schema.NullOr(ActorSchema),
   systemNoteMetadata: Schema.NullOr(Schema.Struct({ action: Schema.NullOr(Schema.String) })),
-  userPermissions: Schema.Struct({ adminNote: Schema.Boolean, createNote: Schema.Boolean }),
+  userPermissions: Schema.Struct({
+    adminNote: Schema.Boolean,
+    createNote: Schema.Boolean,
+    resolveNote: Schema.Boolean,
+  }),
   awardEmoji: Schema.NullOr(
     connectionSchema(
       Schema.Struct({
@@ -74,7 +78,6 @@ const DiscussionSchema = Schema.Struct({
   id: Schema.String,
   resolvable: Schema.Boolean,
   resolved: Schema.Boolean,
-  userPermissions: Schema.Struct({ resolveNote: Schema.Boolean }),
   notes: Schema.Struct({
     pageInfo: Schema.Struct({ hasNextPage: Schema.Boolean }),
     ...connectionSchema(NoteSchema).fields,
@@ -180,7 +183,9 @@ function toThread(
     outdated: isOutdated(scope, position),
     comments: notes.map((note) => toComment(scope, note, 'review-comment')),
     ...(discussion.notes.pageInfo.hasNextPage ? { truncated: true } : {}),
-    viewerCanResolve: discussion.resolvable && discussion.userPermissions.resolveNote,
+    // GitLab resolves a thread for whoever may resolve its first note (`can_resolve_discussion?`);
+    // the thread's own `userPermissions` came only in 17.11.
+    viewerCanResolve: discussion.resolvable && (notes[0]?.userPermissions.resolveNote ?? false),
     viewerCanReply: notes[0]?.userPermissions.createNote ?? false,
   }
   return thread

@@ -30,7 +30,7 @@ function note(id: number, author: string, createdAt: string, action: string | nu
     url: `https://${HOST}/acme/platform/app/-/merge_requests/7#note_${id}`,
     author: actor(author),
     systemNoteMetadata: action === null ? null : { action },
-    userPermissions: { adminNote: false, createNote: true },
+    userPermissions: { adminNote: false, createNote: true, resolveNote: false },
     awardEmoji: { nodes: [] },
     position: null,
   }
@@ -41,7 +41,6 @@ function discussion(id: number, notes: unknown[]) {
     id: `gid://gitlab/Discussion/${id}`,
     resolvable: false,
     resolved: false,
-    userPermissions: { resolveNote: false },
     notes: { pageInfo: { hasNextPage: false }, nodes: notes },
   }
 }
