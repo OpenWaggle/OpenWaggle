@@ -1,15 +1,14 @@
 import { match, matchBy } from '@openwaggle/ts-match'
 import { decodeUnknownResult, Schema } from '@shared/schema'
-import * as changeRequestTypes from '@shared/types/change-request'
-import * as changeRequestDriverTypes from '@shared/types/change-request-driver'
-import * as changeRequestHostedTypes from '@shared/types/change-request-hosted'
-import * as sourceControlTypes from '@shared/types/source-control'
+import { CHANGE_REQUEST_MERGE_METHODS } from '@shared/types/change-request'
+import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
+import { changeRequestChecksState } from '@shared/types/change-request-hosted'
 import * as objectShape from '@shared/utils/object-shape'
-import * as gitPatchPaths from '@shared/utils/git-patch-paths'
-import * as redact from '@shared/utils/redact'
-import * as turnDiffParse from '@shared/utils/turn-diff-parse'
+import { sectionPath } from '@shared/utils/git-patch-paths'
+import { redactSensitiveText } from '@shared/utils/redact'
+import { isBinarySection, patchSections } from '@shared/utils/turn-diff-parse'
 import { isSuccess } from 'effect/Result'
-import * as logger from '../../../logger'
+import { createLogger } from '../../../logger'
 import * as platformServices from '../../../platform/platform-services'
 import { lazyModule } from '../../../utils/lazy-module'
 import {
@@ -17,7 +16,7 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
-import * as hashing from '../../platform/hashing'
+import { sha256 } from '../../platform/hashing'
 import type * as TanstackSourceApiModule from '../tanstack-source-driver/tanstack-source-change-requests'
 import {
   TANSTACK_SOURCE_MODULE_FILE_NAME,
@@ -35,13 +34,13 @@ interface TanstackSourceModule {
 }
 
 /**
- * The main bundle's own modules the emitted file imports (tanstack-source-module-file.ts). A
- * package namespace is handed over member by member, as for the GitHub module; the integration
- * test of the emitted file keeps these lists equal to what the driver reads.
+ * The main bundle's own modules the emitted file imports (tanstack-source-module-file.ts), each
+ * with only the members the driver reads: a whole namespace would keep every export of its file in
+ * the main bundle. The integration test of the emitted file keeps these lists equal to them.
  */
 const TANSTACK_SOURCE_PEERS: TanstackSourcePeers = {
-  'src/main/adapters/platform/hashing.ts': hashing,
-  'src/main/logger.ts': logger,
+  'src/main/adapters/platform/hashing.ts': { sha256 },
+  'src/main/logger.ts': { createLogger },
   'src/shared/schema.ts': {
     decodeUnknownResult,
     Schema: {
@@ -58,13 +57,12 @@ const TANSTACK_SOURCE_PEERS: TanstackSourcePeers = {
       Unknown: Schema.Unknown,
     },
   },
-  'src/shared/types/change-request.ts': changeRequestTypes,
-  'src/shared/types/change-request-driver.ts': changeRequestDriverTypes,
-  'src/shared/types/change-request-hosted.ts': changeRequestHostedTypes,
-  'src/shared/types/source-control.ts': sourceControlTypes,
-  'src/shared/utils/git-patch-paths.ts': gitPatchPaths,
-  'src/shared/utils/redact.ts': redact,
-  'src/shared/utils/turn-diff-parse.ts': turnDiffParse,
+  'src/shared/types/change-request.ts': { CHANGE_REQUEST_MERGE_METHODS },
+  'src/shared/types/change-request-driver.ts': { NO_CHANGE_REQUEST_CAPABILITIES },
+  'src/shared/types/change-request-hosted.ts': { changeRequestChecksState },
+  'src/shared/utils/git-patch-paths.ts': { sectionPath },
+  'src/shared/utils/redact.ts': { redactSensitiveText },
+  'src/shared/utils/turn-diff-parse.ts': { isBinarySection, patchSections },
   '@openwaggle/ts-match': { match, matchBy },
   'effect/Result': { isSuccess },
 }

@@ -1,9 +1,9 @@
 import { matchBy } from '@openwaggle/ts-match'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
-import * as changeRequestDriverTypes from '@shared/types/change-request-driver'
-import * as changeRequestHostedTypes from '@shared/types/change-request-hosted'
+import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
+import { changeRequestChecksState } from '@shared/types/change-request-hosted'
 import * as objectShape from '@shared/utils/object-shape'
-import * as logger from '../../../logger'
+import { createLogger } from '../../../logger'
 import * as platformServices from '../../../platform/platform-services'
 import { lazyModule } from '../../../utils/lazy-module'
 import {
@@ -25,12 +25,12 @@ interface GitlabModule {
 }
 
 /**
- * The main bundle's own modules the emitted file imports (gitlab-module-file.ts). A package
- * namespace is handed over member by member, as for the GitHub module; the integration test of
- * the emitted file keeps these lists equal to what the driver reads.
+ * The main bundle's own modules the emitted file imports (gitlab-module-file.ts), each with only
+ * the members the driver reads: a whole namespace would keep every export of its file in the main
+ * bundle. The integration test of the emitted file keeps these lists equal to them.
  */
 const GITLAB_PEERS: GitlabPeers = {
-  'src/main/logger.ts': logger,
+  'src/main/logger.ts': { createLogger },
   'src/shared/schema.ts': {
     safeDecodeUnknown,
     Schema: {
@@ -44,8 +44,8 @@ const GITLAB_PEERS: GitlabPeers = {
       Unknown: Schema.Unknown,
     },
   },
-  'src/shared/types/change-request-driver.ts': changeRequestDriverTypes,
-  'src/shared/types/change-request-hosted.ts': changeRequestHostedTypes,
+  'src/shared/types/change-request-driver.ts': { NO_CHANGE_REQUEST_CAPABILITIES },
+  'src/shared/types/change-request-hosted.ts': { changeRequestChecksState },
   '@openwaggle/ts-match': { matchBy },
 }
 

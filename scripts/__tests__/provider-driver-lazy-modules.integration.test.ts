@@ -94,6 +94,35 @@ function builtOf(module: MainLazyModule) {
   return result
 }
 
+async function builtSources(mapSources: readonly string[]) {
+  return Promise.all(
+    mapSources
+      .filter((source) => source.startsWith('src/'))
+      .map(async (file) => ({ file, source: await readFile(path.resolve(file), 'utf8') })),
+  )
+}
+
+const SPECIFIERS = /from\s+['"]([^'"]+)['"]/gu
+
+/** The checkout path an import specifier of `file` names, for `@shared/` and relative ones. */
+function specifierPath(file: string, specifier: string) {
+  if (specifier.startsWith('@shared/')) return `src/shared/${specifier.slice('@shared/'.length)}.ts`
+  if (!specifier.startsWith('.')) return null
+  return `${path.posix.join(path.posix.dirname(file), specifier)}.ts`
+}
+
+/** The members the built files read of the source module `peer`, however each imports it. */
+function sourcePeerMembersRead(modules: readonly { file: string; source: string }[], peer: string) {
+  const names = new Set<string>()
+  for (const module of modules) {
+    for (const [, specifier] of module.source.matchAll(SPECIFIERS)) {
+      if (specifier === undefined || specifierPath(module.file, specifier) !== peer) continue
+      for (const name of packageMembersRead([module], specifier, []).names) names.add(name)
+    }
+  }
+  return [...names].toSorted()
+}
+
 const MODULES = [
   ['TanStack Source', TANSTACK_SOURCE_LAZY_MODULE],
   ['GitLab', GITLAB_LAZY_MODULE],
@@ -149,6 +178,20 @@ describe.each(MODULES)('the emitted %s module', (_name, module) => {
 
     expect(read.unlisted).toEqual([])
     expect(handed.toSorted()).toEqual(read.names)
+  })
+
+  // A whole namespace handed over keeps every export of the file in the main bundle, so a source
+  // peer too is handed over with only the members the driver reads.
+  it('is handed exactly the members it reads of each source peer', async () => {
+    const { mapSources, handedOver } = builtOf(module)
+    const modules = await builtSources(mapSources)
+    const mismatched = (module.peers?.sources ?? []).flatMap((peer) => {
+      const read = sourcePeerMembersRead(modules, peer)
+      const handed = Object.keys(handedOver[peer] ?? {}).toSorted()
+      return read.join() === handed.join() ? [] : [{ peer, read, handed }]
+    })
+
+    expect(mismatched).toEqual([])
   })
 
   it('lists every package peer the driver imports', () => {
