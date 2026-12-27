@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn'
 import { usePageLayout } from '../hooks/usePageLayout'
 import { usePullRequestLists } from '../hooks/usePullRequestLists'
 import { usePullRequestSelection } from '../hooks/usePullRequestSelection'
+import { useShownCopies } from '../hooks/useShownCopies'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { ChangeRequestDetailSlot } from './ChangeRequestDetailSlot'
 import { PullRequestSavedViews } from './PullRequestSavedViews'
@@ -58,6 +59,7 @@ export function PullRequestsPage() {
   }
   const lists = usePullRequestLists(pages.has)
   const { selected, open, close } = usePullRequestSelection()
+  const copies = useShownCopies(lists, selected)
   const { ref, layout } = usePageLayout()
   const [listHidden, setListHidden] = useState(false)
   const tab = usePullRequestsViewStore((state) => state.tab)
@@ -136,7 +138,7 @@ export function PullRequestsPage() {
             listHidden={!showList}
             // A narrow page shows the list instead of the request, so the list's control goes back.
             onToggleList={narrow ? null : () => setListHidden(!listHidden)}
-            copies={lists.copies.get(selected)}
+            copies={copies}
             onOpen={open}
           />
         )}

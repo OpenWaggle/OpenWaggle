@@ -56,7 +56,7 @@ The row opens one copy. That is the copy your project's `origin` points to. When
 
 After the number, a small button opens the other copy: **+ SRC** on a row that opens GitHub, **+ GH** on a row that opens TanStack Source. It has a darker border than the plain **SRC** mark. **SRC** at the start of a row is not a button. It means the row opens a TanStack Source copy, or that the request is only on TanStack Source. `Tab` moves from a row to its button, and `Enter` opens the other copy.
 
-An open request that is on both hosts shows **Showing the copy on**, with **GitHub** and **TanStack Source**, above its header. Each copy is read from its own host, so its checks, reviews, comments and actions are that host's. Click the other host to open its copy. **Back** returns to the copy you had open.
+An open request that is on both hosts shows **Showing the copy on**, with **GitHub** and **TanStack Source**, above its header. Each copy is read from its own host, so its checks, reviews, comments and actions are that host's. Click the other host to open its copy. **Back** returns to the copy you had open. The switch stays while OpenWaggle reads the lists again or one of the hosts cannot be read, and goes once both hosts answer and the copies have parted.
 
 The copies show as two rows when:
 
