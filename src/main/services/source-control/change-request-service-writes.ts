@@ -126,9 +126,14 @@ function lifecycleWrites(core: ChangeRequestServiceCore) {
           invalidTargetFailure('Nothing to change: give a title, a description or a base branch.'),
         )
       }
-      return requestWrite(core, target, 'edit change requests', 'edit', (driver) =>
-        driver.update?.(target, input),
-      )
+      // A new base needs `editBase`: a host may edit a title and keep the base.
+      return input.baseRef === undefined
+        ? requestWrite(core, target, 'edit change requests', 'edit', (driver) =>
+            driver.update?.(target, input),
+          )
+        : requestWrite(core, target, 'move change requests to another base', 'editBase', (driver) =>
+            driver.update?.(target, input),
+          )
     },
   }
 }

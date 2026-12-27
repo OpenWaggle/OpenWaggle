@@ -99,7 +99,12 @@ describe('the merge verdict and Merge', () => {
     inspectorApi.getChangeRequestPanel.mockResolvedValue(
       panelWith({
         mergeability: 'conflicting',
-        merge: { allowed: false, reason: 'Resolve merge conflicts before merging.', methods: [] },
+        // GitHub names its methods for a merge it refuses, so Merge stays, dimmed.
+        merge: {
+          allowed: false,
+          reason: 'Resolve merge conflicts before merging.',
+          methods: ['merge'],
+        },
       }),
     )
     for (const listener of hostListeners) {

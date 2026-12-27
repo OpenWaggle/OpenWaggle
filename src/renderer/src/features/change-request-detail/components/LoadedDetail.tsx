@@ -10,7 +10,7 @@ import { useChangeRequestConversation } from '@/queries/change-request-reads'
 import { useNow } from '@/shared/hooks/useNow'
 import { ShownCodePinContext } from '../hooks/shown-code-pin'
 import { useDetailTab } from '../hooks/use-detail-tab'
-import type { DetailTab } from '../model/detail-tab'
+import { type DetailTab, detailTabsFor, shownDetailTab } from '../model/detail-tab'
 import { canEditRequest } from '../model/detail-actions'
 import { detailTabCounts } from '../model/detail-tab-counts'
 import { pageContext, readRequestAgain } from '../model/page-context'
@@ -42,14 +42,18 @@ export function LoadedDetail({ url, page, onClose, listHidden, onToggleList }: L
   const queryClient = useQueryClient()
   const now = useNow()
   const openLink = useOpenProviderLink('')
-  const { tab, select } = useDetailTab()
+  const asked = useDetailTab()
+  const tabs = detailTabsFor(capabilities)
+  // A tab the host cannot fill is not drawn; a link to one opens the first tab there is.
+  const tab = shownDetailTab(asked.tab, tabs)
   // The head the Code tab shows, while it shows: the header's new-commits sentence waits for it.
   const [codePin, setCodePin] = useState<string | null>(null)
   // The page's checks read again every minute and on focus. The Checks tab's body reads the same
-  // query, so it shows each new read while the detail is open.
-  const checks = useChangeRequestDetailChecks(url).outcome
-  const conversation = useChangeRequestConversation(url).outcome
-  const commits = useChangeRequestCommits(url, null).outcome
+  // query, so it shows each new read while the detail is open. Nothing is read from a host that
+  // cannot answer it.
+  const checks = useChangeRequestDetailChecks(capabilities.checks ? url : null).outcome
+  const conversation = useChangeRequestConversation(capabilities.activity ? url : null).outcome
+  const commits = useChangeRequestCommits(capabilities.commits ? url : null, null).outcome
   const context = pageContext(detail.repository.provider, () => readRequestAgain(queryClient, url))
   const checkList = checks?.ok === true ? checks.value.checks : null
   const activity = conversation?.ok === true ? conversation.value : null
@@ -67,6 +71,7 @@ export function LoadedDetail({ url, page, onClose, listHidden, onToggleList }: L
               ? (close) => <DescriptionEditor page={page} onClose={close} />
               : null,
           }}
+          activity={capabilities.activity}
         />
       )
     }
@@ -99,8 +104,9 @@ export function LoadedDetail({ url, page, onClose, listHidden, onToggleList }: L
         <DetailFacts page={page} checks={checkList} activity={activity} />
       </DetailHeader>
       <DetailTabs
+        tabs={tabs}
         selected={tab}
-        onSelect={select}
+        onSelect={asked.select}
         counts={detailTabCounts({
           activity,
           checks: checkList,

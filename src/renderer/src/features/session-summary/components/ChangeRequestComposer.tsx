@@ -8,7 +8,7 @@ import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { useUIStore } from '@/shell/ui-store'
 import { ChangeRequestComposerActions } from './ChangeRequestComposerActions'
 import { ChangeRequestFields } from './ChangeRequestFields'
-import { resolveBrowserUrl } from './change-request-composer-outcome'
+import { offersBrowserPage, resolveBrowserUrl } from './change-request-composer-outcome'
 import {
   type ChangeRequestComposerProps,
   useChangeRequestComposer,
@@ -125,6 +125,8 @@ export function ChangeRequestComposer(props: ChangeRequestComposerProps) {
               composer.creationBlocked ||
               (composer.createFeatureBranch && composer.branchName.trim().length === 0),
             onCreate: (draft) => void composer.create(draft),
+            draftRequests: props.vcsStatus?.changeRequestCreation?.draftRequests !== false,
+            browserPage: offersBrowserPage(props.vcsStatus),
             pendingResourceRecord: composer.pendingResourceRecord !== null,
             requestCreated: composer.requestCreated,
             onRetryResourceRecord: composer.retryResourceRecord,

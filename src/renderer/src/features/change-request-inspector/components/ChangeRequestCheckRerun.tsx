@@ -6,17 +6,27 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { PENDING_CONTROL_CLASS, writeFailureMessage } from './change-request-write-parts'
 
-/** One re-run control's write: `rerun(ids)`, whether it runs, and the host's refusal. */
+const NONE_REFUSED: ReadonlyMap<string, string> = new Map()
+
+/**
+ * One re-run control's write: `rerun(ids)`, whether it runs, the host's refusal of all of it, and
+ * (`notRerun`, by check id) the reason for each check it refused while it re-ran the others.
+ */
 export function useCheckRerun(url: string) {
   const { write, pending } = useChangeRequestWrite(url)
   const [error, setError] = useState<string | null>(null)
+  const [notRerun, setNotRerun] = useState(NONE_REFUSED)
   const rerun = async (checkIds: readonly string[]) => {
     if (pending || checkIds.length === 0) return
     setError(null)
+    setNotRerun(NONE_REFUSED)
     const result = await write({ action: 'rerun-checks', checkIds: [...checkIds] })
     setError(writeFailureMessage(result))
+    if (result.status === 'done' && result.notRerun !== undefined) {
+      setNotRerun(new Map(result.notRerun.map((check) => [check.checkId, check.reason])))
+    }
   }
-  return { rerun, pending, error }
+  return { rerun, pending, error, notRerun }
 }
 
 type CheckRerun = ReturnType<typeof useCheckRerun>

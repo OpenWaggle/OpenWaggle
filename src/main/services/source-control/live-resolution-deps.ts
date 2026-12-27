@@ -45,10 +45,14 @@ export async function resolveSshHostName(alias: string) {
 function credentialHelperProvider(helper: string) {
   if (/\bgh(?:\.exe)?\s+auth\s+git-credential\b/u.test(helper)) return 'github' as const
   if (/\bglab(?:\.exe)?\s+auth\s+git-credential\b/u.test(helper)) return 'gitlab' as const
+  // `src auth setup-git` writes `node '<bin>/src.mjs' auth git-credential` (or `src.cmd`).
+  if (/\bsrc(?:\.mjs|\.cmd)?['"]?\s+auth\s+git-credential\b/u.test(helper)) {
+    return 'tanstack-source' as const
+  }
   return null
 }
 
-/** Per-host `credential.<url>.helper` entries written by `gh auth setup-git` or glab. */
+/** Per-host `credential.<url>.helper` entries written by `gh auth setup-git`, glab or src. */
 export async function readCredentialHelperProviders(workingPath: string) {
   const result = await runGit(workingPath, [
     'config',

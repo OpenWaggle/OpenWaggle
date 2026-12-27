@@ -9,6 +9,7 @@ import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
 import { detail, ok } from '../../services/source-control/__tests__/change-request-service-fixtures'
 import { temporaryTestDirectory } from '../../test-support/temporary-test-directory'
+import type { GitSignIn } from '../../services/git/git-host-credential'
 import {
   type LinkedRequest,
   type NewChangeRequestSession,
@@ -73,6 +74,7 @@ export function page(
   request: typeof SAME_REPOSITORY & {
     readonly title?: string
     readonly crossRepository?: boolean
+    readonly headCommit?: string
   },
   state: 'open' | 'merged' = 'open',
 ) {
@@ -86,6 +88,8 @@ export function page(
 }
 
 export interface WorkOnFakes {
+  /** How Git signs in; Git's own sign-in when left out. */
+  readonly gitSignIn?: GitSignIn
   readonly nameWorktreeBranch?: () => Effect.Effect<boolean, Error>
   readonly link?: () => Effect.Effect<boolean, Error>
   /**
@@ -128,6 +132,7 @@ export function workOnWith(read: ChangeRequestPageDetail, fakes: WorkOnFakes = {
       workOnChangeRequestWith(url, {
         readDetail: () => Effect.succeed(ok(read)),
         remoteName: () => Effect.succeed('origin'),
+        gitSignIn: () => Effect.succeed(fakes.gitSignIn ?? { credential: null, advice: null }),
         startedSession: ({ branches, linkedBranches }) =>
           Effect.sync(() => {
             const found = sessions.find(

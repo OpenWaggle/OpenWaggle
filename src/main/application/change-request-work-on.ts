@@ -13,7 +13,10 @@ import { ChangeRequestSessionWorkspaces } from '../ports/change-request-session-
 import type { LinkedChangeRequestRepository } from '../ports/linked-change-request-repository'
 import { readChangeRequestFromWindow } from '../services/source-control/change-request-page-api'
 import type { ChangeRequestPageBackend } from '../services/source-control/change-request-page-backend'
-import { resolveSourceControlProvider } from '../services/source-control/change-request-provider'
+import {
+  gitSignInFor,
+  resolveSourceControlRepository,
+} from '../services/source-control/change-request-provider'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
 import { settingsGitHubHostTest } from '../services/source-control/source-control-settings-access'
 import {
@@ -57,7 +60,7 @@ function readDetail(url: string, backend: ChangeRequestPageBackend) {
 
 function remoteName(projectPath: string) {
   return Effect.promise(
-    async () => (await resolveSourceControlProvider(projectPath))?.remoteName ?? null,
+    async () => (await resolveSourceControlRepository(projectPath))?.remoteName ?? null,
   )
 }
 
@@ -168,6 +171,7 @@ export function workOnChangeRequest(url: string, backend: ChangeRequestPageBacke
   >(url, {
     readDetail: (detailUrl) => readDetail(detailUrl, backend),
     remoteName,
+    gitSignIn: (repository) => Effect.promise(() => gitSignInFor(repository)),
     startedSession,
     createSession,
     nameWorktreeBranch: nameBranch,

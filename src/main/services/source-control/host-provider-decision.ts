@@ -1,4 +1,7 @@
-import type { SourceControlProviderId } from '@shared/types/change-request'
+import {
+  SOURCE_CONTROL_PROVIDER_IDS,
+  type SourceControlProviderId,
+} from '@shared/types/change-request'
 import {
   publicSourceControlProvider,
   type SourceControlProviderSource,
@@ -13,7 +16,7 @@ export interface SourceControlHostSignals {
   /** Only declarations the user approved for the Session's project. */
   readonly approvedDeclarations: HostProviders
   readonly cliHosts: SourceControlCliHosts
-  /** Providers named by per-host `gh`/`glab` git credential helpers. */
+  /** Providers named by per-host `gh`, `glab` or `src` git credential helpers. */
   readonly credentialHelpers: HostProviders
   /** Providers learned earlier from a remote's change-request refs. */
   readonly detectedHosts: HostProviders
@@ -32,11 +35,12 @@ function decided(
   return decision
 }
 
+/** The one provider whose CLI is configured for the host; none when no CLI is, or several are. */
 function cliSignInProvider(host: string, cliHosts: SourceControlCliHosts) {
-  const github = cliHosts.github.some((entry) => entry.host === host)
-  const gitlab = cliHosts.gitlab.some((entry) => entry.host === host)
-  if (github === gitlab) return undefined
-  return github ? 'github' : 'gitlab'
+  const signedIn = SOURCE_CONTROL_PROVIDER_IDS.filter((provider) =>
+    cliHosts[provider].some((entry) => entry.host === host),
+  )
+  return signedIn.length === 1 ? signedIn[0] : undefined
 }
 
 function hostNameProvider(host: string) {

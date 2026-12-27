@@ -1,3 +1,4 @@
+import type { LinkedChangeRequestProviderId } from '@shared/types/linked-change-request'
 import type { ListedChangeRequest } from '@shared/types/git'
 import {
   linkedChangeRequestIdentityFromUrl,
@@ -12,6 +13,8 @@ export interface ChangeRequestMentionItem {
   /** The request's key across Sessions, so a linked request is not listed twice. */
   readonly key: string
   readonly url: string
+  /** Its host's provider, which writes the number (`!12` on GitLab); null for an unknown host. */
+  readonly provider: LinkedChangeRequestProviderId | null
   readonly number: number | null
   readonly title: string
   readonly state: ChangeRequestMentionState
@@ -30,6 +33,7 @@ function listedItem(request: ListedChangeRequest) {
     kind: 'change-request',
     key: linkedChangeRequestKey(identity),
     url: identity.url,
+    provider: identity.provider,
     number: identity.number,
     title: request.title,
     state: request.state,
@@ -44,6 +48,7 @@ function linkedItem(view: LinkedChangeRequestView) {
     kind: 'change-request',
     key: view.key,
     url: view.url,
+    provider: view.provider,
     number: view.number,
     title: view.title ?? view.url,
     state: view.state,

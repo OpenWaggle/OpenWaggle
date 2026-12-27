@@ -1,6 +1,7 @@
 import { Schema, type SchemaType } from '@shared/schema'
 import type { ChangeRequestCheckStatus } from '@shared/types/change-request'
 import type { ChangeRequestCheck } from '@shared/types/change-request-hosted'
+import { httpsLink } from '../change-request-driver-support'
 
 /*
  * The head commit's check runs and commit statuses, as GitHub's status rollup lists them. A check
@@ -105,27 +106,41 @@ function optionalText(key: string, value: string | null | undefined) {
   return value === null || value === undefined || value === '' ? {} : { [key]: value }
 }
 
+/**
+ * Whether GitHub Actions ran a check run, and its workflow run's id: its log and re-run are
+ * Actions' (github-driver-checks.ts, github-driver-rerun.ts).
+ */
+function actionsOf(context: GithubCheckContext) {
+  const suite = context.checkSuite ?? null
+  return {
+    actions: suite?.app?.slug === ACTIONS_APP,
+    workflowRunId: suite?.workflowRun?.databaseId ?? null,
+  }
+}
+
 function fromCheckRun(context: GithubCheckContext) {
   if (context.databaseId === undefined || context.databaseId === null) return null
-  const suite = context.checkSuite ?? null
-  const workflow = suite?.workflowRun ?? null
+  const workflow = context.checkSuite?.workflowRun ?? null
   const name = context.name ?? `Check ${context.databaseId}`
+  const { actions, workflowRunId } = actionsOf(context)
   const check: ChangeRequestCheck = {
     id: `${CHECK_RUN_PREFIX}${context.databaseId}`,
     name: workflow === null ? name : `${workflow.workflow.name} / ${name}`,
     status: checkRunStatus(context),
-    url: context.detailsUrl ?? null,
+    url: httpsLink(context.detailsUrl),
     ...(context.isRequired === undefined ? {} : { required: context.isRequired }),
     ...optionalText('description', context.title),
     ...optionalText('startedAt', context.startedAt),
     ...optionalText('completedAt', context.completedAt),
+    hasLog: actions,
+    rerunnable: actions && workflowRunId !== null,
   }
   const value: GithubCheck = {
     check,
     kind: 'check-run',
     checkRunId: context.databaseId,
-    workflowRunId: workflow?.databaseId ?? null,
-    actions: suite?.app?.slug === ACTIONS_APP,
+    workflowRunId,
+    actions,
   }
   return value
 }
@@ -136,10 +151,13 @@ function fromStatus(context: GithubCheckContext) {
     id: `${STATUS_PREFIX}${context.context}`,
     name: context.context,
     status: STATUS_STATES.get(context.state ?? '') ?? 'unknown',
-    url: context.targetUrl ?? null,
+    url: httpsLink(context.targetUrl),
     ...(context.isRequired === undefined ? {} : { required: context.isRequired }),
     ...optionalText('description', context.description),
     ...optionalText('startedAt', context.createdAt),
+    // An outside service set it: its log and re-run are on that service's page.
+    hasLog: false,
+    rerunnable: false,
   }
   const value: GithubCheck = {
     check,

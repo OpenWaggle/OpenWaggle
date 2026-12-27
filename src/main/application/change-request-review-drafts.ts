@@ -9,6 +9,7 @@ import {
 } from '@shared/types/change-request-review-draft'
 import {
   answeredByGitHub,
+  changeRequestWebUrl,
   linkedChangeRequestKey,
   parseChangeRequestUrl,
 } from '@shared/utils/change-request-url'
@@ -55,15 +56,9 @@ function refused(reason: ChangeRequestReviewDraftRefusal) {
   return { status: 'refused', reason, message: REFUSAL_MESSAGES[reason] } as const
 }
 
-const CANONICAL_PATHS: Readonly<Record<ChangeRequestTarget['repository']['provider'], string>> = {
-  github: 'pull',
-  gitlab: '-/merge_requests',
-}
-
 /** The request a draft belongs to, keyed as a window keys its reads; null for an odd address. */
 export function draftRequestOf(target: ChangeRequestTarget) {
-  const { provider, host, owner, repository } = target.repository
-  const raw = `https://${host}/${owner}/${repository}/${CANONICAL_PATHS[provider]}/${String(target.number)}`
+  const raw = changeRequestWebUrl(target.repository, target.number)
   const identity = parseChangeRequestUrl(raw, answeredByGitHub)
   if (identity === null) return null
   const request: ReviewDraftRequest = {

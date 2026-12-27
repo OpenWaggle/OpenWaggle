@@ -5,7 +5,7 @@ import type {
   ChangeRequestViewedFiles,
 } from '@shared/types/change-request-hosted'
 import { type GithubSession, ok, repoVariables } from './github-driver-context'
-import { driverFailure } from './github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { Ack, readPullRequestId } from './github-driver-mutation'
 import { pullRequestOf, pullRequestQuery, pullRequestReply } from './github-driver-reads'
 import { nodesOf, PAGE_INFO, PageInfoSchema } from './github-driver-schemas'

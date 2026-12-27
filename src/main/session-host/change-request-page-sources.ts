@@ -1,6 +1,10 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { ChangeRequestsChangedEvent } from '@shared/types/change-request-page'
-import { linkedChangeRequestKey, parseChangeRequestUrl } from '@shared/utils/change-request-url'
+import {
+  changeRequestWebUrl,
+  linkedChangeRequestKey,
+  parseChangeRequestUrl,
+} from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
 import type { Settings } from '@shared/types/settings'
 import { SessionRepository, type SessionRepositoryShape } from '../ports/session-repository'
@@ -23,15 +27,9 @@ interface ChangeRequestServiceChange {
   readonly reason: 'write' | 'invalidated' | 'host-event' | 'read-changed'
 }
 
-const CANONICAL_PATHS: Readonly<Record<SourceControlRepositoryIdentity['provider'], string>> = {
-  github: 'pull',
-  gitlab: '-/merge_requests',
-}
-
 /** The request's canonical address and key, as a window keys its reads. */
 function addressOf(change: ChangeRequestServiceChange) {
-  const { provider, host, owner, repository } = change.repository
-  const raw = `https://${host}/${owner}/${repository}/${CANONICAL_PATHS[provider]}/${String(change.number)}`
+  const raw = changeRequestWebUrl(change.repository, change.number)
   const identity = parseChangeRequestUrl(raw, () => true)
   return identity === null ? null : { key: linkedChangeRequestKey(identity), url: identity.url }
 }

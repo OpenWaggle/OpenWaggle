@@ -132,25 +132,26 @@ Pi also sets `PI_SESSION_ID`, `PI_SESSION_FILE`, `PI_PROVIDER`, `PI_MODEL` and `
 
 A built-in terminal starts from a fresh copy of the app's environment. OpenWaggle removes every `OPENWAGGLE_*` variable, the Electron and Node.js variables that can inject code (such as `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS` and `NODE_PATH`), and, on Linux, the AppImage runtime paths. See [Built-in terminal](/docs/developer-workflow/built-in-terminal).
 
-## Removed for GitHub and GitLab commands
+## Removed for source control commands
 
-When OpenWaggle runs `gh` or `glab`, it removes these so the command uses the account stored in that CLI's own keyring, for the host of the project's Git remote:
+When OpenWaggle runs `gh`, `glab` or `src`, it removes these so the command uses the account stored in that CLI's own keyring, for the host of the project's Git remote:
 
 | Kind | Variables |
 | --- | --- |
-| Tokens | `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITLAB_TOKEN`, `GITLAB_ACCESS_TOKEN`, `GITLAB_PRIVATE_TOKEN`, `OAUTH_TOKEN`, `CI_JOB_TOKEN` |
-| Host and repository | `GH_REPO`, `GH_HOST`, `GITLAB_REPO`, `GITLAB_HOST`, `GITLAB_API_HOST`, `GITLAB_SSH_HOST`, `GITLAB_HEAD_REPO`, `GITLAB_URI`, `GITLAB_URL`, `GLAB_REPO`, `GLAB_HOST` |
+| Tokens | `GITHUB_TOKEN`, `GH_TOKEN`, `GITHUB_ENTERPRISE_TOKEN`, `GH_ENTERPRISE_TOKEN`, `GITLAB_TOKEN`, `GITLAB_ACCESS_TOKEN`, `GITLAB_PRIVATE_TOKEN`, `OAUTH_TOKEN`, `CI_JOB_TOKEN`, `SRC_TOKEN` |
+| Host and repository | `GH_REPO`, `GH_HOST`, `GITLAB_REPO`, `GITLAB_HOST`, `GITLAB_API_HOST`, `GITLAB_SSH_HOST`, `GITLAB_HEAD_REPO`, `GITLAB_URI`, `GITLAB_URL`, `GLAB_REPO`, `GLAB_HOST`, `SRC_HOST` |
 
 `GH_CONFIG_DIR`, `GLAB_CONFIG_DIR`, `XDG_CONFIG_HOME` and, on Windows, `APPDATA` tell OpenWaggle where those CLIs keep their host lists.
 
-Reading, creating and merging GitHub pull requests does not go through `gh`, so OpenWaggle reads these from the environment it started with, after a token saved in Settings and before the `gh` sign-in:
+Reading, creating and merging GitHub and TanStack Source pull requests does not go through `gh` or `src`, so OpenWaggle reads these from the environment it started with, after a token saved in Settings and before the CLI sign-in:
 
 | Variable | Applies to |
 | --- | --- |
 | `GH_TOKEN`, `GITHUB_TOKEN` | github.com and GitHub Enterprise Cloud hosts (`*.ghe.com`) |
 | `GH_ENTERPRISE_TOKEN`, `GITHUB_ENTERPRISE_TOKEN` | The host that `GH_HOST` names |
+| `SRC_TOKEN` | The host that `SRC_HOST` names, or source.tanstack.com when `SRC_HOST` is not set |
 
-[Pull and merge requests](/docs/developer-workflow/pull-requests#choose-the-github-credential) covers the order.
+[Choose the GitHub credential](/docs/developer-workflow/pull-requests#choose-the-github-credential) and [Choose the TanStack Source credential](/docs/developer-workflow/pull-requests#choose-the-tanstack-source-credential) cover the order.
 
 ## Internal
 

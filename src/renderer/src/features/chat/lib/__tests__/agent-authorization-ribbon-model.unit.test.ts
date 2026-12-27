@@ -128,11 +128,14 @@ describe('allowScopeChoices for the pull request tools', () => {
     ],
     ['rerun-checks', 'Always allow re-running checks in OpenWaggle/OpenWaggle on this machine'],
   ] as const)('offers %s for the session and always, in the repository', (write, always) => {
-    expect(choicesFor(write, `${REPOSITORY}#12`)).toEqual(['Allow for this session', always])
+    expect(choicesFor(write, `${REPOSITORY}#12`, 'github')).toEqual([
+      'Allow for this session',
+      always,
+    ])
   })
 
   it('offers opening requests always in the repository, named with its host off github.com', () => {
-    expect(choicesFor('create', 'git.acme.io/platform/api')).toEqual([
+    expect(choicesFor('create', 'git.acme.io/platform/api', 'github')).toEqual([
       'Allow for this session',
       'Always allow opening pull requests in git.acme.io/platform/api on this machine',
     ])
@@ -141,19 +144,21 @@ describe('allowScopeChoices for the pull request tools', () => {
   it.each(['merge', 'enable-auto-merge'] as const)(
     'offers %s at a head for this session only, and nothing without a head',
     (write) => {
-      expect(choicesFor(write, `${REPOSITORY}#12@${HEAD}`)).toEqual([
+      expect(choicesFor(write, `${REPOSITORY}#12@${HEAD}`, 'github')).toEqual([
         'Allow for this session, at this commit',
       ])
-      expect(choicesFor(write, `${REPOSITORY}#12`)).toEqual([])
+      expect(choicesFor(write, `${REPOSITORY}#12`, 'github')).toEqual([])
     },
   )
 
   it('offers turning auto-merge off for this session only', () => {
-    expect(choicesFor('disable-auto-merge', `${REPOSITORY}#12`)).toEqual(['Allow for this session'])
+    expect(choicesFor('disable-auto-merge', `${REPOSITORY}#12`, 'github')).toEqual([
+      'Allow for this session',
+    ])
   })
 
   it.each(['approve', 'request-changes'] as const)('offers nothing beyond once for %s', (write) => {
-    expect(choicesFor(write, `${REPOSITORY}#12`)).toEqual([])
+    expect(choicesFor(write, `${REPOSITORY}#12`, 'github')).toEqual([])
   })
 
   it.each([
@@ -163,12 +168,60 @@ describe('allowScopeChoices for the pull request tools', () => {
     ['create', 'git.acme.io/platform/api', 'Open a pull request in git.acme.io/platform/api'],
     ['close', 'git.acme.io/platform/api#9', 'Close git.acme.io/platform/api #9'],
   ] as const)('names a pull request %s in words under the question', (write, target, line) => {
-    expect(ribbonTargetLine(pullRequestScopeKey(write, target))).toBe(line)
+    expect(ribbonTargetLine(pullRequestScopeKey(write, target, 'github'))).toBe(line)
+  })
+
+  it.each([
+    [
+      'merge',
+      `gitlab.example.com/group/sub/project#12@${HEAD}`,
+      'Merge gitlab.example.com/group/sub/project !12 at ccccccc',
+    ],
+    ['comment', 'gitlab.com/acme/app#3', 'Comment on gitlab.com/acme/app !3'],
+    [
+      'comment',
+      'gitlab.example.com:8443/group/sub/project#7',
+      'Comment on gitlab.example.com:8443/group/sub/project !7',
+    ],
+    ['create', 'gitlab.com/acme/app', 'Open a merge request in gitlab.com/acme/app'],
+  ] as const)('names a GitLab %s in merge request words', (write, target, line) => {
+    expect(ribbonTargetLine(pullRequestScopeKey(write, target, 'gitlab'))).toBe(line)
+  })
+
+  it('offers always allowing GitLab comments in merge request words', () => {
+    expect(choicesFor('comment', 'gitlab.com/acme/app#3', 'gitlab')).toEqual([
+      'Allow for this session',
+      'Always allow comments on merge requests in gitlab.com/acme/app on this machine',
+    ])
+  })
+
+  // pull-request-authorization.ts, worded(): it replaced `{noun}` and `{sign}` in the label after
+  // the repository went in, so a path holding them read as words.
+  it('leaves a {noun} or {sign} in a repository path as it is', () => {
+    expect(
+      ribbonTargetLine(pullRequestScopeKey('comment', 'gitlab.com/{noun}/{sign}#3', 'gitlab')),
+    ).toBe('Comment on gitlab.com/{noun}/{sign} !3')
+    expect(choicesFor('comment', 'gitlab.com/{noun}/app#3', 'gitlab')).toEqual([
+      'Allow for this session',
+      'Always allow comments on merge requests in gitlab.com/{noun}/app on this machine',
+    ])
   })
 
   it('shows a pull request key that does not read as a write as it is', () => {
-    const key = { ...pullRequestScopeKey('comment', `${REPOSITORY}#12`), resource: 'odd:thing' }
+    const key = {
+      ...pullRequestScopeKey('comment', `${REPOSITORY}#12`, 'github'),
+      resource: 'odd:thing',
+    }
     expect(ribbonTargetLine(key)).toBe('odd:thing · Change a pull request')
+  })
+
+  // agent-authorization-labels.ts: the fallback said "Change a pull request" for any requester.
+  it('names a GitLab key that does not read as a write in merge request words', () => {
+    const key = {
+      ...pullRequestScopeKey('comment', 'gitlab.com/acme/app#3', 'gitlab'),
+      resource: 'odd:thing',
+    }
+    expect(ribbonTargetLine(key)).toBe('odd:thing · Change a merge request')
   })
 })
 

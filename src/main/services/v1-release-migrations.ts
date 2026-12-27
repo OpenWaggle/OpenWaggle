@@ -18,6 +18,7 @@ import { SESSION_AGENT_ORIGIN_MIGRATION } from './session-agent-origin-migration
 import { SESSION_PROJECT_MOVE_MIGRATION } from './session-project-move-migration'
 import { SESSION_PROJECTION_PERFORMANCE_MIGRATIONS } from './session-projection-performance-migrations'
 import { SESSION_RUN_AGENT_WORK_MIGRATION } from './session-run-agent-work-migration'
+import { TANSTACK_SOURCE_REQUEST_KEY_MIGRATION } from './tanstack-source-request-key-migration'
 import { TERMINAL_OWNERSHIP_MIGRATION } from './terminal-ownership-migration'
 import { WORKSPACE_KIND_SETTING_MIGRATION } from './workspace-kind-setting-migration'
 
@@ -47,4 +48,5 @@ export const V1_RELEASE_MIGRATIONS: readonly AppMigration[] = [
   CHANGE_REQUEST_WATCH_MIGRATION,
   PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION,
   CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION,
+  TANSTACK_SOURCE_REQUEST_KEY_MIGRATION,
 ]

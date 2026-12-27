@@ -36,4 +36,5 @@ export const CLI_HOSTS = {
     },
   ],
   gitlab: [{ host: 'git.acme.io', sshHost: null, accounts: [{ login: 'jdoe', active: true }] }],
+  'tanstack-source': [],
 }

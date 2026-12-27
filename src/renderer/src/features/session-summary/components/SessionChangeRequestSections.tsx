@@ -70,7 +70,10 @@ export function ChangeRequestSummaryRow({
   )
 }
 
-/** Create, retry, or still-checking: the row once no request and no attention is known. */
+/**
+ * Create, retry, or still-checking: the row once no request and no attention is known. A host that
+ * cannot create a request from OpenWaggle gets no Create row.
+ */
 function ChangeRequestStatusRow({
   gitStatus,
   vcsStatus,
@@ -86,6 +89,7 @@ function ChangeRequestStatusRow({
 }) {
   const terminology = getChangeRequestTerminology(vcsStatus.sourceControlProvider?.id)
   if (remoteVcsState === 'loaded') {
+    if (vcsStatus.changeRequestCreation?.create === false) return null
     const disabledReason = requestCreationDisabledReason(gitStatus, vcsStatus, terminology.singular)
     return (
       <SessionSummaryRow

@@ -1,10 +1,11 @@
 import type { VcsChangeRequestDetails } from '@shared/types/git'
 import { GitMerge } from 'lucide-react'
 import { useId } from 'react'
-import { providerSiteLabel } from '@/features/session-summary/components'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
+import { MERGE_METHOD_LABEL } from '../model/merge-method-labels'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
+import { openOnLabel } from './inspector-links'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
 
 /** The merge method and Merge, both off whenever a merge cannot run. */
@@ -38,7 +39,7 @@ function MergeRow({
       >
         {selected.merge.methods.map((value) => (
           <option key={value} value={value}>
-            {value}
+            {MERGE_METHOD_LABEL[value]}
           </option>
         ))}
       </Select>
@@ -58,11 +59,22 @@ function MergeRow({
   )
 }
 
+/** Whether the host names a method to merge with: TanStack Source names none for a refused merge. */
+function offersMethod(selected: VcsChangeRequestDetails) {
+  return selected.merge.methods.length > 0
+}
+
+/** What describes an off Merge: the verdict above, when there is one. */
+function offDescription(controller: ChangeRequestPanelController, verdictId: string | null) {
+  return controller.mergeAllowed ? undefined : (verdictId ?? undefined)
+}
+
 /**
  * The merge method, Merge itself and the provider's page. When Merge is off, the verdict above
  * says why and describes it (`verdictId`): the host's reason would repeat its blockers in other
  * words (a draft, conflicts, a failed required check, a merge), so it shows under Merge only when
- * the verdict names none. A merged or closed request has no merge to make, so only its page shows.
+ * the verdict names none. A merged or closed request has no merge to make, and a host that names no
+ * method offers none, so only its page shows.
  */
 export function ChangeRequestMergeControls({
   controller,
@@ -78,16 +90,15 @@ export function ChangeRequestMergeControls({
   const finished = selected.state === 'merged' || selected.state === 'closed'
   const reason = controller.mergeDisabledReason
   const showsReason = reason !== null && verdictId === null && !finished
-  const describedBy = controller.mergeAllowed ? undefined : (verdictId ?? undefined)
   return (
     <div className="mt-3 space-y-2">
-      {finished ? null : (
+      {!finished && offersMethod(selected) ? (
         <MergeRow
           controller={controller}
           selected={selected}
-          describedBy={showsReason ? reasonId : describedBy}
+          describedBy={showsReason ? reasonId : offDescription(controller, verdictId)}
         />
-      )}
+      ) : null}
       {showsReason ? (
         <p id={reasonId} className="text-xs text-text-secondary">
           {reason}
@@ -104,7 +115,7 @@ export function ChangeRequestMergeControls({
         fullWidth
         ownerKey={controller.ownerKey}
         url={selected.url}
-        label={providerSiteLabel(controller.snapshot?.provider.id ?? null, selected.url)}
+        label={openOnLabel(controller.snapshot?.provider.id ?? null, selected.url)}
       />
     </div>
   )

@@ -1,5 +1,6 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
+import { clipped, redactedHostText } from '../source-control-tool-redaction'
 import type {
   PullRequestToolAnswer,
   PullRequestToolCall,
@@ -18,6 +19,14 @@ const ENVELOPE_BYTES = 2_048
 /** Room for the note a cut text ends or starts with. */
 const NOTE_BYTES = 64
 const HALVES = 2
+/**
+ * The members of an answer that hold its host's or a failure's words, at any depth: a section's or
+ * a partial update's `error`, a check's `detail`, a write's `notice`. These four names are reserved
+ * for host text in a tool answer: a content member (a body, a commit's headline) must never take
+ * one, since it would be cut and redacted. pull-request-tools-host-text.unit.test.ts walks the
+ * answers of successful calls and fails when one does.
+ */
+const HOST_TEXT_MEMBERS = new Set(['error', 'detail', 'notice', 'message'])
 
 /** The bytes the sections of one result may share. */
 export const PULL_REQUEST_SECTIONS_BYTES = PULL_REQUEST_RESULT_LIMIT_BYTES - ENVELOPE_BYTES
@@ -26,11 +35,7 @@ export function jsonBytes(value: unknown) {
   return utf8ByteLength(JSON.stringify(value) ?? 'null')
 }
 
-/** `text` cut to `limit` characters, saying how much was cut. */
-export function clipped(text: string, limit: number) {
-  if (text.length <= limit) return text
-  return `${text.slice(0, limit)}... [${String(text.length - limit)} more characters cut]`
-}
+export { clipped }
 
 /** The most leading characters of `text` whose JSON string fits `budget` bytes. */
 function charactersWithin(text: string, budget: number, take: (length: number) => string) {
@@ -93,16 +98,49 @@ function preview(text: string) {
   )
 }
 
-/** The model-facing output of an answer. A failure's message goes out unchanged. */
+/**
+ * The request and provider an answer names (`request`, `provider`), which a cut result keeps: the
+ * window's tool label reads them from the details.
+ */
+function namedRequest(value: object) {
+  const named: { request?: string; provider?: string } = {}
+  const request: unknown = Reflect.get(value, 'request')
+  const provider: unknown = Reflect.get(value, 'provider')
+  if (typeof request === 'string') named.request = request
+  if (typeof provider === 'string') named.provider = provider
+  return named
+}
+
+/** `value` with each host text member (`HOST_TEXT_MEMBERS`) redacted and cut. */
+function guarded(value: unknown, member: string): unknown {
+  if (typeof value === 'string') {
+    return HOST_TEXT_MEMBERS.has(member) ? redactedHostText(value) : value
+  }
+  if (Array.isArray(value)) return value.map((item) => guarded(item, ''))
+  if (value === null || typeof value !== 'object') return value
+  return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, guarded(item, key)]))
+}
+
+/**
+ * The model-facing output of an answer. Every text of the host or of a failure it holds, a
+ * failure's message and a success's errors, reasons and notices alike, goes out without
+ * credentials and cut, for every tool and provider.
+ */
 export async function toolOutput(call: PullRequestToolCall, answer: PullRequestToolAnswer) {
   if (!answer.ok) {
-    const output: PullRequestToolOutput = { text: answer.message, details: answer, isError: true }
+    const message = redactedHostText(answer.message)
+    const output: PullRequestToolOutput = {
+      text: message,
+      details: { ...answer, message },
+      isError: true,
+    }
     return output
   }
-  const text = JSON.stringify(answer.value) ?? 'null'
+  const value = guarded(answer.value, '')
+  const text = JSON.stringify(value) ?? 'null'
   const bytes = utf8ByteLength(text)
   if (bytes <= PULL_REQUEST_RESULT_LIMIT_BYTES) {
-    const output: PullRequestToolOutput = { text, details: answer.value, isError: false }
+    const output: PullRequestToolOutput = { text, details: value, isError: false }
     return output
   }
   const fullResult = await call.backend.saveFullResult(text, call.scratchDirectory, call.toolCallId)
@@ -112,9 +150,10 @@ export async function toolOutput(call: PullRequestToolCall, answer: PullRequestT
     ...(fullResult === undefined ? {} : { fullResult }),
     next: 'Ask for fewer sections, a narrower one (path, checkIds, a smaller limit) or read fullResult.',
   }
+  const named = namedRequest(answer.value)
   const output: PullRequestToolOutput = {
-    text: JSON.stringify({ truncated, preview: preview(text) }),
-    details: { truncated },
+    text: JSON.stringify({ ...named, truncated, preview: preview(text) }),
+    details: { ...named, truncated },
     isError: false,
   }
   return output

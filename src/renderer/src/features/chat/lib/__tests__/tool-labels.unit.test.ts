@@ -81,6 +81,87 @@ describe('openWaggleToolLabel', () => {
     )
   })
 
+  // Fails against the fixed "pull request" and `#` of tool-labels-pull-requests.ts.
+  it('says "merge request" and `!` for a call that names a GitLab address', () => {
+    const url = 'https://gitlab.com/acme/app/-/merge_requests/212'
+    expect(labelOf('pull_request_read', { url }).done).toBe('Read merge request · !212')
+    expect(labelOf('pull_request_merge', { url }).running).toBe('Merging merge request · !212...')
+    expect(labelOf('pull_request_review', { verdict: 'approve', url }).requested).toBe(
+      'Requested merge request review · !212',
+    )
+    expect(labelOf('pull_request_watch', { action: 'stop', url, number: 212 }).done).toBe(
+      'Stopped merge request watch · !212',
+    )
+    expect(
+      labelOf('pull_request_read', { url: 'https://source.tanstack.com/@acme/app/pull/7' }).done,
+    ).toBe('Read pull request · #7')
+  })
+
+  // Failed against wordsOf in tool-labels-pull-requests.ts, which read the call's address only, and
+  // against openWaggleToolLabel, which gave the pull request builders no result.
+  it("takes a call by number's words from the provider its result names", () => {
+    const gitlab = { request: 'acme/app!212', provider: 'gitlab' }
+    const read = openWaggleToolLabel('pull_request_read', { number: 212 }, null, gitlab)
+    expect(read?.done).toBe('Read merge request · !212')
+    const checks = openWaggleToolLabel('pull_request_checks', { number: 212 }, null, gitlab)
+    expect(checks?.done).toBe('Read checks · !212')
+    const merge = openWaggleToolLabel('pull_request_merge', { number: 212 }, null, gitlab)
+    expect(merge?.done).toBe('Merged merge request · !212')
+    const watch = { action: 'start', number: 212 }
+    expect(openWaggleToolLabel('pull_request_watch', watch, null, gitlab)?.done).toBe(
+      'Started merge request watch · !212',
+    )
+    const source = { request: 'acme/app#7', provider: 'tanstack-source' }
+    expect(openWaggleToolLabel('pull_request_read', { number: 7 }, null, source)?.done).toBe(
+      'Read pull request · #7',
+    )
+  })
+
+  // Failed against pull_request_list and pull_request_create in tool-labels-pull-requests.ts, which
+  // wrote "pull request" whatever their result's provider said.
+  it("names a GitLab list, create, check logs and watch list by their result's provider", () => {
+    const gitlab = { provider: 'gitlab' }
+    const list = openWaggleToolLabel('pull_request_list', { involving: 'mine' }, null, gitlab)
+    expect(list?.done).toBe('Listed merge requests · mine')
+    const create = openWaggleToolLabel('pull_request_create', { title: 'Fix' }, null, gitlab)
+    expect(create?.done).toBe('Opened merge request · Fix')
+    const logs = { action: 'logs', number: 2 }
+    expect(openWaggleToolLabel('pull_request_checks', logs, null, gitlab)?.done).toBe(
+      'Read check logs · !2',
+    )
+    const watches = { action: 'list' }
+    expect(openWaggleToolLabel('pull_request_watch', watches, null, gitlab)?.done).toBe(
+      'Listed merge request watches',
+    )
+  })
+
+  it('keeps "pull request" for those four in a result with no provider, as old transcripts have', () => {
+    const old = { created: { number: 2 } }
+    expect(openWaggleToolLabel('pull_request_list', {}, null, old)?.done).toBe(
+      'Listed pull requests',
+    )
+    expect(openWaggleToolLabel('pull_request_create', { title: 'Fix' }, null, old)?.done).toBe(
+      'Opened pull request · Fix',
+    )
+    expect(
+      openWaggleToolLabel('pull_request_checks', { action: 'logs', number: 2 }, null, old)?.done,
+    ).toBe('Read check logs · #2')
+    expect(openWaggleToolLabel('pull_request_watch', { action: 'list' }, null, old)?.done).toBe(
+      'Listed pull request watches',
+    )
+  })
+
+  it('keeps the words of the call while its result names no provider', () => {
+    const url = 'https://gitlab.com/acme/app/-/merge_requests/212'
+    const truncated = { truncated: { bytes: 900_000 } }
+    expect(openWaggleToolLabel('pull_request_read', { url }, null, truncated)?.done).toBe(
+      'Read merge request · !212',
+    )
+    expect(openWaggleToolLabel('pull_request_read', { number: 3 }, null, 'text')?.done).toBe(
+      'Read pull request · #3',
+    )
+  })
+
   it('describes OpenWaggle docs lookups by query or topic', () => {
     expect(labelOf('openwaggle_docs', { action: 'search', query: 'hives' }).done).toBe(
       'Searched OpenWaggle docs · hives',

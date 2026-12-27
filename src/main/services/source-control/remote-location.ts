@@ -18,13 +18,17 @@ const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu
 const WINDOWS_DRIVE = /^[a-z]$/iu
 const NETWORK_SCHEMES = new Set(['http:', 'https:', 'ssh:', 'git:', 'git+ssh:', 'ssh+git:'])
 
+/**
+ * TanStack Source puts `@` before the owner (`/@owner/repo.git`). Neither a GitHub owner nor a
+ * GitLab group starts with `@`, so the owner is kept without it.
+ */
 function splitRepositoryPath(rawPath: string) {
   const segments = rawPath
     .replace(/\.git\/?$/u, '')
     .split('/')
     .filter(Boolean)
   const repository = segments.at(-1)
-  const owner = segments.slice(0, -1).join('/')
+  const owner = segments.slice(0, -1).join('/').replace(/^@/u, '')
   return repository && owner ? { owner, repository } : null
 }
 

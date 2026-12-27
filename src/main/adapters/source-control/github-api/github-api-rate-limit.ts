@@ -29,6 +29,8 @@ const FINGERPRINT_LENGTH = 16
 const DEFAULT_RESERVE_RATIO = 0.1
 const MAX_WINDOWS_PER_KEY = 4
 const MAX_TRACKED_KEYS = 256
+/** The longest wait a host may ask for: a longer `retry-after` would hold the host for good. */
+export const MAX_RETRY_AFTER_MS = 3_600_000
 
 /** A stable, one-way name for a token, safe to keep in memory maps and logs. */
 export function githubTokenFingerprint(token: string) {
@@ -63,18 +65,24 @@ export function quotaFromHeaders(headers: Headers, fallbackResource: GithubRateL
   return observation
 }
 
+/** A time to come back, no later than `MAX_RETRY_AFTER_MS` from now. */
+export function cappedRetryAt(retryAt: number, now: number) {
+  return Math.min(retryAt, now + MAX_RETRY_AFTER_MS)
+}
+
 /**
- * When `retry-after` (seconds or an HTTP date) says to come back, as epoch milliseconds.
+ * When `retry-after` (seconds or an HTTP date) says to come back, as epoch milliseconds, and an
+ * hour from now at the latest.
  */
 export function retryAtFromRetryAfter(value: string | null, now: number) {
   if (value === null) return null
   const text = value.trim()
   if (/^\d+$/u.test(text)) {
     const retryAt = now + Number(text) * MS_PER_SECOND
-    return Number.isSafeInteger(retryAt) ? retryAt : null
+    return Number.isFinite(retryAt) ? cappedRetryAt(retryAt, now) : null
   }
   const date = Date.parse(text)
-  return Number.isFinite(date) ? date : null
+  return Number.isFinite(date) ? cappedRetryAt(date, now) : null
 }
 
 /**

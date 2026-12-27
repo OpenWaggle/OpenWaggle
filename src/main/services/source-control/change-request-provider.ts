@@ -10,9 +10,17 @@ import { vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import { buildHostedChangeRequestUrl } from '@shared/utils/change-request-browser-url'
 import type { SourceControlProvider } from '../../ports/source-control-provider'
 import { changeRequestService } from './change-request-service-runtime'
+
+// Work on this, in the pull request tools' module, reaches it through this peer (ADR 0098).
+export { gitSignInFor } from './git-host-sign-in'
 import { resolvesProviderCredentials } from './provider-credential'
 import { sourceControlSettingsAccess } from './source-control-runtime'
-import { openWorkingTreeSourceControl, repositoryWebUrlFor } from './working-tree-source-control'
+import type { SourceControlSettingsAccess } from './source-control-settings-access'
+import {
+  type OpenSourceControlOptions,
+  openWorkingTreeSourceControl,
+  repositoryWebUrlFor,
+} from './working-tree-source-control'
 
 export async function buildChangeRequestFallbackUrl(
   projectPath: string,
@@ -52,7 +60,7 @@ export async function resolveSourceControlProvider(
     probeRemote: options.probeRemote ?? false,
   })
   const sourceControl = opened.sourceControl
-  if (!sourceControl) return null
+  if (!sourceControl?.provider) return null
   return {
     provider: sourceControl.provider,
     info: sourceControl.info,
@@ -64,6 +72,33 @@ export async function resolveSourceControlProvider(
 }
 
 /**
+ * The repository and remote behind a working tree's primary remote, decided as
+ * {@link resolveSourceControlProvider} decides them, whether or not the provider has a CLI
+ * adapter: TanStack Source has none (its driver serves it, ADR 0109), so the provider read answers
+ * null for it. `provider` is the CLI adapter when there is one.
+ */
+export async function resolveSourceControlRepository(
+  projectPath: string,
+  access: SourceControlSettingsAccess = sourceControlSettingsAccess(),
+  options: OpenSourceControlOptions = {},
+) {
+  const { resolution, sourceControl } = await openWorkingTreeSourceControl(projectPath, access, {
+    probeRemote: false,
+    ...options,
+  })
+  if (resolution.kind !== 'resolved') return null
+  const { repository, remote } = resolution
+  return {
+    repository,
+    info: { id: repository.provider, host: repository.host },
+    remoteName: remote.name,
+    remoteUrl: remote.url,
+    webUrl: repositoryWebUrlFor(repository),
+    provider: sourceControl?.provider ?? null,
+  }
+}
+
+/**
  * Whether a change request can be created now, before a stacked action commits and pushes. A
  * provider OpenWaggle resolves Provider credentials for asks its driver who it signs in as, with
  * the credential the create will use, so a token saved in Settings or the Host's environment
@@ -71,7 +106,8 @@ export async function resolveSourceControlProvider(
  */
 export async function changeRequestReadiness(
   sourceControl: {
-    readonly provider: SourceControlProvider
+    /** The CLI adapter; null for a provider that has none (TanStack Source). */
+    readonly provider: SourceControlProvider | null
     readonly info: SourceControlProviderInfo
     readonly repository: SourceControlRepositoryIdentity
   },
@@ -82,6 +118,14 @@ export async function changeRequestReadiness(
     // before anything is committed or pushed.
     const loaded = await changeRequestService().ready()
     if (!loaded.ok) return toSourceControlFailure(loaded)
+    if (sourceControl.provider === null) {
+      const unsupported: SourceControlAuthResult = {
+        ok: false,
+        code: 'unknown',
+        message: 'OpenWaggle cannot sign in to this source control provider.',
+      }
+      return unsupported
+    }
     return sourceControl.provider.authStatus(projectPath)
   }
   // Asked with the credential the create will use, so a refusal comes before the push.

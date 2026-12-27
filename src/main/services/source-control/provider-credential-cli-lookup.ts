@@ -89,7 +89,11 @@ function cliCredential(
   )
 }
 
-function cliMissingFailure(lookup: Omit<CliLookup, 'accounts' | 'remembered'>) {
+/** No CLI to ask; `login` is the account it was to be asked for, null for its active one. */
+function cliMissingFailure(
+  lookup: Omit<CliLookup, 'accounts' | 'remembered'>,
+  login: string | null,
+) {
   const { request, host, rules, environment } = lookup
   const { provider } = request
   const missing = {
@@ -99,7 +103,7 @@ function cliMissingFailure(lookup: Omit<CliLookup, 'accounts' | 'remembered'>) {
   }
   return failure('cli-missing', cliMissingMessage(missing), {
     source: 'cli',
-    account: null,
+    account: login,
     attention: { kind: 'cli-missing', provider, host, cli: rules.cli },
   })
 }
@@ -154,7 +158,7 @@ export async function credentialFromCli(
     if (outcome.kind === 'token') {
       return cliCredential(lookup, login, pinned === null ? remembered : null, outcome.token)
     }
-    if (outcome.kind === 'cli-missing') return cliMissingFailure(lookup)
+    if (outcome.kind === 'cli-missing') return cliMissingFailure(lookup, login)
     if (outcome.kind === 'cli-outdated') outdated = login
     if (login !== null) tried.push(login)
   }

@@ -1,5 +1,9 @@
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
-import type { SourceControlSettingsPatch } from '@shared/types/source-control'
+import { SOURCE_CONTROL_PROVIDER_IDS } from '@shared/types/change-request'
+import {
+  SOURCE_CONTROL_HOST_CHOICES,
+  type SourceControlSettingsPatch,
+} from '@shared/types/source-control'
 import * as Effect from 'effect/Effect'
 import type { SettingsServiceShape } from '../services/settings-service'
 import { createSerialSourceControlSettingsAccess } from '../services/source-control/source-control-settings-patch'
@@ -19,19 +23,19 @@ const hostSettingsSchema = Schema.Struct({
   ),
   sourceControlHostProviders: Schema.Record(
     Schema.String,
-    Schema.Literals(['github', 'gitlab', 'unsupported']),
+    Schema.Literals(SOURCE_CONTROL_HOST_CHOICES),
   ),
   sourceControlDetectedHostProviders: Schema.Record(
     Schema.String,
-    Schema.Literals(['github', 'gitlab']),
+    Schema.Literals(SOURCE_CONTROL_PROVIDER_IDS),
   ),
   sourceControlRepositoryAccounts: Schema.Record(Schema.String, Schema.String),
   sourceControlChangeRequestRepositories: Schema.Record(Schema.String, Schema.String),
   sourceControlProjectDeclarations: Schema.Record(
     Schema.String,
     Schema.Struct({
-      approved: Schema.Record(Schema.String, Schema.Literals(['github', 'gitlab'])),
-      declined: Schema.Record(Schema.String, Schema.Literals(['github', 'gitlab'])),
+      approved: Schema.Record(Schema.String, Schema.Literals(SOURCE_CONTROL_PROVIDER_IDS)),
+      declined: Schema.Record(Schema.String, Schema.Literals(SOURCE_CONTROL_PROVIDER_IDS)),
     }),
   ),
 })

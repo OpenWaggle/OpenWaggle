@@ -12,6 +12,7 @@ import { ChangeRequestReadFailure } from './ChangeRequestReadFailure'
 import { CopyButton } from './CopyButton'
 import {
   type InspectorContext,
+  linkSiteName,
   ProviderLinkButton,
   providerName,
   TabReading,
@@ -143,7 +144,7 @@ export function CheckLogViewer({
           <ProviderLinkButton
             ownerKey={context.ownerKey}
             url={check.url}
-            label={`Open the whole log of ${check.name} on ${providerName(context.provider, url)}`}
+            label={`Open the whole log of ${check.name} on ${linkSiteName(context.provider, url, check.url)}`}
           />
         ) : null}
         <Button

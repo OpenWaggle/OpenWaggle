@@ -3,7 +3,10 @@ import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { ChevronDown, GitMerge } from 'lucide-react'
 import { useId, useState } from 'react'
 import { providerName, requestNoun } from '@/features/change-request-inspector/components'
-import { mergeUnavailableReason } from '@/features/change-request-inspector/model'
+import {
+  MERGE_METHOD_LABEL,
+  mergeUnavailableReason,
+} from '@/features/change-request-inspector/model'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
@@ -13,12 +16,6 @@ import type { DetailWrite } from '../hooks/use-detail-write'
 import { ACTION_HEIGHT_CLASS, type ActionFold, SHORT_MERGE_LABEL } from '../model/action-fold'
 import { allowsAction } from '../model/detail-actions'
 import { OFF_CONTROL_CLASS } from '../model/off-control'
-
-const METHOD_LABEL: Readonly<Record<ChangeRequestMergeMethod, string>> = {
-  merge: 'Create a merge commit',
-  squash: 'Squash and merge',
-  rebase: 'Rebase and merge',
-}
 
 /** The methods the host offers, the person may use, and the request allows, in the host's order. */
 function mergeMethods(page: ChangeRequestPageDetail) {
@@ -57,7 +54,7 @@ function mergeOffer(page: ChangeRequestPageDetail) {
 export function mergeLabels(page: ChangeRequestPageDetail) {
   const methods = mergeMethods(page)
   if (mergeOffer(page) === null || methods.length === 0) return []
-  return [...methods.map((method) => METHOD_LABEL[method]), 'Merging…']
+  return [...methods.map((method) => MERGE_METHOD_LABEL[method]), 'Merging…']
 }
 
 function MethodItems({
@@ -81,7 +78,7 @@ function MethodItems({
           className={cn(DENSE_MENU_ITEM_CLASS, method === chosen && 'text-text-primary')}
           onClick={() => onChoose(method)}
         >
-          {METHOD_LABEL[method]}
+          {MERGE_METHOD_LABEL[method]}
         </Button>
       ))}
     </>
@@ -155,7 +152,7 @@ export function DetailMerge({
       // The title shows to a pointer only; a screen reader reads the reason as the description.
       aria-describedby={reason === null ? undefined : reasonId}
       // The full method stays its name where a narrow row shows the short one.
-      aria-label={merging ? undefined : METHOD_LABEL[method]}
+      aria-label={merging ? undefined : MERGE_METHOD_LABEL[method]}
       leftIcon={<GitMerge className={cn('size-3.5', fold.icons)} aria-hidden="true" />}
       onClick={() => {
         close()
@@ -167,8 +164,8 @@ export function DetailMerge({
         'Merging…'
       ) : (
         <>
-          <span className={fold.mergeLong}>{METHOD_LABEL[method]}</span>
-          <span className={fold.mergeShort}>{SHORT_MERGE_LABEL[METHOD_LABEL[method]]}</span>
+          <span className={fold.mergeLong}>{MERGE_METHOD_LABEL[method]}</span>
+          <span className={fold.mergeShort}>{SHORT_MERGE_LABEL[MERGE_METHOD_LABEL[method]]}</span>
         </>
       )}
     </Button>

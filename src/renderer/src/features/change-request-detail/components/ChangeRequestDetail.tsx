@@ -1,10 +1,10 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import { linkedChangeRequestIdentityFromUrl } from '@shared/utils/change-request-url'
 import { useQueryClient } from '@tanstack/react-query'
 import { X } from 'lucide-react'
 import {
   ChangeRequestReadFailure,
+  providerOfUrl,
   requestNoun,
 } from '@/features/change-request-inspector/components'
 import { useChangeRequestDetail } from '@/queries/change-request-page-sections'
@@ -66,7 +66,7 @@ function DetailFailure({
   const queryClient = useQueryClient()
   const now = useNow()
   const recheck = () => readRequestAgain(queryClient, url)
-  const provider = providerOf(url)
+  const provider = providerOfUrl(url)
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex h-12 shrink-0 items-center justify-end border-b border-border px-3">
@@ -105,14 +105,8 @@ function DetailBody(props: ChangeRequestDetailProps) {
   return <LoadedDetail {...props} page={page} />
 }
 
-/** The request's provider as the inspector's words know it, from its address. */
-function providerOf(url: string) {
-  const provider = linkedChangeRequestIdentityFromUrl(url)?.provider ?? null
-  return provider === 'github' || provider === 'gitlab' ? provider : null
-}
-
 export function ChangeRequestDetail(props: ChangeRequestDetailProps) {
-  const noun = requestNoun(providerOf(props.url))
+  const noun = requestNoun(providerOfUrl(props.url))
   return (
     <section
       aria-label={`${noun.charAt(0).toUpperCase()}${noun.slice(1)}`}

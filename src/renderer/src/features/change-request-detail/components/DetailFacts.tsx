@@ -164,6 +164,7 @@ export function DetailFacts({
     activity,
   })
   const labels = detail.labels ?? []
+  const finished = detail.state === 'merged' || detail.state === 'closed'
   return (
     <dl className="mt-2 space-y-1.5 text-xs @xl/header:mt-3">
       <FactRow
@@ -172,7 +173,7 @@ export function DetailFacts({
         action={canSetReviewers(page) ? <ReviewerPicker page={page} /> : null}
       >
         {reviewers.length === 0 ? (
-          <span className="leading-5 text-text-tertiary">None yet</span>
+          <span className="leading-5 text-text-tertiary">{finished ? 'None' : 'None yet'}</span>
         ) : (
           <ul className="flex min-h-5 flex-wrap items-center gap-x-3 gap-y-1">
             {reviewers.map((reviewer) => (
@@ -193,7 +194,7 @@ export function DetailFacts({
         )}
       </FactRow>
       {/* A merged or closed request merges no more; its badge says which it is. */}
-      {detail.state === 'merged' || detail.state === 'closed' ? null : (
+      {finished ? null : (
         <FactRow name="Merge">
           <div className="leading-5">
             <Blockers page={page} checks={checks} />

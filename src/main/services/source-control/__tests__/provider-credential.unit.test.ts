@@ -238,8 +238,14 @@ describe('the Provider credential resolver', () => {
       },
     },
     {
+      // A GitLab token in the store, which no build saves, is never read.
       name: 'a provider without credential sources',
-      overrides: {},
+      overrides: {
+        tokens: async () =>
+          memoryTokenStore([
+            { provider: 'gitlab', host: 'gitlab.com', token: 'glpat_stray', savedAt: 0 },
+          ]),
+      },
       request: { provider: 'gitlab' as const, host: 'gitlab.com' },
       expected: {
         code: 'unknown',

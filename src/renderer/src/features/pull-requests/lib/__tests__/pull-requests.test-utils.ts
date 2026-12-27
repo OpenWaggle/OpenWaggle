@@ -37,6 +37,7 @@ export function hostRows(
     provider: 'github',
     host: options.host ?? 'github.com',
     scope: 'host',
+    capabilities: null,
     outcome: { ok: true, value: { items: rows, nextCursor: options.nextCursor ?? null } },
   }
   return part
@@ -48,6 +49,7 @@ export function hostFailure(code: ChangeRequestFailureCode, host = 'gitlab.com')
     provider: 'gitlab',
     host,
     scope: 'projects',
+    capabilities: null,
     outcome: { ok: false, code, message: `${host} said ${code}.` },
   }
   return part

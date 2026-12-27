@@ -13,7 +13,9 @@ vi.mock('../../services/git/vcs-status-cache', () => ({
   readLocalVcsStatus: vi.fn(),
   readRemoteVcsStatus: vi.fn(),
 }))
-vi.mock('../../services/source-control/live-resolution-deps', () => ({
+// change-request-operations.ts loads the pull request tools' module, whose peers read the rest.
+vi.mock('../../services/source-control/live-resolution-deps', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../services/source-control/live-resolution-deps')>()),
   forgetRemoteRefProbes: mocks.forgetRemoteRefProbes,
 }))
 vi.mock('../../services/source-control/source-control-configuration', () => ({
@@ -21,7 +23,10 @@ vi.mock('../../services/source-control/source-control-configuration', () => ({
   resolveChangeRequestOpenDestination: vi.fn(),
 }))
 
-vi.mock('../../services/source-control/source-control-hosts-list', () => ({
+vi.mock('../../services/source-control/source-control-hosts-list', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('../../services/source-control/source-control-hosts-list')
+  >()),
   listSourceControlHosts: vi.fn(),
 }))
 

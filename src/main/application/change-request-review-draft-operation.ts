@@ -1,4 +1,5 @@
 import {
+  outdatedCommentRefusal,
   removeSubmittedFromDraft,
   type SubmittedReview,
 } from './change-request-review-draft-submitted'
@@ -33,7 +34,7 @@ const UNKEYED: ChangeRequestReviewDraftResult = {
     'OpenWaggle cannot keep a review draft for this request because it cannot read its address.',
 }
 
-/** The request an address names on a host with a driver, as the page's reads find it, or null. */
+/** The request an address names on a host whose provider is known, as the page's reads find it. */
 function draftTargetOf(target: LinkedChangeRequestTarget) {
   return Effect.promise(() => requestTarget(target, sourceControlSettingsAccess)).pipe(
     Effect.map((request) => ('ok' in request ? null : request)),
@@ -73,6 +74,18 @@ export function runReviewDraftOperation(
   return draftTargetOf(target).pipe(
     Effect.flatMap((request) =>
       request === null ? Effect.succeed(UNKEYED) : run(request, operation),
+    ),
+  )
+}
+
+/** Refuses a review whose line comments the draft holds for another head (null: send it). */
+export function outdatedCommentRefusalOf(
+  target: LinkedChangeRequestTarget,
+  review: SubmittedReview,
+) {
+  return draftTargetOf(target).pipe(
+    Effect.flatMap((request) =>
+      request === null ? Effect.succeed(null) : outdatedCommentRefusal(request, review),
     ),
   )
 }

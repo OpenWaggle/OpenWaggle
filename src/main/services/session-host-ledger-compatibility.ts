@@ -62,6 +62,7 @@ import {
   CHANGE_REQUEST_WATCH_MIGRATION_ID,
   PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION_ID,
   CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION_ID,
+  TANSTACK_SOURCE_REQUEST_KEY_MIGRATION_ID,
 } from './session-host-schema-identity'
 
 export const SESSION_HOST_ALPHA_BASELINE_ID = 26
@@ -176,6 +177,7 @@ const currentIdentities = [
   { id: CHANGE_REQUEST_WATCH_MIGRATION_ID, name: 'session-change-request-watches' },
   { id: PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION_ID, name: 'parallel-waggle-group-ceiling' },
   { id: CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION_ID, name: 'change-request-review-drafts' },
+  { id: TANSTACK_SOURCE_REQUEST_KEY_MIGRATION_ID, name: 'tanstack-source-request-key-case' },
 ]
 
 export interface MigrationIdentity {

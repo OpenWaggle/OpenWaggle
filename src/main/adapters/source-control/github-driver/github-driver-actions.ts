@@ -12,7 +12,7 @@ import type {
 } from '@shared/types/change-request-hosted'
 import type { GithubJsonValue } from '../github-api/github-api-graphql'
 import { type GithubSession, ok, repoVariables } from './github-driver-context'
-import { driverFailure } from './github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { Ack } from './github-driver-mutation'
 import {
   pullRequestOf,

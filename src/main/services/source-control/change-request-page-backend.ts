@@ -3,6 +3,7 @@ import type {
   SourceControlRepositoryIdentity,
 } from '@shared/types/change-request'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import { foldsNameCase } from '@shared/utils/change-request-url'
 import type { ChangeRequestUrlReadBackend } from './change-request-url-target'
 
 /*
@@ -32,12 +33,12 @@ export interface ChangeRequestPageBackend extends ChangeRequestUrlReadBackend {
   readonly projectOf: (repository: SourceControlRepositoryIdentity) => Promise<string | null>
 }
 
-/** Two identities name the same repository; GitHub names are case-insensitive. */
+/** Two identities name the same repository; GitHub and TanStack Source names ignore case. */
 export function sameRepository(
   a: SourceControlRepositoryIdentity,
   b: SourceControlRepositoryIdentity,
 ) {
-  const fold = (value: string) => (a.provider === 'github' ? value.toLowerCase() : value)
+  const fold = (value: string) => (foldsNameCase(a.provider) ? value.toLowerCase() : value)
   return (
     a.provider === b.provider &&
     a.host.toLowerCase() === b.host.toLowerCase() &&

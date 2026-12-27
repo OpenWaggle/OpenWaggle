@@ -40,6 +40,8 @@ type FakeDelivery = ChangeRequestWatchDelivery | 'commits-then-fails'
 /** A poller over the test database, a fake host and a clock the test moves. */
 export function pollerHarness(request: FakeRequest) {
   let offset = 0
+  /** Each live-events hold a pass asked for: the request's key and how long. */
+  const holds: { readonly key: string; readonly ms: number }[] = []
   let answer: FakeDelivery = 'started'
   const wakes: ChangeRequestWatchWake[] = []
   const { reads, calls } = fakeReads(request)
@@ -52,6 +54,10 @@ export function pollerHarness(request: FakeRequest) {
         return LOGIC
       },
       reads: () => reads,
+      holdLiveEvents: (target, ms) => {
+        const { repository } = target
+        holds.push({ key: `${repository.owner}/${repository.repository}#${target.number}`, ms })
+      },
       deliver: (wake) =>
         Effect.gen(function* () {
           if (answer !== 'commits-then-fails') {
@@ -79,6 +85,9 @@ export function pollerHarness(request: FakeRequest) {
     restart: () => {
       poller = make()
     },
+    /** The host said a request changed, as the installer passes the service's event on. */
+    readNow: (change: Parameters<ReturnType<typeof make>['readNow']>[0]) => poller.readNow(change),
+    holds,
     wakes,
     calls,
     loads: () => loads,
