@@ -10,7 +10,12 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { type GithubSession, ok, repoPath } from './github-driver-context'
-import { invalidRepositoryName, invalidSegmentName } from '../change-request-driver-support'
+import {
+  alreadyOpen,
+  createMayHaveOpened,
+  invalidRepositoryName,
+  invalidSegmentName,
+} from '../change-request-driver-support'
 import { driverFailure } from './github-driver-failure'
 import { toRequestState } from './github-driver-pull-request'
 import { findForForkHead, readDefaultBranch } from './github-driver-repository'
@@ -75,12 +80,6 @@ async function headFields(
   return { head, head_repo: forkName ?? repository.repository }
 }
 
-/** Whether GitHub may hold a request for this head although the create call failed. */
-function mayExist(failure: ChangeRequestFailure) {
-  // `rejected` is how "a pull request already exists" arrives; `unknown` is a lost answer.
-  return failure.code === 'rejected' || failure.code === 'unknown'
-}
-
 /**
  * The open request for the head a failed create named, or the create's own failure. It makes a
  * repeated create, and one whose answer was lost, come back as the request instead of an error.
@@ -92,7 +91,8 @@ async function existingRequest(
   base: string,
   failure: ChangeRequestFailure,
 ) {
-  if (!mayExist(failure)) return failure
+  // "A pull request already exists for owner:branch." arrives as `rejected`; `unknown` is a lost answer.
+  if (!createMayHaveOpened(failure)) return failure
   const found = await findForForkHead(
     session,
     { repository },
@@ -103,7 +103,7 @@ async function existingRequest(
     },
   )
   if (!found.ok || found.value.baseRef !== base) return failure
-  return found
+  return alreadyOpen(found, failure)
 }
 
 /** Opens a pull request; `payload.draft` opens it as a draft. */

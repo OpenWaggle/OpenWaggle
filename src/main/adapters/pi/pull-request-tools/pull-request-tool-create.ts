@@ -146,5 +146,7 @@ export async function createPullRequest(
     created: summaryRow(created.value, false),
     headCommit: created.value.headCommit,
     linkedToSession: linked === 'linked' || linked === 'unchanged',
+    // A request the host held open already for the head: this create opened nothing.
+    ...(created.notice === undefined ? {} : { alreadyOpen: true, notice: created.notice }),
   })
 }

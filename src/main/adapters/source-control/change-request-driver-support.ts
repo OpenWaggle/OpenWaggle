@@ -1,5 +1,6 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
-import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
+import type { ChangeRequestFailure, ChangeRequestValue } from '@shared/types/change-request-driver'
+import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { driverFailure } from './github-driver/github-driver-failure'
 
 /*
@@ -8,6 +9,39 @@ import { driverFailure } from './github-driver/github-driver-failure'
  */
 
 const MAX_PAGE_SIZE = 100
+
+/** A host's words for a create refused because the head's request is open already. */
+const ALREADY_OPEN = /\balready (?:exists|open)\b/iu
+
+/**
+ * Whether a failed create may have left a request open for its head: an answer lost on the way
+ * (`unknown`), or a refusal whose words say one exists. Any other refusal (an empty title, a
+ * protected base) opened nothing, and is answered as it is.
+ */
+export function createMayHaveOpened(failure: ChangeRequestFailure) {
+  return (
+    failure.code === 'unknown' ||
+    (failure.code === 'rejected' && ALREADY_OPEN.test(failure.message))
+  )
+}
+
+/**
+ * The open request a failed create found for its head and base, with a notice that says it was
+ * open already, so a caller does not report that this create opened it. After a lost answer it may
+ * be the one the create opened; the notice says that too.
+ */
+export function alreadyOpen(
+  found: ChangeRequestValue<ChangeRequestSummary>,
+  failure: ChangeRequestFailure,
+) {
+  const number = `#${found.value.number}`
+  const notice =
+    failure.code === 'unknown'
+      ? `The answer to the create was lost, and ${number} is open for this branch, already or from this create.`
+      : `${number} was already open for this branch, so no new one was opened.`
+  const answer: ChangeRequestValue<ChangeRequestSummary> = { ...found, notice }
+  return answer
+}
 
 /** A page size the APIs accept: at least 1 and at most 100. */
 export function pageSize(limit: number) {

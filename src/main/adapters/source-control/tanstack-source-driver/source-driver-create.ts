@@ -4,7 +4,11 @@ import type {
   ChangeRequestFailure,
   ChangeRequestRepositoryTarget,
 } from '@shared/types/change-request-driver'
-import { invalidSegmentName } from '../change-request-driver-support'
+import {
+  alreadyOpen,
+  createMayHaveOpened,
+  invalidSegmentName,
+} from '../change-request-driver-support'
 import { driverFailure } from '../github-driver/github-driver-failure'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { ok, repoPath, type SourceSession } from './source-driver-context'
@@ -14,8 +18,10 @@ import { findForBranch, readDefaultBranch, readSummary } from './source-driver-r
 /*
  * Opening a pull request from a branch of the repository. Source documents no way to name a
  * fork's branch as the head, so a head in another repository is refused before anything is sent.
- * A create that failed in a way that may still have opened the request (a refusal, a lost
- * answer) looks for the open request of that head and base, and answers it when it is there.
+ * A create that failed in a way that may still have left the request open (a lost answer, or a
+ * refusal that says it exists) looks for the open request of that head and base, and answers it,
+ * saying it was already open, when it is there. The create body and its `{ number }` answer are
+ * not in Source's reference and were never sent live (ADR 0109).
  */
 
 const CreatedSchema = Schema.Struct({ number: Schema.Number })
@@ -38,10 +44,10 @@ async function existingRequest(
   base: string,
   failure: ChangeRequestFailure,
 ) {
-  if (failure.code !== 'rejected' && failure.code !== 'unknown') return failure
+  if (!createMayHaveOpened(failure)) return failure
   const found = await findForBranch(session, target, payload.headRef)
   if (!found.ok || found.value.state === 'closed' || found.value.state === 'merged') return failure
-  return found.value.baseRef === base ? found : failure
+  return found.value.baseRef === base ? alreadyOpen(found, failure) : failure
 }
 
 function invalidBranches(payload: OpenChangeRequestPayload) {

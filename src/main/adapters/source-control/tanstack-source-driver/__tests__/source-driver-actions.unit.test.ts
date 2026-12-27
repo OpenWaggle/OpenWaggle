@@ -161,9 +161,11 @@ describe('TanStack Source actions and create', () => {
     ])
   })
 
-  it('answers the open request of the head when a create is refused because it exists', async () => {
+  // The refusal's words are invented: Source's reference gives no create refusal, and no create was
+  // sent live (ADR 0109).
+  it('answers the open request of the head, as already open, when a create is refused because it exists', async () => {
     const { driver } = sourceDriver([
-      refusal(422, 'A pull request for this branch exists'),
+      refusal(422, 'A pull request for this branch already exists'),
       reply({ items: [pullRow({ head: 'feature/thing', githubHeadLabel: null })], next: null }),
     ])
 
@@ -172,7 +174,27 @@ describe('TanStack Source actions and create', () => {
       { headRef: 'feature/thing', baseRef: 'main', title: 'Add it' },
     )
 
-    expect(outcome).toMatchObject({ ok: true, value: { number: 7, headRef: 'feature/thing' } })
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: { number: 7, headRef: 'feature/thing' },
+      notice: '#7 was already open for this branch, so no new one was opened.',
+    })
+  })
+
+  // source-driver-create.ts `existingRequest` answered any `rejected` with the head's open request.
+  it("keeps a refusal that does not say the request exists, though the head's request is open", async () => {
+    const { driver, requests } = sourceDriver([
+      refusal(422, 'The title is empty'),
+      reply({ items: [pullRow({ head: 'feature/thing', githubHeadLabel: null })], next: null }),
+    ])
+
+    const outcome = await driver.create?.(
+      { repository: REPOSITORY },
+      { headRef: 'feature/thing', baseRef: 'main', title: '' },
+    )
+
+    expect(outcome).toMatchObject({ ok: false, code: 'rejected' })
+    expect(requests).toHaveLength(1)
   })
 
   it('refuses a head in a fork before sending anything', async () => {

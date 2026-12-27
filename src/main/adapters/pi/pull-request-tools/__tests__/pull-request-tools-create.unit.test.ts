@@ -56,6 +56,19 @@ describe('pull_request_create', () => {
     ])
   })
 
+  // pull-request-tool-create.ts answered `created` for a request the host had open already.
+  it('says a request was already open, so the agent does not report one it opened', async () => {
+    const notice = '#7 was already open for this branch, so no new one was opened.'
+    const { run } = pullRequestToolsHarness({
+      driver: { create: vi.fn(async () => ({ ...ok(detail()), notice })) },
+      capabilities: CREATES,
+    })
+
+    const result = await run('pull_request_create', { title: 'Fix' })
+
+    expect(parsed(result)).toMatchObject({ created: { number: 7 }, alreadyOpen: true, notice })
+  })
+
   it('needs head when the working tree is on no branch', async () => {
     const create = vi.fn(async () => ok(detail()))
     const { run, authorize } = pullRequestToolsHarness({

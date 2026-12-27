@@ -127,7 +127,32 @@ describe('GitHub driver create', () => {
       baseRef: 'main',
     })
 
-    expect(outcome).toMatchObject({ ok: true, value: { number: 7, headRef: 'feature/thing' } })
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: { number: 7, headRef: 'feature/thing' },
+      notice: '#7 was already open for this branch, so no new one was opened.',
+    })
+  })
+
+  // github-driver-create.ts `mayExist` took any `rejected` as "a pull request already exists".
+  it("keeps a refusal that does not say the request exists, though the head's request is open", async () => {
+    const { driver, requests } = githubDriver([
+      () =>
+        json(
+          { message: 'Validation Failed', errors: [{ message: 'Base is protected' }] },
+          { status: 422 },
+        ),
+      openRequests(summaryRow({ headRepositoryOwner: { login: 'acme' } })),
+    ])
+
+    const outcome = await driver.create?.(TARGET, {
+      title: 'Add the thing',
+      headRef: 'feature/thing',
+      baseRef: 'main',
+    })
+
+    expect(outcome).toMatchObject({ ok: false, code: 'rejected' })
+    expect(requests.filter((request) => request.url !== PULLS)).toHaveLength(0)
   })
 
   it('answers the request a create made when its answer was lost', async () => {
@@ -142,7 +167,11 @@ describe('GitHub driver create', () => {
       baseRef: 'main',
     })
 
-    expect(outcome).toMatchObject({ ok: true, value: { number: 7 } })
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: { number: 7 },
+      notice: expect.stringContaining('The answer to the create was lost'),
+    })
     expect(requests.filter((request) => request.url === PULLS)).toHaveLength(1)
   })
 
