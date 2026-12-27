@@ -33,7 +33,11 @@ import { scrubNoteForSaving } from '../../domain/memory/note-secrets'
 import { createLogger } from '../../logger'
 import type { AgentKernelMemoryTool } from '../../ports/agent-kernel-memory'
 import type { EnvironmentIdentityShape } from '../../ports/environment-identity'
-import type { MemoryProviderShape } from '../../ports/memory-provider'
+import {
+  MemoryProviderRefusal,
+  memoryRefusalOf,
+  type MemoryProviderShape,
+} from '../../ports/memory-provider'
 import { findReplacedNotes } from './note-corrections'
 import { decodeSaveNoteArguments } from './note-tool-providers'
 import {
@@ -112,6 +116,8 @@ export interface SaveNoteToolInput {
    * tool takes `provider`; a save without it goes to the write destination.
    */
   readonly providers?: readonly NoteToolProvider[]
+  /** The Run read text an extension's provider wrote, here why it refused (ADR 0088). */
+  readonly onProviderNotesRead?: () => void
 }
 
 type DecodedSave = Extract<ReturnType<typeof decodeSaveNoteArguments>, { kind: 'save' }>
@@ -192,7 +198,7 @@ function saveAfterApproval(
     const receipt = yield* writeNote(input, decoded, note)
     const replacedIds = new Set<string>(receipt.replaced)
     const removed = rechecked.replaced.filter((old) => replacedIds.has(old.id))
-    return savedResult(input.scope, receipt.note, removed, answer, receipt.unremoved)
+    return savedResult(input.scope, receipt.note, removed, answer, receipt)
   })
 }
 
@@ -207,6 +213,7 @@ function writeNote(input: SaveNoteToolInput, decoded: DecodedSave, note: Note) {
       // Checked against the providers offered before anything was asked.
       ...(decoded.provider === undefined ? {} : { providerKey: decoded.provider }),
     })
+    if (receipt.unremovedReasons !== undefined) input.onProviderNotesRead?.()
     if (input.onWritten) yield* input.onWritten({ saved: receipt.note, removed: receipt.replaced })
     return receipt
   })
@@ -214,6 +221,15 @@ function writeNote(input: SaveNoteToolInput, decoded: DecodedSave, note: Note) {
 
 function clock(input: SaveNoteToolInput) {
   return input.now ?? Date.now
+}
+
+/**
+ * What the agent reads when a write failed: why, when it was refused, and otherwise only that
+ * Memory is unavailable, as the rest may hold a path or an internal message.
+ */
+function failedWrite(input: SaveNoteToolInput, error: Error, action: 'saved' | 'removed') {
+  if (error instanceof MemoryProviderRefusal) input.onProviderNotesRead?.()
+  return notSaved(memoryRefusalOf(error) ?? 'Memory is unavailable right now.', action)
 }
 
 function saveNote(input: SaveNoteToolInput, args: unknown) {
@@ -247,6 +263,7 @@ function saveNote(input: SaveNoteToolInput, args: unknown) {
         notes: found.notes,
         approval: input.approval,
         ...(input.onWritten ? { onWritten: input.onWritten } : {}),
+        ...(input.onProviderNotesRead ? { onProviderNotesRead: input.onProviderNotesRead } : {}),
       })
     }
     return yield* saveAfterApproval(input, decoded, found.notes, now)
@@ -257,7 +274,7 @@ function saveNote(input: SaveNoteToolInput, args: unknown) {
           sessionId: input.sourceSessionId,
           error: error.message,
         })
-        return notSaved('Memory is unavailable right now.', action)
+        return failedWrite(input, error, action)
       }),
     ),
   )

@@ -8,7 +8,12 @@ import * as Effect from 'effect/Effect'
 import type { Note, NoteId, NoteScope } from '../../domain/memory/note'
 import type { OwnNoteWrite } from '../../domain/memory/note-changes'
 import type { AgentKernelMemoryToolResult } from '../../ports/agent-kernel-memory'
-import type { MemoryProviderShape } from '../../ports/memory-provider'
+import {
+  type MemoryProviderError,
+  MemoryProviderRefusal,
+  memoryRefusalOf,
+  type MemoryProviderShape,
+} from '../../ports/memory-provider'
 
 type FoundNotes =
   | { readonly ok: true; readonly notes: readonly Note[] }
@@ -74,6 +79,14 @@ export interface RemoveNotesInput {
   /** The user approved the removal when it waited for them (decision 15). */
   readonly confirmedByUser: boolean
   readonly onWritten?: (write: OwnNoteWrite) => Effect.Effect<void>
+  /** The result quotes an extension's provider, so the Run has read outside content. */
+  readonly onProviderNotesRead?: () => void
+}
+
+/** The named notes that stayed when only some could be removed, and why. */
+function stayedNotice(stayed: readonly Note[], failure: MemoryProviderError) {
+  const why = memoryRefusalOf(failure) ?? 'Memory is unavailable right now.'
+  return `Not removed, tell the user: ${stayed.map((note) => note.id).join(', ')}. ${why}`
 }
 
 /**
@@ -83,7 +96,11 @@ export interface RemoveNotesInput {
 export function removeNotes(input: RemoveNotesInput) {
   const { provider, scope, notes, onWritten } = input
   return Effect.gen(function* () {
-    const { deleted } = yield* provider.delete({ scope, ids: notes.map((note) => note.id) })
+    const { deleted, failure } = yield* provider.delete({
+      scope,
+      ids: notes.map((note) => note.id),
+    })
+    if (failure instanceof MemoryProviderRefusal) input.onProviderNotesRead?.()
     if (onWritten) yield* onWritten({ removed: deleted })
     const deletedIds = new Set<string>(deleted)
     const removed = notes.filter((note) => deletedIds.has(note.id))
@@ -101,6 +118,14 @@ export function removeNotes(input: RemoveNotesInput) {
       ...(input.confirmedByUser ? { confirmedByUser: true } : {}),
     }
     const lines = removed.map((note) => `- ${note.id}: ${note.text}`)
+    if (failure !== undefined) {
+      lines.push(
+        stayedNotice(
+          notes.filter((note) => !deletedIds.has(note.id)),
+          failure,
+        ),
+      )
+    }
     const approved = input.confirmedByUser ? 'The user approved this removal. ' : ''
     const result: AgentKernelMemoryToolResult = {
       text: `${approved}Removed from ${noteScopeLabel(scope)}:\n${lines.join('\n')}`,

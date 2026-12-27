@@ -179,6 +179,21 @@ it('shows why a pin was refused, and deletes with undo', async () => {
   )
 })
 
+it('says which notes stayed, and still offers Undo for the ones a delete removed', async () => {
+  renderWithQueryClient(<MemorySection />)
+  const onDemand = await screen.findByRole('region', { name: 'On demand' })
+  api.manageMemoryNotes.mockResolvedValueOnce({
+    kind: 'deleted',
+    notes: [{ ...BOOKING }],
+    message: 'Some notes stayed: Vault refused: The note is locked.',
+  })
+
+  fireEvent.click(within(onDemand).getByRole('button', { name: 'Delete' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Vault refused: The note is locked.')
+  expect(screen.getByText('Deleted “Booking reference QX7K2P”')).toBeInTheDocument()
+})
+
 it('edits a note in place and keeps its end date unless changed', async () => {
   renderWithQueryClient(<MemorySection />)
   const always = await screen.findByRole('region', { name: 'Always loaded' })

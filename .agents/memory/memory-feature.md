@@ -39,8 +39,13 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
   delete, edit and move; pinning a note of a provider without `setLoad`, read-only or not, writes a host pin (`memoryProviderPins`) and never round-trips the capped note through `save`; a note OpenWaggle cut when reading it has `shortened: true`, so Edit, Move and Restore refuse to save the capped copy back and a copy lists it in `shortened`. `settingsHostPins` writes one at a time, and only a non-empty full (`expiry: 'all'`) list where every note decoded prunes pins missing across two consecutive full listings.
 - `adapters/memory/extension-memory-provider.ts` wraps a registered provider: timeouts (list 3 s,
   search 5 s, write 10 s, status 2 s) with an abort signal, every answer's container decoded (the answer schemas in `extension-memory-calls.ts`: a result
-  that does not decode is `unavailable`, never a defect), note validation and caps, and
-  `withReturnedNoteScrubbing`. `runtime-memory-services.ts` provides the extensions' registry
+  that does not decode is `unavailable`, never a defect), note validation and caps, then
+  `withReturnedNoteScrubbing`. The only provider text a write failure may show is the reason of the SDK's
+  `MemoryProviderRefusedError` (`callProviderWrite`; told by its `code`, as an extension bundles its
+  own SDK), which becomes `MemoryProviderRefusal` (`invalid`), one line, scrubbed, 300 characters.
+  `save_note` and Undo show every `invalid` message, so never put a path in one; any other thrown
+  message stays in the log. A delete over several providers keeps what went and carries the first
+  `failure`. `runtime-memory-services.ts` provides the extensions' registry
   (`InMemoryExtensionMemoryProviderRegistryLive`, the same layer object `ExtensionHostServicesLive`
   holds, so one instance) and `DeclaredMemoryProviderCatalogLive` (manifests'
   `contributions.memoryProviders`, global packages, no build) to `MemoryServicesLive`.

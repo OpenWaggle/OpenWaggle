@@ -17,6 +17,40 @@ export class MemoryProviderError extends Error {
   }
 }
 
+/** Why a provider refused, in words the person and the agent may read; undefined otherwise. */
+export function memoryRefusalOf(error: Error | null) {
+  return error instanceof MemoryProviderError && error.reason === 'invalid'
+    ? error.message
+    : undefined
+}
+
+/**
+ * A write an extension's provider refused in its own words (`MemoryProviderRefusedError` in the
+ * SDK). Its message names the provider and gives the reason, cleaned and bounded, so it may be shown
+ * to the person and the agent. The reason is the extension's text: a Run that reads it has read
+ * outside content (ADR 0088).
+ */
+export class MemoryProviderRefusal extends MemoryProviderError {
+  constructor(message: string, options?: ErrorOptions) {
+    super('invalid', message, options)
+    this.name = 'MemoryProviderRefusal'
+  }
+}
+
+export interface DeleteNotesReceipt {
+  readonly deleted: readonly NoteId[]
+  /** Why other named notes stayed: their provider failed, while another removed its own. */
+  readonly failure?: MemoryProviderError
+}
+
+/** Why a save left notes it replaces in another provider, as one error; undefined when none stayed. */
+export function unremovedFailure(receipt: Pick<SaveNoteReceipt, 'unremoved' | 'unremovedReasons'>) {
+  if (receipt.unremoved === undefined || receipt.unremoved.length === 0) return undefined
+  return receipt.unremovedReasons === undefined
+    ? new MemoryProviderError('unavailable', 'A replaced note could not be removed.')
+    : new MemoryProviderRefusal(receipt.unremovedReasons.join(' '))
+}
+
 export interface SaveNoteRequest {
   readonly scope: NoteScope
   /** Added when its ID is new, replaced when the scope already holds a note with that ID. */
@@ -63,6 +97,8 @@ export interface SaveNoteReceipt {
    * saved (ADR 0097). Absent when every replaced note was removed.
    */
   readonly unremoved?: readonly NoteId[]
+  /** Why, for the providers that refused with a reason (`MemoryProviderRefusal`). */
+  readonly unremovedReasons?: readonly string[]
 }
 
 export interface ListNotesRequest {
@@ -164,7 +200,7 @@ export interface MemoryProviderShape {
   /** Remove notes; IDs the scope does not hold are left out of `deleted`. */
   readonly delete: (
     request: DeleteNotesRequest,
-  ) => Effect.Effect<{ readonly deleted: readonly NoteId[] }, MemoryProviderError>
+  ) => Effect.Effect<DeleteNotesReceipt, MemoryProviderError>
   /** The notes one Session saved, for the delete-Session confirmation (decision 9). */
   readonly listBySourceSession: (
     request: ListNotesBySourceSessionRequest,
