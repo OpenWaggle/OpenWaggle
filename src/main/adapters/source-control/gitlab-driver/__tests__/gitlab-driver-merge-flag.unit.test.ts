@@ -111,4 +111,31 @@ describe('the squash flag after a refused GitLab squash merge', () => {
     await driver.runAction?.(TARGET, mergeWith('squash'))
     expect(sent(calls).slice(1)).toEqual([SQUASH_MERGE])
   })
+
+  // gitlab-driver-merge.ts flagNotCleared: `const set = failure.code === 'unknown' ? 'may not have set' : 'did not set'`.
+  it('flagNotCleared says GitLab may not have kept the commits when the clear answer was lost', async () => {
+    const { driver, calls } = gitlab([squashState(true, true), ranWithout(LOST)])
+    const lost = await driver.runAction?.(TARGET, mergeWith('merge'))
+    expect(lost).toMatchObject({ ok: false, code: 'unknown' })
+    expect(lost?.ok === false ? lost.message : '').toMatch(
+      /^GitLab may not have set the merge request to keep its commits, so OpenWaggle did not merge it\. /u,
+    )
+    expect(calls).toHaveLength(2)
+  })
+
+  // gitlab-driver-merge.ts afterClearedFlag: `const stays = restored?.code === 'unknown' ? 'it may stay set' : 'it stays set'`.
+  it('afterClearedFlag says the request may stay set to keep its commits when the restore answer was lost', async () => {
+    const { driver } = gitlab([
+      squashState(true, true),
+      ok({ iid: 7, squash: false }),
+      http(422, { message: 'Branch cannot be merged' }),
+      ranWithout(LOST),
+    ])
+    expect(await driver.runAction?.(TARGET, mergeWith('merge'))).toEqual({
+      ok: false,
+      code: 'rejected',
+      message:
+        "Branch cannot be merged OpenWaggle cleared the merge request's squash setting for this merge, and it may stay set to keep its commits.",
+    })
+  })
 })

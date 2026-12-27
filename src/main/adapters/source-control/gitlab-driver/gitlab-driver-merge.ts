@@ -17,22 +17,22 @@ import { mergeMethodsOf, SquashRuleFields, squashRuleSelection } from './gitlab-
 import { restWrite } from './gitlab-driver-mutation'
 
 /*
- * A merge, or auto-merge, with the method the person chose. GitLab's merge call checks the
- * account, the request and the `sha` pin first, then applies `squash` only when it is true
- * (`merge_request.update(squash: params[:squash]) if params[:squash]`, lib/api/merge_requests.rb
- * at 16.3 and 17.11), then merges. So a squash merge sends `squash: true` and GitLab sets the flag
+ * A merge, or auto-merge, with the method the person chose. GitLab's merge call checks the account,
+ * the request and the `sha` pin first, then applies `squash` only when it is true
+ * (`merge_request.update(squash: params[:squash]) if params[:squash]`, lib/api/merge_requests.rb at
+ * 16.3 and 17.11), then merges. So a squash merge sends `squash: true` and GitLab sets the flag
  * itself after its checks. When the stored flag was off and GitLab then refuses the merge with a
- * reason (a 422 can come before or after that write), the flag is put back off; a refusal from
- * one of the checks before it (the bare 405, the `sha` pin, the account) writes nothing, and a
- * lost answer writes nothing and says the request may now be set to squash.
- * `squash: false` leaves the request's stored flag to decide, and a project that
- * encourages squashing creates requests with it on, so a merge commit on such a request first
- * clears the flag (`PUT merge_requests/:iid {squash: false}`), after checking that the head is
- * still the one the person read, since that write takes no pin. A refused clear merges nothing. A
- * merge GitLab refuses after the clear puts the flag back; when that fails too, or the merge's
- * answer was lost, the failure says the request is now set to keep its commits. A project that
- * always or never squashes fixes the method, so the other one is refused before anything is
- * written.
+ * reason (a 422 can come before or after that write), the flag is put back off; a refusal from one
+ * of the checks before it (the bare 405, the `sha` pin, the account) writes nothing, and a lost
+ * answer writes nothing and says the request may now be set to squash. `squash: false` leaves the
+ * request's stored flag to decide, and a project that encourages squashing creates requests with it
+ * on, so a merge commit on such a request first clears the flag (`PUT merge_requests/:iid {squash:
+ * false}`), after checking that the head is still the one the person read, since that write takes
+ * no pin. A refused clear merges nothing, and a lost answer to it says GitLab may not have set the
+ * flag. A merge GitLab refuses after the clear puts the flag back; when that fails too, or the
+ * merge's answer was lost, the failure says the request stays set to keep its commits, or may stay
+ * set when the restore's answer was lost. A project that always or never squashes fixes the method,
+ * so the other one is refused before anything is written.
  *
  * The merge sends the head the person read as `sha`, so GitLab refuses with 409 when commits
  * arrived since.
@@ -96,9 +96,10 @@ function withSentence(failure: ChangeRequestFailure, sentence: string) {
 
 /** The stored flag could not be cleared, so nothing was merged. */
 function flagNotCleared(failure: ChangeRequestFailure) {
+  const set = failure.code === 'unknown' ? 'may not have set' : 'did not set'
   return gitlabFailure(
     failure.code,
-    `GitLab did not set the merge request to keep its commits, so OpenWaggle did not merge it. ${failure.message}`,
+    `GitLab ${set} the merge request to keep its commits, so OpenWaggle did not merge it. ${failure.message}`,
     failure.attention === undefined ? {} : { attention: failure.attention },
   )
 }
@@ -143,9 +144,11 @@ async function afterClearedFlag(
 ) {
   const restored = failure.code === 'unknown' ? null : await setSquashFlag(api, target, true)
   if (restored?.ok === true) return failure
+  // A lost merge answer leaves the cleared flag as it is; a lost restore answer may have set it.
+  const stays = restored?.code === 'unknown' ? 'it may stay set' : 'it stays set'
   return withSentence(
     failure,
-    `OpenWaggle cleared the merge request's squash setting for this merge, and it stays set to keep its commits.`,
+    `OpenWaggle cleared the merge request's squash setting for this merge, and ${stays} to keep its commits.`,
   )
 }
 
