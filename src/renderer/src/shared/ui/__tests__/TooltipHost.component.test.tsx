@@ -223,16 +223,23 @@ describe('TooltipHost', () => {
     }
   })
 
-  it('stays open when something else scrolls, and when Tab scrolls its element into view', () => {
-    renderWithTooltip([<div key="list">{COPY}</div>, <ul key="other" />])
+  it('stays open when something else scrolls, and follows an element Tab scrolls into view', () => {
+    renderWithTooltip([
+      <div key="scroller" data-testid="scroller">
+        {COPY}
+      </div>,
+      <ul key="other" />,
+    ])
     hover(button('Copy'))
     fireEvent.scroll(screen.getByRole('list'))
     expect(tooltip()).toHaveTextContent('Copy')
     moveTo(screen.getByText('Elsewhere'))
     fireEvent.keyDown(document.body, { key: 'Tab' })
     act(() => button('Copy').focus())
-    fireEvent.scroll(document)
+    vi.spyOn(button('Copy'), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 20, 20))
+    fireEvent.scroll(screen.getByTestId('scroller'))
     expect(tooltip()).toHaveTextContent('Copy')
+    expect(tooltip()).toHaveStyle({ top: '126px' })
   })
 
   it('reads a title inside a shadow root, and the one around it when that says nothing new', () => {

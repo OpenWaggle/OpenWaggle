@@ -1,6 +1,7 @@
 import '@xterm/xterm/css/xterm.css'
-import { lazy, StrictMode, Suspense } from 'react'
+import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
+import { lazyTooltipHost } from '@/shared/lib/lazy-tooltip-host'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { windowRole } from '@/shared/lib/window-role'
 import { AppErrorBoundary } from '@/shared/ui/AppErrorBoundary'
@@ -10,18 +11,9 @@ import { restoreCachedAppearancePreferences } from './shared/lib/appearance-pref
 import './styles/globals.css'
 import { startWindowErrorReporting } from './window-error-reporting'
 
-/**
- * In its own chunk: the first paint needs no tooltip. When the chunk does not load, the window
- * works on with the browser's own tooltips instead of showing the error screen.
- */
-const TooltipHost = lazy(async () => {
-  try {
-    const module = await import('@/shared/ui/TooltipHost')
-    return { default: module.TooltipHost }
-  } catch (error) {
-    createRendererLogger('tooltip').error('Could not load the tooltip', { error: String(error) })
-    return { default: () => null }
-  }
+const TooltipHost = lazyTooltipHost(async () => {
+  const module = await import('@/shared/ui/TooltipHost')
+  return module.TooltipHost
 })
 
 function startApp() {
