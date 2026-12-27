@@ -1,8 +1,11 @@
 import { match, matchBy } from '@openwaggle/ts-match'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
-import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import { providerCredentialAccessHint } from '../../../services/source-control/provider-credential-hint'
 import type { GithubApiFailure } from '../github-api/github-api-failure'
+import { driverFailure } from '../change-request-driver-support'
+
+// The drivers' shared failure, kept here too for the GitHub and TanStack Source modules' imports.
+export { driverFailure }
 
 /*
  * GitHub API failures as contract failures a person can act on. The client already wrote a
@@ -47,15 +50,6 @@ export function githubCredentialUse(
 }
 
 const SETTINGS_PAGE = 'Settings > Connections > Source control'
-
-export function driverFailure(
-  code: ChangeRequestFailure['code'],
-  message: string,
-  extra: Pick<ChangeRequestFailure, 'attention' | 'retryAt'> = {},
-) {
-  const failure: ChangeRequestFailure = { ok: false, code, message, ...extra }
-  return failure
-}
 
 function variableOf(use: GithubCredentialUse) {
   return use.environmentVariable ?? 'a token variable'

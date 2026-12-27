@@ -1,12 +1,21 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { ChangeRequestFailure, ChangeRequestValue } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
-import { driverFailure } from './github-driver/github-driver-failure'
-
 /*
- * Small checks the REST drivers share (GitHub's and TanStack Source's), in a module of their own
- * so that a driver importing them takes no other driver's code into its lazy module.
+ * Small checks the drivers share (GitHub's, GitLab's and TanStack Source's), in a module that
+ * imports no driver's code, so that a driver importing them takes no other driver's code into its
+ * lazy module.
  */
+
+/** A contract failure with the driver's sentence. */
+export function driverFailure(
+  code: ChangeRequestFailure['code'],
+  message: string,
+  extra: Pick<ChangeRequestFailure, 'attention' | 'retryAt'> = {},
+) {
+  const failure: ChangeRequestFailure = { ok: false, code, message, ...extra }
+  return failure
+}
 
 const MAX_PAGE_SIZE = 100
 

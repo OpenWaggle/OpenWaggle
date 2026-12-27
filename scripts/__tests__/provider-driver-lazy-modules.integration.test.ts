@@ -104,12 +104,17 @@ async function builtSources(mapSources: readonly string[]) {
   )
 }
 
+/*
+ * Each module, and the GitHub driver files it may hold: TanStack Source's files import the shared
+ * `driverFailure` through github-driver-failure.ts, whose other code tree-shaking leaves out;
+ * GitLab's import it from change-request-driver-support.ts, so its module holds none.
+ */
 const MODULES = [
-  ['TanStack Source', TANSTACK_SOURCE_LAZY_MODULE],
-  ['GitLab', GITLAB_LAZY_MODULE],
+  ['TanStack Source', TANSTACK_SOURCE_LAZY_MODULE, ['/github-driver-failure.ts']],
+  ['GitLab', GITLAB_LAZY_MODULE, []],
 ] as const
 
-describe.each(MODULES)('the emitted %s module', (_name, module) => {
+describe.each(MODULES)('the emitted %s module', (_name, module, githubFiles) => {
   it('holds none of its peers and no package: the main bundle hands each over', () => {
     const { mapSources } = builtOf(module)
     expect(mapSources.filter((source) => !source.startsWith('src/'))).toEqual([])
@@ -130,7 +135,8 @@ describe.each(MODULES)('the emitted %s module', (_name, module) => {
     expect(
       mapSources.filter(
         (source) =>
-          source.includes('/github-driver/') && !source.endsWith('/github-driver-failure.ts'),
+          source.includes('/github-driver/') &&
+          !githubFiles.some((file: string) => source.endsWith(file)),
       ),
     ).toEqual([])
     expect(mapSources.filter((source) => source.includes('/github-change-requests/'))).toEqual([])
