@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
-import type { PullRequestRowData } from '../lib/pull-request-list-model'
+import type { PullRequestRowData } from '../lib/pull-request-synced-rows'
 import {
   providerMark,
   requestNoun,
@@ -165,6 +165,7 @@ export function PullRequestRow({
         variant="unstyled"
         data-pr-row=""
         data-url={row.url}
+        data-other-url={row.otherCopy?.url}
         aria-current={selected ? 'true' : undefined}
         tabIndex={tabbable ? 0 : -1}
         onClick={() => onOpen(row.url)}

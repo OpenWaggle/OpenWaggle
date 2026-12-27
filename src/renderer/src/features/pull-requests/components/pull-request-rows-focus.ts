@@ -7,7 +7,8 @@ import { PULL_REQUEST_ROW_SELECTOR } from './PullRequestRow'
  * Space opens the focused row, as a button does.
  */
 export interface PullRequestRowsFocus {
-  readonly rowProps: (url: string) => {
+  /** A row's addresses: its own, and its other copy's when it is a synced request. */
+  readonly rowProps: (urls: readonly string[]) => {
     readonly selected: boolean
     readonly tabbable: boolean
     readonly onOpen: (url: string) => void
@@ -22,9 +23,10 @@ export function rowsFocus(input: {
   readonly onFocus: (url: string) => void
 }) {
   const focus: PullRequestRowsFocus = {
-    rowProps: (url) => ({
-      selected: url === input.selected,
-      tabbable: url === input.tabStop,
+    // A synced row is open, and holds the tab stop, by either copy.
+    rowProps: (urls) => ({
+      selected: input.selected !== null && urls.includes(input.selected),
+      tabbable: input.tabStop !== null && urls.includes(input.tabStop),
       onOpen: input.onOpen,
       onFocus: input.onFocus,
     }),

@@ -4,6 +4,7 @@ import { useChangeRequestList } from '@/queries/change-request-page'
 import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
 import { hostFilters } from '../lib/pull-request-filters'
 import type { PullRequestListView } from '../lib/pull-request-list-model'
+import { syncedCopiesOf } from '../lib/pull-request-synced-rows'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 
 /** The open requests of one view under the page's filters, as the Host's list takes them. */
@@ -32,6 +33,8 @@ export function usePullRequestLists() {
     review,
     mine,
     involved,
+    // A synced request is one row in every tab and group, by the pairs all three views read.
+    copies: syncedCopiesOf([review.result, mine.result, involved.result]),
     choice,
     filters,
     refreshing: review.refreshing || mine.refreshing || involved.refreshing,

@@ -1,0 +1,144 @@
+import type { ChangeRequestHostList, ChangeRequestPageRow } from '@shared/types/change-request-page'
+import type { SourceControlProviderId } from '@shared/types/change-request'
+import { describe, expect, it } from 'vitest'
+import { type ViewRead, pullRequestListContent } from '../pull-request-list-content'
+import { groupCountLabel, groupOf } from '../pull-request-list-model'
+import { syncedCopiesOf } from '../pull-request-synced-rows'
+import { pageList, pageRow } from './pull-requests.test-utils'
+
+/* One row for a request synced between GitHub and TanStack Source (ADR 0109). */
+
+const HOST: Readonly<Record<SourceControlProviderId, string>> = {
+  github: 'github.com',
+  'tanstack-source': 'source.tanstack.com',
+  gitlab: 'gitlab.com',
+}
+
+function copyOn(
+  provider: SourceControlProviderId,
+  number: number,
+  overrides: Partial<ChangeRequestPageRow> = {},
+) {
+  const owner = provider === 'tanstack-source' ? '@acme' : 'acme'
+  const path = provider === 'gitlab' ? '-/merge_requests' : 'pull'
+  return pageRow(number, {
+    url: `https://${HOST[provider]}/${owner}/widgets/${path}/${String(number)}`,
+    repository: { provider, host: HOST[provider], owner: 'acme', repository: 'widgets' },
+    headCommit: 'b157c0f',
+    projectPath: null,
+    ...overrides,
+  })
+}
+
+function hostPart(provider: SourceControlProviderId, rows: readonly ChangeRequestPageRow[]) {
+  const part: ChangeRequestHostList = {
+    provider,
+    host: HOST[provider],
+    scope: 'host',
+    capabilities: null,
+    outcome: { ok: true, value: { items: rows, nextCursor: null } },
+  }
+  return part
+}
+
+function read(...parts: ChangeRequestHostList[]) {
+  const value: ViewRead = { result: pageList(...parts), error: null, readAt: 1 }
+  return value
+}
+
+/** One view of both hosts, its group, and what each row opens. */
+function oneView(github: ChangeRequestPageRow, source: ChangeRequestPageRow) {
+  const list = pageList(hostPart('github', [github]), hostPart('tanstack-source', [source]))
+  const group = groupOf('mine', list, new Set(), syncedCopiesOf([list]))
+  return group.rows.map((row) => [row.url, row.otherCopy?.url ?? null])
+}
+
+const GITHUB_7 = 'https://github.com/acme/widgets/pull/7'
+const SOURCE_7 = 'https://source.tanstack.com/@acme/widgets/pull/7'
+
+describe('which copy a synced row opens', () => {
+  // Failed against synced-change-requests.ts `openedCopy` answering the GitHub copy always.
+  it("opens the TanStack Source copy when the project's origin names it", () => {
+    const rows = oneView(copyOn('github', 7), copyOn('tanstack-source', 7, { projectPath: '/w' }))
+
+    expect(rows).toEqual([[SOURCE_7, GITHUB_7]])
+  })
+
+  it.each([
+    ['neither copy is a project', null, null],
+    ['both copies are projects', '/w/gh', '/w/src'],
+    ["the project's origin names GitHub", '/w', null],
+  ])('opens the GitHub copy when %s', (_case, githubProject, sourceProject) => {
+    const rows = oneView(
+      copyOn('github', 7, { projectPath: githubProject }),
+      copyOn('tanstack-source', 7, { projectPath: sourceProject }),
+    )
+
+    expect(rows).toEqual([[GITHUB_7, SOURCE_7]])
+  })
+})
+
+describe('counting a synced request once', () => {
+  // Failed against pull-request-list-model.ts `groupOf`, which pushed every host's rows.
+  it('draws one row in a view that lists both copies, and counts it once', () => {
+    const list = pageList(
+      hostPart('github', [copyOn('github', 7)]),
+      hostPart('tanstack-source', [copyOn('tanstack-source', 7), copyOn('tanstack-source', 8)]),
+    )
+    const group = groupOf('mine', list, new Set(), syncedCopiesOf([list]))
+
+    expect(group.rows.map((row) => row.url)).toEqual([
+      'https://source.tanstack.com/@acme/widgets/pull/8',
+      GITHUB_7,
+    ])
+    expect(groupCountLabel(group)).toBe('2')
+  })
+
+  it('keeps two rows when the heads differ', () => {
+    const rows = oneView(
+      copyOn('github', 7),
+      copyOn('tanstack-source', 7, { headCommit: '05ac9e2' }),
+    )
+
+    expect(rows).toEqual([
+      [GITHUB_7, null],
+      [SOURCE_7, null],
+    ])
+  })
+
+  it('never joins a GitLab request to anything', () => {
+    const list = pageList(
+      hostPart('github', [copyOn('github', 7)]),
+      hostPart('gitlab', [copyOn('gitlab', 7)]),
+    )
+
+    expect(groupOf('mine', list, new Set(), syncedCopiesOf([list])).rows).toHaveLength(2)
+  })
+
+  // Failed against pull-request-list-model.ts `groupOf` drawing each host's row as it came
+  // (`rowOf` without the pairs every view read): two rows under All, and "Mine 2".
+  it("shows a request once under All when one host asked for the person's review", () => {
+    const review = read(hostPart('github', [copyOn('github', 7)]))
+    const mine = read(
+      hostPart('github', [copyOn('github', 7)]),
+      hostPart('tanstack-source', [copyOn('tanstack-source', 7)]),
+    )
+    const involved = read()
+    const copies = syncedCopiesOf([review.result, mine.result, involved.result])
+
+    const content = pullRequestListContent(
+      'all',
+      { 'review-requested': review, mine, involved },
+      false,
+      copies,
+    )
+
+    expect(content.kind === 'groups' && content.groups.map((group) => group.rows.length)).toEqual([
+      1, 0, 0,
+    ])
+    // The review group's row is the synced one, though that view's Source host did not list it.
+    expect(content.kind === 'groups' && content.groups[0]?.rows[0]?.otherCopy?.url).toBe(SOURCE_7)
+    // Each tab counts by its own view: "Mine" counts the request once.
+    expect(groupCountLabel(groupOf('mine', mine.result ?? pageList(), new Set(), copies))).toBe('1')
+  })
+})

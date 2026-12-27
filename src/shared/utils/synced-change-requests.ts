@@ -1,4 +1,5 @@
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import type { ChangeRequestPageRow } from '@shared/types/change-request-page'
 
 /*
  * A request synced between GitHub and TanStack Source (ADR 0109): TanStack Source keeps a copy
@@ -54,4 +55,17 @@ export function syncedPairs<T extends SyncedCopy>(rows: readonly T[]) {
     pairs.push({ github, source })
   }
   return pairs
+}
+
+/**
+ * The copy a synced request's row opens: the one whose project's `origin` remote names it (the
+ * Host gives a row its project only then), and the GitHub copy when neither or both have one.
+ */
+export function openedCopy<T extends Pick<ChangeRequestPageRow, 'projectPath'>>(pair: {
+  readonly github: T
+  readonly source: T
+}) {
+  return pair.source.projectPath !== null && pair.github.projectPath === null
+    ? { opened: pair.source, other: pair.github }
+    : { opened: pair.github, other: pair.source }
 }

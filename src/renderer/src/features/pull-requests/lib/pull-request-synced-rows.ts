@@ -1,0 +1,64 @@
+import type { ChangeRequestPageList, ChangeRequestPageRow } from '@shared/types/change-request-page'
+import { openedCopy, syncedPairs } from '@shared/utils/synced-change-requests'
+
+/*
+ * One row for a request synced between GitHub and TanStack Source (ADR 0109): the rule is
+ * `syncedPairs`, the one the Host's Sidebar figure counts by. The row shows the copy it opens, by
+ * `openedCopy`, and keeps the other for its control and the detail's switch. Pairs come from
+ * every view the page read, so a request counts once in each tab and group even when one host
+ * lists it in a view and the other host does not (the person was asked for review on one host).
+ */
+
+/** A request's two copies: the one its row opens, and the other. */
+export interface SyncedCopies {
+  readonly opened: ChangeRequestPageRow
+  readonly other: ChangeRequestPageRow
+}
+
+/** Each copy's address with its request's two copies; empty when nothing is synced. */
+export type SyncedCopiesByUrl = ReadonlyMap<string, SyncedCopies>
+
+export const NO_SYNCED_COPIES: SyncedCopiesByUrl = new Map()
+
+/** The synced requests among every row the page's views read. */
+export function syncedCopiesOf(lists: readonly (ChangeRequestPageList | null)[]) {
+  const rows = new Map<string, ChangeRequestPageRow>()
+  for (const part of lists.flatMap((list) => list?.hosts ?? [])) {
+    if (!part.outcome.ok) continue
+    for (const row of part.outcome.value.items) if (!rows.has(row.url)) rows.set(row.url, row)
+  }
+  const copies = new Map<string, SyncedCopies>()
+  for (const pair of syncedPairs([...rows.values()])) {
+    const chosen = openedCopy(pair)
+    copies.set(pair.github.url, chosen)
+    copies.set(pair.source.url, chosen)
+  }
+  const byUrl: SyncedCopiesByUrl = copies
+  return byUrl
+}
+
+/** A row as the list draws it: the copy it opens, with the other copy of a synced request. */
+export type PullRequestRowData = ChangeRequestPageRow & {
+  readonly otherCopy?: ChangeRequestPageRow
+}
+
+/** A host's row as the list draws it: its request's opened copy when it is synced. */
+export function rowOf(row: ChangeRequestPageRow, copies: SyncedCopiesByUrl) {
+  const synced = copies.get(row.url)
+  const drawn: PullRequestRowData =
+    synced === undefined ? row : { ...synced.opened, otherCopy: synced.other }
+  return drawn
+}
+
+/** Every address a row stands for: its own, and its other copy's. */
+export function rowUrls(row: PullRequestRowData) {
+  return row.otherCopy === undefined ? [row.url] : [row.url, row.otherCopy.url]
+}
+
+/**
+ * A row's React key, kept when its copies join or part: the GitHub copy's address for a synced
+ * row, so a GitHub row that gains its Source copy stays the same element and keeps focus.
+ */
+export function rowKey(row: PullRequestRowData) {
+  return row.otherCopy?.repository.provider === 'github' ? row.otherCopy.url : row.url
+}

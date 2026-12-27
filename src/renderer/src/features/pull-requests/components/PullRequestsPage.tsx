@@ -24,10 +24,11 @@ function NothingOpen() {
   )
 }
 
+/** The row of `url`: a synced request's row stands for both its copies. */
 function focusRow(list: HTMLElement | null, url: string) {
   const rows = list?.querySelectorAll<HTMLElement>(PULL_REQUEST_ROW_SELECTOR) ?? []
   for (const row of rows) {
-    if (row.dataset.url === url) {
+    if (row.dataset.url === url || row.dataset.otherUrl === url) {
       row.focus()
       return
     }

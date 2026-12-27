@@ -1,8 +1,10 @@
+import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
 import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
 import { useChangeRequestLinkedSessions } from '@/queries/change-request-linked-sessions'
+import { type PullRequestRowData, rowUrls } from '../lib/pull-request-synced-rows'
 
 function keyOf(url: string) {
   const identity = linkedChangeRequestIdentityFromUrl(url)
@@ -12,13 +14,27 @@ function keyOf(url: string) {
 /**
  * The Sessions that link each shown row (story 37), archived ones left out: one read for the rows
  * of one group or host page, at most 100 requests (a host page holds 50). Until it answers a row
- * shows none.
+ * shows none. A Session that links either copy of a synced request links its row, once, and
+ * watches it when it watches either copy.
  */
-export function useRowsLinkedSessions(urls: readonly string[]) {
-  const keys = [...new Set(urls.flatMap((url) => keyOf(url) ?? []))]
+export function useRowsLinkedSessions(rows: readonly PullRequestRowData[]) {
+  const keys = [...new Set(rows.flatMap(rowUrls).flatMap((url) => keyOf(url) ?? []))]
   const linked = useChangeRequestLinkedSessions(keys)
-  return (url: string) => {
-    const key = keyOf(url)
-    return key === null ? [] : linked.sessionsOf(key).filter((session) => !session.archived)
+  return (row: PullRequestRowData) => {
+    const sessions = new Map<string, ChangeRequestLinkedSession>()
+    for (const url of rowUrls(row)) {
+      const key = keyOf(url)
+      for (const session of key === null ? [] : linked.sessionsOf(key)) {
+        if (session.archived) continue
+        const known = sessions.get(session.sessionId)
+        sessions.set(
+          session.sessionId,
+          known === undefined
+            ? session
+            : { ...known, watching: known.watching || session.watching },
+        )
+      }
+    }
+    return [...sessions.values()]
   }
 }
