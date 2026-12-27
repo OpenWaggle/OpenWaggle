@@ -91,7 +91,7 @@ Azure Artifact Signing ($9.99/month Basic, 5,000 signatures/month, confirmed aga
 
 ## Squash commits titled "Merge pull request #N from refs/pull/N/head" (December 2026)
 
-Single-parent commits on main with that subject and the PR title as the body's first line (#697 to #716, #752, #758) were missing from the changelog and bump step, which read only `%s`. `scripts/effective-commit-subject.ts` (dependency-free) turns exactly that shape into `<title> (#N)`; the changelog, the bump step (`app-release-notes.ts subjects|bodies`) and `commit-policy-rules.ts` read commits through it. Release Please 17.6.1 reads such a body title only without `!` and drops the commit otherwise, so on `packages/` the policy asks its parser and also requires release intent. `release-subject-version` still reads only the subject: merge release PRs on GitHub.
+Single-parent commits on main with that subject and the PR title as the body's first line (#697 to #716, #752, #758) were missing from the changelog and bump step, which read only `%s`. `scripts/effective-commit-subject.ts` (dependency-free) turns exactly that shape into `<title> (#N)`; the changelog, the bump step (`app-release-notes.ts subjects|bodies`) and `commit-policy-rules.ts` read commits through it. Release Please 17.6.1 usually drops such a commit when its body title has `!`, so on `packages/` the policy asks its parser and also requires release intent. `release-subject-version` still reads only the subject: merge release PRs on GitHub.
 
 ## Release PRs write CHANGELOG.md (ADR 0070, November 2026)
 
