@@ -44,6 +44,8 @@ const MAX_SOURCE_TEXT = 400
 export const HTTP_CONFLICT = 409
 const SECONDS_PER_MINUTE = 60
 /** "Try again in 30 seconds." or "in 2 minutes", Source's words on a 429. */
+/** Source's text ends a sentence already; one that does not gets a full stop before ours. */
+const SENTENCE_END = /[.!?…]$/u
 const TRY_AGAIN = /try again in (?<amount>\d+) (?<unit>second|minute)s?/iu
 
 function failure(value: SourceApiFailure) {
@@ -67,7 +69,10 @@ export function sourceErrorText(body: string, token: string) {
 }
 
 function said(text: string | null) {
-  return text === null ? '' : ` Source said: ${text}`
+  if (text === null) {
+    return ''
+  }
+  return ` Source said: ${SENTENCE_END.test(text) ? text : `${text}.`}`
 }
 
 /** The wait a 429 names, an hour at most: `retry-after`, else the seconds or minutes in Source's text. */

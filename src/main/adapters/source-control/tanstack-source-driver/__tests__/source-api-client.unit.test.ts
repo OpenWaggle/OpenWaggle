@@ -79,6 +79,24 @@ describe('TanStack Source API client', () => {
     expect(JSON.stringify(outcome)).not.toContain(TOKEN)
   })
 
+  // Live, 27 Dec 2026: Source's refusal of an approval of one's own request ends without a full
+  // stop, and the sign-in sentence the driver adds ran on from it in the window.
+  it("ends Source's words with a full stop before the sentence that follows", async () => {
+    const { readUser } = harness([
+      refusal(422, 'You cannot approve or request changes on your own pull request'),
+    ])
+
+    const outcome = await readUser()
+
+    expect(outcome).toMatchObject({
+      ok: false,
+      message: expect.stringContaining(
+        'Source said: You cannot approve or request changes on your own pull request.',
+      ),
+    })
+    expect(outcome).not.toMatchObject({ message: expect.stringContaining('request..') })
+  })
+
   it('reads the wait of a 429 from retry-after and holds the next call until then', async () => {
     const { requests, readUser, clock } = harness([
       refusal(429, 'Slow down', { 'retry-after': '30' }),
