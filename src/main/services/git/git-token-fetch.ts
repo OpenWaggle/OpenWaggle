@@ -28,8 +28,8 @@ import { routingRefusal, routingSetting } from './git-routing-config'
  * would send the request, token included, to a server the agent runs, and a command-scope pin
  * cannot undo it without breaking the person's own global proxy or CA. So the folder's config is
  * read first, with its scopes: when the repository's own config (`local` or `worktree`, files it
- * includes too) sets an `http.*` key, but for the six `git-routing-config.ts` names as harmless, or
- * the remote's `proxy*`, the command does not run at all,
+ * includes too) sets an `http.*` key other than the six that `git-routing-config.ts` names as
+ * harmless, or the remote's `proxy*`, the command does not run at all,
  * and the person reads a sentence that names the setting. Running it on Git's own sign-in instead
  * would hand the same server whatever the person's own credential helper answers for the host
  * (`src auth setup-git` writes one). A push that presents the token is checked the same way
