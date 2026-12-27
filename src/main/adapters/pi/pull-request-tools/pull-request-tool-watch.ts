@@ -60,6 +60,7 @@ async function start(
   if (result.status === 'refused') return failed(REFUSAL_CODES[result.reason], result.message)
   return answered({
     request: request.label,
+    provider: request.target.repository.provider,
     watching: true,
     until: result.watch.until,
     status: result.status,
@@ -75,6 +76,7 @@ async function stop(env: PullRequestToolEnv, request: ResolvedPullRequest) {
   const result = await watches.stop(env.call.sessionId, detail.value.url)
   return answered({
     request: request.label,
+    provider: request.target.repository.provider,
     watching: false,
     status: result.status,
   })

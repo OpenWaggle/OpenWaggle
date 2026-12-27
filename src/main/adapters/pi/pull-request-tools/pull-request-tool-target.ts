@@ -88,8 +88,10 @@ export async function resolveRepository(env: PullRequestToolEnv, repository: str
   return namedRepository(session.value.repository, repository)
 }
 
-function labelOf(repository: SourceControlRepositoryIdentity, number: number) {
-  return `${repository.owner}/${repository.repository}#${String(number)}`
+/** `owner/name#7`, or `group/project!7` for a GitLab merge request, as each host writes it. */
+export function labelOf(repository: SourceControlRepositoryIdentity, number: number) {
+  const sign = repository.provider === 'gitlab' ? '!' : '#'
+  return `${repository.owner}/${repository.repository}${sign}${String(number)}`
 }
 
 function request(

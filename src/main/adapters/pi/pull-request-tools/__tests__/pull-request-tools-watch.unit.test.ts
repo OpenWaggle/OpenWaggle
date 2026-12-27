@@ -139,7 +139,12 @@ describe('pull_request_watch', () => {
 
     const result = await run('pull_request_watch', { number: 7, action: 'stop' })
 
-    expect(parsed(result)).toEqual({ request: 'acme/app#7', watching: false, status: 'stopped' })
+    expect(parsed(result)).toEqual({
+      request: 'acme/app#7',
+      provider: 'github',
+      watching: false,
+      status: 'stopped',
+    })
     expect(host.stop).toHaveBeenCalledWith('session-1', URL)
   })
 

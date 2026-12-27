@@ -38,7 +38,7 @@ async function disableAutoMerge(env: PullRequestToolEnv, request: ResolvedPullRe
     service.runAction(target, { action: 'disable-auto-merge' }),
   )
   if (!outcome.ok) return outcome
-  return answered({ request: label, autoMerge: false })
+  return answered({ request: label, provider: target.repository.provider, autoMerge: false })
 }
 
 /** A merge, or auto-merge turned on, pinned to the head commit the agent read. */
@@ -76,6 +76,7 @@ async function pinnedMerge(
   if (!outcome.ok) return withReadAgain(outcome)
   return answered({
     request: label,
+    provider: target.repository.provider,
     ...(action === 'merge' ? { merged: true } : { autoMerge: true }),
     method,
     headCommit,

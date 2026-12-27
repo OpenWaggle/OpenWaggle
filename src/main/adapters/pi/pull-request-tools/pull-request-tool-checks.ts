@@ -104,7 +104,7 @@ async function rerun(
     service.rerunChecks(target, { checkIds: ids.value }),
   )
   if (!reruns.ok) return reruns
-  return answered({ request: label, reruns: reruns.value })
+  return answered({ request: label, provider: target.repository.provider, reruns: reruns.value })
 }
 
 export async function pullRequestChecks(
@@ -118,5 +118,9 @@ export async function pullRequestChecks(
   if (params.action === 'rerun') return rerun(env, target, label, params)
   const checks = await env.service((service) => service.checks(target))
   if (!checks.ok) return checks
-  return answered({ request: label, ...checksSection(checks.value, PULL_REQUEST_SECTIONS_BYTES) })
+  return answered({
+    request: label,
+    provider: target.repository.provider,
+    ...checksSection(checks.value, PULL_REQUEST_SECTIONS_BYTES),
+  })
 }

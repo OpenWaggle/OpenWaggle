@@ -99,6 +99,6 @@ export interface PullRequestToolEnv {
 /** A request the call named, resolved. */
 export interface ResolvedPullRequest {
   readonly target: ChangeRequestTarget
-  /** `owner/name#number`, for messages and grant keys. */
+  /** `owner/name#number` (`!number` on GitLab), for messages and grant keys. */
   readonly label: string
 }

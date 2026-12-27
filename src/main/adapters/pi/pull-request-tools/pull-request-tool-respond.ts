@@ -112,7 +112,7 @@ export async function respondOnPullRequest(
   if (refused) return refused
   const outcome = await env.service((service) => respond(service, target, params))
   if (!outcome.ok) return outcome
-  return answered({ request: label, done: params.action })
+  return answered({ request: label, provider: target.repository.provider, done: params.action })
 }
 
 function draftsOf(comments: PullRequestReviewParameters['comments']) {
@@ -216,5 +216,10 @@ export async function reviewPullRequest(
   const input = reviewInput(params, pinned?.value.headCommit)
   const outcome = await env.service((service) => service.submitReview(target, input))
   if (!outcome.ok) return withReadAgain(outcome)
-  return answered({ request: label, reviewed: verdict, lineComments })
+  return answered({
+    request: label,
+    provider: target.repository.provider,
+    reviewed: verdict,
+    lineComments,
+  })
 }

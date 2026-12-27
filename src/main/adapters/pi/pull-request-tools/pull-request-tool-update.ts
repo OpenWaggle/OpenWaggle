@@ -209,6 +209,7 @@ export async function updatePullRequest(
       if (applied.length === 0) return outcome
       return answered({
         request: label,
+        provider: target.repository.provider,
         applied,
         failed: change.name,
         error: outcome.message,
@@ -217,5 +218,5 @@ export async function updatePullRequest(
     }
     applied.push(change.name)
   }
-  return answered({ request: label, applied })
+  return answered({ request: label, provider: target.repository.provider, applied })
 }
