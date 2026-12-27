@@ -143,10 +143,10 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // (internal/memory-refusal.ts), which the Host and the contract suite share, is one module more.
   { name: 'main.startup.modules', from: 5_376, to: 5_392 },
   // TanStack Source and GitLab on the provider contract (#702 PR 5, ADR 0109), measured against
-  // main b9a5e99a8. Startup counts 5,387 modules (main 5,376): the two driver modules' loaders with
+  // main b9a5e99a8. Startup counts 5,388 modules (main 5,376): the two driver modules' loaders with
   // their file names, the Source key migration, the provider registry and its credential and
-  // sign-in helpers, and the watch's live events. The lazy modules measure 11,874,819 bytes (main
-  // 11,746,439), the two driver modules' own code: gitlab-module.js 74,066 bytes and
-  // tanstack-source-module.js 59,687. The startup bytes fit after part A's trims.
+  // sign-in helpers, the watch's live events and the push's config check. The lazy modules measure
+  // 11,892,263 bytes (main 11,746,439), the two driver modules' own code: gitlab-module.js 90,944
+  // bytes and tanstack-source-module.js 64,703. The startup bytes fit after part A's trims.
   { name: 'main.lazy-modules.bytes', from: 11_796_480, to: 11_927_552 },
 ]
