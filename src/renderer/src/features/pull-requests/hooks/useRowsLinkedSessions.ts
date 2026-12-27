@@ -4,7 +4,11 @@ import {
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
 import { useChangeRequestLinkedSessions } from '@/queries/change-request-linked-sessions'
-import { type PullRequestRowData, rowUrls } from '../lib/pull-request-synced-rows'
+import {
+  linkedSessionUrls,
+  type PullRequestRowData,
+  rowUrls,
+} from '../lib/pull-request-synced-rows'
 
 function keyOf(url: string) {
   const identity = linkedChangeRequestIdentityFromUrl(url)
@@ -13,12 +17,12 @@ function keyOf(url: string) {
 
 /**
  * The Sessions that link each shown row (story 37), archived ones left out: one read for the rows
- * of one group or host page, at most 100 requests (a host page holds 50). Until it answers a row
- * shows none. A Session that links either copy of a synced request links its row, once, and
- * watches it when it watches either copy.
+ * of one group or host page, at most 100 requests (a host page holds 50), the rows' own copies
+ * before their other copies. Until it answers a row shows none. A Session that links either copy
+ * of a synced request links its row, once, and watches it when it watches either copy.
  */
 export function useRowsLinkedSessions(rows: readonly PullRequestRowData[]) {
-  const keys = [...new Set(rows.flatMap(rowUrls).flatMap((url) => keyOf(url) ?? []))]
+  const keys = [...new Set(linkedSessionUrls(rows).flatMap((url) => keyOf(url) ?? []))]
   const linked = useChangeRequestLinkedSessions(keys)
   return (row: PullRequestRowData) => {
     const sessions = new Map<string, ChangeRequestLinkedSession>()

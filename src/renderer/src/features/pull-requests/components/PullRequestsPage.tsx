@@ -76,6 +76,15 @@ export function PullRequestsPage() {
     close()
   }
 
+  /** A row, or its "+" control: the open request's other copy keeps the tab, as the switch does. */
+  function openRow(url: string) {
+    if (copies?.other.url === url || copies?.opened.url === url) {
+      openCopy(url)
+    } else {
+      open(url)
+    }
+  }
+
   useEscapeHotkey(closeDetail, {
     enabled: narrow && selected !== null,
     shouldHandle: leavesRequest,
@@ -119,7 +128,7 @@ export function PullRequestsPage() {
           pages={pages}
           panelId={`${idPrefix}-panel`}
           tabId={`${idPrefix}-tab-${tab}`}
-          onOpen={open}
+          onOpen={openRow}
         />
       </section>
       <section

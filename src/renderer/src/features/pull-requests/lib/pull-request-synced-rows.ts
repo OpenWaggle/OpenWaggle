@@ -76,6 +76,17 @@ export function rowUrls(row: PullRequestRowData) {
   return row.otherCopy === undefined ? [row.url] : [row.url, row.otherCopy.url]
 }
 
+/**
+ * The addresses whose linked Sessions `rows` show: every row's own first, then the other copies',
+ * so a read of the first 100 (`MAX_LINKED_SESSION_KEYS`) holds the own copy of up to 100 rows.
+ */
+export function linkedSessionUrls(rows: readonly PullRequestRowData[]) {
+  return [
+    ...rows.map((row) => row.url),
+    ...rows.flatMap((row) => (row.otherCopy === undefined ? [] : [row.otherCopy.url])),
+  ]
+}
+
 /** Which rows claim their request's key first: a joined row, then a GitHub row, then the rest. */
 const CLAIMS = ['joined', 'github', 'other'] as const
 

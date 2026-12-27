@@ -1,9 +1,10 @@
 import type { ChangeRequestHostList, ChangeRequestPageRow } from '@shared/types/change-request-page'
 import type { SourceControlProviderId } from '@shared/types/change-request'
+import { MAX_LINKED_SESSION_KEYS } from '@shared/types/change-request-linked-sessions'
 import { describe, expect, it } from 'vitest'
 import { type ViewRead, pullRequestListContent } from '../pull-request-list-content'
 import { groupCountLabel, groupOf } from '../pull-request-list-model'
-import { rowKeys, syncedCopiesOf } from '../pull-request-synced-rows'
+import { linkedSessionUrls, rowKeys, syncedCopiesOf } from '../pull-request-synced-rows'
 import { pageList, pageRow } from './pull-requests.test-utils'
 
 /* One row for a request synced between GitHub and TanStack Source (ADR 0109). */
@@ -211,5 +212,21 @@ describe("a synced row's place in the list", () => {
       [GITHUB_7, '2027-01-03T10:00:00Z'],
       ['https://source.tanstack.com/@acme/widgets/pull/8', '2027-01-02T10:00:00Z'],
     ])
+  })
+})
+
+describe("the addresses a group's linked Sessions read asks for", () => {
+  // Failed against `rows.flatMap(rowUrls)`, the order hooks/useRowsLinkedSessions.ts asked in:
+  // with joined rows, the read's first 100 addresses stopped at the 50th row, and the rows below
+  // it showed no Sessions.
+  it("asks for every row's own copy before any other copy", () => {
+    const rows = Array.from({ length: MAX_LINKED_SESSION_KEYS }, (_, index) => ({
+      ...copyOn('github', index + 1),
+      otherCopy: copyOn('tanstack-source', index + 1),
+    }))
+
+    const asked = linkedSessionUrls(rows).slice(0, MAX_LINKED_SESSION_KEYS)
+
+    expect(asked).toEqual(rows.map((row) => row.url))
   })
 })

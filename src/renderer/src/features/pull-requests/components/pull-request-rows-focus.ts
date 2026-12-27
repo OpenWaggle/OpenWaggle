@@ -61,6 +61,15 @@ export function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
   rows[move(index, rows.length)]?.focus()
 }
 
+/**
+ * Whether `target` is in a row's list item (the row, its other-copy control, its Sessions line),
+ * whose focus a fold keeps; a failed host's Retry or "Show more" is not.
+ */
+export function holdsRowFocus(target: EventTarget | null) {
+  const item = target instanceof Element ? target.closest('li') : null
+  return item?.querySelector(PULL_REQUEST_ROW_SELECTOR) != null
+}
+
 /** Focuses the row of `url` in `list`: a synced request's row stands for both its copies. */
 export function focusRowOf(list: HTMLElement | null, url: string) {
   const rows = list?.querySelectorAll<HTMLElement>(PULL_REQUEST_ROW_SELECTOR) ?? []
