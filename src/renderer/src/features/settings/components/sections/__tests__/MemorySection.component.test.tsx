@@ -122,7 +122,7 @@ it('groups the notes as Sessions load them, with the meter, badges and sources',
   const always = await screen.findByRole('region', { name: 'Always loaded' })
   expect(within(always).getByText('900 / 800 tokens')).toHaveClass('text-error-text')
   expect(within(always).getByRole('status')).toHaveTextContent(
-    'Over the limit: Sessions load the first 1 note and leave out 1.',
+    'Over the limit: Sessions load 1 note and leave out 1.',
   )
   expect(within(always).getByText('Not loaded: over the limit')).toBeInTheDocument()
   expect(within(always).getByText('From a deleted Chat')).toBeInTheDocument()

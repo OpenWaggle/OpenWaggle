@@ -7,6 +7,7 @@
  */
 import type { NoteChangeEntry, NotesChangedUpdate } from '@shared/types/memory'
 import * as Effect from 'effect/Effect'
+import { isKeptPage, openingDetails } from '../../domain/memory/always-loaded-limit'
 import {
   applyNoteChanges,
   hasNoteChanges,
@@ -40,13 +41,19 @@ export interface RunNoteUpdates {
   readonly onPendingUpdatesDelivered?: (updateIds: readonly string[]) => void
 }
 
+/** What the update shows of a note: its text, and a page's own text. */
+function shownContent({ scope, note }: ScopedNote) {
+  const details = openingDetails(note)
+  return [scope, note.id, note.text, ...(details === undefined ? [] : [details])]
+}
+
 /** Stable while the change is pending: the same Session, revision and change give the same ID. */
 function updateIdOf(sessionId: string, revision: number, changes: NoteChanges) {
   const fingerprint = JSON.stringify([
     sessionId,
     revision,
-    changes.added.map(({ scope, note }) => [scope, note.id, note.text]),
-    changes.changed.map(({ scope, note }) => [scope, note.id, note.text]),
+    changes.added.map(shownContent),
+    changes.changed.map(shownContent),
     changes.removed.map(({ scope, id }) => [scope, id]),
   ])
   const hash = sha256(fingerprint, 'hex')
@@ -58,7 +65,8 @@ function entryOf({ scope, note }: ScopedNote) {
   if (note.sourceSessionId !== undefined) {
     origin = { kind: 'session', sessionId: note.sourceSessionId }
   }
-  if (note.generatedBy === 'user') origin = { kind: 'settings' }
+  // A kept page changes where the person keeps it, never on the Memory page.
+  if (note.generatedBy === 'user' && !isKeptPage(note)) origin = { kind: 'settings' }
   const entry: NoteChangeEntry = { noteId: note.id, scope: scope.kind, text: note.text, origin }
   return entry
 }
