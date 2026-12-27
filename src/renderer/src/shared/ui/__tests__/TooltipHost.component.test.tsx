@@ -3,8 +3,15 @@ import userEvent from '@testing-library/user-event'
 import type { ReactNode } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TOOLTIP_NEXT_WITHIN_MS, TOOLTIP_OPEN_DELAY_MS } from '@/shared/lib/tooltip-controller'
+import {
+  deliveringResizeObserver,
+  forgetResizeObservers,
+  resizeObservedTo,
+} from '@/test-utils/delivering-resize-observer'
 import { Button } from '../Button'
 import { TooltipHost } from '../TooltipHost'
+
+const FRAME_MS = 20
 
 function renderWithTooltip(children: ReactNode) {
   const ui = (content: ReactNode) => (
@@ -54,6 +61,8 @@ describe('TooltipHost', () => {
   afterEach(() => {
     vi.useRealTimers()
     vi.restoreAllMocks()
+    vi.unstubAllGlobals()
+    forgetResizeObservers()
   })
 
   it('shows a title almost at once, with the line that explains it', () => {
@@ -179,6 +188,25 @@ describe('TooltipHost', () => {
     expect(tooltip()).toBeNull()
   })
 
+  it('closes when its element goes away with no pointer event, and when the window resizes', () => {
+    vi.stubGlobal('ResizeObserver', deliveringResizeObserver(0))
+    const rects = vi.spyOn(Element.prototype, 'getClientRects')
+    rects.mockReturnValue(Object.assign([new DOMRect(0, 0, 20, 20)], { item: () => null }))
+    const view = renderWithTooltip(COPY)
+    hover(button('Copy'))
+    wait(FRAME_MS)
+    expect(tooltip()).toHaveTextContent('Copy')
+    fireEvent(window, new Event('resize'))
+    expect(tooltip()).toBeNull()
+    moveTo(screen.getByText('Elsewhere'))
+    hover(button('Copy'))
+    expect(tooltip()).toHaveTextContent('Copy')
+    rects.mockRestore()
+    view.change(null)
+    act(() => resizeObservedTo(0))
+    expect(tooltip()).toBeNull()
+  })
+
   it('shows none over an open menu, and none for a touch', () => {
     renderWithTooltip([
       <Button key="menu" aria-label="Menu" title="Menu" aria-haspopup="menu" aria-expanded="true">
@@ -203,6 +231,19 @@ describe('TooltipHost', () => {
     await user.tab()
     expect(tooltip()).toHaveTextContent('Copy')
     await user.tab()
+    expect(tooltip()).toBeNull()
+  })
+
+  it('shows none when code moves focus after a Tab', () => {
+    renderWithTooltip([<Button key="plain">Plain</Button>, <div key="copy">{COPY}</div>])
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    act(() => button('Plain').focus())
+    act(() => button('Copy').focus())
+    expect(tooltip()).toBeNull()
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    fireEvent.keyUp(document.body, { key: 'Tab' })
+    act(() => button('Plain').focus())
+    act(() => button('Copy').focus())
     expect(tooltip()).toBeNull()
   })
 })

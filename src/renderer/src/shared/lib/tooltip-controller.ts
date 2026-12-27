@@ -49,6 +49,8 @@ function parentAcrossShadow(element: Element) {
 export class TooltipController {
   readonly #render: (view: TooltipView | null) => void
   readonly #observer = new MutationObserver(() => this.#takeChangedTitle())
+  /** Reports an element that was removed or hidden, which sends no pointer or focus event. */
+  readonly #anchorObserver = new ResizeObserver(() => this.#closeIfGone())
   #hovered: Hovered | null = null
   #view: TooltipView | null = null
   #timer: number | null = null
@@ -66,10 +68,12 @@ export class TooltipController {
     window.addEventListener('pointerover', (event) => this.#pointerOver(event), options)
     window.addEventListener('pointerdown', () => this.#dismiss(), options)
     window.addEventListener('keydown', (event) => this.#keyDown(event), options)
+    window.addEventListener('keyup', () => this.#forgetTab(), options)
     window.addEventListener('focusin', (event) => this.#focusIn(event), options)
     window.addEventListener('focusout', () => this.#focusOut(), options)
     window.addEventListener('scroll', (event) => this.#scrolled(event), options)
     window.addEventListener('blur', () => this.#dismiss(), { signal })
+    window.addEventListener('resize', () => this.#dismiss(), { signal })
     document.documentElement.addEventListener('pointerleave', () => this.#leave(), { signal })
     return () => {
       listeners.abort()
@@ -135,8 +139,16 @@ export class TooltipController {
 
   #show(view: TooltipView | null) {
     if (view === null && this.#view !== null) this.#closedAt = performance.now()
+    if (view?.anchor !== this.#view?.anchor) {
+      this.#anchorObserver.disconnect()
+      if (view !== null) this.#anchorObserver.observe(view.anchor)
+    }
     this.#view = view
     this.#render(view)
+  }
+
+  #closeIfGone() {
+    if (this.#view?.anchor.getClientRects().length === 0) this.#show(null)
   }
 
   #cancelOpening() {
@@ -184,9 +196,16 @@ export class TooltipController {
     this.#movingFocus = event.key === FOCUS_KEY
   }
 
+  #forgetTab() {
+    this.#movingFocus = false
+  }
+
   #focusIn(event: FocusEvent) {
     const [element] = event.composedPath()
-    if (!this.#movingFocus || !(element instanceof Element) || !this.#describes(element)) return
+    const byTab = this.#movingFocus
+    // One Tab moves focus once: focus that code moves after it opens nothing.
+    this.#movingFocus = false
+    if (!byTab || !(element instanceof Element) || !this.#describes(element)) return
     const title = this.#titleOf(element)
     if (title === '' || element.matches(OPEN_MENU_TRIGGER)) return
     const content = tooltipContent(element, title)
