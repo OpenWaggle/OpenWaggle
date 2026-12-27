@@ -10,6 +10,7 @@ import { pageBackend, row } from './change-request-page-fixtures'
 import { ok } from './change-request-service-fixtures'
 import {
   HOSTS,
+  LONE,
   QUERY,
   SOURCE,
   SOURCE_HOST,
@@ -148,5 +149,28 @@ describe('the heads of possible synced copies', () => {
     await vi.advanceTimersByTimeAsync(SYNCED_HEADS_WAIT_MS)
 
     expect(await answer).toEqual([null, null, null])
+  })
+
+  // Failed against change-request-page-synced-heads.ts answering a timed-out read's heads as
+  // none, even for the repositories read before the wait ended.
+  it("answers with the heads read before the wait ends, and a late read folds a list in the cache's 10 s", async () => {
+    vi.useFakeTimers()
+    const source = sourceDriver(async (input) => {
+      const late = input.target.repository.repository === LONE.repository
+      await new Promise((resolve) => setTimeout(resolve, late ? SYNCED_HEADS_WAIT_MS + 500 : 10))
+      return openList(input)
+    })
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS, ttlMs: 10_000 })
+
+    const first = headsOf(listChangeRequestsForWindow(QUERY, backend))
+    await vi.advanceTimersByTimeAsync(SYNCED_HEADS_WAIT_MS)
+    expect(await first).toEqual(['aaa111', 'bbb222', null])
+
+    await vi.advanceTimersByTimeAsync(1_000)
+    const second = headsOf(listChangeRequestsForWindow(QUERY, backend))
+    await vi.advanceTimersByTimeAsync(0)
+
+    expect(await second).toEqual(['aaa111', 'bbb222', 'ccc333'])
+    expect(source.list).toHaveBeenCalledTimes(2)
   })
 })
