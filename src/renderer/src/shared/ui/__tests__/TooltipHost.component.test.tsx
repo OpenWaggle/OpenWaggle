@@ -207,6 +207,53 @@ describe('TooltipHost', () => {
     expect(tooltip()).toBeNull()
   })
 
+  it('closes when the pointer or the window goes, and when its element scrolls away', () => {
+    renderWithTooltip(<div data-testid="list">{COPY}</div>)
+    const closes = [
+      () => fireEvent.pointerLeave(document.documentElement),
+      () => fireEvent.blur(window),
+      () => fireEvent.scroll(screen.getByTestId('list')),
+    ]
+    for (const close of closes) {
+      moveTo(screen.getByText('Elsewhere'))
+      hover(button('Copy'))
+      expect(tooltip()).toHaveTextContent('Copy')
+      close()
+      expect(tooltip()).toBeNull()
+    }
+  })
+
+  it('stays open when something else scrolls, and when Tab scrolls its element into view', () => {
+    renderWithTooltip([<div key="list">{COPY}</div>, <ul key="other" />])
+    hover(button('Copy'))
+    fireEvent.scroll(screen.getByRole('list'))
+    expect(tooltip()).toHaveTextContent('Copy')
+    moveTo(screen.getByText('Elsewhere'))
+    fireEvent.keyDown(document.body, { key: 'Tab' })
+    act(() => button('Copy').focus())
+    fireEvent.scroll(document)
+    expect(tooltip()).toHaveTextContent('Copy')
+  })
+
+  it('reads a title inside a shadow root, and the one around it when that says nothing new', () => {
+    renderWithTooltip(<div data-testid="host" title="The file" />)
+    const host = screen.getByTestId('host')
+    const inner = document.createElement('span')
+    inner.title = 'Line 4'
+    host.attachShadow({ mode: 'open' }).append(inner)
+    const over = () =>
+      act(() => {
+        inner.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, composed: true }))
+        vi.advanceTimersByTime(TOOLTIP_OPEN_DELAY_MS)
+      })
+    over()
+    expect(tooltip()).toHaveTextContent('Line 4')
+    moveTo(screen.getByText('Elsewhere'))
+    inner.textContent = 'Line 4'
+    over()
+    expect(tooltip()).toHaveTextContent('The file')
+  })
+
   it('shows none over an open menu, and none for a touch', () => {
     renderWithTooltip([
       <Button key="menu" aria-label="Menu" title="Menu" aria-haspopup="menu" aria-expanded="true">
