@@ -12,7 +12,7 @@ import {
 } from '../../src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file'
 import { loadPullRequestToolsModule } from '../../src/main/adapters/pi/pull-request-tools/pull-request-tools-extension'
 import { sharedModuleCopyFailures } from '../main-bundle-lazy-modules'
-import { packageMembersRead } from '../package-members-read'
+import { packageMembersRead, sourcePeerMembersRead } from '../package-members-read'
 import { PULL_REQUEST_TOOLS_LAZY_MODULE } from '../vite/pull-request-tools-lazy-module'
 import { MAIN_LAZY_MODULE_DEFINE } from '../vite/main-lazy-module-define'
 import { buildMainLazyModule } from '../vite/main-lazy-modules'
@@ -119,6 +119,24 @@ describe('the emitted pull request tools module', () => {
 
     expect(read.unlisted).toEqual([])
     expect(Object.keys(handedOver?.[peer] ?? {}).toSorted()).toEqual(read.names)
+  })
+
+  // A whole namespace handed over keeps every export of the file in the main bundle.
+  it('is handed exactly the members it reads of each source peer', async () => {
+    const modules = await Promise.all(
+      mapSources
+        .filter((source) => source.startsWith('src/'))
+        .map(async (file) => ({ file, source: await readFile(path.resolve(file), 'utf8') })),
+    )
+    const mismatched = Object.entries(handedOver ?? {})
+      .filter(([peer]) => peer.startsWith('src/') && peer !== 'src/shared/schema.ts')
+      .flatMap(([peer, given]) => {
+        const read = sourcePeerMembersRead(modules, peer)
+        const handed = Object.keys(given).toSorted()
+        return read.join() === handed.join() ? [] : [{ peer, read, handed }]
+      })
+
+    expect(mismatched).toEqual([])
   })
 
   it('lists every package peer the tools import', () => {
