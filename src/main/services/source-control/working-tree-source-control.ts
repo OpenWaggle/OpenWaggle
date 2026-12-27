@@ -77,28 +77,16 @@ export async function rememberRepositoryAccount(
   await access.patch({ sourceControlRepositoryAccounts: { [key]: login } })
 }
 
-/** A provider for one repository that reads and remembers its Provider account. */
-export function providerForRepository(
-  repository: SourceControlRepositoryIdentity,
-  access: SourceControlSettingsAccess,
-  preferredLogin: string | null,
-) {
-  return getSourceControlProvider(repository.provider, repository, {
-    accountPreference: {
-      preferredLogin,
-      remember: (login) => rememberRepositoryAccount(access, repository, login),
-    },
-  })
-}
-
-/** {@link providerForRepository} with the Provider account remembered for the repository. */
-export async function rememberingProviderForRepository(
+/** A provider for one repository that runs its writes as the Provider account remembered for it. */
+async function rememberingProviderForRepository(
   repository: SourceControlRepositoryIdentity,
   access: SourceControlSettingsAccess,
 ) {
   const settings = await access.read()
   const preferred = settings.sourceControlRepositoryAccounts[sourceControlRepositoryKey(repository)]
-  return providerForRepository(repository, access, preferred ?? null)
+  return getSourceControlProvider(repository.provider, repository, {
+    accountPreference: { preferredLogin: preferred ?? null },
+  })
 }
 
 /**

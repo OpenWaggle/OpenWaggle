@@ -1,19 +1,14 @@
 import type {
-  ChangeRequestResult,
   SourceControlAuthResult,
   SourceControlFailure,
   SourceControlRepositoryIdentity,
-  VcsChangeRequest,
 } from '@shared/types/git'
 import type { SourceControlProvider } from '../../ports/source-control-provider'
 import { parseGlabAuthStatus } from './auth-parse'
-import { mapGlabMergeRequest } from './change-request-summary-parse'
 import { type CliResult, runCli } from './cli-runner'
-import { createGitlabMergeRequest } from './glab-cli-merge-request-creation'
 import {
   gitlabRepositorySelector,
   repositoryBoundChangeRequestReference,
-  resolveRepositoryChangeRequestIdentity,
 } from './repository-context'
 
 function cliMissingFailure() {
@@ -61,15 +56,6 @@ function classifyFailure(result: CliResult) {
   return failure
 }
 
-function verifiedMergeRequest<TChangeRequest extends VcsChangeRequest>(
-  repository: SourceControlRepositoryIdentity,
-  changeRequest: TChangeRequest,
-) {
-  const identity = resolveRepositoryChangeRequestIdentity(repository, changeRequest.url)
-  const request: TChangeRequest | null = identity ? { ...changeRequest, url: identity.url } : null
-  return request
-}
-
 async function authStatus(repository: SourceControlRepositoryIdentity, projectPath: string) {
   const result = await runCli(
     'glab',
@@ -84,42 +70,10 @@ async function authStatus(repository: SourceControlRepositoryIdentity, projectPa
   return { ok: true, status } satisfies SourceControlAuthResult
 }
 
-async function viewMergeRequest(
-  repository: SourceControlRepositoryIdentity,
-  projectPath: string,
-  ref: string,
-) {
-  const boundReference = repositoryBoundChangeRequestReference(repository, ref)
-  if (!boundReference) return invalidRepositoryFailure()
-  const result = await runCli(
-    'glab',
-    ['mr', 'view', boundReference, '--repo', gitlabRepositorySelector(repository), '-F', 'json'],
-    projectPath,
-  )
-  if (result.code !== 0) return classifyFailure(result)
-  const changeRequest = mapGlabMergeRequest(safeJsonParse(result.stdout))
-  if (!changeRequest) {
-    const value: ChangeRequestResult = {
-      ok: false,
-      code: 'no-change-request',
-      message: 'No merge request found for ref.',
-    }
-    return value
-  }
-  const verified = verifiedMergeRequest(repository, changeRequest)
-  return verified ? ({ ok: true, changeRequest: verified } as const) : invalidRepositoryFailure()
-}
-
 export function createGitlabProvider(repository: SourceControlRepositoryIdentity) {
   const provider: SourceControlProvider = {
     id: 'gitlab',
     authStatus: (projectPath) => authStatus(repository, projectPath),
-    openChangeRequest: (projectPath, payload) =>
-      createGitlabMergeRequest(repository, projectPath, payload, {
-        classifyFailure,
-        invalidRepositoryFailure,
-        viewMergeRequest: (path, ref) => viewMergeRequest(repository, path, ref),
-      }),
     checkoutChangeRequest: async (projectPath: string, reference: string) => {
       const boundReference = repositoryBoundChangeRequestReference(repository, reference)
       if (!boundReference) return invalidRepositoryFailure()
@@ -133,13 +87,4 @@ export function createGitlabProvider(repository: SourceControlRepositoryIdentity
     },
   }
   return provider
-}
-
-function safeJsonParse(text: string) {
-  try {
-    const parsed: unknown = JSON.parse(text)
-    return parsed
-  } catch {
-    return null
-  }
 }

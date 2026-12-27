@@ -52,8 +52,6 @@ function lazyCliProvider(
   const provider: SourceControlProvider = {
     id,
     authStatus: (projectPath) => forward((cli) => cli.authStatus(projectPath), UNAVAILABLE),
-    openChangeRequest: (projectPath, payload) =>
-      forward((cli) => cli.openChangeRequest(projectPath, payload), UNAVAILABLE),
     checkoutChangeRequest: (projectPath, reference) =>
       forward((cli) => cli.checkoutChangeRequest(projectPath, reference), UNAVAILABLE),
   }
