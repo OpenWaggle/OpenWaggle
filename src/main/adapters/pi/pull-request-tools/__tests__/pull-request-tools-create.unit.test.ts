@@ -172,9 +172,31 @@ describe('pull_request_create into another repository', () => {
     ])
   })
 
-  it.each(['own/er#1', 'own/er@abc', 'own/er?x', 'own/er%23', 'own/e r', 'o\twn/er'])(
-    'refuses %s, whose name an approval key would read as syntax',
-    async (repository) => {
+  // pull-request-tool-target.ts, namedRepository: the refusal did not say which character.
+  // namedRepository refused TanStack Source's own `@owner/name`.
+  it('reads @acme/app as TanStack Source writes it', async () => {
+    const create = vi.fn(async () => ok(detail()))
+    const { run } = pullRequestToolsHarness({ driver: { create }, capabilities: CREATES })
+
+    const result = await run('pull_request_create', { title: 'Fix', repository: '@acme/app' })
+
+    expect(result.isError).toBe(false)
+    expect(create).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ targetRepository: GITHUB_REPOSITORY }),
+    )
+  })
+
+  it.each([
+    ['own/er#1', '"#"'],
+    ['own/er@abc', '"@"'],
+    ['own/er?x', '"?"'],
+    ['own/er%23', '"%"'],
+    ['own/e r', '" "'],
+    ['o\twn/er', '"\\t"'],
+  ])(
+    'refuses %s, whose name an approval key would read as syntax, and names %s',
+    async (repository, held) => {
       const create = vi.fn(async () => ok(detail()))
       const { run, authorize } = pullRequestToolsHarness({
         driver: { create },
@@ -185,7 +207,7 @@ describe('pull_request_create into another repository', () => {
 
       expect(result).toMatchObject({
         isError: true,
-        text: `repository must be "owner/name"; "${repository}" is not.`,
+        text: `repository must be "owner/name"; "${repository}" is not: a name cannot hold ${held}.`,
       })
       expect(authorize).not.toHaveBeenCalled()
       expect(create).not.toHaveBeenCalled()

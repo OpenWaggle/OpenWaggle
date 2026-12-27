@@ -68,9 +68,13 @@ export async function sessionSourceControl(env: PullRequestToolEnv) {
  */
 const KEY_SYNTAX = /[#@?%\s]/u
 
-/** `owner/name` on the same host as `base`; a GitLab owner may hold groups (`group/sub/name`). */
+/**
+ * `owner/name` on the same host as `base`; a GitLab owner may hold groups (`group/sub/name`), and
+ * TanStack Source's own `@owner/name` is read without its `@`.
+ */
 export function namedRepository(base: SourceControlRepositoryIdentity, value: string) {
-  const parts = value.trim().split('/')
+  const trimmed = value.trim()
+  const parts = (trimmed.startsWith('@') ? trimmed.slice(1) : trimmed).split('/')
   const name = parts.at(-1)
   const owner = parts.slice(0, -1)
   const valid =
@@ -80,7 +84,9 @@ export function namedRepository(base: SourceControlRepositoryIdentity, value: st
       (part) => part.length > 0 && part !== '.' && part !== '..' && !KEY_SYNTAX.test(part),
     )
   if (!valid) {
-    return failed('invalid-target', `repository must be "owner/name"; "${value}" is not.`)
+    const held = parts.join('/').match(KEY_SYNTAX)?.[0]
+    const why = held === undefined ? '' : `: a name cannot hold ${JSON.stringify(held)}`
+    return failed('invalid-target', `repository must be "owner/name"; "${value}" is not${why}.`)
   }
   return found<SourceControlRepositoryIdentity>({
     ...base,
