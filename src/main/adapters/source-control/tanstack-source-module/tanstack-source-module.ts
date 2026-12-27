@@ -25,6 +25,20 @@ import {
 } from './tanstack-source-module-file'
 
 declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
+/** Set by the build (`main-lazy-module-define.ts`): true in the standalone commands' bundle. */
+declare const __OW_STANDALONE_COMMANDS__: boolean | undefined
+
+/**
+ * A standalone command (`cli-main.js`, ADR 0095) never reads a TanStack Source request: `run`,
+ * `sessions` and `hive` hand their work to the Session Host, and the others serve no window, no
+ * Settings and no watch. Its bundle refuses the load, so it holds neither the peers below nor the
+ * diff parsers only the driver reads of them (`git-patch-paths.ts`, `turn-diff-parse.ts`).
+ */
+const STANDALONE = typeof __OW_STANDALONE_COMMANDS__ !== 'undefined' && __OW_STANDALONE_COMMANDS__
+
+/** Why a standalone command's load of the module fails; the driver then answers unavailable. */
+export const TANSTACK_SOURCE_STANDALONE_REFUSAL =
+  'A standalone openwaggle command reads no TanStack Source requests; the Session Host does.'
 
 /** What the main bundle calls of the TanStack Source module (tanstack-source-change-requests.ts). */
 export type TanstackSourceModuleApi = typeof TanstackSourceApiModule
@@ -98,9 +112,12 @@ export async function loadTanstackSourceModule(
  * The TanStack Source client and driver, loaded on their first use. A built app keeps them in a
  * file of their own beside the main bundle; the build sets `__OW_MAIN_LAZY_MODULES__` and so drops
  * the import below. Anything else that runs this source, such as a test, imports the module itself.
+ * A standalone command refuses it (`STANDALONE`).
  */
 export const loadTanstackSource = lazyModule<TanstackSourceModuleApi>(async () =>
-  typeof __OW_MAIN_LAZY_MODULES__ === 'undefined'
-    ? import('../tanstack-source-driver/tanstack-source-change-requests')
-    : loadTanstackSourceModule(),
+  STANDALONE
+    ? Promise.reject(new Error(TANSTACK_SOURCE_STANDALONE_REFUSAL))
+    : typeof __OW_MAIN_LAZY_MODULES__ === 'undefined'
+      ? import('../tanstack-source-driver/tanstack-source-change-requests')
+      : loadTanstackSourceModule(),
 )
