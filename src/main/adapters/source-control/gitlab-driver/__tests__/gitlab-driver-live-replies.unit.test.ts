@@ -1,12 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
-import { fakeGlab, type GlabReply } from './gitlab-driver-fixtures'
+import { fakeGlab, type GlabReply, methodOf, pathOf } from './gitlab-driver-fixtures'
 import {
   LIVE_CHECKS,
   LIVE_NOT_RETRYABLE,
+  LIVE_REST_REQUEST,
   LIVE_RETRIED,
   LIVE_STATUSES,
+  LIVE_PROJECT,
   LIVE_TARGET,
+  liveDetailNode,
   liveMergeRequest,
   liveSummaryNode,
 } from './gitlab-live-replies'
@@ -66,5 +69,25 @@ describe('GitLab 19.6 Free, recorded', () => {
         { checkId: 'job:902', rerun: false, detail: '403 Forbidden - Job is not retryable' },
       ],
     })
+  })
+
+  it('startMergeCheck asks the REST read that starts the check GitLab left unchecked', async () => {
+    const { driver, calls } = gitlab([liveMergeRequest(liveDetailNode()), LIVE_REST_REQUEST])
+    expect(await driver.detail(LIVE_TARGET)).toMatchObject({
+      ok: true,
+      value: { mergeability: 'unknown' },
+    })
+    expect(calls.map((call) => `${methodOf(call)} ${pathOf(call)}`)).toEqual([
+      'POST graphql',
+      `GET ${LIVE_PROJECT}/merge_requests/6`,
+    ])
+  })
+
+  it('readDetail asks nothing more once GitLab has checked the request', async () => {
+    const { driver, calls } = gitlab([
+      liveMergeRequest(liveDetailNode({ detailedMergeStatus: 'MERGEABLE' })),
+    ])
+    expect(await driver.detail(LIVE_TARGET)).toMatchObject({ ok: true })
+    expect(calls).toHaveLength(1)
   })
 })

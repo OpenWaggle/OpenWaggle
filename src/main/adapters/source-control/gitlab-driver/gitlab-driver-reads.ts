@@ -6,7 +6,7 @@ import type {
   ChangeRequestViewer,
 } from '@shared/types/change-request-hosted'
 import type { ChangeRequestListInput } from '../../../ports/change-request-driver'
-import type { GitlabApi } from './gitlab-api-client'
+import { type GitlabApi, mergeRequestPath } from './gitlab-api-client'
 import { glabSignedOut } from './gitlab-api-failure'
 import {
   mergeRequestOf,
@@ -72,6 +72,18 @@ export async function readSummary(api: GitlabApi, target: ChangeRequestTarget) {
 
 const DetailReply = mergeRequestReply(DetailSchema)
 
+/**
+ * A push to the target branch leaves every request against it `UNCHECKED`, and no GraphQL read
+ * starts the check again (`detailedMergeStatus` only reports it, 16.3 to 19.6). The one-request
+ * REST read does, for an account that may update the request (`Entities::MergeRequestBasic`
+ * `merge_status`: `check_mergeability(async: true)`), as GitLab's own page does when opened. So a
+ * detail that reads `UNCHECKED` asks it, and its "Refresh in a moment" holds; its answer is not
+ * needed.
+ */
+async function startMergeCheck(api: GitlabApi, target: ChangeRequestTarget) {
+  await api.rest({ path: mergeRequestPath(target.repository, target.number) }, Schema.Unknown)
+}
+
 export async function readDetail(api: GitlabApi, target: ChangeRequestTarget) {
   const reply = await api.graphql({
     query: (lacking) => mergeRequestQuery(detailSelection(lacking)),
@@ -80,7 +92,9 @@ export async function readDetail(api: GitlabApi, target: ChangeRequestTarget) {
   })
   if (!reply.ok) return reply
   const detail = mergeRequestOf(target, reply.value)
-  return detail.ok ? ok(toDetail(target.repository, detail.value)) : detail
+  if (!detail.ok) return detail
+  if (detail.value.detailedMergeStatus === 'UNCHECKED') await startMergeCheck(api, target)
+  return ok(toDetail(target.repository, detail.value))
 }
 
 export const LIST_STATES: Readonly<Record<ChangeRequestListState, string>> = {

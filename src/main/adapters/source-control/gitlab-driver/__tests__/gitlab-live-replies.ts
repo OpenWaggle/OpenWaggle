@@ -158,3 +158,40 @@ export const LIVE_NOT_RETRYABLE = liveAnswer(
 
 /** A job's retry, answered with the new job. */
 export const LIVE_RETRIED = liveAnswer(201, { id: 905, status: 'pending', name: 'fail-too' })
+
+/** `MergeRequest` as the detail selection read it, after a push to the target branch. */
+export function liveDetailNode(overrides: object = {}) {
+  return {
+    ...liveSummaryNode({ detailedMergeStatus: 'UNCHECKED' }),
+    headPipeline: {
+      status: 'SUCCESS',
+      jobs: {
+        nodes: [{ name: 'pass', status: 'SUCCESS', webPath: '/acme/tools/widgets/-/jobs/901' }],
+      },
+    },
+    id: 'gid://gitlab/MergeRequest/700',
+    description: 'Sandbox request.',
+    sourceProjectId: 11,
+    targetProjectId: 11,
+    sourceProject: { fullPath: 'acme/tools/widgets' },
+    squashOnMerge: false,
+    squashReadOnly: false,
+    autoMergeEnabled: false,
+    divergedFromTargetBranch: true,
+    userNotesCount: 0,
+    resolvableDiscussionsCount: 0,
+    resolvedDiscussionsCount: 0,
+    diffRefs: { baseSha: '9f8e7d6c5b4a9f8e7d6c5b4a9f8e7d6c5b4a9f8e' },
+    diffStatsSummary: { additions: 1, deletions: 0, fileCount: 1 },
+    diffStats: [{ path: 'no-ci.txt', additions: 1, deletions: 0 }],
+    userPermissions: { canMerge: true },
+    ...overrides,
+  }
+}
+
+/** The one-request REST read, cut to the fields that matter here. */
+export const LIVE_REST_REQUEST = liveAnswer(200, {
+  iid: 6,
+  merge_status: 'unchecked',
+  detailed_merge_status: 'unchecked',
+})
