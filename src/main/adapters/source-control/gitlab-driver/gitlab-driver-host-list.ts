@@ -210,6 +210,7 @@ function streamPage(host: string, value: typeof ListReply.Type) {
   })
   const stream: HostListStream = {
     edges,
+    endCursor: list?.pageInfo.endCursor ?? null,
     hasNextPage: list?.pageInfo.hasNextPage === true,
     count: list?.count ?? null,
   }

@@ -15,7 +15,10 @@ export interface HostListEdge {
 }
 
 export interface HostListStream {
+  /** The page's rows the driver keeps; a row GitLab sent without its node is left out. */
   readonly edges: readonly HostListEdge[]
+  /** The cursor after the page's last row, kept or not. */
+  readonly endCursor: string | null
   readonly hasNextPage: boolean
   readonly count: number | null
 }
@@ -103,8 +106,11 @@ export function mergeStreams(
     if (stream === null) return position
     const count = taken[index] ?? 0
     const last = stream.edges[count - 1]
+    // Every kept row taken: the list moves past the page, rows left out included, so a page whose
+    // rows were all left out cannot give back the cursor it was asked with.
+    const after = count >= stream.edges.length ? (stream.endCursor ?? last?.cursor) : last?.cursor
     const moved: ListPosition = {
-      after: last === undefined ? position.after : last.cursor,
+      after: after ?? position.after,
       done: count >= stream.edges.length && !stream.hasNextPage,
     }
     return moved

@@ -35,11 +35,12 @@ interface Row {
 }
 
 function list(rows: readonly Row[], more = false, count: number | null = rows.length) {
+  const last = rows.at(-1)
   return data({
     currentUser: {
       list: {
         count,
-        pageInfo: { hasNextPage: more, endCursor: rows.at(-1)?.iid ?? null },
+        pageInfo: { hasNextPage: more, endCursor: last === undefined ? null : `c${last.iid}` },
         edges: rows.map((row) => ({
           cursor: `c${row.iid}`,
           node: {
@@ -166,6 +167,26 @@ describe('GitLab host-wide list', () => {
           { after: null, done: false },
         ],
       }),
+    )
+  })
+
+  it('mergeStreams moves past a page whose every row GitLab sent without its node', async () => {
+    // A row the account may not read comes as an edge with a null node; the page has more after it.
+    const hidden = data({
+      currentUser: {
+        list: {
+          count: 3,
+          pageInfo: { hasNextPage: true, endCursor: 'c9' },
+          edges: [{ cursor: 'c9', node: null }],
+        },
+      },
+    })
+    const { driver } = gitlab([hidden])
+    const sent = JSON.stringify({ v: 1, lists: [{ after: 'c8', done: false }] })
+    const page = await driver.listInvolvingViewer?.(input({ cursor: sent }))
+    expect(page).toMatchObject({ ok: true, value: { items: [] } })
+    expect(page?.ok && page.value.nextCursor).toBe(
+      JSON.stringify({ v: 1, lists: [{ after: 'c9', done: false }] }),
     )
   })
 
