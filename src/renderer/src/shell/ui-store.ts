@@ -40,6 +40,11 @@ export interface ToastData {
   /** When set, the toast persists until manually dismissed. */
   persistent?: boolean
   /**
+   * A close button on a toast that still dismisses itself: a notice stays 8 s over the top right
+   * of the window, where an open inspector keeps its header buttons.
+   */
+  dismissible?: boolean
+  /**
    * The message names paths in full, as written: a folder a deletion left on disk is named where
    * it is, never shortened against the open Session, which may be the one just deleted (#634).
    */
@@ -186,7 +191,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   },
 
   showNoticeToast(message) {
-    showTimedToast(set, { message, variant: 'neutral' }, ACTION_TOAST_DELAY_MS)
+    showTimedToast(set, { message, variant: 'neutral', dismissible: true }, ACTION_TOAST_DELAY_MS)
   },
 
   showPersistentToast(data) {

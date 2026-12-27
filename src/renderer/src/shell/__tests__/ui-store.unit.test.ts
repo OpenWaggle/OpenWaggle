@@ -71,6 +71,7 @@ describe('useUIStore unit', () => {
       expect(useUIStore.getState().toastData).toEqual({
         message: 'Held for a maintainer.',
         variant: 'neutral',
+        dismissible: true,
       })
 
       vi.advanceTimersByTime(4_500)

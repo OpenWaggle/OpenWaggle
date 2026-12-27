@@ -77,7 +77,7 @@ function Toast() {
           {toastData.action.url && <ExternalLink className="size-3" />}
         </Button>
       )}
-      {toastData.persistent && (
+      {(toastData.persistent || toastData.dismissible) && (
         <Button
           variant="unstyled"
           type="button"
