@@ -182,7 +182,7 @@ A project in the picker shows one switch for that project instead:
 | --- | --- | --- | --- |
 | **Use my Personal notes here** | On, off | On | Sessions in this project read your Personal notes. Dimmed and off while **Use my Personal notes in projects** is off. |
 
-Tokens are OpenWaggle's own estimate, 3 characters per token, the same for every model. Each pinned note counts as its line at the start of a session, with its ID and a line break: `- [ID] text`. Details do not count. Lowering the limit deletes nothing. Sessions load pinned notes oldest first, as many as fit, and the page marks the rest **Not loaded: over the limit**. A save, a pin or an edit that would pass the limit is refused.
+Tokens are OpenWaggle's own estimate, 3 characters per token, the same for every model. Each pinned note counts as its line at the start of a session, with its ID and a line break: `- [ID] text`. A page you wrote yourself, such as one in your Obsidian vault, counts its text too, up to 4,000 characters. The details of any other note do not count. Lowering the limit deletes nothing. Sessions go through the pinned notes in the order the page lists them and load each one that still fits. The page marks the rest **Not loaded: over the limit**. A save, a pin or an edit that would pass the limit is refused.
 
 The **Memory providers** card lists Comb and every Memory provider an extension adds, each with a switch. See [Memory providers](/docs/using-openwaggle/memory#memory-providers).
 
