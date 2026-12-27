@@ -122,9 +122,9 @@ describe('openwaggle host restart (ADR 0110)', () => {
     expect(formatHostRestartOutcome({ ...restarted, killed: true, stoppedRuns: 1 })).toBe(
       'Session Host restarted. It had not stopped 20 seconds after it was asked, so it was ended. 1 agent run was stopped.',
     )
-    expect(
-      formatHostRestartOutcome({ state: 'kill-refused', reason: 'process-id-reused' }),
-    ).toContain('its process id now belongs to another process')
+    const refused = formatHostRestartOutcome({ state: 'kill-refused', reason: 'process-id-reused' })
+    expect(refused).toContain('its process id now belongs to another process')
+    expect(refused).toContain('Find it with `pgrep -fl host-boot.js`')
   })
 })
 

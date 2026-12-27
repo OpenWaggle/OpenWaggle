@@ -164,8 +164,4 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // the lazy modules' file names takes 20 modules off startup: 5,383, inside main's 5,392.
   { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_437_184 },
   { name: 'main.startup.host-node.bytes', from: 9_830_400, to: 9_764_864 },
-  // The Move to project dialog loads when its row menu opens, not with every window (#707), which
-  // pays for the stale Session Host's card and takes #702's step back: the first load measures
-  // 2,030,994 bytes.
-  { name: 'renderer.initial.bytes', from: 2_039_808, to: 2_031_616 },
 ]

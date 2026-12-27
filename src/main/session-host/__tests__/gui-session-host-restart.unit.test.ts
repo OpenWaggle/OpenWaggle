@@ -47,6 +47,12 @@ function harness(
   return { dependencies, published, service: createGuiSessionHostRestart(dependencies) }
 }
 
+/** A Host lookup whose first answer is still to come, and every later one is there at once. */
+function firstThen(first: Promise<UserLookupResult>, later: UserLookupResult) {
+  const answers = [first]
+  return async () => answers.shift() ?? later
+}
+
 describe('the window’s stale Session Host check (ADR 0110)', () => {
   it('shows the card for a Host whose lookup fails while the window’s works', async () => {
     const { service, published, dependencies } = harness({ host: 'failed' })
@@ -119,10 +125,7 @@ describe('the window’s stale Session Host check (ADR 0110)', () => {
   it('keeps what the newest check said when an older one answers later', async () => {
     const old = Promise.withResolvers<UserLookupResult>()
     const { service, published } = harness({
-      readHostUserLookup: vi
-        .fn<() => Promise<UserLookupResult>>()
-        .mockReturnValueOnce(old.promise)
-        .mockResolvedValue('ok'),
+      readHostUserLookup: firstThen(old.promise, 'ok'),
     })
     const first = service.check()
     await service.check()
@@ -143,10 +146,7 @@ describe('the window’s stale Session Host check (ADR 0110)', () => {
     async (_name, outcome, said) => {
       const old = Promise.withResolvers<UserLookupResult>()
       const { service, published } = harness({
-        readHostUserLookup: vi
-          .fn<() => Promise<UserLookupResult>>()
-          .mockReturnValueOnce(old.promise)
-          .mockResolvedValue('failed'),
+        readHostUserLookup: firstThen(old.promise, 'failed'),
         restart: vi.fn(async () => outcome),
       })
       const checking = service.check()
@@ -165,10 +165,7 @@ describe('the window’s stale Session Host check (ADR 0110)', () => {
   it('lets no check from before a restart clear the message of the one that failed', async () => {
     const old = Promise.withResolvers<UserLookupResult>()
     const { service, published } = harness({
-      readHostUserLookup: vi
-        .fn<() => Promise<UserLookupResult>>()
-        .mockReturnValueOnce(old.promise)
-        .mockResolvedValue('failed'),
+      readHostUserLookup: firstThen(old.promise, 'failed'),
       restart: vi.fn(async () => ({ state: 'start-failed', detail: 'no answer' }) as const),
     })
     await service.restart('window')
@@ -178,6 +175,22 @@ describe('the window’s stale Session Host check (ADR 0110)', () => {
     await checking
     await vi.waitFor(() => expect(published.at(-1)).toEqual({ stale: true }))
     expect(published).not.toContainEqual(expect.objectContaining({ restart: { state: 'idle' } }))
+  })
+
+  it('lets no check from before clear the message of a restart with no Host client', async () => {
+    let client: GuiSessionHostClient | null = CLIENT
+    const { service, published } = harness({
+      client: () => client,
+      restart: vi.fn(async () => ({ state: 'start-failed', detail: 'no answer' }) as const),
+    })
+    await service.restart('window')
+    const checking = service.check()
+    client = null
+    await service.restart('window')
+    await checking
+    expect(published.at(-1)).toEqual({
+      restart: { state: 'failed', message: expect.stringContaining("hasn't reached") },
+    })
   })
 })
 

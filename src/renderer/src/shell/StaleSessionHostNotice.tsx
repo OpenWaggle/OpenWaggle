@@ -3,7 +3,7 @@ import { useStaleSessionHost } from '@/shared/hooks/useStaleSessionHost'
 
 // Loaded once the Session Host is stale, which a healthy window never shows.
 const LazyStaleSessionHostCard = lazy(() =>
-  import('./StaleSessionHostCard').then((module) => ({ default: module.StaleSessionHostCard })),
+  import('./lazy-notice-cards').then((module) => ({ default: module.StaleSessionHostCard })),
 )
 
 /**
