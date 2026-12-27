@@ -251,9 +251,11 @@ function commentsWritten(input: ChangeRequestReviewInput) {
 function approvalAfterComments(failure: ChangeRequestFailure, written: number) {
   if (written === 0) return failure
   const published = written === 1 ? '1 comment was' : `${written} comments were`
+  // A lost answer may still have approved: say so rather than contradict "may have applied".
+  const approval = failure.code === 'unknown' ? 'may not be recorded' : 'was not recorded'
   return gitlabFailure(
     failure.code,
-    `${failure.message} ${published} published; the approval was not recorded.`,
+    `${failure.message} ${published} published; the approval ${approval}.`,
     {
       ...(failure.attention === undefined ? {} : { attention: failure.attention }),
       ...(failure.retryAt === undefined ? {} : { retryAt: failure.retryAt }),

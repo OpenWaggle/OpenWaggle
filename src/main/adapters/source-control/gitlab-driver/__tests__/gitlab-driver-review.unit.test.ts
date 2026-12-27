@@ -253,6 +253,24 @@ describe('GitLab reviews', () => {
     )
   })
 
+  it('approvalAfterComments says the approval may not be recorded when its answer was lost', async () => {
+    const { driver } = gitlab([
+      mergeRequestData({ diffHeadSha: HEAD }),
+      http(201, { id: 61 }),
+      http(502, { message: '502 Bad Gateway' }),
+    ])
+    const submitted = await driver.submitReview?.(TARGET, {
+      verdict: 'approve',
+      body: 'Nice',
+      expectedHeadCommit: HEAD,
+      comments: [],
+    })
+    expect(submitted).toMatchObject({ ok: false, code: 'unknown' })
+    expect(submitted?.ok === false ? submitted.message : '').toMatch(
+      /1 comment was published; the approval may not be recorded\.$/u,
+    )
+  })
+
   it('refuses the request-changes verdict GitLab does not take', async () => {
     const { driver, calls } = gitlab([])
     expect(
