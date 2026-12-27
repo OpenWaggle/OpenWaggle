@@ -271,6 +271,21 @@ describe('GitLab check re-runs', () => {
     ])
   })
 
+  it('rerunChecks keeps the checks already re-run when a later one is rate limited', async () => {
+    const limited = http(429, { message: '429 Too Many Requests' })
+    const { driver, calls } = gitlab([http(201, { id: 93 }), limited])
+    const detail = `GitLab at ${HOST} limits how often it is called. 429 Too Many Requests`
+    expect(await driver.rerunChecks?.(TARGET, { checkIds: ['job:1', 'job:2', 'job:3'] })).toEqual({
+      ok: true,
+      value: [
+        { checkId: 'job:1', rerun: true, detail: null },
+        { checkId: 'job:2', rerun: false, detail },
+        { checkId: 'job:3', rerun: false, detail },
+      ],
+    })
+    expect(calls).toHaveLength(2)
+  })
+
   it('stops at a signed-out glab without trying the rest', async () => {
     // A signed-out glab calls anonymously: the retry answers 401, and so does no viewer.
     const { driver, calls } = gitlab([

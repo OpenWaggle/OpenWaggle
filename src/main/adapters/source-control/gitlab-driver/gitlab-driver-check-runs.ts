@@ -164,9 +164,14 @@ export async function rerunChecks(
   input: ChangeRequestCheckSelection,
 ) {
   const reruns: ChangeRequestCheckRerun[] = []
-  for (const checkId of input.checkIds) {
+  for (const [index, checkId] of input.checkIds.entries()) {
     const rerun = await oneRerun(api, target, checkId)
-    if (!rerun.ok) return rerun
+    if (!rerun.ok) {
+      // Once a check re-ran, the answer keeps it: the checks left are not re-run, with the reason.
+      if (!reruns.some((entry) => entry.rerun)) return rerun
+      const left = input.checkIds.slice(index).map((id) => rerunOf(id, rerun.message))
+      return ok([...reruns, ...left])
+    }
     reruns.push(rerun.value)
   }
   return ok(reruns)
