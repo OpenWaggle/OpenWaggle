@@ -15,8 +15,8 @@ export function OverLimitNotice({ group }: { readonly group: MemoryAlwaysLoadedG
   const loaded = group.notes.length - group.overLimit
   return (
     <p role="status" className="border-b border-border px-5 py-2 text-xs text-error-text">
-      Over the limit: Sessions load the first {plural(loaded, 'note')} and leave out{' '}
-      {String(group.overLimit)}. Unpin or shorten notes so every pinned note loads.
+      Over the limit: Sessions load {plural(loaded, 'note')} and leave out {String(group.overLimit)}
+      . Unpin or shorten notes so every pinned note loads.
     </p>
   )
 }
