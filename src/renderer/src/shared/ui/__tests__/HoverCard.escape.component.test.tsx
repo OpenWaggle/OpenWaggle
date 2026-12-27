@@ -4,7 +4,7 @@ import { hasEnabledEscapeHandler } from '@/shared/hooks/useEscapeHotkey'
 import { Button } from '../Button'
 import { HoverCard } from '../HoverCard'
 
-const OPEN_DELAY_MS = 350
+const OPEN_DELAY_MS = 150
 
 function Card({ name }: { readonly name: string }) {
   return (

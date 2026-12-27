@@ -82,7 +82,7 @@ describe('Session identity header rename', () => {
 
     const title = screen.getByRole('button', { name: TITLE })
     expect(title).toHaveClass('no-drag')
-    expect(title).toHaveAttribute('title', `${TITLE}\nDouble-click to rename`)
+    expect(title).toHaveAttribute('title', TITLE)
     expect(title).toHaveAttribute('aria-description', 'Double-click, or press Enter, to rename')
   })
 

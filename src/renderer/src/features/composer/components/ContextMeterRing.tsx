@@ -30,7 +30,6 @@ export function ContextMeterRing({
         role="img"
         aria-label={failed ? 'Context usage unavailable' : 'Context usage meter'}
       >
-        <title>Context usage meter</title>
         <circle
           cx={CONTEXT_METER.GEOMETRY.CENTER}
           cy={CONTEXT_METER.GEOMETRY.CENTER}

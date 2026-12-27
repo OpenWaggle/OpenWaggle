@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button } from '../Button'
 import { HoverCard } from '../HoverCard'
 
-const OPEN_DELAY_MS = 350
+const OPEN_DELAY_MS = 150
 const CLOSE_DELAY_MS = 200
 
 function renderCard() {

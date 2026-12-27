@@ -165,18 +165,27 @@ function UserMessageEditActions({
   return (
     <>
       {onBranch ? (
-        <MessageActionButton label="Edit from here" onClick={() => onBranch(messageId)}>
+        <MessageActionButton
+          label="Edit from here"
+          detail="Goes back to just before this message and puts its text in the message box."
+          onClick={() => onBranch(messageId)}
+        >
           <GitBranch className="size-3" />
         </MessageActionButton>
       ) : null}
       {onFork ? (
-        <MessageActionButton label="Fork from here" onClick={() => onFork(messageId)}>
+        <MessageActionButton
+          label="Fork from here"
+          detail="Starts a new session from just before this message, with its text ready to edit."
+          onClick={() => onFork(messageId)}
+        >
           <GitFork className="size-3" />
         </MessageActionButton>
       ) : null}
       {onAsk ? (
         <MessageActionButton
           label="Ask other models"
+          detail="Sends this message to other models, so you can compare their answers."
           onClick={() => onAsk(messageId)}
           {...(askDisabledReason === undefined ? {} : { disabledReason: askDisabledReason })}
         >

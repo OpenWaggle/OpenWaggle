@@ -133,9 +133,9 @@ describe('PanelRail', () => {
       'true',
     )
     expect(within(rail).getByRole('button', { name: 'Project Actions · running' })).toBeVisible()
-    expect(
-      within(rail).getByRole('button', { name: 'Browser — Open a project first' }),
-    ).toHaveAttribute('aria-disabled', 'true')
+    const browser = within(rail).getByRole('button', { name: 'Browser' })
+    expect(browser).toHaveAttribute('aria-disabled', 'true')
+    expect(browser).toHaveAccessibleDescription('Open a project first')
   })
 
   it('toggles a surface on click and reorders with Alt+Arrow keys', () => {

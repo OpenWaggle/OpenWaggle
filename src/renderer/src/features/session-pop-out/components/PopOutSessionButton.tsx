@@ -3,8 +3,8 @@ import { PictureInPicture2 } from 'lucide-react'
 import { Button } from '@/shared/ui/Button'
 import { usePopOutSession } from '../hooks/usePopOutSession'
 
-const POP_OUT_TITLE = 'Pop out: move this session into a small window above other apps'
-const NO_SESSION_TITLE = 'Send a first message to pop out this session'
+const POP_OUT_DETAIL = 'Moves this session into a small window above other apps.'
+const NO_SESSION_DETAIL = 'Send a first message to pop out this session.'
 
 /** The header's Pop out button. A new session draft has no Session to pop out (decision 21). */
 export function PopOutSessionButton({ sessionId }: { readonly sessionId: SessionId | null }) {
@@ -16,7 +16,8 @@ export function PopOutSessionButton({ sessionId }: { readonly sessionId: Session
       radius="sm"
       data-qa="header-pop-out"
       aria-label="Pop out"
-      title={sessionId === null ? NO_SESSION_TITLE : POP_OUT_TITLE}
+      title="Pop out"
+      aria-description={sessionId === null ? NO_SESSION_DETAIL : POP_OUT_DETAIL}
       disabled={sessionId === null}
       onClick={() => {
         if (sessionId !== null) void popOut(sessionId)

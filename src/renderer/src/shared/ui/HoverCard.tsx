@@ -25,7 +25,7 @@ import { cn } from '@/shared/lib/cn'
  */
 
 /** How long the pointer rests on the trigger before the card opens. */
-const OPEN_DELAY_MS = 350
+const OPEN_DELAY_MS = 150
 /** How long the card waits for the pointer to come back before it closes. */
 const CLOSE_DELAY_MS = 200
 const GAP_PX = 4
