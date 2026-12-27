@@ -271,7 +271,8 @@ export function formatDisplayPathsInMarkdown(
     fence: null,
     indentedCode: false,
     previousLineBlank: true,
-    inList: false,
+    listContentColumn: 0,
+    listQuoteDepth: 0,
   }
 
   return markdown

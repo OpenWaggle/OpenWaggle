@@ -182,6 +182,21 @@ describe('formatDisplayPathsInMarkdown container fences', () => {
       '10. Check /repo/src/a.ts:\n\n    ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
       '10. Check src/a.ts:\n\n    ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
     ],
+    [
+      'blockquote inside a four-space list item',
+      '10. Check /repo/src/a.ts:\n\n    > ```bash\n    > git -C /repo status\n    > ```\n\nSee /repo/src/b.ts',
+      '10. Check src/a.ts:\n\n    > ```bash\n    > git -C /repo status\n    > ```\n\nSee src/b.ts',
+    ],
+    [
+      'top-level fence containing indented and list-marker backtick lines',
+      '```markdown\n    ```\n- ```\n/repo/src/inside.ts\n```\n\nSee /repo/src/outside.ts',
+      '```markdown\n    ```\n- ```\n/repo/src/inside.ts\n```\n\nSee src/outside.ts',
+    ],
+    [
+      'tab-indented code line starting with triple backticks',
+      'Intro /repo/src/a.ts\n\n\t```bash\n\t/repo/src/code.ts\n\nAfter /repo/src/b.ts',
+      'Intro src/a.ts\n\n\t```bash\n\t/repo/src/code.ts\n\nAfter src/b.ts',
+    ],
   ])(
     'preserves paths verbatim inside a %s while shortening surrounding prose',
     (_label, input, expected) => {

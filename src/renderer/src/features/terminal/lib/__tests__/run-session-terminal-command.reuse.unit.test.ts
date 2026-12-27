@@ -1,5 +1,5 @@
 import { TERMINAL } from '@shared/constants/resource-limits'
-import type { TerminalActivityStatus } from '@shared/types/terminal'
+import type { TerminalActivityStatus, TerminalInputIdentity } from '@shared/types/terminal'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTerminalActivityStore } from '../../state/terminal-activity-store'
 import { useTerminalStore } from '../../state/terminal-store'
@@ -11,6 +11,22 @@ import {
 import { terminalInputDispatcher } from '../terminal-input-dispatcher'
 import { terminalSidePanelLayoutKey } from '../terminal-owner'
 
+const writeTerminalMock = vi.hoisted(() =>
+  vi.fn(
+    async (
+      _ownerKey: string,
+      _terminalId: string,
+      data: string,
+      identity: TerminalInputIdentity,
+    ) => ({
+      status: 'written' as const,
+      acceptedBytes: new TextEncoder().encode(data).byteLength,
+      identity,
+    }),
+  ),
+)
+
+vi.mock('@/shared/lib/ipc', () => ({ api: { writeTerminal: writeTerminalMock } }))
 vi.mock('@/shell/workspace-panel-actions', () => ({ showWorkspaceSideTerminal: vi.fn() }))
 
 const SESSION_ID = 'session-reuse'
@@ -38,6 +54,24 @@ function publishActivity(
   })
 }
 
+function runReuse(
+  command: string,
+  overrides: {
+    readonly reuseIdle?: boolean
+    readonly submit?: boolean
+    readonly title?: string
+  } = {},
+) {
+  return runSessionTerminalCommand({
+    ownerKey: SESSION_ID,
+    cwd: '/repo',
+    command,
+    reuseIdle: overrides.reuseIdle ?? true,
+    ...(overrides.submit === undefined ? {} : { submit: overrides.submit }),
+    ...(overrides.title === undefined ? {} : { title: overrides.title }),
+  })
+}
+
 describe('runSessionTerminalCommand idle reuse', () => {
   beforeEach(() => {
     useTerminalStore.setState({ groups: {}, activity: {}, portPreviews: {}, exits: {} })
@@ -50,15 +84,8 @@ describe('runSessionTerminalCommand idle reuse', () => {
     const existingId = useTerminalStore.getState().createTerminal(SESSION_ID, '/repo') ?? ''
     publishActivity(1, [{ terminalId: existingId, activityStatus: 'idle' }])
 
-    const terminalId = runSessionTerminalCommand({
-      ownerKey: SESSION_ID,
-      cwd: '/repo',
-      command: 'git status',
-      reuseIdle: true,
-    })
-
+    expect(runReuse('git status')).toBe(existingId)
     const group = useTerminalStore.getState().groups[SESSION_ID]
-    expect(terminalId).toBe(existingId)
     expect(group?.panelOpen).toBe(true)
     expect(group?.tabs).toHaveLength(1)
     expect(group?.tabs[0]?.customName).toBeNull()
@@ -94,13 +121,7 @@ describe('runSessionTerminalCommand idle reuse', () => {
     const existingId = useTerminalStore.getState().createTerminal(SESSION_ID, '/repo') ?? ''
     prepare(existingId)
 
-    const terminalId = runSessionTerminalCommand({
-      ownerKey: SESSION_ID,
-      cwd: '/repo',
-      command: 'bun run lint',
-      reuseIdle: true,
-    })
-
+    const terminalId = runReuse('bun run lint')
     expect(terminalId).not.toBeNull()
     expect(terminalId).not.toBe(existingId)
     expect(useTerminalStore.getState().groups[SESSION_ID]?.tabs).toHaveLength(2)
@@ -117,13 +138,7 @@ describe('runSessionTerminalCommand idle reuse', () => {
       { terminalId: 'setup-term', activityStatus: 'idle' },
     ])
 
-    const terminalId = runSessionTerminalCommand({
-      ownerKey: SESSION_ID,
-      cwd: '/repo',
-      command: 'git status',
-      reuseIdle: true,
-    })
-
+    const terminalId = runReuse('git status')
     expect(terminalId).not.toBeNull()
     expect(terminalId).not.toBe(otherCwdId)
     expect(terminalId).not.toBe(customEnvId)
@@ -135,22 +150,10 @@ describe('runSessionTerminalCommand idle reuse', () => {
     try {
       const existingId = useTerminalStore.getState().createTerminal(SESSION_ID, '/repo') ?? ''
       publishActivity(1, [{ terminalId: existingId, activityStatus: 'idle' }])
-
-      const first = runSessionTerminalCommand({
-        ownerKey: SESSION_ID,
-        cwd: '/repo',
-        command: 'echo first',
-        reuseIdle: true,
-      })
-      expect(first).toBe(existingId)
+      expect(runReuse('echo 1')).toBe(existingId)
       terminalInputDispatcher.clearOwner(SESSION_ID)
 
-      const second = runSessionTerminalCommand({
-        ownerKey: SESSION_ID,
-        cwd: '/repo',
-        command: 'echo second',
-        reuseIdle: true,
-      })
+      const second = runReuse('echo 2')
       expect(second).not.toBe(existingId)
       expect(second).not.toBeNull()
 
@@ -159,50 +162,25 @@ describe('runSessionTerminalCommand idle reuse', () => {
         { terminalId: existingId, activityStatus: 'idle' },
         { terminalId: second ?? '', activityStatus: 'running' },
       ])
-      const third = runSessionTerminalCommand({
-        ownerKey: SESSION_ID,
-        cwd: '/repo',
-        command: 'echo third',
-        reuseIdle: true,
-      })
-      expect(third).toBe(existingId)
+      expect(runReuse('echo 3')).toBe(existingId)
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('reuses an idle terminal after a fast builtin command even when activity revision stays unchanged', () => {
+  it('reuses an idle terminal after a fast builtin even when activity revision stays unchanged', () => {
     vi.useFakeTimers()
     try {
       const existingId = useTerminalStore.getState().createTerminal(SESSION_ID, '/repo') ?? ''
       publishActivity(1, [{ terminalId: existingId, activityStatus: 'idle' }])
-
-      const first = runSessionTerminalCommand({
-        ownerKey: SESSION_ID,
-        cwd: '/repo',
-        command: 'echo fast-builtin',
-        reuseIdle: true,
-      })
-      expect(first).toBe(existingId)
+      expect(runReuse('echo 1')).toBe(existingId)
       terminalInputDispatcher.clearOwner(SESSION_ID)
 
       vi.advanceTimersByTime(RECENT_COMMAND_SETTLE_MS - 1)
-      const duringGrace = runSessionTerminalCommand({
-        ownerKey: SESSION_ID,
-        cwd: '/repo',
-        command: 'echo rapid',
-        reuseIdle: true,
-      })
-      expect(duringGrace).not.toBe(existingId)
+      expect(runReuse('echo 2')).not.toBe(existingId)
 
       vi.advanceTimersByTime(1)
-      const afterGrace = runSessionTerminalCommand({
-        ownerKey: SESSION_ID,
-        cwd: '/repo',
-        command: 'echo reused',
-        reuseIdle: true,
-      })
-      expect(afterGrace).toBe(existingId)
+      expect(runReuse('echo 3')).toBe(existingId)
     } finally {
       vi.useRealTimers()
     }
@@ -219,15 +197,8 @@ describe('runSessionTerminalCommand idle reuse', () => {
 
     const activeClient = terminalInputDispatcher.acquire(SESSION_ID, secondId)
     activeClient.enqueue('pending\r')
-
-    const selected = runSessionTerminalCommand({
-      ownerKey: SESSION_ID,
-      cwd: '/repo',
-      command: 'git status',
-      reuseIdle: true,
-    })
+    expect(runReuse('git status')).toBe(firstId)
     activeClient.release()
-    expect(selected).toBe(firstId)
   })
 
   it('reuses an idle side-panel terminal when the side-panel layout owns the session terminals', () => {
@@ -237,39 +208,58 @@ describe('runSessionTerminalCommand idle reuse', () => {
     store.setPanelOpen(sideKey, true)
     publishActivity(1, [{ terminalId: sideId, activityStatus: 'idle' }])
 
-    const selected = runSessionTerminalCommand({
-      ownerKey: SESSION_ID,
-      cwd: '/repo',
-      command: 'pwd',
-      reuseIdle: true,
-    })
-    expect(selected).toBe(sideId)
+    expect(runReuse('pwd')).toBe(sideId)
     expect(useTerminalStore.getState().groups[sideKey]?.tabs).toHaveLength(1)
   })
 
-  it('never reuses a terminal that has unsubmitted staged input (submit: false)', () => {
+  it.each([
+    ['fresh tab', false],
+    ['reused idle tab', true],
+  ])('never reuses a terminal after unsubmitted staged input on a %s', (_label, reuseIdle) => {
     vi.useFakeTimers()
     try {
-      const stagedId = runSessionTerminalCommand({
-        ownerKey: SESSION_ID,
-        cwd: '/repo',
-        command: 'pi --session /tmp/s.jsonl',
+      const preExistingId = reuseIdle
+        ? (useTerminalStore.getState().createTerminal(SESSION_ID, '/repo') ?? '')
+        : null
+      if (preExistingId !== null) {
+        publishActivity(1, [{ terminalId: preExistingId, activityStatus: 'idle' }])
+      }
+      const stagedId = runReuse('pi --session /tmp/s.jsonl', {
         title: 'pi',
         submit: false,
+        reuseIdle,
       })
       expect(stagedId).not.toBeNull()
+      if (preExistingId !== null) expect(stagedId).toBe(preExistingId)
       terminalInputDispatcher.clearOwner(SESSION_ID)
-      publishActivity(1, [{ terminalId: stagedId ?? '', activityStatus: 'idle' }])
+      publishActivity(2, [{ terminalId: stagedId ?? '', activityStatus: 'idle' }])
       vi.advanceTimersByTime(RECENT_COMMAND_SETTLE_MS * 2)
 
-      const nextId = runSessionTerminalCommand({
-        ownerKey: SESSION_ID,
-        cwd: '/repo',
-        command: 'git status',
-        reuseIdle: true,
-      })
+      const nextId = runReuse('git status')
       expect(nextId).not.toBeNull()
       expect(nextId).not.toBe(stagedId)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('anchors the settle grace window to when a queued command actually drains', async () => {
+    vi.useFakeTimers()
+    try {
+      const existingId = useTerminalStore.getState().createTerminal(SESSION_ID, '/repo') ?? ''
+      publishActivity(1, [{ terminalId: existingId, activityStatus: 'idle' }])
+      expect(runReuse('sleep 5')).toBe(existingId)
+
+      // Shell takes longer than RECENT_COMMAND_SETTLE_MS to attach and drain the queued write.
+      vi.advanceTimersByTime(RECENT_COMMAND_SETTLE_MS * 2)
+      const client = terminalInputDispatcher.acquire(SESSION_ID, existingId)
+      client.markOpen({ phase: 'ready', generation: 1 }, 0, 'inc-1')
+      await vi.waitFor(() => expect(client.snapshot().queuedChunks).toBe(0))
+      client.release()
+
+      expect(runReuse('echo collision')).not.toBe(existingId)
+      vi.advanceTimersByTime(RECENT_COMMAND_SETTLE_MS)
+      expect(runReuse('echo reused')).toBe(existingId)
     } finally {
       vi.useRealTimers()
     }

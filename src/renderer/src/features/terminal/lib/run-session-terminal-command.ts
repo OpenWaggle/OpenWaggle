@@ -1,25 +1,24 @@
-import { TERMINAL } from '@shared/constants/resource-limits'
 import { showWorkspaceSideTerminal } from '@/shell/workspace-panel-actions'
 import { useActionOutputViewStore } from '../state/action-output-view-store'
-import {
-  getTerminalActivityStatus,
-  getTerminalProjectActionPending,
-  useTerminalActivityStore,
-} from '../state/terminal-activity-store'
 import { useTerminalStore } from '../state/terminal-store'
-import type {
-  TerminalGroupState,
-  TerminalPaneState,
-  TerminalState,
-  TerminalTabState,
-} from '../state/terminal-store-types'
+import type { TerminalState } from '../state/terminal-store-types'
+import {
+  findReusableIdlePane,
+  RECENT_COMMAND_SETTLE_MS,
+  resetSessionTerminalReuseForTests,
+  trackSessionCommandDispatch,
+} from './session-terminal-reuse'
 import {
   rememberTerminalLayoutFocus,
   resolveTerminalCommandLayoutOwner,
 } from './terminal-focus-location'
-import type { TerminalInputClient } from './terminal-input-dispatch-types'
 import { terminalInputDispatcher } from './terminal-input-dispatcher'
 import { runtimeKeyOf } from './terminal-owner'
+
+export {
+  RECENT_COMMAND_SETTLE_MS,
+  resetSessionTerminalReuseForTests as resetRecentSessionTerminalCommandsForTests,
+}
 
 interface SessionTerminalCommand {
   /** The Session's terminal runtime owner (ADR 0030). */
@@ -36,160 +35,6 @@ interface SessionTerminalCommand {
    * and carries no custom launch environment, instead of opening a fresh tab every time.
    */
   readonly reuseIdle?: boolean
-}
-
-interface RecentCommandRecord {
-  readonly revision: number
-  readonly sentAt: number
-}
-
-const SETUP_TAB_ID_PREFIX = 'setup-'
-const MAX_RECENT_COMMAND_RECORDS = 128
-
-/**
- * Grace window before a terminal that just received a command may be reused when the Host
- * activity snapshot revision did not advance (for example a shell builtin like `echo` or a short
- * command that finished between 1,000 ms polls).
- */
-export const RECENT_COMMAND_SETTLE_MS = TERMINAL.PROJECT_ACTION_IDLE_FALLBACK_MS
-
-/**
- * Tracks commands recently dispatched through `runSessionTerminalCommand` so rapid clicks do not
- * reuse a terminal before the next activity poll reports the first command as running.
- */
-const recentCommandByRuntimeKey = new Map<string, RecentCommandRecord>()
-
-/**
- * Terminals that received unsubmitted text (`submit: false`, such as `pi --session <file>`).
- * Reusing them while idle would append and execute the staged prompt text.
- */
-const stagedUnsubmittedRuntimeKeys = new Set<string>()
-
-function pruneStagedUnsubmittedKeys(state: TerminalState) {
-  for (const runtimeKey of stagedUnsubmittedRuntimeKeys) {
-    const stillPresent = Object.values(state.groups).some((group) =>
-      group.tabs.some((tab) =>
-        tab.panes.some(
-          (pane) =>
-            runtimeKey.endsWith(`::${pane.terminalId}`) && state.exits[runtimeKey] === undefined,
-        ),
-      ),
-    )
-    if (!stillPresent) stagedUnsubmittedRuntimeKeys.delete(runtimeKey)
-  }
-}
-
-function noteStagedUnsubmitted(runtimeKey: string) {
-  pruneStagedUnsubmittedKeys(useTerminalStore.getState())
-  stagedUnsubmittedRuntimeKeys.add(runtimeKey)
-  while (stagedUnsubmittedRuntimeKeys.size > MAX_RECENT_COMMAND_RECORDS) {
-    const oldest = stagedUnsubmittedRuntimeKeys.values().next().value
-    if (oldest === undefined) break
-    stagedUnsubmittedRuntimeKeys.delete(oldest)
-  }
-}
-
-function isRecentCommandSettled(record: RecentCommandRecord, now: number, currentRevision: number) {
-  const elapsed = now - record.sentAt
-  return (
-    elapsed >= RECENT_COMMAND_SETTLE_MS ||
-    (currentRevision > record.revision && elapsed >= TERMINAL.ACTIVITY_POLL_MS)
-  )
-}
-
-function pruneRecentCommandRecords(now: number, currentRevision: number) {
-  for (const [key, record] of recentCommandByRuntimeKey) {
-    if (isRecentCommandSettled(record, now, currentRevision)) {
-      recentCommandByRuntimeKey.delete(key)
-    }
-  }
-  while (recentCommandByRuntimeKey.size > MAX_RECENT_COMMAND_RECORDS) {
-    const oldest = recentCommandByRuntimeKey.keys().next().value
-    if (oldest === undefined) break
-    recentCommandByRuntimeKey.delete(oldest)
-  }
-}
-
-function hasUnsettledRecentCommand(runtimeKey: string) {
-  const record = recentCommandByRuntimeKey.get(runtimeKey)
-  if (record === undefined) return false
-  if (isRecentCommandSettled(record, Date.now(), useTerminalActivityStore.getState().revision)) {
-    recentCommandByRuntimeKey.delete(runtimeKey)
-    return false
-  }
-  return true
-}
-
-function noteCommandDispatched(runtimeKey: string) {
-  const now = Date.now()
-  const revision = useTerminalActivityStore.getState().revision
-  pruneRecentCommandRecords(now, revision)
-  recentCommandByRuntimeKey.delete(runtimeKey)
-  recentCommandByRuntimeKey.set(runtimeKey, { revision, sentAt: now })
-}
-
-function orderedTabs(group: TerminalGroupState) {
-  const activeTab = group.tabs.find((tab) => tab.id === group.activeTabId)
-  const others = group.tabs.filter((tab) => tab.id !== group.activeTabId).reverse()
-  return activeTab === undefined ? others : [activeTab, ...others]
-}
-
-function orderedPanes(tab: TerminalTabState) {
-  const activePane = tab.panes.find((pane) => pane.terminalId === tab.activePaneId)
-  const others = tab.panes.filter((pane) => pane.terminalId !== tab.activePaneId)
-  return activePane === undefined ? others : [activePane, ...others]
-}
-
-interface ReusableIdlePane {
-  readonly tabId: string
-  readonly terminalId: string
-  readonly client: TerminalInputClient
-}
-
-function isReusableIdlePane(
-  ownerKey: string,
-  state: TerminalState,
-  pane: TerminalPaneState,
-  cwd: string,
-) {
-  if (pane.cwd !== cwd || pane.launchEnv !== undefined) return false
-  const runtimeKey = runtimeKeyOf(ownerKey, pane.terminalId)
-  if (stagedUnsubmittedRuntimeKeys.has(runtimeKey)) return false
-  if (state.exits[runtimeKey] !== undefined) return false
-  if (getTerminalActivityStatus(ownerKey, pane.terminalId) !== 'idle') return false
-  if (getTerminalProjectActionPending(ownerKey, pane.terminalId)) return false
-  if (terminalInputDispatcher.hasPendingProjectAction(ownerKey, pane.terminalId)) return false
-  if (hasUnsettledRecentCommand(runtimeKey)) return false
-  return true
-}
-
-function findReusableIdlePane(ownerKey: string, layoutOwnerKey: string, cwd: string) {
-  const state = useTerminalStore.getState()
-  const group = state.groups[layoutOwnerKey]
-  if (group === undefined) return null
-
-  for (const tab of orderedTabs(group)) {
-    if (tab.id.startsWith(SETUP_TAB_ID_PREFIX)) continue
-    for (const pane of orderedPanes(tab)) {
-      if (!isReusableIdlePane(ownerKey, state, pane, cwd)) continue
-      const client = terminalInputDispatcher.acquire(ownerKey, pane.terminalId)
-      const snapshot = client.snapshot()
-      if (
-        snapshot.queuedChunks === 0 &&
-        !snapshot.waiting &&
-        snapshot.error === null &&
-        !snapshot.shellGone
-      ) {
-        return {
-          tabId: tab.id,
-          terminalId: pane.terminalId,
-          client,
-        } satisfies ReusableIdlePane
-      }
-      client.release()
-    }
-  }
-  return null
 }
 
 function focusMountedTerminalPane(terminalId: string) {
@@ -227,12 +72,18 @@ export function runSessionTerminalCommand(input: SessionTerminalCommand) {
     const reusable = findReusableIdlePane(input.ownerKey, layoutOwnerKey, input.cwd)
     if (reusable !== null) {
       const enqueueResult = reusable.client.enqueue(payload)
-      reusable.client.release()
-      if (enqueueResult.status !== 'accepted') return null
+      if (enqueueResult.status !== 'accepted') {
+        reusable.client.release()
+        return null
+      }
       revealTerminalLayout(input.ownerKey, layoutOwnerKey)
       store.setActiveTab(layoutOwnerKey, reusable.tabId)
       store.setActivePane(layoutOwnerKey, reusable.tabId, reusable.terminalId)
-      noteCommandDispatched(runtimeKeyOf(input.ownerKey, reusable.terminalId))
+      trackSessionCommandDispatch(
+        runtimeKeyOf(input.ownerKey, reusable.terminalId),
+        input.submit,
+        reusable.client,
+      )
       focusMountedTerminalPane(reusable.terminalId)
       return reusable.terminalId
     }
@@ -251,19 +102,13 @@ export function runSessionTerminalCommand(input: SessionTerminalCommand) {
   }
   const client = terminalInputDispatcher.acquire(input.ownerKey, terminalId)
   const enqueueResult = client.enqueue(payload)
-  // Queued input keeps the dispatcher state alive until the pane attaches and drains it.
-  client.release()
-  if (enqueueResult.status !== 'accepted') return null
-  const runtimeKey = runtimeKeyOf(input.ownerKey, terminalId)
-  if (input.submit === false) noteStagedUnsubmitted(runtimeKey)
-  else noteCommandDispatched(runtimeKey)
+  if (enqueueResult.status !== 'accepted') {
+    client.release()
+    return null
+  }
+  trackSessionCommandDispatch(runtimeKeyOf(input.ownerKey, terminalId), input.submit, client)
   focusMountedTerminalPane(terminalId)
   return terminalId
-}
-
-export function resetRecentSessionTerminalCommandsForTests() {
-  recentCommandByRuntimeKey.clear()
-  stagedUnsubmittedRuntimeKeys.clear()
 }
 
 function hasPane(groups: TerminalState['groups'], terminalId: string) {
