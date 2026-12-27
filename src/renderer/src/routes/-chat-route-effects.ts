@@ -5,7 +5,11 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { useEffect, useRef } from 'react'
 import { useBranchSummaryStore, useChatStore } from '@/features/chat/state'
 import { useGitStore } from '@/features/git/state'
-import { useSessionStatusStore, useSessionStore } from '@/features/sessions/state'
+import {
+  useSessionRemovalStore,
+  useSessionStatusStore,
+  useSessionStore,
+} from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { createRendererLogger } from '@/shared/lib/logger'
 
@@ -37,6 +41,18 @@ function useRouteWorkspace(
   useEffect(() => {
     void showSessionWorkspace(sessionId, { branchId, nodeId })
   }, [showSessionWorkspace, branchId, nodeId, sessionId])
+}
+
+/**
+ * The store shows no Session although the route names one. A Session being archived or deleted was
+ * left on purpose: with no neighbour to open, the store is empty until the navigation home lands,
+ * and following the route meanwhile would reopen it.
+ */
+function routeUnfollowed(activeSessionId: SessionId | null, routeSessionId: SessionId) {
+  return (
+    activeSessionId === null &&
+    !useSessionRemovalStore.getState().removals.has(String(routeSessionId))
+  )
 }
 
 interface StoreFollowsRouteInput {
@@ -109,7 +125,7 @@ function useStoreFollowsRoute({
     // navigation settles and the route still names another Session, the store follows the route.
     if (
       activeSessionId !== routeSessionId &&
-      (routeChanged || activeSessionId === null || navigationSettled)
+      (routeChanged || navigationSettled || routeUnfollowed(activeSessionId, routeSessionId))
     ) {
       setActiveSession(routeSessionId)
     }

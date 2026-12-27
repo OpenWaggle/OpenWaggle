@@ -9,17 +9,9 @@ import type { DesktopFenceRepositoryShape } from '../ports/desktop-fence-reposit
 import type { DesktopOwnerRepositoryShape } from '../ports/desktop-owner-repository'
 import type { DesktopServiceCommandQueue } from './desktop-service-command-queue'
 import { desktopUnavailableError } from './desktop-service-errors'
+import { createDesktopLease, type DesktopLease } from './desktop-service-lease'
 
 const DRAINING_POLL_TIMEOUT_MS = 100
-
-interface DesktopLease {
-  readonly id: string
-  readonly guiInstanceId: string
-  lastSeen: number
-  ready: boolean
-  polling: boolean
-  draining: boolean
-}
 
 /** How long a lease lives without a poll or heartbeat, and how long a poll waits for commands. */
 export interface DesktopLeaseTiming {
@@ -118,17 +110,12 @@ export class DesktopServiceLeases {
       await Effect.runPromise(
         this.input.owners.activate({ guiInstanceId, hostInstanceId: this.hostInstanceId() }),
       )
-      const owner = current ?? {
-        id: globalThis.crypto.randomUUID(),
-        guiInstanceId,
-        lastSeen: Date.now(),
-        ready: false,
-        polling: false,
-        draining: false,
-      }
+      const revision = this.input.queue.revision()
+      const owner: DesktopLease = current ?? createDesktopLease(guiInstanceId, revision)
       this.lease = owner
       owner.ready = false
       owner.lastSeen = Date.now()
+      owner.seenRevision = revision
       const fences = await this.readFences()
       this.require(owner.id)
       return {
@@ -210,14 +197,13 @@ export class DesktopServiceLeases {
     owner.polling = true
     owner.lastSeen = Date.now()
     try {
-      const revision = this.input.queue.revision()
       let commands = this.input.queue.take(leaseId)
       if (commands.length === 0 && this.input.queue.cancelledFor(leaseId).length === 0) {
         // Shutdown still requires a fresh snapshot after admission closes. Keep these
         // polls paced but prompt: two normal long polls consume the entire quit budget.
         await this.input.queue.wait(
           signal,
-          revision,
+          owner.seenRevision,
           owner.draining
             ? DRAINING_POLL_TIMEOUT_MS
             : (this.input.timing?.pollTimeoutMs ?? DESKTOP_SERVICE_LIMITS.pollTimeoutMs),
@@ -226,8 +212,11 @@ export class DesktopServiceLeases {
         this.require(leaseId, true)
         commands = this.input.queue.take(leaseId)
       }
+      // Read first: a change while the fences are read ends the next poll at once.
+      const revision = this.input.queue.revision()
       const fences = await this.readFences()
       this.require(leaseId, true)
+      if (!signal.aborted) owner.seenRevision = revision
       owner.lastSeen = Date.now()
       const response: DesktopServiceResponse = {
         operation: 'poll',

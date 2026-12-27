@@ -1,3 +1,4 @@
+import { DESKTOP_SERVICE_LIMITS } from '@shared/types/desktop-service'
 import { Cause, Effect, Exit, Option } from 'effect'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isIndeterminateDesktopOperation } from '../desktop-service-errors'
@@ -55,6 +56,33 @@ describe('desktop mutation release acknowledgement', () => {
     await acknowledgeReleasedFence(instance, lease, record)
     await expect(pending).resolves.toMatchObject({ _tag: 'Success', value: 'done' })
     expect(instance.records.size).toBe(0)
+  })
+
+  it('answers a poll at once with a release that landed between two polls', async () => {
+    const { instance, lease, pending, record } = await releasedMutation()
+    const poll = instance.poll(lease)
+    // No timer advances: the release has no command, so a poll that only waits for the next wake
+    // would hold the mutation for its whole timeout.
+    await expect(poll).resolves.toMatchObject({ commands: [], fences: [record] })
+    await acknowledgeReleasedFence(instance, lease, record)
+    await expect(pending).resolves.toMatchObject({ _tag: 'Success', value: 'done' })
+  })
+
+  it('parks the next poll once the desktop has seen every change', async () => {
+    const { instance, lease, pending, record } = await releasedMutation()
+    await instance.poll(lease)
+    await acknowledgeReleasedFence(instance, lease, record)
+    await pending
+    // The acknowledgement itself woke the queue; one poll reports it.
+    await instance.poll(lease)
+    let answered = false
+    const parked = instance.poll(lease).then(() => {
+      answered = true
+    })
+    await vi.advanceTimersByTimeAsync(DESKTOP_SERVICE_LIMITS.pollTimeoutMs - 1)
+    expect(answered).toBe(false)
+    await vi.advanceTimersByTimeAsync(1)
+    await parked
   })
 
   it('reports broker closure after the mutation as indeterminate and retains its release record', async () => {

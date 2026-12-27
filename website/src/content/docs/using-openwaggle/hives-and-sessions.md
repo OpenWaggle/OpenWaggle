@@ -180,7 +180,7 @@ Sending new work to a worker that cleanup archived brings it back in the same st
 
 ## Archive or delete a whole Hive
 
-In the app, **Archive session** and **Delete session** act on the session and every worker under it. Archiving a Queen archives her whole Hive, and deleting her deletes it.
+In the app, **Archive session** and **Delete session** act on the session and every worker under it. Archiving a Queen archives her whole Hive, and deleting her deletes it. The session leaves the sidebar right away while OpenWaggle finishes in the background. If it cannot be archived or deleted, a message says why and the sidebar shows what was kept.
 
 - **Archive session** archives the session first, then each worker under it, parents before their own workers. Archiving stops any run still going in them. Workers that were already archived stay as they were.
 - **Unarchive session**, or **Restore** on the **Archived items** page, brings back the session and the workers its archive took along. A worker archived on its own, by you, an agent or cleanup, stays archived, and so do the workers under it. Archiving and restoring a worker this way counts as interacting with it, so cleanup leaves the workers that came back alone.

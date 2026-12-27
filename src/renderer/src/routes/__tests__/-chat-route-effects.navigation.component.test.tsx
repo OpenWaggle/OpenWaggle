@@ -3,7 +3,7 @@ import type { SessionDetail } from '@shared/types/session'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
-import { useSessionStore } from '@/features/sessions/state'
+import { beginSessionRemoval, useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useChatRouteEffects } from '../-chat-route-effects'
 import { testRouterStatus as router } from './-chat-route-router-status'
@@ -60,6 +60,25 @@ describe('the chat store and the routed Session', () => {
       clearDraftBranchForSession: vi.fn(),
       showSessionWorkspace: vi.fn().mockResolvedValue(undefined),
     })
+  })
+
+  it('does not reopen a routed Session that was left because it is being removed', () => {
+    const routed = SessionId('removed-session')
+    const detail = sessionDetail('removed-session')
+    useChatStore.setState({
+      activeSessionId: routed,
+      activeSession: detail,
+      sessionById: new Map([[routed, detail]]),
+    })
+    renderHook(() =>
+      useChatRouteEffects({ branchId: null, diffOpen: false, nodeId: null, sessionId: routed }),
+    )
+
+    const endRemoval = beginSessionRemoval([routed])
+    act(() => useChatStore.getState().setActiveSession(null))
+
+    expect(useChatStore.getState().activeSessionId).toBeNull()
+    endRemoval()
   })
 
   // PR 391 review R2 P3-8: with the store following the route only when the route moved, a

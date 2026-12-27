@@ -23,25 +23,6 @@ Load when touching `session-control` code, the Run lifecycle in `agent-kernel`, 
 - The window reports the Session on screen with the one-way `desktop-notifications:set-viewing-session` send, from the route, not from ChatPanel: many ChatPanel tests mock `api` partially.
 - Notification sounds are synthesized with Web Audio in the renderer (`notification-sounds.ts`); there are no bundled audio files.
 
-## A replace must not wait on its Run while holding the attachment transition
-
-The Session Control dispatcher holds a Session's attachment transition for a whole non-interrupt
-command. `replace` waits there for the interrupted Run to settle, and that Run's teardown
-(`withRunAttachmentCleanup`) releases its attachments under the same transition before it
-settles. Every replace of a live classic Run deadlocked: the Worker stayed `active`, the replacing
-Queen's Hive tool call never returned (the dispatch is uninterruptible), and GUI Stop on the
-Queen waited on a Run that could not settle, so the renderer showed "Timed out waiting for the
-Local Session Host" while the Host kept serving other Sessions. Host restart then recovered both
-Runs as `interrupted-by-host-loss` and paused the Worker queue with `host-lost`.
-
-The replacement now lends its transition to exactly the awaited Run
-(`lendSessionAttachmentTransitionToSettlingRun`, borrower named by `settlingRunId`); every other
-operation stays excluded. Explicit Waggle teardown runs `cleanupUnreferenced`, which would delete
-the replacement's bound attachments, so it does not borrow: replacing a live explicit Waggle Run
-can still deadlock. GUI/CLI `interrupt` now waits at most `RUN_INTERRUPTION_SETTLEMENT_WAIT_MS`
-for settlement and then answers `interruption-requested`. The wait must be marked
-`Effect.interruptible`, or the dispatcher's uninterruptible region makes the timeout wait too.
-
 ## Filed under "Renderer And Session Memory"
 
 - `session_nodes.id` is a global primary key, but Pi fork files keep the source entry ids, so every fork and clone failed with `UNIQUE constraint failed: session_nodes.id` (ADR 0041). The fork file is re-keyed before projection. GUI message actions must resolve the persisted node, not the message id: a row sent in the current window keeps its optimistic id after reconciliation, and Pi rejects it as a fork target. The loaded `SessionWorkspace` is not refreshed after a run, so fork and clone read the Host workspace again for a just-sent message or the current branch head. Inline visualizations live in the rendering Session's store, so the Host fork path must set `visualizationSessionId` on copied assistant messages (via the fork's new→source id map); without it a fork showed "The visualization source is outside this session."

@@ -8,6 +8,7 @@ const NOTHING_KEPT = { keptChatFolders: [] }
 
 const mocks = vi.hoisted(() => ({
   archiveSession: vi.fn(),
+  listSessionsByIds: vi.fn(async () => []),
   showConfirm: vi.fn(),
   archiveWorkspaceOwner: vi.fn(),
   deleteWorkspaceOwner: vi.fn(),
@@ -25,7 +26,7 @@ beforeEach(() => {
   mocks.deleteWorkspaceOwner.mockReset().mockResolvedValue(undefined)
 })
 
-it('shows the deletion reason without transport details and does not navigate away', async () => {
+it('shows the deletion reason without transport details', async () => {
   const sessionId = SessionId('queen')
   const reason = "Delete this session's Workers before deleting their Queen session."
   const showToast = vi.fn()
@@ -56,7 +57,6 @@ it('shows the deletion reason without transport details and does not navigate aw
   await vi.waitFor(() => {
     expect(showToast).toHaveBeenCalledWith(`Failed to delete session: ${reason}`)
   })
-  expect(navigate).not.toHaveBeenCalled()
 })
 
 it('refreshes a committed archive after cleanup fails and preserves that error if reload also fails', async () => {
@@ -147,15 +147,18 @@ function navigation(input: {
   readonly activeSessionId: SessionId | null
   readonly visibleSessionIds: readonly SessionId[]
   readonly listed?: (id: SessionId) => boolean
-  readonly draftOpen?: () => boolean
 }) {
+  let active = input.activeSessionId
   return {
-    getActiveSessionId: vi.fn(() => input.activeSessionId),
-    hasDraftSession: () => input.draftOpen?.() ?? false,
+    getActiveSessionId: () => active,
     getVisibleSessionIds: () => input.visibleSessionIds,
     isSessionListed: input.listed ?? (() => true),
-    selectSession: vi.fn(),
-    clearActiveSession: vi.fn(),
+    selectSession: vi.fn((id: SessionId) => {
+      active = id
+    }),
+    clearActiveSession: vi.fn(() => {
+      active = null
+    }),
     isOnSidebarPage: () => false,
   }
 }
@@ -285,25 +288,24 @@ it('removes the workspace panels of a Session only once the Host deleted it', as
   expect(mocks.deleteWorkspaceOwner).toHaveBeenCalledTimes(1)
 })
 
-it('opens the neighbour after deleting the open session, although deletion clears it first', async () => {
+it('opens the neighbour after deleting the open session, before the Host answers', async () => {
   const [a, b] = [SessionId('a'), SessionId('b')]
-  let active: SessionId | null = a
+  const deletion = Promise.withResolvers<void>()
   const harness = archiveActions({
     activeSessionId: a,
     visibleSessionIds: [a, b],
-    deleteSession: async () => {
-      // The real chat store drops the active session before the IPC resolves.
-      active = null
-    },
+    deleteSession: () => deletion.promise,
   })
-  harness.removalNavigation.getActiveSessionId.mockImplementation(() => active)
 
   harness.actions.delete(a)
 
-  await vi.waitFor(() => expect(harness.selectSession).toHaveBeenCalledWith(b))
+  expect(harness.selectSession).toHaveBeenCalledWith(b)
+  deletion.resolve()
+  await vi.waitFor(() => expect(mocks.deleteWorkspaceOwner).toHaveBeenCalledWith('a'))
+  expect(harness.selectSession).toHaveBeenCalledOnce()
 })
 
-it('skips a neighbour that was archived while the removal ran', async () => {
+it('skips a neighbour that is being removed too', async () => {
   const [a, b, c] = [SessionId('a'), SessionId('b'), SessionId('c')]
   const { actions, selectSession } = archiveActions({
     activeSessionId: a,
@@ -314,27 +316,4 @@ it('skips a neighbour that was archived while the removal ran', async () => {
   actions.archive(a)
 
   await vi.waitFor(() => expect(selectSession).toHaveBeenCalledWith(c))
-})
-
-it('leaves a user who opened a new session during the removal where they are', async () => {
-  const [a, b] = [SessionId('a'), SessionId('b')]
-  let active: SessionId | null = a
-  let draftOpen = false
-  const harness = archiveActions({
-    activeSessionId: a,
-    visibleSessionIds: [a, b],
-    draftOpen: () => draftOpen,
-  })
-  harness.removalNavigation.getActiveSessionId.mockImplementation(() => active)
-  mocks.archiveSession.mockImplementation(async () => {
-    active = null
-    draftOpen = true
-  })
-
-  harness.actions.archive(a)
-
-  await vi.waitFor(() => expect(mocks.archiveSession).toHaveBeenCalled())
-  await new Promise((resolve) => setTimeout(resolve, 0))
-  expect(harness.selectSession).not.toHaveBeenCalled()
-  expect(harness.clearActiveSession).not.toHaveBeenCalled()
 })
