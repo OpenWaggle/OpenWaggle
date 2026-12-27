@@ -114,6 +114,10 @@ describe('the list (stories 35 and 37)', () => {
     await renderPullRequestsPage()
 
     expect(await screen.findByText('No source control host connected')).toBeTruthy()
+    // Failed against "Sign in to GitHub with gh, or save a token", which named one provider.
+    expect(
+      screen.getByText(/^Sign in with gh, glab or src, or save a token in Settings > Connections/u),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open Connections' })).toBeTruthy()
   })
 
