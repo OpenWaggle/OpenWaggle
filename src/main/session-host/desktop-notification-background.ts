@@ -47,8 +47,11 @@ function resumeSwitch(settings: SettingsServiceShape) {
 /**
  * The Session Host's Desktop notifications (ADR 0062): observes the Host's own events, decides
  * when a notification is due, and serves the outstanding ones to the desktop app.
+ *
+ * Marked pure: only the Host runs it, and the bundler keeps a top-level call it cannot tell is pure,
+ * which held the whole feature (25 KB) in the commands' bundle.
  */
-export const runDesktopNotificationsBackground = Effect.gen(function* () {
+export const runDesktopNotificationsBackground = /* @__PURE__ */ Effect.gen(function* () {
   const eventRuntime = tryGetSessionHostEventRuntime()
   if (!eventRuntime) return
   const facts = yield* DesktopNotificationFacts

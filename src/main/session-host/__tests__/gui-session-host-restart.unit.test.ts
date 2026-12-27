@@ -7,7 +7,7 @@ import {
 } from '../gui-session-host-restart'
 import type { GuiSessionHostClient } from '../gui-stale-session-host-state'
 import { resolveLocalSessionHostPaths } from '../local-session-paths'
-import type { SessionHostRestartOutcome } from '../session-host-restart'
+import type { SessionHostRestartOutcome } from '../session-host-restart-types'
 
 vi.mock('../../desktop-ui', () => ({ showMessageBox: vi.fn() }))
 
@@ -91,6 +91,57 @@ describe('the window’s stale Session Host check (ADR 0109)', () => {
     lookup.resolve('failed')
     await checking
     expect(published.some((patch) => patch.stale === true)).toBe(false)
+  })
+
+  it.each([
+    ['cancelled', { state: 'cancelled', activeRuns: 1 }],
+    ['failed', { state: 'start-failed', detail: 'no answer' }],
+  ] as const)(
+    'checks a Host the window attached to while a restart ran that was %s',
+    async (_name, outcome) => {
+      const question = Promise.withResolvers<void>()
+      const { service, published } = harness({
+        host: 'ok',
+        restart: vi.fn(async () => {
+          await question.promise
+          return outcome
+        }),
+      })
+      const restarting = service.restart('window')
+      await service.check()
+      expect(published).toEqual([{ restart: { state: 'restarting' } }])
+      question.resolve()
+      await restarting
+      await vi.waitFor(() => expect(published.at(-1)).toMatchObject({ stale: false }))
+    },
+  )
+
+  it('keeps what the newest check said when an older one answers later', async () => {
+    const old = Promise.withResolvers<UserLookupResult>()
+    const { service, published } = harness({
+      readHostUserLookup: vi
+        .fn<() => Promise<UserLookupResult>>()
+        .mockReturnValueOnce(old.promise)
+        .mockResolvedValue('ok'),
+    })
+    const first = service.check()
+    await service.check()
+    old.resolve('failed')
+    await first
+    expect(published).toEqual([{ stale: false }])
+  })
+
+  it('keeps a failed restart’s message when a check from before it answers', async () => {
+    const lookup = Promise.withResolvers<UserLookupResult>()
+    const { service, published } = harness({
+      readHostUserLookup: () => lookup.promise,
+      restart: vi.fn(async () => ({ state: 'kill-refused', reason: 'no-record' }) as const),
+    })
+    const checking = service.check()
+    await service.restart('window')
+    lookup.resolve('failed')
+    await checking
+    expect(published.at(-1)).toEqual({ stale: true })
   })
 })
 
