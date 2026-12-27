@@ -96,11 +96,14 @@ export function createTanstackSourceChangeRequestDriver(
       ) => Promise<ChangeRequestOutcome<T>>,
     ) =>
     (target: ChangeRequestTarget, ...args: A) => {
+      const read = () =>
+        withSource(options, client, scopeOf(target, write), (session) =>
+          run(session, target, ...args),
+        )
+      if (!write) return read()
       // A write forgets what was read of its request, so nothing after it answers the state before.
-      if (write) pulls.forget(target)
-      return withSource(options, client, scopeOf(target, write), (session) =>
-        run(session, target, ...args),
-      )
+      const ended = pulls.forget(target)
+      return read().finally(ended)
     }
   /** A read of one request. */
   const read = bound(false)

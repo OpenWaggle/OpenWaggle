@@ -53,7 +53,7 @@ function heldPull(target: ChangeRequestTarget) {
 /**
  * One request's metadata; a 404 that names the request answers `no-change-request`, and a request
  * screening holds is not read (`isHeld`). A read of the same request under way is shared, and
- * what it found is remembered for `visiblePull`.
+ * the memory keeps what it found for `visiblePull`.
  */
 export async function readPull(session: SourceSession, target: ChangeRequestTarget) {
   const reply = await session.pulls.read(target, () =>
@@ -67,7 +67,6 @@ export async function readPull(session: SourceSession, target: ChangeRequestTarg
     }),
   )
   if (!reply.ok) return reply
-  session.pulls.remember(target, isHeld(reply.value))
   return isHeld(reply.value) ? heldPull(target) : reply
 }
 
