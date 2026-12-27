@@ -46,7 +46,7 @@ const mergeWith = (method: 'merge' | 'squash') =>
 
 const SQUASH_MERGE = ['PUT', `${MR}/merge`, { sha: HEAD, squash: true }]
 
-describe('the squash flag after a refused GitLab squash merge', () => {
+describe('the squash flag around a GitLab merge', () => {
   // gitlab-driver-merge.ts afterSquashRefused: `const restored = await setSquashFlag(api, target, false)`.
   it('afterSquashRefused puts the flag back off when GitLab refuses the merge with a reason', async () => {
     const { driver, calls } = gitlab([
@@ -137,5 +137,14 @@ describe('the squash flag after a refused GitLab squash merge', () => {
       message:
         "Branch cannot be merged OpenWaggle cleared the merge request's squash setting for this merge, and it may stay set to keep its commits.",
     })
+  })
+
+  // gitlab-driver-merge.ts flagToClear: `const clear = !squash && allowed.length > 1 && request.value.squash`.
+  it('flagToClear sends no clear for a merge commit on a project that never squashes', async () => {
+    // GitLab ignores a stored flag the project's rule overrides, so a clear would be a needless
+    // write, refused to a person who may merge but not edit.
+    const { driver, calls } = gitlab([squashState(true, false, true), ok({ state: 'merged' })])
+    expect(await driver.runAction?.(TARGET, mergeWith('merge'))).toEqual({ ok: true, value: null })
+    expect(sent(calls).slice(1)).toEqual([['PUT', `${MR}/merge`, { sha: HEAD, squash: false }]])
   })
 })

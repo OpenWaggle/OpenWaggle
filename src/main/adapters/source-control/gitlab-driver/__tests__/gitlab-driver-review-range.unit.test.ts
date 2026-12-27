@@ -139,4 +139,17 @@ describe('a range by GitLab line counters', () => {
       end: { line_code: `${PATH_HASH}_12_13`, type: null, old_line: 12, new_line: 13 },
     })
   })
+
+  // gitlab-diff-line.ts lineRangeOf: `const filePath = entry.new_path === '' ? entry.old_path : entry.new_path`.
+  it('hashes a renamed file by its new path, as Gitlab::Diff::File#file_path does', async () => {
+    const renamed = { ...entry(MIXED), old_path: 'docs/notes.md', new_path: 'docs/guide.md' }
+    /** `sha1('docs/guide.md')`. */
+    const NEW_PATH_HASH = '792c5649f33953ebcf6e2bc482672e64ddd59a36'
+    expect(
+      await lineRangeOf(renamed, { ...comment('right', 11, 13), path: 'docs/guide.md' }),
+    ).toEqual({
+      start: { line_code: `${NEW_PATH_HASH}_12_11`, type: 'new', old_line: null, new_line: 11 },
+      end: { line_code: `${NEW_PATH_HASH}_12_13`, type: null, old_line: 12, new_line: 13 },
+    })
+  })
 })
