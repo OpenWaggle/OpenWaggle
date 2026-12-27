@@ -93,6 +93,11 @@ function worded(requester: string, template: string) {
   )
 }
 
+/** What a grant under the requester lets the agent do, in its host's words. */
+export function pullRequestCapabilityLabel(requester: string) {
+  return worded(requester, 'Change a {noun}')
+}
+
 /** The sign the requester's host numbers its requests by: `!` on GitLab, `#` elsewhere. */
 function requestSign(requester: string) {
   return requester === MERGE_REQUEST_REQUESTER ? '!' : '#'

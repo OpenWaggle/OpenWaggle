@@ -214,6 +214,15 @@ describe('allowScopeChoices for the pull request tools', () => {
     }
     expect(ribbonTargetLine(key)).toBe('odd:thing · Change a pull request')
   })
+
+  // agent-authorization-labels.ts: the fallback said "Change a pull request" for any requester.
+  it('names a GitLab key that does not read as a write in merge request words', () => {
+    const key = {
+      ...pullRequestScopeKey('comment', 'gitlab.com/acme/app#3', 'gitlab'),
+      resource: 'odd:thing',
+    }
+    expect(ribbonTargetLine(key)).toBe('odd:thing · Change a merge request')
+  })
 })
 
 describe('queuedRequestCount', () => {
