@@ -1,9 +1,25 @@
 import { describe, expect, it } from 'vitest'
 import { TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES } from '../tanstack-source-change-request-driver'
-import { bodyOf, HEAD, pathOf, refusal, reply, REPOSITORY, TARGET } from './source-fake-server'
+import {
+  bodyOf,
+  HEAD,
+  json,
+  pathOf,
+  refusal,
+  reply,
+  REPOSITORY,
+  TARGET,
+} from './source-fake-server'
 import { checkRuns, files, mergeChecks, pull, pullRow, sourceDriver } from './source-replies'
 
 /* Write routes and bodies come from Source's API reference; no write went to a real host. */
+
+/** Source's refusal of a create whose head's request is open, as the live host answered it. */
+const alreadyTracked = () =>
+  json(
+    { error: 'Pull request #7 already tracks feature/thing → main', existing: 7 },
+    { status: 422 },
+  )
 
 const OTHER = 'c0c1c2c3c4c5c6c7c8c9c0c1c2c3c4c5c6c7c8c9'
 
@@ -161,11 +177,11 @@ describe('TanStack Source actions and create', () => {
     ])
   })
 
-  // The refusal's words are invented: Source's reference gives no create refusal, and no create was
-  // sent live (ADR 0109).
+  // source-driver-create.ts matched invented words ("already exists"); Source's own, read live on
+  // 27 Dec 2026, say the request "already tracks" the head and base, and it answered a refusal.
   it('answers the open request of the head, as already open, when a create is refused because it exists', async () => {
     const { driver } = sourceDriver([
-      refusal(422, 'A pull request for this branch already exists'),
+      alreadyTracked,
       reply({ items: [pullRow({ head: 'feature/thing', githubHeadLabel: null })], next: null }),
     ])
 
@@ -185,7 +201,7 @@ describe('TanStack Source actions and create', () => {
   // and the notice did not say it was not a draft.
   it('says the request already open is not a draft when a draft was asked for', async () => {
     const { driver } = sourceDriver([
-      refusal(422, 'A pull request for this branch already exists'),
+      alreadyTracked,
       reply({ items: [pullRow({ head: 'feature/thing', githubHeadLabel: null })], next: null }),
     ])
 

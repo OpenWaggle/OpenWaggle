@@ -22,8 +22,8 @@ import { findForBranch, readDefaultBranch, readSummary } from './source-driver-r
  * fork's branch as the head, so a head in another repository is refused before anything is sent.
  * A create that failed in a way that may still have left the request open (a lost answer, or a
  * refusal that says it exists) looks for the open request of that head and base, and answers it,
- * saying it was already open, when it is there. The create body and its `{ number }` answer are
- * not in Source's reference and were never sent live (ADR 0109).
+ * saying it was already open, when it is there. The create body and its answer, `{ number,
+ * moderation, visibility, htmlUrl, … }` with 201, were read live on 27 Dec 2026 (ADR 0109).
  */
 
 const CreatedSchema = Schema.Struct({
@@ -42,6 +42,12 @@ function isFork(target: ChangeRequestRepositoryTarget, payload: OpenChangeReques
   )
 }
 
+/**
+ * Source's refusal of a create for a head and base whose request is open (422, read live on
+ * 27 Dec 2026): `{ error: "Pull request #6 already tracks qa/conversation → main", existing: 6 }`.
+ */
+const ALREADY_TRACKS = /\bPull request #\d+ already tracks\b/u
+
 async function existingRequest(
   session: SourceSession,
   target: ChangeRequestRepositoryTarget,
@@ -49,7 +55,8 @@ async function existingRequest(
   base: string,
   failure: ChangeRequestFailure,
 ) {
-  if (!createMayHaveOpened(failure)) return failure
+  const tracked = failure.code === 'rejected' && ALREADY_TRACKS.test(failure.message)
+  if (!tracked && !createMayHaveOpened(failure)) return failure
   const found = await findForBranch(session, target, payload.headRef)
   if (!found.ok || found.value.state === 'closed' || found.value.state === 'merged') return failure
   if (found.value.baseRef !== base) return failure
