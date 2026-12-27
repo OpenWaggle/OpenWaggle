@@ -1,5 +1,5 @@
-import type { SourceControlProviderId } from './change-request'
-import { SOURCE_CONTROL_PROVIDER_CLIS, SOURCE_CONTROL_PROVIDER_IDS } from './change-request'
+import type { SOURCE_CONTROL_HOST_CHOICES, SourceControlProviderId } from './change-request'
+import { SOURCE_CONTROL_PROVIDER_CLIS } from './change-request'
 
 /** Where activating a Change request row goes (Change request open destination). */
 export const CHANGE_REQUEST_OPEN_DESTINATIONS = ['inspector', 'website'] as const
@@ -141,7 +141,7 @@ export interface SourceControlHostTokenRemoval {
 }
 
 /** The user's choice for a host: a provider, or that it runs none OpenWaggle knows. */
-export const SOURCE_CONTROL_HOST_CHOICES = [...SOURCE_CONTROL_PROVIDER_IDS, 'unsupported'] as const
+export { SOURCE_CONTROL_HOST_CHOICES } from './change-request'
 export type SourceControlHostChoice = (typeof SOURCE_CONTROL_HOST_CHOICES)[number]
 
 /** One row of the Settings → Connections → Source control hosts list. */

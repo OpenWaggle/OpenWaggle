@@ -6,6 +6,19 @@ import type { SourceControlAttention, SourceControlCli } from './source-control'
 export const SOURCE_CONTROL_PROVIDER_IDS = ['github', 'gitlab', 'tanstack-source'] as const
 export type SourceControlProviderId = (typeof SOURCE_CONTROL_PROVIDER_IDS)[number]
 
+/**
+ * The providers and `unsupported`, a host's choices (`SourceControlHostChoice`). Written out, not
+ * spread from the providers: a top-level spread is code the module runs as it loads, which kept
+ * `source-control.ts` and its sign-in commands in the window's first load, where nothing reads
+ * them. The type keeps the list equal to the providers'.
+ */
+export const SOURCE_CONTROL_HOST_CHOICES = [
+  'github',
+  'gitlab',
+  'tanstack-source',
+  'unsupported',
+] as const satisfies readonly [...typeof SOURCE_CONTROL_PROVIDER_IDS, 'unsupported']
+
 /** Each provider's name as a person reads it. */
 export const SOURCE_CONTROL_PROVIDER_NAMES = {
   github: 'GitHub',
