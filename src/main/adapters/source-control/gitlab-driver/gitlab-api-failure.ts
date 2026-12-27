@@ -19,6 +19,8 @@ const HTTP_CONFLICT = 409
 const HTTP_UNPROCESSABLE = 422
 const HTTP_TOO_MANY_REQUESTS = 429
 const MILLISECONDS_PER_SECOND = 1000
+/** GitLab's 403 with its own reason (lib/api/helpers.rb `forbidden!(reason)`). */
+const FORBIDDEN_REASON = /^403 Forbidden - \S/u
 /** A `RateLimit-Reset` above this is an epoch time in seconds, not a delay. */
 const EPOCH_SECONDS_FLOOR = 1_000_000_000
 
@@ -104,7 +106,10 @@ export function gitlabStatusFailure(
   const said = message === null ? `GitLab at ${context.host} answered ${status}.` : message
   if (status === HTTP_UNAUTHORIZED) return glabSignedOut(context.host)
   if (status === HTTP_FORBIDDEN) {
-    return gitlabFailure('forbidden', `${said} The glab account may not do this.`)
+    // `forbidden!(reason)` writes "403 Forbidden - <reason>", such as "Job is not retryable", a
+    // refusal of the request's state; only a bare 403 (`authorize!`) is about the account.
+    const reasoned = message !== null && FORBIDDEN_REASON.test(message)
+    return gitlabFailure('forbidden', reasoned ? said : `${said} The glab account may not do this.`)
   }
   if (status === HTTP_NOT_FOUND) return gitlabFailure('not-found', said)
   if (status === HTTP_TOO_MANY_REQUESTS) {

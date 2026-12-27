@@ -148,3 +148,13 @@ export const LIVE_STATUSES = liveAnswer(200, [
   liveStatus(902, 'fail', 'failed'),
   liveStatus(903, 'fail-too', 'failed'),
 ])
+
+/** A retry of a job that was already retried, as GitLab and glab answer it. */
+export const LIVE_NOT_RETRYABLE = liveAnswer(
+  403,
+  { message: '403 Forbidden - Job is not retryable' },
+  'glab: 403 Forbidden - Job is not retryable (HTTP 403)\n',
+)
+
+/** A job's retry, answered with the new job. */
+export const LIVE_RETRIED = liveAnswer(201, { id: 905, status: 'pending', name: 'fail-too' })

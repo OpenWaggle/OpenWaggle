@@ -3,6 +3,8 @@ import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
 import { fakeGlab, type GlabReply } from './gitlab-driver-fixtures'
 import {
   LIVE_CHECKS,
+  LIVE_NOT_RETRYABLE,
+  LIVE_RETRIED,
   LIVE_STATUSES,
   LIVE_TARGET,
   liveMergeRequest,
@@ -53,5 +55,16 @@ describe('GitLab 19.6 Free, recorded', () => {
       'job:902',
       'job:901',
     ])
+  })
+
+  it('gitlabStatusFailure gives GitLab its own reason for a 403 and no account hint', async () => {
+    const { driver } = gitlab([LIVE_RETRIED, LIVE_NOT_RETRYABLE])
+    expect(await driver.rerunChecks?.(LIVE_TARGET, { checkIds: ['job:903', 'job:902'] })).toEqual({
+      ok: true,
+      value: [
+        { checkId: 'job:903', rerun: true, detail: null },
+        { checkId: 'job:902', rerun: false, detail: '403 Forbidden - Job is not retryable' },
+      ],
+    })
   })
 })
