@@ -1,5 +1,6 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
+import { redactSourceControlText } from '../source-control-tool-redaction'
 import type {
   PullRequestToolAnswer,
   PullRequestToolCall,
@@ -18,6 +19,11 @@ const ENVELOPE_BYTES = 2_048
 /** Room for the note a cut text ends or starts with. */
 const NOTE_BYTES = 64
 const HALVES = 2
+/**
+ * The longest failure message the model gets. A failure quotes its host's words (a GitLab
+ * message, glab's stderr, a GraphQL error list), which no driver bounds the same way.
+ */
+const FAILURE_MESSAGE_CHARACTERS = 2_000
 
 /** The bytes the sections of one result may share. */
 export const PULL_REQUEST_SECTIONS_BYTES = PULL_REQUEST_RESULT_LIMIT_BYTES - ENVELOPE_BYTES
@@ -106,10 +112,18 @@ function namedRequest(value: object) {
   return named
 }
 
-/** The model-facing output of an answer. A failure's message goes out unchanged. */
+/**
+ * The model-facing output of an answer. A failure's message, which may quote the host, goes out
+ * without credentials and cut, for every tool and provider.
+ */
 export async function toolOutput(call: PullRequestToolCall, answer: PullRequestToolAnswer) {
   if (!answer.ok) {
-    const output: PullRequestToolOutput = { text: answer.message, details: answer, isError: true }
+    const message = clipped(redactSourceControlText(answer.message), FAILURE_MESSAGE_CHARACTERS)
+    const output: PullRequestToolOutput = {
+      text: message,
+      details: { ...answer, message },
+      isError: true,
+    }
     return output
   }
   const text = JSON.stringify(answer.value) ?? 'null'

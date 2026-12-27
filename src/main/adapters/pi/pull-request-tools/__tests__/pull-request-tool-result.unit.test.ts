@@ -50,7 +50,7 @@ describe('toolOutput', () => {
     expect(JSON.parse(output.text)).toMatchObject({ request: 'acme/app!7', provider: 'gitlab' })
   })
 
-  it('passes a failure message through unchanged', async () => {
+  it('passes a short failure message with no credential through unchanged', async () => {
     const output = await toolOutput(fromPartial<PullRequestToolCall>({}), {
       ok: false,
       code: 'rate-limited',
@@ -61,5 +61,35 @@ describe('toolOutput', () => {
       isError: true,
       text: 'GitHub rate-limited this account. Try again after 12:00.',
     })
+  })
+
+  it("removes credentials from a host's failure text and cuts a long one", async () => {
+    const token = `glpat-${'a'.repeat(24)}`
+    const message = `glab api could not reach GitLab at gitlab.com: ${token} https://mona:hunter2@gitlab.com/x ${'more '.repeat(1_000)}`
+
+    const output = await toolOutput(fromPartial<PullRequestToolCall>({}), {
+      ok: false,
+      code: 'unknown',
+      message,
+    })
+
+    expect(output.isError).toBe(true)
+    expect(output.text).not.toContain(token)
+    expect(output.text).not.toContain('hunter2')
+    expect(output.text).toMatch(/\[\d+ more characters cut\]$/u)
+    expect(output.text.length).toBeLessThan(2_100)
+    expect(output.details).toMatchObject({ ok: false, code: 'unknown', message: output.text })
+  })
+
+  it('removes TanStack Source tokens, new and from before the rename', async () => {
+    const tokens = ['tsp_', 'gfp_', 'gfa_', 'gfj_'].map((prefix) => `${prefix}${'b1'.repeat(16)}`)
+
+    const output = await toolOutput(fromPartial<PullRequestToolCall>({}), {
+      ok: false,
+      code: 'rejected',
+      message: `Source answered: ${tokens.join(' ')}`,
+    })
+
+    for (const token of tokens) expect(output.text).not.toContain(token)
   })
 })

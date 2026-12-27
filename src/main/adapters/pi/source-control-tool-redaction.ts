@@ -2,9 +2,12 @@ import { redactSensitiveText } from '@shared/utils/redact'
 
 /** `scheme://user:secret@` inside any text; a username alone can be a token. */
 const URL_USERINFO = /\b([a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/giu
-/** GitHub (`gho_`, `ghu_`, `ghs_`, `ghr_`, `ghp_`) and GitLab (`glpat-` and kin) tokens. */
+/**
+ * GitHub (`gho_`, `ghu_`, `ghs_`, `ghr_`, `ghp_`), GitLab (`glpat-` and kin) and TanStack Source
+ * tokens: `tsp_`, and `gfp_`, `gfa_`, `gfj_` from before its rename, which still work.
+ */
 const PROVIDER_TOKENS =
-  /\b(?:gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gl(?:pat|oas|dt|rt|ptt|cbt|imt|ft|soat|agent)-[A-Za-z0-9_-]{20,})/gu
+  /\b(?:gh[opsur]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gl(?:pat|oas|dt|rt|ptt|cbt|imt|ft|soat|agent)-[A-Za-z0-9_-]{20,}|(?:tsp|gf[paj])_[A-Za-z0-9_-]{20,})/gu
 
 /** CLI or git text with every credential it might carry removed, before it reaches the model. */
 export function redactSourceControlText(text: string) {
