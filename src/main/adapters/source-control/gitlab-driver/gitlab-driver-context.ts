@@ -23,6 +23,8 @@ export interface GitlabChangeRequestsOptions {
   readonly now?: () => number
   /** The later fields each host lacks; the driver keeps one for the life of the process. */
   readonly hostFields?: HostFields
+  /** Waits between two reads of a rebase still running; tests pass one that does not wait. */
+  readonly pause?: (ms: number) => Promise<void>
 }
 
 export function ok<T>(value: T) {

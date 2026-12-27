@@ -39,20 +39,15 @@ describe('GitLab actions', () => {
     expect(sent(calls)).toEqual([['POST', `${MR}/cancel_merge_when_pipeline_succeeds`, null]])
   })
 
-  it('closes, reopens and rebases', async () => {
-    const { driver, calls } = gitlab([ok({}), ok({}), http(202, { rebase_in_progress: true })])
-    const actions: ChangeRequestActionInput[] = [
-      { action: 'close' },
-      { action: 'reopen' },
-      { action: 'update-branch', method: 'rebase' },
-    ]
+  it('closes and reopens', async () => {
+    const { driver, calls } = gitlab([ok({}), ok({})])
+    const actions: ChangeRequestActionInput[] = [{ action: 'close' }, { action: 'reopen' }]
     for (const action of actions) {
       expect(await driver.runAction?.(TARGET, action)).toEqual({ ok: true, value: null })
     }
     expect(sent(calls)).toEqual([
       ['PUT', MR, { state_event: 'close' }],
       ['PUT', MR, { state_event: 'reopen' }],
-      ['PUT', `${MR}/rebase`, null],
     ])
   })
 

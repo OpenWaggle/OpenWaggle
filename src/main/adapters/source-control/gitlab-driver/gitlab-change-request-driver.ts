@@ -1,6 +1,8 @@
 import type {
+  ChangeRequestActionInput,
   ChangeRequestOutcome,
   ChangeRequestRepositoryTarget,
+  ChangeRequestTarget,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import { createGitlabApi, type GitlabApi } from './gitlab-api-client'
@@ -102,7 +104,11 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
     fileContents: on('fileContents', readFileContents),
     commits: on('commits', readCommits),
     permissions: on('permissions', readPermissions),
-    runAction: on('runAction', runAction),
+    runAction: on(
+      'runAction',
+      (api, target: ChangeRequestTarget, input: ChangeRequestActionInput) =>
+        runAction(api, target, input, options.pause),
+    ),
     update: on('update', updateMergeRequest),
     comment: on('comment', addComment),
     updateComment: on('updateComment', updateComment),

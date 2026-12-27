@@ -17,12 +17,14 @@ import {
 } from './gitlab-driver-context'
 import { merge } from './gitlab-driver-merge'
 import { mutate, requestInput, restWrite } from './gitlab-driver-mutation'
+import { type Pause, pause, rebase } from './gitlab-driver-rebase'
 import { repositoryOfPath } from './gitlab-driver-schemas'
 
 /*
  * Lifecycle actions, one call each but a merge (`gitlab-driver-merge.ts`) and deleting the source
  * branch, which first reads the request and the branch (three calls). "Update branch" is GitLab's
- * rebase. Each answers null: the caller reads the request again.
+ * rebase, which waits for GitLab's worker (`gitlab-driver-rebase.ts`). Each answers null: the
+ * caller reads the request again.
  */
 
 type Outcome = Promise<ChangeRequestOutcome<ChangeRequestDetail | null>>
@@ -102,6 +104,7 @@ export function runAction(
   api: GitlabApi,
   target: ChangeRequestTarget,
   input: ChangeRequestActionInput,
+  wait: Pause = pause,
 ) {
   const path = mergeRequestPath(target.repository, target.number)
   const outcome: Outcome = matchBy(input, 'action')
@@ -122,7 +125,7 @@ export function runAction(
         ? Promise.resolve(
             gitlabFailure('unsupported', 'GitLab updates a source branch by rebasing it only.'),
           )
-        : restWrite(api, target, { method: 'PUT', path: `${path}/rebase` }),
+        : rebase(api, target, wait),
     )
     .exhaustive()
   return outcome
