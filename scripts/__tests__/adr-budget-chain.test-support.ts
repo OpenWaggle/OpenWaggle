@@ -140,4 +140,8 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // startup graph 5,386 modules (ADR 0108 left them at 9,502,260 and 5,372).
   { name: 'main.startup.cli-node.bytes', from: 9_502_720, to: 9_568_256 },
   { name: 'main.startup.modules', from: 5_376, to: 5_392 },
+  // The desktop app's side of it (#707): the stale check, its state, the one restart service and its
+  // IPC, and in the renderer the stale state's hook in the first load. The banner itself is lazy.
+  { name: 'main.startup.modules', from: 5_392, to: 5_408 },
+  { name: 'renderer.initial.bytes', from: 2_031_616, to: 2_039_808 },
 ]
