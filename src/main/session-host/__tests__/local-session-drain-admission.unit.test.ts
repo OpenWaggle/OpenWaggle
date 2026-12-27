@@ -27,11 +27,12 @@ import {
 import { HOST_UI_REVISION_35_SETTLING_CHANNELS } from '@shared/types/host-ui-machine-channels/revision-35'
 import { HOST_UI_CONTRACT_VERSION, type HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import { HOST_UI_REVISION_39_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-39'
-import { HOST_UI_REVISION_40_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-40'
+import { HOST_UI_REVISION_40_PARALLEL_WAGGLE_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-40'
 import { describe, expect, it } from 'vitest'
 import { READ_ONLY_HOST_UI_CHANNELS } from '../../application/host-ui-read-only-invocation'
 import { isAdmittedWhileDraining } from '../local-session-drain-admission'
 import { ATTACHMENTS_DRAIN_DECISIONS } from './drain-decisions/attachments'
+import { CHANGE_REQUEST_DRAIN_ADMITTED } from './drain-decisions/change-requests'
 import { CONFIG_DRAIN_DECISIONS } from './drain-decisions/config'
 import { addAreaDecisions } from './drain-decisions/drain-decisions'
 import { GIT_DRAIN_DECISIONS } from './drain-decisions/git'
@@ -177,13 +178,7 @@ describe('commands a draining Session Host still accepts', () => {
       'sessions:list-hive-page',
       'sessions:list-hive-tree-page',
       'sessions:list-pending-reports',
-      // One SQLite read of the Host's links; no provider is asked.
-      'linked-change-requests:list',
-      'linked-change-requests:summaries',
-      // One read through the change-request service's cache; it writes nothing and starts no Run.
-      'change-request:read',
-      'change-requests:list',
-      'change-requests:figure',
+      ...CHANGE_REQUEST_DRAIN_ADMITTED,
       'sessions:note-change-state',
       'sessions:list-saved-notes',
       'sessions:list-archived-branches',
@@ -230,7 +225,7 @@ describe('commands a draining Session Host still accepts', () => {
       // One GET to the provider's usage endpoint, bounded at 15 s; no Pi runtime is built.
       'providers:get-usage',
       ...HOST_UI_REVISION_39_READ_ONLY_CHANNELS, // A short file read or a Host database read.
-      ...HOST_UI_REVISION_40_READ_ONLY_CHANNELS, // waggle.json, a fresh request read, links.
+      ...HOST_UI_REVISION_40_PARALLEL_WAGGLE_READ_ONLY_CHANNELS, // waggle.json.
     ])
     const refused = new Set<HostBackedGuiChannel>([
       'agent:get-context-usage',

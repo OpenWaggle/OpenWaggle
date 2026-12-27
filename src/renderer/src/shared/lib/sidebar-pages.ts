@@ -4,7 +4,8 @@
  *
  * The order here is the default order of the rows. The person's own order is a sidebar view
  * preference; this list is also what a saved order is checked against, so a page added later
- * appears at the end and a removed one is dropped.
+ * appears at the end and a removed one is dropped. Pull requests is the exception for an install
+ * that never arranged its pages (`sanitizePageOrder`).
  */
 export const SIDEBAR_PAGE_IDS = [
   'pull-requests',

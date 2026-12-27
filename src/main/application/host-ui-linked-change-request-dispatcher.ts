@@ -10,8 +10,11 @@ import {
   HOST_UI_REVISION_40_CHANGE_REQUEST_READ_CHANNELS,
   HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS,
   HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS,
-  type HostUiLinkedChangeRequestChannel,
 } from '@shared/types/host-ui-revision-40'
+import {
+  HOST_UI_REVISION_41_CHANGE_REQUEST_READ_CHANNELS,
+  type HostUiLinkedChangeRequestChannel,
+} from '@shared/types/host-ui-revision-41'
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import type {
   ChangeRequestSectionName,
@@ -90,6 +93,7 @@ export function isHostUiLinkedChangeRequestChannel(
     ...HOST_UI_REVISION_40_LINKED_CHANGE_REQUEST_CHANNELS,
     ...HOST_UI_REVISION_40_CHANGE_REQUEST_WATCH_CHANNELS,
     ...HOST_UI_REVISION_40_CHANGE_REQUEST_READ_CHANNELS,
+    ...HOST_UI_REVISION_41_CHANGE_REQUEST_READ_CHANNELS,
   ].some((candidate) => candidate === channel)
 }
 
