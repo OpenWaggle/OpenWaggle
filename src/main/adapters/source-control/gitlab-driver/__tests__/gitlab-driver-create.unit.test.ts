@@ -57,7 +57,7 @@ describe('GitLab create', () => {
       value: {
         repository: REPOSITORY,
         number: 8,
-        title: 'Draft: Add the thing',
+        title: 'Add the thing',
         url: `https://${HOST}/acme/platform/app/-/merge_requests/8`,
         baseRef: 'main',
         headRef: 'feature/thing',

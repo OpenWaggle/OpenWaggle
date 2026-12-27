@@ -10,6 +10,7 @@ import { gitlabFailure } from './gitlab-api-failure'
 import { ok, projectNotFound } from './gitlab-driver-context'
 import { toState } from './gitlab-driver-merge-request'
 import { fullPathOf, idNumber, repositoryOfPath, sameProjectPath } from './gitlab-driver-schemas'
+import { draftlessTitle, draftTitle } from './gitlab-driver-draft-title'
 
 /*
  * Opening a merge request. One GraphQL read gives the target project's id and default branch,
@@ -17,8 +18,6 @@ import { fullPathOf, idNumber, repositoryOfPath, sameProjectPath } from './gitla
  * fork, with the target named by `target_project_id`. A draft is a title GitLab reads as one. The
  * create is sent once; a lost answer leaves its outcome unknown.
  */
-
-const DRAFT_PREFIX = /^\s*(?:\[draft\]|\(draft\)|draft:|draft\s-)/iu
 
 const TargetReply = Schema.Struct({
   project: Schema.NullOr(
@@ -49,7 +48,7 @@ function toCreatedSummary(repository: SourceControlRepositoryIdentity, created: 
   const summary: ChangeRequestSummary = {
     repository,
     number: created.iid,
-    title: created.title,
+    title: created.draft === true ? draftlessTitle(created.title) : created.title,
     url: created.web_url,
     baseRef: created.target_branch,
     headRef: created.source_branch,
@@ -65,9 +64,7 @@ function toCreatedSummary(repository: SourceControlRepositoryIdentity, created: 
 }
 
 function titleOf(payload: OpenChangeRequestPayload) {
-  return payload.draft === true && !DRAFT_PREFIX.test(payload.title)
-    ? `Draft: ${payload.title}`
-    : payload.title
+  return payload.draft === true ? draftTitle(payload.title) : payload.title
 }
 
 /** The project the source branch lives in: the target, or the fork the payload names. */

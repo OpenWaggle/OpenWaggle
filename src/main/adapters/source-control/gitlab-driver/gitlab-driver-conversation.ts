@@ -16,11 +16,14 @@ import {
   mergeRequestQuery,
   mergeRequestReply,
   mergeRequestVariables,
+  ok,
+  onRequest,
 } from './gitlab-driver-context'
 import { verdictRefusal } from './gitlab-driver-verdicts'
 import { mutate, restWrite } from './gitlab-driver-mutation'
 import { AWARD_NAMES } from './gitlab-driver-reactions'
 import { idNumber } from './gitlab-driver-schemas'
+import { draftTitle } from './gitlab-driver-draft-title'
 
 /*
  * Comments, replies, thread resolution, reactions and edits of the request itself. Ids are the
@@ -139,17 +142,34 @@ export async function setReaction(
   )
 }
 
-/** Title, description and target branch, in one call. Saving overwrites what someone else saved. */
-export function updateMergeRequest(
+const DraftState = Schema.Struct({ draft: Schema.Boolean })
+
+/** The title to save: a draft's keeps GitLab's draft prefix, which the page does not show. */
+async function titleToSave(api: GitlabApi, target: ChangeRequestTarget, title: string) {
+  const read = onRequest(
+    target,
+    await api.rest({ path: mergeRequestPath(target.repository, target.number) }, DraftState),
+  )
+  if (!read.ok) return read
+  return ok(read.value.draft ? draftTitle(title) : title)
+}
+
+/**
+ * Title, description and target branch, in one call, after reading whether it is a draft when the
+ * title changes. Saving overwrites what someone else saved.
+ */
+export async function updateMergeRequest(
   api: GitlabApi,
   target: ChangeRequestTarget,
   input: ChangeRequestUpdateInput,
 ) {
+  const title = input.title === undefined ? null : await titleToSave(api, target, input.title)
+  if (title !== null && !title.ok) return title
   return restWrite(api, target, {
     method: 'PUT',
     path: mergeRequestPath(target.repository, target.number),
     body: {
-      ...(input.title === undefined ? {} : { title: input.title }),
+      ...(title === null ? {} : { title: title.value }),
       ...(input.body === undefined ? {} : { description: input.body }),
       ...(input.baseRef === undefined ? {} : { target_branch: input.baseRef }),
     },

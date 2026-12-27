@@ -139,6 +139,17 @@ describe('GitLab reads', () => {
     expect(await driver.summary(TARGET)).toMatchObject({ ok: true, value: expected })
   })
 
+  it.each(['Draft: Add the thing', '[Draft] Add the thing', '(draft)Draft: Add the thing'])(
+    'toSummary shows the draft %s without the prefix GitLab keeps its draft state in',
+    async (title) => {
+      const { driver } = gitlab([mergeRequestData(summaryNode({ title, draft: true }))])
+      expect(await driver.summary(TARGET)).toMatchObject({
+        ok: true,
+        value: { title: 'Add the thing', state: 'draft' },
+      })
+    },
+  )
+
   it('reads the detail with its description, counts, jobs, reviewers and merge verdict', async () => {
     const { driver, calls } = gitlab([mergeRequestData(detailNode())])
     const detail = await driver.detail(TARGET)

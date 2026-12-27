@@ -119,14 +119,28 @@ describe('GitLab conversation writes', () => {
     })
   })
 
-  it('edits the title, description and target branch in one call', async () => {
-    const { driver, calls } = gitlab([ok({})])
+  it('edits the title, description and target branch in one write', async () => {
+    const { driver, calls } = gitlab([ok({ draft: false }), ok({})])
     await driver.update?.(TARGET, { title: 'New', body: 'Text', baseRef: 'release' })
-    expect([methodOf(calls[0]), pathOf(calls[0]), bodyOf(calls[0])]).toEqual([
+    expect([methodOf(calls[1]), pathOf(calls[1]), bodyOf(calls[1])]).toEqual([
       'PUT',
       MR,
       { title: 'New', description: 'Text', target_branch: 'release' },
     ])
+  })
+
+  it('titleToSave keeps a draft one when its title is edited without the prefix', async () => {
+    // The page shows a draft's title without "Draft: ", so the edit form sends it without.
+    const { driver, calls } = gitlab([ok({ draft: true }), ok({})])
+    await driver.update?.(TARGET, { title: 'New' })
+    expect([methodOf(calls[0]), pathOf(calls[0])]).toEqual(['GET', MR])
+    expect(bodyOf(calls[1])).toEqual({ title: 'Draft: New' })
+  })
+
+  it('reads no draft state for an edit that leaves the title', async () => {
+    const { driver, calls } = gitlab([ok({})])
+    await driver.update?.(TARGET, { body: 'Text' })
+    expect(calls).toHaveLength(1)
   })
 
   it('names a merge request that is gone', async () => {

@@ -18,6 +18,7 @@ import {
   nodesOf,
   toLabel,
 } from './gitlab-driver-schemas'
+import { draftlessTitle } from './gitlab-driver-draft-title'
 
 /*
  * One merge request as a list row or a header shows it. A single GraphQL selection carries what
@@ -136,7 +137,7 @@ export function toSummary(repository: SourceControlRepositoryIdentity, summary: 
   const value: ChangeRequestSummary = {
     repository,
     number: Number(summary.iid),
-    title: summary.title,
+    title: summary.draft ? draftlessTitle(summary.title) : summary.title,
     url: urlOf(repository, summary),
     baseRef: summary.targetBranch,
     headRef: summary.sourceBranch,
