@@ -35,6 +35,17 @@ describe('the composer on TanStack Source', () => {
     expect(screen.queryByText(/CLI/u)).toBeNull()
   })
 
+  // Failed against the Open in browser button ChangeRequestComposerActions.tsx drew disabled for
+  // a host that has no page to create a request on.
+  it('offers no browser page the host does not have', async () => {
+    answerAs('river', null)
+    renderComposer({ provider: 'tanstack-source', isDefaultRef: false })
+
+    await screen.findAllByText('Signed in to TanStack Source as river.')
+    expect(screen.queryByRole('button', { name: 'Open PR in browser' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Create PR' })).toBeInTheDocument()
+  })
+
   it('keeps GitLab’s words about glab', async () => {
     preflightChangeRequest.mockResolvedValue({
       provider: { id: 'gitlab', host: 'gitlab.com' },
@@ -48,5 +59,6 @@ describe('the composer on TanStack Source', () => {
     renderComposer({ provider: 'gitlab', isDefaultRef: false })
 
     expect(await screen.findAllByText('GitLab CLI ready as river.')).not.toHaveLength(0)
+    expect(screen.getByRole('button', { name: 'Open MR in browser' })).toBeEnabled()
   })
 })
