@@ -4,7 +4,9 @@
  * Undo again: it then reads changed, so every failure here is logged and carried on from.
  */
 import * as Effect from 'effect/Effect'
+import type { Note } from '../../domain/memory/note'
 import { createLogger } from '../../logger'
+import { memoryRefusalOf } from '../../ports/memory-provider'
 import type { NoteChangeRowId, StoppedUndosStoreShape } from '../../ports/stopped-undos-store'
 
 const logger = createLogger('memory')
@@ -57,4 +59,32 @@ export function forgetStoppedUndo(
         ),
       ),
     )
+}
+
+/** What the writes did before they finished or stopped, and why they stopped. */
+export interface AppliedWrites {
+  readonly saved: Note[]
+  readonly removed: Note['id'][]
+  failure: Error | null
+}
+
+/**
+ * Why the writes stopped partway: the notes that came back, and how to finish when the Host kept
+ * the record Undo again needs.
+ */
+export function partlyWrittenMessage(
+  applied: AppliedWrites,
+  action: 'undo' | 'restore',
+  resumable: boolean,
+) {
+  const back = applied.saved.map((note) => `“${note.text}”`).join(', ')
+  const verb = action === 'undo' ? 'Undo' : 'Restore'
+  const came = back.length > 0 ? `: ${back} came back` : ''
+  return [
+    `${verb} stopped partway${came}, and the other notes could not be written.`,
+    memoryRefusalOf(applied.failure),
+    resumable ? `${verb} again to finish.` : undefined,
+  ]
+    .filter((sentence) => sentence !== undefined)
+    .join(' ')
 }

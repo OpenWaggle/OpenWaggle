@@ -167,7 +167,7 @@ function setNoteLoad(
 function deleteNotes(context: ManageContext, scope: NoteScope, notes: readonly Note[]) {
   return Effect.gen(function* () {
     if (notes.length === 0) return { kind: 'deleted', notes: [] } satisfies MemoryNotesCommandResult
-    const { deleted } = yield* context.provider.delete({
+    const { deleted, failure } = yield* context.provider.delete({
       scope,
       ids: notes.map((note) => note.id),
     })
@@ -178,7 +178,11 @@ function deleteNotes(context: ManageContext, scope: NoteScope, notes: readonly N
       records.map((note) => note.id),
       context.now,
     )
-    const result: MemoryNotesCommandResult = { kind: 'deleted', notes: records }
+    const result: MemoryNotesCommandResult = {
+      kind: 'deleted',
+      notes: records,
+      ...(failure === undefined ? {} : { message: `Some notes stayed: ${failure.message}` }),
+    }
     return result
   })
 }

@@ -40,6 +40,11 @@ Load when touching `src/main/{domain,application,adapters}/memory/`, `memory-ext
 - `adapters/memory/extension-memory-provider.ts` wraps a registered provider: timeouts (list 3 s,
   search 5 s, write 10 s, status 2 s) with an abort signal, every answer's container decoded (the answer schemas in `extension-memory-calls.ts`: a result
   that does not decode is `unavailable`, never a defect), note validation and caps, and
+  the only provider text a write failure may show: the reason of the SDK's
+  `MemoryProviderRefusedError` (`callProviderWrite`; told by its `code`, as an extension bundles its
+  own SDK), which becomes `MemoryProviderRefusal` (`invalid`), one line, scrubbed, 300 characters.
+  `save_note` and Undo show every `invalid` message, so never put a path in one; any other thrown
+  message stays in the log. Then
   `withReturnedNoteScrubbing`. `runtime-memory-services.ts` provides the extensions' registry
   (`InMemoryExtensionMemoryProviderRegistryLive`, the same layer object `ExtensionHostServicesLive`
   holds, so one instance) and `DeclaredMemoryProviderCatalogLive` (manifests'

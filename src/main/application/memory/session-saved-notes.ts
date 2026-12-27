@@ -105,6 +105,7 @@ export function deleteSessionSavedNotes(sessionIds: readonly string[]) {
       if (Result.isSuccess(outcome)) {
         deleted += outcome.success.deleted.length
         yield* recordMemoryActivity('deleted', outcome.success.deleted)
+        if (outcome.success.failure !== undefined) failure ??= outcome.success.failure.message
         continue
       }
       logger.warn('Could not delete the notes of a deleted Session', {
