@@ -208,6 +208,7 @@ export const LOCAL_SESSION_REVISION_40_CAPABILITIES = [
 
 export const LOCAL_SESSION_REVISION_41_CAPABILITIES = [
   ...LOCAL_SESSION_REVISION_40_CAPABILITIES,
+  'host-ui:pull-requests-page-v1',
   'host:restart-v1',
 ] as const
 
