@@ -178,6 +178,11 @@ describe('allowScopeChoices for the pull request tools', () => {
       'Merge gitlab.example.com/group/sub/project !12 at ccccccc',
     ],
     ['comment', 'gitlab.com/acme/app#3', 'Comment on gitlab.com/acme/app !3'],
+    [
+      'comment',
+      'gitlab.example.com:8443/group/sub/project#7',
+      'Comment on gitlab.example.com:8443/group/sub/project !7',
+    ],
     ['create', 'gitlab.com/acme/app', 'Open a merge request in gitlab.com/acme/app'],
   ] as const)('names a GitLab %s in merge request words', (write, target, line) => {
     expect(ribbonTargetLine(pullRequestScopeKey(write, target, 'gitlab'))).toBe(line)
