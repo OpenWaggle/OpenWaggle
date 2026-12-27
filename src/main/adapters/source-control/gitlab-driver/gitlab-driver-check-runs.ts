@@ -29,6 +29,14 @@ const TRACE_NOISE = new RegExp(
   'gu',
 )
 
+/**
+ * The most of a trace read. GitLab sends a trace whole (up to 100 MB by default) and takes no byte
+ * range before its master branch, so a longer log is read from its start and cut here.
+ */
+const TRACE_BYTES = 16 * 1024 * 1024
+const TRACE_CUT =
+  'OpenWaggle read only the start of this log: it is longer than 16 MiB, or GitLab did not send all of it within 60 s. These are not its last lines; the whole log is on GitLab.'
+
 const JobSchema = Schema.Struct({
   id: Schema.Number,
   name: Schema.String,
@@ -81,16 +89,22 @@ async function jobLog(
   const path = `${projectSegment(target.repository)}/jobs/${job}`
   const read = await api.rest({ path }, JobSchema)
   if (!read.ok) return stopsEverything(read) ? read : ok(noLog(checkId, read.message))
-  const trace = await api.restText({ path: `${path}/trace` })
+  const trace = await api.restText({ path: `${path}/trace` }, TRACE_BYTES)
   if (!trace.ok) return stopsEverything(trace) ? trace : ok(noLog(checkId, trace.message))
-  const { log, truncated } = tail(trace.value, lines)
+  const { cut } = trace.value
+  // A cut trace ends inside a line: the part after its last line break is dropped.
+  const text = cut
+    ? trace.value.text.slice(0, trace.value.text.lastIndexOf('\n') + 1)
+    : trace.value.text
+  const { log, truncated } = tail(text, lines)
   const entry: ChangeRequestCheckLog = {
     checkId,
     name: read.value.name,
     url: read.value.web_url,
-    log: log === '' ? null : log,
-    truncated,
-    detail: log === '' ? 'The job has written no log yet.' : null,
+    // The window heads a cut log "the last lines", so the log itself says it stops early.
+    log: cut ? `${log}\n${TRACE_CUT}` : log === '' ? null : log,
+    truncated: truncated || cut,
+    detail: cut ? TRACE_CUT : log === '' ? 'The job has written no log yet.' : null,
   }
   return ok(entry)
 }

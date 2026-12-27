@@ -10,6 +10,8 @@ export interface CliResult {
   readonly code: number
   /** True when the executable itself was not found (ENOENT). */
   readonly missing: boolean
+  /** True when it was stopped at `maxBuffer` or the time limit: the output is only its start. */
+  readonly cut?: boolean
 }
 
 /**
@@ -21,6 +23,8 @@ export interface CliRunOptions {
   readonly env?: Readonly<Record<string, string | undefined>>
   /** Text written to the CLI's standard input, which is then closed: a request body, for one. */
   readonly input?: string
+  /** Bytes kept of each of stdout and stderr; past it the CLI is stopped. */
+  readonly maxBuffer?: number
 }
 
 export async function runCli(
@@ -30,10 +34,10 @@ export async function runCli(
   options: CliRunOptions = {},
 ) {
   const ran = await runChildProcess(command, args, {
+    ...options,
     cwd,
     env: options.env ?? getSourceControlCliEnv(),
     timeoutMs: SOURCE_CONTROL_CLI_TIMEOUT_MS,
-    ...(options.input === undefined ? {} : { input: options.input }),
   })
   return cliResult(ran)
 }
@@ -48,6 +52,7 @@ function cliResult(ran: ChildRunResult) {
     stderr: ran.stderr,
     code: ran.exit?._tag === 'Exited' ? ran.exit.code : 1,
     missing,
+    cut: ran.timedOut || ran.maxBufferExceeded,
   }
   return result
 }

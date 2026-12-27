@@ -27,6 +27,8 @@ export const BASE = 'b1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0'
 export interface GlabCall {
   readonly args: readonly string[]
   readonly input: string | undefined
+  /** The output bound the call asked glab's runner for. */
+  readonly maxBuffer: number | undefined
 }
 
 export type GlabReply = GlabRunResult | ((call: GlabCall) => GlabRunResult)
@@ -112,7 +114,7 @@ export const GLAB_MISSING: GlabRunResult = { stdout: '', stderr: '', code: 1, mi
 export function fakeGlab(replies: readonly GlabReply[]) {
   const calls: GlabCall[] = []
   const glab: GlabRun = async (args, options) => {
-    const call: GlabCall = { args, input: options?.input }
+    const call: GlabCall = { args, input: options?.input, maxBuffer: options?.maxBuffer }
     calls.push(call)
     const reply = replies[calls.length - 1]
     if (reply === undefined) throw new Error(`No recorded reply for glab ${args.join(' ')}`)

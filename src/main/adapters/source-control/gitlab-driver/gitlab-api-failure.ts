@@ -121,6 +121,12 @@ export function gitlabStatusFailure(
   return gitlabFailure('unknown', context.write ? `${said} ${OUTCOME_UNKNOWN}` : said)
 }
 
+/** glab was stopped at its time or output limit before GitLab's answer was whole. */
+export function glabStopped(context: GitlabCallContext) {
+  const said = `GitLab at ${context.host} did not send its whole answer within the 60 s OpenWaggle waits for glab.`
+  return gitlabFailure('unknown', context.write ? `${said} ${OUTCOME_UNKNOWN}` : said)
+}
+
 /** The longest reason a failure repeats from glab. */
 const MAX_REASON = 300
 

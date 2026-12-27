@@ -93,16 +93,16 @@ export async function tanstackSourceTokenLogin(
 
 /**
  * `glab` for the GitLab driver: the source-control CLI environment (no token variable, so the
- * sign-in is glab's own), a body on standard input, the CLI runner's 60 s limit. Never throws.
+ * sign-in is glab's own), a body on standard input, an output bound, the CLI runner's 60 s limit.
+ * Never throws.
  */
 export async function runGlab(
   args: readonly string[],
-  options: { readonly input?: string; readonly cwd?: string } = {},
+  options: { readonly input?: string; readonly cwd?: string; readonly maxBuffer?: number } = {},
 ) {
   try {
-    return await runCli('glab', args, options.cwd ?? homeDirectory(), {
-      ...(options.input === undefined ? {} : { input: options.input }),
-    })
+    const { cwd, ...rest } = options
+    return await runCli('glab', args, cwd ?? homeDirectory(), rest)
   } catch (error) {
     logger.warn('glab did not run', { error })
     return { stdout: '', stderr: 'glab did not run.', code: 1, missing: false }
