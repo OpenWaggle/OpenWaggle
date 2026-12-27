@@ -131,6 +131,7 @@ describe('GitHub driver create', () => {
       ok: true,
       value: { number: 7, headRef: 'feature/thing' },
       notice: '#7 was already open for this branch, so no new one was opened.',
+      foundAfter: 'refusal',
     })
   })
 
@@ -171,6 +172,7 @@ describe('GitHub driver create', () => {
       ok: true,
       value: { number: 7 },
       notice: expect.stringContaining('The answer to the create was lost'),
+      foundAfter: 'lost-answer',
     })
     expect(requests.filter((request) => request.url === PULLS)).toHaveLength(1)
   })

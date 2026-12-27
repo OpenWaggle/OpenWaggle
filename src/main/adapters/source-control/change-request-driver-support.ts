@@ -38,18 +38,24 @@ export function createMayHaveOpened(failure: ChangeRequestFailure) {
 /**
  * The open request a failed create found for its head and base, with a notice that says it was
  * open already, so a caller does not report that this create opened it. After a lost answer it may
- * be the one the create opened; the notice says that too.
+ * be the one the create opened; the notice and `foundAfter` say that too. `sign` is the host's
+ * (`!` on GitLab).
  */
 export function alreadyOpen(
   found: ChangeRequestValue<ChangeRequestSummary>,
   failure: ChangeRequestFailure,
+  sign = '#',
 ) {
-  const number = `#${found.value.number}`
-  const notice =
-    failure.code === 'unknown'
-      ? `The answer to the create was lost, and ${number} is open for this branch, already or from this create.`
-      : `${number} was already open for this branch, so no new one was opened.`
-  const answer: ChangeRequestValue<ChangeRequestSummary> = { ...found, notice }
+  const number = `${sign}${found.value.number}`
+  const lost = failure.code === 'unknown'
+  const notice = lost
+    ? `The answer to the create was lost, and ${number} is open for this branch, already or from this create.`
+    : `${number} was already open for this branch, so no new one was opened.`
+  const answer: ChangeRequestValue<ChangeRequestSummary> = {
+    ...found,
+    notice,
+    foundAfter: lost ? 'lost-answer' : 'refusal',
+  }
   return answer
 }
 

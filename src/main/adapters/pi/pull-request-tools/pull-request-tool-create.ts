@@ -146,7 +146,10 @@ export async function createPullRequest(
     created: summaryRow(created.value, false),
     headCommit: created.value.headCommit,
     linkedToSession: linked === 'linked' || linked === 'unchanged',
-    // A request the host held open already for the head: this create opened nothing.
-    ...(created.notice === undefined ? {} : { alreadyOpen: true, notice: created.notice }),
+    // The head's open request found after a refusal (this create opened nothing) or after a lost
+    // answer (it may be this create's own).
+    ...(created.foundAfter === 'refusal' ? { alreadyOpen: true } : {}),
+    ...(created.foundAfter === 'lost-answer' ? { maybeOpenedByThisCall: true } : {}),
+    ...(created.notice === undefined ? {} : { notice: created.notice }),
   })
 }

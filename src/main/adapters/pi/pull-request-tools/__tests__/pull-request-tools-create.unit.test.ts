@@ -60,13 +60,36 @@ describe('pull_request_create', () => {
   it('says a request was already open, so the agent does not report one it opened', async () => {
     const notice = '#7 was already open for this branch, so no new one was opened.'
     const { run } = pullRequestToolsHarness({
-      driver: { create: vi.fn(async () => ({ ...ok(detail()), notice })) },
+      driver: {
+        create: vi.fn(async () => ({ ...ok(detail()), notice, foundAfter: 'refusal' as const })),
+      },
       capabilities: CREATES,
     })
 
     const result = await run('pull_request_create', { title: 'Fix' })
 
     expect(parsed(result)).toMatchObject({ created: { number: 7 }, alreadyOpen: true, notice })
+  })
+
+  // pull-request-tool-create.ts set alreadyOpen for any notice, a lost answer's included, though
+  // the request it found may be this create's own.
+  it('says a request found after a lost answer may be its own, not that it was open', async () => {
+    const notice = 'The answer to the create was lost, and #7 is open for this branch.'
+    const { run } = pullRequestToolsHarness({
+      driver: {
+        create: vi.fn(async () => ({
+          ...ok(detail()),
+          notice,
+          foundAfter: 'lost-answer' as const,
+        })),
+      },
+      capabilities: CREATES,
+    })
+
+    const answer = parsed(await run('pull_request_create', { title: 'Fix' }))
+
+    expect(answer).toMatchObject({ maybeOpenedByThisCall: true, notice })
+    expect(answer).not.toHaveProperty('alreadyOpen')
   })
 
   it('needs head when the working tree is on no branch', async () => {

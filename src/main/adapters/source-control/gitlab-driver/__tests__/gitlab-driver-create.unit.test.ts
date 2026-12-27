@@ -144,6 +144,7 @@ describe('GitLab create', () => {
       ok: true,
       value: { number: 7, baseRef: 'main' },
       notice: '!7 was already open for this branch, so no new one was opened.',
+      foundAfter: 'refusal',
     })
     expect(calls).toHaveLength(3)
   })
@@ -155,6 +156,7 @@ describe('GitLab create', () => {
       ok: true,
       notice:
         'The answer to the create was lost, and !7 is open for this branch, already or from this create.',
+      foundAfter: 'lost-answer',
     })
   })
 

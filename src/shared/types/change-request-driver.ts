@@ -254,6 +254,12 @@ export interface ChangeRequestValue<T> {
    * only started.
    */
   readonly notice?: string
+  /**
+   * A create that found the head's open request instead: after the host refused it as one exists
+   * (`refusal`, so this create opened nothing), or after its answer was lost (`lost-answer`, so the
+   * request may be the one this create opened).
+   */
+  readonly foundAfter?: 'refusal' | 'lost-answer'
 }
 
 /** Every driver and service answer: a value or a typed failure. Nothing throws. */

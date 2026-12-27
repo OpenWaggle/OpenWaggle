@@ -6,7 +6,6 @@ import type {
 import type {
   ChangeRequestFailure,
   ChangeRequestRepositoryTarget,
-  ChangeRequestValue,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { type GitlabApi, projectSegment } from './gitlab-api-client'
@@ -15,7 +14,7 @@ import { ok, projectNotFound } from './gitlab-driver-context'
 import { fullPathOf, idNumber, repositoryOfPath, sameProjectPath } from './gitlab-driver-schemas'
 import { draftlessTitle, draftTitle } from './gitlab-driver-draft-title'
 import { mergeRequestUrl, toState } from './gitlab-driver-merge-request'
-import { createMayHaveOpened } from '../change-request-driver-support'
+import { alreadyOpen, createMayHaveOpened } from '../change-request-driver-support'
 import { findForBranch, findForForkHead } from './gitlab-driver-repository'
 
 /*
@@ -139,13 +138,7 @@ async function existingRequest(
     : await findForForkHead(api, target, fork)
   const open = found.ok && (found.value.state === 'open' || found.value.state === 'draft')
   if (!found.ok || !open || found.value.baseRef !== head.baseRef) return failure
-  const number = `!${found.value.number}`
-  const notice =
-    failure.code === 'unknown'
-      ? `The answer to the create was lost, and ${number} is open for this branch, already or from this create.`
-      : `${number} was already open for this branch, so no new one was opened.`
-  const answer: ChangeRequestValue<ChangeRequestSummary> = { ...found, notice }
-  return answer
+  return alreadyOpen(found, failure, '!')
 }
 
 export async function createMergeRequest(
