@@ -31,17 +31,40 @@ const TOKEN_VARIABLE = 'OPENWAGGLE_GIT_HOST_TOKEN'
  */
 const HELPER = `!f() { test "$1" = get || return 0; echo username=x-access-token; printf 'password=%s\\n' "$${TOKEN_VARIABLE}"; }; f`
 
+/** One `GIT_CONFIG_KEY_<n>`/`GIT_CONFIG_VALUE_<n>` pair of a command-scope config. */
+export interface GitCommandConfigEntry {
+  readonly key: string
+  readonly value: string
+}
+
+/**
+ * The command-scope config that signs one Git command in to `credential.host`, and the variable
+ * its helper reads, for a command that sets other command-scope config too (a pinned push).
+ */
+export function gitHostCredentialConfig(credential: GitHostCredential | null) {
+  if (credential === null) return { entries: [], environment: {} }
+  const key = `credential.https://${credential.host}.helper`
+  const entries: readonly GitCommandConfigEntry[] = [
+    { key, value: '' },
+    { key, value: HELPER },
+  ]
+  const environment: Record<string, string> = { [TOKEN_VARIABLE]: credential.token }
+  return { entries, environment }
+}
+
+/** The variables that set `entries` for one Git command (`GIT_CONFIG_COUNT`). */
+export function commandScopeConfigEnvironment(entries: readonly GitCommandConfigEntry[]) {
+  const environment: Record<string, string> = { GIT_CONFIG_COUNT: String(entries.length) }
+  for (const [index, entry] of entries.entries()) {
+    environment[`GIT_CONFIG_KEY_${index}`] = entry.key
+    environment[`GIT_CONFIG_VALUE_${index}`] = entry.value
+  }
+  return environment
+}
+
 /** The variables that make one Git command sign in to `credential.host` with its token. */
 export function gitHostCredentialEnvironment(credential: GitHostCredential | null) {
   if (credential === null) return {}
-  const key = `credential.https://${credential.host}.helper`
-  const environment: Record<string, string> = {
-    GIT_CONFIG_COUNT: '2',
-    GIT_CONFIG_KEY_0: key,
-    GIT_CONFIG_VALUE_0: '',
-    GIT_CONFIG_KEY_1: key,
-    GIT_CONFIG_VALUE_1: HELPER,
-    [TOKEN_VARIABLE]: credential.token,
-  }
-  return environment
+  const config = gitHostCredentialConfig(credential)
+  return { ...commandScopeConfigEnvironment(config.entries), ...config.environment }
 }

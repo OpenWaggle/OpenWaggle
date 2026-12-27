@@ -215,6 +215,58 @@ describe('pushCurrentBranch safety reads', () => {
     )
   })
 
+  // push-service.ts pushed with Git's own sign-in only, so a TanStack Source token saved in
+  // Settings never reached the push before a create.
+  it("presents the sign-in's token for the one push URL, beside the pin, and its advice", async () => {
+    let pushed = 0
+    runGitMock.mockImplementation(async (_path: string, args: string[]) => {
+      const command = args.join(' ')
+      if (command === 'symbolic-ref --quiet --short HEAD') return result(0, 'feature\n')
+      if (command.startsWith('for-each-ref --format=%(upstream:remotename)')) {
+        return result(0, 'origin\0refs/heads/feature\n')
+      }
+      if (command === 'remote get-url --push --all origin') {
+        return result(0, 'https://source.example.test/@acme/app.git\n')
+      }
+      pushed += 1
+      if (args.includes('push')) return pushed === 1 ? result(0) : result(1, '', 'denied')
+      throw new Error(`Unexpected Git command: ${command}`)
+    })
+    const pin = {
+      sourceBranch: 'feature',
+      remote: 'origin',
+      branch: 'feature',
+      pushUrls: ['https://source.example.test/@acme/app.git'],
+      replacesUpstream: false,
+    }
+    const signIn = vi.fn(async () => ({
+      credential: { host: 'source.example.test', token: 'tsp_saved' },
+      advice: null,
+    }))
+
+    await expect(pushCurrentBranch('/repo', undefined, pin, signIn)).resolves.toMatchObject({
+      ok: true,
+    })
+    expect(signIn).toHaveBeenCalledWith('/repo', 'https://source.example.test/@acme/app.git')
+    const pushCall = runGitMock.mock.calls.find(([, args]) => args.includes('push'))
+    const helperKey = 'credential.https://source.example.test.helper'
+    expect(pushCall?.[2]?.env).toMatchObject({
+      GIT_TERMINAL_PROMPT: '0',
+      GIT_CONFIG_COUNT: '3',
+      GIT_CONFIG_KEY_0: 'url.https://source.example.test/@acme/app.git.insteadOf',
+      GIT_CONFIG_KEY_1: helperKey,
+      GIT_CONFIG_VALUE_1: '',
+      GIT_CONFIG_KEY_2: helperKey,
+      OPENWAGGLE_GIT_HOST_TOKEN: 'tsp_saved',
+    })
+    expect(pushCall?.[1]?.join(' ')).not.toContain('tsp_saved')
+
+    const advice = 'Save a token for source.example.test in Settings.'
+    await expect(
+      pushCurrentBranch('/repo', undefined, pin, async () => ({ credential: null, advice })),
+    ).resolves.toEqual({ ok: false, code: 'push-failed', message: `denied ${advice}` })
+  })
+
   it('fails closed when an approved remote name cannot be represented by a command-scope config key', async () => {
     runGitMock.mockImplementation(async (_path: string, args: string[]) => {
       const command = args.join(' ')

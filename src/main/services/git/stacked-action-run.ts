@@ -12,6 +12,7 @@ import {
   createChangeRequest,
   resolveSourceControlRepository,
 } from '../source-control/change-request-provider'
+import { gitPushSignIn } from '../source-control/git-host-sign-in'
 import { sourceControlSettingsAccess } from '../source-control/source-control-runtime'
 import { invalidateGitStatusCache } from '../git-status-cache'
 import { listGitBranchNames } from './branch-list'
@@ -117,7 +118,7 @@ export function createStackedActionDeps() {
         ...(includeUnstaged === undefined ? {} : { includeUnstaged }),
       })
     },
-    push: (projectPath) => pushCurrentBranch(projectPath),
+    push: (projectPath) => pushCurrentBranch(projectPath, undefined, undefined, gitPushSignIn),
     pull: (projectPath) => pullCurrentBranch(projectPath),
     // Through the change-request service, so the agent's and the person's reads see it at once.
     openChangeRequest: async (projectPath, payload) => {
@@ -213,7 +214,10 @@ export function runConfirmedStackedGitAction(input: {
         ...createStackedActionDeps(),
         resolveApprovedPushDestination: async () => approvedPushDestination(pinnedPushTarget),
         ...(pinnedPushTarget
-          ? { push: (path: string) => pushCurrentBranch(path, undefined, pinnedPushTarget) }
+          ? {
+              push: (path: string) =>
+                pushCurrentBranch(path, undefined, pinnedPushTarget, gitPushSignIn),
+            }
           : {}),
       }
       // Commit hooks can be slow; a push keeps its own shorter network timeout.

@@ -1,5 +1,12 @@
 import { pullCurrentBranchFastForward } from '../../adapters/git/remote-sync'
 import { networkGitOptions } from '../../adapters/git/run-git'
+import {
+  commandScopeConfigEnvironment,
+  type GitCommandConfigEntry,
+  type GitHostCredential,
+  type GitSignIn,
+  gitHostCredentialConfig,
+} from './git-host-credential'
 import { runWithGitNetworkLock } from './mutation-lock'
 import { resolvePrimaryRemoteResult } from './primary-remote'
 import { isGitRepository, runGit } from './shared'
@@ -127,26 +134,39 @@ function pushUrlsMatch(actual: readonly string[], expected: readonly string[]) {
   return actual.length === expected.length && actual.every((url, index) => url === expected[index])
 }
 
-interface GitCommandConfigEntry {
-  readonly key: string
-  readonly value: string
-}
+/**
+ * How Git signs in to push to one URL. The stacked action passes the Provider credential
+ * resolver's (`gitPushSignIn`); without one, Git's own sign-in pushes.
+ */
+export type GitPushSignIn = (projectPath: string, pushUrl: string) => Promise<GitSignIn>
+
+const gitOwnSignIn: GitPushSignIn = async () => ({ credential: null, advice: null })
 
 function commandScopeGitEnvironment(entries: readonly GitCommandConfigEntry[]) {
-  const environment: Record<string, string> = {
+  return {
     // Do not let an inherited command-scope config append a competing rewrite after these pins.
     GIT_CONFIG_PARAMETERS: '',
-    GIT_CONFIG_COUNT: String(entries.length),
+    ...commandScopeConfigEnvironment(entries),
   }
-  for (const [index, entry] of entries.entries()) {
-    environment[`GIT_CONFIG_KEY_${index}`] = entry.key
-    environment[`GIT_CONFIG_VALUE_${index}`] = entry.value
-  }
-  return environment
+}
+
+/** A push's command-scope config: the pinned URL's aliases and the host's credential helper. */
+function pushEnvironment(
+  pinnedEntries: readonly GitCommandConfigEntry[],
+  credential: GitHostCredential | null,
+) {
+  const signIn = gitHostCredentialConfig(credential)
+  const entries = [...pinnedEntries, ...signIn.entries]
+  if (entries.length === 0) return {}
+  const config =
+    pinnedEntries.length === 0
+      ? commandScopeConfigEnvironment(entries)
+      : commandScopeGitEnvironment(entries)
+  return { ...config, ...signIn.environment }
 }
 
 function pinnedPushUrlConfig(target: GitPinnedPushTarget | undefined) {
-  if (!target) return { ok: true as const, args: [], environment: undefined }
+  if (!target) return { ok: true as const, args: [], entries: [] }
   // `git -c` separates a key from its value at the first equals sign. A configured remote may
   // legally contain `=`, but interpolating that name would pin a different config key and reopen
   // the destination-change race this command-scope override closes.
@@ -172,8 +192,12 @@ function pinnedPushUrlConfig(target: GitPinnedPushTarget | undefined) {
   return {
     ok: true as const,
     args: ['-c', `${key}=`, ...aliases.flatMap(({ alias }) => ['-c', `${key}=${alias}`])],
-    environment: commandScopeGitEnvironment(entries),
+    entries,
   }
+}
+
+function withAdvice(message: string, signIn: GitSignIn | null) {
+  return signIn?.advice ? `${message} ${signIn.advice}` : message
 }
 
 async function pushResolvedRef(
@@ -181,6 +205,7 @@ async function pushResolvedRef(
   pushRef: GitUpstreamRef,
   shouldSetUpstream: boolean,
   pinnedTarget: GitPinnedPushTarget | undefined,
+  signIn: GitPushSignIn,
 ) {
   const destinationResult = await resolvePushDestination(
     projectPath,
@@ -210,16 +235,15 @@ async function pushResolvedRef(
   const pushArgs = shouldSetUpstream
     ? ['push', '-u', pushRef.remote, `HEAD:refs/heads/${pushRef.branch}`]
     : ['push', pushRef.remote, `HEAD:refs/heads/${pushRef.branch}`]
-  const networkOptions = networkGitOptions(PUSH_TIMEOUT_MS)
+  const { remoteUrl } = destinationResult.destination
+  const gitSignIn = remoteUrl === null ? null : await signIn(projectPath, remoteUrl)
   const result = await runGit(
     projectPath,
     [...pinnedConfig.args, ...pushArgs],
-    pinnedConfig.environment
-      ? {
-          ...networkOptions,
-          env: { ...networkOptions.env, ...pinnedConfig.environment },
-        }
-      : networkOptions,
+    networkGitOptions(
+      PUSH_TIMEOUT_MS,
+      pushEnvironment(pinnedConfig.entries, gitSignIn?.credential ?? null),
+    ),
   )
   return result.code === 0
     ? successfulPush(
@@ -228,14 +252,18 @@ async function pushResolvedRef(
           ? `Pushed and set upstream to ${pushRef.remote}/${pushRef.branch}.`
           : `Pushed to ${pushRef.remote}/${pushRef.branch}.`,
       )
-    : failedPush('push-failed', result.stderr.trim() || 'Failed to push.')
+    : failedPush('push-failed', withAdvice(result.stderr.trim() || 'Failed to push.', gitSignIn))
 }
 
-/** Push the current branch, setting upstream to the selected remote on first push. */
+/**
+ * Push the current branch, setting upstream to the selected remote on first push. Git signs in as
+ * `signIn` says for the one push URL, and on its own for several.
+ */
 export async function pushCurrentBranch(
   projectPath: string,
   firstPushRemote?: string,
   pinnedTarget?: GitPinnedPushTarget,
+  signIn: GitPushSignIn = gitOwnSignIn,
 ) {
   if (!(await isGitRepository(projectPath))) {
     return failedPush('not-git-repo', 'Selected folder is not a Git repository.')
@@ -279,7 +307,7 @@ export async function pushCurrentBranch(
   }
   const shouldSetUpstream = fetchUpstreamResult.upstream === null || pushRefResult.replacesUpstream
   return runWithGitNetworkLock(projectPath, () =>
-    pushResolvedRef(projectPath, pushRef, shouldSetUpstream, pinnedTarget),
+    pushResolvedRef(projectPath, pushRef, shouldSetUpstream, pinnedTarget, signIn),
   )
 }
 
