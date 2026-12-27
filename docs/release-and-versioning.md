@@ -515,6 +515,11 @@ file at [openwaggle.ai/changelog](https://openwaggle.ai/changelog/), with an RSS
   PR number). Other types are left out. A squash
   merge's subject is the PR title for a multi-commit PR and the commit subject for a single-commit
   one; a rebase merge lists each of its commits, linked to the commit.
+- A squash commit (one parent) whose subject is the generated
+  `Merge pull request #N from refs/pull/N/head`, with the same N twice, counts with the PR title on
+  its body's first line, linked to PR #N. The entry, the bump step and Commit Policy all read it
+  that way (`scripts/effective-commit-subject.ts`). Any other generated subject, a true merge and
+  an empty body keep their subject, so the entry leaves them out and Commit Policy rejects them.
 - Hand-written notes for users go under `## [Unreleased]` on `main`, with headings other than the
   generated ones, such as `### Highlights` or `### Upgrade notes`. A Stable release PR moves them to
   the top of its entry and empties the section; a prerelease leaves them for the next Stable
@@ -731,6 +736,7 @@ Package publishing should follow the `ts-match` release model:
 - Direct package release intent is package-impact scoped. Release Please considers release-eligible Conventional Commits that touch `packages/<name>/**` or change that package's generated README/API/metadata source. App, unrelated website pages, general documentation, fixtures, and workflow-only changes do not release npm packages.
 - Conventional Commit validation starts at the package-release bootstrap baseline and applies to every authored commit landing on `main`. Pull request titles must also be valid Conventional Commit subjects because GitHub uses them as squash commit subjects. On a pull request whose base has moved on, subjects are judged from where the branch left the base, so commits already on `main` are not judged again; the release-intent rules still read the whole range.
 - Generated merge subjects are accepted when the merge does not change a publishable package, or when every incoming parent is already contained in the base branch. The second case is the update-branch merge a long-lived pull request makes to sync with `main`: any `packages/*` changes it carries are already released on the base with their own release commits, so the pull request owes no bump for them. A merge that brings `packages/*` changes **not** yet on the base must still carry explicit Conventional Commit release intent. Generated `Revert "..."` subjects are not exempt; use an explicit subject such as `revert(extension-sdk): restore the previous manifest contract`.
+- A squash commit whose subject is the generated `Merge pull request #N from refs/pull/N/head` is judged by the PR title on its body's first line. When it changes a publishable package, that title needs release intent (`feat`, `fix` or `revert`), and Release Please must read it from the body; Commit Policy asks Release Please's own parser. Its split before a header has no `!`, so it usually drops a commit whose body title has `!`, and the package would not be released. Write the breaking change as a `BREAKING CHANGE:` footer under a title without `!` instead.
 - Repository settings disable merge commits while preserving squash and rebase. Squash a one-intent PR with a Conventional Commit title. Rebase a mixed-intent PR when its app and package changes need separate Conventional Commits or different package release impacts.
 - The Release Please `node-workspace` plugin patch-bumps and updates a dependent package when its OpenWaggle dependency releases.
 - Packages ship built dual output from plain TypeScript builds: ESM, CommonJS, and TypeScript declarations. Package source and consumer-smoke fixtures remain TypeScript; CommonJS compatibility is exercised from TypeScript with Node's `createRequire`, and `.js`/`.cjs` files exist only as ignored compiler output or published artifacts.

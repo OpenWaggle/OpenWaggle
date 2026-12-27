@@ -11,7 +11,10 @@ import { lazyExternalRequiresPlugin } from './lazy-external-requires'
 import { isLazyMainExternal, rolldownExternalFixPlugin } from './main-externals'
 import { mainLazyModulesPlugin } from './main-lazy-modules'
 import { nodeBuiltinsPlugin } from './node-builtins'
-import { STANDALONE_COMMANDS_DEFINE_KEY } from './main-lazy-module-define'
+import {
+  STANDALONE_COMMANDS_DEFINE_KEY,
+  WITHOUT_WINDOW_DEFINE_KEY,
+} from './main-lazy-module-define'
 import { piInteractiveMainPlugin } from './pi-interactive-main-plugin'
 
 /** The Session Host's Node entry (ADR 0090), emitted beside the main bundle. */
@@ -170,13 +173,15 @@ export function mainHostEntryPlugin(runBuild: (config: InlineConfig) => Promise<
     },
     async writeBundle(_options, bundle) {
       if (!(MAIN_BUNDLE_FILE_NAME in bundle)) return
-      await runBuild(mainHostBuildConfig({ outDir, define, alias }))
+      // Neither the Host nor the commands ever run a window (main-lazy-module-define.ts).
+      const withoutWindow = { ...define, [WITHOUT_WINDOW_DEFINE_KEY]: 'true' }
+      await runBuild(mainHostBuildConfig({ outDir, define: withoutWindow, alias }))
       await runBuild(mainHostBootBuildConfig({ outDir, define, alias }))
       await runBuild(
         mainHostBuildConfig({
           outDir,
           // The commands never serve a Host request (main-lazy-module-define.ts).
-          define: { ...define, [STANDALONE_COMMANDS_DEFINE_KEY]: 'true' },
+          define: { ...withoutWindow, [STANDALONE_COMMANDS_DEFINE_KEY]: 'true' },
           alias,
           entry: MAIN_CLI_ENTRY,
           fileName: CLI_MAIN_FILE_NAME,

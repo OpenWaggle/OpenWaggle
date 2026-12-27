@@ -43,7 +43,8 @@ stale Host's card, the macOS app menu and Settings. All of them share one implem
    Action, such as a dev server, ends with the Host. When another Host answers after the yes, it is asked about anew.
 3. It sends the `local-host-v1` stop with `purpose: 'restart'`. The Host interrupts its Runs at once, as
    `local-user:host-restart`, and drains the rest with the update stop's 10-second deadline (ADR 0047).
-   A Host that refuses the stop is left alone.
+   A Host that refuses the stop is left alone, also when systemd runs it, and so is one that speaks no protocol
+   revision the client knows: both answered, so neither hangs.
 4. A Host whose process has not exited 20 seconds after the request is killed with SIGKILL.
 5. A new Host starts from the client's own login. An open window may start it first; the restart then attaches to that
    one. A Host that a systemd user service runs is restarted by systemd, never by the client.

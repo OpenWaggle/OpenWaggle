@@ -24,8 +24,8 @@ const client = fromPartial<SessionHostReleaseClient>({
   clientVersion: 'test',
 })
 
-function socketError(code: string) {
-  return Object.assign(new Error(code), { code, syscall: 'read' })
+function socketError(code: string, syscall = 'connect') {
+  return Object.assign(new Error(code), { code, syscall })
 }
 
 const incompatible = new LocalSessionHostUnavailableError('No compatible transport revision.', {
@@ -46,6 +46,7 @@ describe('what a Session Host restart reads from the client’s errors', () => {
       new LocalSessionClientTimeoutError('Timed out.'),
       { state: 'unresponsive' },
     ],
+    ['the connection breaks', socketError('ECONNRESET', 'read'), { state: 'unresponsive' }],
     [
       'the connection times out',
       new LocalSessionHostUnavailableError('Timed out connecting.'),
@@ -75,19 +76,25 @@ describe('what a Session Host restart reads from the client’s errors', () => {
 
   it('never takes a Host of an incompatible version for one that does not answer', async () => {
     mocks.probe.mockRejectedValue(incompatible)
-    await expect(inspectSessionHost(client)).rejects.toBe(incompatible)
+    await expect(inspectSessionHost(client)).rejects.toThrow('left running')
     mocks.probe.mockResolvedValue({ hostInstanceId: 'host-1' })
     mocks.execute.mockRejectedValue(incompatible)
-    await expect(inspectSessionHost(client)).rejects.toBe(incompatible)
+    await expect(inspectSessionHost(client)).rejects.toThrow('left running')
   })
 
   it.each([
     ['nothing listens', socketError('ENOENT'), 'gone'],
     ['the connection is refused', socketError('ECONNREFUSED'), 'gone'],
     // It may be stopping: the restart waits for it to exit.
-    ['the connection breaks', socketError('ECONNRESET'), 'unanswered'],
+    ['the connection breaks', socketError('ECONNRESET', 'read'), 'unanswered'],
     ['the answer times out', new LocalSessionClientTimeoutError('Timed out.'), 'unanswered'],
+    [
+      'an older Host hands over',
+      new LocalSessionHostUpgradePendingError('host-0', [], []),
+      'unanswered',
+    ],
     ['the versions are incompatible', incompatible, 'refused'],
+    ['its credential file is missing', socketError('ENOENT', 'open'), 'refused'],
     [
       'the Host refuses',
       new LocalSessionClientProtocolError('capability_denied', 'Not allowed.'),

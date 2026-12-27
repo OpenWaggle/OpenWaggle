@@ -12,6 +12,7 @@ import {
   scrubNoteForSaving,
 } from '../../domain/memory/note-secrets'
 import type { AgentKernelMemoryToolResult } from '../../ports/agent-kernel-memory'
+import type { SaveNoteReceipt } from '../../ports/memory-provider'
 import {
   findReplacedNotes,
   noteRecord,
@@ -196,12 +197,22 @@ export function recheckAnsweredSave(
   })
 }
 
+type LeftBehind = Pick<SaveNoteReceipt, 'unremoved' | 'unremovedReasons'>
+
+/** The replaced notes another provider still holds, and why when it said so. */
+function leftBehindNotice({ unremoved = [], unremovedReasons = [] }: LeftBehind) {
+  if (unremoved.length === 0) return undefined
+  const [notes, are] = unremoved.length === 1 ? ['note', 'it is'] : ['notes', 'they are']
+  const still = `Could not remove the old ${notes} ${unremoved.join(', ')}; ${are} still in their provider.`
+  return [still, ...unremovedReasons].join(' ')
+}
+
 export function savedResult(
   scope: NoteScope,
   note: Note,
   replaced: readonly Note[],
   answer: Extract<AnsweredSave, { ok: true }>,
-  unremoved: readonly string[] = [],
+  left: LeftBehind = {},
 ) {
   const details: SavedNoteToolDetails = {
     kind: 'saved',
@@ -224,15 +235,11 @@ export function savedResult(
   const verb = replaced.length === 0 ? 'Saved to' : 'Updated in'
   const replacing =
     replaced.length === 0 ? '' : ` It replaces ${replaced.map((old) => old.id).join(', ')}.`
-  const leftBehind =
-    unremoved.length === 0
-      ? undefined
-      : `Could not remove the old ${unremoved.length === 1 ? 'note' : 'notes'} ${unremoved.join(', ')}; ${unremoved.length === 1 ? 'it is' : 'they are'} still in their provider.`
   const notice = removedSecretsNotice(answer.removedSecrets)
   const result: AgentKernelMemoryToolResult = {
     text: [
       `${approval}${verb} ${noteScopeLabel(scope)} as ${note.id}: ${note.text}${replacing}`,
-      leftBehind,
+      leftBehindNotice(left),
       notice,
     ]
       .filter(Boolean)
@@ -267,6 +274,7 @@ export function removeNotesAfterApproval(
       notes,
       confirmedByUser: decision.kind === 'approved',
       ...(input.onWritten ? { onWritten: input.onWritten } : {}),
+      ...(input.onProviderNotesRead ? { onProviderNotesRead: input.onProviderNotesRead } : {}),
     })
   })
 }

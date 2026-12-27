@@ -211,7 +211,8 @@ export interface MemoryProviderBaseDefinition {
   ) => Promise<MemoryProviderListBySourceSessionResult>
   /**
    * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
-   * host-side and never rewrites the note through `save` to pin it.
+   * host-side and never rewrites the note through `save` to pin it. Throw a
+   * `MemoryProviderRefusedError` to refuse with a reason the user reads.
    */
   readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>
   /**
@@ -229,9 +230,15 @@ export interface ReadOnlyMemoryProviderDefinition extends MemoryProviderBaseDefi
 
 export interface ReadWriteMemoryProviderDefinition extends MemoryProviderBaseDefinition {
   readonly readOnly?: false
-  /** Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`. */
+  /**
+   * Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`.
+   * Throw a `MemoryProviderRefusedError` to refuse with a reason the user and the agent read.
+   */
   readonly save: (request: MemoryProviderSaveNoteRequest) => Promise<MemoryProviderSaveNoteResult>
-  /** Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. */
+  /**
+   * Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. Throw a
+   * `MemoryProviderRefusedError` to refuse with a reason the user and the agent read.
+   */
   readonly delete: (
     request: MemoryProviderDeleteNotesRequest,
   ) => Promise<MemoryProviderDeleteNotesResult>

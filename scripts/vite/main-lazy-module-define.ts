@@ -13,4 +13,14 @@ export const MAIN_LAZY_MODULE_DEFINE = { __OW_MAIN_LAZY_MODULES__: 'true' }
  * and the build drops their code from `cli-main.js`. Undefined, as under test, means the Host's.
  */
 export const STANDALONE_COMMANDS_DEFINE_KEY = '__OW_STANDALONE_COMMANDS__'
-export const HOST_BUNDLE_DEFINE = { [STANDALONE_COMMANDS_DEFINE_KEY]: 'false' }
+/**
+ * Whether the bundle never runs a window (`host-main.js` and `cli-main.js`): its Session commands
+ * are never relayed to another Host, so the build drops the window's relay and Host client
+ * (`gui-session-command-router.ts`). `false` in the desktop app's; undefined, as under test, means
+ * the desktop app's.
+ */
+export const WITHOUT_WINDOW_DEFINE_KEY = '__OW_WITHOUT_WINDOW__'
+export const HOST_BUNDLE_DEFINE = {
+  [STANDALONE_COMMANDS_DEFINE_KEY]: 'false',
+  [WITHOUT_WINDOW_DEFINE_KEY]: 'false',
+}
