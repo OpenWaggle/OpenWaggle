@@ -111,9 +111,23 @@ function sumOf(files: SourceFiles | null, field: 'additions' | 'deletions') {
   return files.files.reduce((total, file) => total + (file[field] ?? 0), 0)
 }
 
+/**
+ * The owner of a GitHub fork's head. Live (27 Dec 2026), a request synced from a fork keeps the
+ * base as `headRepo` and has the fork's owner only in `githubHeadLabel`, `owner:branch`; a
+ * same-repository request's label is the bare branch.
+ */
+function forkOwnerOf(repository: SourceControlRepositoryIdentity, pull: SourcePull) {
+  const label = pull.githubHeadLabel ?? ''
+  const colon = label.indexOf(':')
+  const owner = colon > 0 ? label.slice(0, colon) : null
+  return owner === null || owner.toLowerCase() === repository.owner.toLowerCase() ? null : owner
+}
+
 /** Whether the head is in another repository, and then its owner (`headRepo` is `owner/repo`). */
 function headRepositoryFields(repository: SourceControlRepositoryIdentity, pull: SourcePull) {
   const headRepo = pull.headRepo ?? null
+  const forkOwner = forkOwnerOf(repository, pull)
+  if (forkOwner !== null) return { crossRepository: true, headOwner: forkOwner }
   if (headRepo === null) return {}
   const crossRepository =
     headRepo.toLowerCase() !== `${repository.owner}/${repository.repository}`.toLowerCase()

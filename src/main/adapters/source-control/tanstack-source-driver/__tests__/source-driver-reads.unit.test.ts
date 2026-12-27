@@ -57,6 +57,35 @@ describe('TanStack Source driver reads', () => {
     ])
   })
 
+  // source-driver-pull.ts `headRepositoryFields` read `headRepo` alone, which names the base for a
+  // request synced from a GitHub fork, so the fork's head was taken for a branch of the base.
+  it.each([
+    ['a GitHub fork', 'AndreL98:fix/thing', { crossRepository: true, headOwner: 'AndreL98' }],
+    ['the same repository', 'fix/thing', { crossRepository: false }],
+    ['its owner, in another case', 'ACME:fix/thing', { crossRepository: false }],
+  ])(
+    'reads a synced request from %s by the owner in its GitHub label',
+    async (_case, label, fields) => {
+      const synced = pull({
+        head: 'refs/pull/7/head',
+        githubHeadLabel: label,
+        headRepo: 'acme/app',
+      })
+      const { driver } = sourceDriver([
+        reply(synced),
+        reply(checkRuns()),
+        reply(mergeChecks()),
+        reply(files()),
+      ])
+
+      const outcome = await driver.detail(TARGET)
+
+      expect(outcome).toMatchObject({ ok: true, value: { headRef: 'fix/thing', ...fields } })
+      if (fields.crossRepository) return
+      expect(outcome.ok && 'headOwner' in outcome.value).toBe(false)
+    },
+  )
+
   it('answers no-change-request when Source says the pull request is not found', async () => {
     const { driver } = sourceDriver([refusal(404, 'Pull request not found')])
 
