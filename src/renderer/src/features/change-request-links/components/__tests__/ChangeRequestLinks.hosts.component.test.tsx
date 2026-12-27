@@ -45,7 +45,7 @@ function linkedView(url: string, provider: LinkedChangeRequestView['provider'], 
   return view
 }
 
-describe('a request number on GitLab', () => {
+describe('a request on each host', () => {
   // Failed against MentionRow in ChangeRequestMentionList.tsx, which wrote `#{item.number}`.
   it('lists a GitLab merge request with ! and a GitHub pull request with #', () => {
     const items = changeRequestMentionItems(
@@ -95,5 +95,27 @@ describe('a request number on GitLab', () => {
 
     expect(screen.getAllByText('!2')).toHaveLength(2)
     expect(screen.queryByText('#2')).toBeNull()
+  })
+
+  // Failed against WELL_KNOWN_HOSTS in ChangeRequestPreviewCard.tsx, which left out
+  // source.tanstack.com and so wrote the host before every TanStack Source repository.
+  it('writes a TanStack Source repository without its host, and a self-hosted one with it', () => {
+    const url = 'https://source.tanstack.com/@acme/app/pull/4'
+    render(
+      <>
+        <LinkedRequestPreview
+          view={{ ...linkedView(url, 'tanstack-source', 4), repository: 'acme/app' }}
+        />
+        <LinkedRequestPreview
+          view={{
+            ...linkedView('https://src.acme.io/@acme/api/pull/5', 'tanstack-source', 5),
+            repository: 'acme/api',
+          }}
+        />
+      </>,
+    )
+
+    expect(screen.getByTitle('acme/app')).toBeInTheDocument()
+    expect(screen.getByTitle('src.acme.io/acme/api')).toBeInTheDocument()
   })
 })

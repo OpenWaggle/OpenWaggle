@@ -12,11 +12,12 @@ import {
 const FACT_ICON = 'mt-0.5 size-3.5 shrink-0'
 
 /** The hosts whose name a card leaves out: every other host shows before the repository. */
-const WELL_KNOWN_HOSTS: readonly string[] = ['github.com', 'gitlab.com']
+const WELL_KNOWN_HOSTS: readonly string[] = ['github.com', 'gitlab.com', 'source.tanstack.com']
 
 /**
- * Where the request lives: `acme/app` on github.com and gitlab.com, the host before it anywhere
- * else (`github.acme.com/acme/app`), and the host alone when the address names no repository.
+ * Where the request lives: `acme/app` on github.com, gitlab.com and source.tanstack.com, the host
+ * before it anywhere else (`github.acme.com/acme/app`), and the host alone when the address names
+ * no repository.
  */
 function repositoryLabel(host: string | null, repository: string | null) {
   if (host === null || WELL_KNOWN_HOSTS.includes(host)) return repository
