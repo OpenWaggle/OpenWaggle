@@ -214,7 +214,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
-## [1.0.0-beta.59] - 2026-12-26
+## [1.0.0-beta.59] - 2026-12-27
 
 ### Features
 
@@ -223,6 +223,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **source-control:** require session revision 41 for the Pull requests page and put it first on existing installs ([#757](https://github.com/OpenWaggle/OpenWaggle/pull/757))
 - **error-reporting:** name process exits in error reports and send their exit code ([#753](https://github.com/OpenWaggle/OpenWaggle/pull/753))
 - **git:** read a broken .git the same way under Git 2.53 and 2.56 ([#747](https://github.com/OpenWaggle/OpenWaggle/pull/747))
 - **extensions:** stop an extension database migration from setting back a newer version another process applied ([#748](https://github.com/OpenWaggle/OpenWaggle/pull/748))
