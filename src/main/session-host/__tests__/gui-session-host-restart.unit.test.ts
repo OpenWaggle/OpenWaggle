@@ -131,17 +131,53 @@ describe('the window’s stale Session Host check (ADR 0109)', () => {
     expect(published).toEqual([{ stale: false }])
   })
 
-  it('keeps a failed restart’s message when a check from before it answers', async () => {
-    const lookup = Promise.withResolvers<UserLookupResult>()
+  it.each([
+    ['cancelled', { state: 'cancelled', activeRuns: 1 }, { state: 'idle' }],
+    [
+      'failed',
+      { state: 'kill-refused', reason: 'no-record' },
+      { state: 'failed', message: expect.stringContaining('In a terminal, find it with') },
+    ],
+  ] as const)(
+    'reads the Host anew after a restart that was %s, not from a check it overtook',
+    async (_name, outcome, said) => {
+      const old = Promise.withResolvers<UserLookupResult>()
+      const { service, published } = harness({
+        readHostUserLookup: vi
+          .fn<() => Promise<UserLookupResult>>()
+          .mockReturnValueOnce(old.promise)
+          .mockResolvedValue('failed'),
+        restart: vi.fn(async () => outcome),
+      })
+      const checking = service.check()
+      await service.restart('window')
+      old.resolve('ok')
+      await checking
+      await vi.waitFor(() => expect(published.at(-1)).toEqual({ stale: true }))
+      expect(published).toEqual([
+        { restart: { state: 'restarting' } },
+        { restart: said },
+        { stale: true },
+      ])
+    },
+  )
+
+  it('lets no check from before a restart clear the message of the one that failed', async () => {
+    const old = Promise.withResolvers<UserLookupResult>()
     const { service, published } = harness({
-      readHostUserLookup: () => lookup.promise,
-      restart: vi.fn(async () => ({ state: 'kill-refused', reason: 'no-record' }) as const),
+      readHostUserLookup: vi
+        .fn<() => Promise<UserLookupResult>>()
+        .mockReturnValueOnce(old.promise)
+        .mockResolvedValue('failed'),
+      restart: vi.fn(async () => ({ state: 'start-failed', detail: 'no answer' }) as const),
     })
+    await service.restart('window')
     const checking = service.check()
     await service.restart('window')
-    lookup.resolve('failed')
+    old.resolve('ok')
     await checking
-    expect(published.at(-1)).toEqual({ stale: true })
+    await vi.waitFor(() => expect(published.at(-1)).toEqual({ stale: true }))
+    expect(published).not.toContainEqual(expect.objectContaining({ restart: { state: 'idle' } }))
   })
 })
 

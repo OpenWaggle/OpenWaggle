@@ -16,6 +16,8 @@ const WAIT_SECONDS = SESSION_HOST_RESTART_EXIT_WAIT_MS / MS_PER_SECOND
 export interface SessionHostRestartWords {
   /** How to try again, as the end of a sentence. */
   readonly retry: string
+  /** The start of the sentence that says how to find a process no restart could end. */
+  readonly findIt: string
   /** The asking process itself runs in a macOS login that has ended. */
   readonly ownLoginEnded: string
   /** What follows a start that failed, with its leading space; empty for nothing. */
@@ -70,7 +72,7 @@ export function sessionHostRestartOutcomeText(
     .with(
       'kill-refused',
       ({ reason }) =>
-        `The Session Host had not stopped ${WAIT_SECONDS} seconds after it was asked, and it was not ended because ${KILL_REFUSALS[reason]}. Find it with \`pgrep -fl host-boot.js\` and end it with \`kill <pid>\`, then ${words.retry}.`,
+        `The Session Host had not stopped ${WAIT_SECONDS} seconds after it was asked, and it was not ended because ${KILL_REFUSALS[reason]}. ${words.findIt} with \`pgrep -fl host-boot.js\` and end it with \`kill <pid>\`, then ${words.retry}.`,
     )
     .with(
       'still-running',

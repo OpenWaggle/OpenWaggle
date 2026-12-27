@@ -1,6 +1,6 @@
 import type { StaleSessionHostState } from './session-host-restart'
 
-/** The stale Session Host banner and Restart Session Host (ADR 0109). */
+/** The stale Session Host card and Restart Session Host (ADR 0109). */
 export interface IpcSessionHostRestartInvokeChannelMap {
   /** Whether this computer's Session Host is stale, and how far a restart got. */
   'app:get-stale-session-host': {

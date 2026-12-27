@@ -62,6 +62,7 @@ export const defaultHostRestartCliDependencies: HostRestartCliDependencies = {
 
 const TERMINAL_WORDS: SessionHostRestartWords = {
   retry: 'run openwaggle host restart again',
+  findIt: 'Find it',
   ownLoginEnded: OWN_LOGIN_ENDED_MESSAGE,
   afterStartFailed: '',
   afterStillRunning: '.',
