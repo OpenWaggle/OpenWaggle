@@ -1,7 +1,7 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestDetail, ChangeRequestSummary } from '@shared/types/change-request-hosted'
-import { readFile, writeFile } from 'node:fs/promises'
+import { readFile, realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -11,6 +11,7 @@ import {
 } from '../../../application/__tests__/change-request-work-on.test-support'
 import { configureChangeRequestDrivers } from '../../source-control/change-request-service-runtime'
 import { withGitMutationLock } from '../mutation-lock'
+import { startProcessHolding } from './mutation-lock-other-process.test-support'
 import {
   detail,
   fakeDriver,
@@ -42,6 +43,14 @@ vi.mock('../../source-control/change-request-provider', async (importOriginal) =
       provider: null,
     }),
   }
+})
+
+// A second for the wait on another process's lock, so the held-lock case does not take the
+// product's five minutes.
+vi.mock('../git-mutation-bounds', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../git-mutation-bounds')>()
+  const ONE_SECOND_MS = 1000
+  return { ...real, GIT_LOCAL_MUTATION_WAIT_LIMIT_MS: ONE_SECOND_MS }
 })
 
 vi.mock('../../source-control/git-host-sign-in', () => ({
@@ -178,6 +187,29 @@ describe("a Session's checkout of a TanStack Source request", () => {
       code: 'unknown',
       message: 'Could not read the pull request: Source is down.',
     })
+  })
+
+  // change-request-operations.ts: the adoption takes the lock after its host read, with LOCK_USE's
+  // refusal, so a lock another process keeps answers the sentence and fetches nothing.
+  it('answers the lock sentence when another OpenWaggle process keeps the lock', async () => {
+    sourceDriver()
+    const { project } = await repositories()
+    const holder = await startProcessHolding(await realpath(path.join(project, '.git')))
+
+    try {
+      expect(await Effect.runPromise(checkoutChangeRequest(project, URL_7, 'fetch'))).toEqual({
+        ok: false,
+        code: 'unknown',
+        message: expect.stringContaining(
+          `Another OpenWaggle process (number ${String(holder.pid)}) is changing the Git repository`,
+        ),
+      })
+      await expect(
+        git(project, ['rev-parse', '--verify', 'refs/openwaggle/change-requests/7']),
+      ).rejects.toThrow()
+    } finally {
+      await holder.kill()
+    }
   })
 
   it("checks a local Session's folder out on the request of the branch it picked", async () => {
