@@ -51,6 +51,9 @@ describe('workspace shell desktop tools notice', () => {
       const column = notice.closest('[data-floating-notices]')
       expect(column).toHaveClass('fixed')
       expect(column).not.toContainElement(screen.getByText('Route content'))
+      // The only way out of the quarantine is the first thing a keyboard reaches (ADR 0049).
+      const sidebar = screen.getByText('Sidebar')
+      expect(notice.compareDocumentPosition(sidebar)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
       expect(screen.getAllByRole('region', { name: 'Desktop tools status' })).toHaveLength(1)
     },
   )

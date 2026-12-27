@@ -22,3 +22,15 @@ export function FloatingNotices({ children }: FloatingNoticesProps) {
     </div>
   )
 }
+
+/**
+ * The live region around one notice of the column. It exists before the notice does, so a screen
+ * reader says its text when it appears; after that only what changed, never the whole card again.
+ */
+export function FloatingNoticeRegion({ children }: FloatingNoticesProps) {
+  return (
+    <div role="status" aria-atomic="false" className="contents">
+      {children}
+    </div>
+  )
+}

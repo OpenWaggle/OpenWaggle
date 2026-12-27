@@ -1,5 +1,5 @@
 import type { StaleSessionHostState } from '@shared/types/session-host-restart'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { STALE_SESSION_HOST_MESSAGE } from '../StaleSessionHostCard'
@@ -117,5 +117,25 @@ describe('StaleSessionHostNotice', () => {
     await user.keyboard('{Enter}')
     expect(screen.queryByRole('region', CARD)).not.toBeInTheDocument()
     expect(message).toHaveFocus()
+  })
+
+  it('gives no focus back to a control the person left before', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <input aria-label="Message" />
+        <StaleSessionHostNotice />
+        <input aria-label="Search" />
+      </>,
+    )
+    publish(STALE)
+    const region = await screen.findByRole('region', CARD)
+    await user.click(screen.getByRole('textbox', { name: 'Message' }))
+    await user.tab()
+    await user.click(screen.getByRole('textbox', { name: 'Search' }))
+    act(() => screen.getByRole('textbox', { name: 'Search' }).blur())
+    await user.click(within(region).getByRole('button', { name: 'Dismiss notification' }))
+    expect(region).not.toBeInTheDocument()
+    expect(document.body).toHaveFocus()
   })
 })

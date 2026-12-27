@@ -58,11 +58,19 @@ function useFocusReturn(cardRef: RefObject<HTMLElement | null>) {
     }
   }, [cardRef])
 
-  return (event: FocusEvent<HTMLElement>) => {
-    const { currentTarget, relatedTarget } = event
-    if (relatedTarget instanceof HTMLElement && !currentTarget.contains(relatedTarget)) {
-      cameFrom.current = relatedTarget
-    }
+  const outside = ({ currentTarget, relatedTarget }: FocusEvent<HTMLElement>) =>
+    relatedTarget instanceof HTMLElement && !currentTarget.contains(relatedTarget)
+      ? relatedTarget
+      : null
+  return {
+    // No origin is known when the window gets focus back, or when code moves it within the card.
+    onFocus: (event: FocusEvent<HTMLElement>) => {
+      cameFrom.current = outside(event) ?? cameFrom.current
+    },
+    // The person went on to another control, so where they came from before is over.
+    onBlur: (event: FocusEvent<HTMLElement>) => {
+      if (outside(event)) cameFrom.current = null
+    },
   }
 }
 
@@ -82,11 +90,11 @@ export function FloatingNoticeCard({
 }: FloatingNoticeCardProps) {
   const ownRef = useRef<HTMLElement>(null)
   const cardRef = focusRef ?? ownRef
-  const rememberFocus = useFocusReturn(cardRef)
+  const focusTracking = useFocusReturn(cardRef)
   return (
     <section
       ref={cardRef}
-      onFocus={rememberFocus}
+      {...focusTracking}
       tabIndex={focusRef ? -1 : undefined}
       aria-label={label}
       aria-describedby={describedBy ?? undefined}

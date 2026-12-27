@@ -19,7 +19,7 @@ import { usePoppedOutSessionBrowserOwner } from './usePoppedOutSessionBrowserOwn
 import { useRestoredBrowserPreviewOwners } from './useRestoredBrowserPreviewOwners'
 import { useDesktopNativeAdmissionStore } from './desktop-native-admission-store'
 import { RightSidebarClaimProvider } from './RightSidebarClaim'
-import { FloatingNotices } from './FloatingNotices'
+import { FloatingNoticeRegion, FloatingNotices } from './FloatingNotices'
 import { SessionHostUnreachableNotice } from './SessionHostUnreachableNotice'
 import { StaleSessionHostNotice } from './StaleSessionHostNotice'
 import { RightPanelCommandPalette } from './right-panel/RightPanelCommandPalette'
@@ -77,15 +77,14 @@ const FULL_PAGE_PATH = /^\/(?:settings|pages|parallel-waggle)(?:\/|$)/
 
 function AdmissionNotice() {
   const shown = useDesktopNativeAdmissionStore((state) => state.notice.kind !== 'hidden')
-  // The live region exists before the notice does, so its text is announced when it appears.
   return (
-    <div role="status" className="contents">
+    <FloatingNoticeRegion>
       {shown ? (
         <Suspense fallback={null}>
           <LazyDesktopNativeAdmissionNotice />
         </Suspense>
       ) : null}
-    </div>
+    </FloatingNoticeRegion>
   )
 }
 
@@ -128,6 +127,16 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   return (
     <RightSidebarClaimProvider>
       <div className="flex size-full overflow-hidden bg-bg">
+        {/* First in the page, so a keyboard reaches a notice's action without crossing the app. */}
+        <FloatingNotices>
+          <ToastOverlay />
+          <AdmissionNotice />
+          <SessionHostUnreachableNotice />
+          <StaleSessionHostNotice />
+          <Suspense fallback={null}>
+            {githubStarPromptVisible && <LazyGitHubStarPromptCard />}
+          </Suspense>
+        </FloatingNotices>
         <Sidebar />
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
@@ -150,15 +159,6 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
           </div>
         </div>
 
-        <FloatingNotices>
-          <ToastOverlay />
-          <SessionHostUnreachableNotice />
-          <StaleSessionHostNotice />
-          <AdmissionNotice />
-          <Suspense fallback={null}>
-            {githubStarPromptVisible && <LazyGitHubStarPromptCard />}
-          </Suspense>
-        </FloatingNotices>
         <Suspense fallback={null}>
           {feedbackModalOpen && <LazyFeedbackModal />}
           {memorySetupPending && <LazyMemorySetupDialog />}

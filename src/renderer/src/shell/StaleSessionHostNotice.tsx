@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react'
 import { useStaleSessionHost } from '@/shared/hooks/useStaleSessionHost'
+import { FloatingNoticeRegion } from './FloatingNotices'
 
 // Loaded once the Session Host is stale, which a healthy window never shows.
 const LazyStaleSessionHostCard = lazy(() =>
@@ -13,14 +14,13 @@ const LazyStaleSessionHostCard = lazy(() =>
  */
 export function StaleSessionHostNotice() {
   const { stale, restart } = useStaleSessionHost()
-  // The live region exists before the card does, so its text is announced when it appears.
   return (
-    <div role="status" className="contents">
+    <FloatingNoticeRegion>
       {stale ? (
         <Suspense fallback={null}>
           <LazyStaleSessionHostCard restart={restart} />
         </Suspense>
       ) : null}
-    </div>
+    </FloatingNoticeRegion>
   )
 }

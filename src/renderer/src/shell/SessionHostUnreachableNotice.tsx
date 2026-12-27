@@ -3,6 +3,7 @@ import { Unplug } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
+import { FloatingNoticeRegion } from './FloatingNotices'
 
 // Loaded once a notice shows, which a healthy window never does.
 const LazyFloatingNoticeCard = lazy(() =>
@@ -64,9 +65,8 @@ function useSessionHostUnreachable() {
  */
 export function SessionHostUnreachableNotice() {
   const { unreachable, close } = useSessionHostUnreachable()
-  // The live region exists before the notice does, so its text is announced when it appears.
   return (
-    <div role="status" className="contents">
+    <FloatingNoticeRegion>
       {unreachable ? (
         <Suspense fallback={null}>
           <LazyFloatingNoticeCard
@@ -79,6 +79,6 @@ export function SessionHostUnreachableNotice() {
           </LazyFloatingNoticeCard>
         </Suspense>
       ) : null}
-    </div>
+    </FloatingNoticeRegion>
   )
 }
