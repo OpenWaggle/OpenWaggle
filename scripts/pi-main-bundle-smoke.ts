@@ -27,7 +27,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { build } from 'electron-vite'
-import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../src/main/adapters/pi/provider-apis/pi-provider-apis-module-file'
+import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../src/main/utils/main-lazy-module-file-names'
 import { nodeRuntime } from './support/node-runtime'
 import { PI_PROVIDER_APIS_MISSING_SMOKE_ENV } from './support/pi-main-bundle-provider-apis-missing-smoke'
 import {

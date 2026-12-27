@@ -7,7 +7,7 @@ import {
   type HighlightLanguagesModule,
   loadHighlightLanguagesModule,
 } from '../highlight-languages-module'
-import { HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME } from '../highlight-languages-module-file'
+import { HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME } from '../../../../utils/main-lazy-module-file-names'
 
 const EMITTED_FILE = '/app/out/main/highlight-languages-module.js'
 

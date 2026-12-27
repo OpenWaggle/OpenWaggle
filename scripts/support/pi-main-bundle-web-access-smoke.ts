@@ -11,7 +11,7 @@
  */
 import path from 'node:path'
 import { DEFAULT_WEB_SEARCH_SETTINGS } from '@shared/types/web-search-settings'
-import { UNDICI_MODULE_FILE_NAME } from '../../src/main/adapters/undici/undici-module-file'
+import { UNDICI_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import { NODE_MAIN_LAZY_MODULE_FILE_RUNTIME } from '../../src/main/utils/main-lazy-module-file'
 import { loadedModuleExports } from './pi-main-bundle-smoke-loaded-modules'
 

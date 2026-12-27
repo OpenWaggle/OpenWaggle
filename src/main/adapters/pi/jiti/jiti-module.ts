@@ -5,7 +5,7 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
-import { JITI_MODULE_FILE_NAME } from './jiti-module-file'
+import { JITI_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
 
 /**
  * jiti's `createJiti`, as Pi's extension loader calls it: an extension file's importer and jiti's

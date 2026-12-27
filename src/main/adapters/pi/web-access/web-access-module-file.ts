@@ -7,7 +7,6 @@
  *
  * The build scripts import this module, so it imports nothing of the fork.
  */
-export const WEB_ACCESS_MODULE_FILE_NAME = 'web-access-module.js'
 
 /**
  * The packages the fork imports that the main process already has. The emitted file bundles none

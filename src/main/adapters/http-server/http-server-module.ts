@@ -7,7 +7,7 @@ import {
 } from '../../utils/main-lazy-module-file'
 import { loadWs } from '../ws/ws'
 import type { HttpServerModule } from './http-server-module-contract'
-import { HTTP_SERVER_MODULE_FILE_NAME } from './http-server-module-file'
+import { HTTP_SERVER_MODULE_FILE_NAME } from '../../utils/main-lazy-module-file-names'
 
 function isHttpServerModule(value: unknown): value is HttpServerModule {
   return (

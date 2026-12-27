@@ -1,7 +1,9 @@
 import { realpathSync } from 'node:fs'
 import path from 'node:path'
-import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
-import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
+import {
+  MCP_CLIENT_SDK_MODULE_FILE_NAME,
+  MCP_SERVER_SDK_MODULE_FILE_NAME,
+} from '../../src/main/utils/main-lazy-module-file-names'
 import type { MainLazyModule } from './main-lazy-modules'
 
 /**

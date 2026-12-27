@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadHttpServerModule } from '../../src/main/adapters/http-server/http-server-module'
-import { HTTP_SERVER_MODULE_FILE_NAME } from '../../src/main/adapters/http-server/http-server-module-file'
+import { HTTP_SERVER_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import { HTTP_SERVER_LAZY_MODULE } from '../vite/http-server-lazy-module'
 import { buildMainLazyModules } from '../vite/main-lazy-modules'
 

@@ -12,7 +12,7 @@
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME } from '../../src/main/adapters/pi/highlight/highlight-languages-module-file'
+import { HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 
 /** How many languages Pi registers when its syntax highlighting module loads. */
 const PI_EAGER_LANGUAGE_COUNT = 21

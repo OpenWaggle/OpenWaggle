@@ -5,7 +5,8 @@ import {
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
 import { providerSdkModuleShape } from '../provider-sdk-module'
-import { AWS_SDK_MODULE_FILE_NAME, AWS_SDK_MODULE_IMPORTS } from './aws-sdk-module-file'
+import { AWS_SDK_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
+import { AWS_SDK_MODULE_IMPORTS } from './aws-sdk-module-file'
 
 const isAwsSdkModule = providerSdkModuleShape(AWS_SDK_MODULE_IMPORTS)
 

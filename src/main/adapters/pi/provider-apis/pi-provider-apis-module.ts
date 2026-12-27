@@ -7,7 +7,7 @@ import {
 } from '../../../utils/main-lazy-module-file'
 import { PI_PROVIDER_APIS_PEERS } from './pi-provider-apis-main-bundle'
 import type { PiProviderApisModule, PiProviderApisPeers } from './pi-provider-apis-module-contract'
-import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from './pi-provider-apis-module-file'
+import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
 
 function isPiProviderApisModule(value: unknown): value is PiProviderApisModule {
   return (

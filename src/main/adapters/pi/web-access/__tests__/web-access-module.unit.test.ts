@@ -4,11 +4,8 @@ import type { MainLazyModuleFileRuntime } from '../../../../utils/main-lazy-modu
 import { undiciModule } from '../../../undici/undici'
 import { loadWebAccessModule } from '../web-access-module'
 import type { WebAccessPackage } from '../web-access-module-contract'
-import {
-  WEB_ACCESS_MODULE_FILE_NAME,
-  WEB_ACCESS_PEER_PACKAGES,
-  type WebAccessPeers,
-} from '../web-access-module-file'
+import { WEB_ACCESS_MODULE_FILE_NAME } from '../../../../utils/main-lazy-module-file-names'
+import { WEB_ACCESS_PEER_PACKAGES, type WebAccessPeers } from '../web-access-module-file'
 import { provideWebAccessPeers, webAccessPeer } from '../web-access-module-peers'
 
 const WEB_ACCESS: WebAccessPackage = { createWebAccessExtension: () => () => undefined }

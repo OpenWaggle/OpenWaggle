@@ -1,8 +1,6 @@
 import path from 'node:path'
-import {
-  HTTP_SERVER_MODULE_FILE_NAME,
-  HTTP_SERVER_PEER_PACKAGES,
-} from '../../src/main/adapters/http-server/http-server-module-file'
+import { HTTP_SERVER_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
+import { HTTP_SERVER_PEER_PACKAGES } from '../../src/main/adapters/http-server/http-server-module-file'
 import type { MainLazyModule } from './main-lazy-modules'
 
 /**

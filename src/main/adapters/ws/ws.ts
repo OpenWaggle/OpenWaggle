@@ -7,7 +7,7 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../utils/main-lazy-module-file'
-import { WS_MODULE_FILE_NAME } from './ws-module-file'
+import { WS_MODULE_FILE_NAME } from '../../utils/main-lazy-module-file-names'
 
 declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
 
@@ -38,7 +38,7 @@ export function loadWsModule(
 /**
  * `ws`, loaded on the first legacy MCP WebSocket connection or loopback HTTP server start. A built
  * app keeps it in a file of its own beside the main bundle, so no process reads or compiles it at
- * startup (ws-module-file.ts); the build sets `__OW_MAIN_LAZY_MODULES__` and so drops the import
+ * startup (main-lazy-module-file-names.ts); the build sets `__OW_MAIN_LAZY_MODULES__` and so drops the import
  * below, and with it the package, from the main bundle. Anything else that runs this source, such
  * as a test, imports the package. A load that fails rejects and is tried again on the next call.
  */

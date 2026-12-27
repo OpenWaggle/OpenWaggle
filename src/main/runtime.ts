@@ -293,8 +293,7 @@ export async function disposeAppRuntime() {
 /** Once the Host serves clients; Host start does not wait for it. */
 export async function startSessionHostServicesAfterListening() {
   if (STANDALONE_COMMANDS) return
-  const listening = hostListening
-  if (listening) await getAppRuntime().runPromise(Deferred.succeed(listening, undefined))
+  if (hostListening) await getAppRuntime().runPromise(Deferred.succeed(hostListening, undefined))
   await startHostServicesAfterListening()
 }
 

@@ -13,7 +13,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const PULL_REQUEST_TOOLS_MODULE_FILE_NAME = 'pull-request-tools-module.js'
 
 /**
  * The main bundle's source modules the tools import, by their path from the checkout. The emitted

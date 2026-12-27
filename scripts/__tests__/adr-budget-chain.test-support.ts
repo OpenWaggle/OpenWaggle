@@ -139,4 +139,9 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // header log (#735). Main b9a5e99a8 had 746 bytes left under the CLI's budget: cli-main.js
   // measures 9,508,527 bytes, 5,807 over it. The window's and Host's entries stay under theirs.
   { name: 'main.startup.cli-node.bytes', from: 9_502_720, to: 9_568_256 },
+  // The Session Host restart and the stale Host check (#707, ADR 0109) add about 18 KB to the
+  // commands. They fit, and #735's step goes back, because the commands' bundle no longer holds the
+  // services only a Host starts: cli-main.js measures 9,501,977 bytes. One list of the lazy modules'
+  // file names takes the place of 18 startup modules: 5,368, where main 2a5d0aaa1 has 5,373.
+  { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_502_720 },
 ]

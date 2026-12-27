@@ -12,11 +12,13 @@ import {
   isSessionHostOwnershipLockHeld,
 } from '../session-host-ownership'
 import {
-  readSessionHostProcessRecord,
   recordSessionHostProcess,
   sessionHostProcessRecordPath,
 } from '../session-host-process-record'
-import { sessionHostKillDependencies } from '../session-host-restart-client'
+import {
+  readSessionHostProcessRecord,
+  sessionHostKillDependencies,
+} from '../session-host-restart-client'
 import { processExists } from '../session-host-update-release'
 
 /**
