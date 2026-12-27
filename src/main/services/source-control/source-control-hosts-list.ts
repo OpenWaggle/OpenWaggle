@@ -60,7 +60,7 @@ async function withTokenAccount(
   const { credential: state, provider } = entry
   const inUse = state?.inUse ?? null
   if (provider === null || state === null || inUse === null || inUse.source === 'cli') return entry
-  // A provider with no lookup (GitLab: no driver calls its API yet) is not asked.
+  // A provider with no lookup (GitLab, which takes no token) is not asked.
   const tokenAccount = tokenAccounts[provider]
   if (tokenAccount === undefined) return entry
   const token = await tokenInUse(provider, entry.host, inUse, deps)

@@ -13,7 +13,7 @@ import type {
   SourceControlSettingsAccess,
 } from './source-control-settings-access'
 
-/** The check of each provider whose tokens OpenWaggle asks about; GitLab's are saved unchecked. */
+/** The check of each provider whose tokens OpenWaggle asks about; GitLab takes no token. */
 export type ProviderTokenLogins = Partial<
   Readonly<Record<SourceControlProviderId, ProviderTokenLogin>>
 >
@@ -22,8 +22,8 @@ export type ProviderTokenLogins = Partial<
  * A `checkToken` for saving a GitHub or TanStack Source token: only to a host Settings lists as
  * that provider ({@link isDecidedProviderHost}), since the check sends the token there (ADR 0048).
  * The host is asked who the token signs in as, and a refused token is not saved. The answer names
- * the account in Settings without asking again. A provider with no check, GitLab, is saved
- * unchecked: no GitLab driver calls its API yet.
+ * the account in Settings without asking again. GitLab has no check because it takes no token:
+ * its one credential is the glab sign-in (ADR 0109), and the save refuses it before this runs.
  */
 export function checkedTokenRefusal(
   tokenLogins: ProviderTokenLogins,
