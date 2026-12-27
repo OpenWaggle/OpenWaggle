@@ -85,11 +85,26 @@ describe('creating a request on a host by its flags', () => {
     expect(screen.queryByRole('button', { name: 'Open PR in browser' })).toBeNull()
   })
 
+  // Failed against `changeRequestCreation?.browserCreate !== false` in ChangeRequestComposer.tsx,
+  // which drew a dead button for a TanStack Source Session until the remote status answered.
   it.each([
-    ['has the page', { create: true, draftRequests: true, browserCreate: true }],
-    ['was not resolved', undefined],
-  ] as const)('offers the browser page for a host that %s', async (_case, creation) => {
+    ['before the remote status answers', undefined],
+    ['when its support did not load', null],
+  ] as const)('offers no browser page to TanStack Source %s', async (_case, creation) => {
     renderComposer({ vcs: statusWith(creation) })
+
+    expect(await screen.findByRole('button', { name: 'Create PR' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open PR in browser' })).toBeNull()
+  })
+
+  it.each([
+    [
+      'says it has the page',
+      statusWith({ create: true, draftRequests: true, browserCreate: true }),
+    ],
+    ['is GitHub, before the remote status answers', vcsStatus('github', false)],
+  ] as const)('offers the browser page for a host that %s', async (_case, vcs) => {
+    renderComposer({ vcs })
 
     expect(await screen.findByRole('button', { name: 'Open PR in browser' })).toBeInTheDocument()
   })
