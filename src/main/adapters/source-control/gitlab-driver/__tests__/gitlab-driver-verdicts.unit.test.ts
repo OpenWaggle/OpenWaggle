@@ -105,6 +105,7 @@ describe('GitLab approvals and reviews in the activity', () => {
       url: `https://${HOST}/acme/platform/app/-/merge_requests/7#note_2`,
       reviewVerdict: 'approve',
       viewerCanEdit: false,
+      viewerCanReact: false,
     })
     expect(activity?.timeline.map((event) => event.id)).toEqual(['gid://gitlab/Note/4'])
   })
@@ -214,6 +215,7 @@ describe('GitLab approvals and reviews in the activity', () => {
         createdAt: '2027-01-01T10:00:00Z',
         url: `https://${HOST}/acme/platform/app/-/merge_requests/7#note_2`,
         viewerCanEdit: false,
+        viewerCanReact: false,
       },
       {
         id: 'gitlab-reviewed:octo',

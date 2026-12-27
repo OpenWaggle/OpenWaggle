@@ -1,5 +1,6 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
+import type { ChangeRequestComment } from '@shared/types/change-request-conversation'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ChangeRequestConversationTab } from '../ChangeRequestConversationTab'
@@ -142,5 +143,40 @@ describe('the Conversation tab’s comment writes', () => {
     expect(screen.queryByRole('button', { name: 'Add a reaction' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull()
+  })
+
+  it('draws no reaction button on an entry that takes none, and no empty row for it', async () => {
+    const approval: ChangeRequestComment = {
+      id: 'gitlab-approval:mkoval',
+      kind: 'review',
+      author: { login: 'mkoval' },
+      body: '',
+      createdAt: '2026-12-22T12:00:00Z',
+      editedAt: null,
+      url: null,
+      reviewVerdict: 'approve',
+      viewerCanEdit: false,
+      viewerCanReact: false,
+    }
+    answerReads({
+      conversation: {
+        ok: true,
+        value: {
+          ...WRITABLE_ACTIVITY,
+          conversation: [...WRITABLE_ACTIVITY.conversation, approval],
+        },
+      },
+      detail: pageDetail(ALL_WRITES),
+    })
+    showConversation()
+    const card = (await screen.findByText('Approved')).closest('article')
+    const other = screen.getByText('Their note').closest('article')
+    if (!(card instanceof HTMLElement) || !(other instanceof HTMLElement)) {
+      throw new Error('No entry.')
+    }
+
+    expect(within(other).getByRole('button', { name: 'Add a reaction' })).toBeInTheDocument()
+    expect(within(card).queryByRole('button', { name: 'Add a reaction' })).toBeNull()
+    expect(card.children).toHaveLength(1)
   })
 })

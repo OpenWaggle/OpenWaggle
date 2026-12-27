@@ -56,7 +56,10 @@ export type GitlabVerdicts = SchemaType<typeof VerdictsSchema>
 interface VerdictKind {
   readonly verdict: ChangeRequestReviewVerdict
   readonly action: string
-  /** The id's prefix: no edit or reaction of a review reaches GitLab, which has no such note. */
+  /**
+   * The id's prefix: no edit or reaction of a review reaches GitLab, which has no such note. The
+   * entry says so (`viewerCanEdit`, `viewerCanReact`); a caller that asks anyway gets `refusal`.
+   */
   readonly idPrefix: string
   readonly refusal: string
   /** The review replaces its note's timeline event. */
@@ -177,6 +180,7 @@ export function withVerdicts(
       url: note?.url ?? null,
       reviewVerdict: kind.verdict,
       viewerCanEdit: false,
+      viewerCanReact: false,
     }
     return review
   })
