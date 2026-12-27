@@ -113,7 +113,7 @@ describe('Local Session kept-worktrees revision (38)', () => {
         clientVersion: 'test',
         supportedRevisions: [37],
       }),
-    ).rejects.toThrow(message)
+    ).rejects.toMatchObject({ message, incompatible: true })
     expect(writeLocalSessionFrame).not.toHaveBeenCalled()
   })
 

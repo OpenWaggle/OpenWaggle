@@ -121,7 +121,7 @@ describe('Local Session client', () => {
           },
         },
       }),
-    ).rejects.toThrow(/protocol|revision/i)
+    ).rejects.toMatchObject({ name: 'LocalSessionHostUnavailableError', incompatible: true })
     expect(calls).toHaveLength(1)
   })
 

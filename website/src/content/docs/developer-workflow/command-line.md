@@ -370,7 +370,9 @@ Only you can restart the Session Host. Named access profiles and agents cannot.
 | `4` | `OPENWAGGLE_PROFILE` names an access profile |
 | `6` | You cancelled, agent runs were active without a terminal or `--yes`, the old Session Host was not ended, or the Session Host that answers afterwards is the old one |
 | `7` | The old Session Host was ended but its process is still there |
-| `8` | The terminal belongs to a login that has ended, or the new Session Host did not start |
+| `8` | The terminal belongs to a login that has ended, the new Session Host did not start, or the running one comes from a version of OpenWaggle this command cannot talk to |
+
+A Session Host that refuses the stop keeps running, and `host restart` exits with the status of its reason, such as `3` for a refused credential.
 
 ### In a terminal of an ended login
 

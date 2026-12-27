@@ -48,6 +48,12 @@ describe('what a Session Host restart reads from the client’s errors', () => {
     ],
     ['the connection breaks', socketError('ECONNRESET', 'read'), { state: 'unresponsive' }],
     [
+      'the Host gives up on the handshake',
+      new LocalSessionClientProtocolError('handshake_timeout', 'Timed out.'),
+      { state: 'unresponsive' },
+    ],
+    ['the connection is reset at once', socketError('ECONNRESET'), { state: 'not-running' }],
+    [
       'the connection times out',
       new LocalSessionHostUnavailableError('Timed out connecting.'),
       { state: 'unresponsive' },
