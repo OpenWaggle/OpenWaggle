@@ -171,8 +171,8 @@ describe('GitLab activity', () => {
     ])
     expect(activity.value.timeline.map((event) => [event.kind, event.text])).toEqual([
       ['committed', 'added 2 commits'],
-      ['draft', 'marked this merge request as **draft**'],
-      ['base-changed', 'changed target branch from `a` to `b`'],
+      ['draft', 'marked this merge request as draft'],
+      ['base-changed', 'changed target branch from a to b'],
       ['other', 'approved this merge request'],
     ])
   })

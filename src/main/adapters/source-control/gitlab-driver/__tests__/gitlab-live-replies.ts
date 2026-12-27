@@ -247,3 +247,52 @@ export const LIVE_DIFFS = liveAnswer(
   '',
   ['X-Next-Page: ', 'X-Page: 1', 'X-Per-Page: 100', 'X-Total: 3', 'X-Total-Pages: 1'],
 )
+
+/** A system note as the activity query reads it. */
+function liveSystemNote(id: number, body: string, action: string) {
+  return {
+    id: `gid://gitlab/Discussion/${id}`,
+    resolvable: false,
+    resolved: false,
+    notes: {
+      pageInfo: { hasNextPage: false },
+      nodes: [
+        {
+          id: `gid://gitlab/Note/${id}`,
+          body,
+          system: true,
+          createdAt: '2027-01-04T08:10:00Z',
+          lastEditedAt: '2027-01-04T08:10:00Z',
+          url: `https://${LIVE_HOST}/acme/tools/widgets/-/merge_requests/6#note_${id}`,
+          author: AUTHOR,
+          systemNoteMetadata: { action },
+          userPermissions: { adminNote: false, createNote: true, resolveNote: true },
+          awardEmoji: { nodes: [] },
+          position: null,
+        },
+      ],
+    },
+  }
+}
+
+/** The activity of a request marked ready and moved to another target branch. */
+export const LIVE_ACTIVITY = liveAnswer(200, {
+  data: {
+    currentUser: { username: 'mona' },
+    project: {
+      mergeRequest: {
+        diffHeadSha: LIVE_HEAD,
+        updatedAt: '2027-01-04T08:20:00Z',
+        approvedBy: { nodes: [] },
+        reviewers: { nodes: [] },
+        discussions: {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: [
+            liveSystemNote(801, 'marked this merge request as **ready**', 'title'),
+            liveSystemNote(802, 'changed target branch from `main` to `feature/next`', 'branch'),
+          ],
+        },
+      },
+    },
+  },
+})

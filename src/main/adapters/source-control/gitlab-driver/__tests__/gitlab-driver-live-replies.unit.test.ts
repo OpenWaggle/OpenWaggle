@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
 import { fakeGlab, type GlabReply, methodOf, pathOf } from './gitlab-driver-fixtures'
 import {
+  LIVE_ACTIVITY,
   LIVE_CHECKS,
   LIVE_DIFFS,
   LIVE_NOT_ALLOWED,
@@ -121,5 +122,13 @@ describe('GitLab 19.6 Free, recorded', () => {
       ok: true,
       value: { patch: expect.stringContaining('+A guide now.'), truncated: false },
     })
+  })
+
+  it('systemLine drops the Markdown marks of a system note GitLab writes in Markdown', async () => {
+    const { driver } = gitlab([LIVE_ACTIVITY])
+    const activity = await driver.activity?.(LIVE_TARGET)
+    expect(activity?.ok === true ? activity.value.timeline.map((entry) => entry.text) : []).toEqual(
+      ['marked this merge request as ready', 'changed target branch from main to feature/next'],
+    )
   })
 })
