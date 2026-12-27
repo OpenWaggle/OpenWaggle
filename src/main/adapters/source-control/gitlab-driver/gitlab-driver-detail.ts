@@ -16,7 +16,7 @@ import { absoluteUrl, connectionSchema, nodesOf, toActor } from './gitlab-driver
 const DETAIL_ITEMS = 100
 
 export const DETAIL = `${SUMMARY}
-  id description sourceProjectId targetProjectId
+  id description sourceProjectId targetProjectId sourceProject { fullPath }
   squashOnMerge squashReadOnly autoMergeEnabled divergedFromTargetBranch
   userNotesCount resolvableDiscussionsCount resolvedDiscussionsCount
   diffRefs { baseSha }
@@ -36,6 +36,8 @@ export const DetailSchema = Schema.Struct({
   id: Schema.String,
   description: Schema.NullOr(Schema.String),
   sourceProjectId: Schema.NullOr(Schema.Number),
+  // Null when the fork is deleted or hidden from the account.
+  sourceProject: Schema.NullOr(Schema.Struct({ fullPath: Schema.String })),
   targetProjectId: Schema.Number,
   squashOnMerge: Schema.Boolean,
   squashReadOnly: Schema.Boolean,
@@ -175,6 +177,20 @@ function autoMergeOf(detail: GitlabDetail) {
 }
 
 /**
+ * Whether the head is in a fork and, when GitLab shows the fork, its namespace: the source
+ * project's full path without its last segment, nested groups included.
+ */
+function headRepositoryOf(detail: GitlabDetail) {
+  if (detail.sourceProjectId === null) return {}
+  const crossRepository = detail.sourceProjectId !== detail.targetProjectId
+  const path = detail.sourceProject?.fullPath ?? ''
+  const slash = path.lastIndexOf('/')
+  return crossRepository && slash > 0
+    ? { crossRepository, headOwner: path.slice(0, slash) }
+    : { crossRepository }
+}
+
+/**
  * The review states in which GitLab still waits on a reviewer: not yet reviewed, a review begun,
  * or an approval new commits reset. A reviewer with no state (an older GitLab) counts as asked.
  */
@@ -209,9 +225,7 @@ export function toDetail(repository: SourceControlRepositoryIdentity, detail: Gi
     autoMerge: autoMergeOf(detail),
     behindBase: detail.divergedFromTargetBranch,
     baseCommit: detail.diffRefs?.baseSha ?? null,
-    ...(detail.sourceProjectId === null
-      ? {}
-      : { crossRepository: detail.sourceProjectId !== detail.targetProjectId }),
+    ...headRepositoryOf(detail),
   }
   return value
 }

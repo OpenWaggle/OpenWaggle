@@ -178,6 +178,7 @@ export function detailNode(overrides: object = {}) {
     id: 'gid://gitlab/MergeRequest/700',
     description: 'Does the thing.',
     sourceProjectId: 11,
+    sourceProject: { fullPath: 'acme/platform/app' },
     targetProjectId: 11,
     squashOnMerge: false,
     squashReadOnly: false,
