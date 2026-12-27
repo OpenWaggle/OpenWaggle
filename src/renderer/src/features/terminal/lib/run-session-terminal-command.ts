@@ -92,6 +92,13 @@ export function runSessionTerminalCommand(input: SessionTerminalCommand) {
 
   const terminalId = store.createTerminal(layoutOwnerKey, input.cwd)
   if (terminalId === null) return null
+  const client = terminalInputDispatcher.acquire(input.ownerKey, terminalId)
+  const enqueueResult = client.enqueue(payload)
+  if (enqueueResult.status !== 'accepted') {
+    client.release()
+    store.closePane(layoutOwnerKey, terminalId)
+    return null
+  }
   revealTerminalLayout(input.ownerKey, layoutOwnerKey)
   if (input.title !== undefined && input.title.length > 0) {
     const tab = useTerminalStore
@@ -100,13 +107,6 @@ export function runSessionTerminalCommand(input: SessionTerminalCommand) {
         candidate.panes.some((pane) => pane.terminalId === terminalId),
       )
     if (tab) store.renameTab(layoutOwnerKey, tab.id, input.title)
-  }
-  const client = terminalInputDispatcher.acquire(input.ownerKey, terminalId)
-  const enqueueResult = client.enqueue(payload)
-  if (enqueueResult.status !== 'accepted') {
-    client.release()
-    store.closePane(layoutOwnerKey, terminalId)
-    return null
   }
   trackSessionCommandDispatch(input.ownerKey, terminalId, input.submit, client)
   focusMountedTerminalPane(terminalId)

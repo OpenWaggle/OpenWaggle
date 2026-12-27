@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import {
-  formatDisplayPath,
-  formatDisplayPathsInMarkdown,
-  formatDisplayPathsInText,
-  workspaceRelativePath,
-} from '../display-path'
+import { formatDisplayPath, formatDisplayPathsInText, workspaceRelativePath } from '../display-path'
+import { formatDisplayPathsInMarkdown } from '../display-path-markdown'
 
 const PROJECT_ROOT = '/Users/diego/Projects/OpenWaggle'
 const WORKTREE_ROOT =
@@ -231,6 +227,26 @@ describe('formatDisplayPathsInMarkdown container fences', () => {
       'five-space indented code block starting on a list-marker line',
       '-     ```bash\n      /repo/src/code.ts\n\nAfter /repo/src/b.ts',
       '-     ```bash\n      /repo/src/code.ts\n\nAfter src/b.ts',
+    ],
+    [
+      'nested bullet list returning to an outer list item fence',
+      '- Outer\n  - Inner\n    - Deep\n    ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
+      '- Outer\n  - Inner\n    - Deep\n    ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
+    ],
+    [
+      'ordered item with nested bullet returning to an outer fence',
+      '10. Outer\n    - Inner\n    ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
+      '10. Outer\n    - Inner\n    ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
+    ],
+    [
+      'blockquote interrupting a paragraph with an indented code block',
+      'See /repo/src/a.ts\n>     /repo/src/code.ts\n\nAfter /repo/src/b.ts',
+      'See src/a.ts\n>     /repo/src/code.ts\n\nAfter src/b.ts',
+    ],
+    [
+      'inline code preserved alongside shortened prose and escaped backticks',
+      'Run `/repo/src/a.ts` not \\`/repo/src/b.ts\\` or /repo/src/c.ts',
+      'Run `/repo/src/a.ts` not \\`src/b.ts\\` or src/c.ts',
     ],
   ])(
     'preserves paths verbatim inside a %s while shortening surrounding prose',

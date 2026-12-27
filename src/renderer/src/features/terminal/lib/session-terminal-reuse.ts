@@ -148,6 +148,10 @@ export function trackSessionCommandDispatch(
     noteCommandDispatched(runtimeKey)
     finish()
   })
+  if (settled) {
+    unsubscribeClient()
+    return
+  }
   unsubscribeStore = useTerminalStore.subscribe((state) => {
     if (state.exits[runtimeKey] !== undefined || !hasLivePane(state.groups, terminalId)) {
       finish()

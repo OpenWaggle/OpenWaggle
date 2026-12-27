@@ -1,9 +1,6 @@
 import { createContext, type ReactNode, useContext } from 'react'
-import {
-  formatDisplayPathsInMarkdown,
-  formatDisplayPathsInText,
-  workspaceRelativePath,
-} from '@/shared/lib/display-path'
+import { formatDisplayPathsInText, workspaceRelativePath } from '@/shared/lib/display-path'
+import { formatDisplayPathsInMarkdown } from '@/shared/lib/display-path-markdown'
 
 const ChatProjectPathContext = createContext<string | null>(null)
 const ChatWorktreePathContext = createContext<string | null>(null)
