@@ -238,7 +238,8 @@ describe('GitLab activity', () => {
   })
 
   it('systemLine gives a title change as plain text in both forms GitLab writes', async () => {
-    // GitLab 16.x and 17.x write Markdown with inline-diff markers; later ones write HTML.
+    // GitLab 16.3 to 17.10 write Markdown with inline-diff markers, 17.11 HTML in a <div>, 18.0
+    // and later HTML in a <p> (SystemNotes::IssuablesService#change_title at each tag).
     const markdown = 'changed title from **Fix {-the-} bug** to **Fix {+a+} bug**'
     const html =
       '<p>changed title from <code class="idiff">Fix <span class="idiff left right deletion">&lt;the&gt;</span> bug</code> to <code class="idiff">Fix &amp; ship</code></p>'
@@ -247,6 +248,9 @@ describe('GitLab activity', () => {
       page([
         discussion('s1', [note(1, { ...title, body: markdown })]),
         discussion('s2', [note(2, { ...title, body: html })]),
+        discussion('s3', [
+          note(3, { ...title, body: html.replace('<p>', '<div>').replace('</p>', '</div>') }),
+        ]),
       ]),
     ])
     expect(await driver.activity?.(TARGET)).toMatchObject({
@@ -254,6 +258,7 @@ describe('GitLab activity', () => {
       value: {
         timeline: [
           { kind: 'renamed', text: 'changed title from "Fix the bug" to "Fix a bug"' },
+          { kind: 'renamed', text: 'changed title from "Fix <the> bug" to "Fix & ship"' },
           { kind: 'renamed', text: 'changed title from "Fix <the> bug" to "Fix & ship"' },
         ],
       },

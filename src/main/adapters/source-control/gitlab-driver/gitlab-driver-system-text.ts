@@ -1,9 +1,10 @@
 /*
  * A system note's first line as plain text for the timeline. GitLab writes a title change in one
  * of two forms (SystemNotes::IssuablesService#change_title):
- * - 16.x and 17.x, Markdown with inline-diff markers:
+ * - 16.3 to 17.10, Markdown with inline-diff markers:
  *   `changed title from **Fix {-the-} bug** to **Fix {+a+} bug**`
- * - later, HTML, the titles escaped and the changed part in a span:
+ * - HTML from 17.11 (in a `<div>`; a `<p>` from 18.0), the titles escaped and the changed part in
+ *   a span:
  *   `<p>changed title from <code class="idiff">Fix <span class="idiff left right deletion">the</span> bug</code> to …</p>`
  * Both become `changed title from "Fix the bug" to "Fix a bug"`. Any other note written as HTML
  * loses its tags.
@@ -11,7 +12,7 @@
 
 const MARKDOWN_TITLE = /^changed title from \*\*(?<from>.*)\*\* to \*\*(?<to>.*)\*\*$/u
 const HTML_TITLE =
-  /^<p>changed title from <code class="idiff">(?<from>.*?)<\/code> to <code class="idiff">(?<to>.*?)<\/code><\/p>$/u
+  /^<(?<tag>p|div)>changed title from <code class="idiff">(?<from>.*?)<\/code> to <code class="idiff">(?<to>.*?)<\/code><\/\k<tag>>$/u
 const INLINE_DIFF_MARKER = /\{[+-]|[+-]\}/gu
 const TAG = /<[^>]*>/gu
 const ENTITIES: ReadonlyMap<string, string> = new Map([
