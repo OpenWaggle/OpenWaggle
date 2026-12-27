@@ -74,8 +74,11 @@ import {
   LOCAL_SESSION_WORKTREE_TOOLS_REVISION,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
-import { deletesSavedNotes, pullRequestsPageRevision } from './local-session-argument-revisions'
-import { usageLimitResumeRevision } from './local-session-usage-limit-resume-revision'
+import {
+  deletesSavedNotes,
+  pullRequestsPageRevision,
+  usageLimitResumeRevision,
+} from './local-session-argument-revisions'
 
 /** Whether `channels` lists `channel`; an area that lists none yet holds no channel. */
 function includesChannel(channels: readonly string[], channel: string) {

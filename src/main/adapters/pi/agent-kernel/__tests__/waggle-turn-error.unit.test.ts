@@ -1,6 +1,6 @@
 import { fauxAssistantMessage } from '@earendil-works/pi-ai'
 import { describe, expect, it } from 'vitest'
-import { withProviderWaitSentence } from '../../provider-rate-limit/provider-wait-sentence'
+import { withProviderWaitSentence } from '../../provider-rate-limit/rate-limit-headers'
 import { isRecoverableWaggleTurnError } from '../waggle-turn-error'
 
 function failed(errorMessage: string) {

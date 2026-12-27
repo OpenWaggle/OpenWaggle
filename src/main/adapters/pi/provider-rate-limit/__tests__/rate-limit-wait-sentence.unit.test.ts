@@ -5,7 +5,7 @@ import {
   pausedLimitOf,
   providerLimitResetAt,
 } from '../../../../application/usage-limit-pause-request'
-import { providerWaitSentence, withProviderWaitSentence } from '../provider-wait-sentence'
+import { providerWaitSentence, withProviderWaitSentence } from '../rate-limit-headers'
 
 const HOUR_MS = 3_600_000
 const ANTHROPIC_RATE_LIMIT =

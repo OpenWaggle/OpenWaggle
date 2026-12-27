@@ -1,6 +1,6 @@
 import { classifyErrorMessage } from '@shared/domain/error-classifier'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { withProviderWaitSentence } from '../../provider-rate-limit/provider-wait-sentence'
+import { withProviderWaitSentence } from '../../provider-rate-limit/rate-limit-headers'
 import { runPiWaggle } from '../waggle-run'
 import {
   assistantMessage,

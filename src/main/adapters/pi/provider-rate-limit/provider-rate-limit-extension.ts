@@ -17,7 +17,7 @@ import {
   type AnthropicResponseUsage,
   anthropicResponseUsage,
 } from '../provider-usage/anthropic-usage'
-import { withProviderWaitSentence } from './provider-wait-sentence'
+import { withProviderWaitSentence } from './rate-limit-headers'
 import {
   PROVIDER_RATE_LIMIT_WAIT_CAP_MS,
   providerRateLimitWaitMs,
