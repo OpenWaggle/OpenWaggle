@@ -17,8 +17,10 @@ const SYNCED_PROVIDERS: ReadonlySet<string> = new Set(['github', 'tanstack-sourc
 
 /**
  * What two copies of one synced request share: the repository's path and the number, with the
- * names' case folded as the provider compares them (`foldsNameCase`). Null for a host that holds
- * no synced copies (GitLab).
+ * names' case folded as the provider compares them (`foldsNameCase`). The number is assumed equal
+ * on both hosts: Source's `githubNumber` is not read. Null for a host that holds no synced copies
+ * (GitLab). The key names no host, so two GitHub hosts, or two Source hosts, with the same path,
+ * number and head compete for one copy, and the first row wins (`syncedPairs`).
  */
 export function syncedRequestKey(row: Pick<ChangeRequestSummary, 'repository' | 'number'>) {
   const { provider, owner, repository } = row.repository

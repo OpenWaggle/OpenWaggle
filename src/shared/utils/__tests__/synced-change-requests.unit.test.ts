@@ -67,4 +67,22 @@ describe('a request synced between GitHub and TanStack Source', () => {
 
     expect(syncedPairs([github, moved, behind, source, second])).toEqual([{ github, source }])
   })
+
+  // Pins `syncedPairs` keying by path, number and head with no host: two hosts of one provider
+  // compete for one copy, and the row listed first wins.
+  it('gives a Source copy to the first of two GitHub hosts, and a GitHub copy the first Source', () => {
+    const enterprise = {
+      ...copy('github'),
+      repository: { ...copy('github').repository, host: 'git.acme.test' },
+    }
+    const github = copy('github')
+    const source = copy('tanstack-source')
+    const mirror = {
+      ...source,
+      repository: { ...source.repository, host: 'source.acme.test' },
+    }
+
+    expect(syncedPairs([enterprise, github, source])).toEqual([{ github: enterprise, source }])
+    expect(syncedPairs([github, mirror, source])).toEqual([{ github, source: mirror }])
+  })
 })
