@@ -175,6 +175,19 @@ describe('note updates for an open Session', () => {
     expect((await prepare('chat-a', vault('Aisle seat.'))).pendingUpdates).toEqual([])
   })
 
+  it("gives a page's next change its own update ID, before the first one is delivered", async () => {
+    const { prepare } = await harness()
+    const vault = (details: string) =>
+      recordingProvider([userPage({ load: 'always', details })]).provider
+    deliver(await prepare('chat-a', vault('Window seat.')))
+
+    const first = await prepare('chat-a', vault('Aisle seat.'))
+    const second = await prepare('chat-a', vault('Any seat.'))
+
+    expect(second.pendingUpdates).toHaveLength(1)
+    expect(second.pendingUpdates[0]?.updateId).not.toBe(first.pendingUpdates[0]?.updateId)
+  })
+
   it('gives no update when the record of what a Session was shown cannot be read', async () => {
     const { prepare, root } = await harness()
     await save(await prepare('chat-b'), 'Likes tea.')

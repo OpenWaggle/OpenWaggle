@@ -8,10 +8,12 @@ import { describe, expect, it } from 'vitest'
 import { createCombMemoryProvider } from '../../../adapters/memory/comb-memory-provider'
 import { createFileMemoryActivityLog } from '../../../adapters/memory/file-memory-activity-log'
 import { createFileSeenNotesStore } from '../../../adapters/memory/file-seen-notes-store'
-import { NOTE_TEXT_MAX_LENGTH, PERSONAL_NOTES } from '../../../domain/memory/note'
+import { NOTE_TEXT_MAX_LENGTH, NoteId, PERSONAL_NOTES } from '../../../domain/memory/note'
+import { groupNotesForPage } from '../../../domain/memory/notes-page-groups'
 import type { AgentKernelRunMemory } from '../../../ports/agent-kernel-memory'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { prepareRunMemory } from '../run-memory'
+import { recordingProvider, userPage } from './read-only-notes.test-support'
 
 const chat = {
   id: SessionId('chat-1'),
@@ -288,6 +290,26 @@ describe('the always-loaded limit (#622 decision 16)', () => {
     expect(text).toContain(longNote(3))
     expect(text).not.toContain(longNote(4))
     expect(await personalNotes()).toHaveLength(5)
+  })
+})
+
+describe('a pinned page too long for the limit', () => {
+  it('is left out and counted, and the notes after it still load', async () => {
+    const { prepare } = await harness()
+    const page = userPage({ load: 'always', details: 'x'.repeat(3 * 400) })
+    const short = userPage({ id: NoteId(`${page.id}-2`), load: 'always', text: 'Short page' })
+
+    const memory = await prepare({
+      provider: recordingProvider([page, short]).provider,
+      settings: { ...memoryOn, memoryAlwaysLoadedLimit: 400 },
+    })
+
+    expect(memory?.opening).toMatchObject({
+      sets: [{ scope: 'personal', loaded: 1, overLimit: 1 }],
+      notes: [{ text: 'Short page' }],
+    })
+    // The Memory page marks the same one.
+    expect([...groupNotesForPage([page, short], 0, 400).overLimitIds]).toEqual([page.id])
   })
 })
 

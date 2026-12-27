@@ -176,7 +176,7 @@ export function noteUpdateText(changes: NoteChanges) {
       (label) => `Removed from ${label}, or set to load on demand:`,
       changes.removed,
       (entry) => entry.scope,
-      (entry) => `- [${entry.id}] ${entry.text}`,
+      ({ id, text }) => memoryOpeningLine({ id, text }),
     ),
   ].join('\n')
 }

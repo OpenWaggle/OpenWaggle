@@ -37,9 +37,17 @@ export function quotedUnderNote(text: string) {
   return text.split(LINE_BREAK).map((line) => `  > ${line}`)
 }
 
+/**
+ * An ID or a title on one line. A provider's ID can be a file name, which may hold a line break; the
+ * note then loads with a space there, and never as a second note.
+ */
+export function onNoteLine(value: string) {
+  return value.split(LINE_BREAK).join(' ')
+}
+
 /** A note as the opening lists it: its line, and a page's text quoted below it. */
 export function memoryOpeningLine(note: OpeningNote) {
-  const line = `- [${note.id}] ${note.text}`
+  const line = `- [${onNoteLine(note.id)}] ${onNoteLine(note.text)}`
   const details = openingDetails(note)
   if (details === undefined) return line
   return [line, ...quotedUnderNote(details)].join('\n')

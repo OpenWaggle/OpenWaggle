@@ -18,7 +18,7 @@ import {
   scrubSecrets,
 } from '../../domain/memory/note-secrets'
 import { isExtensionProviderNote } from '../../domain/memory/note-provider-ids'
-import { notesInEffect, quotedUnderNote } from '../../domain/memory/always-loaded-limit'
+import { notesInEffect, onNoteLine, quotedUnderNote } from '../../domain/memory/always-loaded-limit'
 import { createLogger } from '../../logger'
 import type {
   AgentKernelMemoryTool,
@@ -129,7 +129,7 @@ function foundLine(note: FoundNote, names: ReadonlyMap<string, string>) {
   const load = note.load === 'always' ? 'always loaded' : 'on demand'
   const name = note.providerKey === undefined ? undefined : names.get(note.providerKey)
   const where = name === undefined ? '' : `; in ${name}`
-  const line = `- [${note.noteId}] ${note.text} (${load}; ${sourceOf(note)}${where})`
+  const line = `- [${onNoteLine(note.noteId)}] ${onNoteLine(note.text)} (${load}; ${sourceOf(note)}${where})`
   if (note.passage === undefined) return line
   return [line, ...quotedUnderNote(note.passage)].join('\n')
 }

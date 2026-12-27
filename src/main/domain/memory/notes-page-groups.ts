@@ -1,8 +1,8 @@
 /**
  * How the Memory page groups one set of notes (#622 decisions 16 and 23): the always-loaded
  * notes in effect with what they take of the limit, the on-demand notes in effect, and the expired
- * notes. A Session opens with the pinned notes in order up to the limit, so the page marks the
- * ones the limit leaves out.
+ * notes. A Session opens with each pinned note that still fits the limit, in order, so the page
+ * marks the ones it leaves out.
  */
 import {
   type AlwaysLoadedSaveCheck,
