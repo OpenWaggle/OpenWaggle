@@ -1,8 +1,8 @@
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import {
-  HOST_UI_REVISION_40_CHANGE_REQUEST_PAGE_CHANNELS,
+  HOST_UI_REVISION_41_CHANGE_REQUEST_PAGE_CHANNELS,
   type HostUiChangeRequestPageChannel,
-} from '@shared/types/host-ui-revision-40'
+} from '@shared/types/host-ui-revision-41'
 import * as Effect from 'effect/Effect'
 import {
   LIVE_PULL_REQUEST_TOOL_BACKEND,
@@ -25,7 +25,7 @@ const logger = createLogger('change-request-page')
 export function isHostUiChangeRequestPageChannel(
   channel: HostBackedGuiChannel,
 ): channel is HostUiChangeRequestPageChannel {
-  return HOST_UI_REVISION_40_CHANGE_REQUEST_PAGE_CHANNELS.some((candidate) => candidate === channel)
+  return HOST_UI_REVISION_41_CHANGE_REQUEST_PAGE_CHANNELS.some((candidate) => candidate === channel)
 }
 
 /** The pull request tools' module, or why it could not load. */

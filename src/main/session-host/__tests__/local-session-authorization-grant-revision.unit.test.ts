@@ -77,7 +77,7 @@ describe('Local Session authorization grant revision', () => {
     expect(decodeLocalSessionNegotiationResult(current)).toEqual(current)
 
     const latest = negotiateLocalSessionProtocol(
-      { ...hello, supportedRevisions: [41, 40, 39, 38, 37, 36] },
+      { ...hello, supportedRevisions: [41, 40, 39, 38, 37] },
       'latest',
     )
     if (!latest.accepted) throw new Error('Expected revision-twenty-five negotiation.')

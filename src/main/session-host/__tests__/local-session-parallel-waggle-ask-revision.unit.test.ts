@@ -25,7 +25,7 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 
 /*
  * Ask other models and the default Lineup (Parallel Waggle v1.1) are Host UI channels of revision
- * 40, which has not shipped: a revision-39 Host does not know them.
+ * 40, which shipped in 1.0.0-beta.58: a revision-39 Host does not know them.
  */
 describe('Ask other models and default Lineup channels (revision 40)', () => {
   it('declares four channels, each Host-backed and each needing revision 40', () => {

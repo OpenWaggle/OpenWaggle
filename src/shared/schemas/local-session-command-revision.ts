@@ -75,6 +75,7 @@ import {
   LOCAL_SESSION_WORKTREE_TOOLS_REVISION,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
+import { deletesSavedNotes, pullRequestsPageRevision } from './local-session-argument-revisions'
 
 /** Whether `channels` lists `channel`; an area that lists none yet holds no channel. */
 function includesChannel(channels: readonly string[], channel: string) {
@@ -105,29 +106,16 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
 }
 
 /**
- * `sessions:delete` with `deleteSavedNotes` in its options (#622): the options argument is older
- * (revision 24), so its argument count cannot tell, and a revision-36 Host decodes the options
- * exactly and would refuse the field.
- */
-function deletesSavedNotes(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
-  if (request.channel !== 'sessions:delete') return false
-  const options = request.args[1]
-  return (
-    options?.kind === 'value' &&
-    typeof options.value === 'object' &&
-    options.value !== null &&
-    'deleteSavedNotes' in options.value
-  )
-}
-
-/**
- * Memory providers running together ship with revision 40, extension installs, report wake and
- * Parallel Waggle with 39, naming the worktrees a Session deletion kept with 38, Memory and the
- * first-run dialog with 37, pending reports with 36, machine work with 35, Chats with 33, Desktop
- * notifications with 31, Settings > Worktrees across projects with 30, bounded Session reads with
- * 29, the Archived items page with 25, MCP configuration and more with 24.
+ * The Pull requests page ships with revision 41, Memory providers running together with 40,
+ * extension installs, report wake and Parallel Waggle with 39, naming the worktrees a Session
+ * deletion kept with 38, Memory and the first-run dialog with 37, pending reports with 36, machine
+ * work with 35, Chats with 33, Desktop notifications with 31, Settings > Worktrees across projects
+ * with 30, bounded Session reads with 29, the Archived items page with 25, MCP configuration and
+ * more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
+  const pullRequestsPage = pullRequestsPageRevision(request)
+  if (pullRequestsPage !== null) return pullRequestsPage
   if (includesChannel(HOST_UI_REVISION_40_REQUIRED_CHANNELS, request.channel)) {
     return LOCAL_SESSION_MEMORY_PROVIDERS_REVISION
   }

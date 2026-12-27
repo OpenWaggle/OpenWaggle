@@ -77,6 +77,7 @@ const [
   parallelWaggleCapability,
   memoryProvidersCapability,
   parallelWaggleOperationsCapability,
+  pullRequestsPageCapability,
   hostRestartCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
@@ -140,6 +141,7 @@ const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(parallelWaggleCapability),
   Schema.Literal(memoryProvidersCapability),
   Schema.Literal(parallelWaggleOperationsCapability),
+  Schema.Literal(pullRequestsPageCapability),
   Schema.Literal(hostRestartCapability),
 ])
 
