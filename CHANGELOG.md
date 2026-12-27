@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **extension-sdk:** let a Memory provider refuse a change with a reason people and the agent read ([#765](https://github.com/OpenWaggle/OpenWaggle/pull/765))
 - **providers:** pause a Run on long provider waits, with Try again now and an automatic resume at the reset ([#758](https://github.com/OpenWaggle/OpenWaggle/pull/758))
 - **source-control:** add the Pull requests page, with review, merge and Work on this ([#743](https://github.com/OpenWaggle/OpenWaggle/pull/743))
 - **sidebar:** restore the State strip over listed rows only ([#745](https://github.com/OpenWaggle/OpenWaggle/pull/745))
