@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { splitShortcutSuffix } from '../shortcut-display'
+import { splitShortcutSuffix } from '../shortcut-suffix'
 
 describe('splitShortcutSuffix', () => {
   it.each([

@@ -1,4 +1,4 @@
-import { splitShortcutSuffix } from './shortcut-display'
+import { splitShortcutSuffix } from './shortcut-suffix'
 
 /** Scroll sizes are rounded up, so one pixel over is a line that fits. */
 const ROUNDING_PX = 1

@@ -1,15 +1,20 @@
 import '@xterm/xterm/css/xterm.css'
-import { StrictMode } from 'react'
+import { lazy, StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { windowRole } from '@/shared/lib/window-role'
 import { AppErrorBoundary } from '@/shared/ui/AppErrorBoundary'
-import { TooltipHost } from '@/shared/ui/TooltipHost'
 import { App } from './App'
 import { startInitialRouteLoad } from './router'
 import { restoreCachedAppearancePreferences } from './shared/lib/appearance-preferences-runtime'
 import './styles/globals.css'
 import { startWindowErrorReporting } from './window-error-reporting'
+
+/** In its own chunk: the first paint needs no tooltip. */
+const TooltipHost = lazy(async () => {
+  const module = await import('@/shared/ui/TooltipHost')
+  return { default: module.TooltipHost }
+})
 
 function startApp() {
   // The startup skeleton paints in the last appearance before the Session Host answers.
@@ -24,7 +29,9 @@ function startApp() {
     <StrictMode>
       <AppErrorBoundary>
         <App />
-        <TooltipHost />
+        <Suspense fallback={null}>
+          <TooltipHost />
+        </Suspense>
       </AppErrorBoundary>
     </StrictMode>,
   )
