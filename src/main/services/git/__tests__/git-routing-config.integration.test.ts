@@ -53,6 +53,46 @@ describe("the repository's routing config", () => {
     expect(await routingSetting(folder, 'o.p')).toEqual({ kind: 'set', key })
   })
 
+  it.each([
+    [
+      'an upper-case section and subsection',
+      '[HTTP "HTTPS://EXAMPLE.TEST/"]\n\tPROXY = http://127.0.0.1:9\n',
+      'http.HTTPS://EXAMPLE.TEST/.proxy',
+    ],
+    [
+      'a URL key with no value',
+      '[http "https://example.test/"]\n\tsslNoVerify\n',
+      'http.https://example.test/.sslnoverify',
+    ],
+    ['a key that only looks harmless', '[http]\n\tpostBufferProxy = x\n', 'http.postbufferproxy'],
+  ])('finds %s', async (_case, text, key) => {
+    const { folder, config } = await project()
+    await appendFile(config, text)
+
+    expect(await routingSetting(folder, 'origin')).toEqual({ kind: 'set', key })
+  })
+
+  // git-routing-config.ts refused every repository-scope http.* key, so a local http.postBuffer
+  // stopped a push that changes nothing about where it goes or what it trusts.
+  it('lets through the http keys that route nothing and trust nothing more', async () => {
+    const { folder, config } = await project()
+    const harmless = ['postBuffer = 524288000', 'version = HTTP/1.1', 'lowSpeedLimit = 1000']
+    const more = ['lowSpeedTime = 60', 'maxRequests = 4', 'minSessions = 1']
+    await appendFile(
+      config,
+      `[http]\n${[...harmless, ...more].map((line) => `\t${line}\n`).join('')}` +
+        '[http "https://example.test/"]\n\tpostBuffer = 1048576\n\tversion = HTTP/2\n',
+    )
+
+    expect(await routingSetting(folder, 'origin')).toEqual({ kind: 'none' })
+
+    await appendFile(config, '\tsslVerify = false\n')
+    expect(await routingSetting(folder, 'origin')).toEqual({
+      kind: 'set',
+      key: 'http.https://example.test/.sslverify',
+    })
+  })
+
   it("reads a multi-line value's later lines as its value, not as keys", async () => {
     const { folder, config } = await project()
     await appendFile(config, '[user]\n\tnote = "one\\nhttp.proxy=two"\n')
