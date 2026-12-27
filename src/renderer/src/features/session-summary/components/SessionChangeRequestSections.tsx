@@ -2,7 +2,6 @@ import type { GitStatusSummary, VcsStatus } from '@shared/types/git'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { GitPullRequest } from 'lucide-react'
 import { effectiveChangeRequestAttention } from '../model/change-request-attention'
-import { sessionHostCapabilities } from '../model/session-host-capabilities'
 import { SessionSummaryRow } from './SessionSummaryPrimitives'
 import { SourceControlAttentionNotice } from './SourceControlAttentionNotice'
 import type { SourceControlSessionTerminal } from './use-source-control-attention-actions'
@@ -90,7 +89,7 @@ function ChangeRequestStatusRow({
 }) {
   const terminology = getChangeRequestTerminology(vcsStatus.sourceControlProvider?.id)
   if (remoteVcsState === 'loaded') {
-    if (sessionHostCapabilities(vcsStatus)?.create === false) return null
+    if (vcsStatus.changeRequestCreation?.create === false) return null
     const disabledReason = requestCreationDisabledReason(gitStatus, vcsStatus, terminology.singular)
     return (
       <SessionSummaryRow

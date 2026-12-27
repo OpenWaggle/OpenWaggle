@@ -42,6 +42,7 @@ function part(
     provider,
     host: hostName,
     scope: provider === 'gitlab' ? 'projects' : 'host',
+    capabilities: null,
     outcome,
   }
   return value

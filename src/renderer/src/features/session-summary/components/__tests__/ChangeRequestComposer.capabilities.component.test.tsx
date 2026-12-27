@@ -1,7 +1,4 @@
-import {
-  type ChangeRequestCapabilities,
-  NO_CHANGE_REQUEST_CAPABILITIES,
-} from '@shared/types/change-request-driver'
+import type { VcsStatus } from '@shared/types/git'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { ChangeRequestSummaryRow } from '../SessionChangeRequestSections'
@@ -13,20 +10,20 @@ import {
 
 /* Create and Create draft follow the host's flags (#702, pull request 5). */
 
-const flags = vi.hoisted(() => {
-  const state: { current: ChangeRequestCapabilities | null } = { current: null }
-  return state
-})
+/** The Session's status with what the Host says the host can create. */
+function statusWith(creation: VcsStatus['changeRequestCreation']) {
+  const status: VcsStatus = {
+    ...vcsStatus('tanstack-source', false),
+    ...(creation === undefined ? {} : { changeRequestCreation: creation }),
+  }
+  return status
+}
 
-vi.mock('../../model/session-host-capabilities', () => ({
-  sessionHostCapabilities: () => flags.current,
-}))
-
-function renderRow() {
+function renderRow(creation: VcsStatus['changeRequestCreation']) {
   render(
     <ChangeRequestSummaryRow
       gitStatus={null}
-      vcsStatus={vcsStatus('tanstack-source', false)}
+      vcsStatus={statusWith(creation)}
       remoteVcsState="loaded"
       terminal={null}
       onCreate={vi.fn()}
@@ -37,7 +34,6 @@ function renderRow() {
 }
 
 beforeEach(() => {
-  flags.current = null
   setupChangeRequestComposerMocks()
 })
 
@@ -45,31 +41,31 @@ describe('creating a request on a host by its flags', () => {
   // Fails against ChangeRequestStatusRow in SessionChangeRequestSections.tsx, which drew Create
   // for every host.
   it('offers no Create row for a host that cannot create', () => {
-    flags.current = NO_CHANGE_REQUEST_CAPABILITIES
-    renderRow()
+    renderRow({ create: false, draftRequests: false })
 
     expect(screen.queryByRole('button', { name: 'Create PR' })).toBeNull()
   })
 
-  it('offers Create for a host that can', () => {
-    flags.current = { ...NO_CHANGE_REQUEST_CAPABILITIES, create: true }
-    renderRow()
+  it.each([
+    ['can create', { create: true, draftRequests: false }],
+    ['has no driver', null],
+    ['was not resolved', undefined],
+  ] as const)('offers Create for a host that %s', (_case, creation) => {
+    renderRow(creation)
     expect(screen.getByRole('button', { name: 'Create PR' })).toBeInTheDocument()
   })
 
   // Fails against CreationActions in ChangeRequestComposerActions.tsx, which always drew Create
   // draft.
   it('leaves Create draft out for a host without drafts', async () => {
-    flags.current = { ...NO_CHANGE_REQUEST_CAPABILITIES, create: true }
-    renderComposer({ provider: 'tanstack-source' })
+    renderComposer({ vcs: statusWith({ create: true, draftRequests: false }) })
 
     expect(await screen.findByRole('button', { name: 'Create PR' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create draft PR' })).toBeNull()
   })
 
   it('offers Create draft for a host with drafts', async () => {
-    flags.current = { ...NO_CHANGE_REQUEST_CAPABILITIES, create: true, draftRequests: true }
-    renderComposer({ provider: 'tanstack-source' })
+    renderComposer({ vcs: statusWith({ create: true, draftRequests: true }) })
 
     expect(await screen.findByRole('button', { name: 'Create draft PR' })).toBeInTheDocument()
   })

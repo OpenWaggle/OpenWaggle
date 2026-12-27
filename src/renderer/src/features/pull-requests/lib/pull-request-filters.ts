@@ -1,10 +1,8 @@
 import type { CHANGE_REQUEST_LIST_CHECKS } from '@shared/schemas/change-request-page'
-import type { ChangeRequestCapabilities } from '@shared/types/change-request-driver'
 import type {
   ChangeRequestHostList,
   ChangeRequestListQuery,
 } from '@shared/types/change-request-page'
-import { hostCapabilities } from './pull-request-host-capabilities'
 
 /*
  * Story 36's filters as the page holds them: one choice per filter, null for "any". The Host's
@@ -91,11 +89,12 @@ export function chipValue(
 }
 
 /** The flag a filter's field needs; the others are on every request. */
-const FILTER_NEEDS: Partial<Record<PullRequestFilterChip, keyof ChangeRequestCapabilities>> = {
-  checks: 'checks',
-  draft: 'draftRequests',
-  label: 'labels',
-}
+const FILTER_NEEDS: Partial<Record<PullRequestFilterChip, 'checks' | 'draftRequests' | 'labels'>> =
+  {
+    checks: 'checks',
+    draft: 'draftRequests',
+    label: 'labels',
+  }
 
 /**
  * Whether "+ Filter" offers `chip`: some host on the page can say what it filters on, or does not
@@ -104,8 +103,6 @@ const FILTER_NEEDS: Partial<Record<PullRequestFilterChip, keyof ChangeRequestCap
 export function offersFilter(chip: PullRequestFilterChip, parts: readonly ChangeRequestHostList[]) {
   const flag = FILTER_NEEDS[chip]
   if (flag === undefined || parts.length === 0) return true
-  return parts.some((part) => {
-    const capabilities = hostCapabilities(part)
-    return capabilities === null || capabilities[flag] === true
-  })
+  // Null: no driver, or its support did not load, so the host says nothing either way.
+  return parts.some((part) => part.capabilities === null || part.capabilities[flag])
 }
