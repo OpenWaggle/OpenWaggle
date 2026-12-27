@@ -148,13 +148,13 @@ describe('the squash flag around a GitLab merge', () => {
     expect(sent(calls).slice(1)).toEqual([SQUASH_MERGE])
   })
 
-  // gitlab-driver-merge.ts flagNotCleared: `const set = failure.code === 'unknown' ? 'may not have set' : 'did not set'`.
-  it('flagNotCleared says GitLab may not have kept the commits when the clear answer was lost', async () => {
+  // gitlab-driver-merge.ts flagNotCleared: `? "OpenWaggle did not merge the merge request, and GitLab may have cleared its squash setting."`.
+  it('flagNotCleared says nothing merged and the squash setting may be off when the clear answer was lost', async () => {
     const { driver, calls } = gitlab([squashState(true, true), ranWithout(LOST)])
     const lost = await driver.runAction?.(TARGET, mergeWith('merge'))
     expect(lost).toMatchObject({ ok: false, code: 'unknown' })
     expect(lost?.ok === false ? lost.message : '').toMatch(
-      /^GitLab may not have set the merge request to keep its commits, so OpenWaggle did not merge it\. /u,
+      /^OpenWaggle did not merge the merge request, and GitLab may have cleared its squash setting\. /u,
     )
     expect(calls).toHaveLength(2)
   })

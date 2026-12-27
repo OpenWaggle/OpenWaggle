@@ -26,15 +26,15 @@ import { restWrite } from './gitlab-driver-mutation'
  * and is refused. So after a refused squash merge of a request whose flag was off, whatever the
  * answer, the flag is read again and put back off only when it is now on; when that fails, or the
  * read does, or the merge's answer was lost (nothing more is written then), the failure says the
- * request may now be set to squash. `squash: false` leaves the
- * request's stored flag to decide, and a project that encourages squashing creates requests with it
- * on, so a merge commit on such a request first clears the flag (`PUT merge_requests/:iid {squash:
- * false}`), after checking that the head is still the one the person read, since that write takes
- * no pin. A refused clear merges nothing, and a lost answer to it says GitLab may not have set the
- * flag. A merge GitLab refuses after the clear puts the flag back; when that fails too, or the
- * merge's answer was lost, the failure says the request stays set to keep its commits, or may stay
- * set when the restore's answer was lost. A project that always or never squashes fixes the method,
- * so the other one is refused before anything is written.
+ * request may now be set to squash. `squash: false` leaves the request's stored flag to decide, and
+ * a project that encourages squashing creates requests with it on, so a merge commit on such a
+ * request first clears the flag (`PUT merge_requests/:iid {squash: false}`), after checking that
+ * the head is still the one the person read, since that write takes no pin. A refused clear merges
+ * nothing, and a lost answer to it says so and that GitLab may have cleared the flag. A merge
+ * GitLab refuses after the clear puts the flag back; when that fails too, or the merge's answer was
+ * lost, the failure says the request stays set to keep its commits, or may stay set when the
+ * restore's answer was lost. A project that always or never squashes fixes the method, so the other
+ * one is refused before anything is written.
  *
  * The merge sends the head the person read as `sha`, so GitLab refuses with 409 when commits
  * arrived since.
@@ -98,10 +98,13 @@ function withSentence(failure: ChangeRequestFailure, sentence: string) {
 
 /** The stored flag could not be cleared, so nothing was merged. */
 function flagNotCleared(failure: ChangeRequestFailure) {
-  const set = failure.code === 'unknown' ? 'may not have set' : 'did not set'
+  const said =
+    failure.code === 'unknown'
+      ? 'OpenWaggle did not merge the merge request, and GitLab may have cleared its squash setting.'
+      : 'GitLab did not set the merge request to keep its commits, so OpenWaggle did not merge it.'
   return gitlabFailure(
     failure.code,
-    `GitLab ${set} the merge request to keep its commits, so OpenWaggle did not merge it. ${failure.message}`,
+    `${said} ${failure.message}`,
     failure.attention === undefined ? {} : { attention: failure.attention },
   )
 }
