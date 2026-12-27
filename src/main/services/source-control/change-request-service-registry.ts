@@ -6,9 +6,12 @@ import { SOURCE_CONTROL_PROVIDER_NAMES } from '@shared/types/change-request'
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
 
 /*
- * The drivers the change-request service knows, by provider id. A driver's declared capabilities
- * are trusted only as far as its methods go: a flag whose method is missing is turned off here,
- * so the window never offers what the driver would refuse.
+ * The drivers the change-request service knows, by provider id. A driver registered as it is has
+ * its declared capabilities trusted only as far as its methods go: a flag whose method is missing
+ * is turned off here, so the window never offers what the driver would refuse. A lazily loaded
+ * driver (GitLab, TanStack Source) is registered behind a proxy that has every method
+ * (change-request-lazy-driver.ts), so its declared flags stand: each driver's capability test and
+ * the built modules' test keep them true to its methods (`capabilityGaps` empty both ways).
  */
 
 export type ChangeRequestCapabilityFlag = {

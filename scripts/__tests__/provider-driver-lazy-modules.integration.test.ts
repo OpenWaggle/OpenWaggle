@@ -6,6 +6,8 @@ import { loadGitlabModule } from '../../src/main/adapters/source-control/gitlab-
 import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from '../../src/main/adapters/source-control/gitlab-driver/gitlab-capabilities'
 import { loadTanstackSourceModule } from '../../src/main/adapters/source-control/tanstack-source-module/tanstack-source-module'
 import { TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES } from '../../src/main/adapters/source-control/tanstack-source-driver/tanstack-source-capabilities'
+import type { ChangeRequestDriver } from '../../src/main/ports/change-request-driver'
+import { capabilityGaps } from '../../src/main/services/source-control/change-request-service-registry'
 import { sharedModuleCopyFailures } from '../main-bundle-lazy-modules'
 import { packageMembersRead, sourcePeerMembersRead } from '../package-members-read'
 import { GITLAB_LAZY_MODULE } from '../vite/gitlab-lazy-module'
@@ -190,6 +192,19 @@ describe('what the TanStack Source module takes from the startup graphs', () => 
   })
 })
 
+/** A built driver, as far as its id and capabilities show it. */
+function isDriver(value: unknown): value is ChangeRequestDriver {
+  return typeof value === 'object' && value !== null && 'id' in value && 'capabilities' in value
+}
+
+/**
+ * The flags a built driver declares on without the method behind it. The service registers it
+ * behind a proxy with every method, so only this keeps a flag from promising what it lacks.
+ */
+function builtGaps(driver: unknown) {
+  return isDriver(driver) ? capabilityGaps(driver) : ['not a driver']
+}
+
 describe('the drivers the emitted modules build', () => {
   it('makes the TanStack Source driver with the capabilities the service registered', () => {
     const api = builtOf(TANSTACK_SOURCE_LAZY_MODULE).api
@@ -213,6 +228,7 @@ describe('the drivers the emitted modules build', () => {
       id: 'tanstack-source',
       capabilities: TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES,
     })
+    expect(builtGaps(driver)).toEqual([])
   })
 
   it('makes the GitLab driver with the capabilities the service registered', () => {
@@ -232,5 +248,6 @@ describe('the drivers the emitted modules build', () => {
       typeof made === 'object' && made !== null ? Reflect.get(made, 'driver') : null
 
     expect(driver).toMatchObject({ id: 'gitlab', capabilities: GITLAB_CHANGE_REQUEST_CAPABILITIES })
+    expect(builtGaps(driver)).toEqual([])
   })
 })
