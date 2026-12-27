@@ -117,6 +117,28 @@ describe('checking a request out with Git', () => {
     })
   })
 
+  // change-request-git-checkout.ts moved the branch with `git branch -f <branch> <target>`, and a
+  // remote-tracking target set the branch up to track it, over the upstream the person had set.
+  it("keeps a moved branch's upstream as it was, or none", async () => {
+    const { root, project, main, feature } = await repositories()
+    await git(project, ['remote', 'add', 'fork', path.join(root, 'origin.git')])
+    await git(project, ['fetch', '-q', 'fork'])
+    await git(project, ['branch', 'feature', main])
+    await git(project, ['branch', '--set-upstream-to=fork/patch', 'feature'])
+
+    expect(await checkout(project, { number: 7, headRef: 'feature' })).toMatchObject({ ok: true })
+    expect(await git(project, ['rev-parse', 'feature'])).toBe(feature)
+    expect(await git(project, ['rev-parse', '--abbrev-ref', 'feature@{upstream}'])).toBe(
+      'fork/patch',
+    )
+
+    await git(project, ['switch', '-q', 'main'])
+    await git(project, ['branch', '-D', 'feature'])
+    await git(project, ['branch', 'feature', main])
+    expect(await checkout(project, { number: 7, headRef: 'feature' })).toMatchObject({ ok: true })
+    await expect(git(project, ['config', 'branch.feature.remote'])).rejects.toThrow()
+  })
+
   // change-request-git-checkout.ts `switchToExistingBranch` switched first, so a fast-forward Git
   // then refused left the folder on the switched branch.
   it('leaves the folder on its branch when the moved branch cannot be checked out', async () => {

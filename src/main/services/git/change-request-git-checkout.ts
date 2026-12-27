@@ -96,8 +96,9 @@ async function switchToExistingBranch(
       )
     }
     // `branch -f`, not `update-ref`: Git refuses a branch that a worktree in a stopped rebase or
-    // bisect is on, which `worktree list` shows as detached.
-    const updated = await runGit(repositoryPath, ['branch', '-f', branch, target])
+    // bisect is on, which `worktree list` shows as detached. `--no-track` leaves its upstream as
+    // the person set it: `target` is a remote-tracking ref, which Git would otherwise track.
+    const updated = await runGit(repositoryPath, ['branch', '-f', '--no-track', branch, target])
     if (updated.code !== 0) {
       return refused(movingRefused(branch, updated.stderr))
     }
