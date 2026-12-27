@@ -2,6 +2,7 @@ import type { SourceControlRepositoryIdentity } from '@shared/types/change-reque
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { syncedRequestKey } from '@shared/utils/synced-change-requests'
 import type { ChangeRequestService } from './change-request-service'
+import { CHANGE_REQUEST_LIST_LIMIT } from './change-request-service-repository-reads'
 
 /*
  * The head commits of TanStack Source rows that may be a GitHub row's synced copy (ADR 0109).
@@ -24,9 +25,6 @@ export const SYNCED_HEADS_PARALLEL = 4
 
 /** Repositories read for one answer, in the order of their first row. */
 export const SYNCED_HEADS_REPOSITORY_LIMIT = 10
-
-/** The open list's first page: a request past it keeps no head. */
-const SYNCED_HEADS_LIST_LIMIT = 100
 
 /** A Source request on its host, whichever read named it. */
 function copyKey(row: Pick<ChangeRequestSummary, 'repository' | 'number'>) {
@@ -61,7 +59,8 @@ async function openHeads(
   const page = await service.list({
     target: { repository },
     state: 'open',
-    limit: SYNCED_HEADS_LIST_LIMIT,
+    // The open list's first page, the most the service reads: a request past it keeps no head.
+    limit: CHANGE_REQUEST_LIST_LIMIT,
   })
   const heads: [string, string][] = []
   if (!page.ok) return heads
@@ -92,7 +91,8 @@ const NO_HEADS: ReadonlyMap<string, string> = new Map()
 
 /**
  * Source rows' heads, read while `githubConnected` (a GitHub row could be their copy), with what
- * was read by the end of `waitMs`. Never rejects.
+ * was read by the end of `waitMs`. Never rejects: a read that fails or throws leaves its rows'
+ * heads unknown.
  */
 export async function syncedHeads(
   service: ChangeRequestService,
@@ -108,9 +108,8 @@ export async function syncedHeads(
     timer = setTimeout(resolve, waitMs)
   })
   try {
+    // The service turns a driver's throw into a failure, so a read never rejects here.
     await Promise.race([readInTurns(service, repositories, known, () => ended), late])
-  } catch {
-    // A read that throws leaves its rows' heads unknown, like one that fails.
   } finally {
     ended = true
     clearTimeout(timer)

@@ -6,6 +6,7 @@ import {
   SYNCED_HEADS_REPOSITORY_LIMIT,
   SYNCED_HEADS_WAIT_MS,
 } from '../change-request-page-synced-heads'
+import { CHANGE_REQUEST_LIST_LIMIT } from '../change-request-service-repository-reads'
 import { pageBackend, row } from './change-request-page-fixtures'
 import { ok } from './change-request-service-fixtures'
 import {
@@ -43,7 +44,11 @@ describe('the heads of possible synced copies', () => {
     ])
     expect(source.list).toHaveBeenCalledTimes(2)
     expect(source.list).toHaveBeenCalledWith(
-      expect.objectContaining({ target: { repository: SOURCE }, state: 'open', limit: 100 }),
+      expect.objectContaining({
+        target: { repository: SOURCE },
+        state: 'open',
+        limit: CHANGE_REQUEST_LIST_LIMIT,
+      }),
     )
   })
 
@@ -172,5 +177,69 @@ describe('the heads of possible synced copies', () => {
 
     expect(await second).toEqual(['aaa111', 'bbb222', 'ccc333'])
     expect(source.list).toHaveBeenCalledTimes(2)
+  })
+
+  // Failed against change-request-page-synced-heads.ts `readInTurns` without `!ended()`: a reader
+  // whose read answered after the wait took the next repository, a read nobody would use.
+  it('starts no read once the wait has ended', async () => {
+    vi.useFakeTimers()
+    const slow = SYNCED_HEADS_WAIT_MS + 100
+    const source = sourceDriver(
+      async (input) => {
+        await new Promise((resolve) => setTimeout(resolve, slow))
+        return openList(input)
+      },
+      Array.from({ length: 6 }, (_, index) =>
+        row(1, { ...SOURCE, repository: `widget-${String(index)}` }, { headCommit: null }),
+      ),
+    )
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS })
+
+    const answer = headsOf(listChangeRequestsForWindow(QUERY, backend))
+    await vi.advanceTimersByTimeAsync(slow * 3)
+
+    expect(await answer).toEqual(Array<null>(6).fill(null))
+    expect(source.list).toHaveBeenCalledTimes(SYNCED_HEADS_PARALLEL)
+  })
+
+  // Failed against change-request-page-list.ts without `forgetHostLists` on `fresh`: the page's
+  // Refresh took the heads from the repository lists the service had cached.
+  it("reads the heads again on the page's Refresh", async () => {
+    const source = sourceDriver(openList)
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS, ttlMs: 10_000 })
+
+    await listChangeRequestsForWindow(QUERY, backend)
+    await listChangeRequestsForWindow(QUERY, backend)
+    expect(source.list).toHaveBeenCalledTimes(2)
+
+    await listChangeRequestsForWindow(QUERY, backend, true)
+    expect(source.list).toHaveBeenCalledTimes(4)
+  })
+
+  // Failed against change-request-page-synced-heads.ts `repositoriesToRead` without either half of
+  // its condition: a row that has a head, or a closed row, cannot need one.
+  it('reads nothing for a row that has a head, or a closed row', async () => {
+    const source = sourceDriver(openList, [
+      row(1, SOURCE, { headCommit: 'aaa111' }),
+      row(3, LONE, { headCommit: null, state: 'closed' }),
+    ])
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS })
+
+    expect(await headsOf(listChangeRequestsForWindow(QUERY, backend))).toEqual(['aaa111', null])
+    expect(source.list).not.toHaveBeenCalled()
+  })
+
+  // Failed against change-request-service-cache.ts `settledOutcome` without its catch: a driver
+  // that threw rejected the whole list.
+  it('leaves the heads unknown, and the list whole, when the driver throws', async () => {
+    const source = sourceDriver(async () => {
+      throw new Error('Source closed the connection.')
+    })
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS })
+
+    const answer = await listChangeRequestsForWindow(QUERY, backend)
+
+    expect(answer.hosts.map((part) => part.outcome.ok)).toEqual([true, true])
+    expect(await headsOf(Promise.resolve(answer))).toEqual([null, null, null])
   })
 })

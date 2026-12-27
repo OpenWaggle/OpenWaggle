@@ -1,6 +1,5 @@
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestPageRow } from '@shared/types/change-request-page'
-import { foldsNameCase } from './change-request-url'
 
 /*
  * A request synced between GitHub and TanStack Source (ADR 0109): TanStack Source keeps a copy
@@ -17,16 +16,16 @@ const SYNCED_PROVIDERS: ReadonlySet<string> = new Set(['github', 'tanstack-sourc
 
 /**
  * What two copies of one synced request share: the repository's path and the number, with the
- * names' case folded as the provider compares them (`foldsNameCase`). The number is assumed equal
- * on both hosts: Source's `githubNumber` is not read. Null for a host that holds no synced copies
- * (GitLab). The key names no host, so two GitHub hosts, or two Source hosts, with the same path,
+ * names' case folded, since GitHub and TanStack Source both compare names case-insensitively
+ * (`foldsNameCase` in `change-request-url.ts`). The number is assumed equal on both hosts:
+ * Source's `githubNumber` is not read. Null for a host that holds no synced copies (GitLab). The key names no host, so two GitHub hosts, or two Source hosts, with the same path,
  * number and head compete for one copy, and the first row wins (`syncedPairs`).
  */
 export function syncedRequestKey(row: Pick<ChangeRequestSummary, 'repository' | 'number'>) {
   const { provider, owner, repository } = row.repository
   if (!SYNCED_PROVIDERS.has(provider)) return null
   const path = `${owner}/${repository}`
-  return `${foldsNameCase(provider) ? path.toLowerCase() : path}#${String(row.number)}`
+  return `${path.toLowerCase()}#${String(row.number)}`
 }
 
 /** One head commit as both hosts may write it: a commit id's case says nothing. */
