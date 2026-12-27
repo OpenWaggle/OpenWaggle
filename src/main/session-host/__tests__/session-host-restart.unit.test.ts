@@ -40,11 +40,18 @@ describe('restartSessionHost (ADR 0109)', () => {
     expect(world.calls.start).not.toHaveBeenCalled()
   })
 
-  it('ends no Host that answered its status late, and then with a refusal', async () => {
-    const world = fakeWorld({ answers: false }, { refusesStop: true })
-    await expect(restartSessionHost(world.dependencies)).rejects.toThrow('capability denied')
-    expect(world.calls.kill).not.toHaveBeenCalled()
-  })
+  it.each([
+    ['by itself', false],
+    ['as a systemd service', true],
+  ])(
+    'ends no Host that did not answer its status and then refuses the stop, run %s',
+    async (_name, restartService) => {
+      const world = fakeWorld({ answers: false }, { refusesStop: true, restartService })
+      await expect(restartSessionHost(world.dependencies)).rejects.toThrow('capability denied')
+      expect(world.calls.kill).not.toHaveBeenCalled()
+      expect(world.calls.restartService).not.toHaveBeenCalled()
+    },
+  )
 
   it('asks about the Runs of a Host that hands over only when it could end that Host', async () => {
     const provable = fakeWorld({ activeRuns: 2 }, { upgradePending: true, confirm: false })

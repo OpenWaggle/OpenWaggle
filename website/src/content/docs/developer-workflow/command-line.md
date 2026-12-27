@@ -348,7 +348,7 @@ openwaggle host restart
 3. If the process is still there 20 seconds after it was asked to stop, `host restart` ends it with `SIGKILL`. It does that only when the Session Host's process record names that process, the process started at the recorded time, and the process still holds the Session Host's lock. Otherwise it says why it did not end the process.
 4. It starts a new Session Host, or uses the one another OpenWaggle process started first, and checks that it is a new one.
 
-On Linux, when a systemd user service runs the Session Host, `host restart` asks systemd to restart the service instead of ending the process. With no Session Host running, `host restart` starts one.
+On Linux, when a systemd user service runs the Session Host, `host restart` asks systemd to restart the service instead of ending the process. With no Session Host running, `host restart` starts one. It leaves a Session Host running when that one refuses the stop, or comes from a version of OpenWaggle this command cannot talk to, and says so.
 
 Without a terminal, `host restart` cannot ask, so it refuses to stop active runs unless you add `--yes`:
 

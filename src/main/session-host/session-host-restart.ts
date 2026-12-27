@@ -157,11 +157,12 @@ async function endStoppingHost(
     },
     dependencies.now() + SESSION_HOST_RESTART_EXIT_WAIT_MS,
   )
+  // A refusal leaves the Host alone, whoever would end it.
+  if (waited === 'timed-out') await stopping.throwLateRefusal?.()
   // A service Host is systemd's to stop and start; killing it here would race systemd's restart.
   if (waited !== 'timed-out' || dependencies.restartService) {
     return { state: 'exited', killed: false } as const
   }
-  await stopping.throwLateRefusal?.()
   return killRecordedSessionHost(
     { ...known, ...(stopping.processId === undefined ? {} : { processId: stopping.processId }) },
     {

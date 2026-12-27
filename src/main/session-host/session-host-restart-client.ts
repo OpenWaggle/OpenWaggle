@@ -24,7 +24,6 @@ import {
   ensureLocalSessionHost,
   isLocalSessionHostUnavailable,
 } from './local-session-host-launcher'
-import { SessionHostUnreachableError } from './session-host-unreachable-error'
 import { refreshLocalSessionHostEndpoint } from './local-session-paths'
 import {
   type SessionHostProcessRecord,
@@ -48,27 +47,60 @@ const logger = createLogger('session-host/restart-client')
 /** A Host that has not finished its handshake in this time is not answering. */
 const INSPECT_PROBE_TIMEOUT_MS = 3_000
 
-/** Whether an error says the Host did not answer in time, rather than that it refused. */
+const INCOMPATIBLE_HOST_MESSAGE =
+  'The Session Host runs a version of OpenWaggle that this one cannot talk to, so it was left running. Use the app or the openwaggle command of its version.'
+
+/** The connection broke while a Host held it: that Host may still run, or be on its way out. */
+const BROKEN_CONNECTION_CODES: ReadonlySet<string> = new Set([
+  'ECONNRESET',
+  'ECONNABORTED',
+  'EPIPE',
+])
+
+function isConnectionBroken(error: unknown) {
+  const code = unavailableSocketCode(error)
+  return code !== null && BROKEN_CONNECTION_CODES.has(code)
+}
+
+/** Whether an error says the Host gave no answer, rather than that it refused. */
 function isUnanswered(error: unknown) {
   return (
     error instanceof LocalSessionClientTimeoutError ||
-    (error instanceof LocalSessionHostUnavailableError && !error.incompatible)
+    (error instanceof LocalSessionHostUnavailableError && !error.incompatible) ||
+    isConnectionBroken(error)
   )
 }
 
 /** Whether a stop found no Host: nothing listens on the socket. */
 function isHostGone(error: unknown) {
-  const code = unavailableSocketCode(error)
-  return code === 'ENOENT' || code === 'ECONNREFUSED'
+  return (
+    error instanceof Error &&
+    'syscall' in error &&
+    error.syscall === 'connect' &&
+    isLocalSessionHostUnavailable(error)
+  )
 }
 
-/**
- * Whether a stop got no answer. A connection that broke after the request may be a Host that is
- * stopping, so the restart still waits for it to exit.
- */
+/** Whether a stop got no answer; an older Host that hands over is already stopping. */
 function isStopUnanswered(error: unknown) {
-  if (error instanceof LocalSessionHostUnavailableError && error.incompatible) return false
-  return error instanceof SessionHostUnreachableError || unavailableSocketCode(error) !== null
+  return isUnanswered(error) || error instanceof LocalSessionHostUpgradePendingError
+}
+
+/** The state of a Host that failed the status; throws a refusal. */
+function unreadHost(error: unknown, hostInstanceId?: string) {
+  if (isUnanswered(error)) {
+    return {
+      state: 'unresponsive',
+      ...(hostInstanceId === undefined ? {} : { hostInstanceId }),
+    } satisfies InspectedSessionHost
+  }
+  if (isLocalSessionHostUnavailable(error)) {
+    return { state: 'not-running' } satisfies InspectedSessionHost
+  }
+  if (error instanceof LocalSessionHostUnavailableError && error.incompatible) {
+    throw new LocalSessionHostUnavailableError(INCOMPATIBLE_HOST_MESSAGE, { incompatible: true })
+  }
+  throw error
 }
 
 /** The Host's `local-host-v1` status (revision 41, ADR 0109). */
@@ -113,11 +145,7 @@ export async function inspectSessionHost(client: SessionHostReleaseClient) {
         blockingRuns: error.blockingRuns.length,
       } satisfies InspectedSessionHost
     }
-    if (isLocalSessionHostUnavailable(error)) {
-      return { state: 'not-running' } satisfies InspectedSessionHost
-    }
-    if (isUnanswered(error)) return { state: 'unresponsive' } satisfies InspectedSessionHost
-    throw error
+    return unreadHost(error)
   }
   try {
     return {
@@ -125,13 +153,7 @@ export async function inspectSessionHost(client: SessionHostReleaseClient) {
       status: await readSessionHostStatus(client),
     } satisfies InspectedSessionHost
   } catch (error) {
-    if (isLocalSessionHostUnavailable(error)) {
-      return { state: 'not-running' } satisfies InspectedSessionHost
-    }
-    if (isUnanswered(error)) {
-      return { state: 'unresponsive', hostInstanceId } satisfies InspectedSessionHost
-    }
-    throw error
+    return unreadHost(error, hostInstanceId)
   }
 }
 
