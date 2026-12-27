@@ -22,6 +22,14 @@ const SOURCE: SourceControlRepositoryIdentity = {
   repository: 'app',
 }
 
+/** Nothing saved or set, no `src` account for the host, nobody remembered for the repository. */
+const NOBODY = { ok: false, code: 'not-authenticated', source: 'cli', account: null, message: '' }
+const REFUSED = {
+  ok: false,
+  code: 'not-authenticated',
+  message: 'OpenWaggle sends writes to acme/app as mona, and src gave no token for mona.',
+}
+
 describe('gitSignInFor', () => {
   // Work on this gave Git no credential for any provider.
   it("signs Git in to TanStack Source with the resolver's read credential", async () => {
@@ -43,7 +51,7 @@ describe('gitSignInFor', () => {
   })
 
   it('says how to sign in when TanStack Source has no credential', async () => {
-    resolveProviderCredential.mockResolvedValueOnce({ ok: false, code: 'not-authenticated' })
+    resolveProviderCredential.mockResolvedValueOnce(NOBODY)
 
     const signIn = await gitSignInFor(SOURCE)
 
@@ -84,12 +92,35 @@ describe('gitPushSignIn', () => {
 
   it('leaves the push to Git, then says how to sign in, when the resolver has nothing', async () => {
     resolveLiveRemoteUrlRepository.mockResolvedValueOnce({ repository: SOURCE })
-    resolveProviderCredential.mockResolvedValueOnce({ ok: false, code: 'not-authenticated' })
+    resolveProviderCredential.mockResolvedValueOnce(NOBODY)
 
     const signIn = await gitPushSignIn('/repo', 'https://source.example.test/@acme/app.git')
 
     expect(signIn.credential).toBeNull()
     expect(signIn.advice).toContain('so Git pushed without one')
+  })
+
+  // git-host-sign-in.ts answered every refusal with `credential: null`, and the push ran on Git's
+  // own sign-in, the keychain or the active `src` account.
+  it.each([
+    { name: 'a remembered account src gives no token for', source: 'cli', account: 'mona' },
+    { name: 'a saved token that does not open', source: 'settings', account: null },
+    { name: 'a lookup that failed', source: null, account: null },
+  ])('stops a push with the resolver sentence for $name', async ({ source, account }) => {
+    resolveLiveRemoteUrlRepository.mockResolvedValueOnce({ repository: SOURCE })
+    resolveProviderCredential.mockResolvedValueOnce({ ...REFUSED, source, account })
+
+    expect(await gitPushSignIn('/repo', 'https://source.example.test/@acme/app.git')).toEqual({
+      credential: null,
+      advice: null,
+      refusal: REFUSED.message,
+    })
+  })
+
+  it("still fetches on Git's own sign-in when the read credential is refused", async () => {
+    resolveProviderCredential.mockResolvedValueOnce({ ...REFUSED, source: 'cli', account: 'mona' })
+
+    expect(await gitSignInFor(SOURCE)).not.toHaveProperty('refusal')
   })
 
   it("keeps Git's own sign-in for a URL of another provider or of none", async () => {

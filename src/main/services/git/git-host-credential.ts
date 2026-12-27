@@ -21,6 +21,8 @@ export interface GitSignIn {
   readonly credential: GitHostCredential | null
   /** What a failed fetch tells the person to do, or null for the general advice. */
   readonly advice: string | null
+  /** Why a push must not run at all: Git would push as another account (ADR 0048). */
+  readonly refusal?: string
 }
 
 const TOKEN_VARIABLE = 'OPENWAGGLE_GIT_HOST_TOKEN'

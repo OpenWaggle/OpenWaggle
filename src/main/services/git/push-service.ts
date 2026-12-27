@@ -200,6 +200,11 @@ function withAdvice(message: string, signIn: GitSignIn | null) {
   return signIn?.advice ? `${message} ${signIn.advice}` : message
 }
 
+function pushedMessage(pushRef: GitUpstreamRef, shouldSetUpstream: boolean) {
+  const where = `${pushRef.remote}/${pushRef.branch}`
+  return shouldSetUpstream ? `Pushed and set upstream to ${where}.` : `Pushed to ${where}.`
+}
+
 async function pushResolvedRef(
   projectPath: string,
   pushRef: GitUpstreamRef,
@@ -237,6 +242,7 @@ async function pushResolvedRef(
     : ['push', pushRef.remote, `HEAD:refs/heads/${pushRef.branch}`]
   const { remoteUrl } = destinationResult.destination
   const gitSignIn = remoteUrl === null ? null : await signIn(projectPath, remoteUrl)
+  if (gitSignIn?.refusal !== undefined) return failedPush('push-failed', gitSignIn.refusal)
   const result = await runGit(
     projectPath,
     [...pinnedConfig.args, ...pushArgs],
@@ -246,12 +252,7 @@ async function pushResolvedRef(
     ),
   )
   return result.code === 0
-    ? successfulPush(
-        destinationResult.destination,
-        shouldSetUpstream
-          ? `Pushed and set upstream to ${pushRef.remote}/${pushRef.branch}.`
-          : `Pushed to ${pushRef.remote}/${pushRef.branch}.`,
-      )
+    ? successfulPush(destinationResult.destination, pushedMessage(pushRef, shouldSetUpstream))
     : failedPush('push-failed', withAdvice(result.stderr.trim() || 'Failed to push.', gitSignIn))
 }
 
