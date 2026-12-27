@@ -3,7 +3,7 @@ import type { SourceControlProviderId } from '@shared/types/change-request'
 import { describe, expect, it } from 'vitest'
 import { type ViewRead, pullRequestListContent } from '../pull-request-list-content'
 import { groupCountLabel, groupOf } from '../pull-request-list-model'
-import { syncedCopiesOf } from '../pull-request-synced-rows'
+import { rowKeys, syncedCopiesOf } from '../pull-request-synced-rows'
 import { pageList, pageRow } from './pull-requests.test-utils'
 
 /* One row for a request synced between GitHub and TanStack Source (ADR 0109). */
@@ -159,5 +159,36 @@ describe('counting a synced request once', () => {
     expect(
       groupOf('review-requested', review, new Set(), copies).rows.map((row) => row.url),
     ).toEqual([GITHUB_7])
+  })
+})
+
+describe("a row's React key", () => {
+  const KEY_7 = 'request:acme/widgets#7'
+
+  // Pins pull-request-synced-rows.ts `claimOrder`: a parted pair's GitHub row keeps the element
+  // its joined row had, whichever copy the list sorted first.
+  it("keeps the request's key on the GitHub copy when a pair parts", () => {
+    const source = copyOn('tanstack-source', 7, { headCommit: '05ac9e2' })
+
+    expect(rowKeys([source, copyOn('github', 7)])).toEqual([SOURCE_7, KEY_7])
+  })
+
+  it('keys a second host of the same provider, and a GitLab row, by address', () => {
+    const enterprise = copyOn('github', 7, {
+      url: 'https://git.acme.test/acme/widgets/pull/7',
+      repository: {
+        provider: 'github',
+        host: 'git.acme.test',
+        owner: 'acme',
+        repository: 'widgets',
+      },
+    })
+    const gitlab = copyOn('gitlab', 7)
+
+    expect(rowKeys([copyOn('github', 7), enterprise, gitlab])).toEqual([
+      KEY_7,
+      enterprise.url,
+      gitlab.url,
+    ])
   })
 })

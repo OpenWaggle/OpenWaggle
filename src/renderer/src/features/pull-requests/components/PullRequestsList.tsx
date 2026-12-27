@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { useReadHostPageUrls } from '@/queries/change-request-page'
 import { listQuery, type PullRequestLists } from '../hooks/usePullRequestLists'
+import { useRowFocusKept } from '../hooks/useRowFocusKept'
 import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
 import { pullRequestListContent, staleListReadAt } from '../lib/pull-request-list-content'
 import {
@@ -12,7 +13,7 @@ import {
   PULL_REQUEST_GROUP_LABELS,
 } from '../lib/pull-request-list-model'
 import { hasFilters } from '../lib/pull-request-filters'
-import { rowKey, rowUrls } from '../lib/pull-request-synced-rows'
+import { rowKeys, rowUrls } from '../lib/pull-request-synced-rows'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
 import { type OpenedHostPages, PullRequestHostMore, type ShownAbove } from './PullRequestHostPages'
@@ -54,6 +55,7 @@ function PullRequestGroupSection({
   const query = listQuery(group.view, filters)
   // One read per group keeps each under the 100 requests a read of linked Sessions takes.
   const linkedOf = useRowsLinkedSessions(group.rows)
+  const keys = rowKeys(group.rows)
   const empty = group.rows.length === 0 && group.failures.length === 0 && group.more.length === 0
   // "Other" shows only when it holds something or has more to read; the two named groups say
   // when they are empty.
@@ -78,8 +80,8 @@ function PullRequestGroupSection({
         <p className="px-2.5 py-2 text-xs text-text-tertiary">Nothing here.</p>
       ) : null}
       <ul>
-        {group.rows.map((row) => (
-          <li key={rowKey(row)}>
+        {group.rows.map((row, index) => (
+          <li key={keys[index] ?? row.url}>
             <PullRequestRow row={row} {...focus.rowProps(rowUrls(row))} linked={linkedOf(row)} />
           </li>
         ))}
@@ -152,9 +154,13 @@ export function PullRequestsList({
     onOpen,
     onFocus: setFocused,
   })
+  // One word per row, with its copies' addresses, so rows joining or parting change it.
+  const rowsShown = groups.flatMap((group) => group.rows.map((row) => rowUrls(row).join('+')))
+  const panel = useRowFocusKept(focused, [...rowsShown, ...laterPages.flat()].join(' '))
 
   return (
     <div
+      ref={panel}
       id={panelId}
       role="tabpanel"
       aria-labelledby={tabId}

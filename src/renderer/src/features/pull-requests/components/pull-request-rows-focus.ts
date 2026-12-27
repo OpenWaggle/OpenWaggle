@@ -60,3 +60,14 @@ export function moveBetweenRows(event: KeyboardEvent<HTMLElement>) {
   event.preventDefault()
   rows[move(index, rows.length)]?.focus()
 }
+
+/** Focuses the row of `url` in `list`: a synced request's row stands for both its copies. */
+export function focusRowOf(list: HTMLElement | null, url: string) {
+  const rows = list?.querySelectorAll<HTMLElement>(PULL_REQUEST_ROW_SELECTOR) ?? []
+  for (const row of rows) {
+    if (row.dataset.url === url || row.dataset.otherUrl === url) {
+      row.focus()
+      return
+    }
+  }
+}

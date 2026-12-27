@@ -1,5 +1,5 @@
 import type { ChangeRequestPageList, ChangeRequestPageRow } from '@shared/types/change-request-page'
-import { openedCopy, syncedPairs } from '@shared/utils/synced-change-requests'
+import { openedCopy, syncedPairs, syncedRequestKey } from '@shared/utils/synced-change-requests'
 
 /*
  * One row for a request synced between GitHub and TanStack Source (ADR 0109): the rule is
@@ -61,10 +61,29 @@ export function rowUrls(row: PullRequestRowData) {
   return row.otherCopy === undefined ? [row.url] : [row.url, row.otherCopy.url]
 }
 
+/** Which rows claim their request's key first: a joined row, then a GitHub row, then the rest. */
+const CLAIMS = ['joined', 'github', 'other'] as const
+
+function claimOrder(row: PullRequestRowData) {
+  if (row.otherCopy !== undefined) return CLAIMS.indexOf('joined')
+  return CLAIMS.indexOf(row.repository.provider === 'github' ? 'github' : 'other')
+}
+
 /**
- * A row's React key, kept when its copies join or part: the GitHub copy's address for a synced
- * row, so a GitHub row that gains its Source copy stays the same element and keeps focus.
+ * Each row's React key, in the order of `rows`: its request's path and number while no other row
+ * of the list holds them, so a row keeps its element, and its focus, when its other copy joins it,
+ * whichever copy came first. A joined row claims the key first, then a GitHub row, so when a pair
+ * parts, the GitHub copy keeps the element. A row whose key is taken (a copy at another head, a
+ * second host of the same provider) and a GitLab row are keyed by their address.
  */
-export function rowKey(row: PullRequestRowData) {
-  return row.otherCopy?.repository.provider === 'github' ? row.otherCopy.url : row.url
+export function rowKeys(rows: readonly PullRequestRowData[]) {
+  const keys = new Map<PullRequestRowData, string>()
+  const claimed = new Set<string>()
+  for (const row of [...rows].sort((left, right) => claimOrder(left) - claimOrder(right))) {
+    const request = syncedRequestKey(row)
+    const free = request !== null && !claimed.has(request)
+    if (free) claimed.add(request)
+    keys.set(row, free ? `request:${request}` : row.url)
+  }
+  return rows.map((row) => keys.get(row) ?? row.url)
 }

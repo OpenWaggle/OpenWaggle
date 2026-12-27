@@ -9,7 +9,7 @@ import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
 import { Button } from '@/shared/ui/Button'
 import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
 import { groupOf } from '../lib/pull-request-list-model'
-import { rowKey, rowUrls, type SyncedCopiesByUrl } from '../lib/pull-request-synced-rows'
+import { rowKeys, rowUrls, type SyncedCopiesByUrl } from '../lib/pull-request-synced-rows'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
 import { PullRequestRowSkeletons } from './PullRequestsListStates'
 import { PULL_REQUEST_ROW_SELECTOR, PullRequestRow } from './PullRequestRow'
@@ -124,6 +124,7 @@ function HostPageRows({
   const { query, host, named, focus, pages, above } = input
   const group = groupOf(query.view, list, above.urls, above.copies)
   const linkedOf = useRowsLinkedSessions(group.rows)
+  const keys = rowKeys(group.rows)
   const next = group.more[0]
   const shown: ShownAbove = {
     urls: new Set([...above.urls, ...group.rows.flatMap(rowUrls)]),
@@ -132,8 +133,8 @@ function HostPageRows({
   return (
     <>
       <ul>
-        {group.rows.map((row) => (
-          <li key={rowKey(row)}>
+        {group.rows.map((row, index) => (
+          <li key={keys[index] ?? row.url}>
             <PullRequestRow row={row} {...focus.rowProps(rowUrls(row))} linked={linkedOf(row)} />
           </li>
         ))}

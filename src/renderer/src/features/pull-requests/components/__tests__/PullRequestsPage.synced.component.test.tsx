@@ -4,7 +4,7 @@ import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_FILTERS } from '../../lib/pull-request-filters'
 import { pageList, pageRow } from '../../lib/__tests__/pull-requests.test-utils'
@@ -187,5 +187,82 @@ describe("a synced request's copy on a later page", () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
 
     await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, null]]))
+  })
+})
+
+describe('focus on a row whose other copy arrives', () => {
+  // Failed against pull-request-synced-rows.ts `rowKey`, which keyed a joined row by its GitHub
+  // copy's address: a Source row that GitHub's copy joined was a new element, and focus fell to
+  // the page's body.
+  it.each([
+    ['GitHub', GITHUB],
+    ['TanStack Source', SOURCE],
+  ])('keeps the focused element when %s came first', async (_name, first) => {
+    await hostsAnswer(null, part(first.repository.provider, [first]))
+    const page = await renderPullRequestsPage()
+    await waitFor(() => expect(shownRows()).toEqual([[first.url, null, null]]))
+    const focused = rows()[0]
+    focused?.focus()
+
+    await hostsAnswer(page, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
+
+    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, null]]))
+    expect(document.activeElement).toBe(focused)
+  })
+
+  // Failed against components/PullRequestsList.tsx without `useRowFocusKept`, and against the hook
+  // taking every `focusout` for leaving the list: the Source row of a parted pair went when the
+  // pair joined again, and focus fell to the page's body.
+  it('focuses the joined row when the focused row of a parted pair goes', async () => {
+    // As Chromium does and jsdom does not: a focused element that is removed gets a `focusout`.
+    const removeChild = Node.prototype.removeChild
+    vi.spyOn(Node.prototype, 'removeChild').mockImplementation(function remove(this: Node, child) {
+      const focused = document.activeElement
+      if (focused !== null && child.contains(focused)) {
+        focused.dispatchEvent(new FocusEvent('focusout', { bubbles: true }))
+      }
+      return removeChild.call(this, child)
+    })
+    const behind = copyOn('tanstack-source', '05ac9e2')
+    await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [behind]))
+    const page = await renderPullRequestsPage()
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    rows()
+      .find((row) => row.dataset.url === SOURCE.url)
+      ?.focus()
+
+    await hostsAnswer(page, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
+
+    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, null]]))
+    await waitFor(() => expect(document.activeElement).toBe(rows()[0]))
+  })
+
+  it('leaves focus the person moved out of the list', async () => {
+    const behind = copyOn('tanstack-source', '05ac9e2')
+    await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [behind]))
+    const page = await renderPullRequestsPage()
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    rows()[1]?.focus()
+    rows()[1]?.blur()
+
+    await hostsAnswer(page, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
+
+    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, null]]))
+    expect(document.activeElement).toBe(document.body)
+  })
+
+  // Failed against hooks/useRowFocusKept.ts restoring when `focused` changed: focusing a row and
+  // moving focus out in one task took it back to the row once the effect ran.
+  it('does not take focus back from the person who moved it out right after focusing a row', async () => {
+    await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
+    await renderPullRequestsPage()
+    await waitFor(() => expect(rows()).toHaveLength(1))
+
+    act(() => {
+      rows()[0]?.focus()
+      rows()[0]?.blur()
+    })
+
+    expect(document.activeElement).toBe(document.body)
   })
 })

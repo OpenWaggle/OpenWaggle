@@ -13,7 +13,7 @@ import { PullRequestsHeaderControls } from './PullRequestsHeaderControls'
 import type { OpenedHostPages } from './PullRequestHostPages'
 import { PullRequestsList } from './PullRequestsList'
 import { PullRequestsViewTabs } from './PullRequestsViewTabs'
-import { PULL_REQUEST_ROW_SELECTOR } from './PullRequestRow'
+import { focusRowOf } from './pull-request-rows-focus'
 
 function NothingOpen() {
   return (
@@ -22,17 +22,6 @@ function NothingOpen() {
       <p className="max-w-xs text-xs text-text-tertiary">Choose a request to read it here.</p>
     </div>
   )
-}
-
-/** The row of `url`: a synced request's row stands for both its copies. */
-function focusRow(list: HTMLElement | null, url: string) {
-  const rows = list?.querySelectorAll<HTMLElement>(PULL_REQUEST_ROW_SELECTOR) ?? []
-  for (const row of rows) {
-    if (row.dataset.url === url || row.dataset.otherUrl === url) {
-      row.focus()
-      return
-    }
-  }
 }
 
 /** Focus is nowhere, or still in the detail that closed. */
@@ -96,7 +85,9 @@ export function PullRequestsPage() {
     const previous = shownRequest.current
     shownRequest.current = selected
     if (selected === null) {
-      if (previous !== null && focusLeftWith(detailRef.current)) focusRow(listRef.current, previous)
+      if (previous !== null && focusLeftWith(detailRef.current)) {
+        focusRowOf(listRef.current, previous)
+      }
       return
     }
     if (narrow && !detailRef.current?.contains(document.activeElement)) detailRef.current?.focus()
