@@ -16,6 +16,7 @@ import {
   probeLocalSessionHost,
 } from './local-session-client'
 import {
+  LocalSessionClientProtocolError,
   LocalSessionClientTimeoutError,
   LocalSessionHostUnavailableError,
   unavailableSocketCode,
@@ -50,6 +51,10 @@ const INSPECT_PROBE_TIMEOUT_MS = 3_000
 const INCOMPATIBLE_HOST_MESSAGE =
   'The Session Host runs a version of OpenWaggle that this one cannot talk to, so it was left running. Use the app or the openwaggle command of its version.'
 
+function failedToConnect(error: unknown) {
+  return error instanceof Error && 'syscall' in error && error.syscall === 'connect'
+}
+
 /** The connection broke while a Host held it: that Host may still run, or be on its way out. */
 const BROKEN_CONNECTION_CODES: ReadonlySet<string> = new Set([
   'ECONNRESET',
@@ -59,7 +64,12 @@ const BROKEN_CONNECTION_CODES: ReadonlySet<string> = new Set([
 
 function isConnectionBroken(error: unknown) {
   const code = unavailableSocketCode(error)
-  return code !== null && BROKEN_CONNECTION_CODES.has(code)
+  return code !== null && BROKEN_CONNECTION_CODES.has(code) && !failedToConnect(error)
+}
+
+/** The Host was too slow for its own handshake deadline: as good as no answer. */
+function isHandshakeTimeout(error: unknown) {
+  return error instanceof LocalSessionClientProtocolError && error.code === 'handshake_timeout'
 }
 
 /** Whether an error says the Host gave no answer, rather than that it refused. */
@@ -67,18 +77,14 @@ function isUnanswered(error: unknown) {
   return (
     error instanceof LocalSessionClientTimeoutError ||
     (error instanceof LocalSessionHostUnavailableError && !error.incompatible) ||
-    isConnectionBroken(error)
+    isConnectionBroken(error) ||
+    isHandshakeTimeout(error)
   )
 }
 
 /** Whether a stop found no Host: nothing listens on the socket. */
 function isHostGone(error: unknown) {
-  return (
-    error instanceof Error &&
-    'syscall' in error &&
-    error.syscall === 'connect' &&
-    isLocalSessionHostUnavailable(error)
-  )
+  return failedToConnect(error) && isLocalSessionHostUnavailable(error)
 }
 
 /** Whether a stop got no answer; an older Host that hands over is already stopping. */

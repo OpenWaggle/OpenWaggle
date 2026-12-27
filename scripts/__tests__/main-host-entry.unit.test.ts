@@ -16,6 +16,7 @@ import {
   mainHostBuildConfig,
   mainHostEntryPlugin,
 } from '../vite/main-host-entry'
+import { HOST_BUNDLE_DEFINE } from '../vite/main-lazy-module-define'
 
 const DEFINE = { __OW_BUILD_CHANNEL__: '"dev"' }
 const ALIAS = [{ find: '@shared', replacement: '/repo/src/shared' }]
@@ -120,7 +121,11 @@ describe('the Session Host Node entry build', () => {
   it("tells the Host's and the commands' bundles what neither ever runs", async () => {
     const [host, hostBoot, cli, cliBoot] = await runPlugin(['index.js'])
 
-    // The main build's define says false for both; only the commands' bundle runs no Host service.
+    // The app's own bundle runs a window and serves a Host: the main build spreads these.
+    expect(HOST_BUNDLE_DEFINE).toEqual({
+      __OW_STANDALONE_COMMANDS__: 'false',
+      __OW_WITHOUT_WINDOW__: 'false',
+    })
     expect(host?.define).toEqual({ ...DEFINE, __OW_WITHOUT_WINDOW__: 'true' })
     expect(cli?.define).toEqual({
       ...DEFINE,

@@ -121,7 +121,11 @@ describe('Local Session client', () => {
           },
         },
       }),
-    ).rejects.toThrow(/protocol|revision/i)
+    ).rejects.toMatchObject({
+      message: expect.stringMatching(/protocol|revision/iu),
+      // A restart ends no Host that answered this way (ADR 0109).
+      incompatible: true,
+    })
     expect(calls).toHaveLength(1)
   })
 
