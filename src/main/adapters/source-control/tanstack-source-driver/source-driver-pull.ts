@@ -126,26 +126,29 @@ export interface SourceDetailReads {
 
 const MERGE_METHODS: readonly ChangeRequestMergeMethod[] = ['merge', 'squash', 'rebase']
 
+/**
+ * Whether the request may merge now. An open or draft request names the methods even when the
+ * merge is refused, as GitHub's and GitLab's drivers do, so the window shows a dimmed Merge with
+ * the reason; a closed or merged request names none.
+ */
 function mergeAvailability(reads: SourceDetailReads, summary: ChangeRequestSummary) {
   const refusal = reads.mergeChecks?.refusal ?? null
-  if (summary.state !== 'open') {
-    const reason = summary.state === 'draft' ? 'The pull request is a draft.' : null
-    return {
-      allowed: false,
-      reason: reason ?? `The pull request is ${summary.state}.`,
-      methods: [],
-    }
+  if (summary.state === 'closed' || summary.state === 'merged') {
+    return { allowed: false, reason: `The pull request is ${summary.state}.`, methods: [] }
+  }
+  if (summary.state === 'draft') {
+    return { allowed: false, reason: 'The pull request is a draft.', methods: MERGE_METHODS }
   }
   if (reads.mergeChecks === null || summary.headCommit === null) {
     return {
       allowed: false,
       reason: 'TanStack Source has not said whether it may merge.',
-      methods: [],
+      methods: MERGE_METHODS,
     }
   }
   return reads.mergeChecks.mayMerge
     ? { allowed: true, reason: null, methods: MERGE_METHODS }
-    : { allowed: false, reason: refusal, methods: [] }
+    : { allowed: false, reason: refusal, methods: MERGE_METHODS }
 }
 
 export function pullDetail(repository: SourceControlRepositoryIdentity, reads: SourceDetailReads) {

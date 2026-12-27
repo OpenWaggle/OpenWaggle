@@ -112,7 +112,7 @@ describe('TanStack Source driver reads', () => {
     expect(outcome).toMatchObject({
       ok: true,
       value: {
-        merge: { allowed: false, reason: refusalText, methods: [] },
+        merge: { allowed: false, reason: refusalText, methods: ['merge', 'squash', 'rebase'] },
         autoMerge: { enabled: true, method: 'squash' },
         additions: null,
         files: [],
