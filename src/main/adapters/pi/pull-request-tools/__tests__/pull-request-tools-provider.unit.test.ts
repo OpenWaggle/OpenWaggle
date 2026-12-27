@@ -133,4 +133,32 @@ describe('the provider and sign of the request a tool answers about', () => {
     expect(parsed(unknown)).not.toHaveProperty('provider')
     expect(parsed(unknown)).not.toHaveProperty('watches.0.request')
   })
+
+  it("asks for a GitLab write in GitLab's words, under an unchanged key", async () => {
+    const { run, authorize } = onGitlab()
+
+    await run('pull_request_respond', { url: GITLAB_URL, action: 'comment', body: 'Looks good.' })
+    await run('pull_request_create', { title: 'Fix' })
+
+    expect(authorize).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        title: 'Allow a merge request change?',
+        message: expect.stringContaining('comment on gitlab.com/acme/app!3'),
+        scopeKey: expect.objectContaining({
+          requester: 'Merge requests',
+          resource: 'comment:gitlab.com/acme/app#3',
+        }),
+      }),
+    )
+    expect(authorize).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        title: 'Allow a merge request change?',
+        message: expect.stringContaining('open a merge request in gitlab.com/acme/app'),
+        scopeKey: expect.objectContaining({ resource: 'create:gitlab.com/acme/app' }),
+      }),
+    )
+    expect(authorize).toHaveBeenCalledTimes(2)
+  })
 })

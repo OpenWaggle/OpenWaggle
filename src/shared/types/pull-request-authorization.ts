@@ -2,6 +2,7 @@ import {
   type AgentAuthorizationScopeKey,
   PULL_REQUEST_REQUESTER_ID,
 } from '@shared/types/agent-authorization-grants'
+import type { SourceControlProviderId } from '@shared/types/change-request'
 
 /*
  * What a person can approve for the agent's pull request writes (ADR 0101, issue #702 PR 3). The
@@ -13,10 +14,15 @@ import {
  * request, and for a merge or enabling auto-merge one head commit. "Always allow" covers one
  * action in one repository, is kept on this machine only (never in the project's settings file,
  * which teammates pull), and is offered only for the writes that can be undone or are cheap.
+ *
+ * A GitLab write is asked under the requester "Merge requests", so the card and Settings say
+ * "merge request" and `!12` there. The requester is a display name: a key's identity is its
+ * requester id, capability and resource, so the words change no key.
  */
 
 export { PULL_REQUEST_REQUESTER_ID }
 const PULL_REQUEST_REQUESTER = 'Pull requests'
+const MERGE_REQUEST_REQUESTER = 'Merge requests'
 /** The capability every pull request write is asked under, kept so stored grants still match. */
 const PULL_REQUEST_CAPABILITY = 'actions.execute'
 
@@ -25,11 +31,11 @@ const PULL_REQUEST_CAPABILITY = 'actions.execute'
  * reopening share one.
  */
 const STANDING_ACTIONS = {
-  comment: 'comments on pull requests in',
-  edit: 'pull request edits in',
-  'close-or-reopen': 'closing and reopening pull requests in',
+  comment: 'comments on {noun}s in',
+  edit: '{noun} edits in',
+  'close-or-reopen': 'closing and reopening {noun}s in',
   'rerun-checks': 're-running checks in',
-  create: 'opening pull requests in',
+  create: 'opening {noun}s in',
 }
 
 type PullRequestStandingAction = keyof typeof STANDING_ACTIONS
@@ -45,7 +51,7 @@ const WRITES = {
   close: ['close-or-reopen', 'Close'],
   reopen: ['close-or-reopen', 'Reopen'],
   'rerun-checks': ['rerun-checks', 'Re-run checks on'],
-  create: ['create', 'Open a pull request in'],
+  create: ['create', 'Open a {noun} in'],
   merge: ['pinned', 'Merge'],
   'enable-auto-merge': ['pinned', 'Turn on auto-merge for'],
   'disable-auto-merge': ['session', 'Turn off auto-merge for'],
@@ -76,9 +82,17 @@ function isKeyOf<Table extends object>(
   return Object.hasOwn(table, key)
 }
 
-function scopeKeyOf(resource: string) {
+/** `text` in the words of the host a key's requester names: its noun, and the sign it numbers by. */
+function worded(requester: string, text: string) {
+  const merge = requester === MERGE_REQUEST_REQUESTER
+  return text
+    .replaceAll('{noun}', merge ? 'merge request' : 'pull request')
+    .replaceAll('{sign}', merge ? '!' : '#')
+}
+
+function scopeKeyOf(resource: string, requester: string) {
   const key: AgentAuthorizationScopeKey = {
-    requester: PULL_REQUEST_REQUESTER,
+    requester,
     requesterId: PULL_REQUEST_REQUESTER_ID,
     capability: PULL_REQUEST_CAPABILITY,
     resource,
@@ -87,8 +101,15 @@ function scopeKeyOf(resource: string) {
 }
 
 /** The grant key of one pull request write; `target` is `<host>/<owner>/<name>[#n][@head]`. */
-export function pullRequestScopeKey(write: PullRequestWriteKind, target: string) {
-  return scopeKeyOf(`${write}:${target}`)
+export function pullRequestScopeKey(
+  write: PullRequestWriteKind,
+  target: string,
+  provider: SourceControlProviderId,
+) {
+  return scopeKeyOf(
+    `${write}:${target}`,
+    provider === 'gitlab' ? MERGE_REQUEST_REQUESTER : PULL_REQUEST_REQUESTER,
+  )
 }
 
 /** A repository as an approval names it: `owner/name`, after its host when not github.com. */
@@ -118,7 +139,7 @@ function parsedWrite(resource: string | undefined) {
  * requests in OpenWaggle/OpenWaggle`).
  */
 export function pullRequestResourceLabel(
-  key: Pick<AgentAuthorizationScopeKey, 'requesterId' | 'resource'>,
+  key: Pick<AgentAuthorizationScopeKey, 'requester' | 'requesterId' | 'resource'>,
   kept = false,
 ) {
   if (key.requesterId !== PULL_REQUEST_REQUESTER_ID) return null
@@ -127,17 +148,28 @@ export function pullRequestResourceLabel(
   const repository = approvalRepositoryName(host, path)
   if (kept && !number && !head && isKeyOf(STANDING_ACTIONS, action)) {
     const covered = STANDING_ACTIONS[action]
-    return `${covered.charAt(0).toUpperCase()}${covered.slice(1)} ${repository}`
+    return worded(
+      key.requester,
+      `${covered.charAt(0).toUpperCase()}${covered.slice(1)} ${repository}`,
+    )
   }
   if (!isKeyOf(WRITES, action)) return null
-  const request = number ? ` #${number}` : ''
-  return `${WRITES[action][1]} ${repository}${request}${head ? ` at ${head.slice(0, SHORT_HEAD_LENGTH)}` : ''}`
+  const request = number ? ` {sign}${number}` : ''
+  return worded(
+    key.requester,
+    `${WRITES[action][1]} ${repository}${request}${head ? ` at ${head.slice(0, SHORT_HEAD_LENGTH)}` : ''}`,
+  )
 }
 
-function standingChoice(action: PullRequestStandingAction, host: string, path: string) {
-  const key = scopeKeyOf(`${action}:${host}/${path}`)
+function standingChoice(
+  action: PullRequestStandingAction,
+  host: string,
+  path: string,
+  requester: string,
+) {
+  const key = scopeKeyOf(`${action}:${host}/${path}`, requester)
   const covered = `${STANDING_ACTIONS[action]} ${approvalRepositoryName(host, path)}`
-  return { key, label: `Always allow ${covered} on this machine` }
+  return { key, label: worded(requester, `Always allow ${covered} on this machine`) }
 }
 
 /**
@@ -157,7 +189,7 @@ export function pullRequestApprovalChoices(key: AgentAuthorizationScopeKey) {
     session: policy !== 'once' && (policy !== 'pinned' || parsed.pinned),
     atHead: policy === 'pinned' && parsed.pinned,
     standing: isKeyOf(STANDING_ACTIONS, policy)
-      ? standingChoice(policy, parsed.host, parsed.path)
+      ? standingChoice(policy, parsed.host, parsed.path, key.requester)
       : null,
   }
   return choices

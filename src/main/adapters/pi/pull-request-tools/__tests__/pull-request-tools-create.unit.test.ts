@@ -52,7 +52,7 @@ describe('pull_request_create', () => {
       }),
     ])
     expect(messagesOf(authorize)).toEqual([
-      'The agent wants to open a request in acme/app from fix into release, titled "Fix":\n\nWhy',
+      'The agent wants to open a pull request in acme/app from fix into release, titled "Fix":\n\nWhy',
     ])
   })
 
@@ -103,7 +103,7 @@ describe('pull_request_create into another repository', () => {
       }),
     )
     expect(messagesOf(authorize)).toEqual([
-      'The agent wants to open a request in upstream/app from acme/app:fix, titled "Fix".',
+      'The agent wants to open a pull request in upstream/app from acme/app:fix, titled "Fix".',
     ])
     expect(scopeOf(authorize).map((key) => key?.resource)).toEqual([
       'create:github.com/upstream/app',
@@ -155,7 +155,7 @@ describe('pull_request_create into another repository', () => {
       }),
     )
     expect(messagesOf(authorize)).toEqual([
-      'The agent wants to open a request in gitlab.com/acme/other from acme/app:fix, titled "Fix".',
+      'The agent wants to open a merge request in gitlab.com/acme/other from acme/app:fix, titled "Fix".',
     ])
   })
 })

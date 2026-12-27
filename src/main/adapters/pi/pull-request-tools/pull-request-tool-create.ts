@@ -4,6 +4,7 @@ import type {
 } from '@shared/types/change-request'
 import {
   approvalRepository,
+  requestNoun,
   authorizePullRequestWrite,
   type PullRequestWrite,
 } from './pull-request-tool-authorize'
@@ -82,8 +83,9 @@ function createWrite(payload: OpenChangeRequestPayload, target: SourceControlRep
       : `${payload.headRepository}:${payload.headRef}`
   const write: PullRequestWrite = {
     grant: 'create',
+    provider: target.provider,
     resource: `${target.host}/${nameOf(target)}`,
-    action: `open a ${payload.draft === true ? 'draft ' : ''}request in ${approvalRepository(target)} from ${from}${into}, titled "${payload.title}"`,
+    action: `open a ${payload.draft === true ? 'draft ' : ''}${requestNoun(target.provider)} in ${approvalRepository(target)} from ${from}${into}, titled "${payload.title}"`,
     ...(payload.body === undefined ? {} : { content: payload.body }),
   }
   return write
