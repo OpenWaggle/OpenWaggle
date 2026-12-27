@@ -3,6 +3,7 @@ import { GitMerge } from 'lucide-react'
 import { useId } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
+import { MERGE_METHOD_LABEL } from '../model/merge-method-labels'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
 import { openOnLabel } from './inspector-links'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
@@ -38,7 +39,7 @@ function MergeRow({
       >
         {selected.merge.methods.map((value) => (
           <option key={value} value={value}>
-            {value}
+            {MERGE_METHOD_LABEL[value]}
           </option>
         ))}
       </Select>

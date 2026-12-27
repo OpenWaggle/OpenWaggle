@@ -1,6 +1,6 @@
 import { WorkingPath } from '@shared/types/brand'
 import type { VcsChangeRequestDetails } from '@shared/types/git'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ChangeRequestPanel } from '../ChangeRequestPanel'
@@ -56,6 +56,20 @@ describe('the merge method follows Merge', () => {
 
     expect(merge).toBeEnabled()
     expect(method).toBeEnabled()
+  })
+
+  // Checked against `MERGE_METHOD_LABEL[value]` in ChangeRequestMergeControls.tsx: the list read
+  // the method ids, "merge" and "squash", where the page's Merge says the host's words.
+  it('names each method in the host’s words', async () => {
+    await showMergeControls({
+      merge: { allowed: true, reason: null, methods: ['merge', 'squash'] },
+    })
+
+    const options = within(mergeControls().method).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Create a merge commit',
+      'Squash and merge',
+    ])
   })
 
   // The host refuses each of these, as its driver reports.
