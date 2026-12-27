@@ -131,7 +131,8 @@ interface SquashRule {
 
 /**
  * The methods a merge of this request may use. A project that always or never squashes fixes the
- * method, and `squashOnMerge` says which; otherwise the person picks.
+ * method, and `squashOnMerge` says which; otherwise the person picks, and the merge sets the
+ * request's squash flag to match (`gitlab-driver-merge.ts`).
  */
 export function mergeMethodsOf(request: SquashRule) {
   const fixed = request.squashReadOnly ?? request.project?.squashReadOnly ?? false

@@ -2,7 +2,6 @@ import { matchBy } from '@openwaggle/ts-match'
 import { Schema } from '@shared/schema'
 import type {
   ChangeRequestActionInput,
-  ChangeRequestFailure,
   ChangeRequestOutcome,
   ChangeRequestTarget,
 } from '@shared/types/change-request-driver'
@@ -16,55 +15,17 @@ import {
   mergeRequestReply,
   mergeRequestVariables,
 } from './gitlab-driver-context'
+import { merge } from './gitlab-driver-merge'
 import { mutate, requestInput, restWrite } from './gitlab-driver-mutation'
 import { repositoryOfPath } from './gitlab-driver-schemas'
 
 /*
- * Lifecycle actions, one call each but deleting the source branch, which first reads the request
- * and the branch (three calls). A merge, and auto-merge, send the head the person read as `sha`, so
- * GitLab refuses with 409 when commits arrived since. GitLab merges with or without squashing (the
- * project's merge method decides the rest); "update branch" is GitLab's rebase. Each answers null:
- * the caller reads the request again.
+ * Lifecycle actions, one call each but a merge (`gitlab-driver-merge.ts`) and deleting the source
+ * branch, which first reads the request and the branch (three calls). "Update branch" is GitLab's
+ * rebase. Each answers null: the caller reads the request again.
  */
 
-/** GitLab's sentence for a merge whose `sha` is no longer the head. */
-const HEAD_MOVED = /sha does not match|head of source branch/iu
-
 type Outcome = Promise<ChangeRequestOutcome<ChangeRequestDetail | null>>
-
-function headMoved(failure: ChangeRequestFailure) {
-  return failure.code === 'rejected' && HEAD_MOVED.test(failure.message)
-    ? gitlabFailure(
-        'head-moved',
-        'New commits arrived since the merge request was read, so GitLab did not merge it.',
-      )
-    : failure
-}
-
-async function merge(
-  api: GitlabApi,
-  target: ChangeRequestTarget,
-  input: Extract<ChangeRequestActionInput, { readonly action: 'merge' | 'enable-auto-merge' }>,
-) {
-  if (input.method === 'rebase') {
-    return gitlabFailure(
-      'unsupported',
-      'GitLab merges with or without squashing; the project decides the rest.',
-    )
-  }
-  const auto = input.action === 'enable-auto-merge'
-  const merged = await restWrite(api, target, {
-    method: 'PUT',
-    path: `${mergeRequestPath(target.repository, target.number)}/merge`,
-    body: {
-      sha: input.expectedHeadCommit,
-      squash: input.method === 'squash',
-      // `auto_merge` since GitLab 17.11; older hosts read the name it replaced.
-      ...(auto ? { auto_merge: true, merge_when_pipeline_succeeds: true } : {}),
-    },
-  })
-  return merged.ok ? merged : headMoved(merged)
-}
 
 const SourceReply = mergeRequestReply(
   Schema.Struct({

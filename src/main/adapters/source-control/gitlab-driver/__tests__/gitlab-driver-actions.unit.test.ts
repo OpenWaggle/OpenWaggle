@@ -33,83 +33,10 @@ function sent(calls: ReturnType<typeof fakeGlab>['calls']) {
 }
 
 describe('GitLab actions', () => {
-  it('merges pinned to the head the person read, squashing when asked', async () => {
-    const { driver, calls } = gitlab([ok({ state: 'merged' })])
-    const merged = await driver.runAction?.(TARGET, {
-      action: 'merge',
-      method: 'squash',
-      expectedHeadCommit: HEAD,
-    })
-    expect(merged).toEqual({ ok: true, value: null })
-    expect(sent(calls)).toEqual([['PUT', `${MR}/merge`, { sha: HEAD, squash: true }]])
-  })
-
-  it('answers head-moved when GitLab refuses the pin', async () => {
-    const { driver } = gitlab([
-      http(409, { message: 'SHA does not match HEAD of source branch: abc' }),
-    ])
-    expect(
-      await driver.runAction?.(TARGET, {
-        action: 'merge',
-        method: 'merge',
-        expectedHeadCommit: HEAD,
-      }),
-    ).toMatchObject({
-      ok: false,
-      code: 'head-moved',
-    })
-  })
-
-  it.each([
-    [405, '405 Method Not Allowed'],
-    [406, 'Branch cannot be merged'],
-    [422, 'Merge request is not mergeable'],
-  ])('reports a merge GitLab refuses with %i', async (status, message) => {
-    const { driver } = gitlab([http(status, { message })])
-    expect(
-      await driver.runAction?.(TARGET, {
-        action: 'merge',
-        method: 'merge',
-        expectedHeadCommit: HEAD,
-      }),
-    ).toMatchObject({
-      ok: false,
-      code: 'rejected',
-      message,
-    })
-  })
-
-  it('refuses a rebase merge, which GitLab leaves to the project', async () => {
-    const { driver, calls } = gitlab([])
-    expect(
-      await driver.runAction?.(TARGET, {
-        action: 'merge',
-        method: 'rebase',
-        expectedHeadCommit: HEAD,
-      }),
-    ).toMatchObject({
-      ok: false,
-      code: 'unsupported',
-    })
-    expect(calls).toHaveLength(0)
-  })
-
-  it('turns auto-merge on pinned to the head, and off', async () => {
-    const { driver, calls } = gitlab([ok({}), http(201, {})])
-    await driver.runAction?.(TARGET, {
-      action: 'enable-auto-merge',
-      method: 'merge',
-      expectedHeadCommit: HEAD,
-    })
+  it('turns auto-merge off', async () => {
+    const { driver, calls } = gitlab([http(201, {})])
     await driver.runAction?.(TARGET, { action: 'disable-auto-merge' })
-    expect(sent(calls)).toEqual([
-      [
-        'PUT',
-        `${MR}/merge`,
-        { sha: HEAD, squash: false, auto_merge: true, merge_when_pipeline_succeeds: true },
-      ],
-      ['POST', `${MR}/cancel_merge_when_pipeline_succeeds`, null],
-    ])
+    expect(sent(calls)).toEqual([['POST', `${MR}/cancel_merge_when_pipeline_succeeds`, null]])
   })
 
   it('closes, reopens and rebases', async () => {
