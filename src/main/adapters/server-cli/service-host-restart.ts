@@ -1,5 +1,5 @@
 /**
- * A Session Host restart of a Host that a systemd user service runs (ADR 0109): systemd restarts
+ * A Session Host restart of a Host that a systemd user service runs (ADR 0110): systemd restarts
  * it, as `openwaggle update` does (`startHost`'s `service` mode), so the restart never launches a
  * Host that competes with the service's.
  */

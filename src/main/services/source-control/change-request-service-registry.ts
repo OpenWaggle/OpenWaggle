@@ -2,12 +2,16 @@ import type {
   ChangeRequestCapabilities,
   ChangeRequestFailure,
 } from '@shared/types/change-request-driver'
+import { SOURCE_CONTROL_PROVIDER_NAMES } from '@shared/types/change-request'
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
 
 /*
- * The drivers the change-request service knows, by provider id. A driver's declared capabilities
- * are trusted only as far as its methods go: a flag whose method is missing is turned off here,
- * so the window never offers what the driver would refuse.
+ * The drivers the change-request service knows, by provider id. A driver registered as it is has
+ * its declared capabilities trusted only as far as its methods go: a flag whose method is missing
+ * is turned off here, so the window never offers what the driver would refuse. A lazily loaded
+ * driver (GitLab, TanStack Source) is registered behind a proxy that has every method
+ * (change-request-lazy-driver.ts), so its declared flags stand: each driver's capability test and
+ * the built modules' test keep them true to its methods (`capabilityGaps` empty both ways).
  */
 
 export type ChangeRequestCapabilityFlag = {
@@ -60,7 +64,9 @@ export function effectiveCapabilities(driver: ChangeRequestDriver) {
   for (const [flag, methods] of FLAG_METHODS) {
     effective[flag] = declared[flag] && methods.every((method) => driver[method] !== undefined)
   }
-  effective.hostListFilters = effective.hostWideList ? declared.hostListFilters : []
+  effective.hostListFilters = effective.hostWideList
+    ? declared.hostListFilters.filter((filter) => filter !== 'checks' || declared.listChecks)
+    : []
   const acts = driver.runAction !== undefined
   effective.actions = acts ? declared.actions : []
   const merges = effective.actions.some(
@@ -73,6 +79,7 @@ export function effectiveCapabilities(driver: ChangeRequestDriver) {
   effective.reviewVerdicts = driver.submitReview ? declared.reviewVerdicts : []
   effective.lineComments = effective.lineComments && effective.reviewVerdicts.length > 0
   effective.draftRequests = effective.draftRequests && effective.create
+  effective.editBase = effective.editBase && effective.edit
   const value: ChangeRequestCapabilities = effective
   return value
 }
@@ -99,11 +106,14 @@ export interface RegisteredChangeRequestDriver {
   readonly capabilities: ChangeRequestCapabilities
 }
 
-export function noDriverFailure(provider: string) {
+/** A provider OpenWaggle has no driver for yet, named with the host the request is on. */
+export function noDriverFailure(provider: string, host: string) {
+  const known: Readonly<Record<string, string>> = SOURCE_CONTROL_PROVIDER_NAMES
+  const name = known[provider] ?? provider
   const failure: ChangeRequestFailure = {
     ok: false,
     code: 'unsupported',
-    message: `OpenWaggle has no source-control driver for "${provider}".`,
+    message: `OpenWaggle cannot read ${name} requests on ${host} yet.`,
   }
   return failure
 }

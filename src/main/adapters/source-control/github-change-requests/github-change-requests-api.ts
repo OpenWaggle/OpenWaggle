@@ -12,7 +12,10 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
-import type { SourceControlProvider } from '../../../ports/source-control-provider'
+import type {
+  SourceControlCliProviderId,
+  SourceControlProvider,
+} from '../../../ports/source-control-provider'
 import { createGithubProvider, type SourceControlProviderOptions } from '../gh-cli-adapter'
 import { createGitlabProvider } from '../glab-cli-adapter'
 import { createGithubApiClient, type GithubApiClient } from '../github-api/github-api-client'
@@ -27,6 +30,12 @@ import {
   repositoryNotVisible,
 } from '../github-driver/github-driver-failure'
 import { createAccountRetryingDriver, type GithubAccountReadOptions } from './github-account-reads'
+import { lazyChangeRequestDriver } from '../../../services/source-control/change-request-lazy-driver'
+import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from '../gitlab-driver/gitlab-capabilities'
+import {
+  TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES,
+  TANSTACK_SOURCE_PROVIDER_ID,
+} from '../tanstack-source-driver/tanstack-source-capabilities'
 
 export interface GithubChangeRequestsOptions {
   readonly fetch: GithubApiFetch
@@ -223,18 +232,37 @@ export function createGithubChangeRequests(options: GithubChangeRequestsOptions)
 export type GithubChangeRequests = ReturnType<typeof createGithubChangeRequests>
 
 /*
- * The change-request service and the CLI driver live in this module too, so neither is part of the
- * main bundle that every process reads at startup (github-change-requests-module.ts).
+ * The change-request service lives in this module too, so it is not part of the main bundle that
+ * every process reads at startup (github-change-requests-module.ts). Any provider's first call
+ * loads it, and with it this file; the GitHub driver object is made for a GitHub call only.
  */
 export { createChangeRequestService } from '../../../services/source-control/change-request-service'
-export { createLegacyCliChangeRequestDriver } from '../legacy-cli-change-request-driver'
+
+/**
+ * The TanStack Source driver, registered by its declared capabilities; `load` brings its own lazy
+ * module on the first call (ADR 0109), so a GitHub call never loads it.
+ */
+export function lazyTanstackSourceDriver(load: () => Promise<ChangeRequestDriver>) {
+  return lazyChangeRequestDriver(
+    { id: TANSTACK_SOURCE_PROVIDER_ID, capabilities: TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES },
+    load,
+  )
+}
+
+/** The GitLab driver, registered the same way (ADR 0109). */
+export function lazyGitlabDriver(load: () => Promise<ChangeRequestDriver>) {
+  return lazyChangeRequestDriver(
+    { id: 'gitlab', capabilities: GITLAB_CHANGE_REQUEST_CAPABILITIES },
+    load,
+  )
+}
 
 /**
  * The gh or glab CLI adapter bound to one repository (ADR 0012). The main bundle's provider
  * (`getSourceControlProvider`, ../index.ts) builds it here on the first call of one of its methods.
  */
 export function createCliSourceControlProvider(
-  id: SourceControlProvider['id'],
+  id: SourceControlCliProviderId,
   repository: ChangeRequestRepositoryTarget['repository'],
   options: SourceControlProviderOptions,
 ) {

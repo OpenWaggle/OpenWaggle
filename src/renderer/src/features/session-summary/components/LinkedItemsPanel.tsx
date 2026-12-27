@@ -37,14 +37,20 @@ const NEUTRAL_TERMINOLOGY = {
 }
 
 /**
- * The provider's words when every linked request comes from that one provider. The shell does not
- * know the project's provider here, so an empty or mixed list uses words that fit both.
+ * The provider's words when every linked request says them alike: GitHub and TanStack Source both
+ * say "pull request". The shell does not know the project's provider here, so an empty list, or
+ * one that mixes GitLab with another, uses words that fit both.
  */
 function terminologyOf(requests: readonly LinkedChangeRequestView[]) {
-  const providers = new Set(requests.flatMap((request) => request.provider ?? []))
-  if (providers.size !== 1) return NEUTRAL_TERMINOLOGY
-  // GitHub and TanStack Source both say "pull request".
-  return getChangeRequestTerminology(providers.has('gitlab') ? 'gitlab' : 'github')
+  const words = new Map(
+    requests.flatMap((request) => {
+      if (request.provider === null) return []
+      const terminology = getChangeRequestTerminology(request.provider)
+      return [[terminology.singular, terminology] as const]
+    }),
+  )
+  const [only] = words.values()
+  return words.size === 1 && only !== undefined ? only : NEUTRAL_TERMINOLOGY
 }
 
 /** Shows the request in the inspector; false when this window has none to show it in. */

@@ -56,7 +56,7 @@ function dependencies(
   return { value, output, ask, restart }
 }
 
-describe('openwaggle host restart (ADR 0109)', () => {
+describe('openwaggle host restart (ADR 0110)', () => {
   it('restarts an idle Host without asking', async () => {
     const { value, output, ask } = dependencies()
     await expect(runHostRestart([], value, undefined)).resolves.toBe(0)

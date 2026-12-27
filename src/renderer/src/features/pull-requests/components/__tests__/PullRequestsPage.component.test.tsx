@@ -77,8 +77,11 @@ describe('the list (stories 35 and 37)', () => {
     expect(tabs[1]).toHaveAccessibleName('Needs my review, 1 request')
     expect(tabs[2]).toHaveAccessibleName('Mine, 1 request')
     expect(tabs[1]?.querySelector('[aria-hidden]')).toHaveTextContent(/^1$/)
-    // GitLab cannot tell what waits on review: said once, with nothing to press.
-    expect(screen.getByText(/gitlab.com said unsupported/)).toBeTruthy()
+    // GitLab cannot tell what waits on review: said once in a quiet line, with no failure mark
+    // and nothing to press. Failed against the CircleAlert row PullRequestHostFailure.tsx drew
+    // for every failure.
+    const cannot = screen.getByText(/gitlab.com said unsupported/)
+    expect(cannot.closest('[data-qa]')?.querySelector('svg')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
   })
 
@@ -111,6 +114,10 @@ describe('the list (stories 35 and 37)', () => {
     await renderPullRequestsPage()
 
     expect(await screen.findByText('No source control host connected')).toBeTruthy()
+    // Failed against "Sign in to GitHub with gh, or save a token", which named one provider.
+    expect(
+      screen.getByText(/^Sign in with gh, glab or src, or save a token in Settings > Connections/u),
+    ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Open Connections' })).toBeTruthy()
   })
 

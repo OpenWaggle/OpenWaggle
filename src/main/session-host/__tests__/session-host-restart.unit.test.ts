@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { restartSessionHost, SESSION_HOST_RESTART_EXIT_WAIT_MS } from '../session-host-restart'
 import { fakeWorld } from './session-host-restart.fixtures'
 
-describe('restartSessionHost (ADR 0109)', () => {
+describe('restartSessionHost (ADR 0110)', () => {
   it('stops a Host that exits cleanly and starts a fresh one', async () => {
     const world = fakeWorld({})
     await expect(restartSessionHost(world.dependencies)).resolves.toEqual({

@@ -1,4 +1,5 @@
 import { useChangeRequestDetail } from '@/queries/change-request-page-sections'
+import { INSPECTOR_TABS } from '../model/inspector-tab'
 
 /**
  * The writes and reads a tab may offer on one request: what the host can do (`capabilities`) and,
@@ -43,4 +44,20 @@ export function useChangeRequestAbilities(url: string) {
     images: capabilities.images,
   }
   return abilities
+}
+
+/**
+ * The reads the host takes for one request: its checks and its conversation. Until the detail
+ * says, or when it cannot be read, both: a tab then shows the host's own answer, as before the
+ * capability flags reached the window.
+ */
+export function useChangeRequestReads(url: string) {
+  const { outcome } = useChangeRequestDetail(url)
+  const capabilities = outcome?.ok === true ? outcome.value.capabilities : null
+  const reads = { checks: capabilities?.checks ?? true, activity: capabilities?.activity ?? true }
+  // ADR 0109: a tab the host cannot fill is not drawn.
+  const tabs = INSPECTOR_TABS.filter(
+    (tab) => tab === 'overview' || (tab === 'checks' ? reads.checks : reads.activity),
+  )
+  return { ...reads, tabs }
 }

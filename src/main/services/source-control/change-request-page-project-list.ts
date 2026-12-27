@@ -14,10 +14,12 @@ import type { SummaryRows } from './change-request-page-backend'
 import { failure } from './change-request-url-target'
 
 /*
- * A host whose driver cannot search the host (GitLab today): its requests are read per repository
- * of the person's projects on it, merged newest first, and the view and filters are applied by
- * the Host. Such a part has no next page: each repository's first page is all it reads. A summary
- * names no assignee, so `mine` keeps the requests the person opened.
+ * A host whose driver cannot list across the host (`hostWideList` off; every driver OpenWaggle
+ * ships lists across its host, GitLab's through `currentUser`'s lists): its requests are read per
+ * repository of the person's projects on it, merged newest first, and the view and filters are
+ * applied by the Host. Such a part has no next page: each repository's first page is all it reads.
+ * A summary names no assignee, so `mine` keeps the requests the person opened, and a row that
+ * names no author is not theirs.
  */
 
 /** Rows one host's page holds when the window asks for no other number. */
@@ -66,36 +68,23 @@ function hostRepositories(
   return [...byName.values()]
 }
 
-/**
- * A view the host cannot answer. GitLab's driver on this branch answers none of them (its CLI
- * names no author), so a GitLab host says that once, whatever the view.
- */
-function unlisted(host: ChangeRequestPageHost, sentence: string) {
-  return failure(
-    'unsupported',
-    host.provider === 'gitlab'
-      ? `OpenWaggle does not list merge requests from ${host.host} yet. Open one from a session's Summary.`
-      : sentence,
-  )
-}
-
 /** Why this host cannot answer the view, or null when it can. */
 function refusal(input: ProjectListInput) {
   const { host, query, capabilities } = input
   if (query.view === 'review-requested') {
-    return unlisted(
-      host,
+    return failure(
+      'unsupported',
       `OpenWaggle cannot tell which requests on ${host.host} wait on your review yet.`,
     )
   }
   if (query.view === 'involved') {
-    return unlisted(
-      host,
+    return failure(
+      'unsupported',
       `OpenWaggle cannot tell which requests on ${host.host} involve you yet. Use "Mine" there.`,
     )
   }
   if (!capabilities.listStates.includes(query.state)) {
-    return unlisted(host, `OpenWaggle cannot list ${query.state} requests on ${host.host}.`)
+    return failure('unsupported', `OpenWaggle cannot list ${query.state} requests on ${host.host}.`)
   }
   return null
 }
@@ -129,9 +118,6 @@ export async function listThroughProjects(input: ProjectListInput) {
       ? null
       : await service.viewer({ repository: first.repository, workingPath: first.projectPath })
   if (viewer !== null && !viewer.ok) return viewer
-  if (rows.some((row) => row.author === null)) {
-    return unlisted(host, `OpenWaggle cannot tell who opened the requests on ${host.host} yet.`)
-  }
   const login = viewer === null ? null : fold(viewer.value.login)
   const value: SummaryRows = {
     items: rows

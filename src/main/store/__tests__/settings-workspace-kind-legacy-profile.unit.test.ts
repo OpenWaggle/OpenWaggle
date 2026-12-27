@@ -116,10 +116,10 @@ describe('default Workspace kind saved by an older release', () => {
     // 98 journals a kept worktree's path (#634), 99 turns on extensions the person never turned
     // off (ADR 0096), 100 records sender-declared report wake, 101 links the change requests a
     // Session created, 102 adds Parallel Waggle's groups (ADR 0100), 103 adds Change request
-    // watches, 104 records a group's Authorization ceiling (ADR 0106), and 105 adds the Pull
-    // requests page's review drafts (ADR 0108).
+    // watches, 104 records a group's Authorization ceiling (ADR 0106), 105 adds the Pull
+    // requests page's review drafts (ADR 0108), and 106 lower-cases TanStack Source request keys.
     await expect(readLedgerIds()).resolves.toEqual([
-      95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105,
+      95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106,
     ])
     expect(getSettings().defaultWorkspaceKind).toBe('worktree')
     expect(getSettings().updateChannel).toBe('beta')

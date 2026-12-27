@@ -37,7 +37,7 @@ function fakeKill(overrides: Partial<SessionHostKillDependencies> = {}) {
 
 const known = { hostInstanceId: 'host-old', processId: 4242 }
 
-describe('killRecordedSessionHost (ADR 0109)', () => {
+describe('killRecordedSessionHost (ADR 0110)', () => {
   it('kills the recorded process when its start time matches and the lock is held', async () => {
     const { dependencies, kill } = fakeKill()
     await expect(killRecordedSessionHost(known, dependencies)).resolves.toEqual({

@@ -118,9 +118,13 @@ async function hexDigest(algorithm: 'SHA-256' | 'SHA-1', text: string) {
     .join('')
 }
 
+/** TanStack Source's changed files: the page `src pr diff --web` opens. */
+const TANSTACK_SOURCE_FILES = '?tab=files'
+
 /**
  * The file in the request's diff on its host: GitHub anchors a file by the SHA-256 of its path,
- * GitLab by the SHA-1. Another host opens the request.
+ * GitLab by the SHA-1. TanStack Source has no anchor OpenWaggle knows, so its changed files open.
+ * Another host opens the request.
  */
 export async function hostFileUrl(
   provider: SourceControlProviderId | null,
@@ -130,13 +134,17 @@ export async function hostFileUrl(
   const base = url.replace(/\/+$/u, '')
   if (provider === 'github') return `${base}/files#diff-${await hexDigest('SHA-256', path)}`
   if (provider === 'gitlab') return `${base}/diffs#${await hexDigest('SHA-1', path)}`
-  return url
+  return hostFilesUrl(provider, url)
 }
 
-/** The request's whole file list on its host: GitHub's Files changed, GitLab's Changes. */
+/**
+ * The request's whole file list on its host: GitHub's Files changed, GitLab's Changes, TanStack
+ * Source's Files tab. Another host opens the request.
+ */
 export function hostFilesUrl(provider: SourceControlProviderId | null, url: string) {
   const base = url.replace(/\/+$/u, '')
   if (provider === 'github') return `${base}/files`
   if (provider === 'gitlab') return `${base}/diffs`
+  if (provider === 'tanstack-source') return `${base}${TANSTACK_SOURCE_FILES}`
   return url
 }

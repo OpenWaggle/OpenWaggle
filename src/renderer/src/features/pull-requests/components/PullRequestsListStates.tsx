@@ -71,7 +71,7 @@ export function NoHostConnected() {
         </Button>
       }
     >
-      Sign in to GitHub with gh, or save a token in Settings &gt; Connections, and the pull requests
+      Sign in with gh, glab or src, or save a token in Settings &gt; Connections, and the requests
       that involve you appear here.
     </ListMessage>
   )

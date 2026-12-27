@@ -11,13 +11,25 @@ import {
   PULL_REQUEST_REQUESTER_ID,
 } from '@shared/types/agent-authorization-grants'
 import { SessionId } from '@shared/types/brand'
+import { SOURCE_CONTROL_PROVIDER_NAMES } from '@shared/types/change-request'
 import { CONFIRMED_CHANGE_REQUEST_WRITES } from '@shared/types/change-request-write'
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
-import * as sourceControlTypes from '@shared/types/source-control'
-import * as changeRequestUrl from '@shared/utils/change-request-url'
-import * as sourceControlPresentation from '@shared/utils/source-control-presentation'
+import {
+  sourceControlCliForProvider,
+  sourceControlRepositoryKey,
+  sourceControlSignInCommand,
+} from '@shared/types/source-control'
+import {
+  answeredByGitHub,
+  changeRequestWebUrl,
+  foldsNameCase,
+  linkedChangeRequestIdentityOf,
+  linkedChangeRequestKey,
+  parseChangeRequestUrl,
+} from '@shared/utils/change-request-url'
+import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import * as utf8ByteLength from '@shared/utils/utf8-byte-length'
-import * as worktree from '@shared/utils/worktree'
+import { SESSION_WORKTREE_BRANCH_PREFIX } from '@shared/utils/worktree'
 import * as Clock from 'effect/Clock'
 import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
@@ -41,8 +53,12 @@ import {
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
   GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
 } from '../../../services/git/git-mutation-bounds'
+import { gitHostCredentialEnvironment } from '../../../services/git/git-host-credential'
 import { runWithGitNetworkLock, withGitMutationLock } from '../../../services/git/mutation-lock'
-import { resolveSourceControlProvider } from '../../../services/source-control/change-request-provider'
+import {
+  gitSignInFor,
+  resolveSourceControlRepository,
+} from '../../../services/source-control/change-request-provider'
 import { createLiveSourceControlResolutionDeps } from '../../../services/source-control/live-resolution-deps'
 import { connectedChangeRequestHosts } from '../../../services/source-control/source-control-hosts-list'
 import { mergeRefusal } from '../../../services/source-control/session-change-request-merge'
@@ -56,15 +72,15 @@ import { changeRequestProjectPaths } from '../../../session-host/change-request-
 import { isGitRepository, networkGitOptions, runGit } from '../../git/run-git'
 import { isSameFolder } from '../../git/worktree-failures'
 import { branchWorktreeHolder } from '../../git/worktree-git'
-import * as hashing from '../../platform/hashing'
+import { sha256 } from '../../platform/hashing'
 import { fileTextIfPresent, writeFileAtomically } from '../../platform-file-access'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../../source-control/github-change-requests/github-change-requests-module'
 import { repositoryError } from '../../sqlite-change-request-watch-rows'
 import { decodeSqlRows, sqliteIntegerSchema } from '../../sqlite-row-schema'
-import * as authorizeChannel from '../agent-kernel/openwaggle-authorize-channel'
+import { getOpenWaggleAuthorize } from '../agent-kernel/openwaggle-authorize-channel'
 import * as redaction from '../source-control-tool-redaction'
 import type { PullRequestToolsPeers } from './pull-request-tools-module-file'
-import * as parameters from './pull-request-tools-parameters'
+import { PULL_REQUEST_TOOL_PARAMETERS } from './pull-request-tools-parameters'
 
 /** Set by the build (`main-lazy-module-define.ts`): true in the standalone commands' bundle. */
 declare const __OW_STANDALONE_COMMANDS__: boolean | undefined
@@ -72,12 +88,12 @@ declare const __OW_STANDALONE_COMMANDS__: boolean | undefined
 /**
  * Work on this creates its Session through the Local Session dispatcher, whose Host UI graph a
  * standalone command's bundle (`cli-main.js`) leaves out, about 430 KB: such a command never
- * serves a window, so it hands nothing over for it.
+ * serves a window, so it hands nothing over for it, nor Work on this's Git sign-in.
  */
-const SESSION_COMMANDS =
-  typeof __OW_STANDALONE_COMMANDS__ !== 'undefined' && __OW_STANDALONE_COMMANDS__
-    ? {}
-    : { dispatchNestedLocalSessionCommand }
+const STANDALONE = typeof __OW_STANDALONE_COMMANDS__ !== 'undefined' && __OW_STANDALONE_COMMANDS__
+const SESSION_COMMANDS = STANDALONE ? {} : { dispatchNestedLocalSessionCommand }
+/** What only Work on this reads: its Git sign-in. */
+const WORK_ON_SIGN_IN = STANDALONE ? {} : { gitSignInFor }
 
 /**
  * The main bundle's modules the emitted pull request tools' module imports, handed over when it
@@ -87,11 +103,13 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
   'src/main/adapters/git/run-git.ts': { isGitRepository, networkGitOptions, runGit },
   'src/main/adapters/git/worktree-failures.ts': { isSameFolder },
   'src/main/adapters/git/worktree-git.ts': { branchWorktreeHolder },
-  'src/main/adapters/pi/agent-kernel/openwaggle-authorize-channel.ts': authorizeChannel,
-  'src/main/adapters/pi/pull-request-tools/pull-request-tools-parameters.ts': parameters,
+  'src/main/adapters/pi/agent-kernel/openwaggle-authorize-channel.ts': { getOpenWaggleAuthorize },
+  'src/main/adapters/pi/pull-request-tools/pull-request-tools-parameters.ts': {
+    PULL_REQUEST_TOOL_PARAMETERS,
+  },
   'src/main/adapters/pi/source-control-tool-redaction.ts': redaction,
   'src/main/adapters/platform-file-access.ts': { fileTextIfPresent, writeFileAtomically },
-  'src/main/adapters/platform/hashing.ts': hashing,
+  'src/main/adapters/platform/hashing.ts': { sha256 },
   'src/main/adapters/source-control/github-change-requests/github-change-requests-module.ts': {
     GITHUB_CHANGE_REQUESTS_UNAVAILABLE,
   },
@@ -111,13 +129,17 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
   'src/main/logger.ts': { createLogger },
   'src/main/platform/platform-services.ts': { platformPath, runPlatformEffect },
   'src/main/services/git/change-request-refs.ts': { planChangeRequestFetch },
+  'src/main/services/git/git-host-credential.ts': { gitHostCredentialEnvironment },
   'src/main/services/git/git-mutation-bounds.ts': {
     boundGitMutation,
     GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
     GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
   },
   'src/main/services/git/mutation-lock.ts': { runWithGitNetworkLock, withGitMutationLock },
-  'src/main/services/source-control/change-request-provider.ts': { resolveSourceControlProvider },
+  'src/main/services/source-control/change-request-provider.ts': {
+    ...WORK_ON_SIGN_IN,
+    resolveSourceControlRepository,
+  },
   'src/main/services/source-control/live-resolution-deps.ts': {
     createLiveSourceControlResolutionDeps,
   },
@@ -169,13 +191,25 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     PULL_REQUEST_REQUESTER_ID,
   },
   'src/shared/types/brand.ts': { SessionId },
+  'src/shared/types/change-request.ts': { SOURCE_CONTROL_PROVIDER_NAMES },
   'src/shared/types/change-request-write.ts': { CONFIRMED_CHANGE_REQUEST_WRITES },
   'src/shared/types/session-lifecycle.ts': { SESSION_LIFECYCLE_CONTRACT_VERSION },
-  'src/shared/types/source-control.ts': sourceControlTypes,
-  'src/shared/utils/change-request-url.ts': changeRequestUrl,
-  'src/shared/utils/source-control-presentation.ts': sourceControlPresentation,
+  'src/shared/types/source-control.ts': {
+    sourceControlCliForProvider,
+    sourceControlRepositoryKey,
+    sourceControlSignInCommand,
+  },
+  'src/shared/utils/change-request-url.ts': {
+    answeredByGitHub,
+    changeRequestWebUrl,
+    foldsNameCase,
+    linkedChangeRequestIdentityOf,
+    linkedChangeRequestKey,
+    parseChangeRequestUrl,
+  },
+  'src/shared/utils/source-control-presentation.ts': { getChangeRequestTerminology },
   'src/shared/utils/utf8-byte-length.ts': utf8ByteLength,
-  'src/shared/utils/worktree.ts': worktree,
+  'src/shared/utils/worktree.ts': { SESSION_WORKTREE_BRANCH_PREFIX },
   '@openwaggle/ts-match': { match, matchBy },
   'effect/Clock': { currentTimeMillis: Clock.currentTimeMillis },
   'effect/Context': { Service: Context.Service },

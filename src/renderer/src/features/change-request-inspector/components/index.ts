@@ -13,6 +13,7 @@ export {
   type InspectorContext,
   ProviderLinkButton,
   providerName,
+  providerOfUrl,
   requestNoun,
   TabReading,
   useOpenProviderLink,

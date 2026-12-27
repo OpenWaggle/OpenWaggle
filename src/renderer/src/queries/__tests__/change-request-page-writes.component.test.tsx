@@ -1,6 +1,7 @@
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { act, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUIStore } from '@/shell/ui-store'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
 import { useChangeRequestLinkedSessions } from '../change-request-linked-sessions'
 import { useChangeRequestImage } from '../change-request-page-sections'
@@ -67,6 +68,13 @@ function linksChanged() {
   })
 }
 
+/** The store's own action, put back after each test that stubs it, whether or not it passed. */
+const SHOW_NOTICE_TOAST = useUIStore.getState().showNoticeToast
+
+afterEach(() => {
+  useUIStore.setState({ showNoticeToast: SHOW_NOTICE_TOAST })
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.hostListeners.clear()
@@ -77,6 +85,21 @@ beforeEach(() => {
 })
 
 describe('Pull requests page writes and drafts', () => {
+  // change-request-page-writes.ts showed nothing of a write the host held for review, and then
+  // showed it through showToast, gone after 3.5 s.
+  it("shows a done write's notice in a toast that stays 8 s", async () => {
+    const notice = 'TanStack Source holds this comment for a maintainer to review.'
+    mocks.writeChangeRequest.mockResolvedValueOnce({ status: 'done', detail: null, notice })
+    const showNoticeToast = vi.fn(SHOW_NOTICE_TOAST)
+    useUIStore.setState({ showNoticeToast })
+    const { result } = renderHookWithQueryClient(() => useChangeRequestWrite(URL))
+
+    await result.current.write({ action: 'comment', body: 'Yes' })
+
+    await waitFor(() => expect(useUIStore.getState().toastMessage).toBe(notice))
+    expect(showNoticeToast).toHaveBeenCalledWith(notice)
+  })
+
   it('answers a write, reads the request again after it, and never rejects', async () => {
     mocks.writeChangeRequest.mockResolvedValueOnce({ status: 'done', detail: null })
     mocks.writeChangeRequest.mockRejectedValueOnce(new Error('Host gone'))

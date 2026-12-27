@@ -156,7 +156,7 @@ const refusedCallers = [
   ['an MCP client', { callerId: 'transient-mcp:abc' }],
 ] satisfies [string, Partial<LocalSessionCallerIdentity>][]
 
-describe('Session Host restart stop (ADR 0109)', () => {
+describe('Session Host restart stop (ADR 0110)', () => {
   it.each([
     ['the desktop app', 'gui:local-user'],
     ['the local CLI', 'local-user:ada'],
@@ -221,7 +221,7 @@ describe('Session Host restart stop (ADR 0109)', () => {
   })
 })
 
-describe('Session Host status (ADR 0109)', () => {
+describe('Session Host status (ADR 0110)', () => {
   function status(identity: Partial<LocalSessionCallerIdentity>, draining = false) {
     return dispatchLocalHostCommand({
       caller: caller(identity),

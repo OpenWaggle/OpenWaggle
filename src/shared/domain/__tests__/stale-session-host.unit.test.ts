@@ -6,7 +6,7 @@ import {
   userLookupFromOutput,
 } from '../stale-session-host'
 
-describe('judgeStaleSessionHost (ADR 0109)', () => {
+describe('judgeStaleSessionHost (ADR 0110)', () => {
   it.each([
     ['ok', 'ok', 'not-stale'],
     ['failed', 'ok', 'stale'],

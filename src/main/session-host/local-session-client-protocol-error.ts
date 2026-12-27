@@ -49,7 +49,7 @@ export class LocalSessionHostUnavailableError extends SessionHostUnreachableErro
   override readonly name = 'LocalSessionHostUnavailableError'
   /**
    * The Host answered, but speaks no revision this client can use. A restart must not take it for a
-   * Host that does not answer: it would end one that works (ADR 0109).
+   * Host that does not answer: it would end one that works (ADR 0110).
    */
   readonly incompatible: boolean
 

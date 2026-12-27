@@ -16,7 +16,8 @@ import { failed } from './pull-request-tool-result'
  * A merge and enabling auto-merge are keyed by the head commit too, so an approval covers one head.
  * Which approvals a write offers, and the standing one some offer for a whole repository, are the
  * Host's to decide from the key (`@shared/types/pull-request-authorization`).
- * The person reads the request with its host whenever the host is not github.com.
+ * The person reads the request with its host whenever the host is not github.com, and in its
+ * host's words: a GitLab merge request is `group/project!12`, where `#12` would be an issue.
  */
 
 const PREVIEW_CHARACTERS = 600
@@ -26,6 +27,8 @@ export type PullRequestGrant = Exclude<PullRequestWriteKind, 'create'>
 
 export interface PullRequestWrite {
   readonly grant: PullRequestWriteKind
+  /** The host's provider, whose noun and sign the card uses. */
+  readonly provider: SourceControlRepositoryIdentity['provider']
   /** The request, or for a create the repository, as `host/owner/name[#number]`. */
   readonly resource: string
   /** One line that completes "Allow the agent to …?". */
@@ -39,9 +42,19 @@ export function approvalRepository(repository: SourceControlRepositoryIdentity) 
   return approvalRepositoryName(repository.host, `${repository.owner}/${repository.repository}`)
 }
 
-/** A request as an approval names it: `owner/name#n`, after its host when not github.com. */
+/** What the card calls a request on a provider's host. */
+export function requestNoun(provider: SourceControlRepositoryIdentity['provider']) {
+  return provider === 'gitlab' ? 'merge request' : 'pull request'
+}
+
+/**
+ * A request as an approval names it: `owner/name#n`, or `group/project!n` on GitLab, after its
+ * host when not github.com.
+ */
 export function approvalLabel(request: Pick<ResolvedPullRequest, 'target'>) {
-  return `${approvalRepository(request.target.repository)}#${String(request.target.number)}`
+  const { repository, number } = request.target
+  const sign = repository.provider === 'gitlab' ? '!' : '#'
+  return `${approvalRepository(repository)}${sign}${String(number)}`
 }
 
 /** `text` cut to the preview an approval shows. */
@@ -59,6 +72,7 @@ export function requestWrite(
   const { repository, number } = request.target
   const write: PullRequestWrite = {
     grant,
+    provider: repository.provider,
     resource: `${repository.host}/${repository.owner}/${repository.repository}#${String(number)}`,
     action,
     ...(content === undefined ? {} : { content }),
@@ -89,7 +103,7 @@ export async function authorizePullRequestWrite(
       `Not authorized: this Session uses Ask for Approval and this Run has no one to approve it, so the agent did not ${write.action}. Set the Session to YOLO (Full Access) to let the agent write to pull requests without approval.`,
     )
   }
-  const title = 'Allow a pull request change?'
+  const title = `Allow a ${requestNoun(write.provider)} change?`
   const text = message(write)
   const signal = call.signal ? { signal: call.signal } : {}
   const channel = getOpenWaggleAuthorize(call.ctx.ui)
@@ -97,7 +111,7 @@ export async function authorizePullRequestWrite(
     ? await channel({
         title,
         message: text,
-        scopeKey: pullRequestScopeKey(write.grant, write.resource),
+        scopeKey: pullRequestScopeKey(write.grant, write.resource, write.provider),
         ...signal,
       })
     : await call.ctx.ui.confirm(title, text, signal)

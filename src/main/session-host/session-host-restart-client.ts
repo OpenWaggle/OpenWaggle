@@ -109,7 +109,7 @@ function unreadHost(error: unknown, hostInstanceId?: string) {
   throw error
 }
 
-/** The Host's `local-host-v1` status (revision 41, ADR 0109). */
+/** The Host's `local-host-v1` status (revision 41, ADR 0110). */
 export async function readSessionHostStatus(client: SessionHostReleaseClient) {
   const result = await executeLocalSessionCommand({
     ...client,

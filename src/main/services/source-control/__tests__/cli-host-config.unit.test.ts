@@ -39,7 +39,7 @@ describe('reading the hosts gh and glab are configured for', () => {
       ].join('\n'),
     )
 
-    const hosts = await readSourceControlCliHosts({ gh: [join(root, 'gh')], glab: [] })
+    const hosts = await readSourceControlCliHosts({ gh: [join(root, 'gh')], glab: [], src: [] })
 
     expect(hosts.github).toEqual([
       {
@@ -71,7 +71,11 @@ describe('reading the hosts gh and glab are configured for', () => {
       ].join('\n'),
     )
 
-    const hosts = await readSourceControlCliHosts({ gh: [], glab: [join(root, 'glab-cli')] })
+    const hosts = await readSourceControlCliHosts({
+      gh: [],
+      glab: [join(root, 'glab-cli')],
+      src: [],
+    })
 
     expect(hosts.gitlab).toEqual([
       { host: 'gitlab.com', sshHost: null, accounts: [] },
@@ -90,6 +94,7 @@ describe('reading the hosts gh and glab are configured for', () => {
     const hosts = await readSourceControlCliHosts({
       gh: [join(root, 'missing'), join(root, 'second')],
       glab: [],
+      src: [],
     })
 
     expect(hosts.github.map((entry) => entry.host)).toEqual(['code.acme.io'])
@@ -99,7 +104,11 @@ describe('reading the hosts gh and glab are configured for', () => {
     await write('broken/hosts.yml', ':::: not yaml [')
 
     await expect(
-      readSourceControlCliHosts({ gh: [join(root, 'broken')], glab: [join(root, 'none')] }),
-    ).resolves.toEqual({ github: [], gitlab: [] })
+      readSourceControlCliHosts({
+        gh: [join(root, 'broken')],
+        glab: [join(root, 'none')],
+        src: [],
+      }),
+    ).resolves.toEqual({ github: [], gitlab: [], 'tanstack-source': [] })
   })
 })

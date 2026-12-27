@@ -13,6 +13,7 @@ import {
 } from '@shared/types/source-control'
 import { exitedCleanly, runChildProcess } from '../../adapters/git/child-process-run'
 import { realPathOf } from '../../adapters/git/platform-files'
+import { sourceControlCliInvocation } from '../../adapters/source-control/tanstack-source-cli'
 import {
   readProjectSourceControlConfig,
   updateProjectSourceControlConfig,
@@ -34,7 +35,9 @@ export interface SourceControlConfigurationDeps {
 }
 
 async function isCliInstalled(cli: SourceControlCli) {
-  const version = await runChildProcess(cli, ['--version'], {
+  // `src` has no `--version` (`src help support`), so its help stands in.
+  const run = await sourceControlCliInvocation(cli, [cli === 'src' ? '--help' : '--version'])
+  const version = await runChildProcess(run.command, run.args, {
     env: getSourceControlCliEnv(),
     timeoutMs: CLI_VERSION_TIMEOUT_MS,
   })

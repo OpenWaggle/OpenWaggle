@@ -218,7 +218,7 @@ export function createChangeRequestServiceCore(
     flag: ChangeRequestCapabilityFlag | null,
   ) {
     const registered = registry.get(provider)
-    if (!registered) return noDriverFailure(provider)
+    if (!registered) return noDriverFailure(provider, host)
     if (flag !== null && !registered.capabilities[flag]) return unsupportedFailure(host, operation)
     return registered
   }

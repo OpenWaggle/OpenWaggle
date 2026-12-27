@@ -1,6 +1,9 @@
 import { match } from '@openwaggle/ts-match'
-import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
-import type { SourceControlProviderSource } from '@shared/types/source-control'
+import {
+  SOURCE_CONTROL_PROVIDER_NAMES,
+  type SourceControlRepositoryIdentity,
+} from '@shared/types/change-request'
+import { type SourceControlProviderSource } from '@shared/types/source-control'
 import { answeredByGitHub, parseChangeRequestUrl } from '@shared/utils/change-request-url'
 import type { PullRequestToolEnv, ResolvedPullRequest } from './pull-request-tool-context'
 import { failed } from './pull-request-tool-result'
@@ -21,7 +24,7 @@ export interface PullRequestTargetParameters {
   readonly repository?: string
 }
 
-const PROVIDER_NAMES = { github: 'GitHub', gitlab: 'GitLab', 'tanstack-source': 'TanStack Source' }
+const PROVIDER_NAMES = SOURCE_CONTROL_PROVIDER_NAMES
 
 /** Decisions the resolver guesses from a URL's shape, which an agent's URL never gets. */
 const GUESSED_SOURCES: ReadonlySet<SourceControlProviderSource> = new Set([
@@ -49,26 +52,41 @@ export async function sessionSourceControl(env: PullRequestToolEnv) {
     .with(
       { kind: 'undecided' },
       ({ hostState }) =>
-        `OpenWaggle does not know whether ${hostState.host} runs GitHub or GitLab. Run source_control status for the next step.`,
+        `OpenWaggle does not know whether ${hostState.host} runs GitHub, GitLab or TanStack Source. Run source_control status for the next step.`,
     )
     .otherwise(
       () =>
-        "OpenWaggle found no GitHub or GitLab repository behind this Session's remote. Run source_control status for the next step.",
+        "OpenWaggle found no GitHub, GitLab or TanStack Source repository behind this Session's remote. Run source_control status for the next step.",
     )
   return failed('invalid-target', message)
 }
 
-/** `owner/name` on the same host as `base`; a GitLab owner may hold groups (`group/sub/name`). */
+/**
+ * A character no repository or owner name holds that an approval key reads as syntax (`#` a
+ * request, `@` a head) or a URL as a query, an escape or a break. Allowed in a name, `own/er#1`
+ * would be keyed as request 1 of `own/er` and match an "Always allow" kept for `own/er`.
+ */
+const KEY_SYNTAX = /[#@?%\s]/u
+
+/**
+ * `owner/name` on the same host as `base`; a GitLab owner may hold groups (`group/sub/name`), and
+ * TanStack Source's own `@owner/name` is read without its `@`.
+ */
 export function namedRepository(base: SourceControlRepositoryIdentity, value: string) {
-  const parts = value.trim().split('/')
+  const trimmed = value.trim()
+  const parts = (trimmed.startsWith('@') ? trimmed.slice(1) : trimmed).split('/')
   const name = parts.at(-1)
   const owner = parts.slice(0, -1)
   const valid =
     name !== undefined &&
     owner.length > 0 &&
-    parts.every((part) => part.length > 0 && part !== '.' && part !== '..')
+    parts.every(
+      (part) => part.length > 0 && part !== '.' && part !== '..' && !KEY_SYNTAX.test(part),
+    )
   if (!valid) {
-    return failed('invalid-target', `repository must be "owner/name"; "${value}" is not.`)
+    const held = parts.join('/').match(KEY_SYNTAX)?.[0]
+    const why = held === undefined ? '' : `: a name cannot hold ${JSON.stringify(held)}`
+    return failed('invalid-target', `repository must be "owner/name"; "${value}" is not${why}.`)
   }
   return found<SourceControlRepositoryIdentity>({
     ...base,
@@ -85,8 +103,10 @@ export async function resolveRepository(env: PullRequestToolEnv, repository: str
   return namedRepository(session.value.repository, repository)
 }
 
-function labelOf(repository: SourceControlRepositoryIdentity, number: number) {
-  return `${repository.owner}/${repository.repository}#${String(number)}`
+/** `owner/name#7`, or `group/project!7` for a GitLab merge request, as each host writes it. */
+export function labelOf(repository: SourceControlRepositoryIdentity, number: number) {
+  const sign = repository.provider === 'gitlab' ? '!' : '#'
+  return `${repository.owner}/${repository.repository}${sign}${String(number)}`
 }
 
 function request(
@@ -110,9 +130,6 @@ async function fromUrl(env: PullRequestToolEnv, url: string) {
   if (parsed.number === null) {
     return failed('invalid-target', `"${url}" is not the address of a pull or merge request.`)
   }
-  if (parsed.provider === 'tanstack-source') {
-    return failed('unsupported', 'OpenWaggle cannot read TanStack Source requests yet.')
-  }
   const resolved = await env.call.backend.resolveRemoteRepository(
     env.workingPath,
     `https://${parsed.host}/${parsed.owner}/${parsed.repository}.git`,
@@ -120,7 +137,7 @@ async function fromUrl(env: PullRequestToolEnv, url: string) {
   if (!resolved || resolved.source === null || GUESSED_SOURCES.has(resolved.source)) {
     return failed(
       'invalid-target',
-      `OpenWaggle does not know which provider runs ${parsed.host}. Ask the user to choose GitHub or GitLab for it in Settings > Connections > Source control, or to let you set it with source_control.`,
+      `OpenWaggle does not know which provider runs ${parsed.host}. Ask the user to choose GitHub, GitLab or TanStack Source for it in Settings > Connections > Source control, or to let you set it with source_control.`,
     )
   }
   const { repository } = resolved

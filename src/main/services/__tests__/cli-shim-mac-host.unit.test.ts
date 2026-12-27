@@ -14,7 +14,7 @@ const APP_EXECUTABLE = '/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle'
 
 /**
  * On macOS the managed shim runs `openwaggle host …` and `status` as Node from the app's binary, so it works in
- * a shell of an ended login, where Electron aborts before any JavaScript runs (ADR 0109).
+ * a shell of an ended login, where Electron aborts before any JavaScript runs (ADR 0110).
  */
 describe('macOS CLI shim for openwaggle host', () => {
   let homeDirectory: string

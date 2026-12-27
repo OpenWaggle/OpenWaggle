@@ -79,10 +79,12 @@ describe('the inspector tabs', () => {
 
     expect(await screen.findByText('The required check “Unit” failed.')).toBeInTheDocument()
     expect(screen.getByText('The required check “Build” is still running.')).toBeInTheDocument()
-    expect(screen.getByText('It needs an approving review.')).toBeInTheDocument()
+    expect(screen.getByText('It needs an approval.')).toBeInTheDocument()
     expect(screen.getByText('The check “Lint” failed, but it is not required.')).toBeInTheDocument()
     expect(screen.getByRole('tab', { name: 'Checks, 2 failed' })).toBeInTheDocument()
-    expect(sectionsRead()).toEqual(['checks', 'detail'])
+    // The detail says which tabs the host fills; the Overview reads the checks.
+    expect(new Set(sectionsRead())).toEqual(new Set(['checks', 'detail']))
+    expect(sectionsRead()).toHaveLength(2)
   })
 
   // Checked against `GLYPH` in MergeVerdictGlyph.tsx and `kindOf` in change-request-merge-blockers.ts.
@@ -95,7 +97,7 @@ describe('the inspector tabs', () => {
     const running = await glyphOf('The required check “Build” is still running.')
     expect(running).toHaveAccessibleName('Waiting')
     expect(running).toHaveClass('lucide-circle-dashed', 'text-warning')
-    const review = await glyphOf('It needs an approving review.')
+    const review = await glyphOf('It needs an approval.')
     expect(review).toHaveAccessibleName('Blocks the merge')
     expect(review).toHaveClass('text-error')
     expect(await glyphOf('The required check “Unit” failed.')).toHaveAccessibleName(

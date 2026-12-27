@@ -106,7 +106,7 @@ export async function acquireSessionHostOwnership(
  * SQLite's shared lock, which the owner's exclusive lock refuses at once. With no owner the read
  * holds a shared lock for that one statement, and closing releases it, so a Host starting
  * meanwhile retries its acquisition as it would for a handoff. A file that does not exist has no
- * owner. A Session Host restart kills a Host only while this is true (ADR 0109).
+ * owner. A Session Host restart kills a Host only while this is true (ADR 0110).
  */
 export function isSessionHostOwnershipLockHeld(targetPath: string) {
   let database: Database.Database

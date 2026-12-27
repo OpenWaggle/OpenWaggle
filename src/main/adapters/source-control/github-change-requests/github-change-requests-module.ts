@@ -1,34 +1,43 @@
 import { match, matchBy } from '@openwaggle/ts-match'
-import { decodeUnknownResult, getParseIssuePaths, Schema, safeDecodeUnknown } from '@shared/schema'
-import { jsonObjectSchema } from '@shared/schemas/validation'
-import * as changeRequestTypes from '@shared/types/change-request'
-import type {
-  ChangeRequestFailure,
-  ChangeRequestOutcome,
+import { decodeUnknownResult, getParseIssuePaths, Schema } from '@shared/schema'
+import {
+  CHANGE_REQUEST_MERGE_METHODS,
+  SOURCE_CONTROL_PROVIDER_NAMES,
+} from '@shared/types/change-request'
+import {
+  type ChangeRequestFailure,
+  type ChangeRequestOutcome,
+  NO_CHANGE_REQUEST_CAPABILITIES,
 } from '@shared/types/change-request-driver'
-import * as changeRequestDriverTypes from '@shared/types/change-request-driver'
-import * as changeRequestHostedTypes from '@shared/types/change-request-hosted'
-import * as sourceControlTypes from '@shared/types/source-control'
-import * as objectShape from '@shared/utils/object-shape'
-import * as redact from '@shared/utils/redact'
+import {
+  isSourceControlHostName,
+  sourceControlCliForProvider,
+  sourceControlHostKey,
+  sourceControlRepositoryKey,
+} from '@shared/types/source-control'
+import { isObjectValue } from '@shared/utils/object-shape'
+import { redactSensitiveText } from '@shared/utils/redact'
 import { isSuccess } from 'effect/Result'
-import * as logger from '../../../logger'
+import { createLogger } from '../../../logger'
 import * as platformServices from '../../../platform/platform-services'
 import type { ChangeRequestService } from '../../../services/source-control/change-request-service'
 import type { ChangeRequestChangeListener } from '../../../services/source-control/change-request-service-changes'
 import type { ChangeRequestReadListener } from '../../../services/source-control/change-request-service-core'
 import * as cliHostConfig from '../../../services/source-control/cli-host-config'
-import * as providerCredentialText from '../../../services/source-control/provider-credential-text'
-import * as sourceControlEnvironment from '../../../services/source-control/source-control-environment'
+import { getSourceControlCliEnvForAccountToken } from '../../../services/source-control/source-control-environment'
 import { lazyModule } from '../../../utils/lazy-module'
 import {
   type MainLazyModuleFileRuntime,
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
-import * as hashing from '../../platform/hashing'
+import { sha256 } from '../../platform/hashing'
 import * as cliRunner from '../cli-runner'
-import * as repositoryContext from '../repository-context'
+import {
+  githubRepositorySelector,
+  gitlabRepositorySelector,
+  repositoryBoundChangeRequestReference,
+} from '../repository-context'
 import type * as GithubChangeRequestsApiModule from './github-change-requests-api'
 import { GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
 import { type GithubChangeRequestsPeers } from './github-change-requests-module-file'
@@ -55,17 +64,21 @@ interface GithubChangeRequestsModule {
  * integration test of the emitted file keeps these lists equal to what the driver reads.
  */
 const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
-  'src/main/adapters/platform/hashing.ts': hashing,
+  'src/main/adapters/platform/hashing.ts': { sha256 },
   'src/main/adapters/source-control/cli-runner.ts': cliRunner,
-  'src/main/adapters/source-control/repository-context.ts': repositoryContext,
-  'src/main/logger.ts': logger,
+  'src/main/adapters/source-control/repository-context.ts': {
+    githubRepositorySelector,
+    gitlabRepositorySelector,
+    repositoryBoundChangeRequestReference,
+  },
+  'src/main/logger.ts': { createLogger },
   'src/main/services/source-control/cli-host-config.ts': cliHostConfig,
-  'src/main/services/source-control/provider-credential-text.ts': providerCredentialText,
-  'src/main/services/source-control/source-control-environment.ts': sourceControlEnvironment,
+  'src/main/services/source-control/source-control-environment.ts': {
+    getSourceControlCliEnvForAccountToken,
+  },
   'src/shared/schema.ts': {
     decodeUnknownResult,
     getParseIssuePaths,
-    safeDecodeUnknown,
     Schema: {
       Array: Schema.Array,
       Boolean: Schema.Boolean,
@@ -79,20 +92,25 @@ const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
       Unknown: Schema.Unknown,
     },
   },
-  'src/shared/schemas/validation.ts': { jsonObjectSchema },
-  'src/shared/types/change-request.ts': changeRequestTypes,
-  'src/shared/types/change-request-driver.ts': changeRequestDriverTypes,
-  'src/shared/types/change-request-hosted.ts': changeRequestHostedTypes,
-  'src/shared/types/source-control.ts': sourceControlTypes,
-  'src/shared/utils/object-shape.ts': objectShape,
-  'src/shared/utils/redact.ts': redact,
+  'src/shared/types/change-request.ts': {
+    CHANGE_REQUEST_MERGE_METHODS,
+    SOURCE_CONTROL_PROVIDER_NAMES,
+  },
+  'src/shared/types/change-request-driver.ts': { NO_CHANGE_REQUEST_CAPABILITIES },
+  'src/shared/types/source-control.ts': {
+    isSourceControlHostName,
+    sourceControlCliForProvider,
+    sourceControlHostKey,
+    sourceControlRepositoryKey,
+  },
+  'src/shared/utils/redact.ts': { redactSensitiveText },
   '@openwaggle/ts-match': { match, matchBy },
   'effect/Result': { isSuccess },
 }
 
 function isGithubChangeRequestsModule(value: unknown): value is GithubChangeRequestsModule {
   return (
-    objectShape.isObjectValue(value) &&
+    isObjectValue(value) &&
     'loadGithubChangeRequests' in value &&
     typeof value.loadGithubChangeRequests === 'function'
   )
@@ -161,6 +179,8 @@ export type LazyChangeRequestService = Pick<
 > & {
   /** Loads the module and builds the service, so a caller about to write learns it cannot. */
   readonly ready: () => Promise<ChangeRequestOutcome<null>>
+  /** `holdLiveEvents` of the built service; nothing until a call has built it. */
+  readonly holdLiveEvents: ChangeRequestService['holdLiveEvents']
   /** `readsWithoutCheckout` of the built service; null until a call has built it. */
   readonly readsWithoutCheckout: (provider: string) => boolean | null
   /** Any call of the service, such as the agent's pull request tools make; loads it first. */
@@ -205,11 +225,9 @@ export function lazyChangeRequestService(build: () => Promise<ChangeRequestServi
     try {
       service = await instance()
     } catch (error) {
-      logger
-        .createLogger('github-change-requests')
-        .warn('Could not load the change-request service', {
-          error: error instanceof Error ? error.message : String(error),
-        })
+      createLogger('github-change-requests').warn('Could not load the change-request service', {
+        error: error instanceof Error ? error.message : String(error),
+      })
       return unavailable()
     }
     return run(service)
@@ -229,6 +247,7 @@ export function lazyChangeRequestService(build: () => Promise<ChangeRequestServi
     create: (...args) => forward((service) => service.create(...args)),
     runAction: (...args) => forward((service) => service.runAction(...args)),
     invalidateAll: () => current?.invalidateAll(),
+    holdLiveEvents: (target, ms) => current?.holdLiveEvents(target, ms),
     readsWithoutCheckout: (provider) => current?.readsWithoutCheckout(provider) ?? null,
     ready: () => forward(async () => ({ ok: true, value: null })),
     use: forward,

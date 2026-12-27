@@ -6,6 +6,7 @@ import {
   sourceControlSignInCommand,
 } from '@shared/types/git'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
+import { useNavigate } from '@tanstack/react-router'
 import type { ReactNode } from 'react'
 import { sessionTerminalShell } from '@/shared/lib/terminal-shell'
 import { Button } from '@/shared/ui/Button'
@@ -66,7 +67,26 @@ export function SignInAction({
   )
 }
 
-export function InstallGuideAction({
+function InstallGuideButton({
+  cli,
+  controls,
+}: {
+  readonly cli: SourceControlCli
+  readonly controls: NoticeControls
+}) {
+  return (
+    <Button
+      variant="link"
+      size="none"
+      className="text-xs"
+      onClick={() => controls.openWebsite(SOURCE_CONTROL_CLI_INSTALL_GUIDES[cli])}
+    >
+      Install guide
+    </Button>
+  )
+}
+
+function InstallGuideAction({
   cli,
   controls,
 }: {
@@ -75,18 +95,44 @@ export function InstallGuideAction({
 }) {
   return (
     <NoticeActions>
-      <Button
-        variant="link"
-        size="none"
-        className="text-xs"
-        onClick={() => controls.openWebsite(SOURCE_CONTROL_CLI_INSTALL_GUIDES[cli])}
-      >
-        Install guide
-      </Button>
+      <InstallGuideButton cli={cli} controls={controls} />
     </NoticeActions>
   )
 }
 
+/**
+ * The way past a missing CLI that needs no install: a token saved in Settings, which GitHub and
+ * TanStack Source read first (ADR 0098, ADR 0109). GitLab's only credential is glab's sign-in.
+ */
+function SaveTokenAction() {
+  const navigate = useNavigate()
+  return (
+    <Button
+      variant="link"
+      size="none"
+      className="text-xs"
+      onClick={() => void navigate({ to: '/settings/$tab', params: { tab: 'connections' } })}
+    >
+      Save a token in Settings
+    </Button>
+  )
+}
+
+function InstallCommand({ cli }: { readonly cli: SourceControlCli }) {
+  const command = sourceControlCliInstallCommand(cli)
+  if (command !== null) return <CopyableCommand command={command} />
+  return (
+    <p className="text-xs text-text-tertiary">
+      Install {cli} with your distribution's package manager.
+    </p>
+  )
+}
+
+/**
+ * No saved token, no token variable and no CLI. TanStack Source needs src for nothing (its API,
+ * checkout and push all take the saved token), so its notice leads with the token. GitHub's leads
+ * with gh, which checking out a pull request still needs. GitLab has glab only.
+ */
 export function CliMissingBody({
   attention,
   controls,
@@ -94,20 +140,30 @@ export function CliMissingBody({
   readonly attention: Kind<'cli-missing'>
   readonly controls: NoticeControls
 }) {
-  const command = sourceControlCliInstallCommand(attention.cli)
+  const plural = getChangeRequestTerminology(attention.provider).plural
+  if (attention.provider === 'tanstack-source') {
+    return (
+      <>
+        <NoticeTitle>Sign in to TanStack Source to see {plural}</NoticeTitle>
+        <NoticeActions>
+          <SaveTokenAction />
+        </NoticeActions>
+        <p className="text-xs text-text-tertiary">Or install {attention.cli}:</p>
+        <InstallCommand cli={attention.cli} />
+        <InstallGuideAction cli={attention.cli} controls={controls} />
+      </>
+    )
+  }
   return (
     <>
       <NoticeTitle>
-        Install {attention.cli} to see {getChangeRequestTerminology(attention.provider).plural}
+        Install {attention.cli} to see {plural}
       </NoticeTitle>
-      {command === null ? (
-        <p className="text-xs text-text-tertiary">
-          Install {attention.cli} with your distribution's package manager.
-        </p>
-      ) : (
-        <CopyableCommand command={command} />
-      )}
-      <InstallGuideAction cli={attention.cli} controls={controls} />
+      <InstallCommand cli={attention.cli} />
+      <NoticeActions>
+        <InstallGuideButton cli={attention.cli} controls={controls} />
+        {attention.provider === 'github' ? <SaveTokenAction /> : null}
+      </NoticeActions>
     </>
   )
 }

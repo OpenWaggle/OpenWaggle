@@ -142,11 +142,26 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // A Memory provider refuses a write in its own words (ADR 0097): the SDK's recogniser of a refusal
   // (internal/memory-refusal.ts), which the Host and the contract suite share, is one module more.
   { name: 'main.startup.modules', from: 5_376, to: 5_392 },
-  // The Session Host restart and the stale Host check (#707, ADR 0109) add about 18 KB to the
-  // commands. They fit, and #735's step goes back, because the commands' bundle no longer holds the
-  // services only a Host starts, nor the window's relay to a Host: cli-main.js measures 9,472,115
-  // bytes. One list of the lazy modules' file names takes the place of 18 startup modules, so
-  // ADR 0097's step goes back too: 5,370.
-  { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_502_720 },
-  { name: 'main.startup.modules', from: 5_392, to: 5_376 },
+  // TanStack Source and GitLab on the provider contract (#702 PR 5, ADR 0109), measured against
+  // main b9a5e99a8. Startup counts 5,388 modules (main 5,376): the two driver modules' loaders with
+  // their file names, the Source key migration, the provider registry and its credential and
+  // sign-in helpers, the watch's live events and the push's config check. The lazy modules measure
+  // 11,892,263 bytes (main 11,746,439), the two driver modules' own code: gitlab-module.js 90,944
+  // bytes and tanstack-source-module.js 64,703. The startup bytes fit after part A's trims.
+  { name: 'main.lazy-modules.bytes', from: 11_796_480, to: 11_927_552 },
+  // The same change on main 2a5d0aaa1, after #758 used the room its trims had left. The Host's
+  // entry measures 9,770,994 bytes (6,130 over), the window's first load 2,031,870 (254 over) and
+  // the chat surface 881,206 (566 over). Main took the module step itself for #765 (above), and on
+  // its d02357eca the CLI's entry measures 9,502,950, so #758's CLI budget stays.
+  { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_830_400 },
+  { name: 'renderer.initial.bytes', from: 2_031_616, to: 2_039_808 },
+  { name: 'renderer.chat-surface.bytes', from: 880_640, to: 884_736 },
+  // The Session Host restart and the stale Host check (#707, ADR 0110) add about 18 KB to the
+  // commands. They fit, and the steps of #735 and #702 go back, because no main bundle holds a copy
+  // of Pi's model catalog for the usage statistics any more (41 KB each), the commands' bundle holds
+  // no service only a Host starts, and neither it nor the Host's holds the window's relay to a Host.
+  // cli-main.js measures 9,422,171 bytes, host-main.js 9,700,726 and index.js 10,244,738. One list of
+  // the lazy modules' file names takes 20 modules off startup: 5,383, inside main's 5,392.
+  { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_437_184 },
+  { name: 'main.startup.host-node.bytes', from: 9_830_400, to: 9_764_864 },
 ]

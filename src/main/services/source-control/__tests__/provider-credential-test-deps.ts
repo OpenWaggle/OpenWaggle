@@ -59,7 +59,11 @@ export function githubHosts(
   host: string,
   accounts: readonly { readonly login: string; readonly active: boolean }[],
 ) {
-  const hosts: SourceControlCliHosts = { github: [{ host, accounts }], gitlab: [] }
+  const hosts: SourceControlCliHosts = {
+    github: [{ host, accounts }],
+    gitlab: [],
+    'tanstack-source': [],
+  }
   return hosts
 }
 
@@ -75,7 +79,7 @@ export function resolverDeps(overrides: Partial<ProviderCredentialDeps> = {}) {
   const deps: ProviderCredentialDeps = {
     tokens: async () => store,
     environment: () => ({}),
-    cliHosts: async () => ({ github: [], gitlab: [] }),
+    cliHosts: async () => ({ github: [], gitlab: [], 'tanstack-source': [] }),
     runCli: fakeGh({}),
     rememberedAccount: async () => null,
     defaultCwd: () => '/home/me',

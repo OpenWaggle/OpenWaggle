@@ -93,8 +93,9 @@ export function groupOf(
   const failures: PullRequestHostFailure[] = []
   for (const part of list.hosts) {
     if (!part.outcome.ok) {
-      // A host listed through projects cannot answer "involved" or "review-requested". Review says
-      // so, since the person counts on that group; Other leaves it out, to say it once.
+      // A host that cannot answer a view (no driver, or one that cannot search the host) answers
+      // `unsupported`. Review and Mine say so, since the person counts on those groups; Other
+      // leaves it out, to say it once.
       if (part.outcome.code === 'unsupported' && view === 'involved') continue
       failures.push({ provider: part.provider, host: part.host, failure: part.outcome })
       continue
@@ -116,16 +117,20 @@ function sameFailure(left: PullRequestHostFailure, right: PullRequestHostFailure
   )
 }
 
+/** Whether `group` says `failure`, or drops it as Other drops what a host cannot answer. */
+function holds(group: PullRequestGroup, failure: PullRequestHostFailure) {
+  if (group.view === 'involved' && failure.failure.code === 'unsupported') return true
+  return group.failures.some((other) => sameFailure(failure, other))
+}
+
 /**
  * A host that failed alike in every group is said once, above them; one that failed in one view
- * only (GitLab cannot say what waits on the person's review) stays in that view's group.
+ * only (a host listed per project cannot say what waits on the person's review) stays there.
  */
 export function splitSharedFailures(groups: readonly PullRequestGroup[]) {
   const [first, ...others] = groups
   if (first === undefined || others.length === 0) return { shared: [], groups }
-  const shared = first.failures.filter((failure) =>
-    others.every((group) => group.failures.some((other) => sameFailure(failure, other))),
-  )
+  const shared = first.failures.filter((failure) => others.every((group) => holds(group, failure)))
   const isShared = (failure: PullRequestHostFailure) =>
     shared.some((entry) => sameFailure(entry, failure))
   return {

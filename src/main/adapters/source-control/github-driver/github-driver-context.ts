@@ -13,12 +13,12 @@ import type { GithubRequestPriority } from '../github-api/github-api-rate-limit'
 import type { GithubCompares } from './github-driver-compares'
 import type { GithubRestRequest } from '../github-api/github-api-rest'
 import {
-  driverFailure,
   type GithubCredentialSource,
   type GithubCredentialUse,
   githubCredentialUse,
   githubChangeRequestFailure,
 } from './github-driver-failure'
+import { driverFailure, invalidRepositoryName } from '../change-request-driver-support'
 import type { PullRequestNodeIds } from './github-driver-node-ids'
 
 /* What every driver call shares: the resolver's credential, the client calls bound to it, and
@@ -254,41 +254,6 @@ export function withGithubWrite<T>(
 
 export function ok<T>(value: T) {
   return success(value)
-}
-
-/**
- * Why `value` cannot be one segment of a REST path, or null when it can. `encodeURIComponent`
- * leaves `.` and `..` alone and a URL collapses them, so a name like `..` would reach another
- * endpoint; an empty segment changes the path the same way.
- */
-function invalidSegment(value: string) {
-  return value === '' || value === '.' || value === '..'
-}
-
-/** A `rejected` failure for a caller-supplied name that cannot go into a request path. */
-export function invalidName(what: string, value: string) {
-  return driverFailure(
-    'rejected',
-    `${JSON.stringify(value)} is not a valid ${what} name, so OpenWaggle did not send the request.`,
-  )
-}
-
-/** The failure for a name that cannot be one path segment, or null when it can. */
-export function invalidSegmentName(what: string, value: string) {
-  return invalidSegment(value) ? invalidName(what, value) : null
-}
-
-/** The failure for a `/`-separated file path with an empty, `.` or `..` part, or null. */
-export function invalidFilePath(path: string) {
-  return path.split('/').some(invalidSegment) ? invalidName('file', path) : null
-}
-
-/** The failure for an owner or repository name that cannot be a path segment, or null. */
-export function invalidRepositoryName(repository: SourceControlRepositoryIdentity) {
-  return (
-    invalidSegmentName('repository owner', repository.owner) ??
-    invalidSegmentName('repository', repository.repository)
-  )
 }
 
 /** `/repos/{owner}/{repo}` with each part escaped. `withGithub` refuses a `.` or `..` part first. */

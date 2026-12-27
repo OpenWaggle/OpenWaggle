@@ -1,7 +1,13 @@
-import type { ChangeRequestState, VcsChangeRequestDetails } from '@shared/types/git'
+import type {
+  ChangeRequestState,
+  SourceControlProviderId,
+  VcsChangeRequestDetails,
+} from '@shared/types/git'
+import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Select } from '@/shared/ui/Select'
+import { headBranchLabel } from '../model/head-branch'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestChecksPane } from './ChangeRequestChecksPane'
 import { ChangeRequestConversationTab } from './ChangeRequestConversationTab'
@@ -9,8 +15,15 @@ import { ChangeRequestInspectorTabs } from './ChangeRequestInspectorTabs'
 import { ChangeRequestMergeControls } from './ChangeRequestMergeControls'
 import { ChangeRequestOverviewTab } from './ChangeRequestOverviewTab'
 import type { InspectorContext } from './inspector-links'
+import { useChangeRequestDetail } from '@/queries/change-request-page-sections'
 import { useChangeRequestAbilities } from './use-change-request-abilities'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
+
+/** The head branch of the request the inspector shows, with a fork's owner once its detail says. */
+function useHeadBranchLabel(details: VcsChangeRequestDetails) {
+  const { outcome } = useChangeRequestDetail(details.url)
+  return outcome?.ok === true ? headBranchLabel(outcome.value.detail) : details.headRef
+}
 
 const STATE_PRESENTATION: Readonly<
   Record<
@@ -64,15 +77,23 @@ function RequestSelection({
   )
 }
 
+/** `!12` on GitLab, `#12` elsewhere; a reference that is no number as the host gave it. */
+function referenceText(provider: SourceControlProviderId | null, reference: string) {
+  const number = Number(reference)
+  return Number.isInteger(number) ? changeRequestNumberText(provider, number) : reference
+}
+
 function RequestIdentity({
   details,
+  provider,
   account,
 }: {
   readonly details: VcsChangeRequestDetails
+  readonly provider: SourceControlProviderId | null
   readonly account: string | null
 }) {
   const state = STATE_PRESENTATION[details.state]
-  const branches = `${details.headRef} → ${details.baseRef}`
+  const branches = `${useHeadBranchLabel(details)} → ${details.baseRef}`
   return (
     <>
       <h3
@@ -87,7 +108,7 @@ function RequestIdentity({
           <state.Icon className="size-3.5" aria-hidden="true" />
           {state.label}
         </span>
-        <span className="shrink-0 font-mono">#{details.reference}</span>
+        <span className="shrink-0 font-mono">{referenceText(provider, details.reference)}</span>
         <span className="min-w-0 max-w-full truncate font-mono" title={branches}>
           {branches}
         </span>
@@ -122,7 +143,11 @@ export function ChangeRequestPanelContent({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="shrink-0 px-4 pt-3 pb-3">
         <RequestSelection controller={controller} onSelectRequest={onSelectRequest} />
-        <RequestIdentity details={selected} account={controller.snapshot?.account ?? null} />
+        <RequestIdentity
+          details={selected}
+          provider={context.provider}
+          account={controller.snapshot?.account ?? null}
+        />
       </div>
       <ChangeRequestInspectorTabs
         url={selected.url}

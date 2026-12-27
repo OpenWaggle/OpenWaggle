@@ -19,6 +19,9 @@ export const FAST_GLOB_MODULE_FILE_NAME = 'fast-glob-module.js'
 /** See `github-change-requests-module-file.ts`. */
 export const GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME = 'github-change-requests-module.js'
 
+/** See `gitlab-module-file.ts`. */
+export const GITLAB_MODULE_FILE_NAME = 'gitlab-module.js'
+
 /** See `google-genai-module-file.ts`. */
 export const GOOGLE_GENAI_MODULE_FILE_NAME = 'google-genai-module.js'
 
@@ -93,6 +96,9 @@ export const PLIST_MODULE_FILE_NAME = 'plist-module.js'
 
 /** See `pull-request-tools-module-file.ts`. */
 export const PULL_REQUEST_TOOLS_MODULE_FILE_NAME = 'pull-request-tools-module.js'
+
+/** See `tanstack-source-module-file.ts`. */
+export const TANSTACK_SOURCE_MODULE_FILE_NAME = 'tanstack-source-module.js'
 
 /**
  * The TOML parser's place in a built app. OpenWaggle parses TOML only when it lists a project's

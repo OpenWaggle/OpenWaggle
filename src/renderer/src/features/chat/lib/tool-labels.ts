@@ -87,7 +87,8 @@ function shellLabel(args: JsonObject) {
   } satisfies ToolLabel
 }
 
-type LabelBuilder = (args: JsonObject) => ToolLabel
+/** `resultDetails` is the call's result `details`, once it has one. */
+type LabelBuilder = (args: JsonObject, resultDetails?: unknown) => ToolLabel
 
 /** The goal tools of the pi-goal-x extension. */
 function goalLabels() {
@@ -186,6 +187,6 @@ export function openWaggleToolLabel(
 ) {
   if (name === HIVE_TOOL_NAME) return sessionsLabel(args, sessionTarget)
   const builder = LABELS_BY_TOOL.get(name)
-  if (builder) return builder(args)
+  if (builder) return builder(args, resultDetails)
   return webAccessLabel(name, args, resultDetails) ?? previewLabel(name, args) ?? mcpLabel(name)
 }

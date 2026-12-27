@@ -8,6 +8,10 @@ import {
 } from './website-screenshot-capture-kit'
 import { prepareEssentials, TIGHT_PAD_PX } from './website-screenshot-essentials-setup'
 import {
+  FIXTURE_GITLAB_HOST,
+  withSourceControlHosts,
+} from './website-screenshot-source-control-fixture'
+import {
   type CaptureContext,
   GIT_READY_TIMEOUT_MS,
   backToApp,
@@ -25,11 +29,21 @@ async function setProviderGroup(page: Page, title: string, open: boolean) {
   return toggle
 }
 
+/** Tall enough for the page from its heading down to the model search, hosts and proxy included. */
+const CONNECTIONS_WINDOW = { width: 1600, height: 1400 } as const
+
 /**
  * Settings > Connections with both provider groups closed, so the page shows its whole shape:
- * API Key Providers, OAuth Providers, Source control and Available Models with three models on.
+ * API Key Providers, OAuth Providers, Source control with one host per provider, signed in
+ * through stand-in CLIs, and Available Models with three models on.
  */
 export async function captureSettingsConnections(context: CaptureContext) {
+  await withSourceControlHosts(context.homeDir, () =>
+    withWindowSize(context, CONNECTIONS_WINDOW, () => shootSettingsConnections(context)),
+  )
+}
+
+async function shootSettingsConnections(context: CaptureContext) {
   const { page } = context
   await prepareEssentials(context)
   await openSettingsSection(page, 'Connections', 'Connections')
@@ -40,6 +54,11 @@ export async function captureSettingsConnections(context: CaptureContext) {
   await page
     .getByText('Loading hosts…')
     .waitFor({ state: 'detached', timeout: GIT_READY_TIMEOUT_MS })
+  for (const host of ['github.com', FIXTURE_GITLAB_HOST, 'source.tanstack.com']) {
+    await page
+      .getByRole('listitem', { name: host, exact: true })
+      .waitFor({ timeout: UI_TIMEOUT_MS })
+  }
   const heading = page.getByRole('heading', { name: 'Connections', exact: true })
   const search = page.getByPlaceholder(/^Search by name, model ID or provider/)
   // From the page heading down to the model search, at the content column's width.

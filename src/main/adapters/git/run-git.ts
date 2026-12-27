@@ -150,10 +150,14 @@ export function stripSurroundingQuotes(value: string) {
  * minutes - or forever on a credential prompt, and these calls sit on interactive paths. Defined once
  * so a new network call cannot quietly omit it.
  */
-export function networkGitOptions(timeoutMs: number) {
+export function networkGitOptions(
+  timeoutMs: number,
+  /** More variables for this command, such as a host credential's (`git-host-credential.ts`). */
+  env: Readonly<Record<string, string>> = {},
+) {
   const options: RunGitOptions = {
     timeoutMs,
-    env: { GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', SSH_ASKPASS: '' },
+    env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', SSH_ASKPASS: '' },
   }
   return options
 }

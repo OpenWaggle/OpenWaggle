@@ -60,9 +60,19 @@ export function requestNoun(provider: SourceControlProviderId) {
   return getChangeRequestTerminology(provider).singular
 }
 
-/** The provider a row names with a mark of its own: every one but GitHub, the common case. */
+/**
+ * The mark of each provider but GitHub, the common case. TanStack Source's is its CLI's name:
+ * "TS" reads as TypeScript next to a repository.
+ */
+const MARKS: Readonly<Record<SourceControlProviderId, { mark: string; name: string } | null>> = {
+  github: null,
+  gitlab: { mark: 'GL', name: 'GitLab' },
+  'tanstack-source': { mark: 'SRC', name: 'TanStack Source' },
+}
+
+/** The provider a row names with a mark of its own: every one but GitHub. */
 export function providerMark(provider: SourceControlProviderId) {
-  return provider === 'gitlab' ? { mark: 'GL', name: 'GitLab' } : null
+  return MARKS[provider]
 }
 
 const FULL_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })

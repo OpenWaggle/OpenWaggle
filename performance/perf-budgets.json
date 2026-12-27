@@ -38,7 +38,7 @@
       "quantum": 65536
     },
     "main.startup.cli-node.bytes": {
-      "value": 9502720,
+      "value": 9437184,
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
@@ -54,11 +54,11 @@
       "quantum": 65536
     },
     "main.lazy-modules.bytes": {
-      "value": 11796480,
+      "value": 11927552,
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5376,
+      "value": 5392,
       "quantum": 16
     },
     "main.startup.package-modules": {
@@ -78,11 +78,11 @@
       "quantum": 1024
     },
     "renderer.initial.bytes": {
-      "value": 2031616,
+      "value": 2039808,
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
-      "value": 880640,
+      "value": 884736,
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {

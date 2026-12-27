@@ -102,7 +102,7 @@ function anotherProcessStore() {
 }
 
 function onRequest(write: Parameters<typeof pullRequestScopeKey>[0], target: string) {
-  return pullRequestScopeKey(write, target)
+  return pullRequestScopeKey(write, target, 'github')
 }
 
 describe('approving the pull request tools', () => {
@@ -159,7 +159,7 @@ describe('approving the pull request tools', () => {
     // Keyed as the merge tool keys it.
     const mergeAt = (head: string) => {
       const write = atHead(requestWrite(request, 'merge', 'merge OpenWaggle/OpenWaggle#12'), head)
-      return pullRequestScopeKey(write.grant, write.resource)
+      return pullRequestScopeKey(write.grant, write.resource, write.provider)
     }
 
     await approve(mergeAt(HEAD), projectPath, 'session')
@@ -197,5 +197,63 @@ describe('approving the pull request tools', () => {
     await revokeForProject(projectPath, onRequest('comment', REPOSITORY))
     await expect(anotherProcessStore().list()).resolves.toEqual([])
     await expect(covered(comment, projectPath)).resolves.toBe(false)
+  })
+
+  it('keeps a GitLab approval in merge request words, and finds one kept in pull request words', async () => {
+    const projectPath = await temporaryTestDirectory('pull-request-project-')
+    const gitlab = (target: string) => pullRequestScopeKey('comment', target, 'gitlab')
+    // Kept before the card named the host's noun: the same key, under the old display name.
+    await anotherProcessStore().grant(
+      pullRequestScopeKey('comment', 'gitlab.com/acme/app', 'github'),
+    )
+
+    await expect(covered(gitlab('gitlab.com/acme/app#3'), projectPath)).resolves.toBe(true)
+
+    await approve(gitlab('gitlab.com/acme/web#4'), projectPath, 'project')
+    await expect(listGrantsForMachine()).resolves.toContainEqual(
+      expect.objectContaining({
+        requester: 'Merge requests',
+        resource: 'comment:gitlab.com/acme/web',
+      }),
+    )
+  })
+
+  it("keys a GitLab group's nested project by its whole path on a host with a port", async () => {
+    const projectPath = await temporaryTestDirectory('pull-request-project-')
+    const host = 'gitlab.example.com:8443'
+    const comment = (target: string) => pullRequestScopeKey('comment', target, 'gitlab')
+
+    await approve(comment(`${host}/group/sub/project#7`), projectPath, 'project')
+
+    await expect(listGrantsForMachine()).resolves.toEqual([
+      expect.objectContaining({ resource: `comment:${host}/group/sub/project` }),
+    ])
+    await expect(covered(comment(`${host}/group/sub/project#8`), projectPath)).resolves.toBe(true)
+    // The parent group, a sibling and the same path on the host without its port are others.
+    await expect(covered(comment(`${host}/group/project#8`), projectPath)).resolves.toBe(false)
+    await expect(covered(comment(`${host}/group/sub/other#8`), projectPath)).resolves.toBe(false)
+    await expect(
+      covered(comment('gitlab.example.com/group/sub/project#8'), projectPath),
+    ).resolves.toBe(false)
+  })
+
+  it('keeps one owner/repository on two hosts apart', async () => {
+    const projectPath = await temporaryTestDirectory('pull-request-project-')
+
+    await approve(onRequest('comment', 'github.com/acme/app#1'), projectPath, 'project')
+    await approve(onRequest('merge', `git.acme.io/acme/app#2@${HEAD}`), projectPath, 'session')
+
+    await expect(
+      covered(onRequest('comment', 'git.acme.io/acme/app#1'), projectPath),
+    ).resolves.toBe(false)
+    await expect(
+      covered(onRequest('merge', `github.com/acme/app#2@${HEAD}`), projectPath),
+    ).resolves.toBe(false)
+    await expect(covered(onRequest('comment', 'github.com/acme/app#3'), projectPath)).resolves.toBe(
+      true,
+    )
+    await expect(
+      covered(onRequest('merge', `git.acme.io/acme/app#2@${HEAD}`), projectPath),
+    ).resolves.toBe(true)
   })
 })

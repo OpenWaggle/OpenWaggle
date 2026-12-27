@@ -12,7 +12,7 @@ const RESTART_ANSWERS: ReadonlySet<string> = new Set(['y', 'yes'])
 
 /**
  * Asks whether to restart the Session Host now, which stops its active agent Runs. There is no
- * "when idle": those Runs already fail on git and GitHub (ADR 0109). Only `y` or `yes` restarts; Ctrl-C,
+ * "when idle": those Runs already fail on git and GitHub (ADR 0110). Only `y` or `yes` restarts; Ctrl-C,
  * Ctrl-D, the end of input or any other answer cancels. Without a terminal the caller refuses
  * first, so this always has one.
  */

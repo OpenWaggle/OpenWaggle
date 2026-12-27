@@ -7,6 +7,7 @@ import { ChangeRequestDescription } from './ChangeRequestDescription'
 import { MergeVerdictGlyph } from './MergeVerdictGlyph'
 import { ChangeRequestChangedFiles, ChangeRequestDetailSummary } from './ChangeRequestPanelDetails'
 import { type InspectorContext, providerName, requestNoun } from './inspector-links'
+import { useChangeRequestReads } from './use-change-request-abilities'
 
 /**
  * The merge controls, given the id of the verdict above them when it names what stops a merge (a
@@ -40,7 +41,8 @@ function MergeBlockers({
 }) {
   const headingId = useId()
   const verdictId = useId()
-  const { outcome } = useChangeRequestChecks(url)
+  // A host that keeps no checks is not asked; the request's own checks stand in.
+  const { outcome } = useChangeRequestChecks(useChangeRequestReads(url).checks ? url : null)
   const verdict = mergeVerdict({
     details,
     checks: outcome?.ok === true ? outcome.value.checks : details.checks,

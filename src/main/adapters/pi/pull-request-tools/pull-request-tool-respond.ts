@@ -66,6 +66,11 @@ function missingArgument(params: PullRequestRespondParameters) {
   return null
 }
 
+/** A success's notice, such as a comment the host holds for a maintainer to review. */
+function noticeOf(outcome: { readonly notice?: string }) {
+  return outcome.notice === undefined ? {} : { notice: outcome.notice }
+}
+
 function respond(
   service: ChangeRequestService,
   target: ChangeRequestTarget,
@@ -112,7 +117,12 @@ export async function respondOnPullRequest(
   if (refused) return refused
   const outcome = await env.service((service) => respond(service, target, params))
   if (!outcome.ok) return outcome
-  return answered({ request: label, done: params.action })
+  return answered({
+    request: label,
+    provider: target.repository.provider,
+    done: params.action,
+    ...noticeOf(outcome),
+  })
 }
 
 function draftsOf(comments: PullRequestReviewParameters['comments']) {
@@ -171,6 +181,13 @@ function invalidReviewPin(lineComments: number, expected: string | undefined) {
   )
 }
 
+/** What each review verdict does, for the refusal of a host that cannot. */
+const REVIEW_OPERATIONS = {
+  approve: 'approve in a review',
+  'request-changes': 'request changes in a review',
+  comment: 'submit a review that only comments',
+} as const
+
 /** `pull_request_review`: a verdict, with line comments pinned to the head they were written on. */
 export async function reviewPullRequest(
   env: PullRequestToolEnv,
@@ -190,9 +207,7 @@ export async function reviewPullRequest(
     (capabilities) =>
       capabilities.reviewVerdicts.includes(verdict) &&
       (lineComments === 0 || capabilities.lineComments),
-    lineComments === 0
-      ? `submit a review that says "${verdict}"`
-      : 'submit line comments with a review',
+    lineComments === 0 ? REVIEW_OPERATIONS[verdict] : 'submit line comments with a review',
   )
   if (missing) return missing
   const pinned = expected === undefined ? null : await pinnedHead(env, target, expected)
@@ -211,5 +226,11 @@ export async function reviewPullRequest(
   const input = reviewInput(params, pinned?.value.headCommit)
   const outcome = await env.service((service) => service.submitReview(target, input))
   if (!outcome.ok) return withReadAgain(outcome)
-  return answered({ request: label, reviewed: verdict, lineComments })
+  return answered({
+    request: label,
+    provider: target.repository.provider,
+    reviewed: verdict,
+    lineComments,
+    ...noticeOf(outcome),
+  })
 }

@@ -80,6 +80,33 @@ function storedWatches(rows: readonly WatchRow[]) {
   })
 }
 
+/** A Session's watches, oldest first (the port's `listForSession`). */
+function listForSession(sql: SqlClient.SqlClient, sessionId: string) {
+  return sql`
+    SELECT ${sql.literal(WATCH_COLUMNS)} FROM ${sql.literal(WATCH_FROM)}
+    WHERE watch.session_id = ${sessionId}
+    ORDER BY watch.started_at ASC, watch.request_key ASC
+  `.pipe(
+    Effect.flatMap(decodeSqlRows(watchRowSchema, TABLE)),
+    Effect.map(storedWatches),
+    Effect.mapError(repositoryError('list-session-change-request-watches')),
+  )
+}
+
+/** Every watch that still reads, whatever its next read (the port's `listReading`). */
+function listReading(sql: SqlClient.SqlClient) {
+  return sql`
+    SELECT ${sql.literal(WATCH_COLUMNS)} FROM ${sql.literal(WATCH_FROM)}
+    WHERE watch.ending IS NULL AND session.archived = 0
+    ORDER BY watch.request_key ASC, watch.session_id ASC
+    LIMIT ${WORKING_LIMIT}
+  `.pipe(
+    Effect.flatMap(decodeSqlRows(watchRowSchema, TABLE)),
+    Effect.map(storedWatches),
+    Effect.mapError(repositoryError('list-reading-change-request-watches')),
+  )
+}
+
 function makeRepository(sql: SqlClient.SqlClient) {
   const decodeRows = decodeSqlRows(watchRowSchema, TABLE)
   const columns = sql.literal(WATCH_COLUMNS)
@@ -147,16 +174,7 @@ function makeRepository(sql: SqlClient.SqlClient) {
         Effect.map((rows) => rows.length > 0),
         Effect.mapError(repositoryError('stop-change-request-watch')),
       ),
-    listForSession: (sessionId) =>
-      sql`
-        SELECT ${columns} FROM ${from}
-        WHERE watch.session_id = ${sessionId}
-        ORDER BY watch.started_at ASC, watch.request_key ASC
-      `.pipe(
-        Effect.flatMap(decodeRows),
-        Effect.map(storedWatches),
-        Effect.mapError(repositoryError('list-session-change-request-watches')),
-      ),
+    listForSession: (sessionId) => listForSession(sql, sessionId),
     listWorking: (now) =>
       sql`
         SELECT ${columns} FROM ${from}
@@ -179,6 +197,7 @@ function makeRepository(sql: SqlClient.SqlClient) {
         Effect.map(storedWatches),
         Effect.mapError(repositoryError('list-working-change-request-watches')),
       ),
+    listReading: () => listReading(sql),
     saveRead: (sessionId, key, progress) =>
       sql
         .withTransaction(

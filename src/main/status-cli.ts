@@ -68,7 +68,7 @@ export interface StatusCliDependencies {
   /** The caller's enabled Scheduled tasks; omitted dependencies leave them out of the report. */
   readonly listScheduledTasks?: (input: ClientInput) => Promise<LocalSessionCommandResult>
   readonly writeStdout: (text: string) => Promise<void>
-  /** This process's own user lookup (ADR 0109); omitted, nothing is checked. */
+  /** This process's own user lookup (ADR 0110); omitted, nothing is checked. */
   readonly lookUpOwnUser?: () => Promise<UserLookupResult>
   /** The Host's `local-host-v1` status; omitted, a stale Host is not named. */
   readonly readHostStatus?: (input: ClientInput) => Promise<SessionHostStatus>
@@ -130,7 +130,7 @@ export const defaultStatusCliDependencies: StatusCliDependencies = {
 }
 
 /**
- * Whether the Host is stale (ADR 0109), or undefined when it was not checked: an access profile
+ * Whether the Host is stale (ADR 0110), or undefined when it was not checked: an access profile
  * may not read the Host's status, and a Host that does not answer it, or a lookup that could not
  * be read, names nothing.
  */
@@ -291,7 +291,7 @@ export async function runStatusCli(
       argumentsByRoute: { status: { minimum: 0, maximum: 0 } },
     })
     validateSessionsCliCombinations('status', parsed)
-    // First: in a shell of an ended login nothing else can work, agent or not (ADR 0109).
+    // First: in a shell of an ended login nothing else can work, agent or not (ADR 0110).
     const own = dependencies.lookUpOwnUser
       ? await refuseEndedLogin(dependencies.lookUpOwnUser)
       : 'unknown'

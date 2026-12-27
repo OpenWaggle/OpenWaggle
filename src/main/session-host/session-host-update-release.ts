@@ -208,7 +208,7 @@ export async function releaseSessionHostForUpdate(
 /**
  * Waits until a stopping Host's process has exited, or another Host took its place, until
  * `deadline` (on `dependencies.now`): the update's stop and a Session Host restart wait the same
- * way (ADR 0047, ADR 0109).
+ * way (ADR 0047, ADR 0110).
  */
 export async function waitForStoppedHost(
   host: StoppingHost,

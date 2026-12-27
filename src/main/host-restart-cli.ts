@@ -40,7 +40,7 @@ export interface HostRestartCliDependencies {
   readonly writeStdout: (text: string) => Promise<void>
 }
 
-/** On Linux, a Host a systemd user service runs is restarted by systemd (ADR 0109). */
+/** On Linux, a Host a systemd user service runs is restarted by systemd (ADR 0110). */
 async function serviceRestart() {
   if (process.platform !== 'linux') return undefined
   const { serviceHostRestarter } = await import('./adapters/server-cli/service-host-restart')
@@ -139,7 +139,7 @@ function runConfirmation(parsed: ParsedArguments, dependencies: HostRestartCliDe
   }
 }
 
-/** `openwaggle host restart [--yes] [--json]` (ADR 0109). */
+/** `openwaggle host restart [--yes] [--json]` (ADR 0110). */
 export async function runHostRestart(
   args: readonly string[],
   dependencies: HostRestartCliDependencies = defaultHostRestartCliDependencies,

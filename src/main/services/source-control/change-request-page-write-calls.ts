@@ -1,8 +1,19 @@
 import { matchBy } from '@openwaggle/ts-match'
 import type { ChangeRequestReviewInput } from '@shared/types/change-request-conversation'
-import type { ChangeRequestOutcome, ChangeRequestTarget } from '@shared/types/change-request-driver'
-import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
-import type { ChangeRequestWrite } from '@shared/types/change-request-write'
+import type {
+  ChangeRequestFailure,
+  ChangeRequestOutcome,
+  ChangeRequestTarget,
+  ChangeRequestValue,
+} from '@shared/types/change-request-driver'
+import type {
+  ChangeRequestCheckRerun,
+  ChangeRequestDetail,
+} from '@shared/types/change-request-hosted'
+import type {
+  ChangeRequestCheckNotRerun,
+  ChangeRequestWrite,
+} from '@shared/types/change-request-write'
 import type { ChangeRequestService } from './change-request-service'
 
 /*
@@ -17,6 +28,37 @@ async function withoutDetail<T>(outcome: Promise<ChangeRequestOutcome<T>>) {
   const answer: ChangeRequestOutcome<ChangeRequestDetail | null> = settled.ok
     ? { ...settled, value: null }
     : settled
+  return answer
+}
+
+/** What a write answered; a re-run that left some checks out says which. */
+export type AppliedWrite =
+  | ChangeRequestOutcome<ChangeRequestDetail | null>
+  | (ChangeRequestValue<null> & { readonly notRerun: readonly ChangeRequestCheckNotRerun[] })
+
+/** What a host says of a check it did not re-run and gave no reason for. */
+const NOT_RERUN = 'The host did not re-run this check.'
+
+/**
+ * A re-run as the host answered it, check by check. Every selected check refused is a refusal
+ * with the host's sentence, so the row never waits for a run that will not come; some refused is
+ * `done` with the ones left out and why.
+ */
+async function rerunAnswer(
+  outcome: Promise<ChangeRequestOutcome<readonly ChangeRequestCheckRerun[]>>,
+) {
+  const settled = await outcome
+  if (!settled.ok) return settled
+  const notRerun = settled.value
+    .filter((check) => !check.rerun)
+    .map((check) => ({ checkId: check.checkId, reason: check.detail ?? NOT_RERUN }))
+  const [first] = notRerun
+  if (first !== undefined && notRerun.length === settled.value.length) {
+    const refused: ChangeRequestFailure = { ok: false, code: 'rejected', message: first.reason }
+    return refused
+  }
+  const answer: AppliedWrite =
+    notRerun.length === 0 ? { ...settled, value: null } : { ...settled, value: null, notRerun }
   return answer
 }
 
@@ -85,7 +127,7 @@ export function applyWrite(
       service.runAction(request, { action, method, expectedHeadCommit }),
     ),
     group('rerun-checks', ({ checkIds }) =>
-      withoutDetail(service.rerunChecks(request, { checkIds })),
+      rerunAnswer(service.rerunChecks(request, { checkIds })),
     ),
     group('set-viewed-files', ({ files }) => withoutDetail(service.setViewedFiles(request, files))),
     group('submit-review', (review) =>

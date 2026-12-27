@@ -43,7 +43,7 @@ describe('source_control status', () => {
             credential: null,
           },
         ],
-        cliInstalled: { gh: false, glab: true },
+        cliInstalled: { gh: false, glab: true, src: false },
       },
       settings: {
         sourceControlRepositoryAccounts: { 'git.acme.io/platform/web/app': 'dana-bot' },

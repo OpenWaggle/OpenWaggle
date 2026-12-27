@@ -69,7 +69,7 @@ export function detailVariableDeclarations(cloud: boolean) {
 export function detailSelection(cloud: boolean) {
   return `
     ${summarySelection(cloud)}
-    id body additions deletions changedFiles baseRefOid isCrossRepository
+    id body additions deletions changedFiles baseRefOid isCrossRepository headRepositoryOwner { login }
     repository { viewerPermission mergeCommitAllowed squashMergeAllowed rebaseMergeAllowed }
     files(first: ${DETAIL_FILES}) { nodes { path additions deletions } }
     comments { totalCount }
@@ -89,6 +89,7 @@ export const DetailSchema = Schema.Struct({
   body: Schema.NullOr(Schema.String),
   baseRefOid: Schema.optionalKey(Schema.NullOr(Schema.String)),
   isCrossRepository: Schema.optionalKey(Schema.Boolean),
+  headRepositoryOwner: Schema.optionalKey(Schema.NullOr(Schema.Struct({ login: Schema.String }))),
   additions: Schema.NullOr(Schema.Number),
   deletions: Schema.NullOr(Schema.Number),
   changedFiles: Schema.NullOr(Schema.Number),
@@ -186,6 +187,16 @@ export function toRequestedActor(reviewer: GithubRequestedReviewer) {
   return actor
 }
 
+/** Whether the head is a fork's, and then whose: `headOwner` only for a cross-repository head. */
+function headRepositoryFields(detail: GithubDetail) {
+  if (detail.isCrossRepository === undefined) return {}
+  const owner = detail.headRepositoryOwner?.login ?? null
+  return {
+    crossRepository: detail.isCrossRepository,
+    ...(detail.isCrossRepository && owner !== null ? { headOwner: owner } : {}),
+  }
+}
+
 function unresolvedThreads(detail: GithubDetail) {
   const threads = nodesOf(detail.reviewThreads)
   // Only a full count is a count: past the first page some threads were not read.
@@ -234,9 +245,7 @@ export function toDetail(repository: SourceControlRepositoryIdentity, detail: Gi
     },
     ...(behindBy === undefined ? {} : { behindBase: behindBy > 0 }),
     baseCommit: detail.baseRefOid ?? null,
-    ...(detail.isCrossRepository === undefined
-      ? {}
-      : { crossRepository: detail.isCrossRepository }),
+    ...headRepositoryFields(detail),
   }
   return value
 }
