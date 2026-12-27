@@ -146,7 +146,9 @@ function startBranch<E, R>(
       resume ??
       (yield* dependencies.createSession({
         projectPath,
-        title: boundGeneratedSessionTitle(`#${String(detail.number)} ${detail.title.trim()}`),
+        title: boundGeneratedSessionTitle(
+          `${gitLab ? '!' : '#'}${String(detail.number)} ${detail.title.trim()}`,
+        ),
         branch: prepared.branch,
         baseRef: prepared.baseRef,
       }))

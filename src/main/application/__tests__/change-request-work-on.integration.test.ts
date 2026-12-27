@@ -113,6 +113,17 @@ describe('workOnChangeRequestWith against real Git', () => {
     }
   })
 
+  // change-request-work-on-flow.ts titled every Session `#N`, a GitLab merge request's too.
+  it('titles a GitLab Session with the merge request sign', async () => {
+    const { project } = await repositories()
+    const read = page(project, SAME_REPOSITORY)
+    const repository = { ...read.detail.repository, provider: 'gitlab' as const }
+    const { run, created } = workOn({ ...read, detail: { ...read.detail, repository } })
+
+    expect(await run).toMatchObject({ status: 'started' })
+    expect(created[0]?.title).toBe('!7 Fix')
+  })
+
   it("refuses the branch the project's own folder has checked out", async () => {
     const { project } = await repositories()
     await git(project, ['checkout', 'feature'])
