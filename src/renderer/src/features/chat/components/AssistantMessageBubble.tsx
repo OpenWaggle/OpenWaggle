@@ -247,6 +247,7 @@ export function AssistantMessageBubble({
                       }
                       visualizationInteractionSessionId={runtime.sessionId}
                       quote={{ ...quote, kind: 'reply' }}
+                      runnableShellCommands
                     />
                   ) : null,
                 )
