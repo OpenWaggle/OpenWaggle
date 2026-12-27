@@ -250,7 +250,9 @@ export async function executeLocalSessionCommand(input: {
   try {
     const minimumRevision = requiredLocalSessionCommandRevision(input.payload)
     if (minimumRevision !== undefined && negotiation.revision < minimumRevision) {
-      throw new LocalSessionHostUnavailableError(unsupportedRevisionMessage(input.payload))
+      throw new LocalSessionHostUnavailableError(unsupportedRevisionMessage(input.payload), {
+        incompatible: true,
+      })
     }
     const requestId = globalThis.crypto.randomUUID()
     input.onCommandWrite?.()

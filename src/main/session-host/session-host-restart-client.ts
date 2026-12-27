@@ -18,6 +18,7 @@ import {
 import {
   LocalSessionClientTimeoutError,
   LocalSessionHostUnavailableError,
+  unavailableSocketCode,
 } from './local-session-client-protocol-error'
 import {
   ensureLocalSessionHost,
@@ -29,8 +30,11 @@ import {
   type SessionHostProcessRecord,
   sessionHostProcessRecordPath,
 } from './session-host-process-record'
-import type { SessionHostRestartDependencies } from './session-host-restart'
-import type { InspectedSessionHost, SessionHostStatus } from './session-host-restart-types'
+import type {
+  InspectedSessionHost,
+  SessionHostRestartDependencies,
+  SessionHostStatus,
+} from './session-host-restart-types'
 import {
   defaultReleaseDependencies,
   processExists,
@@ -48,8 +52,23 @@ const INSPECT_PROBE_TIMEOUT_MS = 3_000
 function isUnanswered(error: unknown) {
   return (
     error instanceof LocalSessionClientTimeoutError ||
-    error instanceof LocalSessionHostUnavailableError
+    (error instanceof LocalSessionHostUnavailableError && !error.incompatible)
   )
+}
+
+/** Whether a stop found no Host: nothing listens on the socket. */
+function isHostGone(error: unknown) {
+  const code = unavailableSocketCode(error)
+  return code === 'ENOENT' || code === 'ECONNREFUSED'
+}
+
+/**
+ * Whether a stop got no answer. A connection that broke after the request may be a Host that is
+ * stopping, so the restart still waits for it to exit.
+ */
+function isStopUnanswered(error: unknown) {
+  if (error instanceof LocalSessionHostUnavailableError && error.incompatible) return false
+  return error instanceof SessionHostUnreachableError || unavailableSocketCode(error) !== null
 }
 
 /** The Host's `local-host-v1` status (revision 41, ADR 0109). */
@@ -190,8 +209,8 @@ export function sessionHostRestartDependencies(
     inspect: () => inspectSessionHost(client),
     confirmRuns: options.confirmRuns,
     requestStop: () => sendSessionHostStop(client, 'restart'),
-    isHostGone: isLocalSessionHostUnavailable,
-    isUnanswered: (error) => error instanceof SessionHostUnreachableError,
+    isHostGone,
+    isUnanswered: isStopUnanswered,
     release: { probe: release.probe, processExists },
     kill: sessionHostKillDependencies(client.paths.databasePath),
     start: async () => (await ensureLocalSessionHost(client)).hostInstanceId,
