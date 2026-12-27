@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { formatDisplayPath, formatDisplayPathsInText, workspaceRelativePath } from '../display-path'
+import { formatDisplayPathsInMarkdown } from '../display-path-markdown'
 
 const PROJECT_ROOT = '/Users/diego/Projects/OpenWaggle'
 const WORKTREE_ROOT =
@@ -158,4 +159,99 @@ describe('workspaceRelativePath', () => {
   it('compares Windows drive paths case-insensitively', () => {
     expect(workspaceRelativePath('c:\\Repo\\src\\A.ts', 'C:\\repo')).toBe('src/A.ts')
   })
+})
+
+describe('formatDisplayPathsInMarkdown container fences', () => {
+  it.each([
+    [
+      'blockquote fence',
+      'Read /repo/src/a.ts\n\n> ```bash\n> git -C /repo status\n> ```\n\nSee /repo/src/b.ts',
+      'Read src/a.ts\n\n> ```bash\n> git -C /repo status\n> ```\n\nSee src/b.ts',
+    ],
+    [
+      'inline list-item fence',
+      '- ```bash\n  git -C /repo status\n  ```\n\nSee /repo/src/b.ts',
+      '- ```bash\n  git -C /repo status\n  ```\n\nSee src/b.ts',
+    ],
+    [
+      'four-space list-item fence',
+      '10. Check /repo/src/a.ts:\n\n    ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
+      '10. Check src/a.ts:\n\n    ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
+    ],
+    [
+      'blockquote inside a four-space list item',
+      '10. Check /repo/src/a.ts:\n\n    > ```bash\n    > git -C /repo status\n    > ```\n\nSee /repo/src/b.ts',
+      '10. Check src/a.ts:\n\n    > ```bash\n    > git -C /repo status\n    > ```\n\nSee src/b.ts',
+    ],
+    [
+      'top-level fence containing indented and list-marker backtick lines',
+      '```markdown\n    ```\n- ```\n/repo/src/inside.ts\n```\n\nSee /repo/src/outside.ts',
+      '```markdown\n    ```\n- ```\n/repo/src/inside.ts\n```\n\nSee src/outside.ts',
+    ],
+    [
+      'tab-indented code line starting with triple backticks',
+      'Intro /repo/src/a.ts\n\n\t```bash\n\t/repo/src/code.ts\n\nAfter /repo/src/b.ts',
+      'Intro src/a.ts\n\n\t```bash\n\t/repo/src/code.ts\n\nAfter src/b.ts',
+    ],
+    [
+      'ordered list inline fence closed at column 4',
+      '10. ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
+      '10. ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
+    ],
+    [
+      'indented bullet inline fence closed at column 4',
+      '  - ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
+      '  - ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
+    ],
+    [
+      'ordered list inline fence inside a blockquote',
+      '> 10. ```bash\n>     git -C /repo status\n>     ```\n\nSee /repo/src/b.ts',
+      '> 10. ```bash\n>     git -C /repo status\n>     ```\n\nSee src/b.ts',
+    ],
+    [
+      'unclosed list fence terminated by dedented prose',
+      '- ```bash\n  git -C /repo status\n/repo/src/outside.ts',
+      '- ```bash\n  git -C /repo status\nsrc/outside.ts',
+    ],
+    [
+      'unclosed list fence terminated by a top-level opening fence',
+      '- ```bash\n  git -C /repo status\n```\n/repo/src/in-next.ts\n```\n/repo/src/after.ts',
+      '- ```bash\n  git -C /repo status\n```\n/repo/src/in-next.ts\n```\nsrc/after.ts',
+    ],
+    [
+      'indented code block inside a list item after a blank line',
+      '- Check /repo/src/a.ts\n\n      /repo/src/code.ts\n\nAfter /repo/src/b.ts',
+      '- Check src/a.ts\n\n      /repo/src/code.ts\n\nAfter src/b.ts',
+    ],
+    [
+      'five-space indented code block starting on a list-marker line',
+      '-     ```bash\n      /repo/src/code.ts\n\nAfter /repo/src/b.ts',
+      '-     ```bash\n      /repo/src/code.ts\n\nAfter src/b.ts',
+    ],
+    [
+      'nested bullet list returning to an outer list item fence',
+      '- Outer\n  - Inner\n    - Deep\n    ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
+      '- Outer\n  - Inner\n    - Deep\n    ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
+    ],
+    [
+      'ordered item with nested bullet returning to an outer fence',
+      '10. Outer\n    - Inner\n    ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
+      '10. Outer\n    - Inner\n    ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
+    ],
+    [
+      'blockquote interrupting a paragraph with an indented code block',
+      'See /repo/src/a.ts\n>     /repo/src/code.ts\n\nAfter /repo/src/b.ts',
+      'See src/a.ts\n>     /repo/src/code.ts\n\nAfter src/b.ts',
+    ],
+    [
+      'inline code preserved alongside shortened prose and escaped backticks',
+      'Run `/repo/src/a.ts` not \\`/repo/src/b.ts\\` or /repo/src/c.ts',
+      'Run `/repo/src/a.ts` not \\`src/b.ts\\` or src/c.ts',
+    ],
+  ])(
+    'preserves paths verbatim inside a %s while shortening surrounding prose',
+    (_label, input, expected) => {
+      expect(formatDisplayPathsInMarkdown(input, ['/repo'])).toBe(expected)
+    },
+  )
 })

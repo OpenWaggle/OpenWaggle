@@ -156,4 +156,9 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_830_400 },
   { name: 'renderer.initial.bytes', from: 2_031_616, to: 2_039_808 },
   { name: 'renderer.chat-surface.bytes', from: 880_640, to: 884_736 },
+  // Running single-line shell code blocks from settled assistant replies (#774): shell command
+  // validation, AST-backed Markdown display-path preservation, Session terminal idle reuse, and
+  // the Run action in MarkdownCodeBlock cross one 4 KiB chat-surface quantum (no new chunks or
+  // chat-ready requests, and initial bundle bytes stay unchanged).
+  { name: 'renderer.chat-surface.bytes', from: 884_736, to: 888_832 },
 ]

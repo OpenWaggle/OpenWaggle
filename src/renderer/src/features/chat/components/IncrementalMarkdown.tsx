@@ -30,6 +30,11 @@ import {
 import { type RehypePlugins, safeMarkdownUrlTransform } from '@/shared/lib/markdown-safety'
 import { fencedCodeLanguage } from '@/shared/lib/syntax/markdown-components'
 import { useChatDisplayMarkdown, useChatDisplayMarkdownFormatter } from './ChatDisplayPathContext'
+import {
+  SettledFencedCodeBlock,
+  SettledMarkdownRunProvider,
+  useChatRunShellCommand,
+} from './ChatShellCommandContext'
 import { CodeBlock } from './CodeBlock'
 import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 
@@ -51,6 +56,8 @@ interface IncrementalMarkdownProps {
    * part lines it came from, so a Transcript quote can cite the agent's own Markdown.
    */
   sourceLine?: number
+  /** Lets closed shell code fences in settled Markdown run in the Session terminal. */
+  runnableShellCommands?: boolean
 }
 
 /** A fenced code block, carrying the Markdown lines it came from. */
@@ -85,6 +92,11 @@ const markdownComponents: Components = {
   img: NonFetchingMarkdownImage,
   pre: fencedCodeBlock(true),
   table: ScrollingMarkdownTable,
+}
+
+const settledMarkdownComponents: Components = {
+  ...markdownComponents,
+  pre: SettledFencedCodeBlock,
 }
 
 /** The streaming tail's code is not highlighted: SyntaxBlock tokenizes it as it grows. */
@@ -247,11 +259,15 @@ export function IncrementalMarkdown({
   rehypePlugins,
   tailRehypePlugins,
   sourceLine,
+  runnableShellCommands = false,
 }: IncrementalMarkdownProps) {
   const formatDisplayMarkdown = useChatDisplayMarkdownFormatter()
+  const onRunShellCommand = useChatRunShellCommand()
 
   if (!isStreaming) {
-    return (
+    const formatted = formatDisplayMarkdown(text)
+    const canRunCommands = runnableShellCommands && onRunShellCommand !== null
+    const document = (
       <ReactMarkdown
         remarkPlugins={REMARK_PLUGINS}
         rehypePlugins={
@@ -260,10 +276,15 @@ export function IncrementalMarkdown({
             : [...rehypePlugins, [rehypeSourceLines, sourceMapping(text, text, sourceLine, false)]]
         }
         urlTransform={safeMarkdownUrlTransform}
-        components={markdownComponents}
+        components={canRunCommands ? settledMarkdownComponents : markdownComponents}
       >
-        {formatDisplayMarkdown(text)}
+        {formatted}
       </ReactMarkdown>
+    )
+    return canRunCommands ? (
+      <SettledMarkdownRunProvider markdown={formatted}>{document}</SettledMarkdownRunProvider>
+    ) : (
+      document
     )
   }
 
