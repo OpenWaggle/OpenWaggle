@@ -25,6 +25,7 @@ import {
 import {
   restartRunsPhrase,
   sessionHostRestartOutcomeText,
+  type SessionHostRestartWords,
 } from './session-host/session-host-restart-text'
 import { lookUpOwnUser } from './session-host/session-host-user-lookup'
 import { sessionsCliResponseText, writeSessionsCliError } from './sessions-cli-output'
@@ -61,8 +62,16 @@ export const defaultHostRestartCliDependencies: HostRestartCliDependencies = {
   writeStdout: writeCliStdout,
 }
 
+const TERMINAL_WORDS: SessionHostRestartWords = {
+  retry: 'run openwaggle host restart again',
+  ownLoginEnded: OWN_LOGIN_ENDED_MESSAGE,
+  afterStartFailed: '',
+  afterStillRunning: '.',
+  afterNotReplaced: '',
+}
+
 export function formatHostRestartOutcome(outcome: SessionHostRestartOutcome) {
-  return sessionHostRestartOutcomeText(outcome, 'terminal')
+  return sessionHostRestartOutcomeText(outcome, TERMINAL_WORDS)
 }
 
 function exitCodeFor(outcome: SessionHostRestartOutcome) {
