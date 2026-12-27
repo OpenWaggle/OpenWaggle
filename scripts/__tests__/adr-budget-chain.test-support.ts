@@ -149,4 +149,12 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // 11,892,263 bytes (main 11,746,439), the two driver modules' own code: gitlab-module.js 90,944
   // bytes and tanstack-source-module.js 64,703. The startup bytes fit after part A's trims.
   { name: 'main.lazy-modules.bytes', from: 11_796_480, to: 11_927_552 },
+  // The same change on main 2a5d0aaa1, after #758 used the room its trims had left. The Host's
+  // entry measures 9,770,994 bytes (6,130 over), the window's first load 2,031,870 (254 over) and
+  // the chat surface 881,206 (566 over). The CLI's entry measures 9,499,533 without the CLI driver,
+  // so #758's step for it goes back down.
+  { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_830_400 },
+  { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_502_720 },
+  { name: 'renderer.initial.bytes', from: 2_031_616, to: 2_039_808 },
+  { name: 'renderer.chat-surface.bytes', from: 880_640, to: 884_736 },
 ]
