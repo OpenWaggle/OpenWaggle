@@ -80,7 +80,10 @@ export interface PullRequestToolOutput {
   readonly isError: boolean
 }
 
-/** What a tool's handler answers: a JSON value, or a failure whose message goes out unchanged. */
+/**
+ * What a tool's handler answers: a JSON value, or a failure. `toolOutput` redacts and cuts the
+ * failure's message and every host text member of the value.
+ */
 export type PullRequestToolAnswer =
   | { readonly ok: true; readonly value: object }
   | ChangeRequestFailure
