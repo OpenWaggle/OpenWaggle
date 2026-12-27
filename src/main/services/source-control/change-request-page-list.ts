@@ -89,8 +89,15 @@ async function listAcrossHost(
 }
 
 function listCapabilities(capabilities: ChangeRequestCapabilities) {
-  const { listStates, hostWideList, hostListFilters } = capabilities
-  const value: ChangeRequestListCapabilities = { listStates, hostWideList, hostListFilters }
+  const { listStates, hostWideList, hostListFilters, checks, draftRequests, labels } = capabilities
+  const value: ChangeRequestListCapabilities = {
+    listStates,
+    hostWideList,
+    hostListFilters,
+    checks,
+    draftRequests,
+    labels,
+  }
   return value
 }
 
