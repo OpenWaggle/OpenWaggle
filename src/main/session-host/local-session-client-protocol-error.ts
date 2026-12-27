@@ -47,6 +47,16 @@ export function localSessionClientProtocolError(value: unknown, fallbackMessage:
 /** The Session Host cannot be reached, started, or spoken to by this client. */
 export class LocalSessionHostUnavailableError extends SessionHostUnreachableError {
   override readonly name = 'LocalSessionHostUnavailableError'
+  /**
+   * The Host answered, but speaks no revision this client can use. A restart must not take it for a
+   * Host that does not answer: it would end one that works (ADR 0109).
+   */
+  readonly incompatible: boolean
+
+  constructor(message: string, options?: { readonly incompatible: boolean }) {
+    super(message)
+    this.incompatible = options?.incompatible ?? false
+  }
 }
 
 /**

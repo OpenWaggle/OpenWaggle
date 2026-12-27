@@ -126,7 +126,7 @@ On macOS and Linux, the app notices when a Session Host it started exits before 
 
 On macOS the Session Host can outlive the login it started in, for example when macOS ends your login after its window server crashes, and you log in again. That Session Host is stale. It still runs your sessions, but it can no longer look up your user, so git, GitHub and your stored accounts fail in its runs.
 
-When the app finds a stale Session Host, a card at the top right of the window says **OpenWaggle's Session Host still belongs to a login that ended, so git, GitHub and your accounts won't work.** It lies over the app and moves nothing. If you close it, it stays closed until you reopen the app or a later Session Host is stale, and **Settings > General > Session Host** still says so. The app checks each time it connects to a Session Host: when it starts, and when it reconnects to a new one. It shows nothing when it cannot tell, and it never checks on Windows or Linux. OpenWaggle never restarts the Session Host by itself.
+When the app finds a stale Session Host, a card at the top right of the main window says **OpenWaggle's Session Host still belongs to a login that ended, so git, GitHub and your accounts won't work.** It lies over the app and moves nothing. If you close it, it stays closed until you reopen the app or a later Session Host is stale, and **Settings > General > Session Host** still says so. The app checks each time it connects to a Session Host: when it starts, and when it reconnects to a new one. It shows nothing when it cannot tell, and it never checks on Windows or Linux. OpenWaggle never restarts the Session Host by itself.
 
 Choose **Restart Session Host** on the card. The same action is **Restart Session Host…** in the **OpenWaggle** menu on macOS, and **Restart** in **Settings > General > Session Host** on every system. In a terminal, run `openwaggle host restart`, described in [host restart](/docs/developer-workflow/command-line#host-restart). You can restart a Session Host that is not stale too, for example one that stopped responding.
 
@@ -135,7 +135,7 @@ Choose **Restart Session Host** on the card. The same action is **Restart Sessio
 3. If the process is still there 20 seconds after it was asked to stop, OpenWaggle ends it. It does that only when it can prove that the process is your profile's Session Host.
 4. A new Session Host starts from your current login, and the app reconnects to it. The card goes away once the new Session Host answers.
 
-If the restart fails, the card or the Settings row says why and what to do next, for example the command that finds the old process when OpenWaggle could not prove it was the Session Host. After a restart from the menu, a message box says it.
+If the restart fails, the card or the Settings row says why and what to do next, for example the command that finds the old process when OpenWaggle could not prove it was the Session Host. After a restart from the menu, a message box says it. The menu shows nothing when a restart succeeds; the Settings row does.
 
 ### What a restart leaves
 

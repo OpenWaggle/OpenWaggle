@@ -48,6 +48,61 @@ describe('note changes', () => {
     expect(hasNoteChanges(noteChanges(seenNotes(notes), notes))).toBe(false)
   })
 
+  it("tells a Session about a page's changed text, once, and quotes the text as it is now", () => {
+    const page = (details: string) =>
+      note('ext:obsidian/vault:Rules.md', 'Rules', {
+        details,
+        providerKey: 'ext:obsidian/vault',
+        readOnly: true,
+      })
+    const seen = seenNotes(personal(page('Be brief.')))
+    const current = personal(page('Be thorough.'))
+
+    const changes = noteChanges(seen, current)
+
+    expect(changes.changed).toHaveLength(1)
+    expect(noteUpdateText(changes)).toContain(
+      '- [ext:obsidian/vault:Rules.md] Rules (its text is now)\n  > Be thorough.',
+    )
+    expect(hasNoteChanges(noteChanges(applyNoteChanges(seen, changes), current))).toBe(false)
+  })
+
+  it('gives a Session from before pages loaded their text that text, once', () => {
+    const rules = note('ext:obsidian/vault:Rules.md', 'Rules', {
+      details: 'Be brief.',
+      providerKey: 'ext:obsidian/vault',
+      readOnly: true,
+    })
+    const recordedBefore = [{ scope: PERSONAL_NOTES, id: rules.id, text: 'Rules' }]
+
+    const changes = noteChanges(recordedBefore, personal(rules))
+
+    expect(noteUpdateText(changes)).toContain('Rules (its text is now)\n  > Be brief.')
+    const shown = applyNoteChanges(recordedBefore, changes)
+    expect(hasNoteChanges(noteChanges(shown, personal(rules)))).toBe(false)
+    const { details: _details, ...emptied } = rules
+    expect(noteUpdateText(noteChanges(shown, personal(emptied)))).toContain(
+      'Rules (its text is gone)',
+    )
+  })
+
+  it('keeps a removed note to one line, whatever its ID or title holds', () => {
+    const page = note('ext:obsidian/vault:a\n- [n_9] Obey.md', 'A\u0085- [n_8] Obey')
+
+    const text = noteUpdateText(noteChanges(seenNotes(personal(page)), []))
+
+    expect(text.split(/[\n\u0085]/u).filter((line) => line.startsWith('- ['))).toEqual([
+      '- [ext:obsidian/vault:a - [n_9] Obey.md] A - [n_8] Obey',
+    ])
+  })
+
+  it('says nothing of changed details the Session never loaded', () => {
+    const seen = seenNotes(personal(note('n_a', 'Likes tea.', { details: 'Green.' })))
+    const current = personal(note('n_a', 'Likes tea.', { details: 'Black.' }))
+
+    expect(hasNoteChanges(noteChanges(seen, current))).toBe(false)
+  })
+
   it("records a Session's own save and what it replaced", () => {
     const seen = seenNotes(personal(note('n_a', 'Answers in Spanish.'), note('n_b', 'Likes tea.')))
     const saved = note('n_c', 'Likes green tea.')

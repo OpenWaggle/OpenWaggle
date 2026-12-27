@@ -16,6 +16,7 @@ import {
   mainHostBuildConfig,
   mainHostEntryPlugin,
 } from '../vite/main-host-entry'
+import { HOST_BUNDLE_DEFINE } from '../vite/main-lazy-module-define'
 
 const DEFINE = { __OW_BUILD_CHANNEL__: '"dev"' }
 const ALIAS = [{ find: '@shared', replacement: '/repo/src/shared' }]
@@ -44,7 +45,7 @@ describe('the Session Host Node entry build', () => {
   it('builds host-main.js beside the main bundle with its define, aliases and resolution', async () => {
     const [config, boot] = await runPlugin(['index.js', 'index.js.map'])
     expect(boot?.build?.ssr).toBe(MAIN_HOST_BOOT_ENTRY)
-    expect(config?.define).toBe(DEFINE)
+    expect(config?.define).toEqual({ ...DEFINE, __OW_WITHOUT_WINDOW__: 'true' })
     expect(config?.resolve?.alias).toBe(ALIAS)
     expect(config?.ssr).toEqual({ noExternal: true, target: 'node' })
     expect(config?.build).toMatchObject({
@@ -117,12 +118,20 @@ describe('the Session Host Node entry build', () => {
     })
   })
 
-  it("tells only the commands' bundle that it is the standalone commands", async () => {
+  it("tells the Host's and the commands' bundles what neither ever runs", async () => {
     const [host, hostBoot, cli, cliBoot] = await runPlugin(['index.js'])
 
-    expect(cli?.define).toEqual({ ...DEFINE, __OW_STANDALONE_COMMANDS__: 'true' })
-    // The main build's define says false; the Host's builds take it as it is.
-    expect(host?.define).toBe(DEFINE)
+    // The app's own bundle runs a window and serves a Host: the main build spreads these.
+    expect(HOST_BUNDLE_DEFINE).toEqual({
+      __OW_STANDALONE_COMMANDS__: 'false',
+      __OW_WITHOUT_WINDOW__: 'false',
+    })
+    expect(host?.define).toEqual({ ...DEFINE, __OW_WITHOUT_WINDOW__: 'true' })
+    expect(cli?.define).toEqual({
+      ...DEFINE,
+      __OW_STANDALONE_COMMANDS__: 'true',
+      __OW_WITHOUT_WINDOW__: 'true',
+    })
     expect(hostBoot?.define).toBe(DEFINE)
     expect(cliBoot?.define).toBe(DEFINE)
   })

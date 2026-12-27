@@ -11,46 +11,19 @@
  * 5. It starts a Host, or attaches to the one another client started first, and checks that it is
  *    a new instance.
  */
-import type { UserLookupResult } from '@shared/domain/stale-session-host'
-import {
-  killRecordedSessionHost,
-  type KnownHost,
-  type SessionHostKillDependencies,
-} from './session-host-kill'
-import type { InspectedSessionHost, SessionHostRestartOutcome } from './session-host-restart-types'
-import {
-  type SessionHostReleaseDependencies,
-  type StoppingHost,
-  waitForStoppedHost,
-} from './session-host-update-release'
+import { killRecordedSessionHost, type KnownHost } from './session-host-kill'
+import type {
+  InspectedSessionHost,
+  SessionHostRestartDependencies,
+  SessionHostRestartOutcome,
+} from './session-host-restart-types'
+import { type StoppingHost, waitForStoppedHost } from './session-host-update-release'
 
 /** How long a Host gets to exit after a restart asked it to stop, before it is killed. */
 export const SESSION_HOST_RESTART_EXIT_WAIT_MS = 20_000
 /** How long a service Host gets to answer after systemd restarted it; a first start may migrate. */
 export const SERVICE_HOST_ANSWER_WAIT_MS = 60_000
 const SERVICE_HOST_POLL_INTERVAL_MS = 500
-
-export interface SessionHostRestartDependencies {
-  readonly lookUpOwnUser: () => Promise<UserLookupResult>
-  /** Never starts a Host. */
-  readonly inspect: () => Promise<InspectedSessionHost>
-  /** Asks about the Runs a restart stops: a count, or `null` when unknown. True goes on. */
-  readonly confirmRuns: (activeRuns: number | null) => Promise<boolean>
-  /** Sends the restart stop; throws when the Host is gone or does not answer. */
-  readonly requestStop: () => Promise<StoppingHost>
-  /** Whether a failed stop request means no Host is listening any more. */
-  readonly isHostGone: (error: unknown) => boolean
-  /** Whether it means the Host did not answer, rather than that it refused. */
-  readonly isUnanswered: (error: unknown) => boolean
-  readonly release: Pick<SessionHostReleaseDependencies, 'probe' | 'processExists'>
-  readonly kill: Omit<SessionHostKillDependencies, 'now' | 'wait' | 'processExists'>
-  /** Starts a Host, or attaches to one another client started; returns its instance id. */
-  readonly start: () => Promise<string>
-  /** Restarts the systemd user service that runs the Host; present only when one does. */
-  readonly restartService?: () => Promise<string | undefined>
-  readonly now: () => number
-  readonly wait: (milliseconds: number) => Promise<void>
-}
 
 /**
  * Who the Host is: from its status, or from its handover answer. A Host that does not answer is
@@ -90,6 +63,31 @@ async function hostUserLookup(dependencies: SessionHostRestartDependencies) {
   return host?.state === 'running' ? host.status.userLookup : 'unknown'
 }
 
+/** The Host asked to stop. */
+interface AskedHost extends StoppingHost {
+  /** Rejects with a refusal that arrived only while the Host was waited for. */
+  readonly throwLateRefusal?: () => Promise<void>
+}
+
+/** Sends the stop to a Host that did not answer its status, without waiting for the answer. */
+function requestStopUnawaited(
+  fallback: StoppingHost,
+  dependencies: SessionHostRestartDependencies,
+) {
+  let refused = false
+  const answer = dependencies.requestStop()
+  answer.catch((error: unknown) => {
+    refused = !dependencies.isHostGone(error) && !dependencies.isUnanswered(error)
+  })
+  const asked: AskedHost = {
+    ...fallback,
+    throwLateRefusal: async () => {
+      if (refused) await answer
+    },
+  }
+  return asked
+}
+
 /**
  * Asks the Host to stop for the restart. A Host that does not answer is not waited for: the
  * request still reaches one that is only busy, and the 20 seconds run from now. A Host that refused
@@ -100,15 +98,14 @@ async function requestStop(
   known: KnownHost,
   dependencies: SessionHostRestartDependencies,
 ) {
-  const fallback: StoppingHost = {
+  const fallback: AskedHost = {
     hostInstanceId: known.hostInstanceId ?? '',
     ...(known.processId === undefined ? {} : { processId: known.processId }),
   }
   // An older Host is already handing over and has no restart stop.
   if (host.state === 'upgrade-pending') return fallback
   if (host.state === 'unresponsive') {
-    void dependencies.requestStop().catch(() => undefined)
-    return fallback
+    return requestStopUnawaited(fallback, dependencies)
   }
   try {
     return await dependencies.requestStop()
@@ -137,7 +134,7 @@ async function waitForServiceHost(
 
 /** Ends the stopping Host: waits for it, then kills it with proof, or lets systemd do both. */
 async function endStoppingHost(
-  stopping: StoppingHost | null,
+  stopping: AskedHost | null,
   known: KnownHost,
   dependencies: SessionHostRestartDependencies,
 ) {
@@ -160,6 +157,8 @@ async function endStoppingHost(
     },
     dependencies.now() + SESSION_HOST_RESTART_EXIT_WAIT_MS,
   )
+  // A refusal leaves the Host alone, whoever would end it.
+  if (waited === 'timed-out') await stopping.throwLateRefusal?.()
   // A service Host is systemd's to stop and start; killing it here would race systemd's restart.
   if (waited !== 'timed-out' || dependencies.restartService) {
     return { state: 'exited', killed: false } as const

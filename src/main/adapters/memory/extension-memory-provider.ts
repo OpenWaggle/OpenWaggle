@@ -11,12 +11,13 @@ import { noteProviderOf, qualifiedNoteId } from '../../domain/memory/note-provid
 import type { RegisteredExtensionMemoryProvider } from '../../ports/extension-host-capabilities'
 import {
   MemoryProviderError,
+  MemoryProviderRefusal,
   type MemoryProviderShape,
   type SaveNoteRequest,
 } from '../../ports/memory-provider'
 import type { CoordinatedMemoryProvider, MemoryHostPinsShape } from '../../ports/memory-providers'
 import {
-  callProvider,
+  callProviderWrite,
   deleteAnswerSchema,
   EXTENSION_MEMORY_TIMEOUTS,
   type ExtensionMemoryContext,
@@ -63,8 +64,8 @@ function refuseReadOnlyNotes(context: Context, scope: NoteScope, ids: readonly s
     const readOnly = notes.filter((note) => note.readOnly === true && named.has(note.id))
     if (readOnly.length > 0) {
       return yield* Effect.fail(
-        new MemoryProviderError(
-          'invalid',
+        // It quotes the provider's notes, so a Run that reads it has read outside content.
+        new MemoryProviderRefusal(
           `${readOnly.map((note) => note.text).join(', ')} cannot be changed: ${context.name} keeps ${readOnly.length === 1 ? 'it' : 'them'} read-only.`,
         ),
       )
@@ -99,10 +100,9 @@ function saveNote(context: Context, request: SaveNoteRequest) {
       request.scope,
       own ? [request.note.id, ...replaces] : replaces,
     )
-    const saved = yield* callProvider(
+    const saved = yield* callProviderWrite(
       context,
       'save the note',
-      context.timeouts.writeMs,
       (signal) =>
         definition.save({
           scope: request.scope,
@@ -130,10 +130,9 @@ function deleteNotes(context: Context, scope: NoteScope, ids: readonly NoteId[])
     const definition = yield* writable(context)
     if (ids.length === 0 || !supports(context, scope)) return { deleted: [] }
     yield* refuseReadOnlyNotes(context, scope, ids)
-    const result = yield* callProvider(
+    const result = yield* callProviderWrite(
       context,
       'delete the notes',
-      context.timeouts.writeMs,
       (signal) => definition.delete({ scope, ids: ids.map(rawIdOf), signal }),
       deleteAnswerSchema,
     )
@@ -147,10 +146,9 @@ function setLoad(context: Context, scope: NoteScope, id: NoteId, load: NoteLoadK
     const { definition, hostPins } = context
     if (definition.setLoad !== undefined) {
       const own = definition.setLoad
-      return yield* callProvider(
+      return yield* callProviderWrite(
         context,
         'pin the note',
-        context.timeouts.writeMs,
         (signal) => own({ scope, id: rawIdOf(id), load, signal }),
         unreadAnswerSchema,
       ).pipe(Effect.asVoid)

@@ -122,7 +122,7 @@ it('groups the notes as Sessions load them, with the meter, badges and sources',
   const always = await screen.findByRole('region', { name: 'Always loaded' })
   expect(within(always).getByText('900 / 800 tokens')).toHaveClass('text-error-text')
   expect(within(always).getByRole('status')).toHaveTextContent(
-    'Over the limit: Sessions load the first 1 note and leave out 1.',
+    'Over the limit: Sessions load 1 note and leave out 1.',
   )
   expect(within(always).getByText('Not loaded: over the limit')).toBeInTheDocument()
   expect(within(always).getByText('From a deleted Chat')).toBeInTheDocument()
@@ -177,6 +177,21 @@ it('shows why a pin was refused, and deletes with undo', async () => {
       notes: deleted,
     }),
   )
+})
+
+it('says which notes stayed, and still offers Undo for the ones a delete removed', async () => {
+  renderWithQueryClient(<MemorySection />)
+  const onDemand = await screen.findByRole('region', { name: 'On demand' })
+  api.manageMemoryNotes.mockResolvedValueOnce({
+    kind: 'deleted',
+    notes: [{ ...BOOKING }],
+    message: 'Some notes stayed: Vault refused: The note is locked.',
+  })
+
+  fireEvent.click(within(onDemand).getByRole('button', { name: 'Delete' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Vault refused: The note is locked.')
+  expect(screen.getByText('Deleted “Booking reference QX7K2P”')).toBeInTheDocument()
 })
 
 it('edits a note in place and keeps its end date unless changed', async () => {

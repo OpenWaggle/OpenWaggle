@@ -97,7 +97,10 @@ function useNoteActions(
       const result = await manage(command)
       if (result.kind === 'refused') setMessage(result.message)
       else onDone?.()
-      if (result.kind === 'deleted' && result.notes.length > 0) setDeletion({ notes: result.notes })
+      if (result.kind === 'deleted') {
+        if (result.message !== undefined) setMessage(result.message)
+        if (result.notes.length > 0) setDeletion({ notes: result.notes })
+      }
     } catch (cause) {
       setMessage(ipcFailureMessage(cause, 'Nothing changed: the notes could not be reached.'))
     } finally {

@@ -39,6 +39,7 @@ const NOT_ATTACHED_MESSAGE =
   "OpenWaggle hasn't reached its Session Host yet, so it can't restart it. Wait a moment, then choose Restart Session Host again."
 const WINDOW_WORDS: SessionHostRestartWords = {
   retry: 'choose Restart Session Host again',
+  findIt: 'In a terminal, find it',
   // Electron usually aborts in such a login before this can show.
   ownLoginEnded:
     'OpenWaggle is running in a macOS login that has ended, so a Session Host it started would not work either. Quit OpenWaggle and open it again.',
@@ -96,10 +97,16 @@ export function createGuiSessionHostRestart<Asker>(
   dependencies: GuiSessionHostRestartDependencies<Asker>,
 ) {
   let restarting: Promise<void> | null = null
-  /** Counts checks and the fresh Hosts restarts leave: only the newest says what the Host is now. */
+  /** Counts checks and restarts: only the newest says what the Host is now. */
   let newest = 0
-  /** The window attached to another Host while a restart ran, which that check left alone. */
-  let checkMissed = false
+  /** Checks that have not answered yet. */
+  let checking = 0
+  /**
+   * The check to run once a restart ends without a fresh Host: the window attached to another Host
+   * while it ran, or it began before an earlier check had answered. Only an attach is newer than
+   * what the restart says about its own failure, and clears it.
+   */
+  let checkAfterRestart: 'attached' | 'unfinished' | null = null
   /** The last restart failed and its message still shows. */
   let failureShown = false
 
@@ -129,24 +136,30 @@ export function createGuiSessionHostRestart<Asker>(
     if (clearFailure) failureShown = false
   }
 
+  const judge = async (clearFailure: boolean) => {
+    const client = dependencies.client()
+    if (!client) return
+    newest += 1
+    const turn = newest
+    checking += 1
+    const verdict: StaleSessionHostVerdict = await verdictOf(client).finally(() => {
+      checking -= 1
+    })
+    if (turn === newest) publishVerdict(verdict, clearFailure)
+  }
+
   /**
    * Checks the Host the window attached to; the window calls it on its first attach and on every
    * recovery to a new Host instance. It never delays the window: nothing waits for it. During a
    * restart it waits for the end, since the restart says itself what a fresh Host is.
    */
   const check = async () => {
-    const client = dependencies.client()
-    if (!client) return
     if (restarting) {
-      checkMissed = true
+      checkAfterRestart = 'attached'
       return
     }
-    newest += 1
-    const turn = newest
     // A check follows an attach to a new Host, so what a restart that failed before said is over.
-    const clearFailure = failureShown
-    const verdict: StaleSessionHostVerdict = await verdictOf(client)
-    if (turn === newest) publishVerdict(verdict, clearFailure)
+    await judge(failureShown)
   }
 
   const run = async (askedBy: Asker) => {
@@ -156,6 +169,9 @@ export function createGuiSessionHostRestart<Asker>(
       dependencies.publish({ restart: { state: 'failed', message: NOT_ATTACHED_MESSAGE } })
       return
     }
+    // A check that began before this restart says nothing over it.
+    newest += 1
+    if (checking > 0) checkAfterRestart = 'unfinished'
     failureShown = false
     dependencies.publish({ restart: { state: 'restarting' } })
     try {
@@ -169,10 +185,7 @@ export function createGuiSessionHostRestart<Asker>(
       const progress = progressAfter(outcome)
       failureShown = progress.state === 'failed'
       const freshHost = outcome.state === 'restarted' || outcome.state === 'started'
-      if (freshHost) {
-        newest += 1
-        checkMissed = false
-      }
+      if (freshHost) checkAfterRestart = null
       dependencies.publish({
         // A fresh Host answered: the card goes unless that one is stale too.
         ...(freshHost
@@ -192,9 +205,9 @@ export function createGuiSessionHostRestart<Asker>(
   const restart = (askedBy: Asker) => {
     restarting ??= run(askedBy).finally(() => {
       restarting = null
-      if (!checkMissed) return
-      checkMissed = false
-      void check()
+      const due = checkAfterRestart
+      checkAfterRestart = null
+      if (due !== null) void judge(due === 'attached' && failureShown)
     })
     return restarting
   }

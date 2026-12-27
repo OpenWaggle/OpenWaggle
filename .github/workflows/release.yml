@@ -75,8 +75,10 @@ jobs:
 
           echo "Last tag: ${LAST_TAG:-none}"
           echo "Commit range: ${RANGE}"
-          COMMITS=$(git log --format='%s' "$RANGE")
-          BODIES=$(git log --format='%b' "$RANGE")
+          # git log's %s and %b, except that a squash commit titled "Merge pull request #N from
+          # refs/pull/N/head" counts with the PR title on its body's first line, as in the changelog.
+          COMMITS=$(bun scripts/app-release-notes.ts subjects --range "$RANGE")
+          BODIES=$(bun scripts/app-release-notes.ts bodies --range "$RANGE")
           HAS_BREAKING=false
           HAS_FEAT=false
           HAS_FIX=false

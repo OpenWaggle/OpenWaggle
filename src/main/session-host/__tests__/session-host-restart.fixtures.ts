@@ -1,8 +1,10 @@
 import type { UserLookupResult } from '@shared/domain/stale-session-host'
 import { vi } from 'vitest'
 import type { SessionHostProcessRecord } from '../session-host-process-record'
-import type { SessionHostRestartDependencies } from '../session-host-restart'
-import type { InspectedSessionHost } from '../session-host-restart-types'
+import type {
+  InspectedSessionHost,
+  SessionHostRestartDependencies,
+} from '../session-host-restart-types'
 
 const STARTED_AT = 1_700_000_000_000
 
@@ -104,8 +106,8 @@ export function fakeWorld(
     requestStop: async () => {
       calls.requestStop()
       if (!host) throw Object.assign(new Error('gone'), { gone: true })
-      if (!host.answers) throw new Error('timed out')
       if (options.refusesStop) throw new Error('capability denied')
+      if (!host.answers) throw new Error('timed out')
       const stopping = { hostInstanceId: host.instance, processId: host.processId }
       if (host.exitsOnStop) host = null
       return stopping

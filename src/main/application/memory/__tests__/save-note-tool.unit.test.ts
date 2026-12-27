@@ -54,6 +54,25 @@ function removedNotes(details: NoteToolDetails | null) {
   return details.notes
 }
 
+describe('save_note and the always-loaded limit', () => {
+  it("counts a pinned page's text, so a note that no longer fits is refused", async () => {
+    const details = 'x'.repeat(3 * DEFAULT_SETTINGS.memoryAlwaysLoadedLimit)
+    const { provider, writes } = recordingProvider([userPage({ load: 'always', details })])
+    const tool = createSaveNoteTool({
+      scope: PERSONAL_NOTES,
+      sourceSessionId: 'chat-1',
+      provider,
+      environment: { current: () => Effect.succeed('env-home') },
+      alwaysLoadedLimit: DEFAULT_SETTINGS.memoryAlwaysLoadedLimit,
+      approval: { decide: () => Promise.resolve({ kind: 'go-ahead' }) },
+    })
+
+    expect((await tool.execute({ text: 'Likes tea.' })).text).toContain('over their limit')
+    expect((await tool.execute({ text: 'Likes tea.', load: 'on-demand' })).isError).toBeUndefined()
+    expect(writes).toHaveLength(1)
+  })
+})
+
 describe('save_note expiry', () => {
   it('keeps a note given a date through that day, then stops loading it', async () => {
     const { saveText, list, advance } = await harness()

@@ -43,13 +43,14 @@ stale Host's card, the macOS app menu and Settings. All of them share one implem
    Action, such as a dev server, ends with the Host. When another Host answers after the yes, it is asked about anew.
 3. It sends the `local-host-v1` stop with `purpose: 'restart'`. The Host interrupts its Runs at once, as
    `local-user:host-restart`, and drains the rest with the update stop's 10-second deadline (ADR 0047).
-   A Host that refuses the stop is left alone.
+   A Host that refuses the stop is left alone, also when systemd runs it, and so is one that speaks no protocol
+   revision the client knows: both answered, so neither hangs.
 4. A Host whose process has not exited 20 seconds after the request is killed with SIGKILL.
 5. A new Host starts from the client's own login. An open window may start it first; the restart then attaches to that
    one. A Host that a systemd user service runs is restarted by systemd, never by the client.
 
 The kill needs proof that the process is this profile's Host, because process IDs are reused. A Host records its process
-ID, its process start time and its instance ID beside its database once it owns the profile, and removes them only as it releases the profile, so a Host
+ID, its process start time and its instance ID beside its database once it serves clients, and removes them only as it releases the profile, so a Host
 that hangs while it stops can still be ended. The client kills only when
 the live process has the recorded start time and the profile's ownership lock is still held. Otherwise it refuses, and
 says why. When nobody holds the lock there is nothing to kill: the profile is free and the new Host starts. A Host from a version without the record cannot be killed this way.

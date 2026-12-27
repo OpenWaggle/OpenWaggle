@@ -18,8 +18,10 @@ import {
 import { COMB_PROVIDER_KEY, noteProviderOf } from '../../domain/memory/note-provider-ids'
 import { createLogger } from '../../logger'
 import {
+  type DeleteNotesReceipt,
   type DeleteNotesRequest,
   MemoryProviderError,
+  MemoryProviderRefusal,
   type SaveNoteRequest,
   type SaveTargetRequest,
   type SetNoteLoadRequest,
@@ -179,6 +181,7 @@ export function saveRouted(options: MemoryProviderCoordinatorOptions, request: S
     // the new note is already saved, so return the receipt and report the IDs that stayed behind.
     const replaced: NoteId[] = [...receipt.replaced]
     const unremoved: NoteId[] = []
+    const refusals: { readonly ids: readonly NoteId[]; readonly message: string }[] = []
     for (const [owner, ids] of others) {
       const outcome = yield* Effect.result(owner.provider.delete({ scope: request.scope, ids }))
       if (Result.isFailure(outcome)) {
@@ -191,14 +194,22 @@ export function saveRouted(options: MemoryProviderCoordinatorOptions, request: S
           },
         )
         unremoved.push(...ids)
+        if (outcome.failure instanceof MemoryProviderRefusal) {
+          refusals.push({ ids, message: outcome.failure.message })
+        }
         continue
       }
       replaced.push(...outcome.success.deleted)
     }
+    // A reason names its notes when others stayed for another reason.
+    const unremovedReasons = refusals.map(({ ids, message }) =>
+      ids.length === unremoved.length ? message : `${ids.join(', ')}: ${message}`,
+    )
     return {
       note: attributed(target, receipt.note),
       replaced,
       ...(unremoved.length === 0 ? {} : { unremoved }),
+      ...(unremovedReasons.length === 0 ? {} : { unremovedReasons }),
     }
   })
 }
@@ -209,12 +220,19 @@ export function deleteRouted(
 ) {
   return Effect.gen(function* () {
     const deleted: NoteId[] = []
+    let failure: MemoryProviderError | undefined
     for (const [owner, ids] of byOwner(options, request.ids)) {
-      yield* writable(options, owner)
-      const result = yield* owner.provider.delete({ scope: request.scope, ids })
-      deleted.push(...result.deleted)
+      const removal = writable(options, owner).pipe(
+        Effect.andThen(owner.provider.delete({ scope: request.scope, ids })),
+      )
+      const outcome = yield* Effect.result(removal)
+      if (Result.isSuccess(outcome)) deleted.push(...outcome.success.deleted)
+      else failure ??= outcome.failure
     }
-    return { deleted }
+    if (failure === undefined) return { deleted } satisfies DeleteNotesReceipt
+    // Nothing was removed, so the whole delete failed; otherwise the caller must hear what was.
+    if (deleted.length === 0) return yield* Effect.fail(failure)
+    return { deleted, failure } satisfies DeleteNotesReceipt
   })
 }
 

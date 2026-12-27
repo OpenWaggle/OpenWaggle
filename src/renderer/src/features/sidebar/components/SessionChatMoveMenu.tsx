@@ -41,7 +41,7 @@ export function useChatMove(sessionId: SessionId, onClose: () => void) {
 type ChatMove = ReturnType<typeof useChatMove>
 
 export function MoveToProjectItem({ chatMove }: { readonly chatMove: ChatMove }) {
-  // A load that fails here is tried again, and reported, when the dialog opens.
+  // Only a head start: the dialog loads again, or reports the failure, when it opens.
   useEffect(() => void loadMoveDialog().catch(() => undefined), [])
   return (
     <SessionMenuButton

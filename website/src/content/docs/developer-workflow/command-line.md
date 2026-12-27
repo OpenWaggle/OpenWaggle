@@ -348,7 +348,7 @@ openwaggle host restart
 3. If the process is still there 20 seconds after it was asked to stop, `host restart` ends it with `SIGKILL`. It does that only when the Session Host's process record names that process, the process started at the recorded time, and the process still holds the Session Host's lock. Otherwise it says why it did not end the process.
 4. It starts a new Session Host, or uses the one another OpenWaggle process started first, and checks that it is a new one.
 
-On Linux, when a systemd user service runs the Session Host, `host restart` asks systemd to restart the service instead of ending the process. With no Session Host running, `host restart` starts one.
+On Linux, when a systemd user service runs the Session Host, `host restart` asks systemd to restart the service instead of ending the process. With no Session Host running, `host restart` starts one. It leaves a Session Host running when that one refuses the stop, or comes from a version of OpenWaggle this command cannot talk to, and says so.
 
 Without a terminal, `host restart` cannot ask, so it refuses to stop active runs unless you add `--yes`:
 
@@ -370,7 +370,9 @@ Only you can restart the Session Host. Named access profiles and agents cannot.
 | `4` | `OPENWAGGLE_PROFILE` names an access profile |
 | `6` | You cancelled, agent runs were active without a terminal or `--yes`, the old Session Host was not ended, or the Session Host that answers afterwards is the old one |
 | `7` | The old Session Host was ended but its process is still there |
-| `8` | The terminal belongs to a login that has ended, or the new Session Host did not start |
+| `8` | The terminal belongs to a login that has ended, the new Session Host did not start, or the running one comes from a version of OpenWaggle this command cannot talk to |
+
+A Session Host that refuses the stop keeps running, and `host restart` exits with the status of its reason, such as `3` for a refused credential.
 
 ### In a terminal of an ended login
 

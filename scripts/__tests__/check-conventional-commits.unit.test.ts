@@ -89,4 +89,100 @@ describe('Conventional Commit policy', () => {
       'c9d0e1f2: "Merge pull request #124 from OpenWaggle/package-change" affects a publishable package and must carry explicit Conventional Commit release intent.',
     ])
   })
+
+  describe('a squash commit titled "Merge pull request #N from refs/pull/N/head"', () => {
+    function squash(input: {
+      readonly body: string
+      readonly number?: string
+      readonly subjectNumber?: string
+      readonly changedPaths?: readonly string[]
+      readonly parentHashes?: readonly string[]
+    }) {
+      const number = input.number ?? '758'
+      return {
+        body: input.body,
+        changedPaths: input.changedPaths ?? ['src/main/index.ts'],
+        hash: 'a1b2c3d4',
+        parentHashes: input.parentHashes ?? ['parent'],
+        subject: `Merge pull request #${number} from refs/pull/${input.subjectNumber ?? number}/head`,
+      }
+    }
+    const SDK = ['packages/extension-sdk/src/manifest.ts']
+
+    // 2a5d0aaa1 and 31422e876 on main: Commit Policy failed for the generated subject.
+    it.each([
+      {
+        name: '#758 on main',
+        commit: squash({
+          body: 'feat(providers): pause a Run on long provider waits, with Try again now and an automatic resume at the reset',
+        }),
+      },
+      {
+        name: '#752 on main',
+        commit: squash({
+          number: '752',
+          body: 'fix(session-tree): open the Session Tree of a long session, and stop one failed sidebar panel from blocking the others\n',
+        }),
+      },
+      {
+        name: 'a breaking title outside packages',
+        commit: squash({ body: 'feat(cli)!: rename the flags' }),
+      },
+      {
+        name: 'a package change whose title Release Please reads as a release',
+        commit: squash({
+          body: 'fix(extension-sdk): keep ids\n\nBREAKING CHANGE: ids are required.',
+          changedPaths: SDK,
+        }),
+      },
+    ])('accepts $name by its pull request title', ({ commit }) => {
+      expect(validateConventionalCommitSubjects([commit])).toEqual([])
+    })
+
+    it.each([
+      {
+        name: 'an invalid pull request title',
+        commit: squash({ body: 'make things better' }),
+        violation:
+          'a1b2c3d4: "Merge pull request #758 from refs/pull/758/head" is not an allowed Conventional Commit subject, and neither is its pull request title "make things better".',
+      },
+      {
+        name: 'an empty body',
+        commit: squash({ body: '' }),
+        violation:
+          'a1b2c3d4: "Merge pull request #758 from refs/pull/758/head" is not an allowed Conventional Commit subject.',
+      },
+      {
+        name: 'mismatched pull request numbers',
+        commit: squash({ subjectNumber: '759', body: 'fix: keep ids' }),
+        violation:
+          'a1b2c3d4: "Merge pull request #758 from refs/pull/759/head" is not an allowed Conventional Commit subject.',
+      },
+      {
+        name: 'a true two-parent merge of a package change',
+        commit: squash({
+          body: 'fix(extension-sdk): keep ids',
+          changedPaths: SDK,
+          parentHashes: ['first-parent', 'second-parent'],
+        }),
+        violation:
+          'a1b2c3d4: "Merge pull request #758 from refs/pull/758/head" affects a publishable package and must carry explicit Conventional Commit release intent.',
+      },
+      {
+        name: 'a package change without release intent',
+        commit: squash({ body: 'docs(extension-sdk): explain ids', changedPaths: SDK }),
+        violation:
+          'a1b2c3d4: "Merge pull request #758 from refs/pull/758/head" affects a publishable package, so its pull request title "docs(extension-sdk): explain ids" must carry explicit Conventional Commit release intent (feat, fix or revert).',
+      },
+      {
+        // Release Please splits the body off only before a header without `!`, so it drops the commit.
+        name: 'a package change with a breaking `!` title',
+        commit: squash({ body: 'feat(extension-sdk)!: require ids', changedPaths: SDK }),
+        violation:
+          'a1b2c3d4: "Merge pull request #758 from refs/pull/758/head" affects a publishable package, and Release Please does not read its pull request title "feat(extension-sdk)!: require ids" from the commit body. Write the breaking change as a "BREAKING CHANGE:" footer under a title without "!", or merge it with the title as its subject.',
+      },
+    ])('rejects $name', ({ commit, violation }) => {
+      expect(validateConventionalCommitSubjects([commit])).toEqual([violation])
+    })
+  })
 })

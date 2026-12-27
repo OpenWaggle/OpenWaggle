@@ -21,12 +21,19 @@ const NOTION = 'ext:notion/pages'
 const LONG_NOTE = `${NOTION}:Long`
 const PROJECT_PATH = '/work/app'
 
-function harness() {
+function harness(pageText?: string) {
   const vault = inMemoryProvider({
     key: VAULT,
     name: 'Vault',
     readOnly: true,
-    notes: [testNote(PAGE, 'Travel', { readOnly: true, load: 'on-demand' })],
+    notes: [
+      testNote(PAGE, 'Travel', {
+        readOnly: true,
+        load: 'on-demand',
+        providerKey: VAULT,
+        ...(pageText === undefined ? {} : { details: pageText }),
+      }),
+    ],
   })
   const notion = inMemoryProvider({
     key: NOTION,
@@ -109,6 +116,23 @@ describe('the notes page and read-only notes (ADR 0097)', () => {
 
     expect(result).toEqual({ kind: 'done' })
     expect(loads).toEqual(['always'])
+  })
+
+  it('refuses to pin a page whose text would pass the limit', async () => {
+    const { manage, loads } = harness('x'.repeat(3 * DEFAULT_SETTINGS.memoryAlwaysLoadedLimit))
+
+    const result = await manage({
+      operation: 'set-load',
+      scope: { kind: 'personal' },
+      noteId: PAGE,
+      load: 'always',
+    })
+
+    expect(result).toMatchObject({
+      kind: 'refused',
+      message: expect.stringContaining('over the limit'),
+    })
+    expect(loads).toEqual([])
   })
 
   // Round-2 review P2: shortened notes are capped copies and must never be written back.
