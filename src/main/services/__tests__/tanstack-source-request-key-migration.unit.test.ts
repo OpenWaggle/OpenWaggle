@@ -39,13 +39,15 @@ function link(
   sessionId: string,
   key: string,
   dismissedAt: number | null,
+  linkedAt = 1,
 ) {
   return sql`
     INSERT INTO session_change_request_links (
       session_id, request_key, provider, host, owner, repository, number, url, source, linked_at,
       dismissed_at
     ) VALUES (${sessionId}, ${key}, ${'tanstack-source'}, ${'source.tanstack.com'}, ${'Acme'},
-      ${'App'}, 7, ${'https://source.tanstack.com/@Acme/App/pull/7'}, ${'person'}, 1, ${dismissedAt})
+      ${'App'}, 7, ${'https://source.tanstack.com/@Acme/App/pull/7'}, ${'person'}, ${linkedAt},
+      ${dismissedAt})
   `
 }
 
@@ -57,13 +59,19 @@ function watch(sql: SqlClient.SqlClient, sessionId: string, key: string) {
   `
 }
 
-function draft(sql: SqlClient.SqlClient, key: string, body: string, commentId: string) {
+function draft(
+  sql: SqlClient.SqlClient,
+  key: string,
+  body: string,
+  commentId: string,
+  updatedAt = 1,
+) {
   return Effect.gen(function* () {
     yield* sql`
       INSERT INTO change_request_review_drafts (
         request_key, provider, host, owner, repository, number, body, updated_at
       ) VALUES (${key}, ${'tanstack-source'}, ${'source.tanstack.com'}, ${'Acme'}, ${'App'}, 7,
-        ${body}, 1)
+        ${body}, ${updatedAt})
     `
     yield* sql`
       INSERT INTO change_request_review_draft_comments (
@@ -141,5 +149,58 @@ describe('TanStack Source request key migration', () => {
       { id: 'c1', request_key: FOLDED },
       { id: 'c2', request_key: FOLDED },
     ])
+  })
+
+  it('keeps the newest of two mixed spellings, and changes nothing when run again', async () => {
+    const OTHER = 'tanstack-source:source.tanstack.com/ACME/app#7'
+    const result = await withMigrationDatabase(tmpRoot, (sql) =>
+      Effect.gen(function* () {
+        yield* applyMigrations(sql, CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION.id)
+        yield* sql.unsafe('PRAGMA foreign_keys = ON')
+        yield* insertSession(sql, 's1')
+        // Linked first as Acme/App, then again as ACME/app and dismissed there.
+        yield* link(sql, 's1', MIXED, null, 1)
+        yield* link(sql, 's1', OTHER, 9, 2)
+        yield* draft(sql, OTHER, 'Older body', 'c1', 1)
+        yield* draft(sql, MIXED, 'Newer body', 'c2', 2)
+        yield* runMigrations(APP_MIGRATIONS)
+        const read = () =>
+          Effect.all({
+            links: sql`SELECT request_key, dismissed_at, linked_at FROM session_change_request_links`,
+            drafts: sql`SELECT request_key, body FROM change_request_review_drafts`,
+            comments: sql`
+              SELECT id, request_key FROM change_request_review_draft_comments ORDER BY id
+            `,
+          })
+        const first = yield* read()
+        yield* TANSTACK_SOURCE_REQUEST_KEY_MIGRATION.run(sql)
+        return { first, again: yield* read() }
+      }),
+    )
+
+    expect(result.first).toEqual({
+      links: [{ request_key: FOLDED, dismissed_at: 9, linked_at: 2 }],
+      drafts: [{ request_key: FOLDED, body: 'Newer body' }],
+      comments: [
+        { id: 'c1', request_key: FOLDED },
+        { id: 'c2', request_key: FOLDED },
+      ],
+    })
+    expect(result.again).toEqual(result.first)
+  })
+
+  it('folds a capital SQLite lower() leaves, as the lookup does', async () => {
+    const accented = 'tanstack-source:source.tanstack.com/Émile/app#7'
+    const result = await withMigrationDatabase(tmpRoot, (sql) =>
+      Effect.gen(function* () {
+        yield* applyMigrations(sql, CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION.id)
+        yield* insertSession(sql, 's1')
+        yield* link(sql, 's1', accented, null)
+        yield* runMigrations(APP_MIGRATIONS)
+        return yield* sql`SELECT request_key FROM session_change_request_links`
+      }),
+    )
+
+    expect(result).toEqual([{ request_key: accented.toLowerCase() }])
   })
 })
