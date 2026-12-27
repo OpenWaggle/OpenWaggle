@@ -43,8 +43,7 @@ function surfaceTooltip(surface: RightPanelSurfaceEntry) {
   if (surface.attention) parts.push(surface.id === 'hive' ? 'needs you' : 'needs attention')
   if (surface.isNew) parts.push('new')
   const label = parts.join(' · ')
-  const withShortcut = surface.shortcutLabel ? `${label} (${surface.shortcutLabel})` : label
-  return surface.disabledReason ? `${withShortcut} — ${surface.disabledReason}` : withShortcut
+  return surface.shortcutLabel ? `${label} (${surface.shortcutLabel})` : label
 }
 
 function railButtonA11y(surface: RightPanelSurfaceEntry, badgeLabel: string | undefined) {
@@ -52,6 +51,7 @@ function railButtonA11y(surface: RightPanelSurfaceEntry, badgeLabel: string | un
   return {
     label: badgeLabel ? `${tooltip} · ${badgeLabel}` : tooltip,
     disabled: surface.disabledReason !== null,
+    disabledReason: surface.disabledReason ?? undefined,
     keyShortcuts: surface.id === 'all-panels' ? undefined : 'Alt+ArrowUp Alt+ArrowDown',
   }
 }
@@ -99,7 +99,10 @@ function RailButton({
   readonly events: RailButtonEvents
 }) {
   const props = { ...state, ...events, dragHandlers: events.drag }
-  const { label, disabled, keyShortcuts } = railButtonA11y(surface, props.badgeLabel)
+  const { label, disabled, disabledReason, keyShortcuts } = railButtonA11y(
+    surface,
+    props.badgeLabel,
+  )
   return (
     <Button
       type="button"
@@ -111,6 +114,7 @@ function RailButton({
       aria-keyshortcuts={keyShortcuts}
       aria-label={label}
       title={label}
+      aria-description={disabledReason}
       className={cn(
         'no-drag relative grid size-8 shrink-0 cursor-default touch-none select-none place-items-center rounded-md text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-primary',
         props.active &&

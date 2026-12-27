@@ -58,7 +58,8 @@ export function ActionOutputViewTabs(props: ActionOutputViewTabsProps) {
           variant="unstyled"
           size="none"
           className="opacity-0 text-text-tertiary hover:text-text-primary group-hover:opacity-100 group-focus-within:opacity-100"
-          title="Close this view (the action keeps running)"
+          title="Close this view"
+          aria-description="The action keeps running."
           aria-label={`Close ${title}`}
           onClick={() => props.onClose(view.actionId)}
         >
