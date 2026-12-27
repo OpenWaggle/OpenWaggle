@@ -120,7 +120,7 @@ const DEFERRED_SHELL_SURFACES = [
   'features/change-request-detail/index.ts',
   'features/github-star-prompt/components/GitHubStarPromptCard.tsx',
   'features/github-star-prompt/lib/github-star-prompt-controller.ts',
-  // The dialog a Chat's row menu opens, and the card a stale Session Host shows (ADR 0109).
+  // The dialog a Chat's row menu opens, and the card a stale Session Host shows (ADR 0110).
   'features/sidebar/components/MoveChatToProjectDialog.tsx',
   'shell/StaleSessionHostCard.tsx',
 ] as const

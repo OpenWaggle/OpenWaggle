@@ -122,6 +122,11 @@ export interface ChangeRequestCapabilities {
   readonly activity: boolean
   /** Checks with ids that stay the same between reads of one head. */
   readonly checks: boolean
+  /**
+   * Each listed request's summary says how its checks stand (`checksState`), so a list can be
+   * filtered by them. A host whose list carries no rollup answers `unknown` on every row.
+   */
+  readonly listChecks: boolean
   readonly checkLogs: boolean
   readonly rerunChecks: boolean
   /** Changed files with line counts, and one file's patch. */
@@ -137,15 +142,17 @@ export interface ChangeRequestCapabilities {
   readonly commits: boolean
   /** Both sides of one changed file. */
   readonly fileContents: boolean
-  /** Viewed-file marks are kept by the host; otherwise OpenWaggle keeps them. */
+  /** Viewed-file marks are kept by the host; without it the window hides the Viewed boxes. */
   readonly viewedFilesOnHost: boolean
   readonly viewerPermissions: boolean
   /** Lifecycle actions. `enable-auto-merge` and `disable-auto-merge` stand for auto-merge. */
   readonly actions: readonly ChangeRequestAction[]
   readonly mergeMethods: readonly ChangeRequestMergeMethod[]
   readonly updateBranchMethods: readonly ChangeRequestUpdateMethod[]
-  /** Title, description and base branch. */
+  /** Title and description. */
   readonly edit: boolean
+  /** An edit may also move the request to another base branch; needs `edit`. */
+  readonly editBase: boolean
   readonly comment: boolean
   readonly editComment: boolean
   readonly threadReplies: boolean
@@ -177,6 +184,7 @@ export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   hostListFilters: [],
   activity: false,
   checks: false,
+  listChecks: false,
   checkLogs: false,
   rerunChecks: false,
   diff: false,
@@ -190,6 +198,7 @@ export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   mergeMethods: [],
   updateBranchMethods: [],
   edit: false,
+  editBase: false,
   comment: false,
   editComment: false,
   threadReplies: false,
@@ -238,6 +247,19 @@ export interface ChangeRequestValue<T> {
   readonly value: T
   /** The Provider account the driver acted as, when it knows. */
   readonly account?: string
+  /**
+   * A sentence the person and the agent read beside a success, when the host did the write but
+   * not as asked: TanStack Source holding a comment for a maintainer to review, a create that
+   * found the head's request open after a refusal or a lost answer, or GitLab's rebase that has
+   * only started.
+   */
+  readonly notice?: string
+  /**
+   * A create that found the head's open request instead: after the host refused it as one exists
+   * (`refusal`, so this create opened nothing), or after its answer was lost (`lost-answer`, so the
+   * request may be the one this create opened).
+   */
+  readonly foundAfter?: 'refusal' | 'lost-answer'
 }
 
 /** Every driver and service answer: a value or a typed failure. Nothing throws. */

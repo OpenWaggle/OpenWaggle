@@ -44,7 +44,7 @@ type HostStartReport =
   | Exclude<HostProbe, { readonly state: 'running' }>
 
 /**
- * A stale Host (ADR 0109) is replaced when it has no active Run or Action: Background start runs
+ * A stale Host (ADR 0110) is replaced when it has no active Run or Action: Background start runs
  * this at login with no window to ask in, and Scheduled tasks would otherwise go on firing in a
  * Host that cannot reach git. With active work it is left alone.
  */
@@ -105,7 +105,7 @@ export async function runHostStart(args: readonly string[], dependencies: HostSt
       booleanOptions: new Set(['json']),
       argumentsByRoute: { start: { minimum: 0, maximum: 0 } },
     })
-    // First: a Host started from a shell of an ended login would be stale (ADR 0109).
+    // First: a Host started from a shell of an ended login would be stale (ADR 0110).
     const own = dependencies.status.lookUpOwnUser
       ? await refuseEndedLogin(dependencies.status.lookUpOwnUser)
       : 'unknown'

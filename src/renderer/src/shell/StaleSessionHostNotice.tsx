@@ -7,7 +7,7 @@ const LazyStaleSessionHostCard = lazy(() =>
 )
 
 /**
- * Says the Session Host is stale (ADR 0109): the macOS login it started in has ended. The card
+ * Says the Session Host is stale (ADR 0110): the macOS login it started in has ended. The card
  * floats (`FloatingNotices`), so it never moves the app's layout. It mounts anew for each stale
  * Host, so one the person closed comes back only for the next.
  */

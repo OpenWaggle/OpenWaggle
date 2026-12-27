@@ -3,6 +3,7 @@ import fs from 'node:fs/promises'
 import path from 'node:path'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { AUTOMATION_IDENTITY_QUERY_PARAM } from '@shared/constants/electron-automation'
+import { prepareQaHome, qaHome } from './electron-qa-home'
 import { isProcessAlive, type QaLease, readQaLease, releaseQaLease } from './electron-qa-lease'
 import { observeElectronQaChildExit, stopElectronQaChild } from './electron-qa-process'
 import {
@@ -25,7 +26,10 @@ import { buildSafeElectronEnvironment } from './safe-electron-environment'
 import { scriptEnv } from './support/env'
 import { isInvokedDirectly } from './support/direct-invocation'
 
-const CDP_TIMEOUT_MS = 60_000
+// The wait covers `electron-vite dev` building the main bundle and Vite bundling the renderer's
+// dependencies: a first start took over three minutes on a Windows PC with a hard disk. An app that
+// exits ends the wait at once.
+const CDP_TIMEOUT_MS = 300_000
 const CDP_POLL_INTERVAL_MS = 100
 
 interface QaConnection {
@@ -34,36 +38,6 @@ interface QaConnection {
 }
 
 class QaCdpIdentityError extends Error {}
-
-/** The QA app's home inside its profile, removed with it. */
-const QA_HOME_DIRECTORY = 'qa-home'
-
-function qaHome(lease: Pick<QaLease, 'metadata'>) {
-  const home = path.join(lease.metadata.profilePath, QA_HOME_DIRECTORY)
-  return { home, piAgentDir: path.join(home, '.pi', 'agent') }
-}
-
-/**
- * Creates the QA home, which tools the app starts expect to exist. It runs before the launcher's
- * cleanup is armed, so a failure releases the lease, and its profile, itself.
- */
-export async function prepareQaHome(
-  lease: QaLease,
-  dependencies: {
-    readonly makeDirectory: (directory: string) => Promise<unknown>
-    readonly release: (lease: QaLease) => Promise<void>
-  } = {
-    makeDirectory: (directory) => fs.mkdir(directory, { recursive: true }),
-    release: releaseQaLease,
-  },
-) {
-  try {
-    await dependencies.makeDirectory(qaHome(lease).piAgentDir)
-  } catch (error) {
-    await dependencies.release(lease)
-    throw error
-  }
-}
 
 const FORWARDED_FLAGS = [
   'OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS',

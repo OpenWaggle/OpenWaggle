@@ -180,6 +180,22 @@ describe('Pull requests page queries', () => {
     expect(mocks.readChangeRequestFigure).toHaveBeenCalledTimes(2)
   })
 
+  // Failed against UNKNOWN_OUTCOME in change-request-page-writes.ts, which said "Check the pull
+  // request." on every host.
+  it("names a GitLab merge request in a write's unknown outcome", async () => {
+    mocks.writeChangeRequest.mockRejectedValue(new Error('Session Host connection lost'))
+    vi.spyOn(console, 'warn').mockImplementation(() => undefined)
+    const { result } = renderHookWithQueryClient(() =>
+      useChangeRequestWrite('https://gitlab.example.test/acme/tools/widgets/-/merge_requests/2'),
+    )
+
+    const answer = await act(() => result.current.write({ action: 'close' }))
+
+    expect(answer).toMatchObject({
+      message: 'OpenWaggle could not tell whether this was done. Check the merge request.',
+    })
+  })
+
   it('reads nothing without a query', async () => {
     renderHookWithQueryClient(() => useChangeRequestList(null))
     await act(() => new Promise((resolve) => setTimeout(resolve, 20)))

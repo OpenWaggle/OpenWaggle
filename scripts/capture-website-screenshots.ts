@@ -44,6 +44,11 @@ import { type CaptureContext, recordFailureEvidence, WINDOW_SIZE } from './websi
 import { MEMORY_SCENARIOS } from './website-screenshot-memory-scenarios'
 import { settleMemory } from './website-screenshot-memory-setup'
 import { WAGGLE_SCENARIO } from './website-screenshot-waggle-captures'
+import {
+  putShimsFirstInLoginShells,
+  sourceControlFixturePath,
+  writeSourceControlCliShims,
+} from './website-screenshot-source-control-fixture'
 import { scriptEnv } from './support/env'
 
 const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -87,6 +92,8 @@ async function launchApp(
   extraArguments: readonly string[],
 ) {
   console.info('[website-shots] launching the built app, hidden')
+  const shims = await writeSourceControlCliShims(profile.root)
+  await putShimsFirstInLoginShells(profile.homeDir, shims)
   const app = await launchOpenWaggleElectron({
     cwd: projectPath,
     appPath: ROOT_DIR,
@@ -94,8 +101,13 @@ async function launchApp(
     homeDir: profile.homeDir,
     hidden: true,
     extraArguments,
-    // The Run's own extensions (note tools, the hive tool), which automation otherwise leaves out.
-    environment: { OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS: '1' },
+    environment: {
+      // The Run's own extensions (note tools, the hive tool), which automation otherwise leaves out.
+      OPENWAGGLE_AUTOMATION_FIRST_PARTY_EXTENSIONS: '1',
+      // Stand-in gh, glab and src, before the machine's own CLIs. The login shell's PATH comes
+      // first in the app, so the scratch HOME's login files put them first there too.
+      PATH: sourceControlFixturePath(shims, scriptEnv().PATH),
+    },
   })
   const page = await closingOnFailure(app, async () => {
     const firstWindow = await app.firstWindow()

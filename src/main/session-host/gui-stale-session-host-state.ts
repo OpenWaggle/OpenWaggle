@@ -24,7 +24,7 @@ function sameState(left: StaleSessionHostState, right: StaleSessionHostState) {
 }
 
 /**
- * Changes what the window shows about a stale Session Host (ADR 0109) and tells every window, as
+ * Changes what the window shows about a stale Session Host (ADR 0110) and tells every window, as
  * `gui-session-host-reachability.ts` does for the unreachable banner.
  */
 export function updateStaleSessionHostState(patch: Partial<StaleSessionHostState>) {

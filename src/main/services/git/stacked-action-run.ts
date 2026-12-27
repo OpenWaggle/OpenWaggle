@@ -1,15 +1,18 @@
+import { SOURCE_CONTROL_PROVIDER_NAMES } from '@shared/types/change-request'
 import type {
   GitRunStackedActionOptions,
   GitStackedActionRunConfirmedResult,
 } from '@shared/types/git'
 import type { GitActionProgressEvent } from '@shared/types/vcs'
+import { sourceControlCliForProvider } from '@shared/types/source-control'
 import { resolveLiveRemoteUrlRepository } from '../source-control/working-tree-source-control'
 import {
   buildChangeRequestFallbackUrl,
   changeRequestReadiness,
   createChangeRequest,
-  resolveSourceControlProvider,
+  resolveSourceControlRepository,
 } from '../source-control/change-request-provider'
+import { gitPushSignIn } from '../source-control/git-host-sign-in'
 import { sourceControlSettingsAccess } from '../source-control/source-control-runtime'
 import { invalidateGitStatusCache } from '../git-status-cache'
 import { listGitBranchNames } from './branch-list'
@@ -115,26 +118,26 @@ export function createStackedActionDeps() {
         ...(includeUnstaged === undefined ? {} : { includeUnstaged }),
       })
     },
-    push: (projectPath) => pushCurrentBranch(projectPath),
+    push: (projectPath) => pushCurrentBranch(projectPath, undefined, undefined, gitPushSignIn),
     pull: (projectPath) => pullCurrentBranch(projectPath),
     // Through the change-request service, so the agent's and the person's reads see it at once.
     openChangeRequest: async (projectPath, payload) => {
       const repository =
-        payload.targetRepository ?? (await resolveSourceControlProvider(projectPath))?.repository
+        payload.targetRepository ?? (await resolveSourceControlRepository(projectPath))?.repository
       if (!repository) {
         return { ok: false, code: 'unknown', message: 'No supported source control provider.' }
       }
       return createChangeRequest(repository, projectPath, payload)
     },
     preflightChangeRequest: async (projectPath) => {
-      const sourceControl = await resolveSourceControlProvider(projectPath)
+      const sourceControl = await resolveSourceControlRepository(projectPath)
       if (!sourceControl) {
         return { ok: false, code: 'unknown', message: 'No supported source control provider.' }
       }
       const readiness = await changeRequestReadiness(sourceControl, projectPath)
       if (!readiness.ok || readiness.status.authenticated) return readiness
-      const cli = sourceControl.provider.id === 'github' ? 'gh' : 'glab'
-      const label = sourceControl.provider.id === 'github' ? 'GitHub' : 'GitLab'
+      const cli = sourceControlCliForProvider(sourceControl.info.id)
+      const label = SOURCE_CONTROL_PROVIDER_NAMES[sourceControl.info.id]
       return {
         ok: false,
         code: 'not-authenticated',
@@ -211,7 +214,10 @@ export function runConfirmedStackedGitAction(input: {
         ...createStackedActionDeps(),
         resolveApprovedPushDestination: async () => approvedPushDestination(pinnedPushTarget),
         ...(pinnedPushTarget
-          ? { push: (path: string) => pushCurrentBranch(path, undefined, pinnedPushTarget) }
+          ? {
+              push: (path: string) =>
+                pushCurrentBranch(path, undefined, pinnedPushTarget, gitPushSignIn),
+            }
           : {}),
       }
       // Commit hooks can be slow; a push keeps its own shorter network timeout.

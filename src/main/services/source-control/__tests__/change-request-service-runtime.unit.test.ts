@@ -1,6 +1,8 @@
 import * as Redacted from 'effect/Redacted'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadGithubChangeRequests } from '../../../adapters/source-control/github-change-requests/github-change-requests-module'
+import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from '../../../adapters/source-control/gitlab-driver/gitlab-capabilities'
+import { TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES } from '../../../adapters/source-control/tanstack-source-driver/tanstack-source-capabilities'
 import { createChangeRequest } from '../change-request-provider'
 import {
   changeRequestService,
@@ -29,8 +31,8 @@ function resolving(result: ProviderCredentialResult) {
 afterEach(() => configureChangeRequestDrivers(null))
 
 describe("the Session Host's change-request drivers", () => {
-  it('serves GitHub with the API driver and GitLab with the glab CLI driver', async () => {
-    const [github, gitlab, ...rest] = await liveChangeRequestDrivers(
+  it('serves GitHub with the API driver, and TanStack Source and GitLab with their own drivers', async () => {
+    const [github, tanstackSource, gitlab, ...rest] = await liveChangeRequestDrivers(
       await loadGithubChangeRequests(),
     )
 
@@ -42,9 +44,13 @@ describe("the Session Host's change-request drivers", () => {
       diff: true,
       branchLookup: true,
     })
+    // Each registered by its declared capabilities; its module loads on the first call.
+    expect(tanstackSource?.id).toBe('tanstack-source')
+    expect(tanstackSource?.capabilities).toEqual(TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES)
     expect(gitlab?.id).toBe('gitlab')
-    // The CLI driver offers what the glab adapter does, never the API's host-wide reads.
-    expect(gitlab?.capabilities.hostWideList).toBe(false)
+    expect(gitlab?.capabilities).toEqual(GITLAB_CHANGE_REQUEST_CAPABILITIES)
+    // Not the glab CLI driver, which needed a checkout for every read.
+    expect(gitlab?.needsCheckout).toBeUndefined()
   })
 })
 

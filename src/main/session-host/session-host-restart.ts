@@ -1,5 +1,5 @@
 /**
- * Session Host restart (ADR 0109): end the running Host on the person's request and leave a fresh
+ * Session Host restart (ADR 0110): end the running Host on the person's request and leave a fresh
  * one from the client's own login. `openwaggle host restart`, `host start` for a stale Host, and
  * the desktop app share this one module; each brings its own way to ask about active Runs.
  *

@@ -1,5 +1,5 @@
 /**
- * Killing a Session Host that did not exit after a restart asked it to stop (ADR 0109). Process
+ * Killing a Session Host that did not exit after a restart asked it to stop (ADR 0110). Process
  * ids are reused, so the kill needs proof that the process is this profile's Host: the Host's
  * process record names it, the live process has the recorded start time, and the profile's
  * ownership lock is still held. Otherwise it refuses and says why. A free lock needs no kill: the

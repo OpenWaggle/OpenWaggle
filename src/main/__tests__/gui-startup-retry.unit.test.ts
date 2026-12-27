@@ -181,7 +181,7 @@ describe('Retry while a late startup attempt is still running', () => {
     expect(state.route).toBe('remote')
     expect(state.liveBridges).toBe(1)
     expect(startAppGuiDesktopServices).toHaveBeenCalledOnce()
-    // The stale Host check (ADR 0109) runs once, after the attempt that attached the window.
+    // The stale Host check (ADR 0110) runs once, after the attempt that attached the window.
     expect(checkStaleSessionHost).toHaveBeenCalledOnce()
   })
 

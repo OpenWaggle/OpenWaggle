@@ -32,7 +32,7 @@ const incompatible = new LocalSessionHostUnavailableError('No compatible transpo
   incompatible: true,
 })
 
-/* A Host may be ended only when it did not answer, never when it answered with a no (ADR 0109). */
+/* A Host may be ended only when it did not answer, never when it answered with a no (ADR 0110). */
 describe('what a Session Host restart reads from the client’s errors', () => {
   beforeEach(() => {
     mocks.probe.mockReset().mockResolvedValue({ hostInstanceId: 'host-1' })

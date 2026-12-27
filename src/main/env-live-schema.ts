@@ -88,4 +88,6 @@ export const SOURCE_CONTROL_CLI_STRIPPED_VARIABLES = [
   'GITLAB_URL',
   'GLAB_REPO',
   'GLAB_HOST',
+  'SRC_TOKEN',
+  'SRC_HOST',
 ] as const

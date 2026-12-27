@@ -10,7 +10,19 @@ import { useUIStore } from '@/shell/ui-store'
 
 const logger = createRendererLogger('toast')
 
+/**
+ * The toast, inside a status region that stays mounted, so a screen reader hears each toast that
+ * appears in it, whichever its variant.
+ */
 export function ToastOverlay() {
+  return (
+    <div role="status">
+      <Toast />
+    </div>
+  )
+}
+
+function Toast() {
   const toastData = useUIStore((s) => s.toastData)
   const clearToast = useUIStore((s) => s.clearToast)
   const projectPath = usePreferencesStore((state) => state.settings.projectPath)
@@ -65,7 +77,7 @@ export function ToastOverlay() {
           {toastData.action.url && <ExternalLink className="size-3" />}
         </Button>
       )}
-      {toastData.persistent && (
+      {(toastData.persistent || toastData.dismissible) && (
         <Button
           variant="unstyled"
           type="button"

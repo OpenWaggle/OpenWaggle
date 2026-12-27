@@ -1,5 +1,5 @@
 /**
- * The user lookup that tells a stale Session Host (ADR 0109): a new process runs `/usr/bin/id -un`,
+ * The user lookup that tells a stale Session Host (ADR 0110): a new process runs `/usr/bin/id -un`,
  * which prints the user's name, or the numeric user ID when the lookup fails. It must be a new
  * process: one that had looked up its user once went on succeeding after its login had ended,
  * while a child it started failed. Only macOS is checked; elsewhere the answer is `unknown`.

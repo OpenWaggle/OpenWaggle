@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { redactSecrets, redactSensitiveText, SECRET_REDACTION_RULES } from '../redact'
 
+/** A random token tail, as a host writes one: letters of both cases and digits. */
+const RANDOM = 'q7Hk2LmZ9xVb4NcR8tWp3YdF6gJs1KeA'
+
 describe('redactSensitiveText', () => {
   it('redacts private keys', () => {
     const input = '-----BEGIN RSA PRIVATE KEY-----\nMIIEow...\n-----END RSA PRIVATE KEY-----'
@@ -184,6 +187,54 @@ describe('redactSensitiveText', () => {
 
   it('redacts a password with no user name', () => {
     expect(redactSensitiveText('http://:S3cr3t@proxy:8080')).toBe('http://:[REDACTED]@proxy:8080')
+  })
+
+  // redact.ts had no source control host's token but ghp_ and github_pat_: the agent tools, the
+  // GitLab driver and the change-request service each kept a list, and the lists had drifted.
+  // A random tail of 20 or more holds a digit or a capital; these samples do, as real ones do.
+  it.each([
+    ['a GitLab personal token', `glpat-${RANDOM.slice(0, 20)}`],
+    ['a GitLab feature flag token', `glffct-${RANDOM.slice(0, 20)}`],
+    ['a GitLab runner registration token', `GR1348941${RANDOM.slice(0, 20)}`],
+    ['a TanStack Source token', `tsp_${RANDOM}`],
+    ['a TanStack Source agent token', `tsa_${RANDOM}`],
+    ['a TanStack Source share token', `tsh_${RANDOM}`],
+    ['a TanStack Source token from before its rename', `gfa_${RANDOM}`],
+    // redact.ts: the class stopped at `.`, and left a routable token's suffix behind.
+    ['a routable GitLab token, dots and all', `glpat-${RANDOM.slice(0, 27)}.01.0a1b2c3d4`],
+  ])('redacts %s', (_name, token) => {
+    expect(redactSensitiveText(`the host said ${token} here`)).toBe(
+      'the host said [REDACTED_TOKEN] here',
+    )
+  })
+
+  // redact.ts: `ghp_` kept its own rule with a trailing \b, so a token followed by `_` went whole
+  // while the same with `gho_` was redacted.
+  it.each(['ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_'])(
+    'redacts a %s token followed by _',
+    (prefix) => {
+      expect(redactSensitiveText(`x ${prefix}${RANDOM}_tail`)).toBe(
+        'x [REDACTED_GITHUB_TOKEN]_tail',
+      )
+    },
+  )
+
+  // redact.ts: any word with a prefix and 20 more characters went as a token.
+  it.each([
+    'src/main/tsp_xxxxxxxxxxxxxxxxxxxxxxxx.ts',
+    'tsp_helper_function_name_for_parsing_things',
+    `mona-glft-${RANDOM}`,
+  ])('leaves %s, which is no token', (text) => {
+    expect(redactSensitiveText(text)).toBe(text)
+  })
+
+  it("redacts gh's Authorization: token header, and leaves prose after the same words", () => {
+    expect(redactSensitiveText(`Authorization: token ${'0123456789abcdef'.repeat(3)}`)).toBe(
+      'Authorization: token [REDACTED_TOKEN]',
+    )
+    expect(redactSensitiveText('Authorization: token required for this route')).toBe(
+      'Authorization: token required for this route',
+    )
   })
 
   it('stays linear on a long run of dotted words', () => {

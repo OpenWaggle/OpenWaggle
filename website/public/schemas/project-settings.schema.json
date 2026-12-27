@@ -258,7 +258,8 @@
           "additionalProperties": {
             "enum": [
               "github",
-              "gitlab"
+              "gitlab",
+              "tanstack-source"
             ]
           }
         },

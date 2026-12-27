@@ -78,6 +78,12 @@ async function readCheckLog(
   return outcome
 }
 
+/**
+ * How long one read of a shown detail keeps its host's live events open: the window reads it every
+ * minute while it shows it, so a hold outlasts two of those reads and ends soon after the last.
+ */
+const SHOWN_DETAIL_LIVE_HOLD_MS = 150_000
+
 type PageSectionRequest = Exclude<ChangeRequestSectionRequest, 'checks' | 'conversation'>
 
 type NamedSection<S> = S extends string ? { readonly section: S } : never
@@ -100,9 +106,11 @@ export async function readPageSection(
   const read: ChangeRequestSectionRead = await matchBy(asObject(request), 'section')
     .with('detail', async ({ section }) => ({
       section,
-      outcome: await readByUrl(target, backend, (service, named) =>
-        readDetail(service, named, backend),
-      ),
+      outcome: await readByUrl(target, backend, (service, named) => {
+        // A shown detail reads every minute; each read keeps the host's live events open.
+        service.holdLiveEvents(named, SHOWN_DETAIL_LIVE_HOLD_MS)
+        return readDetail(service, named, backend)
+      }),
     }))
     .with('files', async ({ section, cursor, headCommit }) => ({
       section,

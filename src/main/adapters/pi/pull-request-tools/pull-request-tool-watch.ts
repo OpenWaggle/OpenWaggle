@@ -5,7 +5,7 @@ import type {
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import type { PullRequestToolEnv, ResolvedPullRequest } from './pull-request-tool-context'
 import { answered, failed } from './pull-request-tool-result'
-import { resolvePullRequest } from './pull-request-tool-target'
+import { labelOf, resolvePullRequest } from './pull-request-tool-target'
 import type { PullRequestWatchParameters } from './pull-request-tools-parameters'
 
 /*
@@ -29,9 +29,25 @@ const REFUSAL_CODES: Readonly<Record<ChangeRequestWatchRefusal, ChangeRequestFai
   finished: 'rejected',
 }
 
+/** The request a watch follows as its host writes it, where its address names a known host. */
+function watchedRequest({ identity }: SessionChangeRequestWatch) {
+  const { provider, host, owner, repository, number } = identity
+  if (provider === null || host === null || owner === null || repository === null) return {}
+  if (number === null) return {}
+  return { request: labelOf({ provider, host, owner, repository }, number), provider }
+}
+
+/** The provider every listed watch shares, which the window's label names; none when they differ. */
+function sharedProvider(watches: readonly SessionChangeRequestWatch[]) {
+  const providers = new Set(watches.map((watch) => watch.identity.provider))
+  const [only] = providers
+  return providers.size === 1 && only !== undefined && only !== null ? { provider: only } : {}
+}
+
 function watchRow(watch: SessionChangeRequestWatch) {
   const { identity } = watch
   return {
+    ...watchedRequest(watch),
     url: identity.url,
     ...(identity.number === null ? {} : { number: identity.number }),
     until: watch.watch.until,
@@ -60,6 +76,7 @@ async function start(
   if (result.status === 'refused') return failed(REFUSAL_CODES[result.reason], result.message)
   return answered({
     request: request.label,
+    provider: request.target.repository.provider,
     watching: true,
     until: result.watch.until,
     status: result.status,
@@ -75,6 +92,7 @@ async function stop(env: PullRequestToolEnv, request: ResolvedPullRequest) {
   const result = await watches.stop(env.call.sessionId, detail.value.url)
   return answered({
     request: request.label,
+    provider: request.target.repository.provider,
     watching: false,
     status: result.status,
   })
@@ -87,9 +105,8 @@ export async function watchPullRequest(
   const action = params.action ?? 'start'
   if (action === 'list') {
     const watches = env.call.backend.watches()
-    return answered({
-      watches: watches === null ? [] : (await watches.list(env.call.sessionId)).map(watchRow),
-    })
+    const listed = watches === null ? [] : await watches.list(env.call.sessionId)
+    return answered({ ...sharedProvider(listed), watches: listed.map(watchRow) })
   }
   const request = await resolvePullRequest(env, params)
   if (!request.ok) return request

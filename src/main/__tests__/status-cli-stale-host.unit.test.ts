@@ -31,7 +31,7 @@ function dependencies(overrides: Partial<StatusCliDependencies> = {}) {
   } satisfies StatusCliDependencies
 }
 
-describe('openwaggle status and a stale Session Host (ADR 0109)', () => {
+describe('openwaggle status and a stale Session Host (ADR 0110)', () => {
   const hostStatus = (userLookup: 'ok' | 'failed' | 'unknown') => async () => ({
     hostInstanceId: 'host-1',
     processId: 4242,

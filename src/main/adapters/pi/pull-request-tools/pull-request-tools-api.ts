@@ -136,3 +136,13 @@ export {
   runChangeRequestPageChannel,
   runChangeRequestPageRead,
 } from './pull-request-tools-page-channels'
+
+/**
+ * A TanStack Source checkout, by Git, and a Session's adoption fetch of a request's head load here
+ * with Work on this's head fetch, which only these read (change-request-operations.ts
+ * `checkoutChangeRequest`).
+ */
+export { checkoutChangeRequestWithGit } from '../../../services/git/change-request-git-checkout'
+export { fetchChangeRequestRef } from '../../../services/git/change-request-ref-fetch'
+/** The routing check of a push that presents a token (push-service.ts `pushResolvedRef`). */
+export { pushRoutingRefusal } from '../../../services/git/git-token-fetch'

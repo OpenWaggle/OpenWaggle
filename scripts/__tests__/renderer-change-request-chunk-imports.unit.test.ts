@@ -39,7 +39,7 @@ const FIRST_LOAD_MODULES = [
   '@/shared/hooks/useMenuKeyboard',
   '@/shared/ui/ContextMenu',
   '@/shared/ui/Spinner',
-  '@/shared/utils/source-control-presentation',
+  '@shared/utils/source-control-presentation',
   '@/queries/query-client',
   '@/shell/open-workspace-web-link',
   '@/features/chat/',

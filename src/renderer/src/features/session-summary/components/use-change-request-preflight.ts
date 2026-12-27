@@ -142,11 +142,22 @@ function browserUrlForCurrentPayload(
   )
 }
 
+/**
+ * GitLab's sign-in is glab's own, so its words name the CLI. GitHub and TanStack Source may use a
+ * token saved in Settings or a token variable instead, so theirs name the sign-in.
+ */
+function usesCli(provider: SourceControlProviderId | null | undefined) {
+  return provider === 'gitlab'
+}
+
 function blockedMessage(result: ChangeRequestPreflightResult) {
   if (!result.readiness.ok) return result.readiness.message
   const terminology = getChangeRequestTerminology(result.provider?.id)
   const host = result.provider?.host
-  return `${terminology.providerName} CLI is not authenticated${host ? ` for ${host}` : ''}.`
+  if (usesCli(result.provider?.id)) {
+    return `${terminology.providerName} CLI is not authenticated${host ? ` for ${host}` : ''}.`
+  }
+  return `Not signed in to ${terminology.providerName}${host ? ` on ${host}` : ''}.`
 }
 
 function readyMessage(result: ChangeRequestPreflightResult) {
@@ -154,8 +165,11 @@ function readyMessage(result: ChangeRequestPreflightResult) {
   const terminology = getChangeRequestTerminology(result.provider?.id)
   const account = result.readiness.status.account
   const host = result.provider?.host
-  if (account) return `${terminology.providerName} CLI ready as ${account}.`
-  return `${terminology.providerName} CLI ready${host ? ` for ${host}` : ''}.`
+  const subject = usesCli(result.provider?.id)
+    ? `${terminology.providerName} CLI ready`
+    : `Signed in to ${terminology.providerName}`
+  if (account) return `${subject} as ${account}.`
+  return `${subject}${host ? ` ${usesCli(result.provider?.id) ? 'for' : 'on'} ${host}` : ''}.`
 }
 
 export function useChangeRequestPreflight(
@@ -191,7 +205,9 @@ export function useChangeRequestPreflight(
   if (!currentInputIsSettled || preflight.isPending) {
     const view: ChangeRequestPreflightView = {
       status: 'checking',
-      message: `Checking ${expected.providerName} CLI…`,
+      message: usesCli(expectedProvider)
+        ? `Checking ${expected.providerName} CLI…`
+        : `Checking your ${expected.providerName} sign-in…`,
       nativeCreationBlocked: true,
       browserUrl: null,
       plannedHeadRef: null,

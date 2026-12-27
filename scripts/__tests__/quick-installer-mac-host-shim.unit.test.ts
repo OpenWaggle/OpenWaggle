@@ -24,7 +24,7 @@ function macShimBlock(source: string) {
  * The app writes the macOS shim when it starts and the quick installer writes it at install time;
  * both must write the same text, or the app would replace the installer's shim as outdated, and a
  * shim without the host line runs `openwaggle host` on Electron, which aborts in a shell of an
- * ended login (ADR 0109).
+ * ended login (ADR 0110).
  */
 describe('quick installer macOS shim', () => {
   itPosix('writes the same shim as the app, with a quote in the app path', async () => {

@@ -21,7 +21,6 @@ import {
 import {
   electronEnvironment,
   electronQaLaunchArguments,
-  prepareQaHome,
   qaPageMatchesAutomationIdentity,
 } from '../start-electron-qa'
 
@@ -75,20 +74,6 @@ describe('managed Electron QA launcher', () => {
     } finally {
       vi.unstubAllEnvs()
     }
-  })
-
-  it('creates the QA home, and releases the lease when it cannot', async () => {
-    const makeDirectory = vi.fn(() => Promise.resolve())
-    const release = vi.fn(() => Promise.resolve())
-    await prepareQaHome(lease, { makeDirectory, release })
-    expect(makeDirectory).toHaveBeenCalledWith(path.join('/tmp/profile', 'qa-home', '.pi', 'agent'))
-    expect(release).not.toHaveBeenCalled()
-
-    const failure = new Error('ENOSPC')
-    await expect(
-      prepareQaHome(lease, { makeDirectory: () => Promise.reject(failure), release }),
-    ).rejects.toBe(failure)
-    expect(release).toHaveBeenCalledWith(lease)
   })
 
   it.each(['OPENWAGGLE_AUTOMATION_PROJECT_MCP', 'OPENWAGGLE_AUTOMATION_VOICE_MODEL'])(

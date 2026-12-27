@@ -2,11 +2,8 @@ import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import type { ChangeRequestWrite } from '@shared/types/change-request-write'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  listChangeRequestsFromWindow,
-  writeChangeRequestFromWindow,
-} from '../change-request-page-api'
-import { pageBackend, row } from './change-request-page-fixtures'
+import { writeChangeRequestFromWindow } from '../change-request-page-api'
+import { pageBackend } from './change-request-page-fixtures'
 import { detail, fakeDriver, ok } from './change-request-service-fixtures'
 
 /*
@@ -88,47 +85,5 @@ describe('the page says new commits stopped a pinned write', () => {
       status: 'head-moved',
       message: 'New commits were pushed since you read this request. Load them, then try again.',
     })
-  })
-})
-
-describe('a GitLab host on the Pull requests page', () => {
-  // change-request-page-project-list.ts gave each view its own sentence, none of them GitLab's.
-  it('says once, for every view, that its merge requests are not listed yet', async () => {
-    const lab = {
-      provider: 'gitlab' as const,
-      host: 'gitlab.com',
-      owner: 'team',
-      repository: 'tool',
-    }
-    // The glab CLI's summaries name no author.
-    const gitlab = fakeDriver({
-      id: 'gitlab',
-      viewer: vi.fn(async () => ok({ login: 'mona' })),
-      list: vi.fn(async () => ok({ items: [row(5, lab, { author: null })], nextCursor: null })),
-    })
-    const { backend } = pageBackend([gitlab], {
-      hosts: [{ provider: 'gitlab', host: 'gitlab.com' }],
-      projects: [{ projectPath: '/work/tool', repository: lab }],
-    })
-
-    const answers = await Promise.all(
-      (['mine', 'review-requested', 'involved'] as const).map((view) =>
-        listChangeRequestsFromWindow({ view, state: 'open', filters: {} }, backend),
-      ),
-    )
-
-    expect(
-      answers.map((answer) =>
-        answer.ok && answer.value.hosts[0]?.outcome.ok === false
-          ? answer.value.hosts[0].outcome.message
-          : answer,
-      ),
-    ).toEqual(
-      Array.from(
-        { length: 3 },
-        () =>
-          "OpenWaggle does not list merge requests from gitlab.com yet. Open one from a session's Summary.",
-      ),
-    )
   })
 })

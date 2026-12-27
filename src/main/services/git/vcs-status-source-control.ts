@@ -1,4 +1,7 @@
+import type { SourceControlProviderId } from '@shared/types/change-request'
 import type { LocalVcsStatus } from '@shared/types/git'
+import type { ChangeRequestCreation } from '@shared/types/vcs'
+import { BROWSER_CREATE } from '@shared/utils/change-request-browser-url'
 import { sourceControlRepositoryKey } from '@shared/types/source-control'
 import { createLogger } from '../../logger'
 import type { PrimaryRemote } from './primary-remote'
@@ -9,6 +12,7 @@ import {
   NO_OPEN_CHANGE_REQUEST,
   type OpenChangeRequestState,
 } from '../source-control/fork-change-requests'
+import { changeRequestService } from '../source-control/change-request-service-runtime'
 import { reportFoundChangeRequest } from '../source-control/found-change-request-listener'
 import { sourceControlSettingsAccess } from '../source-control/source-control-runtime'
 import {
@@ -18,6 +22,25 @@ import {
 } from '../source-control/working-tree-source-control'
 
 const logger = createLogger('vcs-status-source-control')
+
+/**
+ * Whether a provider's host can create a request, and a draft one, as its driver says (ADR 0109),
+ * for the Session Summary; null when OpenWaggle has no driver for it or its support did not load.
+ * The remote VCS status asks while it looks the branch's request up through the same service.
+ */
+async function changeRequestCreationFor(provider: SourceControlProviderId) {
+  const outcome = await changeRequestService().use(async (service) => ({
+    ok: true as const,
+    value: service.capabilities(provider),
+  }))
+  if (!outcome.ok || outcome.value === null) return null
+  const creation: ChangeRequestCreation = {
+    create: outcome.value.create,
+    draftRequests: outcome.value.draftRequests,
+    browserCreate: BROWSER_CREATE[provider],
+  }
+  return creation
+}
 
 type LocalSourceControlState = Pick<
   LocalVcsStatus,
@@ -98,7 +121,9 @@ export async function resolveOpenChangeRequest(
   if (!refName || !primaryRemote) return NO_OPEN_CHANGE_REQUEST
   const scope = { workingPath: projectPath, refName, remote: primaryRemote }
   try {
-    return settleChangeRequest(scope, await resolveOpenChangeRequestState(projectPath, refName))
+    const { lookup, creation } = await resolveOpenChangeRequestState(projectPath, refName)
+    const state: OpenChangeRequestState = settleChangeRequest(scope, lookup)
+    return creation === undefined ? state : { ...state, changeRequestCreation: creation }
   } catch (error) {
     logger.warn('Could not look up the open change request for a working tree', {
       error: errorMessage(error),
@@ -118,18 +143,26 @@ async function resolveOpenChangeRequestState(projectPath: string, refName: strin
     probeRemote: true,
   })
   if (resolution.kind === 'undecided') {
-    return answered({ ...NO_OPEN_CHANGE_REQUEST, changeRequestAttention: resolution.attention })
+    return {
+      lookup: answered({ ...NO_OPEN_CHANGE_REQUEST, changeRequestAttention: resolution.attention }),
+    }
   }
-  if (!sourceControl) return answered(NO_OPEN_CHANGE_REQUEST)
+  if (!sourceControl) return { lookup: answered(NO_OPEN_CHANGE_REQUEST) }
   const probed =
     sourceControl.hostState.source === 'remote-refs'
       ? { sourceControlProvider: sourceControl.info, sourceControlHost: sourceControl.hostState }
       : {}
-  const current = await findCurrentChangeRequest(sourceControl, projectPath, refName, access)
+  const [current, creation] = await Promise.all([
+    findCurrentChangeRequest(sourceControl, projectPath, refName, access),
+    changeRequestCreationFor(sourceControl.info.id),
+  ])
   const attention = current.result.ok
     ? null
     : attentionForFailure(current.result, sourceControl.info)
-  return changeRequestLookupFor(sourceControl.repository, current, attention, probed)
+  return {
+    lookup: changeRequestLookupFor(sourceControl.repository, current, attention, probed),
+    creation,
+  }
 }
 
 function answered(state: ChangeRequestLookup['state']) {

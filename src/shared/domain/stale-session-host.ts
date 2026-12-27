@@ -1,5 +1,5 @@
 /**
- * Whether a Session Host is stale (ADR 0109): it still runs, but a process it starts now cannot
+ * Whether a Session Host is stale (ADR 0110): it still runs, but a process it starts now cannot
  * look up its user, because the macOS login it started in has ended. Both the Host and the asking
  * client run `/usr/bin/id -un` in a new process; this module only judges the two answers.
  */
@@ -21,7 +21,7 @@ export type UserLookupResult = (typeof USER_LOOKUP_RESULTS)[number]
  */
 export type StaleSessionHostVerdict = 'stale' | 'not-stale' | 'own-login-ended' | 'unknown'
 
-/** Judges the Host's lookup against the client's own (ADR 0109). */
+/** Judges the Host's lookup against the client's own (ADR 0110). */
 export function judgeStaleSessionHost(input: {
   readonly host: UserLookupResult
   readonly own: UserLookupResult

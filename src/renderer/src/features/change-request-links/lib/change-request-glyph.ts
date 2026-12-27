@@ -1,5 +1,9 @@
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
-import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
+import {
+  changeRequestNumberText,
+  changeRequestSite,
+  getChangeRequestTerminology,
+} from '@shared/utils/source-control-presentation'
 import {
   GitMerge,
   GitPullRequest,
@@ -48,19 +52,12 @@ export function changeRequestPresentation(
 export function changeRequestNumberLabel(
   request: Pick<LinkedChangeRequestGlyph, 'provider' | 'number'>,
 ) {
-  if (request.number === null) return ''
-  return `${request.provider === 'gitlab' ? '!' : '#'}${String(request.number)}`
+  return request.number === null ? '' : changeRequestNumberText(request.provider, request.number)
 }
 
 /** "pull request" or "merge request", by the request's provider. */
 export function changeRequestNoun(provider: LinkedChangeRequestGlyph['provider']) {
   return getChangeRequestTerminology(provider === 'gitlab' ? 'gitlab' : 'github').singular
-}
-
-/** The hosts a provider's site name stands for; any other host is named by itself. */
-const SITE_NAMES: Readonly<Record<string, string>> = {
-  'gitlab.com': 'GitLab',
-  'source.tanstack.com': 'TanStack Source',
 }
 
 /**
@@ -69,13 +66,7 @@ const SITE_NAMES: Readonly<Record<string, string>> = {
  * GitLab or TanStack Source path shape alone does not make a host theirs.
  */
 export function changeRequestSiteName(request: Pick<LinkedChangeRequestGlyph, 'provider' | 'url'>) {
-  if (request.provider === 'github') return 'GitHub'
-  try {
-    const { host } = new URL(request.url)
-    return (request.provider === null ? undefined : SITE_NAMES[host]) ?? host
-  } catch {
-    return 'the website'
-  }
+  return changeRequestSite(request.provider, request.url, 'address') ?? 'the website'
 }
 
 /** Failed checks that still matter: a merged or closed request's are history, not work. */

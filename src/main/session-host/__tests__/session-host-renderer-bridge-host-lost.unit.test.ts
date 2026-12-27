@@ -166,7 +166,7 @@ describe('a Run missing from the snapshot of a resync', () => {
     await resyncWithoutTheRun('host-restarted')
 
     expect(runCompletions()).toEqual([{ sessionId: SESSION_ID, runId: 'run-1', hostLost: true }])
-    // The new Host is checked for a login that ended (ADR 0109), and only a new one.
+    // The new Host is checked for a login that ended (ADR 0110), and only a new one.
     expect(checkStaleSessionHost).toHaveBeenCalledOnce()
   })
 

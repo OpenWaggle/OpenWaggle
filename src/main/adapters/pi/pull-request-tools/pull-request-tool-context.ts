@@ -80,7 +80,10 @@ export interface PullRequestToolOutput {
   readonly isError: boolean
 }
 
-/** What a tool's handler answers: a JSON value, or a failure whose message goes out unchanged. */
+/**
+ * What a tool's handler answers: a JSON value, or a failure. `toolOutput` redacts and cuts the
+ * failure's message and every host text member of the value.
+ */
 export type PullRequestToolAnswer =
   | { readonly ok: true; readonly value: object }
   | ChangeRequestFailure
@@ -99,6 +102,6 @@ export interface PullRequestToolEnv {
 /** A request the call named, resolved. */
 export interface ResolvedPullRequest {
   readonly target: ChangeRequestTarget
-  /** `owner/name#number`, for messages and grant keys. */
+  /** `owner/name#number` (`!number` on GitLab), for messages and grant keys. */
   readonly label: string
 }

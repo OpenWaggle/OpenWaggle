@@ -1,6 +1,7 @@
 import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type { PullRequestToolEnv } from './pull-request-tool-context'
 import { failed } from './pull-request-tool-result'
+import { labelOf } from './pull-request-tool-target'
 
 /*
  * A pinned write (a merge, auto-merge, a review with line comments) names the head commit the
@@ -53,6 +54,6 @@ export async function pinnedHead(
   }
   return failed(
     'head-moved',
-    `The head of ${target.repository.owner}/${target.repository.repository}#${String(target.number)} is ${current?.slice(0, SHORT_SHA) ?? 'unknown'}, not ${expected.slice(0, SHORT_SHA)}: it moved since you read it, or the commit is wrong. Nothing was written. ${READ_AGAIN}`,
+    `The head of ${labelOf(target.repository, target.number)} is ${current?.slice(0, SHORT_SHA) ?? 'unknown'}, not ${expected.slice(0, SHORT_SHA)}: it moved since you read it, or the commit is wrong. Nothing was written. ${READ_AGAIN}`,
   )
 }

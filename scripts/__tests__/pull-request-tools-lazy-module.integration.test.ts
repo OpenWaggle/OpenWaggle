@@ -12,7 +12,7 @@ import {
 } from '../../src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file'
 import { loadPullRequestToolsModule } from '../../src/main/adapters/pi/pull-request-tools/pull-request-tools-extension'
 import { sharedModuleCopyFailures } from '../main-bundle-lazy-modules'
-import { packageMembersRead } from '../package-members-read'
+import { packageMembersRead, sourcePeerMembersRead } from '../package-members-read'
 import { PULL_REQUEST_TOOLS_LAZY_MODULE } from '../vite/pull-request-tools-lazy-module'
 import { MAIN_LAZY_MODULE_DEFINE } from '../vite/main-lazy-module-define'
 import { buildMainLazyModule } from '../vite/main-lazy-modules'
@@ -121,6 +121,25 @@ describe('the emitted pull request tools module', () => {
     expect(Object.keys(handedOver?.[peer] ?? {}).toSorted()).toEqual(read.names)
   })
 
+  // A whole namespace handed over keeps every export of the file in the main bundle.
+  it('is handed exactly the members it reads of each source peer', async () => {
+    const modules = await Promise.all(
+      mapSources
+        .filter((source) => source.startsWith('src/'))
+        .map(async (file) => ({ file, source: await readFile(path.resolve(file), 'utf8') })),
+    )
+    const mismatched = Object.entries(handedOver ?? {})
+      .filter(([peer]) => peer.startsWith('src/') && peer !== 'src/shared/schema.ts')
+      .flatMap(([peer, given]) => {
+        const read = sourcePeerMembersRead(modules, peer)
+        const handed = Object.keys(given).toSorted()
+        const exact = read.unlisted.length === 0 && read.names.join() === handed.join()
+        return exact ? [] : [{ peer, read, handed }]
+      })
+
+    expect(mismatched).toEqual([])
+  })
+
   it('lists every package peer the tools import', () => {
     expect(Object.keys(handedOver ?? {}).filter((name) => !name.startsWith('src/'))).toEqual([
       ...PULL_REQUEST_TOOLS_PEER_PACKAGES,
@@ -133,6 +152,21 @@ describe('the emitted pull request tools module', () => {
     expect(typeof api?.configureSessionSourceControl).toBe('function')
     expect(typeof api?.runChangeRequestPageRead).toBe('function')
     expect(typeof api?.runChangeRequestPageChannel).toBe('function')
+    expect(typeof api?.checkoutChangeRequestWithGit).toBe('function')
+  })
+
+  // Only Work on this and a TanStack Source checkout run these Git steps, so the main bundle
+  // starts without them and hands over what they read.
+  it("holds Work on this's head fetch and the Git checkout, not the main bundle", () => {
+    expect(mapSources).toEqual(
+      expect.arrayContaining([
+        'src/main/services/git/change-request-work-on-head.ts',
+        'src/main/services/git/change-request-git-checkout.ts',
+      ]),
+    )
+    expect(Object.keys(handedOver ?? {})).not.toContain(
+      'src/main/services/git/change-request-work-on-head.ts',
+    )
   })
 
   it("keeps, finds and revokes an approval in this machine's file through the peers", async () => {

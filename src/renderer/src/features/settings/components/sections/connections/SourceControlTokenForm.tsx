@@ -11,15 +11,24 @@ import {
 import { sourceControlTokenPage } from './source-control-token-page'
 
 /**
- * What the token is for, from what the GitHub driver does with it: pull requests and their
- * reviews, files and merges (contents), checks and their logs, and re-running workflows.
+ * What the token is for, from what each driver does with it. GitHub: pull requests and their
+ * reviews, files and merges (contents), checks and their logs, and re-running workflows. TanStack
+ * Source: its repositories and pull requests; its personal tokens start with `tsp_`.
  */
+const TOKEN_NEEDS: Readonly<Partial<Record<TokenTarget['provider'], string>>> = {
+  github:
+    'It needs to read and write pull requests and contents, read checks, and re-run workflows.',
+  'tanstack-source':
+    'It needs read and write access to repositories and pull requests. A personal token starts with tsp_.',
+}
+
 function TokenHint({ target, id }: { readonly target: TokenTarget; readonly id: string }) {
-  if (target.provider !== 'github') return null
+  const needs = TOKEN_NEEDS[target.provider]
+  if (needs === undefined) return null
   const page = sourceControlTokenPage(target.provider, target.host)
   return (
     <p id={id} className="basis-full text-xs leading-5 text-text-tertiary">
-      It needs to read and write pull requests and contents, read checks, and re-run workflows.
+      {needs}
       {page === null ? null : (
         <>
           {' '}
@@ -68,7 +77,8 @@ export function SourceControlTokenForm({
     if (token.length === 0 || change.pending !== null) return
     if (await change.save(token)) onClose()
   }
-  const describedBy = [refused ? errorId : null, target.provider === 'github' ? hintId : null]
+  const hinted = TOKEN_NEEDS[target.provider] !== undefined
+  const describedBy = [refused ? errorId : null, hinted ? hintId : null]
     .filter((part) => part !== null)
     .join(' ')
   return (

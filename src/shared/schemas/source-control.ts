@@ -1,6 +1,8 @@
 import { Schema, SchemaCheck } from '@shared/schema'
+import { SOURCE_CONTROL_PROVIDER_IDS } from '@shared/types/change-request'
 import {
   CHANGE_REQUEST_OPEN_DESTINATIONS,
+  SOURCE_CONTROL_HOST_CHOICES,
   SOURCE_CONTROL_PROJECT_DECLARATION_DECISIONS,
 } from '@shared/types/source-control'
 
@@ -8,7 +10,8 @@ const MAX_HOST_LENGTH = 512
 const MAX_PATH_LENGTH = 4096
 const MAX_DECLARED_HOSTS = 100
 
-const providerSchema = Schema.Literals(['github', 'gitlab'])
+const providerSchema = Schema.Literals(SOURCE_CONTROL_PROVIDER_IDS)
+const hostChoiceSchema = Schema.Literals(SOURCE_CONTROL_HOST_CHOICES)
 const hostSchema = Schema.String.pipe(
   Schema.check(SchemaCheck.minLength(1)),
   Schema.check(SchemaCheck.maxLength(MAX_HOST_LENGTH)),
@@ -23,7 +26,7 @@ export const sourceControlConfigureRequestSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal('set-host-provider'),
     host: hostSchema,
-    provider: Schema.NullOr(Schema.Literals(['github', 'gitlab', 'unsupported'])),
+    provider: Schema.NullOr(hostChoiceSchema),
   }),
   Schema.Struct({
     kind: Schema.Literal('declare-project-host'),
@@ -90,7 +93,7 @@ const destinationSchema = Schema.Literals(CHANGE_REQUEST_OPEN_DESTINATIONS)
 export const sourceControlSettingsPatchSchema = Schema.Struct({
   changeRequestOpenDestination: Schema.optionalKey(Schema.NullOr(destinationSchema)),
   changeRequestOpenDestinationByProject: patchRecord(destinationSchema),
-  sourceControlHostProviders: patchRecord(Schema.Literals(['github', 'gitlab', 'unsupported'])),
+  sourceControlHostProviders: patchRecord(hostChoiceSchema),
   sourceControlDetectedHostProviders: patchRecord(providerSchema),
   sourceControlRepositoryAccounts: patchRecord(hostSchema),
   sourceControlChangeRequestRepositories: patchRecord(patchKeySchema),

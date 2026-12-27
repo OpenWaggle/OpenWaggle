@@ -1,4 +1,4 @@
-/** What a Session Host restart (`session-host-restart.ts`, ADR 0109) finds and how it can end. */
+/** What a Session Host restart (`session-host-restart.ts`, ADR 0110) finds and how it can end. */
 import type { UserLookupResult } from '@shared/domain/stale-session-host'
 import type { SessionHostKillDependencies, SessionHostKillRefusal } from './session-host-kill'
 import type { SessionHostReleaseDependencies, StoppingHost } from './session-host-update-release'

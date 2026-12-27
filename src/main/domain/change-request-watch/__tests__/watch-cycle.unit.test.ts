@@ -171,7 +171,8 @@ describe('Change request watch wakes', () => {
     await harness.poll()
 
     const text = harness.wake()?.text ?? ''
-    expect(text).toContain('[REDACTED_TOKEN]')
+    // A ghp_ token is redactSensitiveText's GitHub rule's, with its own marker.
+    expect(text).toContain('[REDACTED_GITHUB_TOKEN]')
     expect(text).not.toContain(token)
   })
 

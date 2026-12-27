@@ -81,7 +81,7 @@ export function interruptAllSessionRunsForUpdate() {
 }
 
 /**
- * A Session Host restart (ADR 0109): every active Run stops at once as the restart, so its
+ * A Session Host restart (ADR 0110): every active Run stops at once as the restart, so its
  * transcript says the restart stopped it. The Host already drains, so no Worker update or queued
  * Follow-up starts a Run in their place; a Run that cannot be stopped ends at the drain deadline.
  */

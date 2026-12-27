@@ -68,6 +68,7 @@ describe('pull_request_update', () => {
     expect(result.isError).toBe(false)
     expect(parsed(result)).toEqual({
       request: 'acme/app#7',
+      provider: 'github',
       applied: ['fields'],
       failed: 'addLabels',
       error: 'Label p9 does not exist.',

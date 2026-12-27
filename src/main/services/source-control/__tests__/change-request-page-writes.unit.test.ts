@@ -67,6 +67,17 @@ describe('the Pull requests page writes', () => {
     })
   })
 
+  // change-request-page-writes.ts `resultOf` answered `done` with the detail alone.
+  it("passes a write's notice on to the window", async () => {
+    const { driver, backend } = writes()
+    const notice = 'TanStack Source holds this reply for a maintainer to review.'
+    vi.mocked(driver.replyToThread)?.mockResolvedValueOnce({ ok: true, value: null, notice })
+
+    await expect(apply(backend, { action: 'reply', threadId: 't1', body: 'Yes' })).resolves.toEqual(
+      { status: 'done', detail: null, notice },
+    )
+  })
+
   it('asks to confirm a merge in words read from the request', async () => {
     const { backend } = writes()
 

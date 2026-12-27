@@ -1,21 +1,26 @@
-import type { LinkedChangeRequestIdentity } from '@shared/types/linked-change-request'
+import type {
+  LinkedChangeRequestIdentity,
+  LinkedChangeRequestProviderId,
+} from '@shared/types/linked-change-request'
 import { CircleCheck, CircleDashed, CircleX, Link2, MessageSquare } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 import {
   type ChangeRequestGlyphState,
   ChangeRequestStateGlyph,
+  changeRequestNumber,
   changeRequestStateLabel,
 } from './ChangeRequestStateGlyph'
 
 const FACT_ICON = 'mt-0.5 size-3.5 shrink-0'
 
 /** The hosts whose name a card leaves out: every other host shows before the repository. */
-const WELL_KNOWN_HOSTS: readonly string[] = ['github.com', 'gitlab.com']
+const WELL_KNOWN_HOSTS: readonly string[] = ['github.com', 'gitlab.com', 'source.tanstack.com']
 
 /**
- * Where the request lives: `acme/app` on github.com and gitlab.com, the host before it anywhere
- * else (`github.acme.com/acme/app`), and the host alone when the address names no repository.
+ * Where the request lives: `acme/app` on github.com, gitlab.com and source.tanstack.com, the host
+ * before it anywhere else (`github.acme.com/acme/app`), and the host alone when the address names
+ * no repository.
  */
 function repositoryLabel(host: string | null, repository: string | null) {
   if (host === null || WELL_KNOWN_HOSTS.includes(host)) return repository
@@ -31,11 +36,13 @@ function PreviewHeading({
   plainLink,
   repository,
   number,
+  provider,
 }: {
   readonly state: ChangeRequestGlyphState
   readonly plainLink: boolean
   readonly repository: string | null
   readonly number: number | null
+  readonly provider: LinkedChangeRequestProviderId | null
 }) {
   const label = plainLink ? null : changeRequestStateLabel(state)
   return (
@@ -50,7 +57,9 @@ function PreviewHeading({
           {repository}
         </span>
       )}
-      {number === null ? null : <span className="shrink-0">#{number}</span>}
+      {number === null ? null : (
+        <span className="shrink-0">{changeRequestNumber(provider, number)}</span>
+      )}
       {label === null ? null : (
         <>
           <span aria-hidden="true">·</span>
@@ -116,6 +125,7 @@ export function LinkedRequestPreview({ view }: { readonly view: LinkedChangeRequ
       plainLink={view.provider === null}
       repository={repositoryLabel(view.host, view.repository)}
       number={view.number}
+      provider={view.provider}
     />
   )
   if (view.provider === null) {
@@ -190,6 +200,7 @@ export function UnlinkedRequestPreview({
             : `${identity.owner}/${identity.repository}`,
         )}
         number={identity.number}
+        provider={identity.provider}
       />
       <p className="mt-1 text-xs text-text-secondary">
         {unlinkedText(identity.provider !== null, canLink)}

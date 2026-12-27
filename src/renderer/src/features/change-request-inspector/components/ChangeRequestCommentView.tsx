@@ -113,14 +113,16 @@ function CommentFooter(props: EntryProps & { readonly comment: ChangeRequestComm
   const { comment, abilities, context, url } = props
   const reactions = comment.reactions ?? []
   const actions = context.commentActions?.(comment) ?? null
-  if (!abilities.reactions && !reactions.some((r) => r.count > 0) && actions === null) return null
+  // An entry that takes no reaction, such as a GitLab approval, gets no reaction button.
+  const canReact = abilities.reactions && comment.viewerCanReact !== false
+  if (!canReact && !reactions.some((r) => r.count > 0) && actions === null) return null
   return (
     <div className="mt-1.5 flex min-w-0 flex-wrap items-start gap-1 pl-7">
       <ChangeRequestReactions
         url={url}
         subjectId={comment.id}
         reactions={reactions}
-        canReact={abilities.reactions}
+        canReact={canReact}
       />
       {actions}
     </div>

@@ -1,7 +1,13 @@
 import * as Redacted from 'effect/Redacted'
 import { describe, expect, it } from 'vitest'
 import { createProviderCredentialResolver } from '../provider-credential'
-import { cliReply, fakeGh, githubHosts, resolverDeps } from './provider-credential-test-deps'
+import {
+  CLI_MISSING,
+  cliReply,
+  fakeGh,
+  githubHosts,
+  resolverDeps,
+} from './provider-credential-test-deps'
 
 function credentialOf(result: Awaited<ReturnType<typeof resolveWith>>) {
   if (!result.ok) throw new Error(`Expected a credential, got: ${result.message}`)
@@ -25,6 +31,23 @@ function resolveWith(
 
 // ADR 0048: a write is never sent as another account than the one remembered for the repository.
 describe('the Provider credential resolver for a repository with a remembered account', () => {
+  // provider-credential-cli-lookup.ts answered a missing CLI with `account: null` whichever
+  // account it was to ask, so a push could not tell a remembered account from nobody.
+  it('names the account a missing CLI was to be asked for, and none for its active one', async () => {
+    const missing = { runCli: fakeGh({ active: CLI_MISSING, work: CLI_MISSING }) }
+    const remembered = await resolveWith(
+      {
+        ...missing,
+        rememberedAccount: async () => 'work',
+        cliHosts: async () => githubHosts('github.com', [{ login: 'work', active: false }]),
+      },
+      { operation: 'write', repository: 'acme/app' },
+    )
+
+    expect(remembered).toMatchObject({ code: 'cli-missing', account: 'work' })
+    expect(await resolveWith(missing)).toMatchObject({ code: 'cli-missing', account: null })
+  })
+
   it('falls back to the active account for a read only, and says so', async () => {
     const remembered = (held: boolean) => ({
       runCli: fakeGh({ active: cliReply('gho_me') }),

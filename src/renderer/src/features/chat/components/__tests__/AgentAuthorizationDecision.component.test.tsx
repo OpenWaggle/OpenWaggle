@@ -140,7 +140,7 @@ describe('authorization decisions', () => {
     renderPrompt({
       ...authorizationRequest(),
       title: 'Allow a pull request change?',
-      scopeKey: pullRequestScopeKey('merge', target),
+      scopeKey: pullRequestScopeKey('merge', target, 'github'),
     })
 
     expect(screen.getByText('Pull requests')).toBeInTheDocument()

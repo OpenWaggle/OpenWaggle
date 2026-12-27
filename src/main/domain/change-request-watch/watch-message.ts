@@ -68,7 +68,8 @@ function noun(request: WatchWakeRequest) {
 }
 
 function named(request: WatchWakeRequest) {
-  const reference = request.number === null ? '' : ` #${request.number}`
+  const sign = request.provider === 'gitlab' ? '!' : '#'
+  const reference = request.number === null ? '' : ` ${sign}${request.number}`
   const title = request.title === null || request.title === '' ? '' : ` "${oneLine(request.title)}"`
   return `${noun(request)}${reference}${title}`
 }

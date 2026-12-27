@@ -110,7 +110,7 @@ export async function startGuiBackend(input: {
   }).then(
     (lifecycle) => {
       sessionHostLifecycleOnce = lifecycle
-      // Restart Session Host works from here on, even before the window attaches (ADR 0109).
+      // Restart Session Host works from here on, even before the window attaches (ADR 0110).
       setGuiSessionHostClient(lifecycle.client)
       return lifecycle
     },
@@ -175,7 +175,7 @@ export async function startGuiBackend(input: {
   startupMark('desktop-native-ownership-reconciled')
   releaseGuiBackendGate()
   startupMark('gui-backend-ready')
-  // After the window is up, never on its way: whether the Host it attached to is stale (ADR 0109).
+  // After the window is up, never on its way: whether the Host it attached to is stale (ADR 0110).
   checkStaleSessionHost()
   if (!isAutomationMode()) void startGuiAutoUpdater()
   // After the window's backend is up, never on its way (#464).

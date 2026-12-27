@@ -71,7 +71,7 @@ function hostRunInterruptions(runEffect: AppEffectRunner) {
   return () => runEffect(interruptAllSessionRuns())
 }
 
-/** The Host's own `local-host-v1` commands: stop and status (ADR 0039, ADR 0047, ADR 0109). */
+/** The Host's own `local-host-v1` commands: stop and status (ADR 0039, ADR 0047, ADR 0110). */
 function dispatchHostCommand(
   runEffect: AppEffectRunner,
   input: Pick<
@@ -219,7 +219,7 @@ export async function startAppSessionHost(input: {
     },
   })
   mark('host-listening')
-  // So a restart can prove which process to kill (ADR 0109). It goes only as the profile is released:
+  // So a restart can prove which process to kill (ADR 0110). It goes only as the profile is released:
   // a Host that hangs while it stops still owns the profile and must stay provable.
   const processRecord = recordSessionHostProcess({
     databasePath: input.paths.databasePath,

@@ -1,4 +1,5 @@
-import type { SourceControlProviderId } from './change-request'
+import type { SOURCE_CONTROL_HOST_CHOICES, SourceControlProviderId } from './change-request'
+import { SOURCE_CONTROL_PROVIDER_CLIS } from './change-request'
 
 /** Where activating a Change request row goes (Change request open destination). */
 export const CHANGE_REQUEST_OPEN_DESTINATIONS = ['inspector', 'website'] as const
@@ -56,7 +57,7 @@ export interface SourceControlHostState {
   readonly source: SourceControlProviderSource | null
 }
 
-export type SourceControlCli = 'gh' | 'glab'
+export type SourceControlCli = 'gh' | 'glab' | 'src'
 
 /**
  * Something the user must do before change requests work for a Session's remote. Offline
@@ -139,14 +140,15 @@ export interface SourceControlHostTokenRemoval {
   readonly host: string
 }
 
-/** The user's choice for a host: a provider, or that it is neither GitHub nor GitLab. */
-export type SourceControlHostChoice = SourceControlProviderId | 'unsupported'
+/** The user's choice for a host: a provider, or that it runs none OpenWaggle knows. */
+export { SOURCE_CONTROL_HOST_CHOICES } from './change-request'
+export type SourceControlHostChoice = (typeof SOURCE_CONTROL_HOST_CHOICES)[number]
 
 /** One row of the Settings → Connections → Source control hosts list. */
 export interface SourceControlHostEntry {
   readonly host: string
   readonly provider: SourceControlProviderId | null
-  /** The user said this host is neither GitHub nor GitLab, so OpenWaggle stops asking. */
+  /** The user said this host runs no provider OpenWaggle knows, so OpenWaggle stops asking. */
   readonly unsupported: boolean
   readonly source: SourceControlProviderSource | null
   readonly cli: SourceControlCli | null
@@ -164,6 +166,7 @@ export interface SourceControlHostsOverview {
 export const PUBLIC_SOURCE_CONTROL_HOSTS: Readonly<Record<string, SourceControlProviderId>> = {
   'github.com': 'github',
   'gitlab.com': 'gitlab',
+  'source.tanstack.com': 'tanstack-source',
 }
 
 /** github.com, gitlab.com, and GitHub Enterprise Cloud data-residency hosts (`*.ghe.com`). */
@@ -174,7 +177,7 @@ export function publicSourceControlProvider(host: string) {
 }
 
 export function sourceControlCliForProvider(provider: SourceControlProviderId) {
-  return provider === 'github' ? ('gh' as const) : ('glab' as const)
+  return SOURCE_CONTROL_PROVIDER_CLIS[provider]
 }
 
 /**
@@ -196,6 +199,7 @@ export function isSourceControlHostName(host: string) {
 export const SOURCE_CONTROL_TOKEN_VARIABLES = {
   github: ['GITHUB_TOKEN', 'GH_TOKEN', 'GITHUB_ENTERPRISE_TOKEN', 'GH_ENTERPRISE_TOKEN'],
   gitlab: ['GITLAB_TOKEN', 'GITLAB_ACCESS_TOKEN', 'GITLAB_PRIVATE_TOKEN'],
+  'tanstack-source': ['SRC_TOKEN'],
 } as const satisfies Record<SourceControlProviderId, readonly string[]>
 
 /** The shell a sign-in command is typed into: POSIX shells, or PowerShell on Windows. */

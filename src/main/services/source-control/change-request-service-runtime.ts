@@ -1,7 +1,4 @@
-import type { SOURCE_CONTROL_PROVIDER_IDS } from '@shared/types/change-request'
-import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import { sourceControlHostKey } from '@shared/types/source-control'
-import * as Redacted from 'effect/Redacted'
 import type { GithubAccountReadOptions } from '../../adapters/source-control/github-change-requests/github-account-reads'
 import {
   GITHUB_CHANGE_REQUESTS_UNAVAILABLE,
@@ -14,80 +11,45 @@ import {
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
 import type { ChangeRequestService, ChangeRequestServiceOptions } from './change-request-service'
 import { readSourceControlCliHosts } from './cli-host-config'
+import {
+  type NameToken,
+  type ResolveCredential,
+  resolvedCredential,
+  unwrappedCredential,
+} from './change-request-provider-runtime'
+import {
+  loadGitlabDriver,
+  loadTanstackSourceDriver,
+  STANDALONE_CHANGE_REQUESTS,
+  standaloneRefusal,
+} from './change-request-provider-runtime'
 import { reportChangeRequestNotice } from './found-change-request-listener'
-import type { ProviderCredentialRequest, ProviderCredentialResult } from './provider-credential'
 import { invalidateProviderCredential, resolveProviderCredential } from './provider-credential-host'
 import { type ProviderTokenLogin, tokenLoginFor } from './provider-token-login'
 import { sourceControlSettingsAccess } from './source-control-runtime'
-import {
-  rememberingProviderForRepository,
-  rememberRepositoryAccount,
-} from './working-tree-source-control'
+import { rememberRepositoryAccount } from './working-tree-source-control'
 
 /*
- * The process's one change-request service (ADR 0098). GitHub is served by the GitHub API driver,
- * whose token comes from the Provider credential resolver and whose module loads on its first
- * call; GitLab by its CLI adapter, bound per call to the Provider account remembered for the
- * repository. Checking a request out stays on the CLI port for both (the API driver has no
- * checkout): `change-request-operations.ts` `checkoutChangeRequest`.
+ * The process's one change-request service (ADR 0098, ADR 0109). GitHub and TanStack Source are
+ * served by their API drivers, whose tokens come from the Provider credential resolver; GitLab by
+ * its `glab api` driver, with glab's own sign-in. Each driver's module loads on its first call.
+ * Checking a request out stays on the CLI port (no driver declares `checkout`):
+ * `change-request-operations.ts` `checkoutChangeRequest`.
  */
 
 let configured: LazyChangeRequestService | null = null
 let liveGithub: Promise<ReturnType<GithubChangeRequestsApi['createGithubChangeRequests']>> | null =
   null
 
-/** The CLI adapter of one provider as a change-request driver. */
-function legacyCliDriver(
-  api: GithubChangeRequestsApi,
-  id: (typeof SOURCE_CONTROL_PROVIDER_IDS)[number],
-) {
-  return api.createLegacyCliChangeRequestDriver(id, (repository) =>
-    rememberingProviderForRepository(repository, sourceControlSettingsAccess()),
-  )
-}
-
-type ResolveCredential = (request: ProviderCredentialRequest) => Promise<ProviderCredentialResult>
-
-/** The account a saved or environment token signs in as, or null when it cannot be learned. */
-type NameToken = (host: string, token: string) => Promise<string | null>
-
-/**
- * The GitHub driver's credential source over the Provider credential resolver. The token leaves
- * its `Redacted` wrapper only here, on its way to the request; a resolver failure keeps its
- * message (which names the source and account it tried) and its attention. A saved or
- * environment token names no account, so `nameToken` learns it (once per token), and a read
- * never fails for want of it.
- */
+/** The GitHub driver's credential source over the Provider credential resolver. */
 export function githubCredentialFor(
   resolve: ResolveCredential = resolveProviderCredential,
   nameToken: NameToken | null = null,
 ) {
   const credentialFor: LazyGithubChangeRequestsOptions['credentialFor'] = async (input) => {
-    const result = await resolve({
-      provider: 'github',
-      host: input.host,
-      operation: input.operation,
-      ...(input.repository === null
-        ? {}
-        : { repository: `${input.repository.owner}/${input.repository.repository}` }),
-      ...(input.account === undefined ? {} : { account: input.account }),
-    })
-    if (!result.ok) {
-      const failure: ChangeRequestFailure = {
-        ok: false,
-        code: result.code,
-        message: result.message,
-        ...(result.attention === undefined ? {} : { attention: result.attention }),
-      }
-      return failure
-    }
-    const { credential } = result
-    const token = Redacted.value(credential.token)
-    const account =
-      credential.account ??
-      (credential.source === 'cli' || nameToken === null
-        ? null
-        : await nameToken(input.host, token).catch(() => null))
+    const credential = await resolvedCredential('github', input, resolve)
+    if ('ok' in credential) return credential
+    const { token, account } = await unwrappedCredential(credential, input.host, nameToken)
     return {
       ok: true,
       token,
@@ -119,29 +81,38 @@ const LIVE_GITHUB_ACCOUNTS: GithubAccountReadOptions = {
 
 /** The live GitHub driver and token check, created once with the module; a failed load retries. */
 function liveGithubChangeRequests() {
-  liveGithub ??= loadGithubChangeRequests().then(
-    (api) =>
-      api.createGithubChangeRequests({
-        fetch: (url, init) => globalThis.fetch(url, init),
-        credentialFor: githubCredentialFor(resolveProviderCredential, (host, token) =>
-          tokenLoginFor(host, token, githubTokenLogin),
-        ),
-        // A revoked `gh` token is asked for again on the next request.
-        onUnauthorized: (host, token) => invalidateProviderCredential(host, token),
-        accounts: LIVE_GITHUB_ACCOUNTS,
-      }),
-    (error: unknown) => {
-      liveGithub = null
-      throw error
-    },
-  )
+  liveGithub ??= STANDALONE_CHANGE_REQUESTS
+    ? standaloneRefusal()
+    : loadGithubChangeRequests().then(
+        (api) =>
+          api.createGithubChangeRequests({
+            fetch: (url, init) => globalThis.fetch(url, init),
+            credentialFor: githubCredentialFor(resolveProviderCredential, (host, token) =>
+              tokenLoginFor(host, token, githubTokenLogin),
+            ),
+            // A revoked `gh` token is asked for again on the next request.
+            onUnauthorized: (host, token) => invalidateProviderCredential(host, token),
+            accounts: LIVE_GITHUB_ACCOUNTS,
+          }),
+        (error: unknown) => {
+          liveGithub = null
+          throw error
+        },
+      )
   return liveGithub
 }
 
-/** The drivers of the Session Host: the GitHub API driver and the glab CLI driver. */
+/**
+ * The drivers of the Session Host: the GitHub API driver, and the TanStack Source and GitLab
+ * drivers, each registered by its declared capabilities and loaded on its first call.
+ */
 export async function liveChangeRequestDrivers(api: GithubChangeRequestsApi) {
   const github = await liveGithubChangeRequests()
-  const drivers: readonly ChangeRequestDriver[] = [github.driver, legacyCliDriver(api, 'gitlab')]
+  const drivers: readonly ChangeRequestDriver[] = [
+    github.driver,
+    api.lazyTanstackSourceDriver(loadTanstackSourceDriver),
+    api.lazyGitlabDriver(loadGitlabDriver),
+  ]
   return drivers
 }
 
@@ -185,8 +156,14 @@ function serviceFrom(
   )
 }
 
+/**
+ * The process's service. A standalone command's answers unavailable to every call without loading
+ * the change-request module (`STANDALONE_CHANGE_REQUESTS`).
+ */
 export function changeRequestService() {
-  configured ??= serviceFrom(async (api) => ({ drivers: await liveChangeRequestDrivers(api) }))
+  configured ??= STANDALONE_CHANGE_REQUESTS
+    ? lazyChangeRequestService(standaloneRefusal)
+    : serviceFrom(async (api) => ({ drivers: await liveChangeRequestDrivers(api) }))
   return configured
 }
 

@@ -26,6 +26,16 @@ const ChangeRequestMentionChip = lazy(() =>
 )
 
 /**
+ * `!12` for a GitLab merge request's address (its `/-/merge_requests/` path, on any host), `#12`
+ * for any other, as `changeRequestNumberText` writes it. Written out here: that module is a
+ * chunk of its own, which this surface would then wait for (`renderer.chat-ready.requests`).
+ */
+function numberOfAddress(url: string, number: number) {
+  const gitlab = /^https?:\/\/[^/]+\/(?:[^?#]*\/)?-\/merge_requests\/\d+(?:[/?#]|$)/u.test(url)
+  return `${gitlab ? '!' : '#'}${String(number)}`
+}
+
+/**
  * A change request picked from the `#` list. The agent reads it as the request's web address, as
  * it reads a file chip as `@path`; the person sees its glyph, number and title.
  */
@@ -88,7 +98,9 @@ export class ChangeRequestMentionNode extends DecoratorNode<ReactNode> {
   }
 
   override decorate() {
-    const fallback = this.__mention.number === null ? 'Link' : `#${this.__mention.number}`
+    const { url, number } = this.__mention
+    // The chip's number as the address's host writes it (`!2` on GitLab) while its chunk loads.
+    const fallback = number === null ? 'Link' : numberOfAddress(url, number)
     const node: ReactNode = createElement(
       Suspense,
       { fallback },

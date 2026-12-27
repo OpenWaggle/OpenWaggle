@@ -44,7 +44,7 @@ export interface SessionRunStarter {
 export type SessionRunStopper =
   | { readonly kind: 'user' }
   | { readonly kind: 'app-update' }
-  /** A Session Host restart the person asked for (ADR 0109). */
+  /** A Session Host restart the person asked for (ADR 0110). */
   | { readonly kind: 'host-restart' }
   | { readonly kind: 'queen' }
   /** Another Session's agent; no title when that Session is gone. */

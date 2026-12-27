@@ -63,6 +63,22 @@ describe('useUIStore unit', () => {
     })
   })
 
+  describe('showNoticeToast', () => {
+    it('keeps a notice for 8 s, where a plain toast goes after 3.5 s', () => {
+      useUIStore.getState().showNoticeToast('Held for a maintainer.')
+
+      vi.advanceTimersByTime(3_600)
+      expect(useUIStore.getState().toastData).toEqual({
+        message: 'Held for a maintainer.',
+        variant: 'neutral',
+        dismissible: true,
+      })
+
+      vi.advanceTimersByTime(4_500)
+      expect(useUIStore.getState().toastMessage).toBeNull()
+    })
+  })
+
   describe('workspace navigator', () => {
     it('shares one collapsible state between code surfaces', () => {
       expect(useUIStore.getState().workspaceTreeOpen).toBe(true)
