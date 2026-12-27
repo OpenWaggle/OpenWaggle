@@ -122,6 +122,11 @@ export interface ChangeRequestCapabilities {
   readonly activity: boolean
   /** Checks with ids that stay the same between reads of one head. */
   readonly checks: boolean
+  /**
+   * Each listed request's summary says how its checks stand (`checksState`), so a list can be
+   * filtered by them. A host whose list carries no rollup answers `unknown` on every row.
+   */
+  readonly listChecks: boolean
   readonly checkLogs: boolean
   readonly rerunChecks: boolean
   /** Changed files with line counts, and one file's patch. */
@@ -179,6 +184,7 @@ export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   hostListFilters: [],
   activity: false,
   checks: false,
+  listChecks: false,
   checkLogs: false,
   rerunChecks: false,
   diff: false,

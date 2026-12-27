@@ -99,4 +99,16 @@ describe('the filters a host can answer', () => {
     expect(usePullRequestsViewStore.getState().filters.draft).toBeNull()
     expect(offered()).toEqual(['Project', 'Label', 'Author'])
   })
+
+  // TanStack Source's rows do not say how their checks stand: the Host sends `checks: false`
+  // for it (change-request-page-list.ts), though a request's Checks tab works.
+  it('leaves Checks out with TanStack Source alone, and keeps a saved Checks filter to clear', () => {
+    flagsByHost.set('source.tanstack.com', { ...PLAIN_HOST, draftRequests: true })
+    usePullRequestsViewStore.setState({ filters: { ...NO_FILTERS, checks: 'failing' } })
+    render(<PullRequestsFilterBar lists={listsOf('source.tanstack.com')} />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear the Checks filter' }))
+    expect(usePullRequestsViewStore.getState().filters.checks).toBeNull()
+    expect(offered()).toEqual(['Project', 'Draft', 'Label', 'Author'])
+  })
 })

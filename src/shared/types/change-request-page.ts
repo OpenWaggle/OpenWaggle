@@ -52,13 +52,20 @@ export interface ChangeRequestHostRows {
 /**
  * What a host's driver can list, for the page to offer only that (ADR 0109): the states it lists,
  * whether it lists across the host, the filters it applies itself in a host-wide list, and whether
- * its requests have checks, drafts and labels at all, which is what a filter chip needs to be of
- * use (the Host applies every filter to the rows it read, whatever the driver filters itself).
+ * its rows say how their checks stand and its requests have drafts and labels at all, which is
+ * what a filter chip needs to be of use (the Host applies every filter to the rows it read,
+ * whatever the driver filters itself).
  */
 export type ChangeRequestListCapabilities = Pick<
   ChangeRequestCapabilities,
-  'listStates' | 'hostWideList' | 'hostListFilters' | 'checks' | 'draftRequests' | 'labels'
->
+  'listStates' | 'hostWideList' | 'hostListFilters' | 'draftRequests' | 'labels'
+> & {
+  /**
+   * The host's rows say how their checks stand (the driver's `listChecks`), so the Checks filter
+   * can keep some. Not whether a request's Checks tab works: that is the driver's `checks`.
+   */
+  readonly checks: boolean
+}
 
 /** One host's part of a list: its rows, or why it could not be read. One host never fails another. */
 export interface ChangeRequestHostList {

@@ -16,6 +16,7 @@ export const GITLAB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   hostListFilters: ['draft', 'labels'],
   activity: true,
   checks: true,
+  listChecks: true,
   checkLogs: true,
   rerunChecks: true,
   diff: true,

@@ -98,7 +98,8 @@ const FILTER_NEEDS: Partial<Record<PullRequestFilterChip, 'checks' | 'draftReque
 
 /**
  * Whether "+ Filter" offers `chip`: some host on the page can say what it filters on, or does not
- * say what it can do. A host without checks has no row the Checks filter could keep.
+ * say what it can do. A host whose rows do not say how their checks stand (TanStack Source) has no
+ * row the Checks filter could keep.
  */
 export function offersFilter(chip: PullRequestFilterChip, parts: readonly ChangeRequestHostList[]) {
   const flag = FILTER_NEEDS[chip]

@@ -89,12 +89,14 @@ async function listAcrossHost(
 }
 
 function listCapabilities(capabilities: ChangeRequestCapabilities) {
-  const { listStates, hostWideList, hostListFilters, checks, draftRequests, labels } = capabilities
+  const { listStates, hostWideList, hostListFilters, listChecks, draftRequests, labels } =
+    capabilities
   const value: ChangeRequestListCapabilities = {
     listStates,
     hostWideList,
     hostListFilters,
-    checks,
+    // Whether the rows say how their checks stand, which the Checks filter needs.
+    checks: listChecks,
     draftRequests,
     labels,
   }

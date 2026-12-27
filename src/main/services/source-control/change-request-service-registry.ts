@@ -61,7 +61,9 @@ export function effectiveCapabilities(driver: ChangeRequestDriver) {
   for (const [flag, methods] of FLAG_METHODS) {
     effective[flag] = declared[flag] && methods.every((method) => driver[method] !== undefined)
   }
-  effective.hostListFilters = effective.hostWideList ? declared.hostListFilters : []
+  effective.hostListFilters = effective.hostWideList
+    ? declared.hostListFilters.filter((filter) => filter !== 'checks' || declared.listChecks)
+    : []
   const acts = driver.runAction !== undefined
   effective.actions = acts ? declared.actions : []
   const merges = effective.actions.some(

@@ -55,6 +55,8 @@ import { readDiffFiles, readFileContents, readFilePatch } from './source-driver-
  * - `forkLookups`: a repository's `parent` and a fork's head owner were not seen in a live reply.
  * - `reactions`: Source's reactions are MCP tools with no documented REST route.
  * - `viewedFilesOnHost`: Source keeps no viewed-file marks.
+ * - `listChecks`: Source's list and search rows carry no checks rollup, only the head commit, so
+ *   every row says `unknown`. A row's rollup would cost one `check-runs` read per row.
  * - `enable-auto-merge`: Source's auto-merge takes no head, so a push after it is turned on would
  *   merge unseen. `disable-auto-merge` is on: it needs no pin.
  * - `delete-branch`: Source deletes a head branch only within a merge, which the contract's merge
