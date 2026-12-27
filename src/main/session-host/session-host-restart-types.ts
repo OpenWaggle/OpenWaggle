@@ -1,6 +1,7 @@
 /** What a Session Host restart (`session-host-restart.ts`, ADR 0109) finds and how it can end. */
 import type { UserLookupResult } from '@shared/domain/stale-session-host'
-import type { SessionHostKillRefusal } from './session-host-kill'
+import type { SessionHostKillDependencies, SessionHostKillRefusal } from './session-host-kill'
+import type { SessionHostReleaseDependencies, StoppingHost } from './session-host-update-release'
 
 /** What the Host said about itself in `local-host-v1` status. */
 export interface SessionHostStatus {
@@ -51,3 +52,26 @@ export type SessionHostRestartOutcome =
   /** The Host that answers afterwards is still the old instance. */
   | { readonly state: 'not-replaced'; readonly hostInstanceId: string }
   | { readonly state: 'start-failed'; readonly detail: string }
+
+/** How a client looks at, asks, ends and starts Hosts. */
+export interface SessionHostRestartDependencies {
+  readonly lookUpOwnUser: () => Promise<UserLookupResult>
+  /** Never starts a Host. */
+  readonly inspect: () => Promise<InspectedSessionHost>
+  /** Asks about the Runs a restart stops: a count, or `null` when unknown. True goes on. */
+  readonly confirmRuns: (activeRuns: number | null) => Promise<boolean>
+  /** Sends the restart stop; throws when the Host is gone or does not answer. */
+  readonly requestStop: () => Promise<StoppingHost>
+  /** Whether a failed stop request means no Host is listening any more. */
+  readonly isHostGone: (error: unknown) => boolean
+  /** Whether it means the Host did not answer, rather than that it refused. */
+  readonly isUnanswered: (error: unknown) => boolean
+  readonly release: Pick<SessionHostReleaseDependencies, 'probe' | 'processExists'>
+  readonly kill: Omit<SessionHostKillDependencies, 'now' | 'wait' | 'processExists'>
+  /** Starts a Host, or attaches to one another client started; returns its instance id. */
+  readonly start: () => Promise<string>
+  /** Restarts the systemd user service that runs the Host; present only when one does. */
+  readonly restartService?: () => Promise<string | undefined>
+  readonly now: () => number
+  readonly wait: (milliseconds: number) => Promise<void>
+}
