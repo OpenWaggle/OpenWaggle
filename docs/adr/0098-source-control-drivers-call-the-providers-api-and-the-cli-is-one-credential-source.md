@@ -17,7 +17,7 @@ The **Session Host** will call each **Source control provider**'s API itself. Th
 | Provider | Transport |
 | --- | --- |
 | GitHub | GraphQL for reads and most writes; REST for check logs, re-runs and media |
-| TanStack Source, when added | Its REST API (`/api/v1`) |
+| TanStack Source | Its REST API (`/api/v1`), ADR 0109 |
 | GitLab | `glab api` |
 
 GitLab stays on its CLI because `glab` already handles self-hosted instances, custom certificate authorities and the SSH-host mapping. Its driver can move to direct calls later without changing the contract.

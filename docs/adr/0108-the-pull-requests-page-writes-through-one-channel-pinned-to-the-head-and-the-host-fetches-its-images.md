@@ -45,7 +45,7 @@ Issue #702's Pull requests page (PR 4) lets a person act on any request their ac
 ## Consequences
 
 - Twenty write actions add one preload method. With review drafts, Work on this and linked Sessions, slice 2 adds four preload methods in all.
-- The image fetch and the compare read are GitHub's. The GitLab drivers answer `unsupported` for both until they implement them.
+- The image fetch is GitHub's alone. The GitLab and TanStack Source drivers (ADR 0109) declare `images` off, so the screen shows the alt text and a link. The read at a commit (`diffAtCommit`) is GitHub's and GitLab's, which reads it through `glab api`. TanStack Source declares it off, so its Code tab keeps what it read until "Load new commits".
 - An image an edit removed keeps showing until it leaves the driver's cache, because a cached image is answered before the item's `bodyHTML` is read again. A new image is read at once.
 - On GitHub Enterprise Server, images on the instance's own host may need a signed-in browser session, which the Host does not have. They then answer `fetch-failed`, and the screen falls back to the alt text and a link.
 - A list read at a commit on GitHub shows at most 300 files, and a list the head moved under stops at the pages already read. Wherever the tab lists fewer files than the request has and no page follows, it says why where the list ends and in its toolbar, with a link to every file on the host. A file past the 300 answers with a sentence that sends the person to GitHub.
