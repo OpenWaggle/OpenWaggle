@@ -68,7 +68,7 @@ function status(id: number, overrides: object = {}) {
 }
 
 describe('GitLab checks', () => {
-  it('lists the head pipeline, its jobs and the statuses other systems set', async () => {
+  it('lists the head pipeline, its jobs and the statuses of other pipelines', async () => {
     const { driver, calls } = gitlab([
       checksData([
         job(91, { status: 'FAILED' }),
@@ -77,7 +77,8 @@ describe('GitLab checks', () => {
       ok([
         status(7),
         status(8, { status: 'running', description: null }),
-        status(9, { target_url: `https://${HOST}/acme/platform/app/-/jobs/91` }),
+        // The job's own status, which every CI job also is, in the head pipeline.
+        status(91, { name: 'job-91', target_url: null, pipeline_id: 500 }),
       ]),
     ])
     const checks = await driver.checks?.(TARGET)

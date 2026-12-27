@@ -21,7 +21,11 @@ import { httpsLink } from '../change-request-driver-support'
 
 /*
  * A request's checks: its head pipeline as one row, the pipeline's latest jobs, and the commit
- * statuses other systems set on the head commit. Ids say which is which (`pipeline:<id>`,
+ * statuses of other pipelines on the head commit. Every CI job is a commit status too, and the
+ * pipeline's jobs already hold the statuses other systems set on it (`pipeline.jobs` resolves to
+ * `pipeline.statuses`, and GitLab files an external status under the newest pipeline of its
+ * commit, `Ci::CreateCommitStatusService`), so the statuses of the head pipeline are left out; a
+ * CI job's status has no `target_url` (GitLab 19.6) and cannot be told apart otherwise. Ids say which is which (`pipeline:<id>`,
  * `job:<id>`, `status:<id>`), so logs and re-runs know what to call. Two calls: one GraphQL read
  * of the pipeline and its jobs, one REST read of the head commit's statuses.
  */
@@ -95,6 +99,7 @@ const StatusesSchema = Schema.Array(
     started_at: Schema.NullOr(Schema.String),
     finished_at: Schema.NullOr(Schema.String),
     allow_failure: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+    pipeline_id: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   }),
 )
 
@@ -156,11 +161,6 @@ function jobRow(host: string, job: GitlabJob, pipelineRequired: boolean | null) 
   return row
 }
 
-/** A status a GitLab CI job set (its address is a job page on this host) is already a job row. */
-function isJobStatus(host: string, url: string | null) {
-  return url !== null && url.startsWith(`https://${host}/`) && /\/-\/jobs\/\d+$/u.test(url)
-}
-
 const STATUS_SEVERITY: readonly ChangeRequestChecksState[] = [
   'unknown',
   'none',
@@ -178,7 +178,12 @@ function isQuietFailure(failure: ChangeRequestFailure) {
   return failure.code === 'not-found' || failure.code === 'forbidden'
 }
 
-async function readStatuses(api: GitlabApi, target: ChangeRequestTarget, sha: string) {
+async function readStatuses(
+  api: GitlabApi,
+  target: ChangeRequestTarget,
+  sha: string,
+  headPipelineId: number | null,
+) {
   const reply = await api.rest(
     {
       path: `${projectSegment(target.repository)}/repository/commits/${encodeURIComponent(sha)}/statuses`,
@@ -188,7 +193,7 @@ async function readStatuses(api: GitlabApi, target: ChangeRequestTarget, sha: st
   )
   if (!reply.ok) return isQuietFailure(reply) ? ok({ rows: [], truncated: true }) : reply
   const rows = reply.value
-    .filter((status) => !isJobStatus(api.host, status.target_url))
+    .filter((status) => headPipelineId === null || status.pipeline_id !== headPipelineId)
     .map((status) => {
       const row: ChangeRequestCheck = {
         id: `status:${status.id}`,
@@ -223,7 +228,12 @@ export async function readChecks(api: GitlabApi, target: ChangeRequestTarget) {
   const statuses =
     diffHeadSha === null
       ? ok({ rows: [], truncated: false })
-      : await readStatuses(api, target, diffHeadSha)
+      : await readStatuses(
+          api,
+          target,
+          diffHeadSha,
+          headPipeline === null ? null : idNumber(headPipeline.id),
+        )
   if (!statuses.ok) return statuses
   const pipelineRows =
     headPipeline === null

@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
 import { fakeGlab, type GlabReply } from './gitlab-driver-fixtures'
-import { LIVE_TARGET, liveMergeRequest, liveSummaryNode } from './gitlab-live-replies'
+import {
+  LIVE_CHECKS,
+  LIVE_STATUSES,
+  LIVE_TARGET,
+  liveMergeRequest,
+  liveSummaryNode,
+} from './gitlab-live-replies'
 
 /* Faults a private project on a self-managed GitLab 19.6 showed, against its recorded replies. */
 
@@ -36,5 +42,16 @@ describe('GitLab 19.6 Free, recorded', () => {
       ok: true,
       value: { reviewDecision: 'approved' },
     })
+  })
+
+  it('readStatuses leaves out the head pipeline jobs that GitLab also lists as commit statuses', async () => {
+    const { driver } = gitlab([LIVE_CHECKS, LIVE_STATUSES])
+    const checks = await driver.checks?.(LIVE_TARGET)
+    expect(checks?.ok === true ? checks.value.checks.map((check) => check.id) : checks).toEqual([
+      'pipeline:900',
+      'job:903',
+      'job:902',
+      'job:901',
+    ])
   })
 })

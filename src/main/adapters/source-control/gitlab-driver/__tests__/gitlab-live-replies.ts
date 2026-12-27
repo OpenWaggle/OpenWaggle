@@ -79,3 +79,72 @@ export function liveSummaryNode(overrides: object = {}) {
 export function liveMergeRequest(node: unknown) {
   return liveAnswer(200, { data: { project: { mergeRequest: node } } })
 }
+
+const LIVE_HEAD = '1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b'
+
+function liveJob(id: number, name: string, status: string) {
+  return {
+    id: `gid://gitlab/Ci::Build/${id}`,
+    name,
+    status,
+    allowFailure: false,
+    webPath: `/acme/tools/widgets/-/jobs/${id}`,
+    startedAt: '2027-01-04T08:00:10Z',
+    finishedAt: '2027-01-04T08:00:20Z',
+    stage: { name: 'test' },
+  }
+}
+
+/** The checks query of a request whose head pipeline ran three jobs, two failing. */
+export const LIVE_CHECKS = liveAnswer(200, {
+  data: {
+    project: {
+      onlyAllowMergeIfPipelineSucceeds: false,
+      mergeRequest: {
+        diffHeadSha: LIVE_HEAD,
+        headPipeline: {
+          id: 'gid://gitlab/Ci::Pipeline/900',
+          iid: '2',
+          status: 'FAILED',
+          path: '/acme/tools/widgets/-/pipelines/900',
+          startedAt: '2027-01-04T08:00:05Z',
+          finishedAt: '2027-01-04T08:00:20Z',
+          jobs: {
+            pageInfo: { hasNextPage: false },
+            nodes: [
+              liveJob(903, 'fail-too', 'FAILED'),
+              liveJob(902, 'fail', 'FAILED'),
+              liveJob(901, 'pass', 'SUCCESS'),
+            ],
+          },
+        },
+      },
+    },
+  },
+})
+
+function liveStatus(id: number, name: string, status: string) {
+  return {
+    id,
+    sha: LIVE_HEAD,
+    ref: 'fail/checks',
+    status,
+    name,
+    target_url: null,
+    description: null,
+    created_at: '2027-01-04T08:00:00.000Z',
+    started_at: '2027-01-04T08:00:10.000Z',
+    finished_at: '2027-01-04T08:00:20.000Z',
+    allow_failure: false,
+    coverage: null,
+    pipeline_id: 900,
+    author: { id: 7, username: 'mona', name: 'Mona Lisa', state: 'active' },
+  }
+}
+
+/** The head commit's statuses: the same three jobs, as GitLab lists every CI job. */
+export const LIVE_STATUSES = liveAnswer(200, [
+  liveStatus(901, 'pass', 'success'),
+  liveStatus(902, 'fail', 'failed'),
+  liveStatus(903, 'fail-too', 'failed'),
+])
