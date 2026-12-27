@@ -51,6 +51,7 @@ export async function listPullRequests(env: PullRequestToolEnv, params: PullRequ
     ...(involving === undefined
       ? { repository: `${repository.value.owner}/${repository.value.repository}` }
       : { host: repository.value.host, involving }),
+    provider: repository.value.provider,
     state,
     requests: kept,
     // A cursor would page past the rows left out, so it comes only with the whole page.

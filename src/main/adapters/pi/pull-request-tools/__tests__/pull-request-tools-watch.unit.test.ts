@@ -161,8 +161,11 @@ describe('pull_request_watch', () => {
     const result = await run('pull_request_watch', { action: 'list' })
 
     expect(parsed(result)).toEqual({
+      provider: 'github',
       watches: [
         {
+          request: 'acme/app#7',
+          provider: 'github',
           url: URL,
           number: 7,
           until: 'closed',

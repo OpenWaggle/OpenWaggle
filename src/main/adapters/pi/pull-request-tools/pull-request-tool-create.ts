@@ -11,7 +11,7 @@ import { unsupportedWrite } from './pull-request-tool-capabilities'
 import type { PullRequestToolEnv } from './pull-request-tool-context'
 import { answered, failed } from './pull-request-tool-result'
 import { summaryRow } from './pull-request-tool-sections'
-import { namedRepository, sessionSourceControl } from './pull-request-tool-target'
+import { labelOf, namedRepository, sessionSourceControl } from './pull-request-tool-target'
 import type { PullRequestCreateParameters } from './pull-request-tools-parameters'
 
 /*
@@ -139,6 +139,8 @@ export async function createPullRequest(
     title: created.value.title,
   })
   return answered({
+    request: labelOf(target, created.value.number),
+    provider: target.provider,
     created: summaryRow(created.value, false),
     headCommit: created.value.headCommit,
     linkedToSession: linked === 'linked' || linked === 'unchanged',

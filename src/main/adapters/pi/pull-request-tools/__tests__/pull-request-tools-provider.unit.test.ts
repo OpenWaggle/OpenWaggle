@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { SessionId } from '@shared/types/brand'
+import type { SessionChangeRequestWatch } from '@shared/types/linked-change-request'
+import { describe, expect, it, vi } from 'vitest'
 import {
   detail,
   ok,
@@ -22,7 +24,38 @@ const HEAD = 'abc1234'
 function onGitlab() {
   return pullRequestToolsHarness({
     resolveRemote: () => GITLAB,
-    driver: { id: 'gitlab', detail: async () => ok(detail({ headCommit: HEAD })) },
+    sessionRepository: GITLAB,
+    capabilities: { create: true, checks: true, checkLogs: true },
+    driver: {
+      id: 'gitlab',
+      detail: async () => ok(detail({ headCommit: HEAD })),
+      create: async () => ok(detail({ number: 3 })),
+      list: async () => ok({ items: [detail({ number: 3 })], nextCursor: null }),
+      checkLogs: async () => ok([]),
+    },
+  })
+}
+
+function watchOn(provider: SessionChangeRequestWatch['identity']['provider'], number: number) {
+  const watch: SessionChangeRequestWatch = {
+    sessionId: SessionId('session-1'),
+    key: `${String(provider)}/${String(number)}`,
+    identity: {
+      url: GITLAB_URL,
+      provider,
+      host: 'gitlab.com',
+      owner: 'acme',
+      repository: 'app',
+      number,
+    },
+    watch: { until: 'closed', startedBy: 'agent-tool', startedAt: 1_000, checksRunning: false },
+  }
+  return watch
+}
+
+function listing(watches: readonly SessionChangeRequestWatch[]) {
+  return pullRequestToolsHarness({
+    watches: { start: vi.fn(), stop: vi.fn(), list: vi.fn(async () => watches) },
   })
 }
 
@@ -55,5 +88,49 @@ describe('the provider and sign of the request a tool answers about', () => {
     const result = await run('pull_request_read', { number: 7 })
 
     expect(parsed(result)).toMatchObject({ request: 'acme/app#7', provider: 'github' })
+  })
+
+  it('names gitlab and the new merge request in a create answer', async () => {
+    const { run } = onGitlab()
+
+    const result = await run('pull_request_create', { title: 'Fix' })
+
+    expect(parsed(result)).toMatchObject({ request: 'acme/app!3', provider: 'gitlab' })
+  })
+
+  it('names gitlab in a list answer and a check logs answer', async () => {
+    const { run } = onGitlab()
+
+    const list = await run('pull_request_list', {})
+    const logs = await run('pull_request_checks', { number: 3, action: 'logs', checkIds: ['c1'] })
+
+    expect(parsed(list)).toMatchObject({ provider: 'gitlab' })
+    expect(parsed(logs)).toMatchObject({ request: 'acme/app!3', provider: 'gitlab' })
+  })
+
+  it('names each watched request, and the provider all the watches share', async () => {
+    const { run } = listing([watchOn('gitlab', 3), watchOn('gitlab', 4)])
+
+    const result = await run('pull_request_watch', { action: 'list' })
+
+    expect(parsed(result)).toMatchObject({
+      provider: 'gitlab',
+      watches: [
+        { request: 'acme/app!3', provider: 'gitlab' },
+        { request: 'acme/app!4', provider: 'gitlab' },
+      ],
+    })
+  })
+
+  it('names no provider for watches on two providers, or a watch on an unknown host', async () => {
+    const mixed = await listing([watchOn('gitlab', 3), watchOn('github', 4)]).run(
+      'pull_request_watch',
+      { action: 'list' },
+    )
+    const unknown = await listing([watchOn(null, 5)]).run('pull_request_watch', { action: 'list' })
+
+    expect(parsed(mixed)).not.toHaveProperty('provider')
+    expect(parsed(unknown)).not.toHaveProperty('provider')
+    expect(parsed(unknown)).not.toHaveProperty('watches.0.request')
   })
 })

@@ -50,6 +50,7 @@ async function checkIds(
 async function logs(
   env: PullRequestToolEnv,
   target: ChangeRequestTarget,
+  label: string,
   params: PullRequestChecksParameters,
 ) {
   const ids = await checkIds(env, target, params.checkIds)
@@ -64,6 +65,8 @@ async function logs(
   const share =
     Math.floor(PULL_REQUEST_SECTIONS_BYTES / Math.max(1, read.value.length)) - LOG_ENTRY_BYTES
   return answered({
+    request: label,
+    provider: target.repository.provider,
     logs: read.value.map((log) => ({
       checkId: log.checkId,
       name: log.name,
@@ -114,7 +117,7 @@ export async function pullRequestChecks(
   const request = await resolvePullRequest(env, params)
   if (!request.ok) return request
   const { target, label } = request.value
-  if (params.action === 'logs') return logs(env, target, params)
+  if (params.action === 'logs') return logs(env, target, label, params)
   if (params.action === 'rerun') return rerun(env, target, label, params)
   const checks = await env.service((service) => service.checks(target))
   if (!checks.ok) return checks
