@@ -1,3 +1,4 @@
+import type { ChangeRequestComment } from '@shared/types/change-request-conversation'
 import { describe, expect, it, vi } from 'vitest'
 import {
   detail,
@@ -117,5 +118,111 @@ describe('host text inside a pull request tool success', () => {
     expect(result.isError).toBe(true)
     expectGuarded(result.text)
     expect(result.text.length).toBeLessThan(CUT_AT + SAID.length)
+  })
+})
+
+/** HOST_TEXT_MEMBERS in pull-request-tool-result.ts: names reserved for host text. */
+const RESERVED = ['error', 'detail', 'notice', 'message']
+
+/** Every member name in a JSON value, at any depth. */
+function memberNames(value: unknown): string[] {
+  if (Array.isArray(value)) return value.flatMap(memberNames)
+  if (value === null || typeof value !== 'object') return []
+  return Object.entries(value).flatMap(([key, item]) => [key, ...memberNames(item)])
+}
+
+function aComment(id: string) {
+  const entry: ChangeRequestComment = {
+    id,
+    kind: 'comment',
+    author: { login: 'ana' },
+    body: 'Looks good.',
+    createdAt: 't',
+    editedAt: null,
+    url: null,
+  }
+  return entry
+}
+
+describe('the names reserved for host text', () => {
+  // pull-request-tool-result.ts, HOST_TEXT_MEMBERS: a content member under one of these names
+  // would be cut and redacted as host text. No call below has host text to give.
+  it('names no content member of a successful answer error, detail, notice or message', async () => {
+    const { run } = pullRequestToolsHarness({
+      capabilities: {
+        activity: true,
+        checks: true,
+        checkLogs: true,
+        diff: true,
+        create: true,
+        edit: true,
+        listStates: ['open'],
+      },
+      driver: {
+        list: async () => ok({ items: [detail({ number: 7 })], nextCursor: null }),
+        activity: async () =>
+          ok({
+            conversation: [aComment('c1')],
+            reviewThreads: [
+              {
+                id: 't1',
+                path: 'a.ts',
+                line: 1,
+                side: 'right' as const,
+                resolved: false,
+                outdated: false,
+                comments: [aComment('t1-c')],
+              },
+            ],
+            timeline: [],
+            truncated: false,
+          }),
+        checks: async () =>
+          ok({
+            headCommit: 'abc',
+            state: 'failing' as const,
+            checks: [
+              { id: 'ci', name: 'CI', status: 'failed' as const, url: null, description: 'Red.' },
+            ],
+          }),
+        checkLogs: async () =>
+          ok([
+            { checkId: 'ci', name: 'CI', url: null, log: 'boom', truncated: false, detail: null },
+          ]),
+        diffFiles: async () =>
+          ok({
+            files: [
+              {
+                path: 'a.ts',
+                previousPath: null,
+                change: 'modified' as const,
+                additions: 1,
+                deletions: 1,
+              },
+            ],
+            nextCursor: null,
+          }),
+        filePatch: async () => ok({ path: 'a.ts', patch: '+a', truncated: false }),
+        create: vi.fn(async () => ok(detail())),
+        update: vi.fn(async () => ok(null)),
+      },
+    })
+
+    const answers = [
+      await run('pull_request_read', {
+        number: 7,
+        sections: ['summary', 'conversation', 'threads', 'checks', 'files', 'diff'],
+        path: 'a.ts',
+      }),
+      await run('pull_request_list', {}),
+      await run('pull_request_checks', { number: 7, action: 'logs', checkIds: ['ci'] }),
+      await run('pull_request_create', { title: 'Fix' }),
+      await run('pull_request_respond', { number: 7, action: 'comment', body: 'Done.' }),
+      await run('pull_request_update', { number: 7, title: 'Better' }),
+    ]
+
+    expect(answers.map((answer) => answer.isError)).toEqual(answers.map(() => false))
+    const names = answers.flatMap((answer) => memberNames(parsed(answer)))
+    expect(names.filter((name) => RESERVED.includes(name))).toEqual([])
   })
 })

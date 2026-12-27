@@ -21,8 +21,10 @@ const NOTE_BYTES = 64
 const HALVES = 2
 /**
  * The members of an answer that hold its host's or a failure's words, at any depth: a section's or
- * a partial update's `error`, a check's `detail`, a write's `notice`. No content member (a body, a
- * commit's headline) has one of these names.
+ * a partial update's `error`, a check's `detail`, a write's `notice`. These four names are reserved
+ * for host text in a tool answer: a content member (a body, a commit's headline) must never take
+ * one, since it would be cut and redacted. pull-request-tools-host-text.unit.test.ts walks the
+ * answers of successful calls and fails when one does.
  */
 const HOST_TEXT_MEMBERS = new Set(['error', 'detail', 'notice', 'message'])
 
