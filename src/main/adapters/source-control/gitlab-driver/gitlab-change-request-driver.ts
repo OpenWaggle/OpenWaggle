@@ -107,7 +107,7 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
     runAction: on(
       'runAction',
       (api, target: ChangeRequestTarget, input: ChangeRequestActionInput) =>
-        runAction(api, target, input, options.pause),
+        runAction(api, target, input, options),
     ),
     update: on('update', updateMergeRequest),
     comment: on('comment', addComment),

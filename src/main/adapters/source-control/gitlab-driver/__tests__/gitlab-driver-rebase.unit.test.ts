@@ -17,15 +17,26 @@ import {
  * still running, read as an updated branch.
  */
 
-function gitlab(replies: readonly GlabReply[]) {
+/** A driver whose clock moves only by its pauses and by `readMs` for each glab call. */
+function gitlab(replies: readonly GlabReply[], readMs = 0) {
   const fake = fakeGlab(replies)
   const waits: number[] = []
+  let clock = 0
   const pause = (ms: number) => {
     waits.push(ms)
+    clock += ms
     return Promise.resolve()
   }
-  return { ...fake, waits, driver: createGitlabChangeRequests({ glab: fake.glab, pause }).driver }
+  const glab: typeof fake.glab = (...args) => {
+    clock += readMs
+    return fake.glab(...args)
+  }
+  const now = () => clock
+  return { ...fake, waits, driver: createGitlabChangeRequests({ glab, pause, now }).driver }
 }
+
+const STILL_RUNNING =
+  'GitLab started the rebase and it was still running after 30 s. Read the merge request again to see whether it finished.'
 
 const MR = `${PROJECT}/merge_requests/7`
 const REBASE = { action: 'update-branch', method: 'rebase' } as const
@@ -120,9 +131,21 @@ describe('GitLab update branch by rebase', () => {
     expect(await driver.runAction?.(TARGET, REBASE)).toEqual({
       ok: true,
       value: null,
-      notice:
-        'GitLab started the rebase and it was still running after 30 s. Read the merge request again to see whether it finished.',
+      notice: STILL_RUNNING,
     })
     expect(calls).toHaveLength(22)
+  })
+
+  it('rebase stops waiting at the deadline by the clock when each read is slow', async () => {
+    // Before the deadline, twenty slow reads ran for 50 s or more under a notice saying 30 s.
+    const running = Array.from({ length: 20 }, () => state('old', null, true))
+    const { driver, calls } = gitlab([state('old', null, false), STARTED, ...running], 8_500)
+    expect(await driver.runAction?.(TARGET, REBASE)).toEqual({
+      ok: true,
+      value: null,
+      notice: STILL_RUNNING,
+    })
+    // Two calls before the wait, then three reads of 1.5 s + 8.5 s reach 30 s.
+    expect(calls).toHaveLength(5)
   })
 })

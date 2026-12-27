@@ -17,7 +17,7 @@ import {
 } from './gitlab-driver-context'
 import { merge } from './gitlab-driver-merge'
 import { mutate, requestInput, restWrite } from './gitlab-driver-mutation'
-import { type Pause, pause, rebase } from './gitlab-driver-rebase'
+import { type RebaseClock, rebase } from './gitlab-driver-rebase'
 import { repositoryOfPath } from './gitlab-driver-schemas'
 
 /*
@@ -104,7 +104,7 @@ export function runAction(
   api: GitlabApi,
   target: ChangeRequestTarget,
   input: ChangeRequestActionInput,
-  wait: Pause = pause,
+  clock: RebaseClock = {},
 ) {
   const path = mergeRequestPath(target.repository, target.number)
   const outcome: Outcome = matchBy(input, 'action')
@@ -125,7 +125,7 @@ export function runAction(
         ? Promise.resolve(
             gitlabFailure('unsupported', 'GitLab updates a source branch by rebasing it only.'),
           )
-        : rebase(api, target, wait),
+        : rebase(api, target, clock),
     )
     .exhaustive()
   return outcome

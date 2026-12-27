@@ -19,7 +19,7 @@ const logger = createLogger('gitlab-change-request-driver')
 export interface GitlabChangeRequestsOptions {
   /** The Host's glab runner (source-control CLI environment, 60 s timeout). */
   readonly glab: GlabRun
-  /** Epoch milliseconds now, for a rate limit's retry time. */
+  /** Epoch milliseconds now, for a rate limit's retry time and a rebase's deadline. */
   readonly now?: () => number
   /** The later fields each host lacks; the driver keeps one for the life of the process. */
   readonly hostFields?: HostFields

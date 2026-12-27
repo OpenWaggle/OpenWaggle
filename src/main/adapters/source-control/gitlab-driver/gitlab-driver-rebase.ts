@@ -29,9 +29,9 @@ import { restWrite } from './gitlab-driver-mutation'
  * unmoved one is read once more after a pause before it counts as failed.
  */
 
-/** How long between two reads of a rebase still running, and how many reads at most: 30 s. */
+/** How long between two reads of a rebase still running, and how long to wait in all, by the clock. */
 const REBASE_POLL_MS = 1_500
-const REBASE_POLLS = 20
+const REBASE_WAIT_MS = 30_000
 
 /** Waits `ms` milliseconds; the driver's tests pass one that does not. */
 export type Pause = (ms: number) => Promise<void>
@@ -40,6 +40,12 @@ export const pause: Pause = (ms) =>
   new Promise((resolve) => {
     setTimeout(resolve, ms)
   })
+
+/** The waits and the clock of a rebase; the driver's tests pass ones that do not wait. */
+export interface RebaseClock {
+  readonly pause?: Pause
+  readonly now?: () => number
+}
 
 const RebaseState = Schema.Struct({
   sha: Schema.NullOr(Schema.String),
@@ -81,7 +87,8 @@ function outcomeOf(before: RebaseRead, after: RebaseRead) {
   return after.merge_error === before.merge_error ? SAME_ERROR : rejected(after.merge_error)
 }
 
-export async function rebase(api: GitlabApi, target: ChangeRequestTarget, wait: Pause) {
+export async function rebase(api: GitlabApi, target: ChangeRequestTarget, clock: RebaseClock) {
+  const { pause: wait = pause, now = Date.now } = clock
   const before = await readState(api, target)
   if (!before.ok) return before
   const started = await restWrite(api, target, {
@@ -89,7 +96,9 @@ export async function rebase(api: GitlabApi, target: ChangeRequestTarget, wait: 
     path: `${mergeRequestPath(target.repository, target.number)}/rebase`,
   })
   if (!started.ok) return started
-  for (let read = 0; read < REBASE_POLLS; read += 1) {
+  // A deadline, not a count of reads: each read can take seconds on its own.
+  const deadline = now() + REBASE_WAIT_MS
+  while (now() < deadline) {
     await wait(REBASE_POLL_MS)
     const state = await readState(api, target)
     if (!state.ok) return readFailed(state)
@@ -103,6 +112,7 @@ export async function rebase(api: GitlabApi, target: ChangeRequestTarget, wait: 
     return stayed ? rejected(again.value.merge_error) : ok(null)
   }
   // GitLab took the rebase and runs it still: a success the person must know is not finished.
+  // "30 s" is REBASE_WAIT_MS.
   const running: ChangeRequestValue<null> = {
     ok: true,
     value: null,
