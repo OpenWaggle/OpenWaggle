@@ -4,6 +4,11 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { sessionSelectionAllowed, useBranchSummaryStore, useChatStore } from '@/features/chat/state'
 import { usePopOutSession } from '@/features/session-pop-out'
+import {
+  useSessionRemovalStore,
+  useSessionStore,
+  withoutRemovedSessions,
+} from '@/features/sessions/state'
 import { resolvePinnedDropNeighbours } from '../lib/pinned-sessions'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { createSidebarBranchActions } from './sidebar-branch-actions'
@@ -41,14 +46,14 @@ function createDomainActions(
     activeSessionId: state.activeSessionId,
     removalNavigation: {
       getActiveSessionId: () => useChatStore.getState().activeSessionId,
-      hasDraftSession: () => useChatStore.getState().draftSession !== null,
       getVisibleSessionIds: () => visibleSectionSessionIds(state),
       // A Session this window may not show, as one popped out, is no neighbour to land on.
       isSessionListed: (id: SessionId) =>
         sessionSelectionAllowed(id) &&
-        useChatStore
-          .getState()
-          .sessions.some((session) => String(session.id) === String(id) && !session.archived),
+        withoutRemovedSessions(
+          useSessionStore.getState().sessions,
+          useSessionRemovalStore.getState().removals,
+        ).some((session) => String(session.id) === String(id) && !session.archived),
       selectSession: (id: SessionId) => {
         clearTransientDraftContext()
         useChatStore.getState().setActiveSession(id)

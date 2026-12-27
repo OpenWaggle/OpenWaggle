@@ -1,6 +1,7 @@
 import type { SessionSummary } from '@shared/types/session'
 import { codePointLength } from '@shared/utils/code-point-length'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSessionRemovalStore, withoutRemovedSessions } from '@/features/sessions/state'
 import {
   hydrateSidebarSessions,
   querySidebarSearchPage,
@@ -128,6 +129,8 @@ export function useRemoteSidebarSessions(input: {
     )
   }, [publishSearchPage, runPage])
 
+  const removals = useSessionRemovalStore((state) => state.removals)
+
   // The compiler memoizes this merge; it is not an identity any caller depends on.
   const visibleSessions = mergeVisibleSidebarSessions({
     loadedSessions: input.loadedSessions,
@@ -137,7 +140,7 @@ export function useRemoteSidebarSessions(input: {
   })
 
   return {
-    sessions: visibleSessions,
+    sessions: withoutRemovedSessions(visibleSessions, removals),
     hasMore,
     loadMore,
   }
