@@ -174,7 +174,8 @@ export function PullRequestRow({
         data-pr-row=""
         data-url={row.url}
         data-other-url={row.otherCopy?.url}
-        aria-current={selected ? 'true' : undefined}
+        // While the other copy is open, its control is the current one, not this button.
+        aria-current={selected && !otherOpen ? 'true' : undefined}
         tabIndex={tabbable ? 0 : -1}
         onClick={() => onOpen(row.url)}
         onFocus={() => onFocus(row.url)}

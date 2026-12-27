@@ -1,5 +1,6 @@
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestPageRow } from '@shared/types/change-request-page'
+import { foldsNameCase } from './change-request-url'
 
 /*
  * A request synced between GitHub and TanStack Source (ADR 0109): TanStack Source keeps a copy
@@ -11,14 +12,24 @@ import type { ChangeRequestPageRow } from '@shared/types/change-request-page'
 
 type SyncedCopy = Pick<ChangeRequestSummary, 'repository' | 'number' | 'headCommit'>
 
+/** The providers whose hosts hold synced copies of one request. */
+const SYNCED_PROVIDERS: ReadonlySet<string> = new Set(['github', 'tanstack-source'])
+
 /**
- * What two copies of one synced request share: the repository's path and the number. Both hosts
- * ignore case in owner and repository names. Null for a host that holds no synced copies (GitLab).
+ * What two copies of one synced request share: the repository's path and the number, with the
+ * names' case folded as the provider compares them (`foldsNameCase`). Null for a host that holds
+ * no synced copies (GitLab).
  */
 export function syncedRequestKey(row: Pick<ChangeRequestSummary, 'repository' | 'number'>) {
   const { provider, owner, repository } = row.repository
-  if (provider !== 'github' && provider !== 'tanstack-source') return null
-  return `${owner}/${repository}#${String(row.number)}`.toLowerCase()
+  if (!SYNCED_PROVIDERS.has(provider)) return null
+  const path = `${owner}/${repository}`
+  return `${foldsNameCase(provider) ? path.toLowerCase() : path}#${String(row.number)}`
+}
+
+/** One head commit as both hosts may write it: a commit id's case says nothing. */
+function sameHead(left: string | null, right: string | null) {
+  return left !== null && right !== null && left.toLowerCase() === right.toLowerCase()
 }
 
 /**
@@ -30,8 +41,7 @@ export function areSyncedCopies(github: SyncedCopy, source: SyncedCopy) {
   return (
     github.repository.provider === 'github' &&
     source.repository.provider === 'tanstack-source' &&
-    github.headCommit !== null &&
-    github.headCommit === source.headCommit &&
+    sameHead(github.headCommit, source.headCommit) &&
     syncedRequestKey(github) === syncedRequestKey(source)
   )
 }

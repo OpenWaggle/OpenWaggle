@@ -192,3 +192,24 @@ describe("a row's React key", () => {
     ])
   })
 })
+
+describe("a synced row's place in the list", () => {
+  // Failed against pull-request-synced-rows.ts `rowOf` taking the opened copy's time: the row
+  // sorted by GitHub's older time, below a request changed between the two copies' times.
+  it('sorts a synced row by the later time of its two copies', () => {
+    const list = pageList(
+      hostPart('github', [copyOn('github', 7, { updatedAt: '2027-01-01T10:00:00Z' })]),
+      hostPart('tanstack-source', [
+        copyOn('tanstack-source', 7, { updatedAt: '2027-01-03T10:00:00Z' }),
+        copyOn('tanstack-source', 8, { updatedAt: '2027-01-02T10:00:00Z', headCommit: null }),
+      ]),
+    )
+
+    const rows = groupOf('mine', list, new Set(), syncedCopiesOf([list])).rows
+
+    expect(rows.map((row) => [row.url, row.updatedAt])).toEqual([
+      [GITHUB_7, '2027-01-03T10:00:00Z'],
+      ['https://source.tanstack.com/@acme/widgets/pull/8', '2027-01-02T10:00:00Z'],
+    ])
+  })
+})

@@ -11,8 +11,8 @@ export interface ChangeRequestDetailSlotProps {
   readonly onToggleList: (() => void) | null
   /** The request's two copies when it is synced between GitHub and TanStack Source. */
   readonly copies: SyncedCopies | undefined
-  /** Opens another request, or the other copy of this one. */
-  readonly onOpen: (url: string) => void
+  /** Opens the request's other copy, on the same tab. */
+  readonly onOpenCopy: (url: string) => void
 }
 
 const ChangeRequestDetail = lazy(() =>
@@ -27,14 +27,14 @@ const ChangeRequestDetail = lazy(() =>
  */
 export function ChangeRequestDetailSlot({
   copies,
-  onOpen,
+  onOpenCopy,
   ...props
 }: ChangeRequestDetailSlotProps) {
   return (
     <div data-qa="change-request-detail-slot" className="flex min-h-0 min-w-0 flex-1 flex-col">
       {/* Outside the detail, so it shows while a copy is read or fails, and keeps its focus. */}
       {copies === undefined ? null : (
-        <PullRequestCopySwitch copies={copies} shown={props.url} onOpen={onOpen} />
+        <PullRequestCopySwitch copies={copies} shown={props.url} onOpen={onOpenCopy} />
       )}
       <Suspense fallback={null}>
         <ChangeRequestDetail {...props} />

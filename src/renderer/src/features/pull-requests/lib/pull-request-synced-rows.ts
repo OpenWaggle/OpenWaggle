@@ -48,11 +48,26 @@ export type PullRequestRowData = ChangeRequestPageRow & {
   readonly otherCopy?: ChangeRequestPageRow
 }
 
-/** A host's row as the list draws it: its request's opened copy when it is synced. */
+/** The later of two update times; a time the host did not give loses. */
+function laterTime(left: string | null, right: string | null) {
+  const leftMs = left === null ? Number.NaN : Date.parse(left)
+  const rightMs = right === null ? Number.NaN : Date.parse(right)
+  return Number.isNaN(leftMs) || rightMs > leftMs ? right : left
+}
+
+/**
+ * A host's row as the list draws it: its request's opened copy when it is synced, with the later
+ * update time of its two copies, so the row's place does not hang on which host synced last.
+ */
 export function rowOf(row: ChangeRequestPageRow, copies: SyncedCopiesByUrl) {
   const synced = copies.get(row.url)
-  const drawn: PullRequestRowData =
-    synced === undefined ? row : { ...synced.opened, otherCopy: synced.other }
+  if (synced === undefined) return row
+  const { opened, other } = synced
+  const drawn: PullRequestRowData = {
+    ...opened,
+    updatedAt: laterTime(opened.updatedAt, other.updatedAt),
+    otherCopy: other,
+  }
   return drawn
 }
 

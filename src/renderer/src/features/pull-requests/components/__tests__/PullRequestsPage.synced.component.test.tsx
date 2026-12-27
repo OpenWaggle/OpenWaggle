@@ -52,24 +52,24 @@ describe('a synced request whose copies arrive at different times', () => {
   // Failed against pull-request-rows-focus.ts `rowProps`, which marked a row open by its own
   // address only: the joined row, opening GitHub, lost the Source copy's selection.
   it.each([
-    ['GitHub first, with the GitHub copy open', [GITHUB], GITHUB.url],
-    ['TanStack Source first, with the Source copy open', [SOURCE], SOURCE.url],
-  ])('keeps the selection when %s', async (_case, first, selected) => {
+    ['GitHub first, with the GitHub copy open', [GITHUB], GITHUB.url, 'row'],
+    ['TanStack Source first, with the Source copy open', [SOURCE], SOURCE.url, 'other'],
+  ])('keeps the selection when %s', async (_case, first, selected, joinedMark) => {
     const provider = first[0]?.repository.provider ?? 'github'
     await hostsAnswer(null, part(provider, first))
     const page = await renderPullRequestsPage(`?request=${encodeURIComponent(selected)}`)
-    await waitFor(() => expect(shownRows()).toEqual([[selected, null, 'true']]))
+    await waitFor(() => expect(shownRows()).toEqual([[selected, null, 'row']]))
 
     await hostsAnswer(page, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
 
-    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, 'true']]))
+    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, joinedMark]]))
     expect(page.router.state.location.search).toEqual({ request: selected })
   })
 
   it('parts the row again when the Source copy falls behind, and the open copy stays open', async () => {
     await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
     const page = await renderPullRequestsPage(`?request=${encodeURIComponent(SOURCE.url)}`)
-    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, 'true']]))
+    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, 'other']]))
 
     const moved = copyOn('github', 'd83b6f1')
     await hostsAnswer(page, part('github', [moved]), part('tanstack-source', [SOURCE]))
@@ -77,7 +77,7 @@ describe('a synced request whose copies arrive at different times', () => {
     await waitFor(() =>
       expect(shownRows()).toEqual([
         [GITHUB.url, null, null],
-        [SOURCE.url, null, 'true'],
+        [SOURCE.url, null, 'row'],
       ]),
     )
     expect(page.router.state.location.search).toEqual({ request: SOURCE.url })
@@ -86,11 +86,11 @@ describe('a synced request whose copies arrive at different times', () => {
   it('keeps the GitHub row and its selection when the Source host fails', async () => {
     await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
     const page = await renderPullRequestsPage(`?request=${encodeURIComponent(GITHUB.url)}`)
-    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, 'true']]))
+    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, 'row']]))
 
     await hostsAnswer(page, part('github', [GITHUB]), part('tanstack-source', 'failed'))
 
-    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, null, 'true']]))
+    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, null, 'row']]))
     expect(screen.getAllByText(/source\.tanstack\.com/).length).toBeGreaterThan(0)
   })
 })

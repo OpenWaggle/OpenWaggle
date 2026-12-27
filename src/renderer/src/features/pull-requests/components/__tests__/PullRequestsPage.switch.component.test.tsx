@@ -29,9 +29,9 @@ afterEach(() => {
 
 describe("the detail's switch between a synced request's copies", () => {
   const copyShown = () =>
-    within(screen.getByRole('group', { name: 'Showing the copy on' }))
-      .getAllByRole('button')
-      .map((button) => [button.textContent, button.getAttribute('aria-pressed')])
+    within(screen.getByRole('radiogroup', { name: 'Showing the copy on' }))
+      .getAllByRole('radio')
+      .map((radio) => [radio.textContent, radio.getAttribute('aria-checked')])
 
   // Failed against ChangeRequestDetailSlot.tsx with no PullRequestCopySwitch: the detail named one
   // copy and offered no way to the other.
@@ -45,7 +45,7 @@ describe("the detail's switch between a synced request's copies", () => {
         ['TanStack Source', 'false'],
       ]),
     )
-    fireEvent.click(screen.getByRole('button', { name: 'TanStack Source' }))
+    fireEvent.click(screen.getByRole('radio', { name: 'TanStack Source' }))
 
     await waitFor(() => expect(page.router.state.location.search).toEqual({ request: SOURCE.url }))
     expect(copyShown()).toEqual([
@@ -69,7 +69,7 @@ describe("the detail's switch between a synced request's copies", () => {
   it('has no switch for a request on one host, nor once the copies part', async () => {
     await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
     const page = await renderPullRequestsPage(`?request=${encodeURIComponent(GITHUB.url)}`)
-    await screen.findByRole('group', { name: 'Showing the copy on' })
+    await screen.findByRole('radiogroup', { name: 'Showing the copy on' })
 
     await hostsAnswer(
       page,
@@ -78,7 +78,7 @@ describe("the detail's switch between a synced request's copies", () => {
     )
 
     await waitFor(() =>
-      expect(screen.queryByRole('group', { name: 'Showing the copy on' })).toBeNull(),
+      expect(screen.queryByRole('radiogroup', { name: 'Showing the copy on' })).toBeNull(),
     )
   })
 
@@ -87,7 +87,7 @@ describe("the detail's switch between a synced request's copies", () => {
   it('keeps the switch while the lists are read again under another filter', async () => {
     await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
     await renderPullRequestsPage(`?request=${encodeURIComponent(GITHUB.url)}`)
-    await screen.findByRole('group', { name: 'Showing the copy on' })
+    await screen.findByRole('radiogroup', { name: 'Showing the copy on' })
 
     host.lists.clear()
     act(() => usePullRequestsViewStore.setState({ filters: { ...NO_FILTERS, draft: false } }))
@@ -97,19 +97,19 @@ describe("the detail's switch between a synced request's copies", () => {
         api.listHostChangeRequests.mock.calls.some(([query]) => query.filters.draft === false),
       ).toBe(true),
     )
-    expect(screen.getByRole('group', { name: 'Showing the copy on' })).toBeVisible()
+    expect(screen.getByRole('radiogroup', { name: 'Showing the copy on' })).toBeVisible()
   })
 
   it("keeps the switch while a copy's host fails, and lets it go once both hosts answer apart", async () => {
     await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
     const page = await renderPullRequestsPage(`?request=${encodeURIComponent(GITHUB.url)}`)
-    await screen.findByRole('group', { name: 'Showing the copy on' })
+    await screen.findByRole('radiogroup', { name: 'Showing the copy on' })
 
     await hostsAnswer(page, part('github', [GITHUB]), part('tanstack-source', 'failed'))
     await waitFor(() =>
       expect(screen.getAllByText(/The host did not answer/).length).toBeGreaterThan(0),
     )
-    expect(screen.getByRole('group', { name: 'Showing the copy on' })).toBeVisible()
+    expect(screen.getByRole('radiogroup', { name: 'Showing the copy on' })).toBeVisible()
 
     await hostsAnswer(
       page,
@@ -117,7 +117,23 @@ describe("the detail's switch between a synced request's copies", () => {
       part('tanstack-source', [copyOn('tanstack-source', '05ac9e2')]),
     )
     await waitFor(() =>
-      expect(screen.queryByRole('group', { name: 'Showing the copy on' })).toBeNull(),
+      expect(screen.queryByRole('radiogroup', { name: 'Showing the copy on' })).toBeNull(),
+    )
+  })
+
+  // Failed against usePullRequestSelection.ts `open`, which the switch used: a new request's
+  // search drops the detail's tab, so each copy opened on Conversation.
+  it("keeps the detail's tab when it opens the other copy", async () => {
+    await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
+    const page = await renderPullRequestsPage(
+      `?request=${encodeURIComponent(GITHUB.url)}&tab=checks`,
+    )
+    await screen.findByRole('radiogroup', { name: 'Showing the copy on' })
+
+    fireEvent.click(screen.getByRole('radio', { name: 'TanStack Source' }))
+
+    await waitFor(() =>
+      expect(page.router.state.location.search).toEqual({ request: SOURCE.url, tab: 'checks' }),
     )
   })
 })

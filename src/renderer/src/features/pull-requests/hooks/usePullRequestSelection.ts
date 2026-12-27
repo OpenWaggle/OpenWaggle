@@ -5,7 +5,8 @@ const PAGE = 'pull-requests'
 /**
  * The request the page shows, kept in the page's link (`?request=<address>`), so a link opens it
  * and Back returns to the one before. Opening a request pushes an entry; a new request or closing
- * drops the detail's tab, which belongs to the request it was chosen on.
+ * drops the detail's tab, which belongs to the request it was chosen on. Another copy of the same
+ * request keeps it.
  */
 export function usePullRequestSelection() {
   const search = useSearch({ strict: false })
@@ -17,10 +18,17 @@ export function usePullRequestSelection() {
     void navigate({ to: '/pages/$page', params: { page: PAGE }, search: { request: url } })
   }
 
+  /** The open request's other copy: the detail keeps its tab, where that copy's host has it. */
+  function openCopy(url: string) {
+    if (url === selected) return
+    const tab = typeof search.tab === 'string' ? search.tab : undefined
+    void navigate({ to: '/pages/$page', params: { page: PAGE }, search: { request: url, tab } })
+  }
+
   function close() {
     if (selected === null) return
     void navigate({ to: '/pages/$page', params: { page: PAGE }, search: {} })
   }
 
-  return { selected, open, close }
+  return { selected, open, openCopy, close }
 }

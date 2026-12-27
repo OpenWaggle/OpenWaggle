@@ -38,6 +38,7 @@ describe('a request synced between GitHub and TanStack Source', () => {
     ['another owner', copy('tanstack-source', { owner: 'acme-labs' }), false],
     ['another repository', copy('tanstack-source', { repository: 'gadgets' }), false],
     ['another number', copy('tanstack-source', { number: 8 }), false],
+    ['the head in upper case', copy('tanstack-source', { head: 'B157C0F' }), true],
     ['another head', copy('tanstack-source', { head: '05ac9e2' }), false],
     ['no head on the Source copy', copy('tanstack-source', { head: null }), false],
     ['a GitLab request of the same path', copy('gitlab'), false],

@@ -52,11 +52,18 @@ export async function hostsAnswer(page: PageView | null, ...parts: ChangeRequest
   if (page !== null) await act(() => page.client.invalidateQueries())
 }
 
+/** Which of a row's copies the detail shows: the row's own, its other copy's (the control), or none. */
+function openMark(button: HTMLElement) {
+  if (button.getAttribute('aria-current') === 'true') return 'row'
+  const control = button.nextElementSibling
+  return control?.getAttribute('aria-current') === 'true' ? 'other' : null
+}
+
 /** The list's rows: their open address, and the other copy's, with which is open. */
 export function shownRows() {
   return rows().map((button) => [
     button.dataset.url,
     button.dataset.otherUrl ?? null,
-    button.getAttribute('aria-current'),
+    openMark(button),
   ])
 }

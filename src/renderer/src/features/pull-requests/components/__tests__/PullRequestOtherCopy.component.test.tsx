@@ -48,7 +48,9 @@ describe("a synced row's other copy", () => {
   // Failed against PullRequestRow.tsx with no OtherCopyControl: the Source copy had no way in.
   it('opens the TanStack Source copy from "+ SRC" on a row that opens GitHub', () => {
     const onOpen = renderRows([{ ...GITHUB, otherCopy: SOURCE }])
-    const control = screen.getByRole('button', { name: 'Open the TanStack Source copy of #7' })
+    const control = screen.getByRole('button', {
+      name: 'Open the TanStack Source copy of acme/widgets #7',
+    })
 
     expect(control).toHaveTextContent('+ SRC')
     expect(control).toHaveAttribute('title', 'Also on TanStack Source. Open that copy.')
@@ -61,9 +63,9 @@ describe("a synced row's other copy", () => {
   it('names GitHub "+ GH" on a row that opens the TanStack Source copy, which keeps its mark', () => {
     renderRows([{ ...SOURCE, otherCopy: GITHUB }])
 
-    expect(screen.getByRole('button', { name: 'Open the GitHub copy of #7' })).toHaveTextContent(
-      '+ GH',
-    )
+    expect(
+      screen.getByRole('button', { name: 'Open the GitHub copy of acme/widgets #7' }),
+    ).toHaveTextContent('+ GH')
     expect(sourceMark()).toHaveTextContent('SRC')
   })
 
@@ -99,5 +101,26 @@ describe("a synced row's other copy", () => {
     fireEvent.keyDown(control, { key: 'ArrowDown' })
 
     expect(document.activeElement).toHaveAttribute('data-url', `${GITHUB.url}0`)
+  })
+
+  // Failed against PullRequestRow.tsx marking the row's button current for either copy: with the
+  // other copy open, the row and its control were both "current".
+  it('marks only the control current while the other copy is open', () => {
+    render(
+      <PullRequestRow
+        row={{ ...GITHUB, otherCopy: SOURCE }}
+        selected
+        otherOpen
+        tabbable
+        linked={[]}
+        onOpen={vi.fn()}
+        onFocus={vi.fn()}
+      />,
+    )
+
+    const current = document.querySelectorAll('[aria-current="true"]')
+    expect([...current]).toEqual([
+      screen.getByRole('button', { name: 'Open the TanStack Source copy of acme/widgets #7' }),
+    ])
   })
 })

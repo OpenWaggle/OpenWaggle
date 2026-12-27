@@ -55,7 +55,7 @@ export function OtherCopyControl({
       data-pr-other-copy-of=""
       tabIndex={tabbable ? 0 : -1}
       aria-current={open ? 'true' : undefined}
-      aria-label={`Open the ${mark.name} copy of ${number}`}
+      aria-label={`Open the ${mark.name} copy of ${other.repository.owner}/${other.repository.repository} ${number}`}
       title={`Also on ${mark.name}. Open that copy.`}
       onClick={() => onOpen(other.url)}
       className={cn(

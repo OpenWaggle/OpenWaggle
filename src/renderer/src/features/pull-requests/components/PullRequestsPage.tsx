@@ -58,7 +58,7 @@ export function PullRequestsPage() {
     open: (id) => setOpenPages((opened) => new Set([...opened, id])),
   }
   const lists = usePullRequestLists(pages.has)
-  const { selected, open, close } = usePullRequestSelection()
+  const { selected, open, openCopy, close } = usePullRequestSelection()
   const copies = useShownCopies(lists, selected)
   const { ref, layout } = usePageLayout()
   const [listHidden, setListHidden] = useState(false)
@@ -139,7 +139,7 @@ export function PullRequestsPage() {
             // A narrow page shows the list instead of the request, so the list's control goes back.
             onToggleList={narrow ? null : () => setListHidden(!listHidden)}
             copies={copies}
-            onOpen={open}
+            onOpenCopy={openCopy}
           />
         )}
       </section>
