@@ -29,8 +29,8 @@ Load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
 - [`renderer-transcript`](.agents/memory/renderer-transcript.md): touching `features/chat` transcript rows, scrolling, streaming render or edit/fork points.
 - [`renderer`](.agents/memory/renderer.md): touching `src/renderer/src/` outside the transcript: sidebar, Summary, focus, shortcuts, React Compiler.
 - [`session-tree`](.agents/memory/session-tree.md): touching `features/session-tree`.
-- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock, attachment intake, or voice input and its model download.
-- [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu, popover or tooltip (`title`): `Popover`, `useClickOutside`, top-layer panels, or a press outside one.
+- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands, the Follow-up queue dock, attachments or voice input.
+- [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu, popover or tooltip (`title`): `Popover`, `useClickOutside` or top-layer panels.
 - [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
 - [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host.
 - [`parallel-waggle-renderer`](.agents/memory/parallel-waggle-renderer.md): Parallel Waggle Overview.
