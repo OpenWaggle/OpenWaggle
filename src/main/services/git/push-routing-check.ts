@@ -1,4 +1,3 @@
-import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../../adapters/source-control/github-change-requests/github-change-requests-module'
 import { loadPullRequestTools } from '../../adapters/pi/pull-request-tools/pull-request-tools-extension'
 import type { GitSignIn } from './git-host-credential'
 
@@ -8,6 +7,10 @@ import type { GitSignIn } from './git-host-credential'
  * server (ADR 0109). That check loads with the fetch's, in the pull request tools' module
  * (`pushRoutingRefusal` in `git-token-fetch.ts`).
  */
+/** A push whose config check could not load: it did not run, so it presented nothing. */
+const ROUTING_CHECK_UNAVAILABLE =
+  "OpenWaggle could not check this repository's Git config, so it did not push with its token. Reinstalling may help."
+
 export async function signInToPush(
   projectPath: string,
   remote: string,
@@ -23,7 +26,7 @@ export async function signInToPush(
     gitSignIn,
     refusal:
       tools === null
-        ? GITHUB_CHANGE_REQUESTS_UNAVAILABLE
+        ? ROUTING_CHECK_UNAVAILABLE
         : await tools.pushRoutingRefusal(projectPath, remote, remoteUrl, credential),
   }
 }
