@@ -169,7 +169,8 @@ describe.each(MODULES)('the emitted %s module', (_name, module) => {
     const mismatched = (module.peers?.sources ?? []).flatMap((peer) => {
       const read = sourcePeerMembersRead(modules, peer)
       const handed = Object.keys(handedOver[peer] ?? {}).toSorted()
-      return read.join() === handed.join() ? [] : [{ peer, read, handed }]
+      const exact = read.unlisted.length === 0 && read.names.join() === handed.join()
+      return exact ? [] : [{ peer, read, handed }]
     })
 
     expect(mismatched).toEqual([])

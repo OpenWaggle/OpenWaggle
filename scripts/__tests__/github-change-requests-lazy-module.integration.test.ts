@@ -123,7 +123,8 @@ describe('the emitted GitHub change-request module', () => {
       .flatMap(([peer, given]) => {
         const read = sourcePeerMembersRead(modules, peer)
         const handed = Object.keys(given).toSorted()
-        return read.join() === handed.join() ? [] : [{ peer, read, handed }]
+        const exact = read.unlisted.length === 0 && read.names.join() === handed.join()
+        return exact ? [] : [{ peer, read, handed }]
       })
 
     expect(mismatched).toEqual([])

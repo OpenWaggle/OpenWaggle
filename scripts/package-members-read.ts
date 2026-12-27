@@ -224,16 +224,21 @@ function specifierPath(file: string, specifier: string) {
 
 /**
  * The members built modules read of the source module `peer` (a checkout path), however each
- * imports it. A lazy module hands each source peer exactly these: a whole namespace would keep
- * every export of the file in the main bundle.
+ * imports it, and each use that reads no named member (`unlisted`): a destructure or a bare use of
+ * a namespace import, `export *`, an `import()`. A lazy module hands each source peer exactly the
+ * names: a whole namespace would keep every export of the file in the main bundle, and an unlisted
+ * use would read a member the module was not handed, `undefined` when it runs.
  */
 export function sourcePeerMembersRead(modules: readonly BuiltModule[], peer: string) {
   const names = new Set<string>()
+  const unlisted: string[] = []
   for (const module of modules) {
     for (const [, specifier] of module.source.matchAll(SOURCE_SPECIFIERS)) {
       if (specifier === undefined || specifierPath(module.file, specifier) !== peer) continue
-      for (const name of packageMembersRead([module], specifier, []).names) names.add(name)
+      const read = packageMembersRead([module], specifier, [])
+      for (const name of read.names) names.add(name)
+      unlisted.push(...read.unlisted)
     }
   }
-  return [...names].toSorted()
+  return { names: [...names].toSorted(), unlisted }
 }
