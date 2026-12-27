@@ -249,7 +249,9 @@ export interface ChangeRequestValue<T> {
   readonly account?: string
   /**
    * A sentence the person and the agent read beside a success, when the host did the write but
-   * not as asked: TanStack Source holding a comment for a maintainer to review.
+   * not as asked: TanStack Source holding a comment for a maintainer to review, a create that
+   * found the head's request open after a refusal or a lost answer, or GitLab's rebase that has
+   * only started.
    */
   readonly notice?: string
 }
