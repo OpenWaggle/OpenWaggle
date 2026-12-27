@@ -8,6 +8,7 @@ import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
+import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
@@ -26,12 +27,17 @@ const logger = createRendererLogger('change-request-write')
 
 /**
  * A write whose call rejected: an unattached Host, an argument the Host could not decode, or a
- * connection lost after the person confirmed. Whether the host applied it cannot be told.
+ * connection lost after the person confirmed. Whether the host applied it cannot be told. It
+ * names the request as its host does: "merge request" on GitLab.
  */
-const UNKNOWN_OUTCOME: ChangeRequestWriteResult = {
-  status: 'failed',
-  code: 'unknown',
-  message: 'OpenWaggle could not tell whether this was done. Check the pull request.',
+function unknownOutcome(url: string) {
+  const provider = linkedChangeRequestIdentityFromUrl(url)?.provider
+  const outcome: ChangeRequestWriteResult = {
+    status: 'failed',
+    code: 'unknown',
+    message: `OpenWaggle could not tell whether this was done. Check the ${getChangeRequestTerminology(provider).singular}.`,
+  }
+  return outcome
 }
 
 function keyOf(url: string) {
@@ -84,7 +90,7 @@ export function useChangeRequestWrite(url: string) {
         const key = keyOf(url)
         void invalidateChangeRequestLists(queryClient)
         await readChangeRequestsNow(queryClient, key === null ? [] : [key])
-        return UNKNOWN_OUTCOME
+        return unknownOutcome(url)
       }
     },
     onSuccess: async (result, write) => {
