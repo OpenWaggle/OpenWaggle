@@ -187,17 +187,15 @@ describe('GitLab older than 16.3', () => {
       {
         ...answer,
         stdout: answer.stdout
-          .replace(
-            '"typeName":"MergeRequest"',
-            '"typeName":"Merge glpat-abcdefghijklmnopqrstuvwxyz"',
-          )
+          .replace('"typeName":"MergeRequest"', '"typeName":"Merge glpat-abcdefghijklmnopqrstuV1"')
           .replace('"fieldName":"approved"', '"fieldName":"x?token=abcdef"'),
       },
     ])
     const refused = await driver.summary(TARGET)
     expect(refused).toMatchObject({ ok: false, code: 'unsupported' })
     const message = refused.ok ? '' : refused.message
-    expect(message).toContain('lacks Merge [REDACTED_TOKEN].x?token=[REDACTED].')
+    // A routable GitLab token runs on through `.` segments, so `.x` goes with the token.
+    expect(message).toContain('lacks Merge [REDACTED_TOKEN]?token=[REDACTED].')
     expect(message).not.toContain('abcdef')
   })
 

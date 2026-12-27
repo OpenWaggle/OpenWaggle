@@ -100,7 +100,7 @@ describe('change-request service reads', () => {
   it('redacts a provider token in the error a driver throws', async () => {
     const driver = fakeDriver({
       detail: vi.fn(async () => {
-        throw new Error(`GET failed for tsp_${'a'.repeat(32)}`)
+        throw new Error(`GET failed for tsp_${'q7Hk2LmZ'.repeat(4)}`)
       }),
     })
     const { service } = serviceWith([driver])

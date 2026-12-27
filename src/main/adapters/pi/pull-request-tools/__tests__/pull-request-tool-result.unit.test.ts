@@ -64,7 +64,7 @@ describe('toolOutput', () => {
   })
 
   it("removes credentials from a host's failure text and cuts a long one", async () => {
-    const token = `glpat-${'a'.repeat(24)}`
+    const token = `glpat-${'q7Hk'.repeat(6)}`
     const message = `glab api could not reach GitLab at gitlab.com: ${token} https://mona:hunter2@gitlab.com/x ${'more '.repeat(1_000)}`
 
     const output = await toolOutput(fromPartial<PullRequestToolCall>({}), {

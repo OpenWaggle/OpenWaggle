@@ -44,20 +44,28 @@ export const SECRET_REDACTION_RULES = [
     replacement: '[REDACTED_API_KEY]',
   },
   {
+    /*
+     * Every GitHub token: fine-grained (`github_pat_`), classic (`ghp_`), OAuth, user-to-server,
+     * server-to-server and refresh (`gho_`, `ghu_`, `ghs_`, `ghr_`). No `\b` after it, so a token
+     * followed by `_` or more word characters still goes.
+     */
     kind: 'github-token',
-    pattern: /\b(github_pat_[A-Za-z0-9_]{20,}|ghp_[A-Za-z0-9]{20,})\b/g,
+    pattern: /\b(?:github_pat_[A-Za-z0-9_]{20,}|gh[opsur]_[A-Za-z0-9]{20,})/gu,
     replacement: '[REDACTED_GITHUB_TOKEN]',
   },
   {
     /*
-     * Every source control host's token shape, in the one list the agent tools, the GitLab driver
-     * and the change-request service read: GitHub's other tokens (`gho_`, `ghu_`, `ghs_`, `ghr_`),
-     * GitLab's (`glpat-` and kin, `GR1348941` runner registration) and TanStack Source's (`tsp_`,
-     * the agent's `tsa_`, a share link's `tsh_`, and `gfp_`, `gfa_`, `gfj_` from before its rename).
+     * The other source control hosts' tokens, in the one list the agent tools, the GitLab driver
+     * and the change-request service read: GitLab's (`glpat-` and kin, `GR1348941` runner
+     * registration; a routable one runs on through `.` segments, `glpat-<random>.01.<crc>`) and
+     * TanStack Source's (`tsp_`, the agent's `tsa_`, a share link's `tsh_`, and `gfp_`, `gfa_`,
+     * `gfj_` from before its rename). A token starts where no word character or `-` comes before
+     * it, and its random tail holds a digit or a capital, as one of 20 random characters does with
+     * near certainty: so `mona-glft-...`, `tsp_helper_function_name` and `tsp_xxxx.ts` are words.
      */
     kind: 'api-key',
     pattern:
-      /\b(?:gh[osur]_[A-Za-z0-9]{20,}|gl(?:pat|oas|dt|rt|ptt|cbt|imt|ft|soat|agent|ffct)-[A-Za-z0-9_-]{20,}|GR1348941[A-Za-z0-9_-]{20,}|(?:ts[pah]|gf[paj])_[A-Za-z0-9_-]{20,})/gu,
+      /(?<![\w-])(?:gl(?:pat|oas|dt|rt|ptt|cbt|imt|ft|soat|agent|ffct)-(?=[\w-]*[\dA-Z])[\w-]{20,}(?:\.[\w-]+)*|(?:GR1348941|(?:ts[pah]|gf[paj])_)(?=[\w-]*[\dA-Z])[\w-]{20,})/gu,
     replacement: '[REDACTED_TOKEN]',
   },
   {

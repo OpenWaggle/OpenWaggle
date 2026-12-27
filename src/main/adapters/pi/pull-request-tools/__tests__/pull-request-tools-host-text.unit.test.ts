@@ -10,7 +10,7 @@ import { parsed, pullRequestToolsHarness } from './pull-request-tools.test-harne
  * (pull-request-tool-result.ts, toolOutput). Each path below carried it as the driver gave it.
  */
 
-const TOKEN = `glpat-${'x'.repeat(24)}`
+const TOKEN = `glpat-${'q7Hk'.repeat(6)}`
 const SAID = `The host said ${TOKEN}.`
 const LONG = 'y'.repeat(5_000)
 /** The cut keeps 2,000 characters and a note of what it cut. */

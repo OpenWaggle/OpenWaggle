@@ -10,7 +10,7 @@ import { data, fakeGlab, HOST, http, ranWithout } from './gitlab-driver-fixtures
  * text through whole: a token or a signed URL in it, a body of any length, an object as JSON.
  */
 
-const TOKEN = `glpat-${'x'.repeat(20)}`
+const TOKEN = `glpat-${'q7Hk2'.repeat(4)}`
 const Unknown = Schema.Unknown
 
 async function failureOf(reply: Parameters<typeof fakeGlab>[0][number], write = false) {
