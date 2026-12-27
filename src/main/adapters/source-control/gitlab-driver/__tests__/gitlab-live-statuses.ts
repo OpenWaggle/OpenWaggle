@@ -2,9 +2,9 @@ import { liveAnswer } from './gitlab-live-replies'
 
 /*
  * A status another system set (`POST projects/:id/statuses/:sha` with a name, a link and a
- * description), recorded from a private project on a self-managed GitLab 19.6 (Free) on
- * 27 Dec 2026 and rewritten as `gitlab-live-replies.ts` says. GitLab files it under the newest
- * pipeline of its commit, so the jobs query lists it as a `GenericCommitStatus` of stage
+ * description), recorded from a private project on a self-managed GitLab 19.6 (Free) and rewritten
+ * as `gitlab-live-replies.ts` says, its times moved to January 2027. GitLab files it under the
+ * newest pipeline of its commit, so the jobs query lists it as a `GenericCommitStatus` of stage
  * `external`, beside the CI jobs, and the commit's statuses list it with the head pipeline's id.
  */
 
