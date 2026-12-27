@@ -20,10 +20,10 @@ import { restWrite } from './gitlab-driver-mutation'
  * A merge, or auto-merge, with the method the person chose. GitLab's merge call applies `squash`
  * only when it is true (`merge_request.update(squash: params[:squash]) if params[:squash]`,
  * lib/api/merge_requests.rb), so a squash merge sends `squash: true` and GitLab sets the flag
- * itself. When it does changed between 18.8 and 18.11: up to 18.8 after `not_allowed!` (the bare
- * 405) and the first 422, from 18.11 before them (`build_merge_params`, then `execute_merge`), so
- * on a newer host a squash merge of a draft or of a request with a running pipeline sets the flag
- * and is refused. So after a refused squash merge of a request whose flag was off, whatever the
+ * itself. When it does changed in 18.11: before, after `not_allowed!` (the bare 405) and the first
+ * 422; from 18.11, and in 18.10 behind a feature flag, before them (`build_merge_params` runs
+ * first), so on a newer host a squash merge of a draft or of a request with a running pipeline sets
+ * the flag and is refused. So after a refused squash merge of a request whose flag was off, whatever the
  * answer, the flag is read again and put back off only when it is now on; when that fails, or the
  * read does, or the merge's answer was lost (nothing more is written then), the failure says the
  * request may now be set to squash. `squash: false` leaves the request's stored flag to decide, and
