@@ -272,11 +272,15 @@ describe('GitLab check re-runs', () => {
   })
 
   it('stops at a signed-out glab without trying the rest', async () => {
-    const { driver, calls } = gitlab([http(401, { message: '401 Unauthorized' })])
+    // A signed-out glab calls anonymously: the retry answers 401, and so does no viewer.
+    const { driver, calls } = gitlab([
+      http(401, { message: '401 Unauthorized' }),
+      data({ currentUser: null }),
+    ])
     expect(await driver.rerunChecks?.(TARGET, { checkIds: ['job:1', 'job:2'] })).toMatchObject({
       ok: false,
       code: 'not-authenticated',
     })
-    expect(calls).toHaveLength(1)
+    expect(calls).toHaveLength(2)
   })
 })

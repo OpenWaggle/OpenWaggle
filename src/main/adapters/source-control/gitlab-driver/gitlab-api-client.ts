@@ -19,6 +19,7 @@ import {
   type LaterField,
   olderThanFloor,
 } from './gitlab-api-fields'
+import { VIEWER_DOCUMENT, writeUnauthorized } from './gitlab-api-refusal'
 import {
   type GitlabCallContext,
   gitlabStatusFailure,
@@ -96,6 +97,7 @@ export interface GitlabApi {
 }
 
 const HTTP_ERROR_FLOOR = 400
+const HTTP_UNAUTHORIZED = 401
 const CONTENT_TYPE_JSON = 'Content-Type: application/json'
 
 /** A project's REST id: its whole path, nested groups included, as one encoded segment. */
@@ -197,6 +199,13 @@ export function createGitlabApi(
     if (answer === null) {
       const failure =
         ran.code === 0 ? unreadableAnswer(context, 'a call') : glabRunFailure(ran.stderr, context)
+      return { ok: false as const, failure, context }
+    }
+    if (answer.status === HTTP_UNAUTHORIZED && write) {
+      const said = messageOf(answer.body) ?? `GitLab at ${host} answered ${answer.status}.`
+      const failure = await writeUnauthorized(host, said, () =>
+        glab(graphqlArgs(host), { input: VIEWER_DOCUMENT }),
+      )
       return { ok: false as const, failure, context }
     }
     if (answer.status >= HTTP_ERROR_FLOOR) {
