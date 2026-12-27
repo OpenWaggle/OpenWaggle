@@ -78,7 +78,7 @@ export async function addComment(
   return sent.ok ? written(sent.value, 'comment') : sent
 }
 
-/** A comment, a review's text or a line comment: Source edits them all by id. */
+/** A comment, a review's text or a line comment: Source edits them all by id, and screens the edit. */
 export async function updateComment(
   session: SourceSession,
   target: ChangeRequestTarget,
@@ -92,7 +92,7 @@ export async function updateComment(
     body: { body: input.body },
     schema: Ack,
   })
-  return sent.ok ? ok(null) : sent
+  return sent.ok ? written(sent.value, 'edit') : sent
 }
 
 export async function replyToThread(

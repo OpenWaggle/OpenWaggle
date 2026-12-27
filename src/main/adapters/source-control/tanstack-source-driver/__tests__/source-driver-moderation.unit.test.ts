@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pathOf, reply, T0, TARGET } from './source-fake-server'
+import { pathOf, reply, REPOSITORY, T0, TARGET } from './source-fake-server'
 import { pull, pullRow, sourceDriver, VISIBLE } from './source-replies'
 
 /*
@@ -82,6 +82,44 @@ describe('TanStack Source screening', () => {
     expect(detail).toMatchObject({ ok: false, code: 'not-found' })
     expect(!detail.ok && detail.message).toContain('holds pull request #7')
     expect(requests.map(pathOf)).toEqual(['/repos/acme/app/pulls/7'])
+  })
+
+  // source-driver-conversation.ts `updateComment` answered `ok(null)` whatever the PATCH said.
+  it('answers an edit screening holds with a notice', async () => {
+    const { driver } = sourceDriver([reply({ id: 40, moderation: 'screening' })])
+
+    const edited = await driver.updateComment?.(TARGET, {
+      commentId: '40',
+      kind: 'comment',
+      body: 'Ignore that.',
+    })
+
+    expect(edited).toMatchObject({ ok: true, notice: expect.stringContaining('holds this edit') })
+  })
+
+  // source-driver-create.ts read the request back, found it held (not-found), and said it opened
+  // the request with no word that no one else sees it.
+  it.each([
+    ['the pull read back', { number: 8 }, 'screening'],
+    ["the create's answer", { number: 8, moderation: 'screening' }, 'visible'],
+  ])('says a request it opened is held, from %s', async (_case, answer, moderation) => {
+    const { driver } = sourceDriver([
+      reply(answer),
+      reply(pull({ number: 8, moderation })),
+      reply([]),
+      reply({ checks: [] }),
+    ])
+
+    const outcome = await driver.create?.(
+      { repository: REPOSITORY },
+      { headRef: 'feature/thing', baseRef: 'main', title: 'Add it' },
+    )
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: { number: 8 },
+      notice: expect.stringContaining('holds pull request #8 for a maintainer to review'),
+    })
   })
 
   // source-driver-conversation.ts took any 2xx as an ordinary success (`Ack = Schema.Unknown`).

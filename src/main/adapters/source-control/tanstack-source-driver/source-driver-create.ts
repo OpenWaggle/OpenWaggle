@@ -3,6 +3,7 @@ import type { OpenChangeRequestPayload } from '@shared/types/change-request'
 import type {
   ChangeRequestFailure,
   ChangeRequestRepositoryTarget,
+  ChangeRequestValue,
 } from '@shared/types/change-request-driver'
 import {
   alreadyOpen,
@@ -13,6 +14,7 @@ import { driverFailure } from '../github-driver/github-driver-failure'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { ok, repoPath, type SourceSession } from './source-driver-context'
 import { pullUrl } from './source-driver-pull'
+import { isHeld } from './source-driver-schemas'
 import { findForBranch, readDefaultBranch, readSummary } from './source-driver-reads'
 
 /*
@@ -24,7 +26,10 @@ import { findForBranch, readDefaultBranch, readSummary } from './source-driver-r
  * not in Source's reference and were never sent live (ADR 0109).
  */
 
-const CreatedSchema = Schema.Struct({ number: Schema.Number })
+const CreatedSchema = Schema.Struct({
+  number: Schema.Number,
+  moderation: Schema.optionalKey(Schema.NullOr(Schema.String)),
+})
 
 function isFork(target: ChangeRequestRepositoryTarget, payload: OpenChangeRequestPayload) {
   const { owner, repository } = target.repository
@@ -95,9 +100,27 @@ export async function createPullRequest(
   })
   if (!created.ok) return existingRequest(session, target, payload, baseRef, created)
   const number = created.value.number
-  const summary = await readSummary(session, { ...target, number })
-  if (summary.ok) return summary
-  // Source opened it: a failed read afterwards does not undo that, so answer what is known.
+  const opened = { ...target, number }
+  // Source opened it: a read afterwards that fails, or throws, does not undo that.
+  const summary = await readSummary(session, opened).catch(() => null)
+  const read = summary?.ok === true
+  const answer: ChangeRequestValue<ChangeRequestSummary> = {
+    ok: true,
+    value: read ? summary.value : openedSummary(repository, number, payload, baseRef),
+  }
+  const held = isHeld(created.value) || (!read && session.pulls.held(opened) === true)
+  if (!held) return answer
+  const notice = `TanStack Source holds pull request #${number} for a maintainer to review. No one else sees it until a maintainer lets it through.`
+  return { ...answer, notice }
+}
+
+/** What a create knows of the request it opened, when the request cannot be read back. */
+function openedSummary(
+  repository: ChangeRequestSummary['repository'],
+  number: number,
+  payload: OpenChangeRequestPayload,
+  baseRef: string,
+) {
   const opened: ChangeRequestSummary = {
     repository,
     number,
@@ -113,5 +136,5 @@ export async function createPullRequest(
     checksState: 'unknown',
     updatedAt: null,
   }
-  return ok(opened)
+  return opened
 }
