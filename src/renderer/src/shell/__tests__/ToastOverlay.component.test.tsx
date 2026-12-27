@@ -13,6 +13,8 @@ describe('ToastOverlay', () => {
     render(<ToastOverlay />)
     const region = screen.getByRole('status')
     expect(region).toBeEmptyDOMElement()
+    // No box, so no gap in the column of floating notices.
+    expect(region).toHaveClass('contents')
 
     act(() =>
       useUIStore

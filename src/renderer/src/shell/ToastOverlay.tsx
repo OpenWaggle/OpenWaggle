@@ -7,18 +7,20 @@ import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
+import { FloatingNoticeRegion } from './FloatingNotices'
 
 const logger = createRendererLogger('toast')
 
 /**
  * The toast, inside a status region that stays mounted, so a screen reader hears each toast that
- * appears in it, whichever its variant.
+ * appears in it, whichever its variant. The region is no box of its own, so the notices below it
+ * in the column do not sit lower for a toast that is not there.
  */
 export function ToastOverlay() {
   return (
-    <div role="status">
+    <FloatingNoticeRegion>
       <Toast />
-    </div>
+    </FloatingNoticeRegion>
   )
 }
 
