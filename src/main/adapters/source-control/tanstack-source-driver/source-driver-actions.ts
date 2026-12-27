@@ -36,11 +36,14 @@ interface SourceAction {
   readonly refusal?: (failure: SourceApiFailure) => ChangeRequestFailure | null
 }
 
-/** The request's detail after an action Source applied, or null when it cannot be read now. */
+/**
+ * The request's detail after an action Source applied, or null when it cannot be read now. A read
+ * that throws answers null too: the action happened, and must not be reported as failed.
+ */
 async function detailAfterWrite(session: SourceSession, target: ChangeRequestTarget) {
-  const detail = await readDetail(session, target)
+  const detail = await readDetail(session, target).catch(() => null)
   const outcome: ChangeRequestOutcome<ChangeRequestDetail | null> = ok(
-    detail.ok ? detail.value : null,
+    detail?.ok === true ? detail.value : null,
   )
   return outcome
 }
