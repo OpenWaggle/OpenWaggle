@@ -264,4 +264,57 @@ describe('runSessionTerminalCommand idle reuse', () => {
       vi.useRealTimers()
     }
   })
+
+  it('closes a fresh tab when enqueue is rejected for exceeding pending input capacity', () => {
+    const oversized = 'a'.repeat(TERMINAL.MAX_PENDING_INPUT_BYTES + 1)
+    expect(runReuse(oversized, { reuseIdle: false })).toBeNull()
+    expect(useTerminalStore.getState().groups[SESSION_ID]?.tabs ?? []).toHaveLength(0)
+  })
+
+  it('releases the drain client and subscription if a write fails or the pane closes before draining', async () => {
+    const originalAcquire = terminalInputDispatcher.acquire.bind(terminalInputDispatcher)
+    const releaseSpies: ReturnType<typeof vi.fn>[] = []
+    const unsubscribeSpies: ReturnType<typeof vi.fn>[] = []
+    const acquireSpy = vi
+      .spyOn(terminalInputDispatcher, 'acquire')
+      .mockImplementation((ownerKey, terminalId) => {
+        const client = originalAcquire(ownerKey, terminalId)
+        const releaseSpy = vi.fn(client.release.bind(client))
+        const subscribeOriginal = client.subscribe.bind(client)
+        const wrappedSubscribe: typeof client.subscribe = (listener) => {
+          const unsub = subscribeOriginal(listener)
+          const unsubSpy = vi.fn(unsub)
+          unsubscribeSpies.push(unsubSpy)
+          return unsubSpy
+        }
+        releaseSpies.push(releaseSpy)
+        return { ...client, release: releaseSpy, subscribe: wrappedSubscribe }
+      })
+
+    try {
+      writeTerminalMock.mockRejectedValueOnce(new Error('pty broken'))
+      const failingId = runReuse('echo fail', { reuseIdle: false }) ?? ''
+      expect(failingId).not.toBe('')
+      expect(releaseSpies[0]).not.toHaveBeenCalled()
+      expect(unsubscribeSpies[0]).not.toHaveBeenCalled()
+
+      const probeClient = originalAcquire(SESSION_ID, failingId)
+      probeClient.markOpen({ phase: 'ready', generation: 1 }, 0, 'inc-fail')
+      await vi.waitFor(() => expect(probeClient.snapshot().error).not.toBeNull())
+      expect(releaseSpies[0]).toHaveBeenCalledOnce()
+      expect(unsubscribeSpies[0]).toHaveBeenCalledOnce()
+      probeClient.release()
+
+      const closingId = runReuse('echo close', { reuseIdle: false }) ?? ''
+      expect(closingId).not.toBe('')
+      expect(releaseSpies[1]).not.toHaveBeenCalled()
+      expect(unsubscribeSpies[1]).not.toHaveBeenCalled()
+
+      useTerminalStore.getState().closePane(SESSION_ID, closingId)
+      expect(releaseSpies[1]).toHaveBeenCalledOnce()
+      expect(unsubscribeSpies[1]).toHaveBeenCalledOnce()
+    } finally {
+      acquireSpy.mockRestore()
+    }
+  })
 })

@@ -269,10 +269,11 @@ export function formatDisplayPathsInMarkdown(
 ) {
   const state: MarkdownCodeState = {
     fence: null,
-    indentedCode: false,
+    indentedCode: null,
     previousLineBlank: true,
     listContentColumn: 0,
     listQuoteDepth: 0,
+    listQuoteColumn: 0,
   }
 
   return markdown

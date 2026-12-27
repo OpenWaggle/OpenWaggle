@@ -80,7 +80,8 @@ export function runSessionTerminalCommand(input: SessionTerminalCommand) {
       store.setActiveTab(layoutOwnerKey, reusable.tabId)
       store.setActivePane(layoutOwnerKey, reusable.tabId, reusable.terminalId)
       trackSessionCommandDispatch(
-        runtimeKeyOf(input.ownerKey, reusable.terminalId),
+        input.ownerKey,
+        reusable.terminalId,
         input.submit,
         reusable.client,
       )
@@ -104,9 +105,10 @@ export function runSessionTerminalCommand(input: SessionTerminalCommand) {
   const enqueueResult = client.enqueue(payload)
   if (enqueueResult.status !== 'accepted') {
     client.release()
+    store.closePane(layoutOwnerKey, terminalId)
     return null
   }
-  trackSessionCommandDispatch(runtimeKeyOf(input.ownerKey, terminalId), input.submit, client)
+  trackSessionCommandDispatch(input.ownerKey, terminalId, input.submit, client)
   focusMountedTerminalPane(terminalId)
   return terminalId
 }

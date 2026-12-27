@@ -74,7 +74,8 @@ export function SessionChatShellCommandProvider({
   const terminalOwner = terminalOwnerContext(session, projectPath)
   const canRun =
     !isPopOutWindow() &&
-    session?.archived !== true &&
+    session !== null &&
+    !session.archived &&
     terminalOwner.ownerKey.length > 0 &&
     terminalOwner.defaultCwd !== null
   return (

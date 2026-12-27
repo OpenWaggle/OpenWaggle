@@ -197,6 +197,41 @@ describe('formatDisplayPathsInMarkdown container fences', () => {
       'Intro /repo/src/a.ts\n\n\t```bash\n\t/repo/src/code.ts\n\nAfter /repo/src/b.ts',
       'Intro src/a.ts\n\n\t```bash\n\t/repo/src/code.ts\n\nAfter src/b.ts',
     ],
+    [
+      'ordered list inline fence closed at column 4',
+      '10. ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
+      '10. ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
+    ],
+    [
+      'indented bullet inline fence closed at column 4',
+      '  - ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
+      '  - ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
+    ],
+    [
+      'ordered list inline fence inside a blockquote',
+      '> 10. ```bash\n>     git -C /repo status\n>     ```\n\nSee /repo/src/b.ts',
+      '> 10. ```bash\n>     git -C /repo status\n>     ```\n\nSee src/b.ts',
+    ],
+    [
+      'unclosed list fence terminated by dedented prose',
+      '- ```bash\n  git -C /repo status\n/repo/src/outside.ts',
+      '- ```bash\n  git -C /repo status\nsrc/outside.ts',
+    ],
+    [
+      'unclosed list fence terminated by a top-level opening fence',
+      '- ```bash\n  git -C /repo status\n```\n/repo/src/in-next.ts\n```\n/repo/src/after.ts',
+      '- ```bash\n  git -C /repo status\n```\n/repo/src/in-next.ts\n```\nsrc/after.ts',
+    ],
+    [
+      'indented code block inside a list item after a blank line',
+      '- Check /repo/src/a.ts\n\n      /repo/src/code.ts\n\nAfter /repo/src/b.ts',
+      '- Check src/a.ts\n\n      /repo/src/code.ts\n\nAfter src/b.ts',
+    ],
+    [
+      'five-space indented code block starting on a list-marker line',
+      '-     ```bash\n      /repo/src/code.ts\n\nAfter /repo/src/b.ts',
+      '-     ```bash\n      /repo/src/code.ts\n\nAfter src/b.ts',
+    ],
   ])(
     'preserves paths verbatim inside a %s while shortening surrounding prose',
     (_label, input, expected) => {

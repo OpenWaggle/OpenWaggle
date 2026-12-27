@@ -95,15 +95,23 @@ function noteCommandDispatched(runtimeKey: string) {
   recentCommandByRuntimeKey.set(runtimeKey, { revision, sentAt: now })
 }
 
+function hasLivePane(groups: TerminalState['groups'], terminalId: string) {
+  return Object.values(groups).some((group) =>
+    group.tabs.some((tab) => tab.panes.some((pane) => pane.terminalId === terminalId)),
+  )
+}
+
 /**
  * Records a dispatched command and releases `client` once queued input finishes draining so the
  * settle grace window is anchored to actual PTY delivery for slow-starting shells.
  */
 export function trackSessionCommandDispatch(
-  runtimeKey: string,
+  ownerKey: string,
+  terminalId: string,
   submit: boolean | undefined,
   client: TerminalInputClient,
 ) {
+  const runtimeKey = runtimeKeyOf(ownerKey, terminalId)
   if (submit === false) {
     noteStagedUnsubmitted(runtimeKey)
     client.release()
@@ -111,24 +119,39 @@ export function trackSessionCommandDispatch(
   }
   noteCommandDispatched(runtimeKey)
   const snapshot = client.snapshot()
-  if (snapshot.queuedChunks === 0 && !snapshot.waiting) {
+  if (
+    snapshot.error !== null ||
+    snapshot.shellGone ||
+    (snapshot.queuedChunks === 0 && !snapshot.waiting)
+  ) {
     client.release()
     return
   }
   let settled = false
-  let unsubscribe: () => void = () => undefined
+  let unsubscribeClient: () => void = () => undefined
+  let unsubscribeStore: () => void = () => undefined
   const finish = () => {
     if (settled) return
     settled = true
     activeDrainSubscriptions.delete(finish)
-    unsubscribe()
+    unsubscribeClient()
+    unsubscribeStore()
     client.release()
   }
   activeDrainSubscriptions.add(finish)
-  unsubscribe = client.subscribe((next) => {
+  unsubscribeClient = client.subscribe((next) => {
+    if (next.error !== null || next.shellGone) {
+      finish()
+      return
+    }
     if (next.queuedChunks > 0 || next.waiting) return
-    if (next.error === null && !next.shellGone) noteCommandDispatched(runtimeKey)
+    noteCommandDispatched(runtimeKey)
     finish()
+  })
+  unsubscribeStore = useTerminalStore.subscribe((state) => {
+    if (state.exits[runtimeKey] !== undefined || !hasLivePane(state.groups, terminalId)) {
+      finish()
+    }
   })
 }
 

@@ -1,50 +1,86 @@
 const TAB_STOP = 4
 const MAX_FENCE_INDENT = 3
 const FENCE_MARKER_STICKY = /`{3,}|~{3,}/uy
-const LIST_MARKER_STICKY = /(?:[-+*]|\d{1,9}[.)])(?:[ \t]+|$)/uy
+const LIST_MARKER_STICKY = /(?:[-+*]|\d{1,9}[.)])/uy
+
+interface OuterListGuard {
+  readonly quoteDepth: number
+  readonly minIndent: number
+}
 
 interface MarkdownFence {
   readonly marker: '`' | '~'
   readonly length: number
   readonly quoteDepth: number
-  /** Container column before the first blockquote marker on the opening line (for list-nested quotes). */
-  readonly preQuoteIndent: number
-  /** Maximum column indent allowed before the closing fence after all blockquote markers. */
+  readonly outerList: OuterListGuard | null
+  readonly minContentIndent: number
   readonly maxClosingIndent: number
+}
+
+interface MarkdownIndentedCode {
+  readonly quoteDepth: number
+  readonly outerList: OuterListGuard | null
+  readonly minIndent: number
 }
 
 export interface MarkdownCodeState {
   fence: MarkdownFence | null
-  indentedCode: boolean
+  indentedCode: MarkdownIndentedCode | null
   previousLineBlank: boolean
-  /** Content column of an active list item, or 0 outside a list. */
   listContentColumn: number
-  /** Blockquote depth at which the active list opened. */
   listQuoteDepth: number
-}
-
-function advanceColumn(column: number, character: string) {
-  return character === '\t' ? column + TAB_STOP - (column % TAB_STOP) : column + 1
+  listQuoteColumn: number
 }
 
 function skipWhitespace(line: string, startIndex: number, startColumn: number) {
   let index = startIndex
   let column = startColumn
-  while (index < line.length) {
-    const character = line[index]
-    if (character !== ' ' && character !== '\t') break
-    column = advanceColumn(column, character)
+  while (index < line.length && (line[index] === ' ' || line[index] === '\t')) {
+    column = line[index] === '\t' ? column + TAB_STOP - (column % TAB_STOP) : column + 1
     index += 1
   }
   return { index, column }
 }
 
-function columnAfterSpan(line: string, startIndex: number, endIndex: number, startColumn: number) {
-  let column = startColumn
-  for (let index = startIndex; index < endIndex; index += 1) {
-    column = advanceColumn(column, line[index] ?? '')
+function isBlankFrom(line: string, startIndex: number) {
+  for (let index = startIndex; index < line.length; index += 1) {
+    const ch = line[index]
+    if (ch !== ' ' && ch !== '\t' && ch !== '\r') return false
   }
-  return column
+  return true
+}
+
+function matchStickyFence(line: string, index: number) {
+  FENCE_MARKER_STICKY.lastIndex = index
+  const run = FENCE_MARKER_STICKY.exec(line)?.[0]
+  const first = run?.[0]
+  if (!run || (first !== '`' && first !== '~')) return null
+  const marker: '`' | '~' = first
+  return { marker, length: run.length, afterIndex: index + run.length }
+}
+
+function matchListMarker(line: string, startIndex: number, startColumn: number) {
+  LIST_MARKER_STICKY.lastIndex = startIndex
+  const raw = LIST_MARKER_STICKY.exec(line)?.[0]
+  if (!raw) return null
+  const markerEndIndex = startIndex + raw.length
+  const nextChar = line[markerEndIndex]
+  if (nextChar !== undefined && nextChar !== ' ' && nextChar !== '\t' && nextChar !== '\r') {
+    return null
+  }
+  const markerEndColumn = startColumn + raw.length
+  const afterWs = skipWhitespace(line, markerEndIndex, markerEndColumn)
+  const blankAfter = isBlankFrom(line, afterWs.index)
+  const spaceColumns = afterWs.column - markerEndColumn
+  // CommonMark 5.2 Rules 2 & 3: empty item or >=5 spaces after marker sets content at marker + 1.
+  const listContentColumn =
+    blankAfter || spaceColumns > TAB_STOP ? markerEndColumn + 1 : afterWs.column
+  return {
+    index: afterWs.index,
+    column: afterWs.column,
+    listContentColumn,
+    isIndentedCodeStart: !blankAfter && spaceColumns > TAB_STOP,
+  }
 }
 
 function withinContainerIndent(
@@ -63,50 +99,17 @@ function withinContainerIndent(
   )
 }
 
-function matchStickyFence(line: string, index: number) {
-  FENCE_MARKER_STICKY.lastIndex = index
-  const match = FENCE_MARKER_STICKY.exec(line)
-  const run = match?.[0]
-  if (!run) return null
-  const first = run[0]
-  if (first !== '`' && first !== '~') return null
-  const marker: '`' | '~' = first
-  return { marker, length: run.length, afterIndex: index + run.length }
-}
-
-function hasOnlyTrailingWhitespace(line: string, startIndex: number) {
-  for (let index = startIndex; index < line.length; index += 1) {
-    const character = line[index]
-    if (character !== ' ' && character !== '\t' && character !== '\r') return false
-  }
-  return true
-}
-
-function hasBacktickAfter(line: string, startIndex: number) {
-  for (let index = startIndex; index < line.length; index += 1) {
-    if (line[index] === '`') return true
-  }
-  return false
-}
-
-/**
- * Checks a line while `open` is active:
- * - `'exited-quote'` when the line leaves the fence's blockquote container;
- * - `'closed'` when the line is a valid closing fence;
- * - `'inside'` when the line stays literal code inside the fence.
- */
-function checkOpenFenceLine(line: string, open: MarkdownFence) {
+function walkQuotes(line: string, targetDepth: number, outerList: OuterListGuard | null) {
   let index = 0
   let column = 0
   let containerColumn = 0
-  let quoteDepth = 0
-
-  while (quoteDepth < open.quoteDepth) {
+  for (let quoteDepth = 0; quoteDepth < targetDepth; quoteDepth += 1) {
     const ws = skipWhitespace(line, index, column)
-    const allowedIndent =
-      quoteDepth === 0 ? open.preQuoteIndent + MAX_FENCE_INDENT : MAX_FENCE_INDENT
-    if (ws.column - containerColumn > allowedIndent || line[ws.index] !== '>') {
-      return 'exited-quote' as const
+    const minIndent =
+      outerList !== null && quoteDepth === outerList.quoteDepth ? outerList.minIndent : 0
+    const relative = ws.column - containerColumn
+    if (relative < minIndent || relative > minIndent + MAX_FENCE_INDENT || line[ws.index] !== '>') {
+      return null
     }
     index = ws.index + 1
     column = ws.column + 1
@@ -115,127 +118,132 @@ function checkOpenFenceLine(line: string, open: MarkdownFence) {
       column += 1
     }
     containerColumn = column
-    quoteDepth += 1
   }
+  return { index, column, containerColumn }
+}
 
-  const ws = skipWhitespace(line, index, column)
-  if (ws.column - containerColumn > open.maxClosingIndent) return 'inside' as const
+function checkOpenFenceLine(line: string, open: MarkdownFence) {
+  const afterQuotes = walkQuotes(line, open.quoteDepth, open.outerList)
+  if (afterQuotes === null) return 'exited-container' as const
+  const ws = skipWhitespace(line, afterQuotes.index, afterQuotes.column)
+  if (isBlankFrom(line, ws.index)) return 'inside' as const
+  const relative = ws.column - afterQuotes.containerColumn
+  if (relative < open.minContentIndent) return 'exited-container' as const
+  if (relative > open.maxClosingIndent) return 'inside' as const
   const candidate = matchStickyFence(line, ws.index)
   if (
     candidate !== null &&
     candidate.marker === open.marker &&
     candidate.length >= open.length &&
-    hasOnlyTrailingWhitespace(line, candidate.afterIndex)
+    isBlankFrom(line, candidate.afterIndex)
   ) {
     return 'closed' as const
   }
   return 'inside' as const
 }
 
-interface ParsedContainerPrefix {
-  readonly index: number
-  readonly column: number
-  readonly quoteDepth: number
-  readonly containerColumn: number
-  readonly preQuoteIndent: number
-  readonly listContentColumn: number
-  readonly listQuoteDepth: number
+function checkIndentedCodeLine(line: string, open: MarkdownIndentedCode) {
+  const afterQuotes = walkQuotes(line, open.quoteDepth, open.outerList)
+  if (afterQuotes === null) return false
+  const ws = skipWhitespace(line, afterQuotes.index, afterQuotes.column)
+  return isBlankFrom(line, ws.index) || ws.column - afterQuotes.containerColumn >= open.minIndent
 }
 
 function parseContainerPrefix(line: string, state: MarkdownCodeState) {
-  let index = 0
-  let column = 0
-  let containerColumn = 0
-  let quoteDepth = 0
-  let preQuoteIndent = 0
-  let listContentColumn = state.listContentColumn
-  let listQuoteDepth = state.listQuoteDepth
+  const prefix = {
+    index: 0,
+    column: 0,
+    quoteDepth: 0,
+    quoteColumn: 0,
+    containerColumn: 0,
+    listContentColumn: state.listContentColumn,
+    listQuoteDepth: state.listQuoteDepth,
+    listQuoteColumn: state.listQuoteColumn,
+    startedListItem: false,
+  }
 
-  while (index < line.length) {
-    const ws = skipWhitespace(line, index, column)
+  while (prefix.index < line.length) {
+    const ws = skipWhitespace(line, prefix.index, prefix.column)
+    const blankRest = isBlankFrom(line, ws.index)
+    if (
+      !blankRest &&
+      prefix.listContentColumn > 0 &&
+      prefix.quoteDepth === prefix.listQuoteDepth &&
+      ws.column < prefix.listContentColumn
+    ) {
+      prefix.listContentColumn = 0
+      prefix.listQuoteDepth = 0
+      prefix.listQuoteColumn = 0
+    }
     const allowed = withinContainerIndent(
       ws.column,
-      containerColumn,
-      quoteDepth,
-      listContentColumn,
-      listQuoteDepth,
+      prefix.containerColumn,
+      prefix.quoteDepth,
+      prefix.listContentColumn,
+      prefix.listQuoteDepth,
     )
-    if (!allowed) {
-      return {
-        index: ws.index,
-        column: ws.column,
-        quoteDepth,
-        containerColumn,
-        preQuoteIndent,
-        listContentColumn,
-        listQuoteDepth,
-      }
+    if (!allowed || blankRest) {
+      prefix.index = ws.index
+      prefix.column = ws.column
+      return prefix
     }
     if (line[ws.index] === '>') {
-      if (quoteDepth === 0) preQuoteIndent = ws.column
-      index = ws.index + 1
-      column = ws.column + 1
-      if (line[index] === ' ') {
-        index += 1
-        column += 1
-      }
-      containerColumn = column
-      quoteDepth += 1
+      const nextIndex = ws.index + 1 + (line[ws.index + 1] === ' ' ? 1 : 0)
+      prefix.index = nextIndex
+      prefix.column = ws.column + (nextIndex - ws.index)
+      prefix.quoteDepth += 1
+      prefix.quoteColumn = prefix.column
+      prefix.containerColumn = prefix.column
       continue
     }
-    LIST_MARKER_STICKY.lastIndex = ws.index
-    const listMatch = LIST_MARKER_STICKY.exec(line)
-    if (listMatch) {
-      const endIndex = ws.index + listMatch[0].length
-      column = columnAfterSpan(line, ws.index, endIndex, ws.column)
-      index = endIndex
-      containerColumn = column
-      listContentColumn = column
-      listQuoteDepth = quoteDepth
-      continue
+    const list = matchListMarker(line, ws.index, ws.column)
+    if (list === null) {
+      prefix.index = ws.index
+      prefix.column = ws.column
+      return prefix
     }
-    return {
-      index: ws.index,
-      column: ws.column,
-      quoteDepth,
-      containerColumn,
-      preQuoteIndent,
-      listContentColumn,
-      listQuoteDepth,
-    }
+    prefix.index = list.index
+    prefix.column = list.column
+    prefix.containerColumn = list.listContentColumn
+    prefix.listContentColumn = list.listContentColumn
+    prefix.listQuoteDepth = prefix.quoteDepth
+    prefix.listQuoteColumn = prefix.quoteColumn
+    prefix.startedListItem = true
+    if (list.isIndentedCodeStart) break
   }
-
-  return {
-    index,
-    column,
-    quoteDepth,
-    containerColumn,
-    preQuoteIndent,
-    listContentColumn,
-    listQuoteDepth,
-  }
+  return prefix
 }
 
-function syncListState(prefix: ParsedContainerPrefix, blank: boolean, state: MarkdownCodeState) {
-  if (prefix.quoteDepth < state.listQuoteDepth) {
+type ParsedContainerPrefix = ReturnType<typeof parseContainerPrefix>
+
+function syncListState(prefix: ParsedContainerPrefix, state: MarkdownCodeState) {
+  if (prefix.quoteDepth < prefix.listQuoteDepth) {
     state.listContentColumn = 0
     state.listQuoteDepth = 0
+    state.listQuoteColumn = 0
     return
   }
-  if (
-    prefix.listContentColumn !== state.listContentColumn ||
-    prefix.listQuoteDepth !== state.listQuoteDepth
-  ) {
-    state.listContentColumn = prefix.listContentColumn
-    state.listQuoteDepth = prefix.listQuoteDepth
-    return
+  state.listContentColumn = prefix.listContentColumn
+  state.listQuoteDepth = prefix.listQuoteDepth
+  state.listQuoteColumn = prefix.listQuoteColumn
+}
+
+function activeListBase(prefix: ParsedContainerPrefix) {
+  const inActiveList =
+    prefix.listContentColumn > 0 &&
+    prefix.quoteDepth === prefix.listQuoteDepth &&
+    prefix.column >= prefix.listContentColumn
+  return inActiveList ? prefix.listContentColumn : prefix.quoteColumn
+}
+
+function outerListGuard(prefix: ParsedContainerPrefix) {
+  if (prefix.listContentColumn > 0 && prefix.listQuoteDepth < prefix.quoteDepth) {
+    return {
+      quoteDepth: prefix.listQuoteDepth,
+      minIndent: prefix.listContentColumn - prefix.listQuoteColumn,
+    } satisfies OuterListGuard
   }
-  if (!blank && state.listContentColumn > 0 && prefix.quoteDepth === state.listQuoteDepth) {
-    if (prefix.column < state.listContentColumn) {
-      state.listContentColumn = 0
-      state.listQuoteDepth = 0
-    }
-  }
+  return null
 }
 
 function openingFenceForLine(line: string, prefix: ParsedContainerPrefix) {
@@ -250,18 +258,15 @@ function openingFenceForLine(line: string, prefix: ParsedContainerPrefix) {
   const candidate = matchStickyFence(line, prefix.index)
   if (candidate === null) return null
   // CommonMark forbids backticks in a backtick fence's info string (inline code like ```x```).
-  if (candidate.marker === '`' && hasBacktickAfter(line, candidate.afterIndex)) return null
-  const inActiveList =
-    prefix.listContentColumn > 0 &&
-    prefix.quoteDepth === prefix.listQuoteDepth &&
-    prefix.column >= prefix.listContentColumn
-  const containerBase = inActiveList ? prefix.listContentColumn : prefix.containerColumn
+  if (candidate.marker === '`' && line.includes('`', candidate.afterIndex)) return null
+  const minContentIndent = activeListBase(prefix) - prefix.quoteColumn
   return {
     marker: candidate.marker,
     length: candidate.length,
     quoteDepth: prefix.quoteDepth,
-    preQuoteIndent: prefix.preQuoteIndent,
-    maxClosingIndent: containerBase - prefix.containerColumn + MAX_FENCE_INDENT,
+    outerList: outerListGuard(prefix),
+    minContentIndent,
+    maxClosingIndent: minContentIndent + MAX_FENCE_INDENT,
   } satisfies MarkdownFence
 }
 
@@ -275,29 +280,40 @@ export function advanceMarkdownCodeState(line: string, state: MarkdownCodeState)
     const status = checkOpenFenceLine(line, state.fence)
     if (status === 'inside') return true
     state.fence = null
-    if (status === 'closed') return true
+    if (status === 'closed') {
+      state.previousLineBlank = false
+      return true
+    }
   }
-
+  if (state.indentedCode !== null) {
+    if (checkIndentedCodeLine(line, state.indentedCode)) return true
+    state.indentedCode = null
+  }
   const prefix = parseContainerPrefix(line, state)
   const openingFence = openingFenceForLine(line, prefix)
   if (openingFence !== null) {
     state.fence = openingFence
     state.previousLineBlank = false
-    syncListState(prefix, false, state)
+    syncListState(prefix, state)
     return true
   }
-
-  const blank = prefix.index >= line.length || hasOnlyTrailingWhitespace(line, prefix.index)
-  const codeIndented = skipWhitespace(line, 0, 0).column >= TAB_STOP
-  if (state.indentedCode && (blank || codeIndented)) return true
-  state.indentedCode = false
-  if (codeIndented && state.previousLineBlank && state.listContentColumn === 0) {
-    state.indentedCode = true
+  const blank = isBlankFrom(line, prefix.index)
+  const contentBase = activeListBase(prefix)
+  if (
+    !blank &&
+    prefix.column - contentBase >= TAB_STOP &&
+    (state.previousLineBlank || prefix.startedListItem)
+  ) {
+    state.indentedCode = {
+      quoteDepth: prefix.quoteDepth,
+      outerList: outerListGuard(prefix),
+      minIndent: contentBase - prefix.quoteColumn + TAB_STOP,
+    }
+    syncListState(prefix, state)
     state.previousLineBlank = false
     return true
   }
-
-  syncListState(prefix, blank, state)
+  syncListState(prefix, state)
   state.previousLineBlank = blank
   return false
 }

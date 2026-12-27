@@ -61,7 +61,7 @@ const WORKTREE_PATH = '/test/worktrees/session-run-1'
 const CHAT_FOLDER_PATH = '/test/chats/chat-1'
 
 function renderWithSession(
-  sessionOverrides: Partial<SessionDetail> = {},
+  sessionOverrides: Partial<SessionDetail> | null = {},
   options: { readonly projectPath?: string | null } = {},
 ) {
   const message = makeMessage({
@@ -79,21 +79,24 @@ function renderWithSession(
     ],
   })
   const projectPath = options.projectPath === undefined ? PROJECT_PATH : options.projectPath
-  const session = fromPartial<SessionDetail>({
-    id: SESSION_ID,
-    projectPath,
-    workspaceKind: 'worktree',
-    worktreePath: WORKTREE_PATH,
-    archived: false,
-    messages: [],
-    ...sessionOverrides,
-  })
+  const session =
+    sessionOverrides === null
+      ? null
+      : fromPartial<SessionDetail>({
+          id: SESSION_ID,
+          projectPath,
+          workspaceKind: 'worktree',
+          worktreePath: WORKTREE_PATH,
+          archived: false,
+          messages: [],
+          ...sessionOverrides,
+        })
   const sections = createSections(
     {
       activeSessionId: SESSION_ID,
       projectPath,
-      worktreePath: session.worktreePath ?? null,
-      workingPath: session.worktreePath ?? session.chatFolderPath ?? projectPath,
+      worktreePath: session?.worktreePath ?? null,
+      workingPath: session ? (session.worktreePath ?? session.chatFolderPath ?? projectPath) : null,
       messages: [message],
       chatRows: [
         createMessageRow({
@@ -182,6 +185,12 @@ describe('ChatPanelContent transcript shell command runner', () => {
 
   it('omits Run in terminal in an archived Session', () => {
     const { queryClient } = renderWithSession({ archived: true })
+    expect(screen.queryByRole('button', { name: 'Run in terminal' })).toBeNull()
+    queryClient.clear()
+  })
+
+  it('omits Run in terminal while Session detail is still null', () => {
+    const { queryClient } = renderWithSession(null)
     expect(screen.queryByRole('button', { name: 'Run in terminal' })).toBeNull()
     queryClient.clear()
   })
