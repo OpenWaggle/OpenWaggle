@@ -40,7 +40,12 @@ describe('A GitLab write answered 401', () => {
 
   it('writeUnauthorized refuses a merge the same way', async () => {
     const { driver } = gitlab([
-      mergeRequestData({ squash: false, squashOnMerge: false, squashReadOnly: false }),
+      mergeRequestData({
+        squash: false,
+        squashOnMerge: false,
+        squashReadOnly: false,
+        diffHeadSha: HEAD,
+      }),
       UNAUTHORIZED,
       data({ currentUser: { username: 'mona' } }),
     ])

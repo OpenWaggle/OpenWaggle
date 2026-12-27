@@ -8,6 +8,7 @@ import { type GitlabApi, mergeRequestPath } from './gitlab-api-client'
 import { gitlabFailure } from './gitlab-api-failure'
 import {
   mergeRequestOf,
+  ok,
   mergeRequestQuery,
   mergeRequestReply,
   mergeRequestVariables,
@@ -16,14 +17,19 @@ import { mergeMethodsOf, SquashRuleFields, squashRuleSelection } from './gitlab-
 import { restWrite } from './gitlab-driver-mutation'
 
 /*
- * A merge, or auto-merge, with the method the person chose. GitLab's merge call applies `squash`
- * only when it is true (`merge_request.update(squash: params[:squash]) if params[:squash]`, in
- * lib/api/merge_requests.rb from 15.0 to today), so `squash: false` leaves the request's stored
- * flag to decide, and a project that encourages squashing creates requests with it on. The merge
- * therefore reads the stored flag first and, when it differs from the chosen method, sets it
- * (`PUT merge_requests/:iid {squash}`) before it merges; a refused set merges nothing. A merge
- * GitLab then refuses leaves the flag as set. A project that always or never squashes fixes the
- * method, so the other one is refused before anything is written.
+ * A merge, or auto-merge, with the method the person chose. GitLab's merge call checks the
+ * account, the request and the `sha` pin first, then applies `squash` only when it is true
+ * (`merge_request.update(squash: params[:squash]) if params[:squash]`, lib/api/merge_requests.rb
+ * at 16.3 and 17.11), then merges. So a squash merge sends `squash: true` and GitLab sets the flag
+ * itself after its checks; a merge that then fails in GitLab's merge step leaves it set, which no
+ * caller can avoid. `squash: false` leaves the request's stored flag to decide, and a project that
+ * encourages squashing creates requests with it on, so a merge commit on such a request first
+ * clears the flag (`PUT merge_requests/:iid {squash: false}`), after checking that the head is
+ * still the one the person read, since that write takes no pin. A refused clear merges nothing. A
+ * merge GitLab refuses after the clear puts the flag back; when that fails too, or the merge's
+ * answer was lost, the failure says the request is now set to keep its commits. A project that
+ * always or never squashes fixes the method, so the other one is refused before anything is
+ * written.
  *
  * The merge sends the head the person read as `sha`, so GitLab refuses with 409 when commits
  * arrived since.
@@ -31,6 +37,8 @@ import { restWrite } from './gitlab-driver-mutation'
 
 /** GitLab's sentence for a merge whose `sha` is no longer the head. */
 const HEAD_MOVED = /sha does not match|head of source branch/iu
+
+const MOVED = 'New commits arrived since the merge request was read, so GitLab did not merge it.'
 
 type MergeInput = Extract<
   ChangeRequestActionInput,
@@ -41,16 +49,14 @@ const SquashState = mergeRequestReply(
   Schema.Struct({
     squash: Schema.Boolean,
     squashOnMerge: Schema.Boolean,
+    diffHeadSha: Schema.NullOr(Schema.String),
     ...SquashRuleFields,
   }),
 )
 
 function headMoved(failure: ChangeRequestFailure) {
   return failure.code === 'rejected' && HEAD_MOVED.test(failure.message)
-    ? gitlabFailure(
-        'head-moved',
-        'New commits arrived since the merge request was read, so GitLab did not merge it.',
-      )
+    ? gitlabFailure('head-moved', MOVED)
     : failure
 }
 
@@ -64,19 +70,32 @@ function fixedMethod(squash: boolean) {
   )
 }
 
-/** The stored flag could not be set, so nothing was merged. */
-function flagNotSet(squash: boolean, failure: ChangeRequestFailure) {
+/** The stored flag could not be cleared, so nothing was merged. */
+function flagNotCleared(failure: ChangeRequestFailure) {
   return gitlabFailure(
     failure.code,
-    `GitLab did not set the merge request to ${squash ? 'squash' : 'keep its commits'}, so OpenWaggle did not merge it. ${failure.message}`,
+    `GitLab did not set the merge request to keep its commits, so OpenWaggle did not merge it. ${failure.message}`,
     failure.attention === undefined ? {} : { attention: failure.attention },
   )
 }
 
-/** Makes the request's stored squash flag match the method; null when it already does. */
-async function matchSquashFlag(api: GitlabApi, target: ChangeRequestTarget, squash: boolean) {
+function setSquashFlag(api: GitlabApi, target: ChangeRequestTarget, squash: boolean) {
+  return restWrite(api, target, {
+    method: 'PUT',
+    path: mergeRequestPath(target.repository, target.number),
+    body: { squash },
+  })
+}
+
+/**
+ * Whether this merge must clear the stored flag first, or the refusal that ends it before any
+ * write: a method the project forbids, or a head that moved before the clear.
+ */
+async function flagToClear(api: GitlabApi, target: ChangeRequestTarget, input: MergeInput) {
+  const squash = input.method === 'squash'
   const read = await api.graphql({
-    query: (lacking) => mergeRequestQuery(`squash squashOnMerge ${squashRuleSelection(lacking)}`),
+    query: (lacking) =>
+      mergeRequestQuery(`squash squashOnMerge diffHeadSha ${squashRuleSelection(lacking)}`),
     variables: mergeRequestVariables(target),
     schema: SquashState,
   })
@@ -85,13 +104,29 @@ async function matchSquashFlag(api: GitlabApi, target: ChangeRequestTarget, squa
   if (!request.ok) return request
   const allowed = mergeMethodsOf(request.value)
   if (!allowed.includes(squash ? 'squash' : 'merge')) return fixedMethod(!squash)
-  if (allowed.length === 1 || request.value.squash === squash) return null
-  const set = await restWrite(api, target, {
-    method: 'PUT',
-    path: mergeRequestPath(target.repository, target.number),
-    body: { squash },
-  })
-  return set.ok ? null : flagNotSet(squash, set)
+  const clear = !squash && allowed.length > 1 && request.value.squash
+  if (clear && request.value.diffHeadSha !== input.expectedHeadCommit) {
+    return gitlabFailure('head-moved', MOVED)
+  }
+  return ok(clear)
+}
+
+/** A merge refused after the flag was cleared: the flag goes back, or the failure says it did not. */
+async function afterClearedFlag(
+  api: GitlabApi,
+  target: ChangeRequestTarget,
+  failure: ChangeRequestFailure,
+) {
+  const restored = failure.code === 'unknown' ? null : await setSquashFlag(api, target, true)
+  if (restored?.ok === true) return failure
+  return gitlabFailure(
+    failure.code,
+    `${failure.message} OpenWaggle cleared the merge request's squash setting for this merge, and it stays set to keep its commits.`,
+    {
+      ...(failure.attention === undefined ? {} : { attention: failure.attention }),
+      ...(failure.retryAt === undefined ? {} : { retryAt: failure.retryAt }),
+    },
+  )
 }
 
 export async function merge(api: GitlabApi, target: ChangeRequestTarget, input: MergeInput) {
@@ -102,8 +137,12 @@ export async function merge(api: GitlabApi, target: ChangeRequestTarget, input: 
     )
   }
   const squash = input.method === 'squash'
-  const refused = await matchSquashFlag(api, target, squash)
-  if (refused !== null) return refused
+  const clear = await flagToClear(api, target, input)
+  if (!clear.ok) return clear
+  if (clear.value) {
+    const cleared = await setSquashFlag(api, target, false)
+    if (!cleared.ok) return flagNotCleared(cleared)
+  }
   const auto = input.action === 'enable-auto-merge'
   const merged = await restWrite(api, target, {
     method: 'PUT',
@@ -115,5 +154,7 @@ export async function merge(api: GitlabApi, target: ChangeRequestTarget, input: 
       ...(auto ? { auto_merge: true, merge_when_pipeline_succeeds: true } : {}),
     },
   })
-  return merged.ok ? merged : headMoved(merged)
+  if (merged.ok) return merged
+  const refused = headMoved(merged)
+  return clear.value ? afterClearedFlag(api, target, refused) : refused
 }
