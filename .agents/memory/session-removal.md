@@ -36,7 +36,8 @@ the command serialization, so a Follow-up queued meanwhile would take the transi
 `removeSession` (`sidebar-session-removal.ts`) hides the row and opens the neighbour before the Host
 answers. Rows are hidden where they are drawn (`useSessionRemovalStore`, `withoutRemovedSessions`),
 never taken out of the catalog, so a catalog read that lands before the Host commits cannot bring
-one back. Hiding ends only after the lists were read again, on success and on refusal: a failed
+one back. The Workers under the Session that the catalog holds are
+hidden with it, and a reader on one of them leaves for the Session's own neighbour. Hiding ends only after the lists were read again, on success and on refusal: a failed
 Hive removal can have archived the Session anyway. The chat store forgets a deleted Session only
 once the Host deleted it; forgetting it at the click sent the chat route home before the neighbour's
 navigation landed, and restoring a snapshot on failure undid whatever changed meanwhile.
