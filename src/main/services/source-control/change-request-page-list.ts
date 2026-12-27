@@ -23,6 +23,7 @@ import {
   keepsRow,
   listThroughProjects,
 } from './change-request-page-project-list'
+import { type HostRows, syncedHeads, withSyncedHead } from './change-request-page-synced-heads'
 import type { ChangeRequestService } from './change-request-service'
 import { failure } from './change-request-url-target'
 
@@ -157,6 +158,26 @@ function withProjects(
   return annotated
 }
 
+function hostRows(part: ChangeRequestHostList) {
+  const rows: HostRows = {
+    provider: part.provider,
+    rows: part.outcome.ok ? part.outcome.value.items : [],
+  }
+  return rows
+}
+
+/** A part whose TanStack Source rows have the heads the synced-request rule needs (ADR 0109). */
+function withHeads(part: ChangeRequestHostList, heads: ReadonlyMap<string, string>) {
+  if (!part.outcome.ok || heads.size === 0) return part
+  const { value } = part.outcome
+  const items = value.items.map((row) => withSyncedHead(row, heads))
+  const filled: ChangeRequestHostList = {
+    ...part,
+    outcome: { ok: true, value: { ...value, items } },
+  }
+  return filled
+}
+
 /** The hosts a read covers: the filter's, and only the paged one for a next page. */
 function hostsToRead(query: ChangeRequestListQuery, hosts: readonly ChangeRequestPageHost[]) {
   const named = query.filters.hosts === undefined ? null : new Set(query.filters.hosts)
@@ -182,10 +203,12 @@ export async function listChangeRequestsForWindow(
     if (fresh) for (const host of hosts) service.forgetHostLists(host.provider, host.host)
     // Every row names its project here, so the projects are always read (offline).
     const projects = await backend.projects().catch(() => [])
-    const listed = await Promise.all(
-      hosts.map((host) => listHost({ service, host, query, projects })),
-    )
-    return { ok: true as const, value: listed.flatMap((part) => (part === null ? [] : [part])) }
+    const listed = (
+      await Promise.all(hosts.map((host) => listHost({ service, host, query, projects })))
+    ).flatMap((part) => (part === null ? [] : [part]))
+    // Only a GitHub row of this same answer gives a Source row's head a reason to be read.
+    const heads = await syncedHeads(service, listed.map(hostRows))
+    return { ok: true as const, value: listed.map((part) => withHeads(part, heads)) }
   })
   const result: ChangeRequestPageList = {
     hosts: parts.ok

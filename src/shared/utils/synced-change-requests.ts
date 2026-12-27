@@ -1,0 +1,57 @@
+import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
+
+/*
+ * A request synced between GitHub and TanStack Source (ADR 0109): TanStack Source keeps a copy
+ * of a GitHub repository's pull requests under the same owner, name and number. The Host's
+ * Sidebar figure and the Pull requests page's list both count such a request once, by this one
+ * rule. Each copy keeps its own host's checks, reviews and comments; nothing here says that
+ * comments sync between the hosts.
+ */
+
+type SyncedCopy = Pick<ChangeRequestSummary, 'repository' | 'number' | 'headCommit'>
+
+/**
+ * What two copies of one synced request share: the repository's path and the number. Both hosts
+ * ignore case in owner and repository names. Null for a host that holds no synced copies (GitLab).
+ */
+export function syncedRequestKey(row: Pick<ChangeRequestSummary, 'repository' | 'number'>) {
+  const { provider, owner, repository } = row.repository
+  if (provider !== 'github' && provider !== 'tanstack-source') return null
+  return `${owner}/${repository}#${String(row.number)}`.toLowerCase()
+}
+
+/**
+ * Two rows are one request when one is on a GitHub host and the other on a TanStack Source host,
+ * with the same repository path, number and head commit. Different heads (one host has not
+ * synced the last push yet) leave two requests, and so does a head either host did not give.
+ */
+export function areSyncedCopies(github: SyncedCopy, source: SyncedCopy) {
+  return (
+    github.repository.provider === 'github' &&
+    source.repository.provider === 'tanstack-source' &&
+    github.headCommit !== null &&
+    github.headCommit === source.headCommit &&
+    syncedRequestKey(github) === syncedRequestKey(source)
+  )
+}
+
+/** Each GitHub row with the TanStack Source row that is its copy; a row is in one pair at most. */
+export function syncedPairs<T extends SyncedCopy>(rows: readonly T[]) {
+  const sources = new Map<string, T[]>()
+  for (const row of rows) {
+    const key = syncedRequestKey(row)
+    if (key === null || row.repository.provider !== 'tanstack-source') continue
+    sources.set(key, [...(sources.get(key) ?? []), row])
+  }
+  const pairs: { readonly github: T; readonly source: T }[] = []
+  for (const github of rows) {
+    const key = syncedRequestKey(github)
+    const candidates = key === null ? undefined : sources.get(key)
+    const index = candidates?.findIndex((source) => areSyncedCopies(github, source)) ?? -1
+    const source = candidates?.[index]
+    if (candidates === undefined || source === undefined) continue
+    candidates.splice(index, 1)
+    pairs.push({ github, source })
+  }
+  return pairs
+}
