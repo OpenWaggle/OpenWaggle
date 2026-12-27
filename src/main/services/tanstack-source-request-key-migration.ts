@@ -24,67 +24,55 @@ import { TANSTACK_SOURCE_REQUEST_KEY_MIGRATION_ID } from './session-host-schema-
  * Running it again changes nothing: no Source key is left with a letter to fold.
  */
 
-const SOURCE_KEY_PREFIX = 'tanstack-source:'
-
-const LINK_COLUMNS = `provider, host, owner, repository, number, url, source, linked_at, dismissed_at,
-  snapshot_json`
-const WATCH_COLUMNS = `until_condition, started_by, started_at, checks_running, state_json,
-  pending_json, ending, comment_only_wakes, failed_reads, next_read_at, delivering_key, updated_at`
-const DRAFT_COLUMNS = 'provider, host, owner, repository, number, body, updated_at'
+/** The tables keyed by a request, each with the column that says which row is newest. */
+const LINKS = ['session_change_request_links', 'linked_at'] as const
+const WATCHES = ['session_change_request_watches', 'updated_at'] as const
+const DRAFTS = ['change_request_review_drafts', 'updated_at'] as const
+const COMMENTS = 'change_request_review_draft_comments'
 
 /** The Source keys stored with a letter `toLowerCase()` folds, by the key they fold to. */
 function spellingsByFoldedKey(rows: readonly { readonly request_key: string }[]) {
   const spellings = new Map<string, string[]>()
   for (const { request_key: key } of rows) {
     const folded = key.toLowerCase()
-    if (folded === key) continue
-    spellings.set(folded, [...(spellings.get(folded) ?? []), key])
+    if (folded !== key) spellings.set(folded, [...(spellings.get(folded) ?? []), key])
   }
   return spellings
 }
 
-function moveKey(sql: SqlClient.SqlClient, folded: string, spellings: readonly string[]) {
-  const mixed = sql.in(spellings)
-  return Effect.gen(function* () {
-    yield* sql`
-      INSERT OR IGNORE INTO session_change_request_links (session_id, request_key, ${sql.unsafe(LINK_COLUMNS)})
-      SELECT session_id, ${folded}, ${sql.unsafe(LINK_COLUMNS)}
-      FROM session_change_request_links WHERE request_key IN ${mixed} ORDER BY linked_at DESC
-    `
-    yield* sql`
-      INSERT OR IGNORE INTO session_change_request_watches (session_id, request_key, ${sql.unsafe(WATCH_COLUMNS)})
-      SELECT session_id, ${folded}, ${sql.unsafe(WATCH_COLUMNS)}
-      FROM session_change_request_watches WHERE request_key IN ${mixed} ORDER BY updated_at DESC
-    `
-    yield* sql`DELETE FROM session_change_request_watches WHERE request_key IN ${mixed}`
-    yield* sql`DELETE FROM session_change_request_links WHERE request_key IN ${mixed}`
-    yield* sql`
-      INSERT OR IGNORE INTO change_request_review_drafts (request_key, ${sql.unsafe(DRAFT_COLUMNS)})
-      SELECT ${folded}, ${sql.unsafe(DRAFT_COLUMNS)}
-      FROM change_request_review_drafts WHERE request_key IN ${mixed} ORDER BY updated_at DESC
-    `
-    yield* sql`
-      UPDATE change_request_review_draft_comments SET request_key = ${folded}
-      WHERE request_key IN ${mixed}
-    `
-    yield* sql`DELETE FROM change_request_review_drafts WHERE request_key IN ${mixed}`
-  })
-}
-
 function foldSourceKeys(sql: SqlClient.SqlClient) {
   return Effect.gen(function* () {
-    const rows = yield* sql<{ readonly request_key: string }>`
-      SELECT request_key FROM session_change_request_links
-      WHERE substr(request_key, 1, ${SOURCE_KEY_PREFIX.length}) = ${SOURCE_KEY_PREFIX}
-      UNION SELECT request_key FROM session_change_request_watches
-      WHERE substr(request_key, 1, ${SOURCE_KEY_PREFIX.length}) = ${SOURCE_KEY_PREFIX}
-      UNION SELECT request_key FROM change_request_review_drafts
-      WHERE substr(request_key, 1, ${SOURCE_KEY_PREFIX.length}) = ${SOURCE_KEY_PREFIX}
-      UNION SELECT request_key FROM change_request_review_draft_comments
-      WHERE substr(request_key, 1, ${SOURCE_KEY_PREFIX.length}) = ${SOURCE_KEY_PREFIX}
-    `
+    const rows = yield* sql.unsafe<{ readonly request_key: string }>(
+      [LINKS[0], WATCHES[0], DRAFTS[0], COMMENTS]
+        .map(
+          (table) => `SELECT request_key FROM ${table} WHERE request_key GLOB 'tanstack-source:*'`,
+        )
+        .join(' UNION '),
+    )
     for (const [folded, spellings] of spellingsByFoldedKey(rows)) {
-      yield* moveKey(sql, folded, spellings)
+      const mixed = `request_key IN (${spellings.map(() => '?').join()})`
+      // Every column but the key, as the table has them when this migration runs.
+      const copy = ([table, newest]: readonly [string, string]) =>
+        Effect.gen(function* () {
+          const columns = (yield* sql<{ readonly name: string }>`
+            SELECT name FROM pragma_table_info(${table}) WHERE name <> 'request_key'
+          `)
+            .map(({ name }) => name)
+            .join()
+          yield* sql.unsafe(
+            `INSERT OR IGNORE INTO ${table} (request_key, ${columns}) SELECT ?, ${columns} FROM ${table} WHERE ${mixed} ORDER BY ${newest} DESC`,
+            [folded, ...spellings],
+          )
+        })
+      const run = (statement: string, ...values: string[]) =>
+        sql.unsafe(statement, [...values, ...spellings])
+      yield* copy(LINKS)
+      yield* copy(WATCHES)
+      yield* run(`DELETE FROM ${WATCHES[0]} WHERE ${mixed}`)
+      yield* run(`DELETE FROM ${LINKS[0]} WHERE ${mixed}`)
+      yield* copy(DRAFTS)
+      yield* run(`UPDATE ${COMMENTS} SET request_key = ? WHERE ${mixed}`, folded)
+      yield* run(`DELETE FROM ${DRAFTS[0]} WHERE ${mixed}`)
     }
   })
 }
