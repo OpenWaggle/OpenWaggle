@@ -1,12 +1,12 @@
 # MEMORY.md
 
-Durable OpenWaggle project memory. Keep it technical. No personal/cross-repo agent preferences.
+Durable OpenWaggle project memory. Keep it technical, with no personal agent preferences.
 
-An index: load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
+Load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
 
 ## Topics
 
-- [`architecture-and-conventions`](.agents/memory/architecture-and-conventions.md): before any non-trivial change: process boundaries, where Pi SDK imports live, dirty-tree rule.
+- [`architecture-and-conventions`](.agents/memory/architecture-and-conventions.md): before any non-trivial change: process boundaries, Pi SDK imports, dirty-tree rule.
 - [`pi-runtime`](.agents/memory/pi-runtime.md): touching `src/main/adapters/pi/`, `packages/pi-*`, Pi upgrades, Pi extensions, Pi session files or tool schemas.
 - [`web-search`](.agents/memory/web-search.md): touching web search: the `@openwaggle/web-access` fork, its pin and bundling, `src/main/adapters/pi/web-access/`, Settings > Web search and its keys, search limits, or web tool rows.
 - [`compaction`](.agents/memory/compaction.md): touching compaction (automatic, manual `/compact`, native checkpoints) or the context meter.
@@ -16,7 +16,8 @@ An index: load only the `.agents/memory/<topic>.md` files whose trigger matches 
 - [`standalone-host-tarball`](.agents/memory/standalone-host-tarball.md): the Linux Host tarball build and smoke.
 - [`session-host`](.agents/memory/session-host.md): `src/main/session-host/`, Local Session protocol, Host database, connections, performance.
 - [`host-event-subscribers`](.agents/memory/host-event-subscribers.md): Host background event subscribers, filtering, cursor replay and canonical resync.
-- [`sessions`](.agents/memory/sessions.md): touching Session Control, Follow-ups, steering, Run lifecycle, fork/clone, titles, notifications, archiving/deleting a Session with its Hive, or Chats and their Workers (ADR 0076).
+- [`sessions`](.agents/memory/sessions.md): touching Session Control, Follow-ups, steering, Run lifecycle, fork/clone, titles, notifications, or Chats and their Workers (ADR 0076).
+- [`session-removal`](.agents/memory/session-removal.md): archiving, deleting or replacing a Session (its Hive: `sessions`).
 - [`session-search-and-discovery`](.agents/memory/session-search-and-discovery.md): touching Session search, FTS/semantic discovery, archived-items search or Pi session discovery.
 - [`hive`](.agents/memory/hive.md): touching the `hive` tool, Workers, Delegations, Agent definitions or the Hive panel.
 - [`hive-wake`](.agents/memory/hive-wake.md): touching how an idle parent is woken for Worker updates or reports, Worker settlement or report delivery.
@@ -28,8 +29,8 @@ An index: load only the `.agents/memory/<topic>.md` files whose trigger matches 
 - [`renderer-transcript`](.agents/memory/renderer-transcript.md): touching `features/chat` transcript rows, scrolling, streaming render or edit/fork points.
 - [`renderer`](.agents/memory/renderer.md): touching `src/renderer/src/` outside the transcript: sidebar, Summary, focus, shortcuts, React Compiler.
 - [`session-tree`](.agents/memory/session-tree.md): touching `features/session-tree`.
-- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands and skills, the Follow-up queue dock, attachment intake, or voice input and its model download.
-- [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu, popover or tooltip (`title`): `Popover`, `useClickOutside`, top-layer panels, or a press outside one.
+- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands, the Follow-up queue dock, attachments or voice input.
+- [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu, popover or tooltip (`title`): `Popover`, `useClickOutside` or top-layer panels.
 - [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
 - [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host.
 - [`parallel-waggle-renderer`](.agents/memory/parallel-waggle-renderer.md): Parallel Waggle Overview.

@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { useChat } from '@/features/chat/hooks'
 import { useGit } from '@/features/git/hooks'
 import { useParallelWaggleGroups } from '@/features/parallel-waggle'
-import { useOpenProjectPath, useProject, useSessions } from '@/features/sessions/hooks'
+import { useOpenProjectPath, useProject } from '@/features/sessions/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
 import { useUIStore } from '@/shell/ui-store'
@@ -18,8 +18,9 @@ import { isProjectExpanded, useSidebarViewStore } from '../state/sidebar-view-st
 import { activeViewFromPathname } from './sidebar-view'
 import { useSidebarRowStates } from './useSidebarRowStates'
 import { useSidebarSearch } from './useSidebarSearch'
+import { useSidebarSessions } from './useSidebarSessions'
 
-type SidebarSessionsState = ReturnType<typeof useSessions>
+type SidebarSessionsState = ReturnType<typeof useSidebarSessions>
 
 function getMatchingActiveSessionTree(
   activeSessionId: SessionId | null,
@@ -41,7 +42,7 @@ function getMatchingActiveWorkspace(
 
 function resolveActiveSessionState(
   activeChatSessionId: ReturnType<typeof useChat>['activeSessionId'],
-  sessions: ReturnType<typeof useSessions>,
+  sessions: ReturnType<typeof useSidebarSessions>,
 ) {
   const activeSessionId = activeChatSessionId ? SessionId(String(activeChatSessionId)) : null
   const matchingActiveSessionTree = getMatchingActiveSessionTree(activeSessionId, sessions)
@@ -96,7 +97,7 @@ export function useSidebarState() {
   const removeProjectReferences = usePreferencesStore((s) => s.removeProjectReferences)
   const chat = useChat()
   const selectedModel = chat.activeSession?.executionModel
-  const sessions = useSessions()
+  const sessions = useSidebarSessions()
   const { groups: parallelWaggleGroups } = useParallelWaggleGroups()
   const git = useGit()
   const isFullscreen = useFullscreen()

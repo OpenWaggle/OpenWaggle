@@ -37,7 +37,6 @@ function sidebarActions(deleted: Awaited<ReturnType<Deps['deleteSession']>>) {
       activeSessionId: SESSION,
       removalNavigation: {
         getActiveSessionId: () => SESSION,
-        hasDraftSession: () => false,
         getVisibleSessionIds: () => [SESSION],
         isSessionListed: () => true,
         selectSession: vi.fn(),

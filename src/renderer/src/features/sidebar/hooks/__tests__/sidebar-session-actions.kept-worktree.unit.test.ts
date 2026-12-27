@@ -12,7 +12,6 @@ vi.mock('@/shell/workspace-panel-cleanup', () => ({
 function navigation(id: SessionId) {
   return {
     getActiveSessionId: vi.fn(() => null),
-    hasDraftSession: () => false,
     getVisibleSessionIds: () => [id],
     isSessionListed: () => true,
     selectSession: vi.fn(),

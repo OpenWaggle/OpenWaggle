@@ -1,10 +1,12 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import { QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useSessionRemovalStore } from '@/features/sessions/state'
 import { createSidebarSessionActions } from '../sidebar-session-actions'
 
 const mocks = vi.hoisted(() => ({
   archiveSession: vi.fn(),
+  listSessionsByIds: vi.fn(async () => []),
   archiveWorkspaceOwner: vi.fn(),
   deleteWorkspaceOwner: vi.fn(),
 }))
@@ -23,18 +25,22 @@ beforeEach(() => {
 const [A, B, C] = [SessionId('a'), SessionId('b'), SessionId('c')]
 
 /**
- * The chat store still names B, the Session the reader left; `place.onSidebarPage` says where they
+ * The chat store still names B, the Session the reader left, until it is left or cleared; `place.onSidebarPage` says where they
  * are, and may change while the removal runs.
  */
 function actionsWith(place: { onSidebarPage: boolean }) {
   const navigate = vi.fn()
-  const selectSession = vi.fn()
-  const clearActiveSession = vi.fn()
+  let active: SessionId | null = B
+  const selectSession = vi.fn((id: SessionId) => {
+    active = id
+  })
+  const clearActiveSession = vi.fn(() => {
+    active = null
+  })
   const actions = createSidebarSessionActions({
     activeSessionId: B,
     removalNavigation: {
-      getActiveSessionId: () => B,
-      hasDraftSession: () => false,
+      getActiveSessionId: () => active,
       getVisibleSessionIds: () => [A, B, C],
       isSessionListed: () => true,
       selectSession,
@@ -56,7 +62,10 @@ function actionsWith(place: { onSidebarPage: boolean }) {
     refreshSessionWorkspace: async () => {},
     togglePin: vi.fn(),
   })
-  return { actions, navigate, selectSession, clearActiveSession }
+  const reopen = () => {
+    active = B
+  }
+  return { actions, navigate, selectSession, clearActiveSession, reopen }
 }
 
 describe('removing the Session the reader left for a Sidebar page (ADR 0093)', () => {
@@ -95,23 +104,26 @@ describe('removing the Session the reader left for a Sidebar page (ADR 0093)', (
 
   it('stays on a page the reader opened while the archive ran', async () => {
     const place = { onSidebarPage: false }
-    const { actions, selectSession, clearActiveSession } = actionsWith(place)
+    const { actions, navigate, selectSession, clearActiveSession } = actionsWith(place)
 
     actions.archive(B)
+    expect(selectSession).toHaveBeenCalledWith(C)
     place.onSidebarPage = true
 
-    await vi.waitFor(() => expect(clearActiveSession).toHaveBeenCalledOnce())
-    expect(selectSession).not.toHaveBeenCalled()
+    await vi.waitFor(() => expect(useSessionRemovalStore.getState().removals.size).toBe(0))
+    expect(selectSession).toHaveBeenCalledOnce()
+    expect(clearActiveSession).not.toHaveBeenCalled()
+    expect(navigate).not.toHaveBeenCalled()
   })
 
   it('opens the neighbour when the reader went back to the Session while the archive ran', async () => {
     const place = { onSidebarPage: true }
-    const { actions, selectSession, clearActiveSession } = actionsWith(place)
+    const { actions, reopen, selectSession } = actionsWith(place)
 
     actions.archive(B)
     place.onSidebarPage = false
+    reopen()
 
     await vi.waitFor(() => expect(selectSession).toHaveBeenCalledWith(C))
-    expect(clearActiveSession).not.toHaveBeenCalled()
   })
 })

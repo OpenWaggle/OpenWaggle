@@ -2,29 +2,18 @@ import * as Cause from 'effect/Cause'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
 import { makeFiberLocal } from '../utils/fiber-local'
+import {
+  acquireSessionAttachmentTransition,
+  closeSessionAttachmentTransitionLoan,
+  closeSessionRemovalTransitionLoan,
+  openSessionAttachmentTransitionLoan,
+  openSessionRemovalTransitionLoan,
+  releaseBorrowedSessionAttachmentTransition,
+  type SettlingWork,
+} from './session-attachment-transition-lock'
 import { SessionControlAttachmentService } from '../ports/session-control-attachment-service'
 
 const logger = createLogger('session-control/attachment-cleanup')
-
-interface SessionAttachmentTransitionWaiter {
-  readonly resume: (effect: Effect.Effect<() => void, Error>) => void
-  readonly signal?: AbortSignal
-  readonly onAbort?: () => void
-  readonly settlingRunId?: string
-}
-
-interface SessionAttachmentTransitionState {
-  locked: boolean
-  readonly waiters: SessionAttachmentTransitionWaiter[]
-}
-
-const sessionAttachmentTransitions = new Map<string, SessionAttachmentTransitionState>()
-/**
- * Session id -> Run id -> open loan count. A transition holder that waits for one Run to settle
- * lends its grant to that Run's teardown, which would otherwise queue behind the holder forever.
- */
-const sessionAttachmentTransitionLoans = new Map<string, Map<string, number>>()
-const releaseBorrowedSessionAttachmentTransition = () => undefined
 
 /**
  * One fiber's hold on a Session's transition. `release` is swapped while the holder steps aside
@@ -41,122 +30,6 @@ const emptySessionAttachmentTransitions: ReadonlyMap<string, HeldSessionAttachme
 // rather than inheriting a re-entrancy grant that stops being valid when the parent releases it.
 const heldSessionAttachmentTransitions = makeFiberLocal(emptySessionAttachmentTransitions)
 
-function transitionCancellationError() {
-  return new Error('Pending explicit Waggle run was cancelled.')
-}
-
-function removeWaiterAbortListener(waiter: SessionAttachmentTransitionWaiter) {
-  if (waiter.signal && waiter.onAbort) {
-    waiter.signal.removeEventListener('abort', waiter.onAbort)
-  }
-}
-
-function removeSessionAttachmentTransitionWaiter(
-  state: SessionAttachmentTransitionState,
-  waiter: SessionAttachmentTransitionWaiter,
-) {
-  const index = state.waiters.indexOf(waiter)
-  if (index < 0) return false
-  state.waiters.splice(index, 1)
-  removeWaiterAbortListener(waiter)
-  return true
-}
-
-function grantNextSessionAttachmentTransition(
-  sessionId: string,
-  state: SessionAttachmentTransitionState,
-) {
-  while (state.waiters.length > 0) {
-    const waiter = state.waiters.shift()
-    if (!waiter) break
-    removeWaiterAbortListener(waiter)
-    if (waiter.signal?.aborted) {
-      waiter.resume(Effect.fail(transitionCancellationError()))
-      continue
-    }
-    state.locked = true
-    let released = false
-    waiter.resume(
-      Effect.succeed(() => {
-        if (released) return
-        released = true
-        grantNextSessionAttachmentTransition(sessionId, state)
-      }),
-    )
-    return
-  }
-  state.locked = false
-  if (sessionAttachmentTransitions.get(sessionId) === state) {
-    sessionAttachmentTransitions.delete(sessionId)
-  }
-}
-
-function isSessionAttachmentTransitionLent(sessionId: string, runId: string | undefined) {
-  return runId !== undefined && sessionAttachmentTransitionLoans.get(sessionId)?.has(runId) === true
-}
-
-function openSessionAttachmentTransitionLoan(sessionId: string, runId: string) {
-  const loans = sessionAttachmentTransitionLoans.get(sessionId) ?? new Map<string, number>()
-  loans.set(runId, (loans.get(runId) ?? 0) + 1)
-  sessionAttachmentTransitionLoans.set(sessionId, loans)
-  // The Run's teardown may already be queued behind the lender; admit it under the loan.
-  const state = sessionAttachmentTransitions.get(sessionId)
-  for (const waiter of [...(state?.waiters ?? [])]) {
-    if (!state || waiter.settlingRunId !== runId) continue
-    if (!removeSessionAttachmentTransitionWaiter(state, waiter)) continue
-    waiter.resume(Effect.succeed(releaseBorrowedSessionAttachmentTransition))
-  }
-}
-
-function closeSessionAttachmentTransitionLoan(sessionId: string, runId: string) {
-  const loans = sessionAttachmentTransitionLoans.get(sessionId)
-  const count = loans?.get(runId) ?? 0
-  if (!loans || count === 0) return
-  if (count > 1) loans.set(runId, count - 1)
-  else loans.delete(runId)
-  if (loans.size === 0) sessionAttachmentTransitionLoans.delete(sessionId)
-}
-
-function acquireSessionAttachmentTransition(
-  sessionId: string,
-  signal?: AbortSignal,
-  settlingRunId?: string,
-) {
-  return Effect.callback<() => void, Error>((resume) => {
-    if (signal?.aborted) {
-      resume(Effect.fail(transitionCancellationError()))
-      return
-    }
-    if (isSessionAttachmentTransitionLent(sessionId, settlingRunId)) {
-      resume(Effect.succeed(releaseBorrowedSessionAttachmentTransition))
-      return
-    }
-    const state = sessionAttachmentTransitions.get(sessionId) ?? { locked: false, waiters: [] }
-    sessionAttachmentTransitions.set(sessionId, state)
-    let waiter: SessionAttachmentTransitionWaiter
-    if (signal) {
-      const onAbort = () => {
-        if (!removeSessionAttachmentTransitionWaiter(state, waiter)) return
-        resume(Effect.fail(transitionCancellationError()))
-      }
-      waiter = { resume, signal, onAbort, ...(settlingRunId ? { settlingRunId } : {}) }
-    } else {
-      waiter = { resume, ...(settlingRunId ? { settlingRunId } : {}) }
-    }
-    if (!state.locked && state.waiters.length === 0) {
-      state.waiters.push(waiter)
-      grantNextSessionAttachmentTransition(sessionId, state)
-      return
-    }
-    state.waiters.push(waiter)
-    if (signal && waiter.onAbort) {
-      signal.addEventListener('abort', waiter.onAbort, { once: true })
-      if (signal.aborted) waiter.onAbort()
-    }
-    return Effect.sync(() => removeSessionAttachmentTransitionWaiter(state, waiter))
-  })
-}
-
 /**
  * Serializes the short interval in which Session attachments move from bound capabilities to a
  * durable Run intent against cleanup from the preceding operation. The protected effect must end
@@ -164,21 +37,26 @@ function acquireSessionAttachmentTransition(
  * unless they lend it to that writer with `lendSessionAttachmentTransitionToSettlingRun`.
  *
  * `settlingRunId` names the Run whose teardown this is, so a holder waiting on that Run's
- * settlement can admit it.
+ * settlement can admit it. `settlesForRemoval` marks teardown only a removal may admit.
  */
-export function withSessionAttachmentTransition<A, E, R>(input: {
-  readonly sessionId: string
-  readonly effect: Effect.Effect<A, E, R>
-  readonly signal?: AbortSignal
-  readonly settlingRunId?: string
-}) {
+export function withSessionAttachmentTransition<A, E, R>(
+  input: {
+    readonly sessionId: string
+    readonly effect: Effect.Effect<A, E, R>
+    readonly signal?: AbortSignal
+  } & SettlingWork,
+) {
+  const work: SettlingWork = {
+    ...(input.settlingRunId === undefined ? {} : { settlingRunId: input.settlingRunId }),
+    ...(input.settlesForRemoval === undefined
+      ? {}
+      : { settlesForRemoval: input.settlesForRemoval }),
+  }
   return heldSessionAttachmentTransitions.get.pipe(
     Effect.flatMap((heldTransitions) => {
       if (heldTransitions.has(input.sessionId)) return input.effect
       return Effect.uninterruptibleMask((restore) =>
-        restore(
-          acquireSessionAttachmentTransition(input.sessionId, input.signal, input.settlingRunId),
-        ).pipe(
+        restore(acquireSessionAttachmentTransition(input.sessionId, input.signal, work)).pipe(
           Effect.flatMap((release) => {
             const held: HeldSessionAttachmentTransition = { release }
             const nextHeldTransitions = new Map(heldTransitions).set(input.sessionId, held)
@@ -211,6 +89,30 @@ export function lendSessionAttachmentTransitionToSettlingRun<A, E, R>(input: {
             () => input.effect,
             () =>
               Effect.sync(() => closeSessionAttachmentTransitionLoan(input.sessionId, input.runId)),
+          )
+        : input.effect,
+    ),
+  )
+}
+
+/**
+ * Wait for all of a Session's work to settle while removing the Session under its attachment
+ * transition, which an archive command holds. Every Run's teardown takes that transition before it
+ * settles, so an archive of a running Session otherwise waits out its whole bound and fails. The
+ * loan admits only teardown of the Session's own Runs, explicit Waggles included: a removal binds
+ * no attachments for them to delete. Without a held transition the effect runs unchanged.
+ */
+export function lendSessionAttachmentTransitionToRemovedSessionRuns<A, E, R>(input: {
+  readonly sessionId: string
+  readonly effect: Effect.Effect<A, E, R>
+}) {
+  return heldSessionAttachmentTransitions.get.pipe(
+    Effect.flatMap((heldTransitions) =>
+      heldTransitions.has(input.sessionId)
+        ? Effect.acquireUseRelease(
+            Effect.sync(() => openSessionRemovalTransitionLoan(input.sessionId)),
+            () => input.effect,
+            () => Effect.sync(() => closeSessionRemovalTransitionLoan(input.sessionId)),
           )
         : input.effect,
     ),
