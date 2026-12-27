@@ -31,21 +31,6 @@ export function gitlabRepositorySelector(repository: SourceControlRepositoryIden
   return `https://${repository.host}${repositoryPath(repository)}`
 }
 
-export function matchesRepositoryUrl(repository: SourceControlRepositoryIdentity, rawUrl: string) {
-  try {
-    const expected = new URL(`https://${repository.host}${repositoryPath(repository)}`)
-    const actual = new URL(rawUrl)
-    return (
-      ['http:', 'https:'].includes(actual.protocol) &&
-      actual.origin.toLowerCase() === expected.origin.toLowerCase() &&
-      trimTrailingSlash(actual.pathname).toLowerCase() ===
-        trimTrailingSlash(expected.pathname).toLowerCase()
-    )
-  } catch {
-    return false
-  }
-}
-
 function trimTrailingSlash(pathname: string) {
   return pathname.length > 1 ? pathname.replace(/\/+$/u, '') : pathname
 }

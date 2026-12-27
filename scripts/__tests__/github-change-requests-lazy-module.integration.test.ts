@@ -93,7 +93,6 @@ describe('the emitted GitHub change-request module', () => {
     ['effect/Result', 'effect/Result', []],
     ['@openwaggle/ts-match', '@openwaggle/ts-match', []],
     ['@shared/schema', 'src/shared/schema.ts', ['Schema']],
-    ['@shared/schemas/validation', 'src/shared/schemas/validation.ts', []],
   ] as const)('is handed every member it reads of %s', async (specifier, peer, namespaces) => {
     const modules = await Promise.all(
       mapSources

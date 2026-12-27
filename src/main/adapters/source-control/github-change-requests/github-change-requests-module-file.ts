@@ -1,9 +1,9 @@
 /**
  * The change-request service's place in a built app (ADR 0098). The service with its cache, the
- * GitHub API client and the driver over it (`github-api/`, `github-driver/`), the CLI driver and
- * the gh and glab adapters under it are about 70 modules no process needs at startup. The main
- * build keeps them out of the main bundle, which the desktop app, the Session Host and every CLI
- * command read and compile at startup, and emits them to this file beside it
+ * GitHub API client and the driver over it (`github-api/`, `github-driver/`) and the gh and glab
+ * adapters behind the CLI port's sign-in check and checkout are about 75 modules no process needs
+ * at startup. The main build keeps them out of the main bundle, which the desktop app, the Session
+ * Host and every CLI command read and compile at startup, and emits them to this file beside it
  * (scripts/vite/github-change-requests-lazy-module.ts). The first change-request call, the first
  * call of a CLI provider's method (../index.ts), or the first token checked in Settings requires
  * it (github-change-requests-module.ts).
@@ -25,11 +25,9 @@ export const GITHUB_CHANGE_REQUESTS_PEER_SOURCES = [
   'src/main/services/source-control/cli-host-config.ts',
   'src/main/services/source-control/source-control-environment.ts',
   'src/shared/schema.ts',
-  'src/shared/schemas/validation.ts',
   'src/shared/types/change-request.ts',
   'src/shared/types/change-request-driver.ts',
   'src/shared/types/source-control.ts',
-  'src/shared/utils/object-shape.ts',
   'src/shared/utils/redact.ts',
 ] as const
 

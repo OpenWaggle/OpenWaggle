@@ -1,6 +1,5 @@
 import { match, matchBy } from '@openwaggle/ts-match'
-import { decodeUnknownResult, getParseIssuePaths, Schema, safeDecodeUnknown } from '@shared/schema'
-import { jsonObjectSchema } from '@shared/schemas/validation'
+import { decodeUnknownResult, getParseIssuePaths, Schema } from '@shared/schema'
 import {
   CHANGE_REQUEST_MERGE_METHODS,
   SOURCE_CONTROL_PROVIDER_NAMES,
@@ -16,7 +15,7 @@ import {
   sourceControlHostKey,
   sourceControlRepositoryKey,
 } from '@shared/types/source-control'
-import { isObjectValue, uncheckedFields } from '@shared/utils/object-shape'
+import { isObjectValue } from '@shared/utils/object-shape'
 import { redactSensitiveText } from '@shared/utils/redact'
 import { isSuccess } from 'effect/Result'
 import { createLogger } from '../../../logger'
@@ -34,7 +33,11 @@ import {
 } from '../../../utils/main-lazy-module-file'
 import { sha256 } from '../../platform/hashing'
 import * as cliRunner from '../cli-runner'
-import * as repositoryContext from '../repository-context'
+import {
+  githubRepositorySelector,
+  gitlabRepositorySelector,
+  repositoryBoundChangeRequestReference,
+} from '../repository-context'
 import type * as GithubChangeRequestsApiModule from './github-change-requests-api'
 import {
   GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME,
@@ -65,7 +68,11 @@ interface GithubChangeRequestsModule {
 const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
   'src/main/adapters/platform/hashing.ts': { sha256 },
   'src/main/adapters/source-control/cli-runner.ts': cliRunner,
-  'src/main/adapters/source-control/repository-context.ts': repositoryContext,
+  'src/main/adapters/source-control/repository-context.ts': {
+    githubRepositorySelector,
+    gitlabRepositorySelector,
+    repositoryBoundChangeRequestReference,
+  },
   'src/main/logger.ts': { createLogger },
   'src/main/services/source-control/cli-host-config.ts': cliHostConfig,
   'src/main/services/source-control/source-control-environment.ts': {
@@ -74,7 +81,6 @@ const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
   'src/shared/schema.ts': {
     decodeUnknownResult,
     getParseIssuePaths,
-    safeDecodeUnknown,
     Schema: {
       Array: Schema.Array,
       Boolean: Schema.Boolean,
@@ -88,7 +94,6 @@ const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
       Unknown: Schema.Unknown,
     },
   },
-  'src/shared/schemas/validation.ts': { jsonObjectSchema },
   'src/shared/types/change-request.ts': {
     CHANGE_REQUEST_MERGE_METHODS,
     SOURCE_CONTROL_PROVIDER_NAMES,
@@ -100,7 +105,6 @@ const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
     sourceControlHostKey,
     sourceControlRepositoryKey,
   },
-  'src/shared/utils/object-shape.ts': { uncheckedFields },
   'src/shared/utils/redact.ts': { redactSensitiveText },
   '@openwaggle/ts-match': { match, matchBy },
   'effect/Result': { isSuccess },
