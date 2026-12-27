@@ -30,7 +30,7 @@ function triggerCelebration(element: HTMLDivElement | null) {
 }
 
 /**
- * Floating top-right card inviting the user to star OpenWaggle on GitHub.
+ * Floating top-right card (`FloatingNotices` places it) inviting the user to star OpenWaggle on GitHub.
  * Transitions in place to a thank-you state with confetti when starring succeeds.
  */
 export function GitHubStarPromptCard() {
@@ -65,7 +65,7 @@ export function GitHubStarPromptCard() {
       data-github-star-prompt=""
       onKeyDown={handleKeyDown}
       className={cn(
-        'pointer-events-auto fixed right-14 top-16 z-[9998] w-full select-none rounded-lg border text-text-primary shadow-xl animate-in fade-in slide-in-from-right-4 duration-300 motion-reduce:animate-none',
+        'pointer-events-auto relative mr-9 w-full select-none rounded-lg border text-text-primary shadow-xl animate-in fade-in slide-in-from-right-4 duration-300 motion-reduce:animate-none',
         isThanked
           ? 'border-success/40 bg-[color-mix(in_oklab,var(--color-bg-tertiary)_90%,var(--color-success)_10%)]'
           : 'border-border-light bg-bg-tertiary',

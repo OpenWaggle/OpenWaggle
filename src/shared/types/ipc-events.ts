@@ -160,7 +160,7 @@ export interface IpcEventChannelMap {
   'app:session-host-connection-changed': {
     payload: SessionHostConnectionState
   }
-  /** The stale Session Host banner or the restart's progress changed (`app:get-stale-session-host`). */
+  /** The stale Session Host card or the restart's progress changed (`app:get-stale-session-host`). */
   'app:stale-session-host-changed': {
     payload: StaleSessionHostState
   }

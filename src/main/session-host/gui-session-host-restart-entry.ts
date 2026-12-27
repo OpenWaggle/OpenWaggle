@@ -30,7 +30,7 @@ export async function restartSessionHostFromWindow(askedBy: DesktopWindow | null
 
 /**
  * The macOS app menu's Restart Session Host…, which works with any window state. A failure is said
- * in a message box: unlike the banner and Settings, the menu has no place to show it.
+ * in a message box: unlike the card and Settings, the menu has no place to show it.
  */
 export function restartSessionHostFromMenu() {
   const askedBy = getFocusedRendererWindow()

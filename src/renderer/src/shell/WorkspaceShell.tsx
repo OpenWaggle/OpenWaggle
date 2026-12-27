@@ -19,7 +19,9 @@ import { usePoppedOutSessionBrowserOwner } from './usePoppedOutSessionBrowserOwn
 import { useRestoredBrowserPreviewOwners } from './useRestoredBrowserPreviewOwners'
 import { useDesktopNativeAdmissionStore } from './desktop-native-admission-store'
 import { RightSidebarClaimProvider } from './RightSidebarClaim'
-import { SessionHostNotice } from './SessionHostNotice'
+import { FloatingNotices } from './FloatingNotices'
+import { SessionHostUnreachableNotice } from './SessionHostUnreachableNotice'
+import { StaleSessionHostNotice } from './StaleSessionHostNotice'
 import { RightPanelCommandPalette } from './right-panel/RightPanelCommandPalette'
 import { RightPanelHost } from './right-panel/RightPanelHost'
 import { RightPanelMaximizePublisher } from './right-panel/RightPanelMaximizePublisher'
@@ -127,7 +129,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {!fullPageOpen && <Header />}
           {!fullPageOpen && <ActiveParallelWaggleStrip />}
-          {!fullPageOpen && <SessionHostNotice placement="top" />}
+          {!fullPageOpen && <SessionHostUnreachableNotice placement="top" />}
           {!fullPageOpen && <AdmissionNotice placement="top" />}
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
             <ActionPanelLayout>
@@ -144,13 +146,18 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             {chatRoute ? <RightPanelHost /> : null}
             <RightPanelMaximizePublisher />
           </div>
-          {fullPageOpen && <SessionHostNotice placement="bottom" />}
+          {fullPageOpen && <SessionHostUnreachableNotice placement="bottom" />}
           {fullPageOpen && <AdmissionNotice placement="bottom" />}
         </div>
 
-        <ToastOverlay />
+        <FloatingNotices>
+          <ToastOverlay />
+          <StaleSessionHostNotice />
+          <Suspense fallback={null}>
+            {githubStarPromptVisible && <LazyGitHubStarPromptCard />}
+          </Suspense>
+        </FloatingNotices>
         <Suspense fallback={null}>
-          {githubStarPromptVisible && <LazyGitHubStarPromptCard />}
           {feedbackModalOpen && <LazyFeedbackModal />}
           {memorySetupPending && <LazyMemorySetupDialog />}
           {commandSurface === 'commands' && <RightPanelCommandPalette chatRoute={chatRoute} />}

@@ -48,7 +48,7 @@ function harness(
 }
 
 describe('the window’s stale Session Host check (ADR 0109)', () => {
-  it('shows the banner for a Host whose lookup fails while the window’s works', async () => {
+  it('shows the card for a Host whose lookup fails while the window’s works', async () => {
     const { service, published, dependencies } = harness({ host: 'failed' })
     await service.check()
     expect(published).toEqual([{ stale: true }])
@@ -95,7 +95,7 @@ describe('the window’s stale Session Host check (ADR 0109)', () => {
 })
 
 describe('Restart Session Host from the window (ADR 0109)', () => {
-  it('clears the banner once a fresh Host answers, and says how many Runs stopped', async () => {
+  it('clears the card once a fresh Host answers, and says how many Runs stopped', async () => {
     const { service, published } = harness()
     await service.restart('window')
     expect(published).toEqual([

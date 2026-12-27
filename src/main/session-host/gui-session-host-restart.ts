@@ -1,6 +1,6 @@
 /**
- * The desktop app's side of a stale Session Host (ADR 0109): the check that shows the banner, and
- * the one Restart Session Host that the banner, the macOS app menu and Settings share. It never
+ * The desktop app's side of a stale Session Host (ADR 0109): the check that shows the card, and
+ * the one Restart Session Host that the card, the macOS app menu and Settings share. It never
  * restarts a Host on its own. The restart itself is `session-host-restart.ts`, as the CLI's is;
  * the window brings a native question about active Runs and reconnects through its own recovery.
  */
@@ -147,7 +147,7 @@ export function createGuiSessionHostRestart<Asker>(
       failureShown = progress.state === 'failed'
       const freshHost = outcome.state === 'restarted' || outcome.state === 'started'
       dependencies.publish({
-        // A fresh Host answered: the banner goes unless that one is stale too.
+        // A fresh Host answered: the card goes unless that one is stale too.
         ...(freshHost
           ? { stale: judgeStaleSessionHost({ host: outcome.hostUserLookup, own }) === 'stale' }
           : {}),

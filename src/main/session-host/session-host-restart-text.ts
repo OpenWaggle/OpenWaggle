@@ -1,6 +1,6 @@
 /**
  * What a Session Host restart says to the person (ADR 0109), in a terminal (`openwaggle host
- * restart`) or in the desktop app (the stale banner, the macOS app menu and Settings). Both say the
+ * restart`) or in the desktop app (the stale card, the macOS app menu and Settings). Both say the
  * same; only how to try again and what to do in a login that ended differ.
  */
 import { OWN_LOGIN_ENDED_MESSAGE } from '@shared/domain/stale-session-host'

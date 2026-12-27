@@ -9,7 +9,7 @@ export type SessionHostRestartProgress =
   | { readonly state: 'restarted'; readonly message: string }
   | { readonly state: 'failed'; readonly message: string }
 
-/** What the window shows about this computer's Session Host: the stale banner and the restart. */
+/** What the window shows about this computer's Session Host: the stale card and the restart. */
 export interface StaleSessionHostState {
   /**
    * The Host's user lookup fails while the window's own works: the macOS login it started in has

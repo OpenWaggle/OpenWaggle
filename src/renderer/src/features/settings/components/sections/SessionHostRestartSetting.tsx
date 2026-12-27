@@ -25,7 +25,7 @@ function subtitle(stale: boolean, restart: SessionHostRestartProgress) {
 }
 
 /**
- * Settings > General > Session Host (ADR 0109): the same Restart Session Host as the stale banner
+ * Settings > General > Session Host (ADR 0109): the same Restart Session Host as the stale card
  * and the macOS app menu, and the only place for it on Windows and Linux. It restarts the Host
  * of this computer, the one the window attaches to.
  */
