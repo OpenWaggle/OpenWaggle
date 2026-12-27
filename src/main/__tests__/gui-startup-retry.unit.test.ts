@@ -31,11 +31,13 @@ const state = vi.hoisted(() => {
 
 const prepareGuiSessionHostLifecycle = vi.hoisted(() => vi.fn())
 const startAppGuiDesktopServices = vi.hoisted(() => vi.fn())
+const checkStaleSessionHost = vi.hoisted(() => vi.fn())
 
 vi.mock('electron', () => ({
   app: { getPath: () => '/tmp/openwaggle-test-profile', getVersion: () => '1.0.0' },
 }))
 vi.mock('../desktop-ui', () => ({ isAutomationMode: () => false }))
+vi.mock('../session-host/gui-session-host-restart-entry', () => ({ checkStaleSessionHost }))
 vi.mock('../env', () => ({ env: {} }))
 vi.mock('../error-reporting', () => ({ startErrorReporting: vi.fn(async () => undefined) }))
 vi.mock('../gui-auto-updater', () => ({ startGuiAutoUpdater: vi.fn(async () => undefined) }))
@@ -151,6 +153,7 @@ beforeEach(() => {
     await state.preparation?.promise
     return fakeLifecycle()
   })
+  checkStaleSessionHost.mockReset()
   startAppGuiDesktopServices.mockReset().mockImplementation(async () => {
     await state.desktopServices?.promise
     return async () => undefined
@@ -165,6 +168,7 @@ describe('Retry while a late startup attempt is still running', () => {
     expect(state.settingsRequests).toHaveLength(1)
     h.fireDeadline()
     expect(h.coordinator.status().state).toBe('failed')
+    expect(checkStaleSessionHost).not.toHaveBeenCalled()
 
     h.coordinator.retry()
     await settle()
@@ -177,6 +181,8 @@ describe('Retry while a late startup attempt is still running', () => {
     expect(state.route).toBe('remote')
     expect(state.liveBridges).toBe(1)
     expect(startAppGuiDesktopServices).toHaveBeenCalledOnce()
+    // The stale Host check (ADR 0109) runs once, after the attempt that attached the window.
+    expect(checkStaleSessionHost).toHaveBeenCalledOnce()
   })
 
   it('adopts an aborted attempt that was already starting desktop services', async () => {

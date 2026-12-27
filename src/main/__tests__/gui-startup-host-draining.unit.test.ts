@@ -41,6 +41,9 @@ vi.mock('../desktop-ui', () => ({ isAutomationMode: () => true }))
 vi.mock('../logger', () => ({
   createLogger: () => ({ debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() }),
 }))
+vi.mock('../session-host/gui-session-host-restart-entry', () => ({
+  checkStaleSessionHost: vi.fn(),
+}))
 vi.mock('../env', () => ({ env: { OPENWAGGLE_AUTOMATION_PROJECT_PATH: '/repo/qa-project' } }))
 vi.mock('../error-reporting', () => ({ startErrorReporting: vi.fn(async () => undefined) }))
 vi.mock('../gui-auto-updater', () => ({ startGuiAutoUpdater: vi.fn(async () => undefined) }))
