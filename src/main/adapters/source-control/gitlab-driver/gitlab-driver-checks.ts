@@ -20,14 +20,17 @@ import {
 import { httpsLink } from '../change-request-driver-support'
 
 /*
- * A request's checks: its head pipeline as one row, the pipeline's latest jobs, and the commit
- * statuses of other pipelines on the head commit. Every CI job is a commit status too, and the
- * pipeline's jobs already hold the statuses other systems set on it (`pipeline.jobs` resolves to
- * `pipeline.statuses`, and GitLab files an external status under the newest pipeline of its
- * commit, `Ci::CreateCommitStatusService`), so the statuses of the head pipeline are left out; a
- * CI job's status has no `target_url` (GitLab 19.6) and cannot be told apart otherwise. Ids say which is which (`pipeline:<id>`,
- * `job:<id>`, `status:<id>`), so logs and re-runs know what to call. Two calls: one GraphQL read
- * of the pipeline and its jobs, one REST read of the head commit's statuses.
+ * A request's checks: its head pipeline as one row, the pipeline's latest CI jobs, and the head
+ * commit's statuses that other systems set. GitLab lists each CI job a second time among the
+ * commit's statuses, and lists a status another system set among the pipeline's jobs
+ * (`pipeline.jobs` resolves to `pipeline.statuses`, and GitLab files an external status under
+ * the newest pipeline of its commit, `Ci::CreateCommitStatusService`). So each shows once from
+ * the read that knows it: a job's GraphQL id names its class, and a `GenericCommitStatus` there
+ * is left to the REST status, with its link and description; a REST status whose id is a CI job
+ * already listed is left out. A CI job past the jobs page shows as a status, and the answer says
+ * the list is cut. Ids say which is which (`pipeline:<id>`, `job:<id>`, `status:<id>`), so logs
+ * and re-runs know what to call. Two calls: one GraphQL read of the pipeline and its jobs, one
+ * REST read of the head commit's statuses.
  */
 
 const JOBS_PAGE = 100
@@ -99,7 +102,6 @@ const StatusesSchema = Schema.Array(
     started_at: Schema.NullOr(Schema.String),
     finished_at: Schema.NullOr(Schema.String),
     allow_failure: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
-    pipeline_id: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   }),
 )
 
@@ -139,9 +141,20 @@ function pipelineRow(host: string, pipeline: GitlabPipeline, required: boolean |
   return row
 }
 
-function jobRow(host: string, job: GitlabJob, pipelineRequired: boolean | null) {
-  const id = job.id === null ? null : idNumber(job.id)
-  if (id === null) return null
+/** A status another system set: the REST read lists it with its link and description. */
+const EXTERNAL_STATUS_ID = 'gid://gitlab/GenericCommitStatus/'
+
+/** The pipeline's CI jobs by number, its external statuses left out. */
+function ciJobs(pipeline: GitlabPipeline | null) {
+  const jobs = new Map<number, GitlabJob>()
+  for (const job of nodesOf(pipeline?.jobs ?? null)) {
+    const id = job.id === null ? null : idNumber(job.id)
+    if (id !== null && job.id !== null && !job.id.startsWith(EXTERNAL_STATUS_ID)) jobs.set(id, job)
+  }
+  return jobs
+}
+
+function jobRow(host: string, id: number, job: GitlabJob, pipelineRequired: boolean | null) {
   const stage = job.stage?.name ?? null
   const row: ChangeRequestCheck = {
     id: `job:${id}`,
@@ -182,7 +195,7 @@ async function readStatuses(
   api: GitlabApi,
   target: ChangeRequestTarget,
   sha: string,
-  headPipelineId: number | null,
+  jobIds: ReadonlySet<number>,
 ) {
   const reply = await api.rest(
     {
@@ -193,7 +206,7 @@ async function readStatuses(
   )
   if (!reply.ok) return isQuietFailure(reply) ? ok({ rows: [], truncated: true }) : reply
   const rows = reply.value
-    .filter((status) => headPipelineId === null || status.pipeline_id !== headPipelineId)
+    .filter((status) => !jobIds.has(status.id))
     .map((status) => {
       const row: ChangeRequestCheck = {
         id: `status:${status.id}`,
@@ -225,22 +238,18 @@ export async function readChecks(api: GitlabApi, target: ChangeRequestTarget) {
   if (project.mergeRequest === null) return mergeRequestNotFound(target.repository, target.number)
   const { diffHeadSha, headPipeline } = project.mergeRequest
   const required = project.onlyAllowMergeIfPipelineSucceeds
+  const jobs = ciJobs(headPipeline)
   const statuses =
     diffHeadSha === null
       ? ok({ rows: [], truncated: false })
-      : await readStatuses(
-          api,
-          target,
-          diffHeadSha,
-          headPipeline === null ? null : idNumber(headPipeline.id),
-        )
+      : await readStatuses(api, target, diffHeadSha, new Set(jobs.keys()))
   if (!statuses.ok) return statuses
   const pipelineRows =
     headPipeline === null
       ? []
       : [
           pipelineRow(api.host, headPipeline, required),
-          ...nodesOf(headPipeline.jobs).flatMap((job) => jobRow(api.host, job, required) ?? []),
+          ...[...jobs].map(([id, job]) => jobRow(api.host, id, job, required)),
         ]
   const external = statuses.value.rows
   const checks: ChangeRequestChecks = {
