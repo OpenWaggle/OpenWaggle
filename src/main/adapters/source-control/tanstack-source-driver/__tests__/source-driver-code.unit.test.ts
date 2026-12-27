@@ -157,6 +157,25 @@ describe('TanStack Source code reads', () => {
     ])
   })
 
+  // source-driver-files.ts returned `content` as it came, so a base64 reply showed as base64.
+  it('decodes a side Source marks as base64, and keeps plain text as it is', async () => {
+    const { driver } = sourceDriver([
+      reply(files()),
+      reply({ binary: false, truncated: false, content: 'plain é\n' }),
+      reply({
+        binary: false,
+        truncated: false,
+        encoding: 'base64',
+        content: `${Buffer.from('décodé\n').toString('base64')}\n`,
+      }),
+    ])
+
+    expect(await driver.fileContents?.(TARGET, { path: 'src/thing.ts' })).toMatchObject({
+      ok: true,
+      value: { oldContents: 'plain é\n', newContents: 'décodé\n' },
+    })
+  })
+
   it('answers null for a side where the file does not exist, and refuses a binary one', async () => {
     const { driver } = sourceDriver([
       reply(files()),

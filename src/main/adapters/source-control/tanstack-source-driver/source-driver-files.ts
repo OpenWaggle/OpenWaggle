@@ -43,11 +43,23 @@ const DiffSchema = Schema.Struct({
   patch: Schema.NullOr(Schema.String),
 })
 
+/**
+ * `GET /contents/{path}?ref=`. Live (27 Dec 2026) it answered a text file's `content` as plain text
+ * with no `encoding`, and a binary file `binary: true` with `content: null`. The reference does
+ * not say, so a reply marked `encoding: base64`, as GitHub's are, is decoded too.
+ */
 const ContentsSchema = Schema.Struct({
   binary: Schema.optionalKey(Schema.Boolean),
   truncated: Schema.optionalKey(Schema.Boolean),
   content: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  encoding: Schema.optionalKey(Schema.NullOr(Schema.String)),
 })
+
+function textOf(content: string, encoding: string | null | undefined) {
+  if (encoding !== 'base64') return content
+  const bytes = Uint8Array.from(atob(content.replaceAll(/\s/gu, '')), (char) => char.charCodeAt(0))
+  return new TextDecoder().decode(bytes)
+}
 
 function unavailable(reason: string | null | undefined) {
   return driverFailure(
@@ -150,11 +162,11 @@ async function readContents(
     maxBytes: MAX_CONTENT_REPLY_BYTES,
   })
   if (!reply.ok) return reply.code === 'not-found' ? ok(null) : reply
-  const { binary, truncated, content } = reply.value
+  const { binary, truncated, content, encoding } = reply.value
   if (binary === true || truncated === true || content === null || content === undefined) {
     return driverFailure('unknown', `${path} is binary or too large for TanStack Source to show.`)
   }
-  return ok<string | null>(content)
+  return ok<string | null>(textOf(content, encoding))
 }
 
 /** Both sides of one file: the merge base the diff starts from, and the head. */
