@@ -1,5 +1,5 @@
+import { refuseEndedLogin } from './cli-error'
 import { judgeStaleSessionHost, type UserLookupResult } from '@shared/domain/stale-session-host'
-import { refuseEndedLogin } from './cli-own-login'
 import { validateCommandCliOptions } from './command-cli-option-contract'
 import {
   createLocalSessionCliClientInput,

@@ -6,8 +6,8 @@ import { describe, expect, it, vi } from 'vitest'
 vi.mock('electron', () => ({ app: { getPath: () => '/tmp', getVersion: () => '1.2.3' } }))
 vi.mock('../local-session-cli-client', () => ({ prepareLocalSessionCliClientInput: vi.fn() }))
 
-const { formatHostRestartOutcome, runHostRestart } = await import('../host-restart-cli')
-const { askRestartConfirmation } = await import('../host-restart-prompt')
+const { askRestartConfirmation, formatHostRestartOutcome, runHostRestart } =
+  await import('../host-restart-cli')
 type Dependencies = NonNullable<Parameters<typeof runHostRestart>[1]>
 type Outcome = Awaited<ReturnType<Dependencies['restart']>>
 
