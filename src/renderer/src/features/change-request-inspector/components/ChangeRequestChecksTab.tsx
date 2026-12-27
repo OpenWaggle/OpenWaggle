@@ -88,7 +88,7 @@ export function ChangeRequestChecksTab({
   }
   const { checks, headCommit, truncated } = outcome.value
   const paneId = `${idPrefix}-log`
-  const row = { url, context, now, log, paneId, rerun: rerunChecks }
+  const row = { url, context, now, log, paneId, rerun: rerunChecks, notRerun: rerunFailed.notRerun }
   const failedIds = checks
     .filter((check) => checkGroupOf(check.status) === 'failed')
     .map((c) => c.id)

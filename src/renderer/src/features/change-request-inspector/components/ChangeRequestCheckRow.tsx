@@ -71,6 +71,8 @@ export interface RowProps {
   readonly paneId: string
   /** The host re-runs checks: a completed check offers Re-run. */
   readonly rerun: boolean
+  /** Why the host did not re-run a check that Re-run failed selected, by check id. */
+  readonly notRerun: ReadonlyMap<string, string>
 }
 
 /** Required, and the status a group does not name, with how long the check took. */
@@ -102,6 +104,11 @@ function logOf(check: ChangeRequestCheck, log: CheckLogSlot | undefined) {
   return check.heldForRerun === true ? undefined : log
 }
 
+/** The refusal the row says: of its own re-run, else the host's reason from Re-run failed. */
+function refusalOf(own: string | null, notRerun: ReadonlyMap<string, string>, id: string) {
+  return own ?? notRerun.get(id) ?? null
+}
+
 export function CheckRow({
   check,
   row,
@@ -112,6 +119,7 @@ export function CheckRow({
   const { url, context, now, log, paneId, rerun } = row
   const group = checkGroupOf(check.status)
   const rerunWrite = useCheckRerun(url)
+  const refusal = refusalOf(rerunWrite.error, row.notRerun, check.id)
   const { Icon, tone } = GROUP_ICON[group]
   // A failed check's summary is why it failed, so it is shown whole; the others' are one line.
   const description = check.description?.trim() ?? ''
@@ -163,7 +171,7 @@ export function CheckRow({
             {description}
           </p>
         ) : null}
-        {rerunWrite.error === null ? null : <WriteError message={rerunWrite.error} />}
+        {refusal === null ? null : <WriteError message={refusal} />}
       </div>
     </li>
   )

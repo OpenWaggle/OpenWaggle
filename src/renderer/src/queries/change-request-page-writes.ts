@@ -94,7 +94,13 @@ export function useChangeRequestWrite(url: string) {
       }
       if (result.status === 'done' && write.action === 'rerun-checks') {
         const shown = queryClient.getQueryData(changeRequestQueryKeys.changeRequestChecks(url))
-        noteCheckRerun(url, write.checkIds, shown)
+        // A check the host refused while it re-ran the others is not re-running: hold only the rest.
+        const refused = new Set(result.notRerun?.map((check) => check.checkId))
+        noteCheckRerun(
+          url,
+          write.checkIds.filter((id) => !refused.has(id)),
+          shown,
+        )
       }
       if (write.action === 'submit-review') {
         void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.reviewDrafts })
