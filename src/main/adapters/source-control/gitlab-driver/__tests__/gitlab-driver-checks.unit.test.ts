@@ -33,7 +33,7 @@ function job(id: number, overrides: object = {}) {
   }
 }
 
-function checksData(jobs: unknown[], overrides: object = {}, required = true) {
+function checksData(jobs: unknown[], overrides: object = {}, required: boolean | null = true) {
   return data({
     project: {
       onlyAllowMergeIfPipelineSucceeds: required,
@@ -159,6 +159,28 @@ describe('GitLab checks', () => {
         checks: [{ id: 'pipeline:500' }, { id: 'job:1', required: false }],
       },
     })
+  })
+
+  // gitlab-driver-checks.ts gave the pipeline row `required` only when the project needs a passing
+  // pipeline, so with the setting off the merge box said GitLab had not said whether it is required.
+  it.each([
+    [true, { required: true }, { required: true }, { required: false }],
+    [false, { required: false }, { required: false }, { required: false }],
+    [null, {}, {}, { required: false }],
+  ])('says whether each row is required when the setting is %s', async (setting, ...rows) => {
+    const [pipeline, needed, allowed] = rows
+    const { driver } = gitlab([
+      checksData([job(1), job(2, { allowFailure: true })], {}, setting),
+      ok([]),
+    ])
+    const read = await driver.checks?.(TARGET)
+    const checks = read?.ok ? read.value.checks : []
+
+    expect(checks.map((row) => ('required' in row ? { required: row.required } : {}))).toEqual([
+      pipeline,
+      needed,
+      allowed,
+    ])
   })
 
   it('keeps the pipeline when the statuses are hidden from the account, and says the list may be short', async () => {

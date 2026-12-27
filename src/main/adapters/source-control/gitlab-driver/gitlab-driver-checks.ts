@@ -108,20 +108,29 @@ function times(startedAt: string | null, finishedAt: string | null) {
   }
 }
 
-function pipelineRow(host: string, pipeline: GitlabPipeline, required: boolean) {
+/**
+ * Whether GitLab needs a row to pass: the project's "pipelines must succeed" setting for the
+ * pipeline and its jobs, never for a job allowed to fail, and unsaid when the setting is unknown.
+ */
+function requiredOf(setting: boolean | null, allowFailure = false) {
+  if (allowFailure) return { required: false }
+  return setting === null ? {} : { required: setting }
+}
+
+function pipelineRow(host: string, pipeline: GitlabPipeline, required: boolean | null) {
   const id = idNumber(pipeline.id)
   const row: ChangeRequestCheck = {
     id: `pipeline:${id ?? pipeline.id}`,
     name: `Pipeline #${pipeline.iid}`,
     status: jobStatus(pipeline.status),
     url: pipeline.path === null ? null : absoluteUrl(host, pipeline.path),
-    ...(required ? { required: true } : {}),
+    ...requiredOf(required),
     ...times(pipeline.startedAt, pipeline.finishedAt),
   }
   return row
 }
 
-function jobRow(host: string, job: GitlabJob, pipelineRequired: boolean) {
+function jobRow(host: string, job: GitlabJob, pipelineRequired: boolean | null) {
   const id = job.id === null ? null : idNumber(job.id)
   if (id === null) return null
   const stage = job.stage?.name ?? null
@@ -130,7 +139,7 @@ function jobRow(host: string, job: GitlabJob, pipelineRequired: boolean) {
     name: job.name ?? `Job ${id}`,
     status: jobStatus(job.status),
     url: job.webPath === null ? null : absoluteUrl(host, job.webPath),
-    required: pipelineRequired && !job.allowFailure,
+    ...requiredOf(pipelineRequired, job.allowFailure),
     ...(job.allowFailure
       ? { description: 'Allowed to fail' }
       : stage === null
@@ -201,7 +210,7 @@ export async function readChecks(api: GitlabApi, target: ChangeRequestTarget) {
   if (project === null) return projectNotFound(target.repository)
   if (project.mergeRequest === null) return mergeRequestNotFound(target.repository, target.number)
   const { diffHeadSha, headPipeline } = project.mergeRequest
-  const required = project.onlyAllowMergeIfPipelineSucceeds === true
+  const required = project.onlyAllowMergeIfPipelineSucceeds
   const statuses =
     diffHeadSha === null
       ? ok({ rows: [], truncated: false })
