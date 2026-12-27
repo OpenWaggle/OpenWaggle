@@ -1,7 +1,7 @@
 import { Schema } from '@shared/schema'
 import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type { ChangeRequestCommit, ChangeRequestCommits } from '@shared/types/change-request-hosted'
-import { driverFailure } from '../github-driver/github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { MS_PER_SECOND } from '../github-api/github-api-status'
 import { ok, pageNumberOf, type SourceSession } from './source-driver-context'
 import { pullPath, visiblePull } from './source-driver-reads'

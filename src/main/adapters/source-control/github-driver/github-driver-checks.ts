@@ -12,7 +12,7 @@ import {
   toGithubChecks,
 } from './github-driver-check-contexts'
 import { type GithubSession, ok, repoPath, repoVariables } from './github-driver-context'
-import { driverFailure } from './github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { ACCOUNT_FAILURES } from '../change-request-driver-support'
 import { checksStateOfRollup } from './github-driver-pull-request'
 import { pullRequestOf, pullRequestQuery, pullRequestReply } from './github-driver-reads'

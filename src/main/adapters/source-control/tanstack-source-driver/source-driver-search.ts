@@ -13,7 +13,7 @@ import type {
 import * as Result from 'effect/Result'
 import type { ChangeRequestHostListInput } from '../../../ports/change-request-driver'
 import { parseJsonBody } from '../github-api/github-api-response'
-import { driverFailure } from '../github-driver/github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { httpsLink, pageSize } from '../change-request-driver-support'
 import { ok, type SourceSession } from './source-driver-context'
 import { isoTime, pullUrl, requestState } from './source-driver-pull'

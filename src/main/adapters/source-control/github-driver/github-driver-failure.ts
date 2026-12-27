@@ -4,9 +4,6 @@ import { providerCredentialAccessHint } from '../../../services/source-control/p
 import type { GithubApiFailure } from '../github-api/github-api-failure'
 import { driverFailure } from '../change-request-driver-support'
 
-// The drivers' shared failure, kept here too for the GitHub and TanStack Source modules' imports.
-export { driverFailure }
-
 /*
  * GitHub API failures as contract failures a person can act on. The client already wrote a
  * redacted sentence for each one; this adds what the driver knows: which credential it used, and

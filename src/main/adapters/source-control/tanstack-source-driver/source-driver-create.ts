@@ -10,7 +10,7 @@ import {
   createMayHaveOpened,
   invalidSegmentName,
 } from '../change-request-driver-support'
-import { driverFailure } from '../github-driver/github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { ok, repoPath, type SourceSession } from './source-driver-context'
 import { pullUrl } from './source-driver-pull'

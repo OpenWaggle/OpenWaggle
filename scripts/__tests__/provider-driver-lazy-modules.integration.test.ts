@@ -105,12 +105,11 @@ async function builtSources(mapSources: readonly string[]) {
 }
 
 /*
- * Each module, and the GitHub driver files it may hold: TanStack Source's files import the shared
- * `driverFailure` through github-driver-failure.ts, whose other code tree-shaking leaves out;
- * GitLab's import it from change-request-driver-support.ts, so its module holds none.
+ * Each module, and the GitHub driver files it may hold: none. Both drivers import the shared
+ * `driverFailure` from change-request-driver-support.ts, so neither holds a GitHub driver file.
  */
 const MODULES = [
-  ['TanStack Source', TANSTACK_SOURCE_LAZY_MODULE, ['/github-driver-failure.ts']],
+  ['TanStack Source', TANSTACK_SOURCE_LAZY_MODULE, []],
   ['GitLab', GITLAB_LAZY_MODULE, []],
 ] as const
 

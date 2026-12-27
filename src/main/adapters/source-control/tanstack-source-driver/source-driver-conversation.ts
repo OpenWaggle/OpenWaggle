@@ -15,7 +15,7 @@ import type {
 import type { ChangeRequestReviewVerdict } from '@shared/types/change-request-hosted'
 import * as Result from 'effect/Result'
 import { invalidSegmentName } from '../change-request-driver-support'
-import { driverFailure } from '../github-driver/github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { ok, repoPath, type SourceSession } from './source-driver-context'
 import { pullPath, readPull } from './source-driver-reads'
 import { isHeld } from './source-driver-schemas'

@@ -13,7 +13,7 @@ import type {
 import * as Result from 'effect/Result'
 import type { ChangeRequestListInput } from '../../../ports/change-request-driver'
 import { parseJsonBody } from '../github-api/github-api-response'
-import { driverFailure } from '../github-driver/github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { pageSize } from '../change-request-driver-support'
 import { toChecks } from './source-driver-check-runs'
 import { ok, pagedSchema, repoPath, type SourceSession } from './source-driver-context'

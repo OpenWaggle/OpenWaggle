@@ -17,7 +17,7 @@ import type { ChangeRequestReviewVerdict } from '@shared/types/change-request-ho
 import type { GithubJsonValue } from '../github-api/github-api-graphql'
 import { GITHUB_REACTION_CONTENT } from './github-driver-activity-map'
 import type { GithubSession } from './github-driver-context'
-import { driverFailure } from './github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { mutatePullRequest, readPullRequestId, runMutation } from './github-driver-mutation'
 
 /*

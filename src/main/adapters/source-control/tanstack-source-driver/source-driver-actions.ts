@@ -8,7 +8,7 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
 import type { JsonValue } from '@shared/types/json'
-import { driverFailure } from '../github-driver/github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { HTTP_CONFLICT, type SourceApiFailure } from './source-api-failure'
 import type { SourceMethod } from './source-api-client'
 import { ok, type SourceSession } from './source-driver-context'

@@ -13,13 +13,12 @@ import type { GithubRequestPriority } from '../github-api/github-api-rate-limit'
 import type { GithubCompares } from './github-driver-compares'
 import type { GithubRestRequest } from '../github-api/github-api-rest'
 import {
-  driverFailure,
   type GithubCredentialSource,
   type GithubCredentialUse,
   githubCredentialUse,
   githubChangeRequestFailure,
 } from './github-driver-failure'
-import { invalidRepositoryName } from '../change-request-driver-support'
+import { driverFailure, invalidRepositoryName } from '../change-request-driver-support'
 import type { PullRequestNodeIds } from './github-driver-node-ids'
 
 /* What every driver call shares: the resolver's credential, the client calls bound to it, and

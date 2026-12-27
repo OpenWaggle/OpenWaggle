@@ -13,7 +13,7 @@ import * as Result from 'effect/Result'
 import type { ChangeRequestHostListInput } from '../../../ports/change-request-driver'
 import { parseJsonBody } from '../github-api/github-api-response'
 import { type GithubSession, ok } from './github-driver-context'
-import { driverFailure } from './github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import {
   rowRepository,
   SummaryRowSchema,

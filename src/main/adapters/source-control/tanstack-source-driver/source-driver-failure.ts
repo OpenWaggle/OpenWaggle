@@ -1,6 +1,6 @@
 import { match } from '@openwaggle/ts-match'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
-import { driverFailure } from '../github-driver/github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import type { SourceApiFailure } from './source-api-failure'
 
 /*

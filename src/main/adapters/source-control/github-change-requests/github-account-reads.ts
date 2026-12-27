@@ -10,7 +10,7 @@ import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import type { GithubApiClient } from '../github-api/github-api-client'
 import type { GithubApiFailure } from '../github-api/github-api-failure'
 import type { GithubCredential, GithubCredentialFor } from '../github-driver/github-driver-context'
-import { driverFailure } from '../github-driver/github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 
 /*
  * ADR 0048 on the GitHub API path: a read the gh account cannot see the repository for is tried

@@ -16,7 +16,7 @@ import {
   invalidRepositoryName,
   invalidSegmentName,
 } from '../change-request-driver-support'
-import { driverFailure } from './github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { toRequestState } from './github-driver-pull-request'
 import { findForForkHead, readDefaultBranch } from './github-driver-repository'
 
