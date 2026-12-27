@@ -160,7 +160,8 @@ describe('GitLab reads', () => {
         reviewThreadsCount: 3,
         unresolvedReviewThreadsCount: 2,
         merge: { allowed: true, reason: null, methods: ['merge', 'squash'] },
-        requestedReviewers: [{ login: 'hubot', name: 'Hu Bot', isBot: false }],
+        // hubot approved, so GitLab waits on no reviewer.
+        requestedReviewers: [],
         autoMerge: { enabled: false, method: null },
         behindBase: false,
         baseCommit: 'b1b2c3d4e5f6a7b8c9d0a1b2c3d4e5f6a7b8c9d0',
@@ -202,6 +203,31 @@ describe('GitLab reads', () => {
       code: 'no-change-request',
       message: 'Merge request !7 does not exist in acme/platform/app.',
     })
+  })
+
+  // gitlab-driver-detail.ts listed every reviewer as requested, so the header said an approver
+  // "has not reviewed yet" and the Pi tools told the agent the review was still asked of them.
+  it('lists as requested only the reviewers GitLab still waits on', async () => {
+    const states = [
+      'UNREVIEWED',
+      'REVIEW_STARTED',
+      'UNAPPROVED',
+      'REVIEWED',
+      'APPROVED',
+      'REQUESTED_CHANGES',
+    ]
+    const nodes = [
+      ...states.map((state) => ({
+        username: state,
+        mergeRequestInteraction: { reviewState: state },
+      })),
+      { username: 'unsaid', mergeRequestInteraction: null },
+    ]
+    const { driver } = gitlab([mergeRequestData(detailNode({ reviewers: { nodes } }))])
+    const detail = await driver.detail(TARGET)
+    const logins = detail.ok ? detail.value.requestedReviewers?.map(({ login }) => login) : null
+
+    expect(logins).toEqual(['UNREVIEWED', 'REVIEW_STARTED', 'UNAPPROVED', 'unsaid'])
   })
 
   it('makes an uploaded avatar a whole address', async () => {

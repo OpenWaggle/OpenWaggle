@@ -174,6 +174,19 @@ function autoMergeOf(detail: GitlabDetail) {
   return { enabled, method }
 }
 
+/**
+ * The review states in which GitLab still waits on a reviewer: not yet reviewed, a review begun,
+ * or an approval new commits reset. A reviewer with no state (an older GitLab) counts as asked.
+ */
+const WAITING_REVIEW_STATES = new Set(['UNREVIEWED', 'REVIEW_STARTED', 'UNAPPROVED'])
+
+function waitsOn(reviewer: {
+  readonly mergeRequestInteraction?: { readonly reviewState: string | null } | null
+}) {
+  const state = reviewer.mergeRequestInteraction?.reviewState ?? null
+  return state === null || WAITING_REVIEW_STATES.has(state)
+}
+
 export function toDetail(repository: SourceControlRepositoryIdentity, detail: GitlabDetail) {
   const summary = toSummary(repository, detail)
   const files: VcsChangeRequestFile[] = (detail.diffStats ?? []).slice(0, DETAIL_ITEMS)
@@ -190,7 +203,7 @@ export function toDetail(repository: SourceControlRepositoryIdentity, detail: Gi
     unresolvedReviewThreadsCount: unresolvedCount(detail),
     merge: mergeAvailabilityOf(detail),
     requestedReviewers: nodesOf(detail.reviewers).flatMap((reviewer) => {
-      const actor = toActor(repository.host, reviewer)
+      const actor = waitsOn(reviewer) ? toActor(repository.host, reviewer) : null
       return actor === null ? [] : [actor]
     }),
     autoMerge: autoMergeOf(detail),
