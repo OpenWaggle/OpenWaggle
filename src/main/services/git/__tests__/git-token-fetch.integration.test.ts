@@ -9,7 +9,7 @@ import { networkGitOptions, runGit } from '../../../adapters/git/run-git'
 import { fetchChangeRequestRef } from '../change-request-ref-fetch'
 import { fetchChangeRequestHead } from '../change-request-work-on-head'
 import { gitHostCredentialEnvironment } from '../git-host-credential'
-import { type TokenFetchGit, tokenFetchGit } from '../git-token-fetch'
+import { type TokenFetchGit, type TokenFetchRefused, tokenFetchGit } from '../git-token-fetch'
 import { pushCurrentBranch } from '../push-service'
 import { listenGitHttpsServer } from './git-https-server.test-support'
 
@@ -62,6 +62,10 @@ async function spiedProject() {
 }
 
 const servers: { close: () => Promise<void> }[] = []
+
+/** The token in a command's environment; a refusal presents none. */
+const tokenIn = (plan: TokenFetchGit | TokenFetchRefused) =>
+  !('refusal' in plan) && Object.values(plan.env).includes(TOKEN)
 
 afterEach(async () => {
   vi.unstubAllEnvs()
@@ -166,6 +170,53 @@ describe('a fetch that presents a host token', () => {
     expect(server.passwords.every((password) => password === TOKEN)).toBe(true)
   })
 
+  // git-token-fetch.ts ran the command on Git's own sign-in when it withheld the token, so the
+  // person's own helper for the host (what `src auth setup-git` writes) answered the same server.
+  it("runs nothing when the repository's config routes it, so the person's helper is never asked", async () => {
+    const { project, server, root } = await spiedProject()
+    const port = server.host.split(':')[1] ?? ''
+    const host = `source.example.test:${port}`
+    const asked = path.join(root, 'helper-asked.txt')
+    const global = path.join(root, 'global.gitconfig')
+    await writeFile(
+      global,
+      `[credential "https://${host}"]\n\thelper = "!f() { echo asked >> '${asked}'; echo username=person; echo password=helper-secret; }; f"\n`,
+    )
+    vi.stubEnv('GIT_CONFIG_GLOBAL', global)
+    await git(project, ['config', '--unset', 'credential.helper'])
+    await git(project, ['remote', 'set-url', 'origin', `https://${host}/origin.git`])
+    await git(project, ['config', 'http.sslVerify', 'false'])
+    await git(project, ['config', 'http.curloptResolve', `source.example.test:${port}:127.0.0.1`])
+    const credential = { host, token: TOKEN }
+    const url = 'https://source.example.test/@acme/app/pull/7'
+
+    const head = await fetchChangeRequestHead({
+      projectPath: project,
+      remoteName: 'origin',
+      url,
+      headRef: 'feature',
+      noun: 'pull request',
+      crossRepository: null,
+      gitCredential: credential,
+    })
+    const adopted = await fetchChangeRequestRef(project, 'origin', url, {
+      credential,
+      advice: null,
+    })
+
+    for (const refused of [head, adopted]) {
+      expect(refused).toMatchObject({
+        ok: false,
+        message: expect.stringContaining(
+          'Remove that setting, or move it to your global Git config',
+        ),
+      })
+      expect(refused).not.toMatchObject({ message: expect.stringContaining('yourself') })
+    }
+    expect(server.passwords).toEqual([])
+    expect(await readFile(asked, 'utf8').catch(() => 'never asked')).toBe('never asked')
+  })
+
   it.each([
     ['an http.<url> key', ['http.https://example.test/.proxy', 'http://127.0.0.1:9']],
     ["the remote's proxy", ['remote.origin.proxy', 'http://127.0.0.1:9']],
@@ -182,11 +233,7 @@ describe('a fetch that presents a host token', () => {
 
     const signedIn = await tokenFetchGit(project, 'origin', { host: server.host, token: TOKEN })
 
-    expect(signedIn).toMatchObject({
-      args: [],
-      env: {},
-      advice: expect.stringContaining('in its own Git config'),
-    })
+    expect(signedIn).toEqual({ refusal: expect.stringContaining('in its own Git config') })
   })
 
   it('keeps the token for repository keys that cannot route it', async () => {
@@ -198,14 +245,12 @@ describe('a fetch that presents a host token', () => {
 
     const signedIn = await tokenFetchGit(project, 'origin', { host: server.host, token: TOKEN })
 
-    expect(signedIn.advice).toBeNull()
-    expect(Object.values(signedIn.env)).toContain(TOKEN)
+    expect(tokenIn(signedIn)).toBe(true)
   })
 
   it('gives the token only to an HTTPS remote on its host', async () => {
     const { project, server } = await spiedProject()
     const credential = { host: server.host, token: TOKEN }
-    const tokenIn = (git: TokenFetchGit) => Object.values(git.env).includes(TOKEN)
 
     expect(tokenIn(await tokenFetchGit(project, 'origin', credential))).toBe(true)
     for (const address of [
@@ -215,8 +260,7 @@ describe('a fetch that presents a host token', () => {
     ]) {
       await git(project, ['remote', 'set-url', 'origin', address])
       const signedIn = await tokenFetchGit(project, 'origin', credential)
-      expect(tokenIn(signedIn)).toBe(false)
-      expect(signedIn.args).toEqual([])
+      expect(signedIn).toEqual({ args: [], env: {} })
     }
   })
 })

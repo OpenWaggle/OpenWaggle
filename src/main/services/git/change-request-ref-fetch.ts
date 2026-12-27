@@ -68,6 +68,13 @@ export async function fetchChangeRequestRef(
 
   // A fetch reaches the network on an interactive path, so it is bounded and never prompts.
   const git = await tokenFetchGit(repositoryPath, remoteName, signIn.credential)
+  if ('refusal' in git) {
+    return {
+      ok: false,
+      code: 'unknown',
+      message: git.refusal,
+    } satisfies ChangeRequestCheckoutResult
+  }
   const remoteRef = await headRef(repositoryPath, remoteName, git, plan.remoteRef, head)
   const refspec = `+${remoteRef}:${plan.localRef}`
   const result = await runGit(
@@ -77,11 +84,10 @@ export async function fetchChangeRequestRef(
   )
   if (result.code !== 0) {
     const said = result.stderr.trim() || `Could not fetch ${remoteRef}.`
-    const advice = git.advice ?? signIn.advice
     return {
       ok: false,
       code: 'unknown',
-      message: advice === null ? said : `${said} ${advice}`,
+      message: signIn.advice === null ? said : `${said} ${signIn.advice}`,
     } satisfies ChangeRequestCheckoutResult
   }
   // The base ref the session should use: a local ref that exists regardless of forks.
