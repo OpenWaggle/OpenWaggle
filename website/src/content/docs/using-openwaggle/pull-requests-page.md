@@ -6,9 +6,9 @@ section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-The **Pull requests** page lists the open pull requests you take part in on every GitHub host you connected, whether or not a session works on them. Pick one to read its conversation, review its code, re-run its checks, merge it, or start a session on its branch. It is the place to go through your review queue. To open a request for a session's own branch, or to follow one from a session, use the [Session Summary and the inspector](/docs/developer-workflow/pull-requests) instead.
+The **Pull requests** page lists the open pull and merge requests you take part in on every GitHub, GitLab and TanStack Source host you connected, whether or not a session works on them. Pick one to read its conversation, review its code, re-run its checks, merge it, or start a session on its branch. It is the place to go through your review queue. To open a request for a session's own branch, or to follow one from a session, use the [Session Summary and the inspector](/docs/developer-workflow/pull-requests) instead.
 
-The page reads GitHub with the credential you chose in [Choose the GitHub credential](/docs/developer-workflow/pull-requests#choose-the-github-credential). Everything you do here acts as that account, as if you did it on GitHub.
+The page reads each host with its own credential: for GitHub, the one you chose in [Choose the GitHub credential](/docs/developer-workflow/pull-requests#choose-the-github-credential). Everything you do here acts as that account, as if you did it on the host's site. See [GitLab and TanStack Source](#gitlab-and-tanstack-source) for what those hosts list.
 
 ## Open the page
 
@@ -192,6 +192,10 @@ You can read, review, change and merge any request your account can see, whether
 
 To work on such a request, add a clone of its repository as a project. Its rows then lose the icon, the header loses **Not a project**, and **Work on this** turns on.
 
-## GitLab
+## GitLab and TanStack Source
 
-The page does not list GitLab merge requests yet. For a GitLab host, the list says **OpenWaggle does not list merge requests from gitlab.com yet. Open one from a session's Summary.**, with that host's name. [Pull and merge requests](/docs/developer-workflow/pull-requests) shows how to open one from a session's Summary.
+GitLab merge requests list across the host under the same tabs as GitHub's pull requests. A GitLab row shows **GL** before the repository and numbers the request as `!212`. **Other** leaves out the merge requests that only mention you or that you only commented on, because GitLab cannot list those.
+
+On a self-managed GitLab older than version 17, **Mine** holds only the merge requests you opened, and **Needs my review** also holds the ones you already reviewed.
+
+TanStack Source pull requests list across the host too. A TanStack Source row shows **SRC** before the repository. Each tab reads up to 100 requests for each way you take part: you opened it, it is assigned to you, your review was asked, or it mentions you. A request you opened on GitHub that TanStack Source synced counts as yours. The list shows no checks icon on a TanStack Source row. Open the request to see its checks.
