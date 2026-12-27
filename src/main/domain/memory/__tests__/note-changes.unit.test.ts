@@ -62,9 +62,28 @@ describe('note changes', () => {
 
     expect(changes.changed).toHaveLength(1)
     expect(noteUpdateText(changes)).toContain(
-      '- [ext:obsidian/vault:Rules.md] Rules (its text changed)\n  > Be thorough.',
+      '- [ext:obsidian/vault:Rules.md] Rules (its text is now)\n  > Be thorough.',
     )
     expect(hasNoteChanges(noteChanges(applyNoteChanges(seen, changes), current))).toBe(false)
+  })
+
+  it('gives a Session from before pages loaded their text that text, once', () => {
+    const rules = note('ext:obsidian/vault:Rules.md', 'Rules', {
+      details: 'Be brief.',
+      providerKey: 'ext:obsidian/vault',
+      readOnly: true,
+    })
+    const recordedBefore = [{ scope: PERSONAL_NOTES, id: rules.id, text: 'Rules' }]
+
+    const changes = noteChanges(recordedBefore, personal(rules))
+
+    expect(noteUpdateText(changes)).toContain('Rules (its text is now)\n  > Be brief.')
+    const shown = applyNoteChanges(recordedBefore, changes)
+    expect(hasNoteChanges(noteChanges(shown, personal(rules)))).toBe(false)
+    const { details: _details, ...emptied } = rules
+    expect(noteUpdateText(noteChanges(shown, personal(emptied)))).toContain(
+      'Rules (its text is gone)',
+    )
   })
 
   it('says nothing of changed details the Session never loaded', () => {

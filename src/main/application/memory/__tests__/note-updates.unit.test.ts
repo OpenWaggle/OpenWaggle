@@ -167,7 +167,10 @@ describe('note updates for an open Session', () => {
 
     const changed = await prepare('chat-a', vault('Aisle seat.'))
 
-    expect(changed.pendingUpdates[0]?.text).toContain('Travel (its text changed)\n  > Aisle seat.')
+    expect(changed.pendingUpdates[0]?.text).toContain('Travel (its text is now)\n  > Aisle seat.')
+    expect(changed.pendingUpdates[0]?.details.changed).toMatchObject([
+      { text: 'Travel', origin: { kind: 'unknown' } },
+    ])
     deliver(changed)
     expect((await prepare('chat-a', vault('Aisle seat.'))).pendingUpdates).toEqual([])
   })

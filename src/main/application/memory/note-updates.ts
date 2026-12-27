@@ -7,7 +7,7 @@
  */
 import type { NoteChangeEntry, NotesChangedUpdate } from '@shared/types/memory'
 import * as Effect from 'effect/Effect'
-import { openingDetails } from '../../domain/memory/always-loaded-limit'
+import { isKeptPage, openingDetails } from '../../domain/memory/always-loaded-limit'
 import {
   applyNoteChanges,
   hasNoteChanges,
@@ -65,7 +65,8 @@ function entryOf({ scope, note }: ScopedNote) {
   if (note.sourceSessionId !== undefined) {
     origin = { kind: 'session', sessionId: note.sourceSessionId }
   }
-  if (note.generatedBy === 'user') origin = { kind: 'settings' }
+  // A kept page changes where the person keeps it, never on the Memory page.
+  if (note.generatedBy === 'user' && !isKeptPage(note)) origin = { kind: 'settings' }
   const entry: NoteChangeEntry = { noteId: note.id, scope: scope.kind, text: note.text, origin }
   return entry
 }
