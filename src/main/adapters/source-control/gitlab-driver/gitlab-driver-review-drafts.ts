@@ -23,17 +23,25 @@ function draftsPath(target: ChangeRequestTarget) {
   return `${mergeRequestPath(target.repository, target.number)}/draft_notes`
 }
 
+/** The most glab processes deleting drafts at once; a large review has one draft per comment. */
+const DELETES_AT_ONCE = 4
+
 /**
- * Deletes the drafts, together since they are independent; answers how many could not be deleted.
- * A draft already gone counts as deleted.
+ * Deletes the drafts, a few at a time since they are independent; answers how many could not be
+ * deleted. A draft already gone counts as deleted.
  */
 async function removeDrafts(api: GitlabApi, target: ChangeRequestTarget, ids: readonly number[]) {
-  const removed = await Promise.all(
-    ids.map((id) =>
-      api.rest({ method: 'DELETE', path: `${draftsPath(target)}/${id}` }, Schema.Unknown),
-    ),
-  )
-  return removed.filter((outcome) => !outcome.ok && outcome.code !== 'not-found').length
+  const queue = [...ids]
+  let failed = 0
+  const deleter = async () => {
+    for (let id = queue.shift(); id !== undefined; id = queue.shift()) {
+      const path = `${draftsPath(target)}/${id}`
+      const outcome = await api.rest({ method: 'DELETE', path }, Schema.Unknown)
+      if (!outcome.ok && outcome.code !== 'not-found') failed += 1
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(DELETES_AT_ONCE, ids.length) }, deleter))
+  return failed
 }
 
 function comments(count: number) {

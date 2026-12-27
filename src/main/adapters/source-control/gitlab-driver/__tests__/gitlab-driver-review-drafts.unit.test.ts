@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import type { GlabRun } from '../gitlab-api-client'
 import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
 import {
   BASE,
@@ -94,6 +95,32 @@ describe('GitLab review drafts', () => {
         'Note is too long Nothing of this review was published; the drafts it had saved were removed.',
     })
     expect(writes(calls)).toEqual(['POST ', 'POST ', 'POST ', 'DELETE /61', 'DELETE /62'])
+  })
+
+  it('removeDrafts deletes the drafts of a large review at most four at a time', async () => {
+    // Eleven drafts saved, the twelfth refused: eleven deletes, each a glab process.
+    let running = 0
+    let most = 0
+    const posts = Array.from({ length: 11 }, (_, index) => http(201, { id: 100 + index }))
+    const fake = fakeGlab([...pinned, ...posts, http(422, { message: 'Note is too long' })])
+    const glab: GlabRun = async (args, options) => {
+      if (methodOf({ args, input: undefined, maxBuffer: undefined }) !== 'DELETE') {
+        return fake.glab(args, options)
+      }
+      running += 1
+      most = Math.max(most, running)
+      await new Promise((resolve) => {
+        setTimeout(resolve, 1)
+      })
+      running -= 1
+      return http(204, '')
+    }
+    const { driver } = createGitlabChangeRequests({ glab })
+    const [first] = REVIEW.comments
+    const more = Array.from({ length: 10 }, (_, index) => ({ ...first, body: `More ${index}` }))
+    const review = { ...REVIEW, comments: [first, ...more] as const }
+    expect(await driver.submitReview?.(TARGET, review)).toMatchObject({ ok: false })
+    expect(most).toBe(4)
   })
 
   it('says a draft whose answer was lost may wait on GitLab', async () => {
