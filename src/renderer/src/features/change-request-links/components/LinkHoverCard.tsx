@@ -18,8 +18,8 @@ import type { TranscriptLinkPeers } from '../model/chunk-peers'
  * place the link preview touches, so the swap stays here.
  */
 
-/** As T3 Code's preview card: long enough that a pointer passing over prose opens nothing. */
-const OPEN_DELAY_MS = 350
+/** Longer than a tooltip's: a pointer passing over prose opens nothing. */
+const OPEN_DELAY_MS = 150
 /** Long enough to cross the gap between the link and its card. */
 const CLOSE_DELAY_MS = 120
 const CARD_MAX_WIDTH = '20rem'
