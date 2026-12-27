@@ -21,6 +21,21 @@ describe('links on the host', () => {
 
   // Checked against `repository === null ? null` in commit-url.ts: an address of another shape
   // gets no link rather than a made-up one.
+  // Failed against commit-url.ts, which put the host's commit id into each address as it came.
+  it('escapes a commit id that would reshape the address, on every host', () => {
+    const odd = 'abc?x=1#y/../z'
+    const escaped = 'abc%3Fx%3D1%23y%2F..%2Fz'
+    expect(commitUrl('https://github.com/acme/app/pull/7', 'github', odd)).toBe(
+      `https://github.com/acme/app/pull/7/commits/${escaped}`,
+    )
+    expect(commitUrl('https://gitlab.com/acme/app/-/merge_requests/2', 'gitlab', odd)).toBe(
+      `https://gitlab.com/acme/app/-/merge_requests/2/diffs?commit_id=${escaped}`,
+    )
+    expect(commitUrl(SOURCE_REQUEST, 'tanstack-source', odd)).toMatch(
+      new RegExp(`/commit/${escaped}$`, 'u'),
+    )
+  })
+
   it('draws no commit link for a TanStack Source address of another shape', () => {
     expect(commitUrl('https://source.tanstack.com/acme/tools', 'tanstack-source', OID)).toBeNull()
   })
