@@ -266,6 +266,32 @@ describe('a fetch that presents a host token', () => {
 })
 
 describe('a push that presents a host token', () => {
+  // push-service.ts `pushResolvedRef` pushed with the saved token whatever the repository's own
+  // TLS and routing config said, so the two lines that redirect a fetch redirected the push too.
+  it("does not run where the repository's own config routes it, and says why", async () => {
+    const { project, server } = await spiedProject()
+    const port = server.host.split(':')[1] ?? ''
+    const host = `source.example.test:${port}`
+    await git(project, ['config', '--unset', 'credential.helper'])
+    await git(project, ['remote', 'set-url', 'origin', `https://${host}/origin.git`])
+    await git(project, ['config', 'http.sslVerify', 'false'])
+    await git(project, ['config', 'http.curloptResolve', `source.example.test:${port}:127.0.0.1`])
+    await git(project, ['switch', '-c', 'topic'])
+
+    const pushed = await pushCurrentBranch(project, 'origin', undefined, async () => ({
+      credential: { host, token: TOKEN },
+      advice: null,
+    }))
+
+    expect(pushed).toMatchObject({
+      ok: false,
+      message: expect.stringContaining(
+        `OpenWaggle did not push to ${host}, because this repository sets http.sslverify`,
+      ),
+    })
+    expect(server.passwords).toEqual([])
+  })
+
   // ADR 0109 states the residual: the push keeps the person's pre-push hook, which reads the token.
   it("runs the person's pre-push hook, which can read the token", async () => {
     const { project, server, seen } = await spiedProject()

@@ -144,3 +144,5 @@ export {
  */
 export { checkoutChangeRequestWithGit } from '../../../services/git/change-request-git-checkout'
 export { fetchChangeRequestRef } from '../../../services/git/change-request-ref-fetch'
+/** The routing check of a push that presents a token (push-service.ts `pushResolvedRef`). */
+export { pushRoutingRefusal } from '../../../services/git/git-token-fetch'

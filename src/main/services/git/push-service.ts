@@ -8,6 +8,7 @@ import {
   gitHostCredentialConfig,
 } from './git-host-credential'
 import { runWithGitNetworkLock } from './mutation-lock'
+import { signInToPush } from './push-routing-check'
 import { resolvePrimaryRemoteResult } from './primary-remote'
 import { isGitRepository, runGit } from './shared'
 import {
@@ -241,8 +242,8 @@ async function pushResolvedRef(
     ? ['push', '-u', pushRef.remote, `HEAD:refs/heads/${pushRef.branch}`]
     : ['push', pushRef.remote, `HEAD:refs/heads/${pushRef.branch}`]
   const { remoteUrl } = destinationResult.destination
-  const gitSignIn = remoteUrl === null ? null : await signIn(projectPath, remoteUrl)
-  if (gitSignIn?.refusal !== undefined) return failedPush('push-failed', gitSignIn.refusal)
+  const { gitSignIn, refusal } = await signInToPush(projectPath, pushRef.remote, remoteUrl, signIn)
+  if (refusal !== null) return failedPush('push-failed', refusal)
   const result = await runGit(
     projectPath,
     [...pinnedConfig.args, ...pushArgs],

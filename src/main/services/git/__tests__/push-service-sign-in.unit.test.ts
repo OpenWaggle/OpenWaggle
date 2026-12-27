@@ -21,6 +21,11 @@ vi.mock('../../../services/git/primary-remote', () => ({
   resolvePrimaryRemoteResult: resolvePrimaryRemoteResultMock,
 }))
 
+// The routing check reads the folder's real Git config; git-token-fetch.integration.test.ts runs it.
+vi.mock('../../../adapters/pi/pull-request-tools/pull-request-tools-extension', () => ({
+  loadPullRequestTools: async () => ({ pushRoutingRefusal: async () => null }),
+}))
+
 const { pushCurrentBranch } = await import('../push-service')
 
 function result(
