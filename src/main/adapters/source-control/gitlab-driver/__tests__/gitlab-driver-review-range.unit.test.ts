@@ -98,14 +98,31 @@ describe('GitLab range comments', () => {
       verdict: 'comment',
       body: '',
       expectedHeadCommit: HEAD,
-      comments: [{ path: PATH, line: 7, startLine: 99, side: 'right', body: 'x' }],
+      comments: [{ path: PATH, line: 99, startLine: 5, side: 'right', body: 'x' }],
     })
     expect(submitted).toEqual({
       ok: false,
       code: 'rejected',
-      message: `Lines 99 to 7 of ${PATH} are not all among the lines this version shows.`,
+      message: `Lines 5 to 99 of ${PATH} are not all among the lines this version shows.`,
     })
     expect(calls.map(methodOf)).toEqual(['GET', 'GET'])
+  })
+
+  // gitlab-driver-review.ts publishLineComments: `if (inverted !== undefined) {`.
+  it('refuses a range whose first line comes after its last, before any call', async () => {
+    const { driver, calls } = gitlab([])
+    const submitted = await driver.submitReview?.(TARGET, {
+      verdict: 'comment',
+      body: '',
+      expectedHeadCommit: HEAD,
+      comments: [{ path: PATH, line: 5, startLine: 7, side: 'right', body: 'x' }],
+    })
+    expect(submitted).toEqual({
+      ok: false,
+      code: 'rejected',
+      message: `The range on ${PATH} starts at line 7, after its last line 5.`,
+    })
+    expect(calls).toHaveLength(0)
   })
 })
 
@@ -151,5 +168,19 @@ describe('a range by GitLab line counters', () => {
       start: { line_code: `${NEW_PATH_HASH}_12_11`, type: 'new', old_line: null, new_line: 11 },
       end: { line_code: `${NEW_PATH_HASH}_12_13`, type: null, old_line: 12, new_line: 13 },
     })
+  })
+
+  // gitlab-diff-line.ts diffLineAt: `const type = LINE_TYPES.get(mark) ?? null`.
+  it('counts an empty line of the diff as unchanged, as GitLab parser does', async () => {
+    const blank = '@@ -1,3 +1,4 @@\n first\n\n+added\n last\n'
+    expect(await lineRangeOf(entry(blank), comment('right', 2, 3))).toEqual({
+      start: { line_code: `${PATH_HASH}_2_2`, type: null, old_line: 2, new_line: 2 },
+      end: { line_code: `${PATH_HASH}_3_3`, type: 'new', old_line: null, new_line: 3 },
+    })
+  })
+
+  // gitlab-diff-line.ts diffLineAt: `if (lines.at(-1) === '') lines.pop()`.
+  it('shows no line after the newline that ends the diff text', async () => {
+    expect(await lineRangeOf(entry(MIXED), comment('right', 13, 14))).toBe('missing')
   })
 })

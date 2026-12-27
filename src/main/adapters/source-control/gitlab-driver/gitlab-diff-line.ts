@@ -4,8 +4,9 @@ import type { GitlabDiffEntry } from './gitlab-driver-diffs'
 /*
  * The lines of a file's diff text as GitLab's diff parser counts them (`Gitlab::Diff::Line`, in
  * lib/gitlab/diff at 16.3 and gems/gitlab-diff at 19.6): each line holds both counters, an added
- * line's old counter being the old line that follows it. A line comment's position and a range's
- * two ends are built from them.
+ * line's old counter being the old line that follows it. A line that starts with neither `+`, `-`
+ * nor `\` is unchanged, an empty one included (lib/gitlab/diff/parser.rb, `identification_type`).
+ * A line comment's position and a range's two ends are built from them.
  */
 
 type LineType = 'new' | 'old' | null
@@ -23,23 +24,26 @@ const HEX_DIGITS_PER_BYTE = 2
 const LINE_TYPES = new Map<string, LineType>([
   ['+', 'new'],
   ['-', 'old'],
-  [' ', null],
 ])
 
 /** The diff line shown as `line` on `side`, or `null` when the diff text does not show it. */
 function diffLineAt(diff: string, side: 'left' | 'right', line: number) {
   let oldPos = 0
   let newPos = 0
-  for (const text of diff.split('\n')) {
+  const lines = diff.split('\n')
+  // The text ends in a newline: GitLab's `each_line` gives no line after it.
+  if (lines.at(-1) === '') lines.pop()
+  for (const text of lines) {
     const hunk = /^@@ -(?<old>\d+)(?:,\d+)? \+(?<new>\d+)/u.exec(text)?.groups
     if (hunk !== undefined) {
       oldPos = Number(hunk.old)
       newPos = Number(hunk.new)
       continue
     }
+    const mark = text.charAt(0)
     // A "No newline at end of file" marker belongs to the line before it.
-    const type = LINE_TYPES.get(text.charAt(0))
-    if (type === undefined) continue
+    if (mark === '\\') continue
+    const type = LINE_TYPES.get(mark) ?? null
     const shown = side === 'right' ? type !== 'old' : type !== 'new'
     if (shown && (side === 'right' ? newPos : oldPos) === line) return { oldPos, newPos, type }
     if (type !== 'new') oldPos += 1

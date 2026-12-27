@@ -116,6 +116,16 @@ async function publishLineComments(
   input: ChangeRequestReviewInput,
   head: string,
 ) {
+  // The agent's tool can send a range whose first line comes after its last.
+  const inverted = input.comments.find(
+    (comment) => comment.startLine !== undefined && comment.startLine > comment.line,
+  )
+  if (inverted !== undefined) {
+    return gitlabFailure(
+      'rejected',
+      `The range on ${inverted.path} starts at line ${String(inverted.startLine)}, after its last line ${String(inverted.line)}.`,
+    )
+  }
   const pinned = await pinnedVersion(api, target, head, input.verdict === 'approve')
   if (!pinned.ok) return pinned
   const drafts: JsonObject[] = []
