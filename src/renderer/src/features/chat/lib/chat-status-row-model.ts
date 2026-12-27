@@ -1,7 +1,7 @@
 import { TIME_UNIT } from '@shared/constants/time'
 import type { StreamingPhaseState } from '../hooks/useStreamingPhase'
 import type { AgentCompactionStatus } from './compaction-lifecycle'
-import type { ChatRow } from './types-chat-row'
+import type { ChatRow, RetryWait } from './types-chat-row'
 
 /** What the Run's Pi extensions say they are doing (`extension-status-store`). */
 export interface ExtensionStatusRowInput {
@@ -54,44 +54,67 @@ function withExtensionStatus(rows: ChatRow[], from: number, status: ExtensionSta
   }
 }
 
+const DAY_MS = 86_400_000
+/** From this many days on, a weekday alone could mean this week, so the date is named too. */
+const DAYS_A_WEEKDAY_NAMES = 7
+
 /**
- * The clock time a usage-limit wait retries at, with the day when it is not today: "14:32", or
- * "Mon 14:32". The same text as `formatUsageLimitReset` (`desktop-notification-copy.ts`), written
- * out because that module is not in the first load (a test pins the two together).
+ * The clock time a usage-limit wait retries at, with the day when it is not today and the date from
+ * a week on: "14:32", "Mon 14:32", "Mon 4 Jan, 14:32". The same text as `formatUsageLimitReset`
+ * (`desktop-notification-copy.ts`), written out because that module is not in the first load (a
+ * test pins the two together).
  */
 export function usageLimitRetryTime(at: number, now: number) {
   const retry = new Date(at)
-  const today = retry.toDateString() === new Date(now).toDateString()
-  return retry.toLocaleTimeString([], {
-    weekday: today ? undefined : 'short',
+  const days = Math.round(
+    (retry.setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / DAY_MS,
+  )
+  const dated = Math.abs(days) >= DAYS_A_WEEKDAY_NAMES ? ('short' as const) : undefined
+  return new Date(at).toLocaleString([], {
+    weekday: days === 0 ? undefined : 'short',
+    day: dated && 'numeric',
+    month: dated,
     hour: '2-digit',
     minute: '2-digit',
   })
 }
 
-/** A retry's status text: Pi's own retry, a provider's rate-limit wait (#511), or a usage-limit reset. */
-export function retryStatusLabel(
-  row: {
-    readonly attempt: number
-    readonly maxAttempts: number
-    readonly delayMs: number
-    readonly rateLimitedBy?: string
-    readonly retriesAt?: number
-  },
-  now = Date.now(),
-) {
-  const seconds = Math.ceil(row.delayMs / TIME_UNIT.MILLISECONDS_PER_SECOND)
-  if (row.rateLimitedBy !== undefined) {
+/** What is left of a wait at `now`, in whole seconds: never more than its delay, whatever the clocks say. */
+function secondsLeft(wait: RetryWait, now: number) {
+  const left = Math.min(wait.delayMs, Math.max(0, wait.endsAt - now))
+  return Math.ceil(left / TIME_UNIT.MILLISECONDS_PER_SECOND)
+}
+
+/** A wait in minutes once it is a minute or more ("7 min 40 s"), else in seconds ("23 s"). */
+function waitDuration(seconds: number) {
+  if (seconds < TIME_UNIT.SECONDS_PER_MINUTE) return `${String(seconds)} s`
+  const minutes = Math.floor(seconds / TIME_UNIT.SECONDS_PER_MINUTE)
+  const rest = seconds % TIME_UNIT.SECONDS_PER_MINUTE
+  return rest === 0 ? `${String(minutes)} min` : `${String(minutes)} min ${String(rest)} s`
+}
+
+/**
+ * A retry's status text at `now`: Pi's own retry, a provider's rate-limit wait (#511), or a
+ * usage-limit reset. The row re-reads it every second, so a wait counts down to its end; once the
+ * wait is over the retried request is on its way, and the text drops the time.
+ */
+export function retryStatusLabel(wait: RetryWait, now = Date.now()) {
+  // A wait the person chose for a usage limit to reset (ADR 0092) can last hours: it names the clock time.
+  if (wait.retriesAt !== undefined) {
+    return `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(wait.retriesAt, now)}…`
+  }
+  const seconds = secondsLeft(wait, now)
+  if (wait.rateLimitedBy !== undefined) {
     // Attempt 0: another Run on the connection was told to wait, and this one waits with it.
-    const action = row.attempt > 0 ? 'retrying in' : 'continuing in'
-    return `Rate limited by ${row.rateLimitedBy}, ${action} ${String(seconds)} s…`
+    const action = wait.attempt > 0 ? 'retrying' : 'continuing'
+    const left = seconds > 0 ? ` in ${waitDuration(seconds)}` : ''
+    return `Rate limited by ${wait.rateLimitedBy}, ${action}${left}…`
   }
-  // A wait the person chose for a usage limit to reset (ADR 0092). The row does not tick, so it
-  // names the clock time.
-  if (row.retriesAt !== undefined) {
-    return `Waiting for the usage limit to reset, retrying at ${usageLimitRetryTime(row.retriesAt, now)}…`
-  }
-  return `Retrying (${String(row.attempt)}/${String(row.maxAttempts)}) in ${String(seconds)}s…`
+  // Pi's own retry, as Pi's TUI writes it ("in 2s").
+  const duration =
+    seconds < TIME_UNIT.SECONDS_PER_MINUTE ? `${String(seconds)}s` : waitDuration(seconds)
+  const left = seconds > 0 ? ` in ${duration}` : ''
+  return `Retrying (${String(wait.attempt)}/${String(wait.maxAttempts)})${left}…`
 }
 
 // The phase the Run reports, else "Thinking" while it runs, unless it waits for the person.
@@ -119,8 +142,17 @@ export function appendStatusRows(rows: ChatRow[], input: StatusRowInput) {
 
 function appendRunStatusRows(rows: ChatRow[], input: StatusRowInput) {
   if (input.compactionStatus?.type === 'retrying') {
-    const { attempt } = input.compactionStatus
-    rows.push({ type: 'retry-status', attempt, label: retryStatusLabel(input.compactionStatus) })
+    const { attempt, maxAttempts, delayMs, endsAt, rateLimitedBy, retriesAt } =
+      input.compactionStatus
+    const wait = {
+      attempt,
+      maxAttempts,
+      delayMs,
+      endsAt,
+      ...(rateLimitedBy === undefined ? {} : { rateLimitedBy }),
+      ...(retriesAt === undefined ? {} : { retriesAt }),
+    }
+    rows.push({ type: 'retry-status', attempt, wait })
     return
   }
   if (input.compactionStatus?.type === 'compacting') return

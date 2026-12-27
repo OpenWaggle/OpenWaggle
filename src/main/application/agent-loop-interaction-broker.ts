@@ -25,7 +25,15 @@ export interface AgentLoopInteractionRequestInput {
   readonly onEvent: (event: AgentTransportEvent) => void
   readonly signal?: AbortSignal
   readonly fallback?: AgentLoopInteractionResponse
+  /**
+   * Asked when the Run's deadline for answers passes: true keeps the request open, and it is asked
+   * again a minute later. A usage-limit pause with an automatic resume scheduled uses it (#735).
+   */
+  readonly deadlineDeferred?: () => boolean | Promise<boolean>
 }
+
+/** How long a deferred deadline waits before it asks again. */
+const DEFERRED_DEADLINE_RECHECK_MS = 60_000
 
 const pendingInteractions = new Map<string, PendingInteraction>()
 const runInteractionDeadlines = new Map<
@@ -193,10 +201,21 @@ export function requestAgentLoopInteraction(input: AgentLoopInteractionRequestIn
       runDeadline &&
       (interaction.timeoutMs === undefined || runDeadline.timeoutMs <= interaction.timeoutMs)
     ) {
-      timeout = setTimeout(() => {
-        const pending = pendingInteractions.get(key)
-        if (pending) expirePendingInteraction(key, pending)
-      }, runDeadline.timeoutMs)
+      const expireUnlessDeferred = () => {
+        timeout = null
+        void Promise.resolve(input.deadlineDeferred?.() ?? false)
+          .catch(() => false)
+          .then((deferred) => {
+            const pending = pendingInteractions.get(key)
+            if (!pending) return
+            if (deferred) {
+              timeout = setTimeout(expireUnlessDeferred, DEFERRED_DEADLINE_RECHECK_MS)
+              return
+            }
+            expirePendingInteraction(key, pending)
+          })
+      }
+      timeout = setTimeout(expireUnlessDeferred, runDeadline.timeoutMs)
       return
     }
     if (input.interaction.timeoutMs !== undefined) {
@@ -251,6 +270,26 @@ export function submitAgentLoopInteractionResponse(
     interactionId: input.interactionId,
     status: interactionStatus(input.response),
   } satisfies AgentLoopInteractionSubmitResult
+}
+
+/**
+ * The Host answers a pending request itself, as the person's standing choice (#735: the automatic
+ * resume of a usage-limit pause). No client reaches this: every answer from outside the Host goes
+ * through `submitAgentLoopInteractionResponse`, which keeps refusing automation where only a person
+ * answers. Settling is synchronous, so this and the person's answer make exactly one decision: the
+ * first one settles the request, and the other finds nothing pending. Returns whether this one did.
+ */
+export function settleAgentLoopInteractionByHost(input: {
+  readonly sessionId: SessionId
+  readonly runId: string
+  readonly interactionId: string
+  readonly response: AgentLoopInteractionResponse
+}) {
+  const key = pendingKey(input)
+  const pending = pendingInteractions.get(key)
+  if (!pending || pending.interaction.kind !== input.response.kind) return false
+  settlePending({ key, pending, response: input.response })
+  return true
 }
 
 export function listPendingAgentLoopInteractions(sessionId?: SessionId) {

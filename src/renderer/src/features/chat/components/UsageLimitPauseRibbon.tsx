@@ -8,7 +8,8 @@ import { useRef, useState } from 'react'
 import type { SubmitInteractionResponse } from '../hooks/useResponseSubmission'
 import { pausesOnSameLimit } from '../lib/usage-limit-pause-answers'
 import type { UsageLimitPauseRequest } from '../lib/usage-limit-pause-model'
-import { AllPausesActions, host, UsageLimitPauseRow } from './UsageLimitPauseRows'
+import { AllPausesActions } from './UsageLimitPauseAllActions'
+import { host, UsageLimitPauseRow } from './UsageLimitPauseRows'
 
 export { installUsageLimitPauseHost } from './UsageLimitPauseRows'
 
@@ -39,7 +40,8 @@ export function UsageLimitPauseRibbon({
   const title = host.useChatDisplayText(notice.text)
   const providerMessage = host.useChatDisplayText(usageLimit.providerMessage ?? '')
   const sectionRef = useRef<HTMLElement>(null)
-  const [answeringAll, setAnsweringAll] = useState(false)
+  // The requests an answer for all is answering; a request that comes back is a new one (#735).
+  const [answering, setAnswering] = useState<ReadonlySet<string>>(() => new Set())
   const fold = host.useDockedCardFold(sectionRef, null, 'request', true)
   const layout = host.useDockedCardLayout(fold, host.questionFoldLabel)
   host.useDockedCardTopInView(sectionRef, !fold.folded, interaction.interactionId)
@@ -96,7 +98,7 @@ export function UsageLimitPauseRibbon({
       <ul aria-label="Sessions waiting on this limit" className="mt-1">
         {rows.map((row) => (
           <UsageLimitPauseRow
-            answeringAll={answeringAll}
+            answeringAll={answering.has(row.interactionId)}
             current={row.interactionId === interaction.interactionId}
             interaction={row}
             key={row.interactionId}
@@ -111,10 +113,10 @@ export function UsageLimitPauseRibbon({
         >
           {rows.length > 1 ? (
             <AllPausesActions
-              busy={answeringAll}
+              answering={answering}
               onRespond={onRespond}
               rows={rows}
-              setBusy={setAnsweringAll}
+              setAnswering={setAnswering}
             />
           ) : null}
         </DockedCardActions>

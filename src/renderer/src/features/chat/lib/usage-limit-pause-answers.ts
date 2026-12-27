@@ -5,6 +5,7 @@
 import type {
   AgentLoopConfirmResponse,
   AgentLoopInteraction,
+  AgentLoopUsageLimitPause,
 } from '@shared/types/agent-loop-interaction'
 import type { SessionId } from '@shared/types/brand'
 import type { ThinkingLevel } from '@shared/types/settings'
@@ -57,7 +58,29 @@ export const WAIT_FOR_RESET = {
   usageLimit: { choice: 'wait-for-reset' },
 } as const satisfies AgentLoopConfirmResponse
 
+/** Try again now (#735): the failed step again, on the same model. */
+export const TRY_AGAIN = {
+  kind: 'confirm',
+  accepted: true,
+  usageLimit: { choice: 'try-again' },
+} as const satisfies AgentLoopConfirmResponse
+
 export const STOP_PAUSED_RUN = {
   kind: 'confirm',
   accepted: false,
 } as const satisfies AgentLoopConfirmResponse
+
+/**
+ * When the Host resumes this pause by itself (#735): only while the person's switch is on and the
+ * time is still ahead. The Host reads the switch again when the time comes.
+ */
+export function shownResumeAt(
+  pause: AgentLoopUsageLimitPause,
+  resumeAtUsageLimitReset: boolean,
+  now: number,
+) {
+  const { resumesAt } = pause
+  return resumeAtUsageLimitReset && resumesAt !== undefined && resumesAt > now
+    ? resumesAt
+    : undefined
+}

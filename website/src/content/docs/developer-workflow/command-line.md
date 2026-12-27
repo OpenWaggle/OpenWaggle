@@ -115,7 +115,7 @@ Give the prompt as words after `run` or with one of `--text`, `--stdin` or `--in
 | `--model <provider/model>` | Model for the session |
 | `--thinking <level>` | Thinking level the new session starts with |
 | `--authorization ask-for-approval\|yolo` | Access mode for this run only. The session's saved mode does not change. `--yolo` is short for `--authorization yolo`. For a new session, `yolo` fails with `authorization_ceiling_exceeded` unless **Default access mode** is **YOLO (Full Access)** |
-| `--interaction-timeout-ms <ms>` | Interrupts the run when a question stays unanswered for `<ms>` milliseconds. The command then exits with status 7 |
+| `--interaction-timeout-ms <ms>` | Interrupts the run when a question stays unanswered for `<ms>` milliseconds. The command then exits with status 7. A usage-limit pause that [resumes by itself](/docs/providers/overview#resume-runs-when-a-usage-limit-resets) is not interrupted while its resume is scheduled |
 | `--jsonl` | Prints the session's Session Host events as versioned records instead of text |
 | `--idempotency-key <key>` | Reusing a key attaches to the run that key first started, instead of starting another |
 | `--profile <name>` | Runs as a named access profile. Goes with `--credential-stdin` or `--profile-credential-file <path>` |
