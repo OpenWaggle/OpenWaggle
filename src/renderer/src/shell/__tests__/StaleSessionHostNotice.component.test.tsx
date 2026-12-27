@@ -90,4 +90,32 @@ describe('StaleSessionHostNotice', () => {
     publish(STALE)
     expect(await screen.findByRole('region', CARD)).toBeInTheDocument()
   })
+
+  it('gives focus back when it is closed, and when a restart takes it away', async () => {
+    const user = userEvent.setup()
+    render(
+      <>
+        <input aria-label="Message" />
+        <StaleSessionHostNotice />
+      </>,
+    )
+    const message = screen.getByRole('textbox', { name: 'Message' })
+    publish(STALE)
+    await screen.findByRole('region', CARD)
+    await user.click(message)
+    // The action comes before the close button.
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Restart Session Host' })).toHaveFocus()
+    publish(NOT_STALE)
+    expect(message).toHaveFocus()
+
+    publish(STALE)
+    await screen.findByRole('region', CARD)
+    await user.tab()
+    await user.tab()
+    expect(screen.getByRole('button', { name: 'Dismiss notification' })).toHaveFocus()
+    await user.keyboard('{Enter}')
+    expect(screen.queryByRole('region', CARD)).not.toBeInTheDocument()
+    expect(message).toHaveFocus()
+  })
 })

@@ -46,6 +46,8 @@ describe('workspace shell desktop tools notice', () => {
     async (pathname) => {
       await renderWorkspaceShell(pathname)
       const notice = await screen.findByRole('region', { name: 'Desktop tools status' })
+      // The region was there before the notice, so a screen reader announces it.
+      expect(notice.closest('[role="status"]')).not.toBeNull()
       const column = notice.closest('[data-floating-notices]')
       expect(column).toHaveClass('fixed')
       expect(column).not.toContainElement(screen.getByText('Route content'))

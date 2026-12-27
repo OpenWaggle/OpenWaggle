@@ -102,6 +102,7 @@ describe('desktop native admission notice', () => {
     renderNotice()
     render(<Button variant="unstyled">Next control</Button>)
     const button = await screen.findByRole('button', RECOVER)
+    screen.getByRole('button', { name: 'Next control' }).focus()
     button.focus()
     fireEvent.click(button)
     const busy = screen.getByRole('button', { name: 'Recovering…' })
@@ -110,14 +111,14 @@ describe('desktop native admission notice', () => {
     fireEvent.click(busy)
     expect(mocks.recover).toHaveBeenCalledOnce()
     await act(async () => result.resolve({ outcome: 'recovered' }))
-    // Confirmed in the existing live region, with focus kept on its Dismiss button.
-    expect(screen.getByText(/Desktop tools recovered/)).toHaveAttribute('aria-live', 'polite')
+    // Confirmed in the same card, with focus kept on its Dismiss button.
+    expect(screen.getByText(/Desktop tools recovered/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Recover/ })).not.toBeInTheDocument()
     const dismiss = screen.getByRole('button', { name: 'Dismiss desktop tools notice' })
     expect(dismiss).toHaveFocus()
     fireEvent.click(dismiss)
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
-    // Focus moves on to the content after the notice rather than falling to the document.
+    // Focus goes back to where it was before the card, rather than falling to the document.
     expect(screen.getByRole('button', { name: 'Next control' })).toHaveFocus()
   })
 
@@ -209,22 +210,12 @@ describe('desktop native admission notice', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
 
-  it('leaves focus alone when the notice is dismissed with a pointer', async () => {
-    mocks.getIssue.mockRejectedValue(new Error('unreadable'))
-    render(<Button variant="unstyled">Previous control</Button>)
-    renderNotice()
-    const dismiss = await screen.findByRole('button', { name: 'Dismiss desktop tools notice' })
-    dismiss.focus()
-    fireEvent.click(dismiss, { detail: 1 })
-    expect(screen.queryByRole('region')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Previous control' })).not.toHaveFocus()
-  })
-
-  it('hands focus to the page rather than to a toast in its column', async () => {
+  it('gives focus back to where it came from, not to a toast in its column', async () => {
     mocks.getIssue.mockRejectedValue(new Error('unreadable'))
     render(
       <>
         <Button variant="unstyled">Page control</Button>
+        <Button variant="unstyled">Last control</Button>
         <FloatingNotices>
           <ToastOverlay />
           <DesktopNativeAdmissionNotice />
@@ -239,25 +230,10 @@ describe('desktop native admission notice', () => {
       }),
     )
     const dismiss = await screen.findByRole('button', { name: 'Dismiss desktop tools notice' })
+    const page = screen.getByRole('button', { name: 'Page control' })
+    page.focus()
     dismiss.focus()
     fireEvent.click(dismiss)
-    expect(screen.getByRole('button', { name: 'Page control' })).toHaveFocus()
-  })
-
-  it('hands focus back to the nearest usable control of the page, past an inert one', async () => {
-    mocks.getIssue.mockRejectedValue(new Error('unreadable'))
-    render(
-      <>
-        <Button variant="unstyled">Previous control</Button>
-        <div inert>
-          <Button variant="unstyled">Inert control</Button>
-        </div>
-      </>,
-    )
-    renderNotice()
-    const dismiss = await screen.findByRole('button', { name: 'Dismiss desktop tools notice' })
-    dismiss.focus()
-    fireEvent.click(dismiss)
-    expect(screen.getByRole('button', { name: 'Previous control' })).toHaveFocus()
+    expect(page).toHaveFocus()
   })
 })

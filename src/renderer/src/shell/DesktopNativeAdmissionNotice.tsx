@@ -21,19 +21,12 @@ export function DesktopNativeAdmissionNotice() {
   const notice = useDesktopNativeAdmissionStore((state) => state.notice)
   const recover = useDesktopNativeAdmissionStore((state) => state.recover)
   const dismiss = useDesktopNativeAdmissionStore((state) => state.dismiss)
-  const { regionRef, dismissRef, trackRecoverFocus, releaseFocus } = useNoticeFocus(notice)
+  const { regionRef, dismissRef, trackRecoverFocus } = useNoticeFocus(notice)
   const failureId = useId()
 
   function chooseRecover(event: MouseEvent<HTMLButtonElement>) {
     trackRecoverFocus(event.currentTarget)
     recover()
-  }
-
-  function chooseDismiss(event: MouseEvent<HTMLButtonElement>) {
-    // Only a keyboard activation (detail 0) needs focus handed on; a pointer user would only see
-    // the page scroll to wherever the neighbouring control is.
-    if (event.detail === 0) releaseFocus(event.currentTarget)
-    dismiss()
   }
 
   if (notice.kind === 'hidden') return null
@@ -52,7 +45,7 @@ export function DesktopNativeAdmissionNotice() {
         ? {}
         : {
             close: {
-              onClose: chooseDismiss,
+              onClose: dismiss,
               label: 'Dismiss desktop tools notice',
               ref: dismissRef,
             },
@@ -72,10 +65,7 @@ export function DesktopNativeAdmissionNotice() {
         ) : null
       }
     >
-      {/* A live region that exists before the outcome, so the confirmation is announced. */}
-      <p aria-live="polite" className="break-words">
-        {noticeMessage(notice)}
-      </p>
+      <p className="break-words">{noticeMessage(notice)}</p>
       {quarantined?.failure ? (
         <p id={failureId} role="alert" className="break-words font-medium">
           {quarantined.failure}
@@ -113,36 +103,5 @@ function useNoticeFocus(notice: Notice) {
     trackRecoverFocus: (button: HTMLButtonElement) => {
       actionHadFocus.current = document.activeElement === button
     },
-    /** The notice is about to unmount: hand focus to a neighbour instead of the document. */
-    releaseFocus: (button: HTMLButtonElement) => {
-      if (document.activeElement === button && regionRef.current) focusNeighbour(regionRef.current)
-    },
   }
-}
-
-const FOCUSABLE =
-  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [contenteditable="true"], [tabindex]:not([tabindex="-1"])'
-
-/**
- * The nearest usable control of the page before the notice, else after it. The notices come last
- * in the shell, and what shares their column, such as a toast, goes by itself, so it is not a
- * sensible target. Stops only once focus has actually moved.
- */
-function focusNeighbour(region: HTMLElement) {
-  const column = region.closest('[data-floating-notices]') ?? region
-  const usable = [...document.body.querySelectorAll<HTMLElement>(FOCUSABLE)].filter(
-    (element) =>
-      !column.contains(element) &&
-      element.closest('[inert], [aria-hidden="true"], [hidden]') === null,
-  )
-  const follows = (element: HTMLElement) =>
-    Boolean(column.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)
-  const ordered = [
-    ...usable.filter((element) => !follows(element)).reverse(),
-    ...usable.filter(follows),
-  ]
-  return ordered.some((element) => {
-    element.focus()
-    return document.activeElement === element
-  })
 }

@@ -1,5 +1,12 @@
 import { X } from 'lucide-react'
-import type { MouseEvent, ReactNode, Ref } from 'react'
+import {
+  type FocusEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useLayoutEffect,
+  useRef,
+} from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
@@ -16,7 +23,7 @@ const TONES = {
 } as const
 
 interface FloatingNoticeClose {
-  readonly onClose: (event: MouseEvent<HTMLButtonElement>) => void
+  readonly onClose: () => void
   readonly label: string
   readonly ref: Ref<HTMLButtonElement>
 }
@@ -32,8 +39,31 @@ interface FloatingNoticeCardProps {
   readonly close?: Pick<FloatingNoticeClose, 'onClose'> & Partial<FloatingNoticeClose>
   /** The id of what went wrong, when the card says so. */
   readonly describedBy?: string | null
-  /** Makes the card focusable from code, for a notice that hands focus on when its action goes. */
-  readonly focusRef?: Ref<HTMLElement>
+  /** Makes the card focusable from code, for a notice that keeps focus when its action goes. */
+  readonly focusRef?: RefObject<HTMLElement | null>
+}
+
+/**
+ * Gives focus back to where it came from when the card goes with focus inside: closed, or gone by
+ * itself. Removing the focused button would drop focus to the document. When that control has gone
+ * too, the browser goes on from the card's place.
+ */
+function useFocusReturn(cardRef: RefObject<HTMLElement | null>) {
+  const cameFrom = useRef<HTMLElement | null>(null)
+
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    return () => {
+      if (card?.contains(document.activeElement)) cameFrom.current?.focus({ preventScroll: true })
+    }
+  }, [cardRef])
+
+  return (event: FocusEvent<HTMLElement>) => {
+    const { currentTarget, relatedTarget } = event
+    if (relatedTarget instanceof HTMLElement && !currentTarget.contains(relatedTarget)) {
+      cameFrom.current = relatedTarget
+    }
+  }
 }
 
 /**
@@ -50,9 +80,13 @@ export function FloatingNoticeCard({
   describedBy,
   focusRef,
 }: FloatingNoticeCardProps) {
+  const ownRef = useRef<HTMLElement>(null)
+  const cardRef = focusRef ?? ownRef
+  const rememberFocus = useFocusReturn(cardRef)
   return (
     <section
-      ref={focusRef}
+      ref={cardRef}
+      onFocus={rememberFocus}
       tabIndex={focusRef ? -1 : undefined}
       aria-label={label}
       aria-describedby={describedBy ?? undefined}
@@ -62,6 +96,12 @@ export function FloatingNoticeCard({
         TONES[tone],
       )}
     >
+      <div className="flex items-start gap-2">
+        {icon}
+        <div className="min-w-0 flex-1 space-y-1.5 pr-2">{children}</div>
+      </div>
+      {action ? <div className="mt-2.5 flex justify-end">{action}</div> : null}
+      {/* Last, so a keyboard and a screen reader reach the message and its action first. */}
       {close ? (
         <div className="absolute -right-2 -top-2 z-10">
           <Button
@@ -76,11 +116,6 @@ export function FloatingNoticeCard({
           </Button>
         </div>
       ) : null}
-      <div className="flex items-start gap-2">
-        {icon}
-        <div className="min-w-0 flex-1 space-y-1.5 pr-2">{children}</div>
-      </div>
-      {action ? <div className="mt-2.5 flex justify-end">{action}</div> : null}
     </section>
   )
 }

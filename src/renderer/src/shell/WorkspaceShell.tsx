@@ -77,11 +77,15 @@ const FULL_PAGE_PATH = /^\/(?:settings|pages|parallel-waggle)(?:\/|$)/
 
 function AdmissionNotice() {
   const shown = useDesktopNativeAdmissionStore((state) => state.notice.kind !== 'hidden')
-  if (!shown) return null
+  // The live region exists before the notice does, so its text is announced when it appears.
   return (
-    <Suspense fallback={null}>
-      <LazyDesktopNativeAdmissionNotice />
-    </Suspense>
+    <div role="status" className="contents">
+      {shown ? (
+        <Suspense fallback={null}>
+          <LazyDesktopNativeAdmissionNotice />
+        </Suspense>
+      ) : null}
+    </div>
   )
 }
 
