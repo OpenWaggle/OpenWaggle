@@ -7,7 +7,7 @@ import {
 } from 'release-please/build/src/util/logger.js'
 import { PullRequestTitle } from 'release-please/build/src/util/pull-request-title.js'
 
-import { hasPackageReleaseIntent } from './check-conventional-commits'
+import { hasPackageReleaseIntent } from './commit-policy-rules'
 import { extractPackageReleaseNotes } from './package-release-artifacts'
 
 const FIXTURE_BRANCH = 'main'

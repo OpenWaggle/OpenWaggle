@@ -11,18 +11,12 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import {
-  CHANGELOG_PATH,
-  changelogEntryDate,
-  prepareChangelog,
-  type ReleaseCommit,
-} from './app-release-notes'
+import { CHANGELOG_PATH, changelogEntryDate, prepareChangelog } from './app-release-notes'
 import { manifestJsonSchema, ROOT_MANIFEST_PATH } from './app-release-promotion'
+import { COMMIT_LOG_FORMAT, parseCommitLog } from './effective-commit-subject'
 
 const JSON_INDENT = 2
 const RELEASE_TAG_PATTERN = 'v*'
-const RECORD_SEPARATOR = '\u001e'
-const FIELD_SEPARATOR = '\u001f'
 const REGULAR_FILE_MODE = '100644'
 const ISO_DATE_LENGTH = 10
 /** The files a release PR changes, sorted as `git diff --name-only` lists them. */
@@ -76,13 +70,8 @@ function previousReleaseTag(context: GitContext, ref: string) {
 }
 
 function commitsSince(context: GitContext, previousTag: string | null, ref: string) {
-  const format = `--format=%H${FIELD_SEPARATOR}%s${FIELD_SEPARATOR}%b${RECORD_SEPARATOR}`
-  const log = git(context, ['log', format, previousTag ? `${previousTag}..${ref}` : ref])
-  return log.split(RECORD_SEPARATOR).flatMap((record) => {
-    const [sha = '', subject = '', body = ''] = record.trim().split(FIELD_SEPARATOR)
-    const commit: ReleaseCommit = { sha, subject, body }
-    return sha === '' ? [] : [commit]
-  })
+  const range = previousTag ? `${previousTag}..${ref}` : ref
+  return parseCommitLog(git(context, ['log', COMMIT_LOG_FORMAT, range]))
 }
 
 interface ReleaseFilesInput extends GitContext {
