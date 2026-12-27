@@ -102,6 +102,29 @@ describe('the inspector on each provider', () => {
     expect(screen.getByRole('button', { name: 'Open on git.example.org' })).toBeInTheDocument()
   })
 
+  // Checked against `controller.selected?.url ?? controller.requestUrl` in ChangeRequestPanel.tsx:
+  // with no detail read, the header had no address for its noun and said "Pull request" above a
+  // merge request's failure.
+  it('heads a GitLab merge request it cannot read "Merge request"', async () => {
+    inspectorApi.getChangeRequestPanel.mockResolvedValue({
+      ok: false,
+      code: 'unknown',
+      message: 'glab api could not reach GitLab at git.example.org',
+    })
+    showInspector(SELF_HOSTED_URL)
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Merge request' })).toBeInTheDocument()
+  })
+
+  it('heads a GitLab merge request "Merge request" while it reads it', async () => {
+    inspectorApi.getChangeRequestPanel.mockReturnValue(new Promise(() => {}))
+    showInspector(SELF_HOSTED_URL)
+
+    expect(await screen.findByText('Loading request…')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'Merge request' })).toBeInTheDocument()
+  })
+
   it('names GitLab on a self-hosted server the Host read the request through', async () => {
     inspectorApi.getChangeRequestPanel.mockResolvedValue(
       snapshotOn('gitlab', 'git.example.org', SELF_HOSTED_URL),

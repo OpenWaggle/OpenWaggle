@@ -72,7 +72,9 @@ function ChangeRequestPanelHeader({
   const url = controller.selected?.url ?? null
   const limitedUntil = useReadRateLimit(url, tab)
   const read = controller.snapshot?.provider.id ?? null
-  const provider = read ?? (url === null ? null : providerOfUrl(url))
+  // Before a detail is read, or when its read fails, the link's own address names the provider.
+  const address = controller.selected?.url ?? controller.requestUrl
+  const provider = read ?? (address === null ? null : providerOfUrl(address))
   // The site by the provider the Host read the request through, else by its address.
   const site = providerName(read, url ?? '')
   const noun = requestNoun(provider)
