@@ -1,4 +1,5 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
+import { cappedRetryAt } from '../github-api/github-api-rate-limit'
 import { gitlabText } from './gitlab-api-text'
 
 /*
@@ -66,17 +67,23 @@ export function isSignedOutText(stderr: string) {
   return SIGNED_OUT.test(stderr)
 }
 
-/** When a rate-limited call may be tried again, from `Retry-After` or `RateLimit-Reset`. */
+/**
+ * When a rate-limited call may be tried again, from `Retry-After` or `RateLimit-Reset`, and an hour
+ * from now at the latest, as the GitHub and TanStack Source drivers cap it: a host's day-long wait
+ * would hold the page's retry that long.
+ */
 export function retryAtOf(headers: ReadonlyMap<string, string>, now: number) {
   const retryAfter = Number(headers.get('retry-after'))
   if (Number.isFinite(retryAfter) && retryAfter > 0) {
-    return now + retryAfter * MILLISECONDS_PER_SECOND
+    return cappedRetryAt(now + retryAfter * MILLISECONDS_PER_SECOND, now)
   }
   const reset = Number(headers.get('ratelimit-reset'))
   if (!Number.isFinite(reset) || reset <= 0) return null
-  return reset > EPOCH_SECONDS_FLOOR
-    ? reset * MILLISECONDS_PER_SECOND
-    : now + reset * MILLISECONDS_PER_SECOND
+  const at =
+    reset > EPOCH_SECONDS_FLOOR
+      ? reset * MILLISECONDS_PER_SECOND
+      : now + reset * MILLISECONDS_PER_SECOND
+  return cappedRetryAt(at, now)
 }
 
 /** What the failed call was, for the sentence. */

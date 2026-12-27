@@ -187,6 +187,14 @@ describe('glab api failures', () => {
     expect(await gitlab.rest({ path: 'p' }, Project)).toMatchObject({ retryAt: 1_800_000_100_000 })
   })
 
+  it.each([
+    ['Retry-After', { 'Retry-After': '86400' }],
+    ['RateLimit-Reset', { 'RateLimit-Reset': String(Math.floor(NOW / 1000) + 86_400) }],
+  ])('retryAtOf waits an hour at most when %s names a day', async (_name, headers) => {
+    const { api: gitlab } = api([http(429, {}, headers)])
+    expect(await gitlab.rest({ path: 'p' }, Project)).toMatchObject({ retryAt: NOW + 3_600_000 })
+  })
+
   it('says a write GitLab refused with 400 was not applied', async () => {
     const { api: gitlab } = api([http(400, { message: '400 Bad request - title is missing' })])
     const failure = await gitlab.rest({ method: 'POST', path: 'p', body: {} }, Project)
