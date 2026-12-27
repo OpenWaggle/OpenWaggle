@@ -218,13 +218,16 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **providers:** pause a Run on long provider waits, with Try again now and an automatic resume at the reset ([#758](https://github.com/OpenWaggle/OpenWaggle/pull/758))
 - **source-control:** add the Pull requests page, with review, merge and Work on this ([#743](https://github.com/OpenWaggle/OpenWaggle/pull/743))
 - **sidebar:** restore the State strip over listed rows only ([#745](https://github.com/OpenWaggle/OpenWaggle/pull/745))
 
 ### Fixes
 
+- **release:** read the PR title of a squash commit with a generated merge subject ([#769](https://github.com/OpenWaggle/OpenWaggle/pull/769))
 - **source-control:** require session revision 41 for the Pull requests page and put it first on existing installs ([#757](https://github.com/OpenWaggle/OpenWaggle/pull/757))
 - **error-reporting:** name process exits in error reports and send their exit code ([#753](https://github.com/OpenWaggle/OpenWaggle/pull/753))
+- **session-tree:** open the Session Tree of a long session, and stop one failed sidebar panel from blocking the others ([#752](https://github.com/OpenWaggle/OpenWaggle/pull/752))
 - **git:** read a broken .git the same way under Git 2.53 and 2.56 ([#747](https://github.com/OpenWaggle/OpenWaggle/pull/747))
 - **extensions:** stop an extension database migration from setting back a newer version another process applied ([#748](https://github.com/OpenWaggle/OpenWaggle/pull/748))
 
