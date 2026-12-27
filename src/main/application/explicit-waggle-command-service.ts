@@ -242,6 +242,7 @@ function runExplicitWaggleCommand(input: {
         effect,
         cleanup: withSessionAttachmentTransition({
           sessionId,
+          settlesForRemoval: true,
           effect: SessionControlAttachmentService.pipe(
             Effect.flatMap((service) => service.cleanupUnreferenced({ sessionId })),
           ),
