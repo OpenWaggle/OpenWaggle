@@ -1,6 +1,8 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestDetail, ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import { readFile, writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -110,6 +112,42 @@ describe("a Session's checkout of a TanStack Source request", () => {
       reference: 'refs/openwaggle/change-requests/9',
     })
     expect(await git(project, ['rev-parse', 'refs/openwaggle/change-requests/9'])).toBe(feature)
+  })
+
+  // change-request-ref-fetch.ts fetched the head's branch after its `ls-remote` and kept whatever
+  // the fetch brought, so a branch that moved between the two became the Session's base.
+  it('takes no base from a head branch that moved after it was listed', async () => {
+    const url = 'https://source.example.test/@acme/app/pull/9'
+    const { root, project, feature, fork } = await repositories()
+    sourceDriver({ url, number: 9, headCommit: feature })
+    // The remote's second upload-pack, the fetch's, finds the branch moved on.
+    const origin = path.join(root, 'origin.git')
+    const count = path.join(root, 'upload-packs')
+    const uploadPack = path.join(root, 'upload-pack.sh')
+    await writeFile(
+      uploadPack,
+      [
+        '#!/bin/sh',
+        `echo run >> '${count}'`,
+        `if [ "$(wc -l < '${count}')" -eq 2 ]; then`,
+        `  git --git-dir='${origin}' update-ref refs/heads/feature ${fork}`,
+        'fi',
+        'exec git upload-pack "$@"',
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    )
+    await git(project, ['config', 'remote.origin.uploadpack', uploadPack])
+
+    expect(await Effect.runPromise(checkoutChangeRequest(project, url, 'fetch'))).toEqual({
+      ok: false,
+      code: 'unknown',
+      message: expect.stringContaining("feature on origin is not at the pull request's head"),
+    })
+    expect(await readFile(count, 'utf8')).toBe('run\nrun\n')
+    await expect(
+      git(project, ['rev-parse', '--verify', 'refs/openwaggle/change-requests/9']),
+    ).rejects.toThrow()
   })
 
   // change-request-operations.ts read the host (hostHead) under the repository's mutation lock, and

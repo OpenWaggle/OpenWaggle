@@ -2,6 +2,7 @@ import type { ChangeRequestCheckoutResult } from '@shared/types/git'
 import { networkGitOptions, runGit } from '../../adapters/git/run-git'
 import { planChangeRequestFetch } from './change-request-refs'
 import {
+  commitOf,
   headBranchMoved,
   headSourceRef,
   listRemoteRefs,
@@ -81,11 +82,17 @@ export async function fetchChangeRequestRef(
     } satisfies ChangeRequestCheckoutResult
   }
   const source = await headRef(repositoryPath, remoteName, git, plan.remoteRef, head)
-  if (source.moved) {
-    const message = headBranchMoved(head?.branch ?? '', remoteName, 'pull request')
-    return { ok: false, code: 'unknown', message } satisfies ChangeRequestCheckoutResult
-  }
+  const moved = {
+    ok: false,
+    code: 'unknown',
+    message: headBranchMoved(head?.branch ?? '', remoteName, 'pull request'),
+  } satisfies ChangeRequestCheckoutResult
+  if (source.moved) return moved
   const remoteRef = source.ref
+  // From the head's branch, the fetch is checked against the host's head, and the ref it moved can
+  // be put back.
+  const branchHead = remoteRef === plan.remoteRef ? null : head
+  const before = branchHead === null ? null : await commitOf(repositoryPath, plan.localRef)
   const refspec = `+${remoteRef}:${plan.localRef}`
   const result = await runGit(
     repositoryPath,
@@ -99,6 +106,16 @@ export async function fetchChangeRequestRef(
       code: 'unknown',
       message: signIn.advice === null ? said : `${said} ${signIn.advice}`,
     } satisfies ChangeRequestCheckoutResult
+  }
+  // The branch can move between the `ls-remote` and the fetch: the base is the host's head or none,
+  // and the ref goes back to where it was.
+  if (branchHead !== null) {
+    const fetched = await commitOf(repositoryPath, plan.localRef)
+    if (fetched !== branchHead.commit) {
+      const restore = before === null ? ['-d', plan.localRef] : [plan.localRef, before]
+      await runGit(repositoryPath, ['update-ref', ...restore])
+      return moved
+    }
   }
   // The base ref the session should use: a local ref that exists regardless of forks.
   return { ok: true, reference: plan.localRef } satisfies ChangeRequestCheckoutResult
