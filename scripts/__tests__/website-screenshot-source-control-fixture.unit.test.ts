@@ -24,6 +24,7 @@ function configDirectories(homeDir: string) {
   }
 }
 
+// Runs on macOS and Linux: the stand-in gh, glab and src are shell scripts.
 describe.skipIf(process.platform === 'win32')('the screenshot source control fixture', () => {
   let scratch = ''
 
