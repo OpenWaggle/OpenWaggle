@@ -23,7 +23,8 @@ import { TANSTACK_SOURCE_REQUEST_KEY_MIGRATION_ID } from './session-host-schema-
  *   relink both: what the person did last stands. For a draft it is the body changed last
  *   (`updated_at`). For a watch it is the one polled last (`updated_at`, which each poll moves),
  *   so its condition need not be the one the person set last. Every draft's comments join the
- *   draft that survives.
+ *   draft that survives. A watch whose surviving link is dismissed goes, as a dismissal ends the
+ *   watch of its own spelling.
  * Running it again changes nothing: no Source key is left with a letter to fold.
  */
 
@@ -72,6 +73,10 @@ function foldSourceKeys(sql: SqlClient.SqlClient) {
       yield* copy(LINKS)
       yield* copy(WATCHES)
       yield* run(`DELETE FROM ${WATCHES[0]} WHERE ${mixed}`)
+      yield* sql.unsafe(
+        `DELETE FROM ${WATCHES[0]} WHERE request_key = ? AND session_id IN (SELECT session_id FROM ${LINKS[0]} WHERE request_key = ? AND dismissed_at IS NOT NULL)`,
+        [folded, folded],
+      )
       yield* run(`DELETE FROM ${LINKS[0]} WHERE ${mixed}`)
       yield* copy(DRAFTS)
       yield* run(`UPDATE ${COMMENTS} SET request_key = ? WHERE ${mixed}`, folded)

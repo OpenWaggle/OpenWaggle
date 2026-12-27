@@ -242,6 +242,21 @@ describe('TanStack Source request key migration', () => {
     expect(result.links).toEqual([{ request_key: FOLDED, linked_at: 5, dismissed_at: null }])
   })
 
+  // tanstack-source-request-key-migration.ts: the link copy kept the dismissed spelling and the
+  // watch copy the other's watch, so a dismissed link was left with a watch that still woke.
+  it('ends the watch of a link whose surviving spelling is dismissed', async () => {
+    const result = await foldTwo(tmpRoot, (sql) =>
+      Effect.gen(function* () {
+        yield* link(sql, 's1', MIXED, 9, 1)
+        yield* link(sql, 's1', ACME, null, 5)
+        yield* watch(sql, 's1', ACME)
+      }),
+    )
+
+    expect(result.links).toEqual([{ request_key: FOLDED, linked_at: 1, dismissed_at: 9 }])
+    expect(result.watches).toEqual([])
+  })
+
   // WATCHES: `updated_at` is the last poll, so the watch polled last survives.
   it('keeps the watch polled last', async () => {
     const result = await foldTwo(tmpRoot, (sql) =>
