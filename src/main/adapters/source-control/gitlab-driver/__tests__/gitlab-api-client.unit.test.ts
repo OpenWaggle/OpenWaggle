@@ -113,6 +113,12 @@ describe('glab api calls', () => {
   })
 })
 
+/**
+ * glab 1.135.0's stderr for a host that does not resolve, read 27 Dec 2026 against
+ * h.example.invalid (padding kept): a padded ERROR banner, then the reason wrapped over two lines.
+ */
+const GLAB_NO_SUCH_HOST = `          \n   ERROR  \n          \n  Get "https://${HOST}/api/v4/projects/x%2Fy/merge_requests/1": dial tcp: lookup ${HOST}: no such \n  host.                                                                                                               \n\n`
+
 describe('glab api failures', () => {
   const failures: [string, Parameters<typeof fakeGlab>[0][number], object][] = [
     [
@@ -121,11 +127,11 @@ describe('glab api failures', () => {
       { code: 'cli-missing', attention: { kind: 'cli-missing', cli: 'glab', host: HOST } },
     ],
     [
+      // A signed-out glab 1.135 does not refuse: it calls anonymously, and GitLab answers 401.
       'no sign-in',
-      ranWithout('glab: To authenticate, run `glab auth login`.\n'),
+      http(401, { message: '401 Unauthorized' }),
       { code: 'not-authenticated', attention: { kind: 'not-signed-in', provider: 'gitlab' } },
     ],
-    ['401', http(401, { message: '401 Unauthorized' }), { code: 'not-authenticated' }],
     ['403', http(403, { message: '403 Forbidden' }), { code: 'forbidden' }],
     [
       '404',
@@ -161,8 +167,11 @@ describe('glab api failures', () => {
     ['500', http(500, { message: '500 Internal Server Error' }), { code: 'unknown' }],
     [
       'network',
-      ranWithout('dial tcp: lookup gitlab.example.com: no such host\n'),
-      { code: 'unknown' },
+      ranWithout(GLAB_NO_SUCH_HOST),
+      {
+        code: 'unknown',
+        message: `glab api could not reach GitLab at ${HOST}: Get "https://${HOST}/api/v4/projects/x%2Fy/merge_requests/1": dial tcp: lookup ${HOST}: no such host.`,
+      },
     ],
     ['unparseable', ok('<html>'), { code: 'unknown' }],
     ['unexpected shape', ok({ id: 'one' }), { code: 'unknown' }],

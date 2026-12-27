@@ -121,14 +121,36 @@ export function gitlabStatusFailure(
   return gitlabFailure('unknown', context.write ? `${said} ${OUTCOME_UNKNOWN}` : said)
 }
 
+/** The longest reason a failure repeats from glab. */
+const MAX_REASON = 300
+
+/** A line of glab 1.135's banner: padded `ERROR` between padded blank lines. */
+const BANNER_LINE = /^(?:ERROR)?$/u
+
+/**
+ * What glab said, as one sentence. glab 1.135 prints a padded `ERROR` banner, then the reason
+ * wrapped over padded lines ("Get \"https://…\": dial tcp: lookup …: no such" / "host."); an
+ * older glab prints `glab: <reason>`.
+ */
+function reasonOf(stderr: string) {
+  const words = stderr
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => !BANNER_LINE.test(line))
+    .join(' ')
+    .replace(/^glab:\s*/u, '')
+    .replace(/\s+/gu, ' ')
+  return words.length > MAX_REASON ? `${words.slice(0, MAX_REASON - 1)}…` : words
+}
+
 /** glab ended without an HTTP answer: no sign-in, no network, or glab itself failed. */
 export function glabRunFailure(stderr: string, context: GitlabCallContext) {
   if (isSignedOutText(stderr)) return glabSignedOut(context.host)
-  const firstLine = stderr.trim().split('\n')[0]?.trim() ?? ''
+  const reason = reasonOf(stderr)
   const said =
-    firstLine === ''
+    reason === ''
       ? `glab api could not reach GitLab at ${context.host}.`
-      : `glab api could not reach GitLab at ${context.host}: ${firstLine}`
+      : `glab api could not reach GitLab at ${context.host}: ${reason}`
   return gitlabFailure('unknown', context.write ? `${said} ${OUTCOME_UNKNOWN}` : said)
 }
 
