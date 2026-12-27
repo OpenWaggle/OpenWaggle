@@ -13,6 +13,7 @@ import {
   PROJECT,
   ranWithout,
   REPOSITORY,
+  summaryNode,
 } from './gitlab-driver-fixtures'
 
 function gitlab(replies: readonly GlabReply[]) {
@@ -21,6 +22,23 @@ function gitlab(replies: readonly GlabReply[]) {
 }
 
 const TARGET = { repository: REPOSITORY }
+
+/** GitLab's 409 for a source branch with an open merge request (lib/api/helpers). */
+const CONFLICT = http(409, {
+  message: ['Another open merge request already exists for this source branch: !7'],
+})
+
+/** The branch read after a failed create: !7, open, from this project, into `base`. */
+function branchRequests(base: string, from = 'acme/platform/app') {
+  const row = {
+    ...summaryNode({ iid: '7', targetBranch: base, sourceBranch: 'feature/thing' }),
+    sourceProject: { fullPath: from },
+    sourceProjectId: from === 'acme/platform/app' ? 11 : 12,
+  }
+  return data({
+    project: { id: 'gid://gitlab/Project/11', open: { nodes: [row] }, latest: { nodes: [row] } },
+  })
+}
 
 const targetProject = data({
   project: { id: 'gid://gitlab/Project/11', repository: { rootRef: 'main' } },
@@ -119,21 +137,51 @@ describe('GitLab create', () => {
     })
   })
 
-  it('reports a request GitLab already has, and a lost answer as unknown, without trying again', async () => {
-    const { driver, calls } = gitlab([
-      targetProject,
-      http(409, {
-        message: ['Another open merge request already exists for this source branch: !7'],
-      }),
-      targetProject,
-      ranWithout('net/http: timeout awaiting response headers'),
-    ])
+  it('existingRequest answers the open request GitLab says exists, with a notice', async () => {
+    const { driver, calls } = gitlab([targetProject, CONFLICT, branchRequests('main')])
+    const answer = await driver.create?.(TARGET, { headRef: 'feature/thing', title: 'x' })
+    expect(answer).toMatchObject({
+      ok: true,
+      value: { number: 7, baseRef: 'main' },
+      notice: '!7 was already open for this branch, so no new one was opened.',
+    })
+    expect(calls).toHaveLength(3)
+  })
+
+  it('existingRequest says a lost answer may have opened the request it finds', async () => {
+    const lost = ranWithout('net/http: timeout awaiting response headers')
+    const { driver } = gitlab([targetProject, lost, branchRequests('main')])
+    expect(await driver.create?.(TARGET, { headRef: 'feature/thing', title: 'x' })).toMatchObject({
+      ok: true,
+      notice:
+        'The answer to the create was lost, and !7 is open for this branch, already or from this create.',
+    })
+  })
+
+  it("existingRequest finds a fork's open request by the fork's path", async () => {
+    const fork = { headRef: 'feature/thing', headRepository: 'someone/app', title: 'x' }
+    const { driver } = gitlab([targetProject, CONFLICT, branchRequests('main', 'someone/app')])
+    expect(await driver.create?.(TARGET, fork)).toMatchObject({ ok: true, value: { number: 7 } })
+  })
+
+  it('existingRequest keeps the failure when the open request has another base', async () => {
+    const { driver } = gitlab([targetProject, CONFLICT, branchRequests('release')])
     expect(await driver.create?.(TARGET, { headRef: 'feature/thing', title: 'x' })).toMatchObject({
       ok: false,
       code: 'rejected',
+      message: 'Another open merge request already exists for this source branch: !7',
     })
-    const lost = await driver.create?.(TARGET, { headRef: 'feature/thing', title: 'x' })
-    expect(lost?.ok ? '' : lost?.message).toContain('outcome is not known')
-    expect(calls).toHaveLength(4)
+  })
+
+  it('existingRequest reads nothing after a refusal that opened nothing', async () => {
+    const { driver, calls } = gitlab([
+      targetProject,
+      http(422, { message: { title: ['is too long'] } }),
+    ])
+    expect(await driver.create?.(TARGET, { headRef: 'feature/thing', title: 'x' })).toMatchObject({
+      ok: false,
+      message: 'title is too long',
+    })
+    expect(calls).toHaveLength(2)
   })
 })

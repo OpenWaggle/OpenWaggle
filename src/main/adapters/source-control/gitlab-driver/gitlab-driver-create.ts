@@ -3,21 +3,27 @@ import type {
   OpenChangeRequestPayload,
   SourceControlRepositoryIdentity,
 } from '@shared/types/change-request'
-import type { ChangeRequestRepositoryTarget } from '@shared/types/change-request-driver'
+import type {
+  ChangeRequestFailure,
+  ChangeRequestRepositoryTarget,
+  ChangeRequestValue,
+} from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { type GitlabApi, projectSegment } from './gitlab-api-client'
 import { gitlabFailure } from './gitlab-api-failure'
 import { ok, projectNotFound } from './gitlab-driver-context'
-import { toState } from './gitlab-driver-merge-request'
 import { fullPathOf, idNumber, repositoryOfPath, sameProjectPath } from './gitlab-driver-schemas'
 import { draftlessTitle, draftTitle } from './gitlab-driver-draft-title'
-import { mergeRequestUrl } from './gitlab-driver-merge-request'
+import { mergeRequestUrl, toState } from './gitlab-driver-merge-request'
+import { createMayHaveOpened } from '../change-request-driver-support'
+import { findForBranch, findForForkHead } from './gitlab-driver-repository'
 
 /*
  * Opening a merge request. One GraphQL read gives the target project's id and default branch,
  * then one REST call creates the request in the source project, which is the target itself or a
  * fork, with the target named by `target_project_id`. A draft is a title GitLab reads as one. The
- * create is sent once; a lost answer leaves its outcome unknown.
+ * create is sent once; after a lost answer or GitLab's "already exists", the open request for the
+ * head and base is read and answered with a notice.
  */
 
 const TargetReply = Schema.Struct({
@@ -112,6 +118,36 @@ function approvedElsewhere(
   )
 }
 
+/**
+ * The open request for the head and base after a failed create, by the rule the GitHub driver
+ * follows (`createMayHaveOpened`): a lost answer may have opened it, and GitLab's 409 "Another open
+ * merge request already exists for this source branch: !5" says one is open. The notice says which,
+ * so a caller does not report that this create opened it. Any other refusal opened nothing.
+ */
+async function existingRequest(
+  api: GitlabApi,
+  target: ChangeRequestRepositoryTarget,
+  source: SourceControlRepositoryIdentity,
+  head: { readonly ref: string; readonly baseRef: string },
+  failure: ChangeRequestFailure,
+) {
+  if (!createMayHaveOpened(failure)) return failure
+  const sameProject = fullPathOf(source) === fullPathOf(target.repository)
+  const fork = { ref: head.ref, owner: source.owner, repository: fullPathOf(source) }
+  const found = sameProject
+    ? await findForBranch(api, target, head.ref)
+    : await findForForkHead(api, target, fork)
+  const open = found.ok && (found.value.state === 'open' || found.value.state === 'draft')
+  if (!found.ok || !open || found.value.baseRef !== head.baseRef) return failure
+  const number = `!${found.value.number}`
+  const notice =
+    failure.code === 'unknown'
+      ? `The answer to the create was lost, and ${number} is open for this branch, already or from this create.`
+      : `${number} was already open for this branch, so no new one was opened.`
+  const answer: ChangeRequestValue<ChangeRequestSummary> = { ...found, notice }
+  return answer
+}
+
 export async function createMergeRequest(
   api: GitlabApi,
   target: ChangeRequestRepositoryTarget,
@@ -147,7 +183,9 @@ export async function createMergeRequest(
     },
     CreatedSchema,
   )
-  if (!created.ok) return created
+  if (!created.ok) {
+    return existingRequest(api, target, source, { ref: payload.headRef, baseRef }, created)
+  }
   if (created.value.target_project_id !== projectId) {
     return gitlabFailure(
       'invalid-target',
