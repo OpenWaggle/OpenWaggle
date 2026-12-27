@@ -141,4 +141,23 @@ describe('counting a synced request once', () => {
     // Each tab counts by its own view: "Mine" counts the request once.
     expect(groupCountLabel(groupOf('mine', mine.result ?? pageList(), new Set(), copies))).toBe('1')
   })
+
+  // Failed against pull-request-synced-rows.ts `syncedCopiesOf` keeping the first row of an
+  // address: the review view's Source row, with no head, hid the head "Mine" read for it.
+  it('pairs a Source row one view read with no head, by the head another view read', () => {
+    const review = pageList(
+      hostPart('tanstack-source', [copyOn('tanstack-source', 7, { headCommit: null })]),
+    )
+    const mine = pageList(
+      hostPart('github', [copyOn('github', 7)]),
+      hostPart('tanstack-source', [copyOn('tanstack-source', 7)]),
+    )
+
+    const copies = syncedCopiesOf([review, mine, null])
+
+    expect([...copies.keys()]).toEqual([GITHUB_7, SOURCE_7])
+    expect(
+      groupOf('review-requested', review, new Set(), copies).rows.map((row) => row.url),
+    ).toEqual([GITHUB_7])
+  })
 })

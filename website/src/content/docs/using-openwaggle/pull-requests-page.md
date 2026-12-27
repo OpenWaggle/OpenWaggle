@@ -62,7 +62,7 @@ The copies show as two rows when:
 
 - Their head commits differ, for example until TanStack Source syncs a push. They join again once both have the same head.
 - You choose one host in **All hosts**. The list then reads only that host, so the row opens that host's copy and has no button for the other.
-- OpenWaggle read one copy and not the other. TanStack Source's lists do not name a request's head commit. OpenWaggle therefore also reads the first 100 open pull requests of each repository that has a matching GitHub request, and gives that read 3 seconds. A request past the first 100, or a read that fails or takes longer, leaves two rows until the next read.
+- OpenWaggle read one copy and not the other. TanStack Source's lists do not name a request's head commit. While a GitHub host is connected, OpenWaggle therefore also reads the first 100 open pull requests of their repositories, up to 10 repositories for each list it reads, and gives those reads 3 seconds. A request past the first 100, in an eleventh repository, or whose read fails or takes longer, shows as two rows.
 
 The sidebar's number finds matching copies among the up to 20 requests it reads from each host. While GitHub cannot be read, the number keeps GitHub's last count and has nothing to match TanStack Source's requests with, so a request on both hosts can count twice until GitHub answers again.
 

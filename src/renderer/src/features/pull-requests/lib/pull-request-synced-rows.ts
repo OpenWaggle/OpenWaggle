@@ -20,12 +20,18 @@ export type SyncedCopiesByUrl = ReadonlyMap<string, SyncedCopies>
 
 export const NO_SYNCED_COPIES: SyncedCopiesByUrl = new Map()
 
-/** The synced requests among every row the page's views read. */
+/** The synced requests among every row the page read: each view's pages. */
 export function syncedCopiesOf(lists: readonly (ChangeRequestPageList | null)[]) {
   const rows = new Map<string, ChangeRequestPageRow>()
   for (const part of lists.flatMap((list) => list?.hosts ?? [])) {
     if (!part.outcome.ok) continue
-    for (const row of part.outcome.value.items) if (!rows.has(row.url)) rows.set(row.url, row)
+    for (const row of part.outcome.value.items) {
+      // A view whose answer had no head for a row must not hide the head another view read.
+      const seen = rows.get(row.url)
+      if (seen === undefined || (seen.headCommit === null && row.headCommit !== null)) {
+        rows.set(row.url, row)
+      }
+    }
   }
   const copies = new Map<string, SyncedCopies>()
   for (const pair of syncedPairs([...rows.values()])) {

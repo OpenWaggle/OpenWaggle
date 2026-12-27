@@ -3,7 +3,14 @@ import type {
   ChangeRequestPageList,
   ChangeRequestReviewFigure,
 } from '@shared/types/change-request-page'
-import { hashKey, queryOptions, skipToken, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  hashKey,
+  type QueryClient,
+  queryOptions,
+  skipToken,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { figureKeepingLastCounts } from './change-request-figure-counts'
@@ -99,26 +106,59 @@ export function useReadHostPageUrls(
   const snapshot = () =>
     queries
       .map((query) =>
-        queryClient
-          .getQueriesData<ChangeRequestPageList>({ queryKey: changeRequestPageKeys.list(query) })
-          .filter(([key]) => key.length === HOST_PAGE_KEY_LENGTH && shown(hashKey(key)))
-          .flatMap(([, page]) => page?.hosts ?? [])
+        shownHostPages(queryClient, query, shown)
+          .flatMap(([, page]) => page.hosts)
           .flatMap((part) => (part.outcome.ok ? part.outcome.value.items : []))
           .map((row) => row.url)
           .join(' '),
       )
       .join('\n')
-  const text = useSyncExternalStore(
-    // Only an answer or a removal changes the addresses; a query added while a screen renders
-    // would otherwise update this list during that render.
-    (onChange) =>
-      queryClient.getQueryCache().subscribe((event) => {
-        const answered = event.type === 'updated' && event.action.type === 'success'
-        if (answered || event.type === 'removed') onChange()
-      }),
-    snapshot,
-  )
+  const text = useSyncExternalStore((onChange) => onHostPageAnswer(queryClient, onChange), snapshot)
   return text.split('\n').map((line) => (line === '' ? [] : line.split(' ')))
+}
+
+/** The later pages of `query` read so far that `shown` names, with their keys. */
+function shownHostPages(
+  queryClient: QueryClient,
+  query: ChangeRequestListQuery,
+  shown: (pageId: string) => boolean,
+) {
+  return queryClient
+    .getQueriesData<ChangeRequestPageList>({ queryKey: changeRequestPageKeys.list(query) })
+    .filter(([key]) => key.length === HOST_PAGE_KEY_LENGTH && shown(hashKey(key)))
+    .flatMap(([key, page]) => (page === undefined ? [] : [[key, page] as const]))
+}
+
+/**
+ * Only an answer or a removal changes what the later pages hold; a query added while a screen
+ * renders would otherwise update a reader during that render.
+ */
+function onHostPageAnswer(queryClient: QueryClient, onChange: () => void) {
+  return queryClient.getQueryCache().subscribe((event) => {
+    const answered = event.type === 'updated' && event.action.type === 'success'
+    if (answered || event.type === 'removed') onChange()
+  })
+}
+
+/**
+ * The answers of the later pages read for `queries` that `shown` names, as `useReadHostPageUrls`
+ * counts them: for the rows of every page the list shows, such as a synced request's copies.
+ */
+export function useReadHostPageLists(
+  queries: readonly ChangeRequestListQuery[],
+  shown: (pageId: string) => boolean,
+) {
+  const queryClient = useQueryClient()
+  const pagesOf = () => queries.flatMap((query) => shownHostPages(queryClient, query, shown))
+  // Each shown page's key and answer time: text, so an unchanged cache is equal.
+  useSyncExternalStore(
+    (onChange) => onHostPageAnswer(queryClient, onChange),
+    () =>
+      pagesOf()
+        .map(([key]) => `${hashKey(key)}@${String(queryClient.getQueryState(key)?.dataUpdatedAt)}`)
+        .join('\n'),
+  )
+  return pagesOf().map(([, page]) => page)
 }
 
 /**

@@ -58,7 +58,8 @@ async function hostCount(service: ChangeRequestService, host: ChangeRequestPageH
 /** Each host's figure, with the Source copies of GitHub rows it also counted taken off. */
 async function foldedFigures(service: ChangeRequestService, reads: readonly HostRead[]) {
   const parts = reads.map((read) => ({ provider: read.host.provider, rows: read.rows }))
-  const heads = await syncedHeads(service, parts)
+  const githubConnected = reads.some((read) => read.host.provider === 'github')
+  const heads = await syncedHeads(service, { parts, githubConnected })
   const rows = reads.flatMap((read) => read.rows.map((row) => withSyncedHead(row, heads)))
   const copies = new Map<string, number>()
   for (const { source } of syncedPairs(rows)) {

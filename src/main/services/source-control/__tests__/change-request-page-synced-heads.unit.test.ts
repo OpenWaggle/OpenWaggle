@@ -1,68 +1,29 @@
-import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
-import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
-import type { ChangeRequestPage } from '@shared/types/change-request-hosted'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { readReviewFigure } from '../change-request-page-figure'
 import { listChangeRequestsForWindow } from '../change-request-page-list'
-import { SYNCED_HEADS_WAIT_MS } from '../change-request-page-synced-heads'
+import {
+  SYNCED_HEADS_PARALLEL,
+  SYNCED_HEADS_REPOSITORY_LIMIT,
+  SYNCED_HEADS_WAIT_MS,
+} from '../change-request-page-synced-heads'
 import { pageBackend, row } from './change-request-page-fixtures'
-import { fakeDriver, ok } from './change-request-service-fixtures'
+import { ok } from './change-request-service-fixtures'
+import {
+  HOSTS,
+  QUERY,
+  SOURCE,
+  SOURCE_HOST,
+  githubDriver,
+  headsOf,
+  openList,
+  sourceDriver,
+} from './change-request-page-synced-fixtures'
 
 /*
- * The heads of TanStack Source rows a GitHub row of the same answer may be synced with (ADR 0109):
- * Source's search names none, so the Host reads them from the repository's open list.
+ * The heads of TanStack Source rows that may be a GitHub row's synced copy (ADR 0109): Source's
+ * search names none, so while a GitHub host is connected the Host reads them from each
+ * repository's open list.
  */
-
-const GITHUB: SourceControlRepositoryIdentity = {
-  provider: 'github',
-  host: 'github.com',
-  owner: 'acme',
-  repository: 'widgets',
-}
-const SOURCE = { ...GITHUB, provider: 'tanstack-source' as const, host: 'source.tanstack.com' }
-const LONE = { ...SOURCE, repository: 'gadgets' }
-const GITHUB_HOST = { provider: 'github' as const, host: 'github.com' }
-const SOURCE_HOST = { provider: 'tanstack-source' as const, host: 'source.tanstack.com' }
-const HOSTS = [GITHUB_HOST, SOURCE_HOST]
-
-function drivers(list: () => Promise<ChangeRequestOutcome<ChangeRequestPage>>) {
-  const github = fakeDriver(
-    {
-      listInvolvingViewer: vi.fn(async () =>
-        ok({ items: [row(1, GITHUB, { headCommit: 'aaa111' })], nextCursor: null }),
-      ),
-    },
-    { hostWideList: true },
-  )
-  const searched = [
-    row(1, SOURCE, { headCommit: null }),
-    row(2, SOURCE, { headCommit: null }),
-    row(3, LONE, { headCommit: null }),
-  ]
-  const source = fakeDriver(
-    {
-      id: 'tanstack-source',
-      listInvolvingViewer: vi.fn(async () => ok({ items: searched, nextCursor: null })),
-      list: vi.fn(list),
-    },
-    { hostWideList: true },
-  )
-  return { github, source }
-}
-
-const openList = async () =>
-  ok({
-    items: [row(1, SOURCE, { headCommit: 'aaa111' }), row(2, SOURCE, { headCommit: 'bbb222' })],
-    nextCursor: null,
-  })
-
-async function headsOf(answer: ReturnType<typeof listChangeRequestsForWindow>) {
-  const part = (await answer).hosts.find((host) => host.provider === 'tanstack-source')
-  return part?.outcome.ok === true ? part.outcome.value.items.map((item) => item.headCommit) : null
-}
-
-const QUERY: ChangeRequestListQuery = { view: 'mine', state: 'open', filters: {} }
 
 afterEach(() => {
   vi.useRealTimers()
@@ -70,74 +31,122 @@ afterEach(() => {
 
 describe('the heads of possible synced copies', () => {
   // Failed against change-request-page-list.ts, which handed Source's search rows on with no head.
-  it('reads the head of a Source repository whose rows have a GitHub twin, once', async () => {
-    const { github, source } = drivers(openList)
-    const { backend } = pageBackend([github, source], { hosts: HOSTS })
+  it("reads each Source repository's open list once, and fills its rows' heads", async () => {
+    const source = sourceDriver(openList)
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS })
 
-    const heads = await headsOf(listChangeRequestsForWindow(QUERY, backend))
-
-    // #2 has no GitHub twin but shares the read; acme/gadgets has none and is not read.
-    expect(heads).toEqual(['aaa111', 'bbb222', null])
-    expect(source.list).toHaveBeenCalledTimes(1)
+    expect(await headsOf(listChangeRequestsForWindow(QUERY, backend))).toEqual([
+      'aaa111',
+      'bbb222',
+      'ccc333',
+    ])
+    expect(source.list).toHaveBeenCalledTimes(2)
     expect(source.list).toHaveBeenCalledWith(
-      expect.objectContaining({ target: { repository: SOURCE }, state: 'open' }),
+      expect.objectContaining({ target: { repository: SOURCE }, state: 'open', limit: 100 }),
     )
   })
 
-  it('reads nothing when no GitHub host answered', async () => {
-    const { source } = drivers(openList)
-    const { backend } = pageBackend([source], { hosts: [SOURCE_HOST] })
+  // Failed against change-request-page-synced-heads.ts `repositoriesToRead` reading only for a
+  // GitHub twin in the same answer: a view GitHub lists nothing in (asked for review on Source
+  // only, or a Source-only view) kept null heads, so the window could not pair the row with
+  // GitHub's copy from another view.
+  it('reads them in a view where GitHub lists nothing', async () => {
+    const source = sourceDriver(openList)
+    const { backend } = pageBackend([githubDriver([]), source], { hosts: HOSTS })
 
-    expect(await headsOf(listChangeRequestsForWindow(QUERY, backend))).toEqual([null, null, null])
+    expect(await headsOf(listChangeRequestsForWindow(QUERY, backend))).toEqual([
+      'aaa111',
+      'bbb222',
+      'ccc333',
+    ])
+  })
+
+  // Failed against change-request-page-list.ts deciding from the hosts of the read: a next page
+  // reads one host, so a Source page never had a GitHub host beside it.
+  it("reads them for a next page of Source's rows, read alone", async () => {
+    const source = sourceDriver(openList)
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS })
+    const query: ChangeRequestListQuery = { ...QUERY, page: { host: SOURCE.host, cursor: 'p2' } }
+
+    const answer = await listChangeRequestsForWindow(query, backend)
+
+    expect(answer.hosts.map((part) => part.host)).toEqual([SOURCE.host])
+    expect(await headsOf(Promise.resolve(answer))).toEqual(['aaa111', 'bbb222', 'ccc333'])
+  })
+
+  it('reads nothing while no GitHub host is connected, or the filter keeps none', async () => {
+    const source = sourceDriver(openList)
+    const alone = pageBackend([source], { hosts: [SOURCE_HOST] }).backend
+    const filtered = pageBackend([githubDriver(), source], { hosts: HOSTS }).backend
+    const sourceOnly: ChangeRequestListQuery = { ...QUERY, filters: { hosts: [SOURCE.host] } }
+
+    expect(await headsOf(listChangeRequestsForWindow(QUERY, alone))).toEqual([null, null, null])
+    expect(await headsOf(listChangeRequestsForWindow(sourceOnly, filtered))).toEqual([
+      null,
+      null,
+      null,
+    ])
     expect(source.list).not.toHaveBeenCalled()
   })
 
+  it('reads them while the GitHub host fails, since its rows may be read again', async () => {
+    const source = sourceDriver(openList)
+    const { backend } = pageBackend([githubDriver('failed'), source], { hosts: HOSTS })
+
+    expect(await headsOf(listChangeRequestsForWindow(QUERY, backend))).toEqual([
+      'aaa111',
+      'bbb222',
+      'ccc333',
+    ])
+  })
+
   it('leaves the heads unknown, and the list whole, when the read fails', async () => {
-    const { github, source } = drivers(async () => ({
+    const source = sourceDriver(async () => ({
       ok: false,
       code: 'unknown',
       message: 'Source did not answer.',
     }))
-    const { backend } = pageBackend([github, source], { hosts: HOSTS })
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS })
 
     expect(await headsOf(listChangeRequestsForWindow(QUERY, backend))).toEqual([null, null, null])
   })
 
-  // Failed against change-request-page-synced-heads.ts `syncedHeads` without `withinWait`.
+  // Failed against change-request-page-synced-heads.ts `readInTurns` reading every repository at
+  // once, with no limit per answer.
+  it('reads at most 10 repositories for an answer, 4 at a time', async () => {
+    let reading = 0
+    let most = 0
+    const source = sourceDriver(
+      async (input) => {
+        reading += 1
+        most = Math.max(most, reading)
+        await new Promise((resolve) => setTimeout(resolve, 5))
+        reading -= 1
+        const repository = input.target.repository
+        return ok({ items: [row(1, repository, { headCommit: 'aaa111' })], nextCursor: null })
+      },
+      Array.from({ length: 12 }, (_, index) =>
+        row(1, { ...SOURCE, repository: `widget-${String(index)}` }, { headCommit: null }),
+      ),
+    )
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS })
+
+    const heads = await headsOf(listChangeRequestsForWindow(QUERY, backend))
+
+    expect(source.list).toHaveBeenCalledTimes(SYNCED_HEADS_REPOSITORY_LIMIT)
+    expect(most).toBe(SYNCED_HEADS_PARALLEL)
+    expect(heads).toEqual([...Array<string>(10).fill('aaa111'), null, null])
+  })
+
+  // Failed against change-request-page-synced-heads.ts `syncedHeads` without its wait.
   it('waits for a slow read no longer than its limit, then answers without the heads', async () => {
     vi.useFakeTimers()
-    const { github, source } = drivers(() => new Promise(() => undefined))
-    const { backend } = pageBackend([github, source], { hosts: HOSTS })
+    const source = sourceDriver(() => new Promise(() => undefined))
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS })
 
     const answer = headsOf(listChangeRequestsForWindow(QUERY, backend))
     await vi.advanceTimersByTimeAsync(SYNCED_HEADS_WAIT_MS)
 
     expect(await answer).toEqual([null, null, null])
-  })
-})
-
-describe("the Sidebar's figure of a synced request", () => {
-  // Failed against change-request-page-figure.ts, which summed each host's count as it read it.
-  it('counts a synced request once, taking it off the Source host', async () => {
-    const { github, source } = drivers(openList)
-    const { backend } = pageBackend([github, source], { hosts: HOSTS })
-
-    const figure = await readReviewFigure(backend)
-
-    // GitHub #1, and Source #2 and acme/gadgets#3; Source #1 is GitHub #1's copy.
-    expect(figure.count).toBe(3)
-    expect(figure.hosts.map((host) => host.outcome)).toEqual([
-      { ok: true, value: { count: 1, capped: false } },
-      { ok: true, value: { count: 2, capped: false } },
-    ])
-  })
-
-  it('counts both copies when the heads differ', async () => {
-    const { github, source } = drivers(async () =>
-      ok({ items: [row(1, SOURCE, { headCommit: 'ccc333' })], nextCursor: null }),
-    )
-    const { backend } = pageBackend([github, source], { hosts: HOSTS })
-
-    expect((await readReviewFigure(backend)).count).toBe(4)
   })
 })

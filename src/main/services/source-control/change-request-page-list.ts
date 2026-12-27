@@ -178,14 +178,18 @@ function withHeads(part: ChangeRequestHostList, heads: ReadonlyMap<string, strin
   return filled
 }
 
-/** The hosts a read covers: the filter's, and only the paged one for a next page. */
-function hostsToRead(query: ChangeRequestListQuery, hosts: readonly ChangeRequestPageHost[]) {
+/** The hosts the query's filter keeps, for every page of it. */
+function filteredHosts(query: ChangeRequestListQuery, hosts: readonly ChangeRequestPageHost[]) {
   const named = query.filters.hosts === undefined ? null : new Set(query.filters.hosts)
-  const page = query.page
-  return hosts.filter(
-    (host) =>
-      (named === null || named.has(host.host)) && (page === undefined || page.host === host.host),
-  )
+  return hosts.filter((host) => named === null || named.has(host.host))
+}
+
+/** The hosts a read covers: the filter's, and only the paged one for a next page. */
+function hostsToRead(
+  hosts: readonly ChangeRequestPageHost[],
+  page: ChangeRequestListQuery['page'],
+) {
+  return hosts.filter((host) => page === undefined || page.host === host.host)
 }
 
 const NO_HOSTS: ChangeRequestPageList = { hosts: [] }
@@ -196,7 +200,11 @@ export async function listChangeRequestsForWindow(
   backend: ChangeRequestPageBackend,
   fresh = false,
 ) {
-  const hosts = hostsToRead(query, await backend.hosts().catch(() => []))
+  const filtered = filteredHosts(query, await backend.hosts().catch(() => []))
+  const hosts = hostsToRead(filtered, query.page)
+  // A Source row's GitHub copy may be in another view or page of this filter, so any GitHub host
+  // the filter keeps gives the row's head a reason to be read (ADR 0109).
+  const githubConnected = filtered.some((host) => host.provider === 'github')
   // Nothing connected reads nothing: no driver loads and no host is asked.
   if (hosts.length === 0) return NO_HOSTS
   const parts = await backend.service().use(async (service) => {
@@ -206,8 +214,7 @@ export async function listChangeRequestsForWindow(
     const listed = (
       await Promise.all(hosts.map((host) => listHost({ service, host, query, projects })))
     ).flatMap((part) => (part === null ? [] : [part]))
-    // Only a GitHub row of this same answer gives a Source row's head a reason to be read.
-    const heads = await syncedHeads(service, listed.map(hostRows))
+    const heads = await syncedHeads(service, { parts: listed.map(hostRows), githubConnected })
     return { ok: true as const, value: listed.map((part) => withHeads(part, heads)) }
   })
   const result: ChangeRequestPageList = {

@@ -62,15 +62,15 @@ function leavesRequest(event: KeyboardEvent) {
  * request to give the detail the width (story 38).
  */
 export function PullRequestsPage() {
-  const lists = usePullRequestLists()
-  const { selected, open, close } = usePullRequestSelection()
-  const { ref, layout } = usePageLayout()
-  const [listHidden, setListHidden] = useState(false)
   const [openPages, setOpenPages] = useState<ReadonlySet<string>>(() => new Set())
   const pages: OpenedHostPages = {
     has: (id) => openPages.has(id),
     open: (id) => setOpenPages((opened) => new Set([...opened, id])),
   }
+  const lists = usePullRequestLists(pages.has)
+  const { selected, open, close } = usePullRequestSelection()
+  const { ref, layout } = usePageLayout()
+  const [listHidden, setListHidden] = useState(false)
   const tab = usePullRequestsViewStore((state) => state.tab)
   const idPrefix = useId()
   const listRef = useRef<HTMLElement>(null)

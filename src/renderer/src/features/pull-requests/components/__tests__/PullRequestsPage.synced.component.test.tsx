@@ -1,20 +1,26 @@
-import type { ChangeRequestHostList, ChangeRequestPageRow } from '@shared/types/change-request-page'
-import type { SourceControlProviderId } from '@shared/types/change-request'
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
 import { SessionId } from '@shared/types/brand'
 import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
-import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_FILTERS } from '../../lib/pull-request-filters'
 import { pageList, pageRow } from '../../lib/__tests__/pull-requests.test-utils'
 import { usePullRequestsViewStore } from '../../state/pull-requests-view-store'
 import {
+  GITHUB,
+  HOSTS,
+  SOURCE,
+  copyOn,
+  hostsAnswer,
+  part,
+  shownRows,
+} from './pull-requests-page.synced-fixtures'
+import {
   host,
   hostApi,
-  type PageView,
   renderPullRequestsPage,
   resetPage,
   rows,
@@ -30,50 +36,6 @@ vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApiOf(bridge),
 }))
 
-const HOSTS: Readonly<Record<'github' | 'tanstack-source', string>> = {
-  github: 'github.com',
-  'tanstack-source': 'source.tanstack.com',
-}
-
-function copyOn(provider: 'github' | 'tanstack-source', head = 'b157c0f') {
-  const owner = provider === 'github' ? 'acme' : '@acme'
-  return pageRow(7, {
-    title: 'Trim parts when parsing',
-    url: `https://${HOSTS[provider]}/${owner}/widgets/pull/7`,
-    repository: { provider, host: HOSTS[provider], owner: 'acme', repository: 'widgets' },
-    headCommit: head,
-    projectPath: null,
-  })
-}
-
-const GITHUB = copyOn('github')
-const SOURCE = copyOn('tanstack-source')
-
-function part(
-  provider: SourceControlProviderId,
-  answer: readonly ChangeRequestPageRow[] | 'failed',
-) {
-  const value: ChangeRequestHostList = {
-    provider,
-    host: provider === 'github' ? HOSTS.github : HOSTS['tanstack-source'],
-    scope: 'host',
-    capabilities: null,
-    outcome:
-      answer === 'failed'
-        ? { ok: false, code: 'unknown', message: 'The host did not answer.' }
-        : { ok: true, value: { items: answer, nextCursor: null } },
-  }
-  return value
-}
-
-/** Every view answers `parts` from now on, and the page reads them again. */
-async function hostsAnswer(page: PageView | null, ...parts: ChangeRequestHostList[]) {
-  for (const view of ['review-requested', 'mine', 'involved']) {
-    host.lists.set(view, pageList(...parts))
-  }
-  if (page !== null) await act(() => page.client.invalidateQueries())
-}
-
 let api = hostApi()
 
 beforeEach(() => {
@@ -85,15 +47,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.restoreAllMocks()
 })
-
-/** The list's rows: their open address, and the other copy's, with which is open. */
-function shownRows() {
-  return rows().map((button) => [
-    button.dataset.url,
-    button.dataset.otherUrl ?? null,
-    button.getAttribute('aria-current'),
-  ])
-}
 
 describe('a synced request whose copies arrive at different times', () => {
   // Failed against pull-request-rows-focus.ts `rowProps`, which marked a row open by its own
@@ -221,58 +174,18 @@ describe("a synced row's Sessions", () => {
   })
 })
 
-describe("the detail's switch between a synced request's copies", () => {
-  const copyShown = () =>
-    within(screen.getByRole('group', { name: 'Showing the copy on' }))
-      .getAllByRole('button')
-      .map((button) => [button.textContent, button.getAttribute('aria-pressed')])
+describe("a synced request's copy on a later page", () => {
+  // Failed against hooks/usePullRequestLists.ts pairing the first pages only: the Source copy
+  // "Show more" read stayed a second row under the GitHub one.
+  it('joins the row above when "Show more" reads it', async () => {
+    host.pages.set(`${HOSTS['tanstack-source']}:p2`, pageList(part('tanstack-source', [SOURCE])))
+    await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [], 'p2'))
+    usePullRequestsViewStore.setState({ tab: 'mine' })
+    await renderPullRequestsPage()
+    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, null, null]]))
 
-  // Failed against ChangeRequestDetailSlot.tsx with no PullRequestCopySwitch: the detail named one
-  // copy and offered no way to the other.
-  it('shows which copy is open, and opens the other, as a new entry in the history', async () => {
-    await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
-    const page = await renderPullRequestsPage(`?request=${encodeURIComponent(GITHUB.url)}`)
+    fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
 
-    await waitFor(() =>
-      expect(copyShown()).toEqual([
-        ['GitHub', 'true'],
-        ['TanStack Source', 'false'],
-      ]),
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'TanStack Source' }))
-
-    await waitFor(() => expect(page.router.state.location.search).toEqual({ request: SOURCE.url }))
-    expect(copyShown()).toEqual([
-      ['GitHub', 'false'],
-      ['TanStack Source', 'true'],
-    ])
-    // The detail below reads the Source copy from its own host.
-    await waitFor(
-      () =>
-        expect(
-          api.readChangeRequest.mock.calls.some(
-            ([target, request]) => target.url === SOURCE.url && request === 'detail',
-          ),
-        ).toBe(true),
-      { timeout: 5000 },
-    )
-    page.router.history.back()
-    await waitFor(() => expect(page.router.state.location.search).toEqual({ request: GITHUB.url }))
-  })
-
-  it('has no switch for a request on one host, nor once the copies part', async () => {
-    await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
-    const page = await renderPullRequestsPage(`?request=${encodeURIComponent(GITHUB.url)}`)
-    await screen.findByRole('group', { name: 'Showing the copy on' })
-
-    await hostsAnswer(
-      page,
-      part('github', [GITHUB]),
-      part('tanstack-source', [copyOn('tanstack-source', '05ac9e2')]),
-    )
-
-    await waitFor(() =>
-      expect(screen.queryByRole('group', { name: 'Showing the copy on' })).toBeNull(),
-    )
+    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, null]]))
   })
 })
