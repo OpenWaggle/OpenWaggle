@@ -16,6 +16,7 @@ import {
   PageInfoSchema,
   toActor,
 } from './gitlab-driver-schemas'
+import { systemLine } from './gitlab-driver-system-text'
 
 /*
  * GitLab discussions as the contract's activity. A system note is a timeline event; a single
@@ -140,7 +141,7 @@ function timelineKind(action: string | null, line: string) {
 }
 
 function toEvent(scope: ActivityScope, note: GitlabNote) {
-  const line = note.body.split('\n')[0]?.trim() ?? ''
+  const line = systemLine(note.body)
   const event: ChangeRequestTimelineEvent = {
     id: note.id,
     kind: timelineKind(note.systemNoteMetadata?.action ?? null, line),
@@ -207,9 +208,12 @@ export function toEntry(scope: ActivityScope, discussion: GitlabDiscussion) {
     }
     return entry
   }
-  const single = notes.length === 1 && !discussion.resolvable && first.position === null
+  // A diff thread holds GitLab's own notes too ("changed this line in version 7 of the diff"),
+  // by whoever pushed: they are no one's comment, and GitLab puts one note in several threads.
+  const said = notes.filter((note) => !note.system)
+  const single = said.length === 1 && !discussion.resolvable && first.position === null
   const entry: ActivityEntry = single
     ? { kind: 'comment', comment: toComment(scope, first, 'comment') }
-    : { kind: 'thread', thread: toThread(scope, discussion, notes) }
+    : { kind: 'thread', thread: toThread(scope, discussion, said) }
   return entry
 }

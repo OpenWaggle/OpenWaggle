@@ -237,6 +237,55 @@ describe('GitLab activity', () => {
     expect(queryOf(calls[0])).not.toMatch(/resolved\s+userPermissions/u)
   })
 
+  it('systemLine gives a title change as plain text in both forms GitLab writes', async () => {
+    // GitLab 16.x and 17.x write Markdown with inline-diff markers; later ones write HTML.
+    const markdown = 'changed title from **Fix {-the-} bug** to **Fix {+a+} bug**'
+    const html =
+      '<p>changed title from <code class="idiff">Fix <span class="idiff left right deletion">&lt;the&gt;</span> bug</code> to <code class="idiff">Fix &amp; ship</code></p>'
+    const title = { system: true, systemNoteMetadata: { action: 'title' } }
+    const { driver } = gitlab([
+      page([
+        discussion('s1', [note(1, { ...title, body: markdown })]),
+        discussion('s2', [note(2, { ...title, body: html })]),
+      ]),
+    ])
+    expect(await driver.activity?.(TARGET)).toMatchObject({
+      ok: true,
+      value: {
+        timeline: [
+          { kind: 'renamed', text: 'changed title from "Fix the bug" to "Fix a bug"' },
+          { kind: 'renamed', text: 'changed title from "Fix <the> bug" to "Fix & ship"' },
+        ],
+      },
+    })
+  })
+
+  it("toEntry leaves GitLab's own notes out of a diff thread", async () => {
+    // Live on gitlab.com: "changed this line in version 7 of the diff", action `outdated`, by
+    // whoever pushed, with one DiffNote id in several threads.
+    const outdated = {
+      id: 'gid://gitlab/DiffNote/45401076',
+      system: true,
+      body: 'changed this line in [version 7 of the diff](/acme/platform/app/-/merge_requests/7/diffs?diff_id=9&start_sha=s#a_12)',
+      systemNoteMetadata: { action: 'outdated' },
+      position: position('old'),
+    }
+    const comment = (id: number) =>
+      note(id, { id: `gid://gitlab/DiffNote/${id}`, position: position('old') })
+    const { driver } = gitlab([
+      page([
+        discussion('d1', [comment(1), note(9, outdated)], { resolvable: true }),
+        discussion('d2', [comment(2), note(9, outdated)], { resolvable: true }),
+      ]),
+    ])
+    const read = await driver.activity?.(TARGET)
+    const threads = read?.ok === true ? read.value.reviewThreads : []
+    expect(threads.map((thread) => thread.comments.map((entry) => entry.id))).toEqual([
+      ['gid://gitlab/DiffNote/1'],
+      ['gid://gitlab/DiffNote/2'],
+    ])
+  })
+
   it('answers a missing merge request on any page', async () => {
     const { driver } = gitlab([data({ currentUser: null, project: { mergeRequest: null } })])
     expect(await driver.activity?.(TARGET)).toMatchObject({ ok: false, code: 'no-change-request' })
