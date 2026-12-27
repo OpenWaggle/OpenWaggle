@@ -20,4 +20,5 @@ Load when touching `shared/ui/Popover.tsx`, `useClickOutside`, `useMenuKeyboard`
 - `aria-description` is the tooltip's second line. Use it where the name does not say what happens (Detach, Archive, Fork) or for why a control is off, with the name still in `title`. On a control that already shows its name (Keep) it is the whole tooltip.
 - A `title` that repeats text shown in full opens nothing; it opens once the text is cut off. A shortcut written as `Name (⌘J)` is drawn as keys. `title=""` on a container silences everything in it, as `HoverCard` does. An iframe's title is never touched.
 - Electron gives a disabled button `pointerover`, so its tooltip works (measured in Chromium 156).
+- Hover cards (`HoverCard`, `LinkHoverCard`) open after 150 ms, on purpose slower than a tooltip: their triggers sit in prose and list rows that a pointer crosses.
 - Component tests do not mount the host, so `getByTitle` still finds a hovered element there.
