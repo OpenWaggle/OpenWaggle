@@ -12,6 +12,14 @@ import {
   parseJson,
 } from './gitlab-api-answer'
 import {
+  createHostFields,
+  type HostFields,
+  isLaterField,
+  LATER_FIELD_COUNT,
+  type LaterField,
+  olderThanFloor,
+} from './gitlab-api-fields'
+import {
   type GitlabCallContext,
   gitlabStatusFailure,
   glabMissing,
@@ -66,7 +74,11 @@ export interface GitlabAnswer<T> {
 export type GitlabResult<T> = GitlabAnswer<T> | ChangeRequestFailure
 
 export interface GraphqlCall<A> {
-  readonly query: string
+  /**
+   * The document, or for a query that names a field GitLab added after 16.3, the document
+   * without the later fields this host lacks (`gitlab-api-fields.ts`).
+   */
+  readonly query: string | ((lacking: ReadonlySet<LaterField>) => string)
   readonly variables: Readonly<Record<string, JsonValue>>
   readonly schema: DecodingSchema<A>
 }
@@ -168,7 +180,13 @@ export async function restPages<A>(
   return { ok: true as const, items, complete: page === null }
 }
 
-export function createGitlabApi(glab: GlabRun, host: string, now: () => number = Date.now) {
+export function createGitlabApi(
+  glab: GlabRun,
+  host: string,
+  now: () => number = Date.now,
+  hostFields: HostFields = createHostFields(),
+) {
+  const hostKey = host.toLowerCase()
   async function exchange(args: readonly string[], input: string | undefined, write: boolean) {
     const context: GitlabCallContext = { host, write, now: now() }
     const ran = await glab(args, input === undefined ? {} : { input })
@@ -234,20 +252,36 @@ export function createGitlabApi(glab: GlabRun, host: string, now: () => number =
       return ran.ok ? answered(ran.answer, ran.answer.body) : ran.failure
     },
     async graphql(call, write = false) {
-      const ran = await exchange(
-        graphqlArgs(host),
-        JSON.stringify({ query: call.query, variables: call.variables }),
-        write,
-      )
-      if (!ran.ok) return ran.failure
-      const parsed = parseJson(ran.answer.body)
-      if (!parsed.ok) return unreadableAnswer(ran.context, 'a GraphQL query')
-      const errors = GraphqlEnvelope.errorsOf(parsed.value)
-      if (errors.length > 0) return graphqlFailure(errors, ran.context)
-      const value = safeDecodeUnknown(call.schema, GraphqlEnvelope.dataOf(parsed.value))
-      return value.success
-        ? answered(ran.answer, value.data)
-        : unreadableAnswer(ran.context, 'a GraphQL query')
+      const { query } = call
+      // A schema error changes nothing, so a read asks again once per later field it learns of.
+      for (let pass = 0; ; pass += 1) {
+        const lacking = hostFields.get(hostKey) ?? new Set<LaterField>()
+        const ran = await exchange(
+          graphqlArgs(host),
+          JSON.stringify({
+            query: typeof query === 'string' ? query : query(lacking),
+            variables: call.variables,
+          }),
+          write,
+        )
+        if (!ran.ok) return ran.failure
+        const parsed = parseJson(ran.answer.body)
+        if (!parsed.ok) return unreadableAnswer(ran.context, 'a GraphQL query')
+        const missing = GraphqlEnvelope.missingFieldsOf(parsed.value)
+        if (missing.length > 0) {
+          const later = missing.filter(isLaterField).filter((field) => !lacking.has(field))
+          const again = !write && typeof query !== 'string' && later.length === missing.length
+          if (!again || pass >= LATER_FIELD_COUNT) return olderThanFloor(host, missing[0] ?? '')
+          hostFields.set(hostKey, new Set([...lacking, ...later]))
+          continue
+        }
+        const errors = GraphqlEnvelope.errorsOf(parsed.value)
+        if (errors.length > 0) return graphqlFailure(errors, ran.context)
+        const value = safeDecodeUnknown(call.schema, GraphqlEnvelope.dataOf(parsed.value))
+        return value.success
+          ? answered(ran.answer, value.data)
+          : unreadableAnswer(ran.context, 'a GraphQL query')
+      }
     },
   }
   return api

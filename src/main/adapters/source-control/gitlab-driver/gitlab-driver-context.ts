@@ -9,6 +9,7 @@ import type {
 import { createLogger } from '../../../logger'
 import { createGitlabApi, type GlabRun } from './gitlab-api-client'
 import { gitlabFailure } from './gitlab-api-failure'
+import type { HostFields } from './gitlab-api-fields'
 import { fullPathOf } from './gitlab-driver-schemas'
 
 /* What every driver call shares: the host's `glab api` calls, and the failures a read names. */
@@ -20,6 +21,8 @@ export interface GitlabChangeRequestsOptions {
   readonly glab: GlabRun
   /** Epoch milliseconds now, for a rate limit's retry time. */
   readonly now?: () => number
+  /** The later fields each host lacks; the driver keeps one for the life of the process. */
+  readonly hostFields?: HostFields
 }
 
 export function ok<T>(value: T) {
@@ -31,7 +34,7 @@ export function apiFor(
   options: GitlabChangeRequestsOptions,
   target: ChangeRequestRepositoryTarget,
 ) {
-  return createGitlabApi(options.glab, target.repository.host, options.now)
+  return createGitlabApi(options.glab, target.repository.host, options.now, options.hostFields)
 }
 
 export function projectNotFound(repository: SourceControlRepositoryIdentity) {

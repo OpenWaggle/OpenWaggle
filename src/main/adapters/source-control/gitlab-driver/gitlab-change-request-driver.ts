@@ -4,6 +4,7 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import { createGitlabApi, type GitlabApi } from './gitlab-api-client'
+import { createHostFields } from './gitlab-api-fields'
 import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from './gitlab-capabilities'
 import { runAction } from './gitlab-driver-actions'
 import { readActivity } from './gitlab-driver-activity'
@@ -57,7 +58,12 @@ import {
 
 export { GITLAB_CHANGE_REQUEST_CAPABILITIES } from './gitlab-capabilities'
 
-export function createGitlabChangeRequests(options: GitlabChangeRequestsOptions) {
+export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
+  // Which later fields each host lacks, so an older host is asked once in the long form.
+  const options: GitlabChangeRequestsOptions = {
+    ...given,
+    hostFields: given.hostFields ?? createHostFields(),
+  }
   /** A call on the target's host, which never throws. */
   const on =
     <A extends unknown[], T, G extends ChangeRequestRepositoryTarget>(
@@ -78,7 +84,7 @@ export function createGitlabChangeRequests(options: GitlabChangeRequestsOptions)
     listInvolvingViewer: (input) =>
       guarded('listInvolvingViewer', () =>
         readInvolvingViewer(
-          createGitlabApi(options.glab, input.target.host, options.now),
+          createGitlabApi(options.glab, input.target.host, options.now, options.hostFields),
           hostListForms,
           input,
         ),

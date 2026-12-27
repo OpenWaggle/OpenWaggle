@@ -77,6 +77,47 @@ export const GraphqlEnvelope = {
   dataOf(value: unknown) {
     return typeof value === 'object' && value !== null && 'data' in value ? value.data : null
   },
+  /**
+   * The fields, as `Type.field`, that a schema error says the host does not have. GitLab names
+   * them in `extensions` (`code: "undefinedField"`, `typeName`, `fieldName`) and in the message,
+   * "Field 'squashReadOnly' doesn't exist on type 'MergeRequest' (Did you mean …?)".
+   */
+  missingFieldsOf(value: unknown) {
+    if (typeof value !== 'object' || value === null || !('errors' in value)) return []
+    const { errors } = value
+    if (!Array.isArray(errors)) return []
+    return errors.flatMap((entry: unknown) => {
+      const field = missingFieldOf(entry)
+      return field === null ? [] : [field]
+    })
+  },
+}
+
+const MISSING_FIELD = /^Field '(?<field>\w+)' doesn't exist on type '(?<type>\w+)'/u
+
+/** The field `extensions` names: `{ code: "undefinedField", typeName, fieldName }`. */
+function fieldOfExtensions(extensions: unknown) {
+  if (typeof extensions !== 'object' || extensions === null) return null
+  const code = 'code' in extensions ? extensions.code : null
+  const type = 'typeName' in extensions ? extensions.typeName : null
+  const field = 'fieldName' in extensions ? extensions.fieldName : null
+  return code === 'undefinedField' && typeof type === 'string' && typeof field === 'string'
+    ? `${type}.${field}`
+    : null
+}
+
+function fieldOfMessage(message: unknown) {
+  const named = typeof message === 'string' ? MISSING_FIELD.exec(message) : null
+  const { type, field } = named?.groups ?? {}
+  return type === undefined || field === undefined ? null : `${type}.${field}`
+}
+
+function missingFieldOf(entry: unknown) {
+  if (typeof entry !== 'object' || entry === null) return null
+  return (
+    fieldOfExtensions('extensions' in entry ? entry.extensions : null) ??
+    fieldOfMessage('message' in entry ? entry.message : null)
+  )
 }
 
 /** GitLab's sentence for a resource the account cannot see, or that does not exist. */

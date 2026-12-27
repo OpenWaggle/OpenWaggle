@@ -16,7 +16,7 @@ import {
   ok,
   projectNotFound,
 } from './gitlab-driver-context'
-import { DETAIL, DetailSchema, toDetail } from './gitlab-driver-detail'
+import { DetailSchema, detailSelection, toDetail } from './gitlab-driver-detail'
 import { SUMMARY, SummarySchema, toSummary } from './gitlab-driver-merge-request'
 import {
   connectionSchema,
@@ -74,7 +74,7 @@ const DetailReply = mergeRequestReply(DetailSchema)
 
 export async function readDetail(api: GitlabApi, target: ChangeRequestTarget) {
   const reply = await api.graphql({
-    query: mergeRequestQuery(DETAIL),
+    query: (lacking) => mergeRequestQuery(detailSelection(lacking)),
     variables: mergeRequestVariables(target),
     schema: DetailReply,
   })

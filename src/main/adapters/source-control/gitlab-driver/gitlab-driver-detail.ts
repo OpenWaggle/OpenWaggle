@@ -7,6 +7,7 @@ import type {
   VcsChangeRequestFile,
 } from '@shared/types/change-request'
 import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
+import type { LaterField } from './gitlab-api-fields'
 import { SUMMARY, SummarySchema, toSummary } from './gitlab-driver-merge-request'
 import { absoluteUrl, connectionSchema, nodesOf, toActor } from './gitlab-driver-schemas'
 
@@ -15,10 +16,29 @@ import { absoluteUrl, connectionSchema, nodesOf, toActor } from './gitlab-driver
 /** At most this many changed files and pipeline jobs ride in a detail; the Code tab pages the rest. */
 const DETAIL_ITEMS = 100
 
-export const DETAIL = `${SUMMARY}
+/**
+ * Whether the request's squash rule is fixed: the request's own field from GitLab 17.10, the
+ * project's before it (the same rule then: GitLab 17.9 reads the request's squash option from its
+ * target project's settings).
+ */
+export function squashRuleSelection(lacking: ReadonlySet<LaterField>) {
+  return lacking.has('MergeRequest.squashReadOnly')
+    ? 'project { squashReadOnly }'
+    : 'squashReadOnly'
+}
+
+/** GitLab 17.7 counts the threads; an older one gives one page of them to count. */
+function threadCountSelection(lacking: ReadonlySet<LaterField>) {
+  return lacking.has('MergeRequest.resolvableDiscussionsCount') ||
+    lacking.has('MergeRequest.resolvedDiscussionsCount')
+    ? `discussions(first: ${DETAIL_ITEMS}) { pageInfo { hasNextPage } nodes { resolvable resolved } }`
+    : 'resolvableDiscussionsCount resolvedDiscussionsCount'
+}
+
+export const detailSelection = (lacking: ReadonlySet<LaterField>) => `${SUMMARY}
   id description sourceProjectId targetProjectId sourceProject { fullPath }
-  squashOnMerge squashReadOnly autoMergeEnabled divergedFromTargetBranch
-  userNotesCount resolvableDiscussionsCount resolvedDiscussionsCount
+  squashOnMerge ${squashRuleSelection(lacking)} autoMergeEnabled divergedFromTargetBranch
+  userNotesCount ${threadCountSelection(lacking)}
   diffRefs { baseSha }
   diffStatsSummary { additions deletions fileCount }
   diffStats { path additions deletions }
@@ -31,6 +51,12 @@ const JobSchema = Schema.Struct({
   webPath: Schema.NullOr(Schema.String),
 })
 
+/** The request's squash rule, or the project's on a GitLab older than 17.10. */
+export const SquashRuleFields = {
+  squashReadOnly: Schema.optionalKey(Schema.Boolean),
+  project: Schema.optionalKey(Schema.Struct({ squashReadOnly: Schema.Boolean })),
+}
+
 export const DetailSchema = Schema.Struct({
   ...SummarySchema.fields,
   id: Schema.String,
@@ -40,12 +66,22 @@ export const DetailSchema = Schema.Struct({
   sourceProject: Schema.NullOr(Schema.Struct({ fullPath: Schema.String })),
   targetProjectId: Schema.Number,
   squashOnMerge: Schema.Boolean,
-  squashReadOnly: Schema.Boolean,
+  ...SquashRuleFields,
   autoMergeEnabled: Schema.Boolean,
   divergedFromTargetBranch: Schema.Boolean,
   userNotesCount: Schema.NullOr(Schema.Number),
-  resolvableDiscussionsCount: Schema.NullOr(Schema.Number),
-  resolvedDiscussionsCount: Schema.NullOr(Schema.Number),
+  resolvableDiscussionsCount: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+  resolvedDiscussionsCount: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+  discussions: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.Struct({
+        pageInfo: Schema.Struct({ hasNextPage: Schema.Boolean }),
+        nodes: Schema.Array(
+          Schema.Struct({ resolvable: Schema.Boolean, resolved: Schema.Boolean }),
+        ),
+      }),
+    ),
+  ),
   diffRefs: Schema.NullOr(Schema.Struct({ baseSha: Schema.NullOr(Schema.String) })),
   diffStatsSummary: Schema.NullOr(
     Schema.Struct({ additions: Schema.Number, deletions: Schema.Number, fileCount: Schema.Number }),
@@ -87,10 +123,20 @@ export function jobStatus(status: string | null) {
   return status === null ? 'unknown' : (JOB_STATUSES.get(status.toUpperCase()) ?? 'unknown')
 }
 
-/** The methods a merge of this request may use: GitLab squashes or not, as the project allows. */
-export function mergeMethodsOf(detail: Pick<GitlabDetail, 'squashOnMerge' | 'squashReadOnly'>) {
-  const methods: readonly ChangeRequestMergeMethod[] = detail.squashReadOnly
-    ? [detail.squashOnMerge ? 'squash' : 'merge']
+interface SquashRule {
+  readonly squashOnMerge: boolean
+  readonly squashReadOnly?: boolean
+  readonly project?: { readonly squashReadOnly: boolean }
+}
+
+/**
+ * The methods a merge of this request may use. A project that always or never squashes fixes the
+ * method, and `squashOnMerge` says which; otherwise the person picks.
+ */
+export function mergeMethodsOf(request: SquashRule) {
+  const fixed = request.squashReadOnly ?? request.project?.squashReadOnly ?? false
+  const methods: readonly ChangeRequestMergeMethod[] = fixed
+    ? [request.squashOnMerge ? 'squash' : 'merge']
     : ['merge', 'squash']
   return methods
 }
@@ -142,9 +188,25 @@ export function mergeAvailabilityOf(detail: GitlabDetail) {
   return value
 }
 
-function unresolvedCount(detail: GitlabDetail) {
-  const resolvable = detail.resolvableDiscussionsCount
-  const resolved = detail.resolvedDiscussionsCount
+/** Resolvable threads and those resolved: GitLab's counts, or one whole page of threads counted. */
+function threadCounts(detail: GitlabDetail) {
+  const page = detail.discussions
+  if (page !== undefined) {
+    if (page === null || page.pageInfo.hasNextPage) return { resolvable: null, resolved: null }
+    const resolvable = page.nodes.filter((thread) => thread.resolvable)
+    return {
+      resolvable: resolvable.length,
+      resolved: resolvable.filter((thread) => thread.resolved).length,
+    }
+  }
+  return {
+    resolvable: detail.resolvableDiscussionsCount ?? null,
+    resolved: detail.resolvedDiscussionsCount ?? null,
+  }
+}
+
+function unresolvedCount(counts: ReturnType<typeof threadCounts>) {
+  const { resolvable, resolved } = counts
   return resolvable === null || resolved === null ? null : Math.max(0, resolvable - resolved)
 }
 
@@ -206,6 +268,7 @@ function waitsOn(reviewer: {
 export function toDetail(repository: SourceControlRepositoryIdentity, detail: GitlabDetail) {
   const summary = toSummary(repository, detail)
   const files: VcsChangeRequestFile[] = (detail.diffStats ?? []).slice(0, DETAIL_ITEMS)
+  const threads = threadCounts(detail)
   const value: ChangeRequestDetail = {
     ...summary,
     reference: detail.iid,
@@ -215,8 +278,8 @@ export function toDetail(repository: SourceControlRepositoryIdentity, detail: Gi
     checks: detailChecks(repository.host, detail),
     commentsCount: detail.userNotesCount,
     reviewsCount: null,
-    reviewThreadsCount: detail.resolvableDiscussionsCount,
-    unresolvedReviewThreadsCount: unresolvedCount(detail),
+    reviewThreadsCount: threads.resolvable,
+    unresolvedReviewThreadsCount: unresolvedCount(threads),
     merge: mergeAvailabilityOf(detail),
     requestedReviewers: nodesOf(detail.reviewers).flatMap((reviewer) => {
       const actor = waitsOn(reviewer) ? toActor(repository.host, reviewer) : null

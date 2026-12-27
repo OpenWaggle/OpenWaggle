@@ -13,7 +13,8 @@ import {
   mergeRequestVariables,
   ok,
 } from './gitlab-driver-context'
-import { mergeMethodsOf } from './gitlab-driver-detail'
+import type { LaterField } from './gitlab-api-fields'
+import { mergeMethodsOf, SquashRuleFields, squashRuleSelection } from './gitlab-driver-detail'
 
 /*
  * What the glab account may do to one request, from GitLab's own `userPermissions`. GitLab names
@@ -24,7 +25,7 @@ const PermissionsSchema = Schema.Struct({
   state: Schema.String,
   draft: Schema.Boolean,
   squashOnMerge: Schema.Boolean,
-  squashReadOnly: Schema.Boolean,
+  ...SquashRuleFields,
   autoMergeEnabled: Schema.Boolean,
   sourceBranchExists: Schema.Boolean,
   userPermissions: Schema.Struct({
@@ -37,7 +38,8 @@ const PermissionsSchema = Schema.Struct({
   }),
 })
 
-const SELECTION = `state draft squashOnMerge squashReadOnly autoMergeEnabled sourceBranchExists
+const selection = (lacking: ReadonlySet<LaterField>) =>
+  `state draft squashOnMerge ${squashRuleSelection(lacking)} autoMergeEnabled sourceBranchExists
   userPermissions { canMerge canApprove createNote pushToSourceBranch removeSourceBranch updateMergeRequest }`
 
 type Permissions = typeof PermissionsSchema.Type
@@ -93,7 +95,7 @@ const PermissionsReply = mergeRequestReply(PermissionsSchema)
 
 export async function readPermissions(api: GitlabApi, target: ChangeRequestTarget) {
   const reply = await api.graphql({
-    query: mergeRequestQuery(SELECTION),
+    query: (lacking) => mergeRequestQuery(selection(lacking)),
     variables: mergeRequestVariables(target),
     schema: PermissionsReply,
   })

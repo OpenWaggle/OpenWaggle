@@ -193,7 +193,7 @@ describe('glab api failures', () => {
 
   it('fails a GraphQL answer that carries errors', async () => {
     const { api: gitlab } = api([
-      ok({ errors: [{ message: "Field 'nope' doesn't exist on type 'Project'" }] }),
+      ok({ errors: [{ message: "Field 'list' doesn't accept argument 'includeAssigned'" }] }),
       ok({
         errors: [
           {

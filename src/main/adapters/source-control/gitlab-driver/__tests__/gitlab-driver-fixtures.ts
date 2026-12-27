@@ -79,6 +79,27 @@ export function data(value: unknown) {
   return ok({ data: value })
 }
 
+/**
+ * A GraphQL schema error naming fields the host does not have, as gitlab.com answers one: HTTP 200
+ * with `errors` carrying `extensions.code: "undefinedField"`, and glab exiting 1 with the first
+ * message on stderr (glab 1.135.0, read 27 Dec 2026 against gitlab.com with a field it lacks).
+ */
+export function missingFields(fields: readonly (readonly [type: string, field: string])[]) {
+  const errors = fields.map(([type, field], index) => ({
+    message: `Field '${field}' doesn't exist on type '${type}'`,
+    locations: [{ line: 1, column: 60 + index * 20 }],
+    path: ['query MergeRequest', 'project', 'mergeRequest', field],
+    extensions: { code: 'undefinedField', typeName: type, fieldName: field },
+  }))
+  const answer = ok({ errors })
+  const result: GlabRunResult = {
+    ...answer,
+    stderr: `glab: ${errors[0]?.message ?? ''}\n`,
+    code: 1,
+  }
+  return result
+}
+
 /** glab ended without an HTTP answer. */
 export function ranWithout(stderr: string) {
   const result: GlabRunResult = { stdout: '', stderr, code: 1, missing: false }
