@@ -121,11 +121,7 @@ describe('Local Session client', () => {
           },
         },
       }),
-    ).rejects.toMatchObject({
-      message: expect.stringMatching(/protocol|revision/iu),
-      // A restart ends no Host that answered this way (ADR 0109).
-      incompatible: true,
-    })
+    ).rejects.toMatchObject({ name: 'LocalSessionHostUnavailableError', incompatible: true })
     expect(calls).toHaveLength(1)
   })
 
