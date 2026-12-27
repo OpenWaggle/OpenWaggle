@@ -46,6 +46,8 @@ describe('resolveSourceControlRepository', () => {
       },
       info: { id: 'tanstack-source', host: 'source.tanstack.com' },
       remoteName: 'source',
+      remoteUrl: 'https://source.tanstack.com/@acme/app.git',
+      webUrl: 'https://source.tanstack.com/@acme/app',
       provider: null,
     })
   })

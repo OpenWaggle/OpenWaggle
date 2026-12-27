@@ -15,7 +15,7 @@ import {
 import type { LinkedChangeRequest } from '@shared/types/linked-change-request'
 import { SessionResourceRepository } from '../../ports/session-resource-repository'
 import { sessionFolderMissingSentence, verifySessionWorkingPath } from '../git/session-working-path'
-import { resolveSourceControlProvider } from './change-request-provider'
+import { resolveSourceControlRepository } from './change-request-provider'
 import { changeRequestService } from './change-request-service-runtime'
 import { findCurrentChangeRequest } from './fork-change-requests'
 import {
@@ -50,8 +50,9 @@ function folderMissingFailure(message: string) {
   return failure
 }
 
+/** The working tree's repository and remote, with its CLI adapter or null (TanStack Source). */
 export type ResolvedChangeRequestProvider = NonNullable<
-  Awaited<ReturnType<typeof resolveSourceControlProvider>>
+  Awaited<ReturnType<typeof resolveSourceControlRepository>>
 >
 
 export interface BoundRequest {
@@ -202,7 +203,7 @@ export function sessionRequestContext(
       const missing = yield* sessionFolderMissingSentence(sessionId, workingPath)
       return missing === null ? SESSION_CHANGE_REQUEST_MISMATCH : folderMissingFailure(missing)
     }
-    const resolved = yield* Effect.promise(() => resolveSourceControlProvider(workingPath))
+    const resolved = yield* Effect.promise(() => resolveSourceControlRepository(workingPath))
     if (!resolved) return NO_SOURCE_CONTROL_PROVIDER
     const links = yield* sessionLinksMainFirst(sessionId)
     const bindings = withLinkBindings(

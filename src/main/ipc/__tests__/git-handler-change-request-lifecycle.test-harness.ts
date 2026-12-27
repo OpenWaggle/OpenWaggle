@@ -21,7 +21,7 @@ type TestMock = Mock<(...args: unknown[]) => unknown>
 interface LifecycleMocks {
   readonly verifySessionWorkingPath: TestMock
   readonly sessionFolderMissingSentence: TestMock
-  readonly resolveSourceControlProvider: TestMock
+  readonly resolveSourceControlRepository: TestMock
   readonly runGit: TestMock
   /** The change-request driver's list, detail and merge (`runAction`) of the repository. */
   readonly list: TestMock
@@ -41,7 +41,7 @@ interface LifecycleMocks {
 const hoistedLifecycleMocks: LifecycleMocks = vi.hoisted(() => ({
   verifySessionWorkingPath: vi.fn(),
   sessionFolderMissingSentence: vi.fn(),
-  resolveSourceControlProvider: vi.fn(),
+  resolveSourceControlRepository: vi.fn(),
   runGit: vi.fn(),
   list: vi.fn(),
   detail: vi.fn(),
@@ -115,7 +115,7 @@ vi.mock('../../services/git/session-working-path', () => ({
 }))
 
 vi.mock('../../services/source-control/change-request-provider', () => ({
-  resolveSourceControlProvider: hoistedLifecycleMocks.resolveSourceControlProvider,
+  resolveSourceControlRepository: hoistedLifecycleMocks.resolveSourceControlRepository,
 }))
 
 vi.mock('../../services/git/mutation-lock', async (importOriginal) => {
@@ -277,7 +277,7 @@ export function resetLifecycleHandlers() {
       },
     ),
   ])
-  hoistedLifecycleMocks.resolveSourceControlProvider.mockReset().mockResolvedValue({
+  hoistedLifecycleMocks.resolveSourceControlRepository.mockReset().mockResolvedValue({
     provider: { id: 'github' },
     info: { id: 'github', host: 'github.com' },
     repository: { provider: 'github', host: 'github.com', owner: 'o', repository: 'r' },

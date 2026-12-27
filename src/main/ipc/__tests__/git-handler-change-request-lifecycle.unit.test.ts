@@ -18,7 +18,7 @@ describe('session-bound change request lifecycle handlers', () => {
     await expect(
       handler?.({}, 'session-a', '/repo/session-b', 'https://github.com/o/r/pull/7'),
     ).resolves.toMatchObject({ ok: false, code: 'invalid-target' })
-    expect(lifecycleMocks.resolveSourceControlProvider).not.toHaveBeenCalled()
+    expect(lifecycleMocks.resolveSourceControlRepository).not.toHaveBeenCalled()
   })
 
   it('returns multiple same-repository requests and the selected identity', async () => {

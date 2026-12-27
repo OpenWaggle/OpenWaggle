@@ -92,6 +92,8 @@ export async function resolveSourceControlRepository(
     repository,
     info: { id: repository.provider, host: repository.host },
     remoteName: remote.name,
+    remoteUrl: remote.url,
+    webUrl: repositoryWebUrlFor(repository),
     provider: sourceControl?.provider ?? null,
   }
 }
