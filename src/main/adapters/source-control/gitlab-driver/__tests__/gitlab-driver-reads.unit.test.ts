@@ -249,6 +249,7 @@ describe('GitLab reads', () => {
         squashOnMerge: false,
         squashReadOnly: false,
         autoMergeEnabled: false,
+        sourceBranchExists: true,
         userPermissions: {
           canMerge: true,
           canApprove: true,
@@ -282,6 +283,7 @@ describe('GitLab reads', () => {
         squashOnMerge: false,
         squashReadOnly: false,
         autoMergeEnabled: false,
+        sourceBranchExists: true,
         userPermissions: {
           canMerge: false,
           createNote: false,

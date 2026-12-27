@@ -26,6 +26,7 @@ const PermissionsSchema = Schema.Struct({
   squashOnMerge: Schema.Boolean,
   squashReadOnly: Schema.Boolean,
   autoMergeEnabled: Schema.Boolean,
+  sourceBranchExists: Schema.Boolean,
   userPermissions: Schema.Struct({
     canMerge: Schema.Boolean,
     canApprove: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
@@ -36,7 +37,7 @@ const PermissionsSchema = Schema.Struct({
   }),
 })
 
-const SELECTION = `state draft squashOnMerge squashReadOnly autoMergeEnabled
+const SELECTION = `state draft squashOnMerge squashReadOnly autoMergeEnabled sourceBranchExists
   userPermissions { canMerge canApprove createNote pushToSourceBranch removeSourceBranch updateMergeRequest }`
 
 type Permissions = typeof PermissionsSchema.Type
@@ -65,9 +66,9 @@ function branchActions(request: Permissions) {
   if (request.state === 'opened' && request.userPermissions.pushToSourceBranch) {
     actions.push('update-branch')
   }
-  if (request.state !== 'opened' && request.userPermissions.removeSourceBranch) {
-    actions.push('delete-branch')
-  }
+  // A branch already deleted, by GitLab's merge or by hand, has nothing left to delete.
+  const deletable = request.userPermissions.removeSourceBranch && request.sourceBranchExists
+  if (request.state !== 'opened' && deletable) actions.push('delete-branch')
   return actions
 }
 
