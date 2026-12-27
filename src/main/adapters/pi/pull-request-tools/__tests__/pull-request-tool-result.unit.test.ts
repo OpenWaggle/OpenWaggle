@@ -26,6 +26,30 @@ describe('toolOutput', () => {
     expect(saveFullResult).toHaveBeenCalledWith(expect.any(String), '/scratch', 'call-1')
   })
 
+  it('keeps the request and its provider in a cut result, for the window to label the call', async () => {
+    const call = fromPartial<PullRequestToolCall>({
+      toolCallId: 'call-1',
+      scratchDirectory: '/scratch',
+      backend: { saveFullResult: async () => '/scratch/pull-request-results/call-1.json' },
+    })
+
+    const output = await toolOutput(call, {
+      ok: true,
+      value: {
+        request: 'acme/app!7',
+        provider: 'gitlab',
+        rows: Array.from({ length: 2_000 }, (_, index) => `"row" ${String(index)}\n`),
+      },
+    })
+
+    expect(output.details).toMatchObject({
+      request: 'acme/app!7',
+      provider: 'gitlab',
+      truncated: { fullResult: '/scratch/pull-request-results/call-1.json' },
+    })
+    expect(JSON.parse(output.text)).toMatchObject({ request: 'acme/app!7', provider: 'gitlab' })
+  })
+
   it('passes a failure message through unchanged', async () => {
     const output = await toolOutput(fromPartial<PullRequestToolCall>({}), {
       ok: false,

@@ -93,6 +93,19 @@ function preview(text: string) {
   )
 }
 
+/**
+ * The request and provider an answer names (`request`, `provider`), which a cut result keeps: the
+ * window's tool label reads them from the details.
+ */
+function namedRequest(value: object) {
+  const named: { request?: string; provider?: string } = {}
+  const request: unknown = Reflect.get(value, 'request')
+  const provider: unknown = Reflect.get(value, 'provider')
+  if (typeof request === 'string') named.request = request
+  if (typeof provider === 'string') named.provider = provider
+  return named
+}
+
 /** The model-facing output of an answer. A failure's message goes out unchanged. */
 export async function toolOutput(call: PullRequestToolCall, answer: PullRequestToolAnswer) {
   if (!answer.ok) {
@@ -112,9 +125,10 @@ export async function toolOutput(call: PullRequestToolCall, answer: PullRequestT
     ...(fullResult === undefined ? {} : { fullResult }),
     next: 'Ask for fewer sections, a narrower one (path, checkIds, a smaller limit) or read fullResult.',
   }
+  const named = namedRequest(answer.value)
   const output: PullRequestToolOutput = {
-    text: JSON.stringify({ truncated, preview: preview(text) }),
-    details: { truncated },
+    text: JSON.stringify({ ...named, truncated, preview: preview(text) }),
+    details: { ...named, truncated },
     isError: false,
   }
   return output
