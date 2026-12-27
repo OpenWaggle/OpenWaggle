@@ -23,6 +23,8 @@ describe('the Source control hosts list', () => {
 
     const tokens = memoryTokenStore([
       { provider: 'github', host: 'code.acme.io', token: 'ghp_saved', savedAt: SAVED_AT },
+      // No build saves a GitLab token; one in the store would sign nothing in (credential null).
+      { provider: 'gitlab', host: 'git2.acme.io', token: 'glpat_stray', savedAt: SAVED_AT },
     ])
     const overview = await listSourceControlHosts(
       access,
@@ -107,6 +109,8 @@ describe('the Source control hosts list', () => {
     const { access } = memoryAccess({ sourceControlHostProviders: { 'code.acme.io': 'github' } })
     const tokens = memoryTokenStore([
       { provider: 'github', host: 'code.acme.io', token: 'ghp_saved', savedAt: SAVED_AT },
+      // No build saves a GitLab token; one in the store would sign nothing in (credential null).
+      { provider: 'gitlab', host: 'git2.acme.io', token: 'glpat_stray', savedAt: SAVED_AT },
     ])
     const tokenLogin = vi.fn<ProviderTokenLogin>(async (host) =>
       host === 'code.acme.io' ? { ok: true, login: 'acme-bot' } : { ok: false, message: 'no' },
