@@ -344,7 +344,7 @@ openwaggle host restart
 `host restart` ends the running Session Host and starts a new one from your current login. Use it when `openwaggle status` says the Session Host is stale, or when it does not answer. The desktop app has the same restart: see [Restart the Session Host](/docs/configuration/session-recovery#restart-the-session-host).
 
 1. If agent runs are active, it asks whether to stop them. Only `y` restarts. Any other answer, Ctrl-C or the end of input cancels. When the Session Host does not answer, its runs cannot be counted, so it asks too.
-2. The Session Host stops its active runs at once. Their transcripts say **Stopped by the Session Host restart**. Then it gets 10 seconds to finish its other work, and exits.
+2. The Session Host stops its active runs at once. Their transcripts say **Stopped by the Session Host restart**. Then it gets 10 seconds to finish its other work, and exits. Running actions, such as a dev server, end with it, and `host restart` does not ask about them.
 3. If the process is still there 20 seconds after it was asked to stop, `host restart` ends it with `SIGKILL`. It does that only when the Session Host's process record names that process, the process started at the recorded time, and the process still holds the Session Host's lock. Otherwise it says why it did not end the process.
 4. It starts a new Session Host, or uses the one another OpenWaggle process started first, and checks that it is a new one.
 

@@ -20,7 +20,8 @@ import {
   guiSessionHostClient,
   updateStaleSessionHostState,
 } from './gui-stale-session-host-state'
-import { restartSessionHost, type SessionHostRestartOutcome } from './session-host-restart'
+import { restartSessionHost } from './session-host-restart'
+import type { SessionHostRestartOutcome } from './session-host-restart-types'
 import {
   readSessionHostStatus,
   serviceHostRestart,
@@ -95,8 +96,10 @@ export function createGuiSessionHostRestart<Asker>(
   dependencies: GuiSessionHostRestartDependencies<Asker>,
 ) {
   let restarting: Promise<void> | null = null
-  /** Counts finished restarts, so a check that read the Host before one ended is dropped. */
-  let restarts = 0
+  /** Counts checks and the fresh Hosts restarts leave: only the newest says what the Host is now. */
+  let newest = 0
+  /** The window attached to another Host while a restart ran, which that check left alone. */
+  let checkMissed = false
   /** The last restart failed and its message still shows. */
   let failureShown = false
 
@@ -117,27 +120,33 @@ export function createGuiSessionHostRestart<Asker>(
     return judgeStaleSessionHost({ host, own })
   }
 
-  const publishVerdict = (verdict: StaleSessionHostVerdict) => {
+  const publishVerdict = (verdict: StaleSessionHostVerdict, clearFailure: boolean) => {
     if (verdict === 'stale') dependencies.logger.warn('The Session Host is stale (ADR 0109)')
-    // A check follows an attach to a new Host, so what a failed restart said of the old one is over.
     dependencies.publish({
       stale: verdict === 'stale',
-      ...(failureShown ? { restart: { state: 'idle' } } : {}),
+      ...(clearFailure ? { restart: { state: 'idle' } } : {}),
     })
-    failureShown = false
+    if (clearFailure) failureShown = false
   }
 
   /**
    * Checks the Host the window attached to; the window calls it on its first attach and on every
-   * recovery to a new Host instance. It never delays the window: nothing waits for it.
+   * recovery to a new Host instance. It never delays the window: nothing waits for it. During a
+   * restart it waits for the end, since the restart says itself what a fresh Host is.
    */
   const check = async () => {
     const client = dependencies.client()
-    if (!client || restarting) return
-    const started = restarts
+    if (!client) return
+    if (restarting) {
+      checkMissed = true
+      return
+    }
+    newest += 1
+    const turn = newest
+    // A check follows an attach to a new Host, so what a restart that failed before said is over.
+    const clearFailure = failureShown
     const verdict: StaleSessionHostVerdict = await verdictOf(client)
-    // A restart that began or ended meanwhile says what the Host is now.
-    if (!restarting && started === restarts) publishVerdict(verdict)
+    if (turn === newest) publishVerdict(verdict, clearFailure)
   }
 
   const run = async (askedBy: Asker) => {
@@ -156,11 +165,14 @@ export function createGuiSessionHostRestart<Asker>(
         own,
         confirmRuns: (activeRuns) => dependencies.confirmRuns(activeRuns, askedBy),
       })
-      restarts += 1
       dependencies.logger.info('Session Host restart ended', { outcome: outcome.state })
       const progress = progressAfter(outcome)
       failureShown = progress.state === 'failed'
       const freshHost = outcome.state === 'restarted' || outcome.state === 'started'
+      if (freshHost) {
+        newest += 1
+        checkMissed = false
+      }
       dependencies.publish({
         // A fresh Host answered: the card goes unless that one is stale too.
         ...(freshHost
@@ -169,7 +181,6 @@ export function createGuiSessionHostRestart<Asker>(
         restart: progress,
       })
     } catch (error) {
-      restarts += 1
       failureShown = true
       const message = `The Session Host could not be restarted: ${describeError(error)}`
       dependencies.logger.warn('Session Host restart failed', { error: describeError(error) })
@@ -181,6 +192,9 @@ export function createGuiSessionHostRestart<Asker>(
   const restart = (askedBy: Asker) => {
     restarting ??= run(askedBy).finally(() => {
       restarting = null
+      if (!checkMissed) return
+      checkMissed = false
+      void check()
     })
     return restarting
   }

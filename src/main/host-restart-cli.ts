@@ -14,10 +14,7 @@ import {
 } from './local-session-cli-client'
 import { hasFlag, type ParsedArguments, parseMcpCliArguments } from './mcp-cli-arguments'
 import { SESSION_CLI_EXIT, sessionCliExitCodeForError } from './session-cli-exit-status'
-import {
-  restartSessionHost,
-  type SessionHostRestartOutcome,
-} from './session-host/session-host-restart'
+import { restartSessionHost } from './session-host/session-host-restart'
 import {
   serviceHostRestart,
   sessionHostRestartDependencies,
@@ -27,6 +24,7 @@ import {
   sessionHostRestartOutcomeText,
   type SessionHostRestartWords,
 } from './session-host/session-host-restart-text'
+import type { SessionHostRestartOutcome } from './session-host/session-host-restart-types'
 import { lookUpOwnUser } from './session-host/session-host-user-lookup'
 import { sessionsCliResponseText, writeSessionsCliError } from './sessions-cli-output'
 

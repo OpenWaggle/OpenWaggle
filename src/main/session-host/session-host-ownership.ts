@@ -18,6 +18,12 @@ export interface SessionHostOwnership {
   readonly release: () => Promise<void>
 }
 
+/** The ownership `acquireSessionHostOwnership` took. */
+export interface AcquiredSessionHostOwnership extends SessionHostOwnership {
+  /** Runs `task` as the profile is released, while this process still owns it. */
+  readonly beforeRelease: (task: () => Promise<void>) => void
+}
+
 /** Whether `error` is acquireSessionHostOwnership finding the profile owned by another Host. */
 export function isSessionHostOwnershipHeld(error: unknown) {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ELOCKED'
@@ -78,16 +84,21 @@ export async function acquireSessionHostOwnership(
       return database
     }),
   )
+  const releaseTasks: (() => Promise<void>)[] = []
   let releasePromise: Promise<void> | null = null
-  return {
+  const acquired: AcquiredSessionHostOwnership = {
     targetPath,
+    beforeRelease: (task) => {
+      releaseTasks.push(task)
+    },
     release: () => {
-      releasePromise ??= Promise.resolve().then(() => {
+      releasePromise ??= Promise.allSettled(releaseTasks.map((task) => task())).then(() => {
         ownedDatabase.close()
       })
       return releasePromise
     },
   }
+  return acquired
 }
 
 /**

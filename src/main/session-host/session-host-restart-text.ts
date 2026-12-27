@@ -6,10 +6,8 @@
  */
 import { matchBy } from '@openwaggle/ts-match'
 import type { SessionHostKillRefusal } from './session-host-kill'
-import {
-  SESSION_HOST_RESTART_EXIT_WAIT_MS,
-  type SessionHostRestartOutcome,
-} from './session-host-restart'
+import { SESSION_HOST_RESTART_EXIT_WAIT_MS } from './session-host-restart'
+import type { SessionHostRestartOutcome } from './session-host-restart-types'
 
 const MS_PER_SECOND = 1_000
 const WAIT_SECONDS = SESSION_HOST_RESTART_EXIT_WAIT_MS / MS_PER_SECOND

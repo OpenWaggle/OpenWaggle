@@ -23,7 +23,7 @@ import {
 } from './session-host/local-session-client'
 import { isLocalSessionHostUnavailable } from './session-host/local-session-host-launcher'
 import { refreshLocalSessionHostEndpoint } from './session-host/local-session-paths'
-import type { SessionHostStatus } from './session-host/session-host-restart'
+import type { SessionHostStatus } from './session-host/session-host-restart-types'
 import { readSessionHostStatus } from './session-host/session-host-restart-client'
 import { lookUpOwnUser } from './session-host/session-host-user-lookup'
 import { validateSessionsCliCombinations } from './sessions-cli-option-combinations'

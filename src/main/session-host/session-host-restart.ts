@@ -16,8 +16,8 @@ import {
   killRecordedSessionHost,
   type KnownHost,
   type SessionHostKillDependencies,
-  type SessionHostKillRefusal,
 } from './session-host-kill'
+import type { InspectedSessionHost, SessionHostRestartOutcome } from './session-host-restart-types'
 import {
   type SessionHostReleaseDependencies,
   type StoppingHost,
@@ -30,56 +30,6 @@ export const SESSION_HOST_RESTART_EXIT_WAIT_MS = 20_000
 export const SERVICE_HOST_ANSWER_WAIT_MS = 60_000
 const SERVICE_HOST_POLL_INTERVAL_MS = 500
 
-/** What the Host said about itself in `local-host-v1` status. */
-export interface SessionHostStatus {
-  readonly hostInstanceId: string
-  readonly processId: number
-  readonly userLookup: UserLookupResult
-  readonly activeRuns: number | null
-  readonly runningActions: number
-}
-
-/** What a restart found before it acted. */
-export type InspectedSessionHost =
-  | { readonly state: 'not-running' }
-  | { readonly state: 'running'; readonly status: SessionHostStatus }
-  /** An older Host handing over to this version; it answers nothing else meanwhile. */
-  | {
-      readonly state: 'upgrade-pending'
-      readonly hostInstanceId: string
-      readonly blockingRuns: number
-    }
-  /** It accepts connections but did not answer in time: its Runs are unknown. */
-  | { readonly state: 'unresponsive'; readonly hostInstanceId?: string }
-
-export type SessionHostRestartOutcome =
-  /** The old Host is gone and a new instance answers. */
-  | {
-      readonly state: 'restarted'
-      readonly previousHostInstanceId: string | null
-      readonly hostInstanceId: string
-      /** The old Host was killed after it did not exit in time. */
-      readonly killed: boolean
-      /** Active Runs the restart stopped; `null` when they could not be counted. */
-      readonly stoppedRuns: number | null
-      readonly hostUserLookup: UserLookupResult
-    }
-  /** No Host was running; one was started. */
-  | {
-      readonly state: 'started'
-      readonly hostInstanceId: string
-      readonly hostUserLookup: UserLookupResult
-    }
-  | { readonly state: 'cancelled'; readonly activeRuns: number | null }
-  /** The client runs in a shell of an ended login, so a Host it started would be stale. */
-  | { readonly state: 'own-login-ended' }
-  /** The Host did not exit and could not be proven to be this profile's Host. */
-  | { readonly state: 'kill-refused'; readonly reason: SessionHostKillRefusal }
-  | { readonly state: 'still-running'; readonly processId: number }
-  /** The Host that answers afterwards is still the old instance. */
-  | { readonly state: 'not-replaced'; readonly hostInstanceId: string }
-  | { readonly state: 'start-failed'; readonly detail: string }
-
 export interface SessionHostRestartDependencies {
   readonly lookUpOwnUser: () => Promise<UserLookupResult>
   /** Never starts a Host. */
@@ -90,6 +40,8 @@ export interface SessionHostRestartDependencies {
   readonly requestStop: () => Promise<StoppingHost>
   /** Whether a failed stop request means no Host is listening any more. */
   readonly isHostGone: (error: unknown) => boolean
+  /** Whether it means the Host did not answer, rather than that it refused. */
+  readonly isUnanswered: (error: unknown) => boolean
   readonly release: Pick<SessionHostReleaseDependencies, 'probe' | 'processExists'>
   readonly kill: Omit<SessionHostKillDependencies, 'now' | 'wait' | 'processExists'>
   /** Starts a Host, or attaches to one another client started; returns its instance id. */
@@ -98,11 +50,6 @@ export interface SessionHostRestartDependencies {
   readonly restartService?: () => Promise<string | undefined>
   readonly now: () => number
   readonly wait: (milliseconds: number) => Promise<void>
-}
-
-function activeRunsOf(host: Exclude<InspectedSessionHost, { state: 'not-running' }>) {
-  if (host.state === 'running') return host.status.activeRuns
-  return host.state === 'upgrade-pending' ? host.blockingRuns : null
 }
 
 /**
@@ -145,7 +92,8 @@ async function hostUserLookup(dependencies: SessionHostRestartDependencies) {
 
 /**
  * Asks the Host to stop for the restart. A Host that does not answer is not waited for: the
- * request still reaches one that is only busy, and the 20 seconds run from now.
+ * request still reaches one that is only busy, and the 20 seconds run from now. A Host that refused
+ * was never asked to stop its Runs, so it is not ended: the refusal reaches the caller.
  */
 async function requestStop(
   host: Exclude<InspectedSessionHost, { state: 'not-running' }>,
@@ -166,7 +114,8 @@ async function requestStop(
     return await dependencies.requestStop()
   } catch (error) {
     if (dependencies.isHostGone(error)) return null
-    return fallback
+    if (dependencies.isUnanswered(error)) return fallback
+    throw error
   }
 }
 
@@ -283,22 +232,61 @@ async function replaceHost(
 }
 
 /**
+ * The Runs a restart of `host` stops. A Host of another version is already handing over and is sent
+ * no stop: only a kill, which needs its process record, would stop its Runs.
+ */
+async function runsToStop(
+  host: InspectedSessionHost,
+  dependencies: SessionHostRestartDependencies,
+) {
+  if (host.state === 'not-running') return 0
+  if (host.state === 'running') return host.status.activeRuns
+  if (host.state === 'unresponsive') return null
+  const record = await dependencies.kill.readProcessRecord().catch(() => null)
+  return record ? host.blockingRuns : 0
+}
+
+/**
+ * The Host to restart, once the person agreed to stop its active Runs. The question can stay open
+ * while another client replaces the Host, so a different Host that answers after a yes is asked
+ * about anew: nobody agreed to stop its Runs.
+ */
+async function askAboutRuns(
+  host: InspectedSessionHost,
+  dependencies: SessionHostRestartDependencies,
+): Promise<{
+  readonly agreed: boolean
+  readonly host: InspectedSessionHost
+  readonly activeRuns: number | null
+}> {
+  const activeRuns = await runsToStop(host, dependencies)
+  if (activeRuns === 0) return { agreed: true, host, activeRuns }
+  if (!(await dependencies.confirmRuns(activeRuns))) return { agreed: false, host, activeRuns }
+  if (host.state !== 'running') return { agreed: true, host, activeRuns }
+  const current = await dependencies.inspect()
+  const replaced =
+    current.state === 'running' && current.status.hostInstanceId !== host.status.hostInstanceId
+  return replaced ? askAboutRuns(current, dependencies) : { agreed: true, host, activeRuns }
+}
+
+/**
  * Restarts the Session Host. Every way it can end is an outcome; only what `inspect` and
- * `confirmRuns` throw, such as a refused credential or no terminal to ask on, reaches the caller.
+ * `confirmRuns` throw and a refused stop, such as a refused credential or no terminal to ask on, reach
+ * the caller.
  */
 export async function restartSessionHost(dependencies: SessionHostRestartDependencies) {
   if ((await dependencies.lookUpOwnUser()) === 'failed') {
     return { state: 'own-login-ended' } satisfies SessionHostRestartOutcome
   }
-  const host = await dependencies.inspect()
+  const { agreed, host, activeRuns } = await askAboutRuns(
+    await dependencies.inspect(),
+    dependencies,
+  )
+  if (!agreed) return { state: 'cancelled', activeRuns } satisfies SessionHostRestartOutcome
   if (host.state === 'not-running' && !dependencies.restartService) {
     return startWhenNoneRuns(dependencies)
   }
   const running = host.state === 'not-running' ? null : host
-  const activeRuns = running ? activeRunsOf(running) : 0
-  if (activeRuns !== 0 && !(await dependencies.confirmRuns(activeRuns))) {
-    return { state: 'cancelled', activeRuns } satisfies SessionHostRestartOutcome
-  }
   const known = running ? await knownHostOf(running, dependencies) : {}
   const stopping = running ? await requestStop(running, known, dependencies) : null
   const ended = await endStoppingHost(stopping, known, dependencies)

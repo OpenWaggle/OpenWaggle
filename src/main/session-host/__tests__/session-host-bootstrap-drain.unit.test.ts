@@ -103,25 +103,32 @@ describe('Session Host bootstrap', () => {
     expect(result).toMatchObject({ response: { processId: process.pid } })
   })
 
-  it('records its process once it listens and removes the record as its services stop', async () => {
+  it('records its process once it listens and keeps the record until the profile is released', async () => {
     mocks.startLocalSessionHost.mockClear()
     mocks.recordProcess.mockClear()
     mocks.removeProcessRecord.mockClear()
+    const beforeRelease = vi.fn<(task: () => Promise<void>) => void>()
     await startAppSessionHost({
       paths,
+      externalOwnership: {
+        targetPath: paths.databasePath,
+        release: async () => undefined,
+        beforeRelease,
+      },
       runEffect: async <A, E, R>(_effect: Effect.Effect<A, E, R>) =>
         fromAny<A, unknown>(DEFAULT_SETTINGS),
       startOwnedServices: async () => undefined,
-      stopOwnedServices: () => Promise.reject(new Error('a service would not stop')),
+      stopOwnedServices: async () => undefined,
     })
 
     expect(mocks.recordProcess).toHaveBeenCalledExactlyOnceWith({
       databasePath: paths.databasePath,
       hostInstanceId: 'host-1',
     })
+    await mocks.startLocalSessionHost.mock.calls[0]?.[0].stopOwnedServices?.()
+    // A Host that hangs from here on still owns the profile, so a restart must be able to prove it.
     expect(mocks.removeProcessRecord).not.toHaveBeenCalled()
-    const input = mocks.startLocalSessionHost.mock.calls[0]?.[0]
-    await expect(input?.stopOwnedServices?.()).rejects.toThrow('a service would not stop')
+    await beforeRelease.mock.calls[0]?.[0]()
     expect(mocks.removeProcessRecord).toHaveBeenCalledOnce()
   })
 
