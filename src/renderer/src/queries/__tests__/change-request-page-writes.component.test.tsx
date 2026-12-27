@@ -78,15 +78,21 @@ beforeEach(() => {
 })
 
 describe('Pull requests page writes and drafts', () => {
-  // change-request-page-writes.ts showed nothing of a write the host held for review.
-  it("shows a done write's notice in a toast", async () => {
+  // change-request-page-writes.ts showed nothing of a write the host held for review, and then
+  // showed it through showToast, gone after 3.5 s.
+  it("shows a done write's notice in a toast that stays 8 s", async () => {
     const notice = 'TanStack Source holds this comment for a maintainer to review.'
     mocks.writeChangeRequest.mockResolvedValueOnce({ status: 'done', detail: null, notice })
+    const original = useUIStore.getState().showNoticeToast
+    const showNoticeToast = vi.fn(original)
+    useUIStore.setState({ showNoticeToast })
     const { result } = renderHookWithQueryClient(() => useChangeRequestWrite(URL))
 
     await result.current.write({ action: 'comment', body: 'Yes' })
 
     await waitFor(() => expect(useUIStore.getState().toastMessage).toBe(notice))
+    expect(showNoticeToast).toHaveBeenCalledWith(notice)
+    useUIStore.setState({ showNoticeToast: original })
   })
 
   it('answers a write, reads the request again after it, and never rejects', async () => {

@@ -101,6 +101,8 @@ interface UIState {
   showPersistentToast: (data: ToastData) => void
   /** A toast with one button that still dismisses itself. */
   showActionToast: (data: ToastData) => void
+  /** A neutral toast that stays as long as an action toast, for a word about a write that is easy to miss. */
+  showNoticeToast: (message: string) => void
   clearToast: () => void
   openSlashCommandMenu: () => void
   closeSlashCommandMenu: () => void
@@ -181,6 +183,10 @@ export const useUIStore = create<UIState>((set, get) => ({
 
   showActionToast(data) {
     showTimedToast(set, data, ACTION_TOAST_DELAY_MS)
+  },
+
+  showNoticeToast(message) {
+    showTimedToast(set, { message, variant: 'neutral' }, ACTION_TOAST_DELAY_MS)
   },
 
   showPersistentToast(data) {

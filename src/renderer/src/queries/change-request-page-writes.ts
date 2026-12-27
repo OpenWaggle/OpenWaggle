@@ -80,7 +80,7 @@ function showWrittenDetail(queryClient: QueryClient, url: string, detail: Change
  */
 export function useChangeRequestWrite(url: string) {
   const queryClient = useQueryClient()
-  const showToast = useUIStore((state) => state.showToast)
+  const showNoticeToast = useUIStore((state) => state.showNoticeToast)
   const mutation = useMutation({
     mutationFn: async (write: ChangeRequestWrite) => {
       try {
@@ -98,7 +98,8 @@ export function useChangeRequestWrite(url: string) {
     },
     onSuccess: async (result, write) => {
       if (result.status !== 'done' && result.status !== 'head-moved') return
-      if (result.status === 'done' && result.notice !== undefined) showToast(result.notice)
+      // The only word that a host held a comment or rebased: 8 s, as long as an action toast.
+      if (result.status === 'done' && result.notice !== undefined) showNoticeToast(result.notice)
       if (result.status === 'done' && result.detail !== null) {
         showWrittenDetail(queryClient, url, result.detail)
       }
