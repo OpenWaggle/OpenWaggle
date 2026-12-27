@@ -6,11 +6,11 @@ section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-OpenWaggle can open a GitHub or TanStack Source pull request or a GitLab merge request for a session's branch, show its checks and reviews, and merge it, without leaving the app. For GitHub it calls GitHub's API with a [credential you choose](#choose-the-github-credential): a token saved in Settings, a token variable, or your `gh` sign-in. For TanStack Source it calls its API with the first of a token saved in Settings, `SRC_TOKEN` (for source.tanstack.com only) and your `src` sign-in for the host. For GitLab it runs the `glab` command-line tool, so `glab` must be installed and signed in to the remote's host. Start from the **Workspace** section of the [Session Summary](/docs/using-openwaggle/session-summary).
+OpenWaggle can open a GitHub or TanStack Source pull request or a GitLab merge request for a session's branch, show its checks and reviews, and merge it, without leaving the app. For GitHub it calls GitHub's API with a [credential you choose](#choose-the-github-credential): a token saved in Settings, a token variable, or your `gh` sign-in. For TanStack Source it calls its API with the [first credential it finds](#choose-the-tanstack-source-credential): a token saved in Settings, `SRC_TOKEN`, or your `src` sign-in. For GitLab it runs the `glab` command-line tool, so `glab` must be installed and signed in to the remote's host. Start from the **Workspace** section of the [Session Summary](/docs/using-openwaggle/session-summary).
 
 ## Create a request
 
-1. Open the Session Summary and choose **Create PR** for GitHub or **Create MR** for GitLab.
+1. Open the Session Summary and choose **Create PR**, or **Create MR** on GitLab.
 2. Check the source and target branches. If you are on the default branch, check the feature branch name OpenWaggle proposes.
 3. Edit the title and description. The title starts as the session's title.
 4. If local changes should go into the request, check **Commit and push local changes**.
@@ -33,12 +33,12 @@ Click the request's row under **Pull requests** in the Summary, or in the **Link
 A tab shows only when the request's host can read that part. **Overview** is always there.
 
 - **Overview** says what blocks a merge, one sentence each: conflicts, a required check that failed or is still running, a missing approval or a request for changes, and draft status. A check that fails but is not required does not block the merge, and the Overview says so. When the host refuses a merge, the Overview gives the host's reason, or says the host has not given one, and **Merge** stays off. If the host does not say which checks are required, a failed check may block the merge, and the Overview says that only when nothing else explains the refusal. Below are the merge controls, the author, the review state and the head commit, and the changed files with **Open in Changes**, which shows the branch diff in the Changes panel when the session has that branch checked out.
-- **Checks** lists every check on the head commit, grouped as failed, running, passed and skipped, with failed checks first and their summary in full. Each check says whether it is required and how long it took, and its icon opens it on the provider's site. On GitHub you can read the end of a check's log and re-run checks, as in the page's [Checks tab](/docs/using-openwaggle/pull-requests-page#checks-and-commits). The tab's label counts the failed checks.
-- **Conversation** lists comments, reviews and review threads, oldest first, with their Markdown text. Resolved threads start folded. Each entry opens on the provider's site. On GitHub you can also comment, reply, resolve threads, react and edit your own comments there, as [the conversation](/docs/using-openwaggle/pull-requests-page#the-conversation) on the page describes. The tab's label counts the unresolved threads.
+- **Checks** lists every check on the head commit, grouped as failed, running, passed and skipped, with failed checks first and their summary in full. Each check says whether it is required and how long it took, and its icon opens it on the provider's site. Where the host keeps them, you can read the end of a check's log and re-run checks, as in the page's [Checks tab](/docs/using-openwaggle/pull-requests-page#checks-and-commits). The tab's label counts the failed checks.
+- **Conversation** lists comments, reviews and review threads, oldest first, with their Markdown text. Resolved threads start folded. Each entry opens on the provider's site. You can also comment, reply, resolve threads, react and edit your own comments there, as [the conversation](/docs/using-openwaggle/pull-requests-page#the-conversation) on the page describes. TanStack Source has no reactions. The tab's label counts the unresolved threads.
 
 The checks and the conversation update when OpenWaggle learns the request changed. The rest of the inspector does not refresh by itself, so refresh it when you want the latest state. When the host limits how often OpenWaggle reads, the tab says when you can try again and shows **Try again** from that time on. Until then the refresh button is off, and hovering it shows the time.
 
-**Open on GitHub**, **Open on GitLab** or **Open on TanStack Source** opens the request on the provider's site. When the provider says the request can merge, the **Overview** offers merge, squash or rebase. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. When the merge is off, the **Overview** says what blocks it, such as a provider rule that the checks and reviews do not explain. A merged or closed request shows no merge controls and no mergeability.
+**Open on GitHub**, **Open on GitLab** or **Open on TanStack Source** opens the request on the provider's site. When the provider says the request can merge, the **Overview** offers the merge methods the repository allows: merge, squash or rebase on GitHub and TanStack Source, merge or squash on GitLab. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. When the merge is off, the **Overview** says what blocks it, such as a provider rule that the checks and reviews do not explain. A merged or closed request shows no merge controls and no mergeability.
 
 The inspector names the account that read the request, for example **via @jdoe_acme**.
 
@@ -90,7 +90,7 @@ In a project session, the agent has its own pull request tools, so it reads and 
 | `pull_request_merge` | Merges, or turns auto-merge on or off |
 | `pull_request_watch` | Starts or stops a [watch](#watch-a-request) of a request for the session, or lists the session's watches |
 
-The agent names a request by its link, by its number, or not at all. With no request named, it works on the request for the session's branch. A number without a repository means the repository of the session's remote. A link to github.com, gitlab.com or a `*.ghe.com` host always works. A link to another host works only if OpenWaggle already knows that host's provider from your choice, a project choice you approved, a `gh` or `glab` sign-in or credential helper, or the host's request refs. A host name that contains `github` or `gitlab`, or a repository path deeper than *owner/repository*, is not enough. To use such a host, set it to GitHub or GitLab in **Settings > Connections > Source control**.
+The agent names a request by its link, by its number, or not at all. With no request named, it works on the request for the session's branch. A number without a repository means the repository of the session's remote. A link to github.com, gitlab.com, source.tanstack.com or a `*.ghe.com` host always works. A link to another host works only if OpenWaggle already knows that host's provider from your choice, a project choice you approved, a `gh`, `glab` or `src` sign-in or credential helper, or the host's request refs. A host name that contains `github` or `gitlab`, or a repository path deeper than *owner/repository*, is not enough. To use such a host, set its provider in **Settings > Connections > Source control**.
 
 Reading never asks you, and neither does starting or stopping a watch, because a watch changes nothing on the host. Every change follows the session's access mode. With **YOLO**, it goes ahead. With **Ask for approval**, OpenWaggle shows what the agent wants to do, such as the comment it will post, and waits for you. An approval covers one kind of change to one request. Allowing a comment on #12 does not allow a merge of #12 or a comment on #13. Merging, closing and approving each need their own approval. An approval to merge, or to turn on auto-merge, covers only the head commit it names, so after a push the agent asks again. For a request on a host other than github.com, the approval names the host too. If a run has no window to ask in, the agent changes nothing unless the session is in **YOLO**.
 
@@ -100,7 +100,7 @@ A long answer, such as a large diff or many review threads, is cut at 32 KB. The
 
 ## Choose where requests open
 
-By default, clicking a request's row opens the inspector. **Open on GitHub** or **Open on GitLab** in the row's **…** menu opens the request on the provider's site instead, and so does `Cmd`-click on macOS or `Ctrl`-click on Windows and Linux.
+By default, clicking a request's row opens the inspector. **Open on GitHub**, **Open on GitLab** or **Open on TanStack Source** in the row's **…** menu opens the request on the provider's site instead, and so does `Cmd`-click on macOS or `Ctrl`-click on Windows and Linux.
 
 To open requests on the provider's site by default, go to **Settings > Connections > Source control** and set **Open pull and merge requests in** to **Provider website**. The row then swaps the two. A click opens the site, and **Open in OpenWaggle** in the menu or a modified click opens the inspector. The site opens wherever **Open web links in** sends web links.
 
@@ -146,10 +146,20 @@ The agent's commands get no `GH_TOKEN` from OpenWaggle in these cases:
 - The agent's shell already has `GH_TOKEN` or `GITHUB_TOKEN`, from the environment OpenWaggle started with or the workspace setup. The agent's commands use that one.
 - The agent's shell has `GH_HOST` set to another host. `gh` would send the token there.
 - OpenWaggle finds no credential, or `gh` is not signed in to the account you picked.
-- The remote is on GitHub Enterprise Server or GitLab, or the folder has no GitHub remote.
+- The remote is on GitHub Enterprise Server, GitLab or TanStack Source, or the folder has no remote.
 - The session is a chat.
 
-OpenWaggle's GitHub and GitLab requests go through the proxy in **Settings** > **Connections** > **Network proxy**, or through `HTTPS_PROXY` when none is saved. See [Use a proxy](/docs/configuration/app-settings#use-a-proxy).
+OpenWaggle's GitHub, GitLab and TanStack Source requests go through the proxy in **Settings** > **Connections** > **Network proxy**, or through `HTTPS_PROXY` when none is saved. See [Use a proxy](/docs/configuration/app-settings#use-a-proxy).
+
+## Choose the TanStack Source credential
+
+For a TanStack Source host, OpenWaggle uses the first of these that exists:
+
+1. A token you saved for the host in **Settings > Connections > Source control**.
+2. `SRC_TOKEN` in the environment OpenWaggle started with. It applies only to `src`'s default host, the one `SRC_HOST` names, or source.tanstack.com when `SRC_HOST` is not set.
+3. Your `src` sign-in for the host.
+
+You save, replace and remove a TanStack Source token the same way as a GitHub token. OpenWaggle checks it with the host first and does not save one the host refuses. With a saved token you do not need `src`, because OpenWaggle also fetches and pushes a request's branch with that token. The agent's shell commands get no TanStack Source token from OpenWaggle.
 
 ## How OpenWaggle recognizes a host
 
@@ -177,7 +187,7 @@ Creating, merging and checking out a request never switch accounts. They run onc
 
 ## Work from a fork
 
-When your branch lives on a fork, OpenWaggle also looks for its request in the repository the fork came from and in a remote named `upstream`. It remembers the repository it finds.
+When your branch lives on a fork, OpenWaggle also looks for its request in the repository the fork came from and in a remote named `upstream`. It remembers the repository it finds. TanStack Source does not say where a fork came from, so there OpenWaggle looks only in the fork. Link the request by its address with **Link a pull request**.
 
 ## Share host settings with a project
 
