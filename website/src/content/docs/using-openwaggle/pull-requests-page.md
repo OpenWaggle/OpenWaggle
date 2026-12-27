@@ -205,7 +205,7 @@ The page works the same way on GitHub, GitLab and TanStack Source, but a control
 | Review verdicts | **Comment** and **Approve** | **Comment**, **Approve** and **Request changes** |
 | Merge methods | **Create a merge commit** and **Squash and merge**. **Update branch by rebase** is the only update | All three, and both updates |
 | **Merge when checks pass** | Yes | No. **Turn off auto-merge** stops one turned on elsewhere |
-| **Delete branch** | While the branch still exists | No |
+| **Delete branch** | On a merged or closed request, while the branch still exists | No |
 | Base branch | Changed in **Target branch** | Cannot be changed |
 | Code after a push | Read at the commit you see | A file you had not opened waits for **Load new commits** |
 | **Viewed** box and inline images | No. An image links to GitLab | No. An image links to TanStack Source |
@@ -213,7 +213,7 @@ The page works the same way on GitHub, GitLab and TanStack Source, but a control
 | Checks icon and review state on a row | Shown | Not shown. Open the request to see its checks |
 | Commits | Each with its checks | The newest 250, with no checks per commit |
 
-GitLab lists merge requests across the host under the same tabs. **Other** leaves out the merge requests that only mention you or that you only commented on, because GitLab cannot list those. On a self-managed GitLab older than version 17, **Mine** holds only the merge requests you opened, and **Needs my review** also holds the ones you already reviewed.
+GitLab lists merge requests across the host under the same tabs. **Other** leaves out the merge requests that only mention you or that you only commented on, because GitLab cannot list those. An older self-managed GitLab may not offer every filter these tabs ask for. OpenWaggle then asks again without it, so **Mine** can hold only the merge requests you opened, and **Needs my review** can also hold the ones you already reviewed.
 
 TanStack Source lists pull requests across the host too. Each tab reads up to 100 requests for each way you take part: you opened it, it is assigned to you, your review was asked, or it mentions you. **Other** leaves out the requests you only commented on. A request you opened on GitHub that TanStack Source synced counts as yours. A repository that TanStack Source syncs from GitHub lists each request twice, once under each host. The **Checks** filter leaves out TanStack Source requests, because the list does not say how their checks stand.
 

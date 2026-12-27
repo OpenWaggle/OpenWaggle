@@ -121,7 +121,7 @@ For GitHub and TanStack Source, a missing CLI shows only when no token is saved 
 
 OpenWaggle looks for a missing CLI again when the window gets focus back. **Sign in to** runs `gh auth login --hostname` with that host, or the `glab` or `src` equivalent, in a new terminal tab of the session. **Sign in with another account** adds an account to the CLI when none of the accounts it tried can see the repository. Choose **None of these** for a host that is not GitHub, GitLab or TanStack Source, and OpenWaggle stops asking.
 
-The sign-in terminal tab clears `GH_TOKEN`, `GITHUB_TOKEN`, `GITLAB_TOKEN` and `SRC_TOKEN`, because the CLI refuses to sign in while they are set. The CLI handles single sign-on in your browser. For GitLab, OpenWaggle always uses `glab`'s stored sign-in and ignores the GitLab token variables.
+The sign-in terminal tab clears the token variables of that one CLI first: `GH_TOKEN`, `GITHUB_TOKEN`, `GH_ENTERPRISE_TOKEN` and `GITHUB_ENTERPRISE_TOKEN` for `gh`, `GITLAB_TOKEN`, `GITLAB_ACCESS_TOKEN` and `GITLAB_PRIVATE_TOKEN` for `glab`, or `SRC_TOKEN` for `src`. `gh` refuses to sign in while `GH_TOKEN` is set. In PowerShell the variables stay cleared for the rest of that tab. The CLI handles single sign-on in your browser. For GitLab, OpenWaggle always uses `glab`'s stored sign-in and ignores the GitLab token variables.
 
 When GitHub refuses a credential, the message names the one OpenWaggle used. A refused saved token says to replace or remove it in Settings. A refused token variable names the variable. If an organization requires single sign-on for the token, the message carries GitHub's link to authorize it.
 
