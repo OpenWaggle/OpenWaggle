@@ -97,10 +97,11 @@ export function changeRequestSite(
   } catch {
     return null
   }
+  // A host comes from an address anyone can write: `constructor` is no public host.
+  const publicHost = Object.hasOwn(PUBLIC_HOSTS, host) ? PUBLIC_HOSTS[host] : undefined
   const named =
-    provider !== null &&
-    (origin === 'host' || provider === 'github' || PUBLIC_HOSTS[host] === provider)
+    provider !== null && (origin === 'host' || provider === 'github' || publicHost === provider)
       ? provider
-      : PUBLIC_HOSTS[host]
+      : publicHost
   return named === undefined ? host : TERMINOLOGY[named].providerName
 }

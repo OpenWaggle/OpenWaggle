@@ -44,6 +44,9 @@ describe('changeRequestSite', () => {
     [null, 'https://gitlab.acme.io/a/b', 'host', 'gitlab.acme.io'],
     [null, 'https://github.com/a/b', 'address', 'GitHub'],
     [null, 'not a url', 'host', null],
+    // `PUBLIC_HOSTS[host]` read a member of Object.prototype for these hosts, and the name threw.
+    [null, 'https://constructor/a/b/pull/1', 'address', 'constructor'],
+    ['gitlab', 'https://__proto__/a/b/-/merge_requests/1', 'address', '__proto__'],
   ] as const)('names %s at %s, from the %s, as %s', (provider, url, origin, name) => {
     expect(changeRequestSite(provider, url, origin)).toBe(name)
   })
