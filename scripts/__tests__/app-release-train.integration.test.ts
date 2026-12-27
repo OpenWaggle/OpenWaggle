@@ -411,6 +411,31 @@ describe.concurrent(
       )
     })
 
+    // 31422e876 on main: the bump step and the changelog read only the generated subject.
+    it('releases a squash commit titled "Merge pull request #N from refs/pull/N/head" by its PR title', async ({
+      expect,
+    }) => {
+      const result = await runReleaseTrain({
+        initialVersion: '1.0.0-rc.1',
+        history: [
+          { kind: 'release', version: '1.0.0', release: 'published' },
+          {
+            kind: 'change',
+            subject:
+              'Merge pull request #752 from refs/pull/752/head\n\nfix(session-tree): open the Session Tree of a long session',
+            path: 'src/app.ts',
+          },
+        ],
+        run: { kind: 'merge' },
+      })
+
+      expect(result.succeeded, result.stderr).toBe(true)
+      expect(result.bumpVersion).toBe('1.0.1')
+      expect(changelogEntry(result.releaseBranchChangelog ?? '', '1.0.1')).toBe(
+        '### Fixes\n\n- **session-tree:** open the Session Tree of a long session ([#752](https://github.com/OpenWaggle/OpenWaggle/pull/752))',
+      )
+    })
+
     it('makes a new major version wait for its hand-written notes', async ({ expect }) => {
       const result = await runReleaseTrain({
         initialVersion: '1.0.0-rc.1',
