@@ -17,7 +17,12 @@ import {
   resolvedCredential,
   unwrappedCredential,
 } from './change-request-provider-runtime'
-import { loadGitlabDriver, loadTanstackSourceDriver } from './change-request-provider-runtime'
+import {
+  loadGitlabDriver,
+  loadTanstackSourceDriver,
+  STANDALONE_CHANGE_REQUESTS,
+  standaloneRefusal,
+} from './change-request-provider-runtime'
 import { reportChangeRequestNotice } from './found-change-request-listener'
 import { invalidateProviderCredential, resolveProviderCredential } from './provider-credential-host'
 import { type ProviderTokenLogin, tokenLoginFor } from './provider-token-login'
@@ -76,22 +81,24 @@ const LIVE_GITHUB_ACCOUNTS: GithubAccountReadOptions = {
 
 /** The live GitHub driver and token check, created once with the module; a failed load retries. */
 function liveGithubChangeRequests() {
-  liveGithub ??= loadGithubChangeRequests().then(
-    (api) =>
-      api.createGithubChangeRequests({
-        fetch: (url, init) => globalThis.fetch(url, init),
-        credentialFor: githubCredentialFor(resolveProviderCredential, (host, token) =>
-          tokenLoginFor(host, token, githubTokenLogin),
-        ),
-        // A revoked `gh` token is asked for again on the next request.
-        onUnauthorized: (host, token) => invalidateProviderCredential(host, token),
-        accounts: LIVE_GITHUB_ACCOUNTS,
-      }),
-    (error: unknown) => {
-      liveGithub = null
-      throw error
-    },
-  )
+  liveGithub ??= STANDALONE_CHANGE_REQUESTS
+    ? standaloneRefusal()
+    : loadGithubChangeRequests().then(
+        (api) =>
+          api.createGithubChangeRequests({
+            fetch: (url, init) => globalThis.fetch(url, init),
+            credentialFor: githubCredentialFor(resolveProviderCredential, (host, token) =>
+              tokenLoginFor(host, token, githubTokenLogin),
+            ),
+            // A revoked `gh` token is asked for again on the next request.
+            onUnauthorized: (host, token) => invalidateProviderCredential(host, token),
+            accounts: LIVE_GITHUB_ACCOUNTS,
+          }),
+        (error: unknown) => {
+          liveGithub = null
+          throw error
+        },
+      )
   return liveGithub
 }
 
@@ -149,8 +156,14 @@ function serviceFrom(
   )
 }
 
+/**
+ * The process's service. A standalone command's answers unavailable to every call without loading
+ * the change-request module (`STANDALONE_CHANGE_REQUESTS`).
+ */
 export function changeRequestService() {
-  configured ??= serviceFrom(async (api) => ({ drivers: await liveChangeRequestDrivers(api) }))
+  configured ??= STANDALONE_CHANGE_REQUESTS
+    ? lazyChangeRequestService(standaloneRefusal)
+    : serviceFrom(async (api) => ({ drivers: await liveChangeRequestDrivers(api) }))
   return configured
 }
 

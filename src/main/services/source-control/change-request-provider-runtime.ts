@@ -22,6 +22,26 @@ import type {
 
 const logger = createLogger('change-request-provider-runtime')
 
+/** Set by the build (`main-lazy-module-define.ts`): true in the standalone commands' bundle. */
+declare const __OW_STANDALONE_COMMANDS__: boolean | undefined
+
+/**
+ * A standalone command (`cli-main.js`, ADR 0095) never reads a pull or merge request: `run`,
+ * `sessions` and `hive` hand their work to the Session Host. Its bundle loads no driver, so the
+ * build leaves every driver's loading, peers and credential wiring out of it.
+ */
+export const STANDALONE_CHANGE_REQUESTS =
+  typeof __OW_STANDALONE_COMMANDS__ !== 'undefined' && __OW_STANDALONE_COMMANDS__
+
+/** Why a standalone command's driver load fails; each caller then answers unavailable. */
+export const STANDALONE_CHANGE_REQUESTS_REFUSAL =
+  'A standalone openwaggle command reads no pull or merge requests; the Session Host does.'
+
+/** The rejection a standalone command's driver load answers. */
+export function standaloneRefusal<T>() {
+  return Promise.reject<T>(new Error(STANDALONE_CHANGE_REQUESTS_REFUSAL))
+}
+
 /** What a TanStack Source call answers when its module cannot be loaded. */
 export const TANSTACK_SOURCE_UNAVAILABLE =
   'OpenWaggle could not load its TanStack Source support. Reinstall OpenWaggle if this keeps happening.'
@@ -34,21 +54,23 @@ let liveTanstackSource: Promise<TanstackSourceChangeRequests> | null = null
 
 /** The live TanStack Source driver and token check; a failed load is tried again on next use. */
 function liveTanstackSourceChangeRequests() {
-  liveTanstackSource ??= loadTanstackSource().then(
-    (api) =>
-      api.createTanstackSourceChangeRequests({
-        fetch: (url, init) => globalThis.fetch(url, init),
-        credentialFor: tanstackSourceCredentialFor(resolveProviderCredential, (host, token) =>
-          tokenLoginFor(host, token, tanstackSourceTokenLogin),
-        ),
-        // A revoked `src` token is asked for again on the next request.
-        onUnauthorized: (host, token) => invalidateProviderCredential(host, token),
-      }),
-    (error: unknown) => {
-      liveTanstackSource = null
-      throw error
-    },
-  )
+  liveTanstackSource ??= STANDALONE_CHANGE_REQUESTS
+    ? standaloneRefusal()
+    : loadTanstackSource().then(
+        (api) =>
+          api.createTanstackSourceChangeRequests({
+            fetch: (url, init) => globalThis.fetch(url, init),
+            credentialFor: tanstackSourceCredentialFor(resolveProviderCredential, (host, token) =>
+              tokenLoginFor(host, token, tanstackSourceTokenLogin),
+            ),
+            // A revoked `src` token is asked for again on the next request.
+            onUnauthorized: (host, token) => invalidateProviderCredential(host, token),
+          }),
+        (error: unknown) => {
+          liveTanstackSource = null
+          throw error
+        },
+      )
   return liveTanstackSource
 }
 
@@ -95,13 +117,15 @@ let liveGitlab: Promise<GitlabChangeRequests> | null = null
 
 /** The GitLab driver, for the registry's proxy to load on its first call. */
 export async function loadGitlabDriver() {
-  liveGitlab ??= loadGitlab().then(
-    (api) => api.createGitlabChangeRequests({ glab: runGlab }),
-    (error: unknown) => {
-      liveGitlab = null
-      throw error
-    },
-  )
+  liveGitlab ??= STANDALONE_CHANGE_REQUESTS
+    ? standaloneRefusal()
+    : loadGitlab().then(
+        (api) => api.createGitlabChangeRequests({ glab: runGlab }),
+        (error: unknown) => {
+          liveGitlab = null
+          throw error
+        },
+      )
   return (await liveGitlab).driver
 }
 
