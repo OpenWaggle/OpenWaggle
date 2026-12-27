@@ -11,12 +11,17 @@ const RUNNABLE_SHELL_LANGUAGES = new Set([
   'pwsh',
 ])
 
+const POWERSHELL_LANGUAGES = new Set(['powershell', 'pwsh'])
+
 /**
- * Control characters (newlines, carriage returns, tabs, ESC, C0/C1) and invisible Unicode format
- * characters (bidi overrides, zero-width marks) can make a displayed shell block differ from what
- * an interactive terminal executes or trigger readline/ZLE tab completion.
+ * Control characters (newlines, carriage returns, tabs, ESC, C0/C1), Unicode line/paragraph
+ * separators, lone surrogates (which TextEncoder rewrites to U+FFFD), and invisible/ignorable
+ * format characters (bidi overrides, zero-width marks, Hangul fillers, variation selectors) can
+ * make a displayed shell block differ from what an interactive terminal executes or trigger
+ * readline/ZLE tab completion.
  */
-const UNSAFE_TERMINAL_CHAR_PATTERN = /[\p{Cc}\p{Cf}]/u
+const UNSAFE_TERMINAL_CHAR_PATTERN =
+  /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}\p{Cs}\p{Default_Ignorable_Code_Point}]/u
 
 const OPENING_FENCE_PATTERN = /^(?:`{3,}|~{3,})/u
 // One character class for the blockquote prefix prevents quadratic backtracking on `> ` lines.
@@ -53,16 +58,26 @@ function lineStartOffset(markdown: string, offset: number) {
   return cursor
 }
 
+function endsWithLineContinuation(command: string, normalizedLanguage: string) {
+  return (
+    command.endsWith('\\') ||
+    (POWERSHELL_LANGUAGES.has(normalizedLanguage) && command.endsWith('`'))
+  )
+}
+
 /**
  * Returns the single-line shell command to run in an interactive terminal, or `null` when the code
  * block is not a safe, complete single-line command for a supported shell language.
  */
 export function extractRunnableShellCommand(language: string | undefined, rawCode: string) {
-  if (language === undefined || !RUNNABLE_SHELL_LANGUAGES.has(language.toLowerCase())) return null
+  const normalizedLanguage = language?.toLowerCase()
+  if (normalizedLanguage === undefined || !RUNNABLE_SHELL_LANGUAGES.has(normalizedLanguage)) {
+    return null
+  }
   if (!rawCode.endsWith('\n')) return null
   const body = rawCode.slice(FIRST_CHAR_INDEX, LAST_CHAR_SLICE)
   const command = body.trim()
-  if (command.length === 0 || command.endsWith('\\')) return null
+  if (command.length === 0 || endsWithLineContinuation(command, normalizedLanguage)) return null
   if (UNSAFE_TERMINAL_CHAR_PATTERN.test(body)) return null
   if (utf8Encoder.encode(`${command}\r`).byteLength > TERMINAL.MAX_INPUT_BYTES) return null
   return command

@@ -29,6 +29,32 @@ export function useChatRunShellCommand() {
 }
 
 /**
+ * Keeps the context callback memoized strictly on the primitive `(ownerKey, cwd)` pair so
+ * `SessionDetail` object refreshes during streaming never churn consumers.
+ */
+function BoundSessionShellCommandProvider({
+  ownerKey,
+  cwd,
+  children,
+}: {
+  readonly ownerKey: string | null
+  readonly cwd: string | null
+  readonly children: ReactNode
+}) {
+  const onRunCommand: ChatRunShellCommand | null =
+    ownerKey !== null && cwd !== null
+      ? (command: string) =>
+          runSessionTerminalCommand({
+            ownerKey,
+            cwd,
+            command,
+            reuseIdle: true,
+          }) !== null
+      : null
+  return <ChatShellCommandProvider onRunCommand={onRunCommand}>{children}</ChatShellCommandProvider>
+}
+
+/**
  * Provides the settled-transcript shell command runner for the active Session, or `null` when no
  * Session terminal is available (pop-out window, archived Session, or no Working path).
  */
@@ -47,19 +73,14 @@ export function SessionChatShellCommandProvider({
     session?.archived !== true &&
     terminalOwner.ownerKey.length > 0 &&
     terminalOwner.defaultCwd !== null
-  const ownerKey = canRun ? terminalOwner.ownerKey : null
-  const cwd = canRun ? terminalOwner.defaultCwd : null
-  const onRunCommand: ChatRunShellCommand | null =
-    ownerKey !== null && cwd !== null
-      ? (command: string) =>
-          runSessionTerminalCommand({
-            ownerKey,
-            cwd,
-            command,
-            reuseIdle: true,
-          }) !== null
-      : null
-  return <ChatShellCommandProvider onRunCommand={onRunCommand}>{children}</ChatShellCommandProvider>
+  return (
+    <BoundSessionShellCommandProvider
+      ownerKey={canRun ? terminalOwner.ownerKey : null}
+      cwd={canRun ? terminalOwner.defaultCwd : null}
+    >
+      {children}
+    </BoundSessionShellCommandProvider>
+  )
 }
 
 export function SettledMarkdownRunProvider({

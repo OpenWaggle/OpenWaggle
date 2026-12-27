@@ -58,19 +58,30 @@ vi.mock('@/shared/lib/ipc', async () => ({
 
 const SESSION_ID = SessionId('session-run-1')
 const WORKTREE_PATH = '/test/worktrees/session-run-1'
+const CHAT_FOLDER_PATH = '/test/chats/chat-1'
 
-function renderWithSession(sessionOverrides: Partial<SessionDetail> = {}) {
+function renderWithSession(
+  sessionOverrides: Partial<SessionDetail> = {},
+  options: { readonly projectPath?: string | null } = {},
+) {
   const message = makeMessage({
     id: 'assistant-1',
     role: 'assistant',
     parts: [
       { type: 'thinking', content: '```bash\necho from-thinking\n```' },
+      {
+        type: 'tool-result',
+        toolCallId: 'orphan-tool-1',
+        state: 'output-available',
+        content: '```bash\necho from-tool-result\n```',
+      },
       { type: 'text', content: 'Run this:\n\n```bash\nbun run typecheck\n```' },
     ],
   })
+  const projectPath = options.projectPath === undefined ? PROJECT_PATH : options.projectPath
   const session = fromPartial<SessionDetail>({
     id: SESSION_ID,
-    projectPath: PROJECT_PATH,
+    projectPath,
     workspaceKind: 'worktree',
     worktreePath: WORKTREE_PATH,
     archived: false,
@@ -80,8 +91,9 @@ function renderWithSession(sessionOverrides: Partial<SessionDetail> = {}) {
   const sections = createSections(
     {
       activeSessionId: SESSION_ID,
+      projectPath,
       worktreePath: session.worktreePath ?? null,
-      workingPath: session.worktreePath ?? PROJECT_PATH,
+      workingPath: session.worktreePath ?? session.chatFolderPath ?? projectPath,
       messages: [message],
       chatRows: [
         createMessageRow({
@@ -93,7 +105,7 @@ function renderWithSession(sessionOverrides: Partial<SessionDetail> = {}) {
         }),
       ],
     },
-    { session },
+    { session, projectPath },
   )
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const view = render(
@@ -134,6 +146,36 @@ describe('ChatPanelContent transcript shell command runner', () => {
   it('omits Run in terminal in a Session pop-out window', () => {
     mocks.popOut = true
     const { queryClient } = renderWithSession()
+    expect(screen.queryByRole('button', { name: 'Run in terminal' })).toBeNull()
+    queryClient.clear()
+  })
+
+  it('runs a reply shell fence in a Chat session folder', () => {
+    const { queryClient } = renderWithSession(
+      {
+        projectPath: null,
+        workspaceKind: 'local',
+        worktreePath: null,
+        chatFolderPath: CHAT_FOLDER_PATH,
+      },
+      { projectPath: null },
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run in terminal' }))
+    expect(mocks.runSessionTerminalCommand).toHaveBeenCalledExactlyOnceWith({
+      ownerKey: String(SESSION_ID),
+      cwd: CHAT_FOLDER_PATH,
+      command: 'bun run typecheck',
+      reuseIdle: true,
+    })
+    queryClient.clear()
+  })
+
+  it('omits Run in terminal when the Session has no Working path', () => {
+    const { queryClient } = renderWithSession(
+      { projectPath: null, workspaceKind: 'local', worktreePath: null },
+      { projectPath: null },
+    )
     expect(screen.queryByRole('button', { name: 'Run in terminal' })).toBeNull()
     queryClient.clear()
   })

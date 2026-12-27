@@ -47,14 +47,29 @@ const SETUP_TAB_ID_PREFIX = 'setup-'
 const MAX_RECENT_COMMAND_RECORDS = 128
 
 /**
+ * Grace window before a terminal that just received a command may be reused when the Host
+ * activity snapshot revision did not advance (for example a shell builtin like `echo` or a short
+ * command that finished between 1,000 ms polls).
+ */
+export const RECENT_COMMAND_SETTLE_MS = TERMINAL.PROJECT_ACTION_IDLE_FALLBACK_MS
+
+/**
  * Tracks commands recently dispatched through `runSessionTerminalCommand` so rapid clicks do not
  * reuse a terminal before the next activity poll reports the first command as running.
  */
 const recentCommandByRuntimeKey = new Map<string, RecentCommandRecord>()
 
+function isRecentCommandSettled(record: RecentCommandRecord, now: number, currentRevision: number) {
+  const elapsed = now - record.sentAt
+  return (
+    elapsed >= RECENT_COMMAND_SETTLE_MS ||
+    (currentRevision > record.revision && elapsed >= TERMINAL.ACTIVITY_POLL_MS)
+  )
+}
+
 function pruneRecentCommandRecords(now: number, currentRevision: number) {
   for (const [key, record] of recentCommandByRuntimeKey) {
-    if (currentRevision > record.revision && now - record.sentAt >= TERMINAL.ACTIVITY_POLL_MS) {
+    if (isRecentCommandSettled(record, now, currentRevision)) {
       recentCommandByRuntimeKey.delete(key)
     }
   }
@@ -68,10 +83,7 @@ function pruneRecentCommandRecords(now: number, currentRevision: number) {
 function hasUnsettledRecentCommand(runtimeKey: string) {
   const record = recentCommandByRuntimeKey.get(runtimeKey)
   if (record === undefined) return false
-  const settled =
-    useTerminalActivityStore.getState().revision > record.revision &&
-    Date.now() - record.sentAt >= TERMINAL.ACTIVITY_POLL_MS
-  if (settled) {
+  if (isRecentCommandSettled(record, Date.now(), useTerminalActivityStore.getState().revision)) {
     recentCommandByRuntimeKey.delete(runtimeKey)
     return false
   }
@@ -183,21 +195,21 @@ export function runSessionTerminalCommand(input: SessionTerminalCommand) {
   if (input.reuseIdle === true) {
     const reusable = findReusableIdlePane(input.ownerKey, layoutOwnerKey, input.cwd)
     if (reusable !== null) {
-      revealTerminalLayout(input.ownerKey, layoutOwnerKey)
-      store.setActiveTab(layoutOwnerKey, reusable.tabId)
-      store.setActivePane(layoutOwnerKey, reusable.tabId, reusable.terminalId)
       const enqueueResult = reusable.client.enqueue(payload)
       reusable.client.release()
       if (enqueueResult.status !== 'accepted') return null
+      revealTerminalLayout(input.ownerKey, layoutOwnerKey)
+      store.setActiveTab(layoutOwnerKey, reusable.tabId)
+      store.setActivePane(layoutOwnerKey, reusable.tabId, reusable.terminalId)
       noteCommandDispatched(runtimeKeyOf(input.ownerKey, reusable.terminalId))
       focusMountedTerminalPane(reusable.terminalId)
       return reusable.terminalId
     }
   }
 
-  revealTerminalLayout(input.ownerKey, layoutOwnerKey)
   const terminalId = store.createTerminal(layoutOwnerKey, input.cwd)
   if (terminalId === null) return null
+  revealTerminalLayout(input.ownerKey, layoutOwnerKey)
   if (input.title !== undefined && input.title.length > 0) {
     const tab = useTerminalStore
       .getState()
