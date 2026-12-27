@@ -3,6 +3,7 @@ import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
 import { fakeGlab, type GlabReply, methodOf, pathOf } from './gitlab-driver-fixtures'
 import {
   LIVE_CHECKS,
+  LIVE_NOT_ALLOWED,
   LIVE_NOT_RETRYABLE,
   LIVE_REST_REQUEST,
   LIVE_RETRIED,
@@ -89,5 +90,23 @@ describe('GitLab 19.6 Free, recorded', () => {
     ])
     expect(await driver.detail(LIVE_TARGET)).toMatchObject({ ok: true })
     expect(calls).toHaveLength(1)
+  })
+
+  it('refusalOf says what a bare 405 to a merge means', async () => {
+    const head = '1a2b3c4d5e6f1a2b3c4d5e6f1a2b3c4d5e6f1a2b'
+    const flag = { squash: false, squashOnMerge: false, diffHeadSha: head, squashReadOnly: false }
+    const { driver } = gitlab([liveMergeRequest(flag), LIVE_NOT_ALLOWED])
+    expect(
+      await driver.runAction?.(LIVE_TARGET, {
+        action: 'merge',
+        method: 'merge',
+        expectedHeadCommit: head,
+      }),
+    ).toEqual({
+      ok: false,
+      code: 'rejected',
+      message:
+        'GitLab cannot merge this merge request now (405 Method Not Allowed). Read it again to see what blocks the merge.',
+    })
   })
 })

@@ -195,3 +195,10 @@ export const LIVE_REST_REQUEST = liveAnswer(200, {
   merge_status: 'unchecked',
   detailed_merge_status: 'unchecked',
 })
+
+/** A merge GitLab cannot make now, such as one with no pipeline while pipelines must succeed. */
+export const LIVE_NOT_ALLOWED = liveAnswer(
+  405,
+  { message: '405 Method Not Allowed' },
+  'glab: 405 Method Not Allowed (HTTP 405)\n',
+)

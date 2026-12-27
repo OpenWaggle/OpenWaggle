@@ -38,6 +38,9 @@ import { restWrite } from './gitlab-driver-mutation'
 /** GitLab's sentence for a merge whose `sha` is no longer the head. */
 const HEAD_MOVED = /sha does not match|head of source branch/iu
 
+/** GitLab's whole answer to a merge it cannot make now (lib/api/helpers.rb `not_allowed!`). */
+const NOT_ALLOWED = '405 Method Not Allowed'
+
 const MOVED = 'New commits arrived since the merge request was read, so GitLab did not merge it.'
 
 type MergeInput = Extract<
@@ -54,9 +57,19 @@ const SquashState = mergeRequestReply(
   }),
 )
 
-function headMoved(failure: ChangeRequestFailure) {
-  return failure.code === 'rejected' && HEAD_MOVED.test(failure.message)
-    ? gitlabFailure('head-moved', MOVED)
+/**
+ * GitLab's refusal as a person reads it: a moved head, or the bare 405 of `not_allowed!`, which
+ * GitLab answers for a request it cannot merge now (a rule, a draft, a running check or a
+ * conflict) without saying which.
+ */
+function refusalOf(failure: ChangeRequestFailure) {
+  if (failure.code !== 'rejected') return failure
+  if (HEAD_MOVED.test(failure.message)) return gitlabFailure('head-moved', MOVED)
+  return failure.message === NOT_ALLOWED
+    ? gitlabFailure(
+        'rejected',
+        `GitLab cannot merge this merge request now (${NOT_ALLOWED}). Read it again to see what blocks the merge.`,
+      )
     : failure
 }
 
@@ -155,6 +168,6 @@ export async function merge(api: GitlabApi, target: ChangeRequestTarget, input: 
     },
   })
   if (merged.ok) return merged
-  const refused = headMoved(merged)
+  const refused = refusalOf(merged)
   return clear.value ? afterClearedFlag(api, target, refused) : refused
 }

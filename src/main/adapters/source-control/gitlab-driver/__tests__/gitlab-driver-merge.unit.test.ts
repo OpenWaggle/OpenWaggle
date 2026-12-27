@@ -179,7 +179,6 @@ describe('A GitLab merge', () => {
   })
 
   it.each([
-    [405, '405 Method Not Allowed'],
     [406, 'Branch cannot be merged'],
     [422, 'Merge request is not mergeable'],
   ])('reports a merge GitLab refuses with %i', async (status, message) => {
