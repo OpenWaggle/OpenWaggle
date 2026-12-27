@@ -42,16 +42,22 @@ export function gitlabMessages(messages: readonly string[]) {
     .slice(0, MAX_GITLAB_MESSAGES)
 }
 
+function sentences(value: readonly unknown[]) {
+  return value.filter((entry) => typeof entry === 'string')
+}
+
 /**
- * A REST body's `message` that is not a sentence: GitLab's validation errors, `{ "title": ["is
- * too long"] }`, as "title is too long". Any other shape is no sentence.
+ * A REST body's `message` that is not a sentence: a list of sentences, as `conflict!` sends
+ * (`["Another open merge request already exists for this source branch: !5"]`), or GitLab's
+ * validation errors, `{ "title": ["is too long"] }`, as "title is too long". Any other shape is no
+ * sentence.
  */
 export function validationText(value: unknown) {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) return null
-  const parts = Object.entries(value).flatMap(([field, said]: [string, unknown]) =>
-    Array.isArray(said)
-      ? said.filter((entry) => typeof entry === 'string').map((entry) => `${field} ${entry}`)
-      : [],
-  )
+  if (typeof value !== 'object' || value === null) return null
+  const parts = Array.isArray(value)
+    ? sentences(value)
+    : Object.entries(value).flatMap(([field, said]: [string, unknown]) =>
+        Array.isArray(said) ? sentences(said).map((entry) => `${field} ${entry}`) : [],
+      )
   return parts.length === 0 ? null : gitlabText(parts.join('; '))
 }

@@ -42,6 +42,12 @@ describe("GitLab's text in a failure", () => {
     expect(message).toBe(`GitLab at ${HOST} answered 400.`)
   })
 
+  it('validationText reads a list of sentences, as GitLab sends a conflict', async () => {
+    // lib/api/helpers/merge_requests_helpers.rb: `conflict!(errors[:validate_branches])`.
+    const said = 'Another open merge request already exists for this source branch: !5'
+    expect(await failureOf(http(409, { message: [said] }), true)).toBe(said)
+  })
+
   it('reasonOf redacts what glab printed', async () => {
     const message = await failureOf(ranWithout(`Get "https://oauth2:${TOKEN}@${HOST}/api": EOF\n`))
     expect(message).not.toContain(TOKEN)
