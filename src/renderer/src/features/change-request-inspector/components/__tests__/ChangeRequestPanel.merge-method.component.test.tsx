@@ -85,4 +85,16 @@ describe('the merge method follows Merge', () => {
     expect(screen.queryByText('Not open.')).toBeNull()
     expect(screen.getByRole('button', { name: 'Open on GitHub' })).toBeInTheDocument()
   })
+
+  // Checked against `selected.merge.methods.length === 0` in ChangeRequestMergeControls.tsx:
+  // TanStack Source names no method for a merge it refuses, and the inspector drew an empty
+  // method list beside a dimmed Merge, where the page draws no Merge.
+  it('is gone with Merge when the host offers no method', async () => {
+    const reason = 'A required check failed.'
+    await showMergeControls({ merge: { allowed: false, reason, methods: [] } })
+
+    expect(screen.queryByRole('button', { name: 'Merge' })).toBeNull()
+    expect(screen.queryByLabelText('Merge method')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open on GitHub' })).toBeInTheDocument()
+  })
 })
