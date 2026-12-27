@@ -118,6 +118,32 @@ describe('TanStack Source checks', () => {
     expect(requests[5]?.headers.get('accept')).toBe('text/plain')
   })
 
+  // source-driver-checks.ts ended the sentence with "Open its page." for a check with no page.
+  it('points at the page of a check from elsewhere only when the check has one', async () => {
+    const [job, lint] = checkRuns()
+    const linked = sourceDriver(headReplies())
+    const unlinked = sourceDriver(headReplies([job, { ...lint, url: null }]))
+    const input = { checkIds: ['check:github:Lint'], tailLines: 5 }
+
+    const withPage = await linked.driver.checkLogs?.(TARGET, input)
+    const withoutPage = await unlinked.driver.checkLogs?.(TARGET, input)
+
+    expect(withPage).toMatchObject({
+      ok: true,
+      value: [{ detail: expect.stringMatching(/ Open its page\.$/u) }],
+    })
+    expect(withoutPage).toMatchObject({
+      ok: true,
+      value: [
+        {
+          url: null,
+          detail:
+            'This check did not run on TanStack Source CI, which keeps no log or re-run of it.',
+        },
+      ],
+    })
+  })
+
   it('answers why a log is missing, and fails the call when the account is refused', async () => {
     const missing = sourceDriver([...headReplies(), refusal(404, 'No log')])
     expect(

@@ -160,10 +160,14 @@ function selectChecks(read: HeadChecks, checkIds: readonly string[]) {
   return ok(selected)
 }
 
+/** Why a check has no log or re-run; it points at the check's page only when there is one. */
 function noJob(check: ChangeRequestCheck) {
-  return jobIdOf(check.id) === null
-    ? 'This check did not run on TanStack Source CI, which keeps no log or re-run of it. Open its page.'
-    : 'TanStack Source did not list the run of this job, so OpenWaggle cannot address it.'
+  if (jobIdOf(check.id) !== null) {
+    return 'TanStack Source did not list the run of this job, so OpenWaggle cannot address it.'
+  }
+  const elsewhere =
+    'This check did not run on TanStack Source CI, which keeps no log or re-run of it.'
+  return check.url === null ? elsewhere : `${elsewhere} Open its page.`
 }
 
 function jobPath(target: ChangeRequestTarget, job: SourceCiJob) {
