@@ -186,6 +186,30 @@ describe('redactSensitiveText', () => {
     expect(redactSensitiveText('http://:S3cr3t@proxy:8080')).toBe('http://:[REDACTED]@proxy:8080')
   })
 
+  // redact.ts had no source control host's token but ghp_ and github_pat_: the agent tools, the
+  // GitLab driver and the change-request service each kept a list, and the lists had drifted.
+  it.each([
+    ['a GitHub OAuth token', `gho_${'a'.repeat(36)}`],
+    ['a GitLab personal token', `glpat-${'a'.repeat(20)}`],
+    ['a GitLab feature flag token', `glffct-${'a'.repeat(20)}`],
+    ['a GitLab runner registration token', `GR1348941${'a'.repeat(20)}`],
+    ['a TanStack Source token', `tsp_${'a'.repeat(32)}`],
+    ['a TanStack Source agent token', `tsa_${'a'.repeat(32)}`],
+    ['a TanStack Source share token', `tsh_${'a'.repeat(32)}`],
+    ['a TanStack Source token from before its rename', `gfa_${'a'.repeat(32)}`],
+  ])('redacts %s', (_name, token) => {
+    expect(redactSensitiveText(`the host said ${token}.`)).toBe('the host said [REDACTED_TOKEN].')
+  })
+
+  it("redacts gh's Authorization: token header, and leaves prose after the same words", () => {
+    expect(redactSensitiveText(`Authorization: token ${'0123456789abcdef'.repeat(3)}`)).toBe(
+      'Authorization: token [REDACTED_TOKEN]',
+    )
+    expect(redactSensitiveText('Authorization: token required for this route')).toBe(
+      'Authorization: token required for this route',
+    )
+  })
+
   it('stays linear on a long run of dotted words', () => {
     const text = `${'a.'.repeat(200_000)} done`
     const started = performance.now()

@@ -17,19 +17,18 @@ const MAX_GITLAB_MESSAGES = 5
 const URL_USERINFO = /\b([a-z][a-z0-9+.-]*:\/\/)[^/\s@]+@/giu
 /** A URL's query or fragment, since a signed artifact or job URL carries its credential there. */
 const URL_QUERY = /\b(https?:\/\/[^\s?#"'<>]+)[?#][^\s"'<>]*/giu
-/** GitLab's token prefixes (personal, OAuth, deploy, runner, trigger, CI job, feed and kin). */
-const GITLAB_TOKENS =
-  /\b(?:gl(?:pat|oas|dt|rt|ptt|cbt|imt|ft|soat|agent|ffct)-[A-Za-z0-9_-]{20,}|GR1348941[A-Za-z0-9_-]{20,})/gu
 
-/** GitLab's text as one line with every credential it might carry removed, cut to 400. */
+/**
+ * GitLab's text as one line with every credential it might carry removed, cut to 400. GitLab's
+ * token shapes are `redactSensitiveText`'s, the one list every redaction reads.
+ */
 export function gitlabText(text: string) {
   const line = redactSensitiveText(
     text
       .replace(/\s+/gu, ' ')
       .trim()
       .replace(URL_USERINFO, '$1')
-      .replace(URL_QUERY, '$1?[REDACTED]')
-      .replace(GITLAB_TOKENS, '[REDACTED_TOKEN]'),
+      .replace(URL_QUERY, '$1?[REDACTED]'),
   )
   return line.length > MAX_GITLAB_TEXT ? `${line.slice(0, MAX_GITLAB_TEXT - 1)}…` : line
 }

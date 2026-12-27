@@ -49,6 +49,24 @@ export const SECRET_REDACTION_RULES = [
     replacement: '[REDACTED_GITHUB_TOKEN]',
   },
   {
+    /*
+     * Every source control host's token shape, in the one list the agent tools, the GitLab driver
+     * and the change-request service read: GitHub's other tokens (`gho_`, `ghu_`, `ghs_`, `ghr_`),
+     * GitLab's (`glpat-` and kin, `GR1348941` runner registration) and TanStack Source's (`tsp_`,
+     * the agent's `tsa_`, a share link's `tsh_`, and `gfp_`, `gfa_`, `gfj_` from before its rename).
+     */
+    kind: 'api-key',
+    pattern:
+      /\b(?:gh[osur]_[A-Za-z0-9]{20,}|gl(?:pat|oas|dt|rt|ptt|cbt|imt|ft|soat|agent|ffct)-[A-Za-z0-9_-]{20,}|GR1348941[A-Za-z0-9_-]{20,}|(?:ts[pah]|gf[paj])_[A-Za-z0-9_-]{20,})/gu,
+    replacement: '[REDACTED_TOKEN]',
+  },
+  {
+    // gh's own header form, `Authorization: token <x>`: only an unbroken run, never a word of prose.
+    kind: 'bearer-token',
+    pattern: /\b(Authorization:\s*token\s+)[A-Za-z0-9_-]{20,}/giu,
+    replacement: '$1[REDACTED_TOKEN]',
+  },
+  {
     kind: 'basic-credentials',
     pattern: /\bBasic\s+[A-Za-z0-9+/]{8,}=*/gi,
     replacement: 'Basic [REDACTED_CREDENTIALS]',
