@@ -82,12 +82,20 @@ function isKeyOf<Table extends object>(
   return Object.hasOwn(table, key)
 }
 
-/** `text` in the words of the host a key's requester names: its noun, and the sign it numbers by. */
-function worded(requester: string, text: string) {
-  const merge = requester === MERGE_REQUEST_REQUESTER
-  return text
-    .replaceAll('{noun}', merge ? 'merge request' : 'pull request')
-    .replaceAll('{sign}', merge ? '!' : '#')
+/**
+ * One of this file's templates in the words of the host a key's requester names: its noun. Only a
+ * template is worded, before the repository, host and head go in, so a `{noun}` in a name stays.
+ */
+function worded(requester: string, template: string) {
+  return template.replaceAll(
+    '{noun}',
+    requester === MERGE_REQUEST_REQUESTER ? 'merge request' : 'pull request',
+  )
+}
+
+/** The sign the requester's host numbers its requests by: `!` on GitLab, `#` elsewhere. */
+function requestSign(requester: string) {
+  return requester === MERGE_REQUEST_REQUESTER ? '!' : '#'
 }
 
 function scopeKeyOf(resource: string, requester: string) {
@@ -147,18 +155,12 @@ export function pullRequestResourceLabel(
     RESOURCE_PATTERN.exec(key.resource ?? '') ?? []
   const repository = approvalRepositoryName(host, path)
   if (kept && !number && !head && isKeyOf(STANDING_ACTIONS, action)) {
-    const covered = STANDING_ACTIONS[action]
-    return worded(
-      key.requester,
-      `${covered.charAt(0).toUpperCase()}${covered.slice(1)} ${repository}`,
-    )
+    const covered = worded(key.requester, STANDING_ACTIONS[action])
+    return `${covered.charAt(0).toUpperCase()}${covered.slice(1)} ${repository}`
   }
   if (!isKeyOf(WRITES, action)) return null
-  const request = number ? ` {sign}${number}` : ''
-  return worded(
-    key.requester,
-    `${WRITES[action][1]} ${repository}${request}${head ? ` at ${head.slice(0, SHORT_HEAD_LENGTH)}` : ''}`,
-  )
+  const request = number ? ` ${requestSign(key.requester)}${number}` : ''
+  return `${worded(key.requester, WRITES[action][1])} ${repository}${request}${head ? ` at ${head.slice(0, SHORT_HEAD_LENGTH)}` : ''}`
 }
 
 function standingChoice(
@@ -168,8 +170,8 @@ function standingChoice(
   requester: string,
 ) {
   const key = scopeKeyOf(`${action}:${host}/${path}`, requester)
-  const covered = `${STANDING_ACTIONS[action]} ${approvalRepositoryName(host, path)}`
-  return { key, label: worded(requester, `Always allow ${covered} on this machine`) }
+  const covered = `${worded(requester, STANDING_ACTIONS[action])} ${approvalRepositoryName(host, path)}`
+  return { key, label: `Always allow ${covered} on this machine` }
 }
 
 /**

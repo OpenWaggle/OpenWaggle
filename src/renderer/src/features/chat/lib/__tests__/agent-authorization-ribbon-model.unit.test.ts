@@ -195,6 +195,18 @@ describe('allowScopeChoices for the pull request tools', () => {
     ])
   })
 
+  // pull-request-authorization.ts, worded(): it replaced `{noun}` and `{sign}` in the label after
+  // the repository went in, so a path holding them read as words.
+  it('leaves a {noun} or {sign} in a repository path as it is', () => {
+    expect(
+      ribbonTargetLine(pullRequestScopeKey('comment', 'gitlab.com/{noun}/{sign}#3', 'gitlab')),
+    ).toBe('Comment on gitlab.com/{noun}/{sign} !3')
+    expect(choicesFor('comment', 'gitlab.com/{noun}/app#3', 'gitlab')).toEqual([
+      'Allow for this session',
+      'Always allow comments on merge requests in gitlab.com/{noun}/app on this machine',
+    ])
+  })
+
   it('shows a pull request key that does not read as a write as it is', () => {
     const key = {
       ...pullRequestScopeKey('comment', `${REPOSITORY}#12`, 'github'),

@@ -161,4 +161,20 @@ describe('the provider and sign of the request a tool answers about', () => {
     )
     expect(authorize).toHaveBeenCalledTimes(2)
   })
+
+  // The card's words go into its templates before the names (pull-request-authorization.ts,
+  // worded()), so a head branch named like a placeholder reads as it is.
+  it('names a head branch called {noun} as it is', async () => {
+    const { run, authorize } = onGitlab()
+
+    await run('pull_request_create', { title: 'Fix', head: '{noun}' })
+
+    expect(authorize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: expect.stringContaining(
+          'open a merge request in gitlab.com/acme/app from {noun},',
+        ),
+      }),
+    )
+  })
 })
