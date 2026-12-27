@@ -17,7 +17,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
     listActiveRuns: async () => [],
   }),
 }))
-// Other features' surfaces, each with its own tests: a marker shows where the header sits.
+// Other features' surfaces, each with its own tests.
 vi.mock('@/features/sidebar/components', () => ({ Sidebar: () => <aside>Sidebar</aside> }))
 vi.mock('../Header', () => ({ Header: () => <header>Header</header> }))
 vi.mock('../right-panel/RightPanelHost', () => ({ RightPanelHost: () => null }))
@@ -27,10 +27,6 @@ vi.mock('../useWorkspaceLifecycle', () => ({ useWorkspaceLifecycle: () => undefi
 vi.mock('../WorkspaceBrowserFloatingPreview', () => ({
   WorkspaceBrowserFloatingPreview: () => null,
 }))
-
-function follows(node: Node, other: Node) {
-  return Boolean(node.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING)
-}
 
 function resetStores() {
   resetWorkspaceShellStores()
@@ -45,20 +41,14 @@ beforeEach(() => {
 afterEach(resetStores)
 
 describe('workspace shell desktop tools notice', () => {
-  it('sits below the app header in the workspace', async () => {
-    await renderWorkspaceShell('/')
-    const notice = await screen.findByRole('region', { name: 'Desktop tools status' })
-    expect(follows(screen.getByText('Header'), notice)).toBe(true)
-    expect(follows(notice, screen.getByText('Route content'))).toBe(true)
-  })
-
-  it.each(['/settings', '/settings/actions', '/pages/usage'])(
-    'moves below the route at %s, clear of the window controls and the Settings title bar',
+  it.each(['/', '/settings', '/settings/actions', '/pages/usage'])(
+    'floats over the app at %s, outside the layout, so it moves nothing',
     async (pathname) => {
       await renderWorkspaceShell(pathname)
       const notice = await screen.findByRole('region', { name: 'Desktop tools status' })
-      expect(screen.queryByText('Header')).not.toBeInTheDocument()
-      expect(follows(screen.getByText('Route content'), notice)).toBe(true)
+      const column = notice.closest('[data-floating-notices]')
+      expect(column).toHaveClass('fixed')
+      expect(column).not.toContainElement(screen.getByText('Route content'))
       expect(screen.getAllByRole('region', { name: 'Desktop tools status' })).toHaveLength(1)
     },
   )

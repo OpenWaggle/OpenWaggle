@@ -1,6 +1,7 @@
 import type { SessionHostConnectionState } from '@shared/types/session-host-connection'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 import {
   SESSION_HOST_UNREACHABLE_MESSAGE,
   SESSION_HOST_UNREACHABLE_NOTICE_DELAY_MS,
@@ -35,7 +36,9 @@ function publish(state: SessionHostConnectionState) {
 }
 
 // The card loads on first use; here its import is settled before the fake clock starts.
-beforeAll(() => import('../FloatingNoticeCard'))
+beforeAll(async () => {
+  await import('../FloatingNoticeCard')
+}, COLD_IMPORT_TIMEOUT_MS)
 
 async function advance(milliseconds: number) {
   await act(async () => {
