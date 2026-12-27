@@ -97,6 +97,23 @@ describe('TanStack Source API client', () => {
     expect(outcome).not.toMatchObject({ message: expect.stringContaining('request..') })
   })
 
+  // source-api-failure.ts SENTENCE_END was /[.!?…]$/, so a full stop went after a closing quote
+  // or bracket, a colon and an address.
+  it.each([
+    ['a closing quote', 'The branch is called "main?"', 'The branch is called "main?"'],
+    ['a closing bracket', 'Refused (merge queue is on.)', 'Refused (merge queue is on.)'],
+    ['a colon', 'These fields are invalid:', 'These fields are invalid:'],
+    ['a semicolon', 'Try later;', 'Try later;'],
+    ['an address', 'See https://source.example.dev/help', 'See https://source.example.dev/help'],
+    ['no mark', 'Branch protected', 'Branch protected.'],
+  ])("leaves Source's words as they are after %s", async (_case, said, shown) => {
+    const { readUser } = harness([refusal(422, said)])
+
+    const outcome = await readUser()
+
+    expect(!outcome.ok && outcome.message).toContain(`Source said: ${shown} OpenWaggle`)
+  })
+
   it('reads the wait of a 429 from retry-after and holds the next call until then', async () => {
     const { requests, readUser, clock } = harness([
       refusal(429, 'Slow down', { 'retry-after': '30' }),

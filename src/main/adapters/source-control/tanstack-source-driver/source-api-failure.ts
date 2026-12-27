@@ -43,9 +43,14 @@ export interface SourceApiFailure {
 const MAX_SOURCE_TEXT = 400
 export const HTTP_CONFLICT = 409
 const SECONDS_PER_MINUTE = 60
+/**
+ * Source's text ends a sentence already, closing quotes and brackets after its mark included; one
+ * that does not gets a full stop before ours.
+ */
+const SENTENCE_END = /[.!?…]["')\]]*$/u
+/** Endings a full stop would harm: a colon or semicolon, or an address it would join. */
+const NO_FULL_STOP = /(?:[:;]|\bhttps?:\/\/\S+)$/u
 /** "Try again in 30 seconds." or "in 2 minutes", Source's words on a 429. */
-/** Source's text ends a sentence already; one that does not gets a full stop before ours. */
-const SENTENCE_END = /[.!?…]$/u
 const TRY_AGAIN = /try again in (?<amount>\d+) (?<unit>second|minute)s?/iu
 
 function failure(value: SourceApiFailure) {
@@ -72,7 +77,8 @@ function said(text: string | null) {
   if (text === null) {
     return ''
   }
-  return ` Source said: ${SENTENCE_END.test(text) ? text : `${text}.`}`
+  const ended = SENTENCE_END.test(text) || NO_FULL_STOP.test(text)
+  return ` Source said: ${ended ? text : `${text}.`}`
 }
 
 /** The wait a 429 names, an hour at most: `retry-after`, else the seconds or minutes in Source's text. */
