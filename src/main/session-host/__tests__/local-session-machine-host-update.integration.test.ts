@@ -16,9 +16,9 @@ import { type LocalSessionServerHandle, listenLocalSessionServer } from '../loca
 const LIVE_RUN = { sessionId: 'session-live', runId: 'run-live' }
 
 /**
- * A released Host, revision 33 (beta.52), 34 (beta.53), 35 (beta.54) or 36 (beta.55), with or
- * without a Run to finish: it refuses every newer client with `host_upgrade_pending` until it
- * drains, as those releases do (`negotiateLocalSessionProtocol`).
+ * A released Host, from revision 33 (beta.52) to 40 (beta.58), with or without a Run to finish:
+ * it refuses every newer client with `host_upgrade_pending` until it drains, as those releases do
+ * (`negotiateLocalSessionProtocol`). It is a stand-in that answers as they do, not their code.
  */
 function listenReleasedHost(
   endpoint: string,
@@ -91,8 +91,11 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
     [37, 'beta.56', []],
     [38, 'beta.57', [LIVE_RUN]],
     [38, 'beta.57', []],
+    // Revision 39 shipped in no release: beta.58 went from 38 to 40.
+    [40, 'beta.58', [LIVE_RUN]],
+    [40, 'beta.58', []],
   ] as const)(
-    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-39 Host',
+    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-41 Host',
     async (revision, _release, blockingRuns) => {
       const offered: unknown[] = []
       const oldHost = await listenReleasedHost(paths.endpoint, offered, revision, blockingRuns)
@@ -130,14 +133,18 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
         },
       )
 
-      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [40] })])
+      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [41] })])
       expect(onUpgradePending).toHaveBeenCalledOnce()
       expect(launch).toHaveBeenCalledOnce()
       expect(negotiation).toMatchObject({
         accepted: true,
-        revision: 40,
+        revision: 41,
         hostInstanceId: 'host-current',
-        capabilities: expect.arrayContaining(['host:machine-work-v1', 'sessions:report-wake-v1']),
+        capabilities: expect.arrayContaining([
+          'host:machine-work-v1',
+          'sessions:report-wake-v1',
+          'host-ui:pull-requests-page-v1',
+        ]),
       })
     },
   )

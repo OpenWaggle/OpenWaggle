@@ -125,25 +125,34 @@ describe('run CLI presenter', () => {
     )
   })
 
-  it("reports a wait for another Run's provider rate limit as a wait, not a retry (#511)", () => {
-    const { instance, stderr } = presenter()
-    instance.present({
-      kind: 'session-transport',
-      sessionId: 's',
-      event: {
-        type: 'auto_retry_start',
-        timestamp: 1,
-        attempt: 0,
-        maxAttempts: 3,
-        delayMs: 22_100,
-        errorMessage:
-          'Rate limited by Anthropic: another Run on this connection was asked to wait.',
-        rateLimitedBy: 'Anthropic',
-      },
-    })
+  // #511: attempt 0 waits out another Run's provider rate limit, a later attempt is the Run's own
+  // retry; #735: a wait of a minute or more reads in minutes.
+  it.each([
+    [0, 22_100, 'openwaggle: rate limited by Anthropic, continuing in 23 s'],
+    [0, 460_000, 'openwaggle: rate limited by Anthropic, continuing in 7 min 40 s'],
+    [0, 15 * 60_000, 'openwaggle: rate limited by Anthropic, continuing in 15 min'],
+    [1, 460_000, 'openwaggle: rate limited by Anthropic, retrying in 7 min 40 s (attempt 1/3)'],
+  ])(
+    'reports attempt %i of a provider rate-limit wait of %i ms with its length',
+    (attempt, delayMs, line) => {
+      const { instance, stderr } = presenter()
+      instance.present({
+        kind: 'session-transport',
+        sessionId: 's',
+        event: {
+          type: 'auto_retry_start',
+          timestamp: 1,
+          attempt,
+          maxAttempts: 3,
+          delayMs,
+          errorMessage: '429 rate_limit_error',
+          rateLimitedBy: 'Anthropic',
+        },
+      })
 
-    expect(stderr.join('')).toBe('openwaggle: rate limited by Anthropic, continuing in 23 s\n')
-  })
+      expect(stderr.join('')).toBe(`${line}\n`)
+    },
+  )
 })
 
 describe('run CLI presenter on a terminal', () => {

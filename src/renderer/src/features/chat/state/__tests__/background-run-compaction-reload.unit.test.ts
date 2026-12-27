@@ -137,6 +137,8 @@ describe('background run compaction reload', () => {
       attempt: 1,
       maxAttempts: 3,
       delayMs: 500,
+      // The wait's end from its event, not from the restore (#735).
+      endsAt: 512,
       previousCompactionStatus: {
         type: 'completed',
         timeline: [{ id: '10:0', phase: 'completed', reason: 'overflow' }],

@@ -34,6 +34,7 @@ type BrowserAndScalarActions = Pick<
   | 'setEnableAgentBrowserAccess'
   | 'setWebSearch'
   | 'setVoiceLanguage'
+  | 'setResumeAtUsageLimitReset'
 >
 
 function mergeSettings(set: PreferencesSet, patch: Partial<Settings>) {
@@ -63,45 +64,45 @@ async function persistBrowserProfiles(profiles: Settings['browserProfiles'], set
 }
 
 export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
+  /** An action that saves one setting, then shows it. */
+  const saves =
+    <K extends keyof Settings>(key: K) =>
+    (value: Settings[K]) =>
+      persistSetting(key, value, set)
   return {
     setUpdateChannel: async (value) => {
       await persistSetting('updateChannel', value, set)
       await api.checkForUpdates(value)
     },
-    setUsageStatisticsEnabled: (value) => persistSetting('usageStatisticsEnabled', value, set),
-    setDesktopNotifications: (value) => persistSetting('desktopNotifications', value, set),
-    setDefaultAuthorizationMode: (value) => persistSetting('defaultAuthorizationMode', value, set),
-    setDefaultWorkspaceKind: (value) => persistSetting('defaultWorkspaceKind', value, set),
-    setAutomaticWorktreeRemoval: (value) => persistSetting('automaticWorktreeRemoval', value, set),
-    setMultiAgentEnabled: (value) => persistSetting('multiAgentEnabled', value, set),
-    setSessionHostParentConcurrencyLimit: (value) =>
-      persistSetting('sessionHostParentConcurrencyLimit', value, set),
-    setSessionHostRunCeiling: (value) => persistSetting('sessionHostRunCeiling', value, set),
-    setSessionHostIdleGracePeriodMs: (value) =>
-      persistSetting('sessionHostIdleGracePeriodMs', value, set),
-    setDiffSyntaxTheme: (value) => persistSetting('diffSyntaxTheme', value, set),
-    setDiffView: (value) => persistSetting('diffView', value, set),
-    setDiffWrapLines: (value) => persistSetting('diffWrapLines', value, set),
-    setRightPanelRailVisibleWhenClosed: (value) =>
-      persistSetting('rightPanelRailVisibleWhenClosed', value, set),
-    setCompactionThresholdPercent: (value) =>
-      persistSetting('compactionThresholdPercent', value, set),
-    setCodemodeEnabled: (value) => persistSetting('codemodeEnabled', value, set),
-    setCacheWarming: (value) => persistSetting('cacheWarming', value, set),
-    setSessionTitleModel: (value) => persistSetting('sessionTitleModel', value, set),
-    setChatInstructions: (value) => persistSetting('chatInstructions', value, set),
-    setBrowserLinkTarget: (value) => persistSetting('browserLinkTarget', value, set),
+    setUsageStatisticsEnabled: saves('usageStatisticsEnabled'),
+    setDesktopNotifications: saves('desktopNotifications'),
+    setDefaultAuthorizationMode: saves('defaultAuthorizationMode'),
+    setDefaultWorkspaceKind: saves('defaultWorkspaceKind'),
+    setAutomaticWorktreeRemoval: saves('automaticWorktreeRemoval'),
+    setMultiAgentEnabled: saves('multiAgentEnabled'),
+    setSessionHostParentConcurrencyLimit: saves('sessionHostParentConcurrencyLimit'),
+    setSessionHostRunCeiling: saves('sessionHostRunCeiling'),
+    setSessionHostIdleGracePeriodMs: saves('sessionHostIdleGracePeriodMs'),
+    setDiffSyntaxTheme: saves('diffSyntaxTheme'),
+    setDiffView: saves('diffView'),
+    setDiffWrapLines: saves('diffWrapLines'),
+    setRightPanelRailVisibleWhenClosed: saves('rightPanelRailVisibleWhenClosed'),
+    setCompactionThresholdPercent: saves('compactionThresholdPercent'),
+    setCodemodeEnabled: saves('codemodeEnabled'),
+    setCacheWarming: saves('cacheWarming'),
+    setSessionTitleModel: saves('sessionTitleModel'),
+    setChatInstructions: saves('chatInstructions'),
+    setBrowserLinkTarget: saves('browserLinkTarget'),
     setBrowserProfiles: (profiles) => persistBrowserProfiles(profiles, set),
-    setBrowserDefaultProfileId: (value) => persistSetting('browserDefaultProfileId', value, set),
-    setBrowserDefaultViewport: (value) => persistSetting('browserDefaultViewport', value, set),
-    setBrowserDefaultZoomFactor: (value) => persistSetting('browserDefaultZoomFactor', value, set),
-    setBrowserDefaultAppearance: (value) => persistSetting('browserDefaultAppearance', value, set),
-    setBrowserRecordingFrameRate: (value) =>
-      persistSetting('browserRecordingFrameRate', value, set),
-    setBrowserAutoShowFloatingPreview: (value) =>
-      persistSetting('browserAutoShowFloatingPreview', value, set),
-    setEnableAgentBrowserAccess: (value) => persistSetting('enableAgentBrowserAccess', value, set),
-    setWebSearch: (value) => persistSetting('webSearch', value, set),
-    setVoiceLanguage: (value) => persistSetting('voiceLanguage', value, set),
+    setBrowserDefaultProfileId: saves('browserDefaultProfileId'),
+    setBrowserDefaultViewport: saves('browserDefaultViewport'),
+    setBrowserDefaultZoomFactor: saves('browserDefaultZoomFactor'),
+    setBrowserDefaultAppearance: saves('browserDefaultAppearance'),
+    setBrowserRecordingFrameRate: saves('browserRecordingFrameRate'),
+    setBrowserAutoShowFloatingPreview: saves('browserAutoShowFloatingPreview'),
+    setEnableAgentBrowserAccess: saves('enableAgentBrowserAccess'),
+    setWebSearch: saves('webSearch'),
+    setVoiceLanguage: saves('voiceLanguage'),
+    setResumeAtUsageLimitReset: saves('resumeAtUsageLimitReset'),
   } satisfies BrowserAndScalarActions
 }

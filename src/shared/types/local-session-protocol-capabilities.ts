@@ -206,4 +206,10 @@ export const LOCAL_SESSION_REVISION_40_CAPABILITIES = [
   'sessions:parallel-waggle-v1',
 ] as const
 
-export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_40_CAPABILITIES
+export const LOCAL_SESSION_REVISION_41_CAPABILITIES = [
+  ...LOCAL_SESSION_REVISION_40_CAPABILITIES,
+  'host-ui:pull-requests-page-v1',
+  'sessions:usage-limit-resume-v1',
+] as const
+
+export const LOCAL_SESSION_CAPABILITIES = LOCAL_SESSION_REVISION_41_CAPABILITIES

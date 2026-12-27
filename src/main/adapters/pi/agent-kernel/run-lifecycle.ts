@@ -91,17 +91,27 @@ function resolvePiRuntimeThinkingLevel(
     : undefined
 }
 
-export async function createPiRunSessionRuntime(input: CreatePiRunSessionRuntimeInput) {
+export async function createPiRunSessionRuntime(
+  input: CreatePiRunSessionRuntimeInput & {
+    /**
+     * The Run's rate-limit extension, when the caller's other extensions read it (the classic
+     * Run's usage-limit pause reads its exact resets, #735); otherwise created here.
+     */
+    readonly rateLimits?: RunProviderRateLimits
+  },
+) {
   // Before the Pi file opens; with the mode this Run's runtime resolves, Pi's settings included.
   await idleCacheWarming.prepareRun(input.session.id)
   // Not awaited: Usage statistics never delay a Run. Authorization state belongs to the
   // repository, so this is the Session's project, not the run cwd.
   void notePiRunProjectDefaultForUsageStatistics(input.runId, input.session.projectPath)
   // Every Run honours its provider's rate-limit wait and shares it with the Host's other Runs.
-  const rateLimits = createRunProviderRateLimits({
-    onEvent: input.onEvent,
-    model: input.modelReference,
-  })
+  const rateLimits =
+    input.rateLimits ??
+    createRunProviderRateLimits({
+      onEvent: input.onEvent,
+      model: input.modelReference,
+    })
   const runtimeOptions = runtimeIsolationOptions({
     ...input,
     extensionFactories: [...(input.extensionFactories ?? []), rateLimits.extension],

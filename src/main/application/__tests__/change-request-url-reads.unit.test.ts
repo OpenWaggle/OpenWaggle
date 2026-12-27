@@ -1,7 +1,7 @@
 import type { ChangeRequestActivity } from '@shared/types/change-request-conversation'
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import type { ChangeRequestChecks } from '@shared/types/change-request-hosted'
-import type { HostUiLinkedChangeRequestChannel } from '@shared/types/host-ui-revision-40'
+import type { HostUiLinkedChangeRequestChannel } from '@shared/types/host-ui-revision-41'
 import type { ChangeRequestSectionName } from '@shared/types/linked-change-request'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import type * as Effect from 'effect/Effect'

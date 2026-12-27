@@ -165,6 +165,7 @@ describe('buildChatRows compaction rows in a windowed transcript', () => {
       attempt: 1,
       maxAttempts: 3,
       delayMs: 1_000,
+      endsAt: 1_000,
       errorMessage: 'overloaded',
       previousCompactionStatus: runningManualCompaction(held.length),
     } satisfies AgentCompactionStatus
