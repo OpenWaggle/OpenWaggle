@@ -86,13 +86,17 @@ describe('TanStack Source checks', () => {
       () =>
         new Response('line 1\n', {
           headers: {
+            'content-type': 'text/plain; charset=utf-8',
             'x-log-steps': JSON.stringify([
               { name: 'a', lines: 40 },
               { name: 'b', lines: 60 },
             ]),
           },
         }),
-      () => new Response('\u001b[31mline 98\u001b[0m\nline 99\nline 100\n'),
+      () =>
+        new Response('\u001b[31mline 98\u001b[0m\nline 99\nline 100\n', {
+          headers: { 'content-type': 'text/plain; charset=utf-8' },
+        }),
     ])
 
     const outcome = await driver.checkLogs?.(TARGET, {
@@ -116,6 +120,23 @@ describe('TanStack Source checks', () => {
       '/repos/acme/app/ci/runs/run-5/jobs/test%20(shard%3A%201)/logs?from=98&to=100',
     ])
     expect(requests[5]?.headers.get('accept')).toBe('text/plain')
+  })
+
+  // source-driver-context.ts `session.text` took any answer as text, a sign-in page's HTML too.
+  it('shows no log when the answer is not plain text', async () => {
+    const { driver } = sourceDriver([
+      ...headReplies(),
+      () => new Response('<html>Sign in</html>', { headers: { 'content-type': 'text/html' } }),
+    ])
+
+    const outcome = await driver.checkLogs?.(TARGET, { checkIds: ['job:job-11'], tailLines: 3 })
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: [
+        { checkId: 'job:job-11', log: null, detail: expect.stringContaining('could not read') },
+      ],
+    })
   })
 
   // source-driver-checks.ts ended the sentence with "Open its page." for a check with no page.

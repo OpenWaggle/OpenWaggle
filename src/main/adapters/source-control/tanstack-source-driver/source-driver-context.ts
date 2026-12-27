@@ -76,7 +76,7 @@ export interface SourceSession {
   readonly json: <T>(
     request: SourceCall & { readonly schema: DecodingSchema<T> },
   ) => Promise<ChangeRequestOutcome<T>>
-  /** A call with a text answer, such as a job log. */
+  /** A call with a `text/plain` answer, such as a job log. Any other type is unreadable. */
   readonly text: (request: SourceCall) => Promise<ChangeRequestOutcome<SourceText>>
 }
 
@@ -128,7 +128,12 @@ function createSession(client: SourceApiClient, credential: SourceCredential, ho
     text: async (request) => {
       const sent = await send(request)
       if (!sent.ok) return sent.failure
-      const { body, truncated, headers } = sent.answer
+      const { body, truncated, headers, status } = sent.answer
+      // A proxy's or a sign-in page's HTML, or a JSON error, is no log.
+      const type = headers.get('content-type')?.split(';')[0]?.trim().toLowerCase()
+      if (type !== 'text/plain') {
+        return sourceChangeRequestFailure(unreadableFailure(host, status), use, sent.write)
+      }
       return ok<SourceText>({ text: body, truncated, headers })
     },
   }
