@@ -236,10 +236,14 @@ describe('TooltipHost', () => {
     moveTo(screen.getByText('Elsewhere'))
     fireEvent.keyDown(document.body, { key: 'Tab' })
     act(() => button('Copy').focus())
-    vi.spyOn(button('Copy'), 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 100, 20, 20))
+    const place = vi.spyOn(button('Copy'), 'getBoundingClientRect')
+    place.mockReturnValue(new DOMRect(0, 100, 20, 20))
     fireEvent.scroll(screen.getByTestId('scroller'))
     expect(tooltip()).toHaveTextContent('Copy')
     expect(tooltip()).toHaveStyle({ top: '126px' })
+    place.mockReturnValue(new DOMRect(0, 200, 20, 20))
+    fireEvent.scroll(document)
+    expect(tooltip()).toHaveStyle({ top: '226px' })
   })
 
   it('reads a title inside a shadow root, and the one around it when that says nothing new', () => {
