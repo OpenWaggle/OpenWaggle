@@ -8,7 +8,7 @@ kind: "guide"
 
 The **Pull requests** page lists the open pull and merge requests you take part in on every GitHub, GitLab and TanStack Source host you connected, whether or not a session works on them. Pick one to read its conversation, review its code, re-run its checks, merge it, or start a session on its branch. It is the place to go through your review queue. To open a request for a session's own branch, or to follow one from a session, use the [Session Summary and the inspector](/docs/developer-workflow/pull-requests) instead.
 
-The page reads each host with its own credential: for GitHub, the one you chose in [Choose the GitHub credential](/docs/developer-workflow/pull-requests#choose-the-github-credential). Everything you do here acts as that account, as if you did it on the host's site. See [GitLab and TanStack Source](#gitlab-and-tanstack-source) for what those hosts list.
+The page reads each host with its own credential. For GitHub that is the one you chose in [Choose the GitHub credential](/docs/developer-workflow/pull-requests#choose-the-github-credential). Everything you do here acts as that account, as if you did it on the host's site. [What each host offers](#what-each-host-offers) lists what GitLab and TanStack Source do differently.
 
 ## Open the page
 
@@ -17,6 +17,8 @@ Click **Pull requests** under **Pages** in the sidebar. Its row shows how many o
 The list sits on the left and the open request on the right. Until you pick one, the right side says **Choose a request to read it here.** When the page is narrower than 672 pixels, it shows one side at a time. Picking a request opens it over the list. The **X** button in its header, **Back to the list**, takes you back to the row you came from. `Escape` does the same, except while you type in a field or a menu is open, where it acts on the field or the menu.
 
 If no source control host is connected, the page says **No source control host connected** and offers **Open Connections**, which opens **Settings > Connections**.
+
+The page lists a host once OpenWaggle has a credential for it. A host with none, such as a GitLab host that `glab` is not signed in to, stays off the page. **Settings > Connections > Source control** still lists it, so you can sign in there.
 
 ## Find a request
 
@@ -54,7 +56,7 @@ Saved views show under the tabs. Click one to open its tab and filters. The view
 
 ### When a host cannot be read
 
-A host that fails gets one quiet row in the list, with the host's name and its reason, and the other hosts' requests still show. **Open Settings > Connections** appears when you need to sign in. Otherwise **Retry** reads it again. When GitHub limits how often OpenWaggle reads, the row says when to try again.
+A host that fails gets one quiet row in the list, with the host's name and its reason, and the other hosts' requests still show. **Open Settings > Connections** appears when you need to sign in. Otherwise **Retry** reads it again. When the host limits how often OpenWaggle reads, the row says when to try again.
 
 A host that cannot answer a tab, such as one that cannot tell which requests wait on your review, says so in one line with nothing to press. It is not a failure, and the other hosts' requests show as usual.
 
@@ -64,7 +66,7 @@ The request's header shows its title and number, a state badge (**Open**, **Draf
 
 When the detail is narrow, **Details** beside the branches shows or hides the repository, reviewers and labels, so the actions and the tabs stay in view.
 
-The actions stay on one line at every width. As the detail narrows, **GitHub** and then **Watch** show their icon alone, then the buttons lose their icons, then **Watch** and **GitHub** move into the **…** menu. Once a session works on the request, **Open in Changes** and **Work on this** follow them. **Watch** shows only once a session works on the request, and **Open in Changes** only while that session has the request's branch checked out. A **Work on this** that starts the first session stays in the line. On the narrowest detail, the merge button says its method's short name, such as **Squash**. A button keeps its name when it shows its icon alone or moves into the menu, so pointing at it or a screen reader still says what it does. An action that is off in the line is off in the menu too, and choosing it says why under the actions.
+The actions stay on one line at every width. As the detail narrows, the host's button, such as **GitHub**, and then **Watch** show their icon alone, then the buttons lose their icons, then **Watch** and the host's button move into the **…** menu. Once a session works on the request, **Open in Changes** and **Work on this** follow them. **Watch** shows only once a session works on the request, and **Open in Changes** only while that session has the request's branch checked out. A **Work on this** that starts the first session stays in the line. On the narrowest detail, the merge button says its method's short name, such as **Squash**. A button keeps its name when it shows its icon alone or moves into the menu, so pointing at it or a screen reader still says what it does. An action that is off in the line is off in the menu too, and choosing it says why under the actions.
 
 The detail has four tabs: **Conversation**, **Code**, **Checks** and **Commits**. Each tab's label carries a count: comments, changed files, failed checks or passed out of all, and commits. The Left and Right arrow keys, `Home` and `End` move between them. A tab shows only when the request's host can read that part, so a host that keeps no checks has no **Checks** tab. **Conversation** always shows, since it starts with the description. When it is the only tab, the detail shows it without a tab row.
 
@@ -79,7 +81,7 @@ The open request's details and checks update every minute while the window is sh
 - To react, choose **Add a reaction** and pick one of eight. Click a reaction you gave to take it back.
 - To edit your own comment or review, use its pencil, **Edit this comment** or **Edit this review**.
 
-`Cmd+Enter` on macOS or `Ctrl+Enter` on Windows and Linux sends, and `Escape` cancels. If GitHub refuses, the sentence shows under the field and your text stays.
+`Cmd+Enter` on macOS or `Ctrl+Enter` on Windows and Linux sends, and `Escape` cancels. If the host refuses, the sentence shows under the field and your text stays.
 
 The description and comments show their Markdown formatted. A table fits its comment and wraps its text. When the detail is narrow, or a table has more columns than fit, the table scrolls sideways inside its comment, and the page itself never scrolls sideways.
 
@@ -97,7 +99,7 @@ The tab keeps showing the commit it opened on, so the code does not change under
 
 The tree reads the request's files 100 at a time. The toolbar counts what it has read, such as `100 of 327 files`, and **Load more files** at the end of the tree reads the next 100. GitHub lists at most 3,000 files for a request. For a larger one, the toolbar says `Only 3,000 of 3,109 files listed`, the end of the tree says **GitHub lists only the first 3,000 files, so 109 more files are not listed here.**, and **See all files on GitHub** opens the whole list.
 
-After a push, the tree reads no more pages until you choose **Load new commits**, and its end says how many files it has not listed. A file you had not opened yet still shows as it was at the commit you see. For that, OpenWaggle asks GitHub to compare the commit with the base branch, and GitHub compares only the first 300 files. A file past them says so and sends you to GitHub.
+After a push, the tree reads no more pages until you choose **Load new commits**, and its end says how many files it has not listed. A file you had not opened yet still shows as it was at the commit you see. For that, OpenWaggle asks GitHub to compare the commit with the base branch, and GitHub compares only the first 300 files. A file past them says so and sends you to GitHub. TanStack Source cannot read an older commit, so there such a file says **This file was not read before the new commits arrived. Load them to read it.**
 
 ### Write a review
 
@@ -106,7 +108,7 @@ After a push, the tree reads no more pages until you choose **Load new commits**
 3. Add as many comments as you need. The bar above the files counts them, such as **2 draft comments, kept until you submit the review.**
 4. Choose **Submit review**. Add a summary if you like, pick **Comment**, **Approve** or **Request changes**, and choose **Submit review**.
 
-On your own pull request GitHub takes only a comment, so the form offers no choice and says **This review is a comment.**
+The form offers only the verdicts the host and your permissions allow. With one left, it offers no choice and names it, such as **This review is a comment.** That is what you see on your own pull request on GitHub, which takes only a comment there.
 
 OpenWaggle keeps a review's draft on this computer until you submit it. It stays after you quit the app, and every window shows the same draft. A draft holds up to 200 comments.
 
@@ -114,17 +116,17 @@ A draft comment whose lines are gone after **Load new commits** becomes outdated
 
 A comment you were still writing when you chose **Load new commits** moves above the files and keeps its text. It cannot go on the old lines. Select lines in the new commits to put it there, or choose **Discard**.
 
-Once GitHub takes the review, OpenWaggle removes from the draft the comments it sent, the outdated comments and the summary. A comment or summary you wrote in another window while the review was sending stays in the draft.
+Once the host takes the review, OpenWaggle removes from the draft the comments it sent, the outdated comments and the summary. A comment or summary you wrote in another window while the review was sending stays in the draft.
 
 ### Checks and commits
 
-**Checks** lists the checks of the head commit, grouped as **Failed**, **Running**, **Passed** and **Skipped**. Each check can show the last lines of its log, with a link to the whole log on the site that ran it. A check whose log or re-run its host does not keep shows no **Log** or re-run button. That covers a commit status or another service's check on GitHub, and a check TanStack Source copies from GitHub. Its link opens the check on the site that ran it. **Re-run failed** runs every failed check that can re-run, and each such failed or passed check has its own re-run button. GitHub takes a few seconds to list a re-run. Until it does, for up to 2 minutes, the check moves under **Running**, reads **Re-running…** and offers no **Log**. When the host refuses to re-run a check, the check's row says why, and the check stays where it was.
+**Checks** lists the checks of the head commit, grouped as **Failed**, **Running**, **Passed** and **Skipped**. Each check can show the last lines of its log, with a link to the whole log on the site that ran it. A check whose log or re-run its host does not keep shows no **Log** or re-run button, and its link opens it on the site that ran it. On GitHub that is a commit status or another service's check. On GitLab it is a status another service set, and a pipeline row has no **Log** of its own, since its jobs hold the logs. On TanStack Source it is a check copied from GitHub. **Re-run failed** runs every failed check that can re-run, and each such failed or passed check has its own re-run button. The host takes a few seconds to list a re-run. Until it does, for up to 2 minutes, the check moves under **Running**, reads **Re-running…** and offers no **Log**. When the host refuses to re-run a check, the check's row says why, and the check stays where it was.
 
 **Commits** lists the request's commits, oldest first, each with its checks, author, time and short SHA. **Load more commits** reads the rest of a long list.
 
 ## Change a request
 
-A control shows only when GitHub and your permissions on the repository allow it.
+A control shows only when the host can make that change and, where the host says, your permissions on the repository allow it. TanStack Source does not say what you may do, so it shows every control it has, and refuses a change you may not make.
 
 - **Title and base branch.** Click the pencil beside the title, **Edit title**. The title turns into a **Title** field in place. While the request is open, a **Base branch** field sits beside it, on a host that can move a request to another branch. GitLab calls it **Target branch**, and TanStack Source edits the title only. Change either, then choose **Save**.
 - **Description.** The header does not edit the description. Click the pencil on the description's card at the top of **Conversation**, **Edit description**, change the text in place and choose **Save**.
@@ -167,7 +169,7 @@ The page has already read the request again by then. Before you merge again, loo
 The worktree's branch depends on where the request comes from:
 
 - A request from a branch of the repository itself gets a local branch with the same name, which tracks that branch. A push from the session updates the request.
-- A request from a fork gets a local branch named `pr-NUMBER-BRANCH`, which tracks nothing.
+- A request from a fork gets a local branch named `pr-NUMBER-BRANCH` (`mr-NUMBER-BRANCH` on GitLab), which tracks nothing.
 
 OpenWaggle makes the branch without touching the project's own folder. It refuses, and says what to do, when the branch is checked out in another folder, when your local branch has commits the request lacks, when the request is merged or closed, or when another OpenWaggle process is changing the repository and does not finish in time. That refusal names the process.
 
@@ -192,10 +194,27 @@ You can read, review, change and merge any request your account can see, whether
 
 To work on such a request, add a clone of its repository as a project. Its rows then lose the icon, the header loses **Not a project**, and **Work on this** turns on.
 
-## GitLab and TanStack Source
+## What each host offers
 
-GitLab merge requests list across the host under the same tabs as GitHub's pull requests. A GitLab row shows **GL** before the repository and numbers the request as `!212`. **Other** leaves out the merge requests that only mention you or that you only commented on, because GitLab cannot list those.
+The page works the same way on GitHub, GitLab and TanStack Source, but a control or a tab the host cannot fill does not show. GitHub has everything this page describes. This table lists where the other two differ.
 
-On a self-managed GitLab older than version 17, **Mine** holds only the merge requests you opened, and **Needs my review** also holds the ones you already reviewed.
+| | GitLab | TanStack Source |
+| --- | --- | --- |
+| Request and number | Merge request, `!212`, with **GL** before the repository | Pull request, `#212`, with **SRC** before the repository |
+| Credential | Your `glab` sign-in only | A token saved in Settings, then `SRC_TOKEN` on `src`'s default host, then your `src` sign-in |
+| Review verdicts | **Comment** and **Approve** | **Comment**, **Approve** and **Request changes** |
+| Merge methods | **Create a merge commit** and **Squash and merge**. **Update branch by rebase** is the only update | All three, and both updates |
+| **Merge when checks pass** | Yes | No. **Turn off auto-merge** stops one turned on elsewhere |
+| **Delete branch** | While the branch still exists | No |
+| Base branch | Changed in **Target branch** | Cannot be changed |
+| Code after a push | Read at the commit you see | A file you had not opened waits for **Load new commits** |
+| **Viewed** box and inline images | No. An image links to GitLab | No. An image links to TanStack Source |
+| Reactions | On comments, not on reviews or approvals | None |
+| Checks icon and review state on a row | Shown | Not shown. Open the request to see its checks |
+| Commits | Each with its checks | The newest 250, with no checks per commit |
 
-TanStack Source pull requests list across the host too. A TanStack Source row shows **SRC** before the repository. Each tab reads up to 100 requests for each way you take part: you opened it, it is assigned to you, your review was asked, or it mentions you. A request you opened on GitHub that TanStack Source synced counts as yours. The list shows no checks icon on a TanStack Source row. Open the request to see its checks.
+GitLab lists merge requests across the host under the same tabs. **Other** leaves out the merge requests that only mention you or that you only commented on, because GitLab cannot list those. On a self-managed GitLab older than version 17, **Mine** holds only the merge requests you opened, and **Needs my review** also holds the ones you already reviewed.
+
+TanStack Source lists pull requests across the host too. Each tab reads up to 100 requests for each way you take part: you opened it, it is assigned to you, your review was asked, or it mentions you. **Other** leaves out the requests you only commented on. A request you opened on GitHub that TanStack Source synced counts as yours. A repository that TanStack Source syncs from GitHub lists each request twice, once under each host. The **Checks** filter leaves out TanStack Source requests, because the list does not say how their checks stand.
+
+On GitLab and TanStack Source, OpenWaggle applies some filters to the requests it read instead of asking the host. A filtered group can then show fewer requests than it read, and **Show more** can still find more.
