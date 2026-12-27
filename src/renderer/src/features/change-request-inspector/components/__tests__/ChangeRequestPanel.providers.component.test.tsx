@@ -21,6 +21,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
 
 const SOURCE_URL = 'https://source.tanstack.com/@o/r/pull/7'
 const GITLAB_URL = 'https://gitlab.com/o/r/-/merge_requests/7'
+const SELF_HOSTED_URL = 'https://git.example.org/o/r/-/merge_requests/7'
 
 function showInspector(requestUrl: string) {
   renderWithQueryClient(
@@ -85,5 +86,29 @@ describe('the inspector on each provider', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The provider timed out.')
     expect(screen.getByRole('button', { name: 'Open on TanStack Source' })).toBeInTheDocument()
+  })
+
+  // Failed against openOnLabel in inspector-links.tsx, which fell back to providerOfUrl and named
+  // GitLab for any address with GitLab's path, where the Summary's row names the host.
+  it('names the host of a self-hosted GitLab address it cannot read', async () => {
+    inspectorApi.getChangeRequestPanel.mockResolvedValue({
+      ok: false,
+      code: 'unknown',
+      message: 'The provider timed out.',
+    })
+    showInspector(SELF_HOSTED_URL)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The provider timed out.')
+    expect(screen.getByRole('button', { name: 'Open on git.example.org' })).toBeInTheDocument()
+  })
+
+  it('names GitLab on a self-hosted server the Host read the request through', async () => {
+    inspectorApi.getChangeRequestPanel.mockResolvedValue(
+      snapshotOn('gitlab', 'git.example.org', SELF_HOSTED_URL),
+    )
+    showInspector(SELF_HOSTED_URL)
+
+    expect(await screen.findByText('!7')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open on GitLab' })).toBeInTheDocument()
   })
 })

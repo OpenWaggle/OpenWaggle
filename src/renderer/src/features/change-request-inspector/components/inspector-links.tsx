@@ -4,7 +4,10 @@ import type {
 } from '@shared/types/change-request-conversation'
 import type { SourceControlProviderId } from '@shared/types/git'
 import { linkedChangeRequestIdentityFromUrl } from '@shared/utils/change-request-url'
-import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
+import {
+  changeRequestSite,
+  getChangeRequestTerminology,
+} from '@shared/utils/source-control-presentation'
 import { ExternalLink } from 'lucide-react'
 import type { ComponentProps, ReactNode } from 'react'
 import type { SourceControlAttentionNotice } from '@/features/session-summary/components'
@@ -34,13 +37,15 @@ export interface InspectorContext {
   readonly commentActions?: (comment: ChangeRequestComment) => ReactNode
 }
 
+/**
+ * The site a request is on. `provider` is the one the Host read the request through, so it is
+ * named on any host. Without one, the address says it as the Summary's rows say it
+ * (`changeRequestSite`): its provider on that provider's public host, else its host, since a path
+ * shape alone does not make a self-hosted server GitLab's.
+ */
 export function providerName(provider: SourceControlProviderId | null, url: string) {
   if (provider !== null) return getChangeRequestTerminology(provider).providerName
-  try {
-    return new URL(url).hostname
-  } catch {
-    return 'the provider'
-  }
+  return changeRequestSite(providerOfUrl(url), url, 'address') ?? 'the provider'
 }
 
 function hostOf(url: string) {
@@ -52,9 +57,8 @@ function hostOf(url: string) {
 }
 
 /**
- * The site a link of the request opens: the request's provider for a link on its host, else the
- * link's host name, such as github.com for a TanStack Source check copied from GitHub. (Naming
- * public hosts by their provider would add `publicSourceControlProvider` to the first load.)
+ * The site a link of the request opens: the request's site for a link on its host, else the
+ * link's host name, such as github.com for a TanStack Source check copied from GitHub.
  */
 export function linkSiteName(provider: SourceControlProviderId | null, url: string, link: string) {
   const host = hostOf(link)
@@ -71,9 +75,9 @@ export function providerOfUrl(url: string) {
   return provider
 }
 
-/** "Open on GitHub": the provider's name where it is known, else the address's host. */
+/** "Open on GitHub", or "Open on git.example.org" for an address the Host has not read. */
 export function openOnLabel(provider: SourceControlProviderId | null, url: string) {
-  return `Open on ${providerName(provider ?? providerOfUrl(url), url)}`
+  return `Open on ${providerName(provider, url)}`
 }
 
 export function requestNoun(provider: SourceControlProviderId | null) {

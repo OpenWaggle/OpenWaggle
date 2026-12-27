@@ -71,8 +71,10 @@ function ChangeRequestPanelHeader({
 }) {
   const url = controller.selected?.url ?? null
   const limitedUntil = useReadRateLimit(url, tab)
-  const provider = controller.snapshot?.provider.id ?? (url === null ? null : providerOfUrl(url))
-  const site = providerName(provider, url ?? '')
+  const read = controller.snapshot?.provider.id ?? null
+  const provider = read ?? (url === null ? null : providerOfUrl(url))
+  // The site by the provider the Host read the request through, else by its address.
+  const site = providerName(read, url ?? '')
   const noun = requestNoun(provider)
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
@@ -158,7 +160,7 @@ function PlainLinkBody({ ownerKey, url }: { readonly ownerKey: string; readonly 
         OpenWaggle cannot read requests on this host, so the Session keeps this one as a link.
       </p>
       <p className="break-all font-mono text-xs text-text-tertiary">{url}</p>
-      {/* Its host is no known provider, whatever its path looks like, so the label names the host. */}
+      {/* No driver reads its host, so the label names the site its address says: the host. */}
       <ChangeRequestWebsiteButton
         ownerKey={ownerKey}
         url={url}
