@@ -3,7 +3,7 @@ import type {
   ChangeRequestReviewCommentDraft,
   ChangeRequestReviewInput,
 } from '@shared/types/change-request-conversation'
-import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
+import type { ChangeRequestFailure, ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type { JsonObject } from '@shared/types/json'
 import { type GitlabApi, mergeRequestPath } from './gitlab-api-client'
 import { gitlabFailure } from './gitlab-api-failure'
@@ -234,5 +234,29 @@ export async function submitReview(
   }
   const written = await writeComments(api, target, input)
   if (!written.ok) return written
-  return input.verdict === 'approve' ? approve(api, target, input.expectedHeadCommit) : ok(null)
+  if (input.verdict !== 'approve') return ok(null)
+  const approved = await approve(api, target, input.expectedHeadCommit)
+  return approved.ok ? approved : approvalAfterComments(approved, commentsWritten(input))
+}
+
+/** The comments a review writes before its approval: each line comment, and the body. */
+function commentsWritten(input: ChangeRequestReviewInput) {
+  return input.comments.length + (input.body.trim() === '' ? 0 : 1)
+}
+
+/**
+ * An approval GitLab refused after the review's comments went out. The failure says they are
+ * published, so a retry of the whole review does not post them twice.
+ */
+function approvalAfterComments(failure: ChangeRequestFailure, written: number) {
+  if (written === 0) return failure
+  const published = written === 1 ? '1 comment was' : `${written} comments were`
+  return gitlabFailure(
+    failure.code,
+    `${failure.message} ${published} published; the approval was not recorded.`,
+    {
+      ...(failure.attention === undefined ? {} : { attention: failure.attention }),
+      ...(failure.retryAt === undefined ? {} : { retryAt: failure.retryAt }),
+    },
+  )
 }

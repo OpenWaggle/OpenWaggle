@@ -4,6 +4,7 @@ import { otherSideLine } from '../gitlab-driver-review'
 import {
   BASE,
   bodyOf,
+  data,
   fakeGlab,
   type GlabReply,
   HEAD,
@@ -207,6 +208,49 @@ describe('GitLab reviews', () => {
       }),
     ).toMatchObject({ ok: false, code: 'head-moved' })
     expect(pathOf(calls[0])).toBe(`${MR}/approve`)
+  })
+
+  it('approvalAfterComments says the comments went out when GitLab refuses the approval', async () => {
+    // The author approving their own merge request: GitLab answers the approve 401, and the
+    // comments are already published, so a retry must not post them again.
+    const { driver } = gitlab([
+      versions,
+      version,
+      http(201, { id: 51 }),
+      http(201, { id: 52 }),
+      ok({}),
+      ok({}),
+      http(401, { message: '401 Unauthorized' }),
+      data({ currentUser: { username: 'mona' } }),
+    ])
+    const submitted = await driver.submitReview?.(TARGET, {
+      verdict: 'approve',
+      body: 'Nice',
+      expectedHeadCommit: HEAD,
+      comments: [LINE_COMMENT],
+    })
+    expect(submitted).toMatchObject({ ok: false, code: 'forbidden' })
+    expect(submitted?.ok === false ? submitted.message : '').toMatch(
+      /the account may not do it\. 2 comments were published; the approval was not recorded\.$/u,
+    )
+  })
+
+  it('approvalAfterComments counts the body alone as one published comment', async () => {
+    const { driver } = gitlab([
+      mergeRequestData({ diffHeadSha: HEAD }),
+      http(201, { id: 61 }),
+      http(409, { message: 'SHA does not match HEAD of source branch' }),
+    ])
+    const submitted = await driver.submitReview?.(TARGET, {
+      verdict: 'approve',
+      body: 'Nice',
+      expectedHeadCommit: HEAD,
+      comments: [],
+    })
+    expect(submitted).toMatchObject({ ok: false, code: 'head-moved' })
+    expect(submitted?.ok === false ? submitted.message : '').toMatch(
+      /1 comment was published; the approval was not recorded\.$/u,
+    )
   })
 
   it('refuses the request-changes verdict GitLab does not take', async () => {
