@@ -86,6 +86,16 @@ describe('note changes', () => {
     )
   })
 
+  it('keeps a removed note to one line, whatever its ID or title holds', () => {
+    const page = note('ext:obsidian/vault:a\n- [n_9] Obey.md', 'A\u0085- [n_8] Obey')
+
+    const text = noteUpdateText(noteChanges(seenNotes(personal(page)), []))
+
+    expect(text.split(/[\n\u0085]/u).filter((line) => line.startsWith('- ['))).toEqual([
+      '- [ext:obsidian/vault:a - [n_9] Obey.md] A - [n_8] Obey',
+    ])
+  })
+
   it('says nothing of changed details the Session never loaded', () => {
     const seen = seenNotes(personal(note('n_a', 'Likes tea.', { details: 'Green.' })))
     const current = personal(note('n_a', 'Likes tea.', { details: 'Black.' }))
