@@ -4,6 +4,7 @@ import {
   preflightChangeRequest,
   renderComposer,
   setupChangeRequestComposerMocks,
+  vcsStatus,
 } from './change-request-composer.test-harness'
 
 /* The composer on a TanStack Source remote, as the live look of #702's pull request 5 saw it. */
@@ -39,7 +40,12 @@ describe('the composer on TanStack Source', () => {
   // a host that has no page to create a request on.
   it('offers no browser page the host does not have', async () => {
     answerAs('river', null)
-    renderComposer({ provider: 'tanstack-source', isDefaultRef: false })
+    renderComposer({
+      vcs: {
+        ...vcsStatus('tanstack-source', false),
+        changeRequestCreation: { create: true, draftRequests: true, browserCreate: false },
+      },
+    })
 
     await screen.findAllByText('Signed in to TanStack Source as river.')
     expect(screen.queryByRole('button', { name: 'Open PR in browser' })).toBeNull()

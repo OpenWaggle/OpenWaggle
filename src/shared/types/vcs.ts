@@ -19,8 +19,13 @@ export * from './source-control'
 
 // --- VCS status: Local/Remote split (WS2, ADR 0012) ---
 
-/** Whether the branch's host can create a request, and a draft one (ADR 0109). */
-export type ChangeRequestCreation = Pick<ChangeRequestCapabilities, 'create' | 'draftRequests'>
+/**
+ * Whether the branch's host can create a request, and a draft one (ADR 0109), and whether its site
+ * has a page that opens a new request from an address (`browserCreate`).
+ */
+export type ChangeRequestCreation = Pick<ChangeRequestCapabilities, 'create' | 'draftRequests'> & {
+  readonly browserCreate: boolean
+}
 
 export interface VcsWorkingTreeFile {
   readonly path: string

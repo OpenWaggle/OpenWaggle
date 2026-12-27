@@ -1,5 +1,15 @@
 import type { OpenChangeRequestPayload, SourceControlProviderId } from '../types/git'
 
+/**
+ * Whether a provider's site has a page that opens a new request from an address carrying its
+ * fields. TanStack Source's page for a new pull request takes no fields from an address.
+ */
+export const BROWSER_CREATE: Readonly<Record<SourceControlProviderId, boolean>> = {
+  github: true,
+  gitlab: true,
+  'tanstack-source': false,
+}
+
 export function buildHostedChangeRequestUrl(
   provider: SourceControlProviderId,
   repositoryUrl: string,
@@ -22,8 +32,7 @@ export function buildHostedChangeRequestUrl(
     return url.toString()
   }
 
-  // TanStack Source's page for a new pull request takes no fields from an address.
-  if (provider === 'tanstack-source' || payload.headRepository) return null
+  if (!BROWSER_CREATE[provider] || payload.headRepository) return null
   const url = new URL(`${repositoryUrl}/-/merge_requests/new`)
   if (headRefAvailableRemotely) {
     url.searchParams.set('merge_request[source_branch]', payload.headRef)

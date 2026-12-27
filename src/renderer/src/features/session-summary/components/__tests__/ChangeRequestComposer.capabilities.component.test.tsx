@@ -41,13 +41,13 @@ describe('creating a request on a host by its flags', () => {
   // Fails against ChangeRequestStatusRow in SessionChangeRequestSections.tsx, which drew Create
   // for every host.
   it('offers no Create row for a host that cannot create', () => {
-    renderRow({ create: false, draftRequests: false })
+    renderRow({ create: false, draftRequests: false, browserCreate: true })
 
     expect(screen.queryByRole('button', { name: 'Create PR' })).toBeNull()
   })
 
   it.each([
-    ['can create', { create: true, draftRequests: false }],
+    ['can create', { create: true, draftRequests: false, browserCreate: true }],
     ['has no driver', null],
     ['was not resolved', undefined],
   ] as const)('offers Create for a host that %s', (_case, creation) => {
@@ -58,15 +58,39 @@ describe('creating a request on a host by its flags', () => {
   // Fails against CreationActions in ChangeRequestComposerActions.tsx, which always drew Create
   // draft.
   it('leaves Create draft out for a host without drafts', async () => {
-    renderComposer({ vcs: statusWith({ create: true, draftRequests: false }) })
+    renderComposer({ vcs: statusWith({ create: true, draftRequests: false, browserCreate: true }) })
 
     expect(await screen.findByRole('button', { name: 'Create PR' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create draft PR' })).toBeNull()
   })
 
   it('offers Create draft for a host with drafts', async () => {
-    renderComposer({ vcs: statusWith({ create: true, draftRequests: true }) })
+    renderComposer({ vcs: statusWith({ create: true, draftRequests: true, browserCreate: true }) })
 
     expect(await screen.findByRole('button', { name: 'Create draft PR' })).toBeInTheDocument()
+  })
+
+  // Failed against ChangeRequestComposer.tsx, which decided the browser button by the provider id
+  // (`!== 'tanstack-source'`) and drew it for any host the Host said has no page.
+  it('offers no browser page a host says it does not have', async () => {
+    // A GitHub status: the flag, not the provider, decides.
+    renderComposer({
+      vcs: {
+        ...vcsStatus('github', false),
+        changeRequestCreation: { create: true, draftRequests: true, browserCreate: false },
+      },
+    })
+
+    expect(await screen.findByRole('button', { name: 'Create PR' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open PR in browser' })).toBeNull()
+  })
+
+  it.each([
+    ['has the page', { create: true, draftRequests: true, browserCreate: true }],
+    ['was not resolved', undefined],
+  ] as const)('offers the browser page for a host that %s', async (_case, creation) => {
+    renderComposer({ vcs: statusWith(creation) })
+
+    expect(await screen.findByRole('button', { name: 'Open PR in browser' })).toBeInTheDocument()
   })
 })

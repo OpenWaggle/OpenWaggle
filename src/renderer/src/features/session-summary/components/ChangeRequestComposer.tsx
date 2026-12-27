@@ -126,9 +126,7 @@ export function ChangeRequestComposer(props: ChangeRequestComposerProps) {
               (composer.createFeatureBranch && composer.branchName.trim().length === 0),
             onCreate: (draft) => void composer.create(draft),
             draftRequests: props.vcsStatus?.changeRequestCreation?.draftRequests !== false,
-            // TanStack Source's new pull request page takes nothing from an address
-            // (change-request-browser-url.ts), so there is no page to open.
-            browserPage: props.vcsStatus?.sourceControlProvider?.id !== 'tanstack-source',
+            browserPage: props.vcsStatus?.changeRequestCreation?.browserCreate !== false,
             pendingResourceRecord: composer.pendingResourceRecord !== null,
             requestCreated: composer.requestCreated,
             onRetryResourceRecord: composer.retryResourceRecord,

@@ -134,7 +134,7 @@ describe('source-control part of the VCS status', () => {
 
     await expect(resolveOpenChangeRequest('/create', 'feature', REMOTE)).resolves.toMatchObject({
       changeRequest: null,
-      changeRequestCreation: { create: true, draftRequests: false },
+      changeRequestCreation: { create: true, draftRequests: false, browserCreate: true },
     })
   })
 

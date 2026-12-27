@@ -1,6 +1,7 @@
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import type { LocalVcsStatus } from '@shared/types/git'
 import type { ChangeRequestCreation } from '@shared/types/vcs'
+import { BROWSER_CREATE } from '@shared/utils/change-request-browser-url'
 import { sourceControlRepositoryKey } from '@shared/types/source-control'
 import { createLogger } from '../../logger'
 import type { PrimaryRemote } from './primary-remote'
@@ -36,6 +37,7 @@ async function changeRequestCreationFor(provider: SourceControlProviderId) {
   const creation: ChangeRequestCreation = {
     create: outcome.value.create,
     draftRequests: outcome.value.draftRequests,
+    browserCreate: BROWSER_CREATE[provider],
   }
   return creation
 }
