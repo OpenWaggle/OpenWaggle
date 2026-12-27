@@ -224,6 +224,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **memory:** load a pinned vault page with its text, not only its title ([#755](https://github.com/OpenWaggle/OpenWaggle/pull/755))
 - **release:** read the PR title of a squash commit with a generated merge subject ([#769](https://github.com/OpenWaggle/OpenWaggle/pull/769))
 - **source-control:** require session revision 41 for the Pull requests page and put it first on existing installs ([#757](https://github.com/OpenWaggle/OpenWaggle/pull/757))
 - **error-reporting:** name process exits in error reports and send their exit code ([#753](https://github.com/OpenWaggle/OpenWaggle/pull/753))
