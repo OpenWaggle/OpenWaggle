@@ -72,7 +72,11 @@ export function changeRequestNumberText(provider: string | null | undefined, num
  */
 export type SiteProviderOrigin = 'host' | 'address'
 
-/** The public hosts, each of which a link's address alone may name. */
+/**
+ * The public hosts, each of which a link's address alone may name. A copy of
+ * `PUBLIC_SOURCE_CONTROL_HOSTS`: reading that list splits `source-control` into one more chunk and
+ * adds about 100 bytes to the first load (`renderer.initial.bytes`).
+ */
 const PUBLIC_HOSTS: Readonly<Partial<Record<string, SourceControlProviderId>>> = {
   'github.com': 'github',
   'gitlab.com': 'gitlab',
