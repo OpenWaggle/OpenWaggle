@@ -19,6 +19,14 @@ import {
   DiscussionsSchema,
   toEntry,
 } from './gitlab-driver-activity-map'
+import {
+  type ApprovalNote,
+  APPROVALS,
+  ApprovalsSchema,
+  type GitlabApprovals,
+  approvalNotes,
+  withApprovals,
+} from './gitlab-driver-approvals'
 import { nodesOf } from './gitlab-driver-schemas'
 
 /*
@@ -33,13 +41,17 @@ const MAX_PAGES = 5
 const ActivityReply = Schema.Struct({
   currentUser: Schema.NullOr(Schema.Struct({ username: Schema.String })),
   ...mergeRequestReply(
-    Schema.Struct({ diffHeadSha: Schema.NullOr(Schema.String), discussions: DiscussionsSchema }),
+    Schema.Struct({
+      diffHeadSha: Schema.NullOr(Schema.String),
+      ...ApprovalsSchema.fields,
+      discussions: DiscussionsSchema,
+    }),
   ).fields,
 })
 
 const ACTIVITY_QUERY = `query MergeRequestActivity($fullPath: ID!, $iid: String!, $first: Int!, $after: String) {
   currentUser { username }
-  project(fullPath: $fullPath) { mergeRequest(iid: $iid) { diffHeadSha ${DISCUSSIONS} } }
+  project(fullPath: $fullPath) { mergeRequest(iid: $iid) { diffHeadSha ${APPROVALS} ${DISCUSSIONS} } }
 }`
 
 class ActivityCollector {
@@ -99,20 +111,37 @@ async function readPage(api: GitlabApi, target: ChangeRequestTarget, after: stri
     viewer: reply.value.currentUser?.username ?? null,
     headCommit: request.value.diffHeadSha,
   }
-  return ok({ scope, discussions: request.value.discussions })
+  return ok({ scope, request: request.value })
+}
+
+/** The activity read so far, with the approvals the first page named. */
+function finished(
+  api: GitlabApi,
+  collector: ActivityCollector,
+  approvals: GitlabApprovals,
+  notes: readonly ApprovalNote[],
+) {
+  return ok(withApprovals(collector.activity(), { host: api.host, approvals, notes }))
 }
 
 export async function readActivity(api: GitlabApi, target: ChangeRequestTarget) {
   const collector = new ActivityCollector()
+  const notes: ApprovalNote[] = []
+  let first: GitlabApprovals | null = null
   let after: string | null = null
   for (let read = 0; read < MAX_PAGES; read += 1) {
     const page = await readPage(api, target, after)
     if (!page.ok) return page
-    const { scope, discussions } = page.value
-    for (const discussion of nodesOf(discussions)) collector.add(toEntry(scope, discussion))
-    if (!discussions.pageInfo.hasNextPage) return ok(collector.activity())
-    after = discussions.pageInfo.endCursor
+    const { scope, request } = page.value
+    first ??= request
+    const discussions = nodesOf(request.discussions)
+    for (const discussion of discussions) collector.add(toEntry(scope, discussion))
+    notes.push(...approvalNotes(discussions))
+    if (!request.discussions.pageInfo.hasNextPage) {
+      return finished(api, collector, first, notes)
+    }
+    after = request.discussions.pageInfo.endCursor
   }
   collector.truncated = true
-  return ok(collector.activity())
+  return first === null ? ok(collector.activity()) : finished(api, collector, first, notes)
 }

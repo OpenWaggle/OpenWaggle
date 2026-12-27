@@ -17,6 +17,7 @@ import {
   mergeRequestReply,
   mergeRequestVariables,
 } from './gitlab-driver-context'
+import { isApprovalId } from './gitlab-driver-approvals'
 import { mutate, restWrite } from './gitlab-driver-mutation'
 import { AWARD_NAMES } from './gitlab-driver-reactions'
 import { idNumber } from './gitlab-driver-schemas'
@@ -39,7 +40,10 @@ function discussionId(threadId: string) {
   return threadId.startsWith('gid://gitlab/Discussion/') && DISCUSSION_ID.test(tail) ? tail : null
 }
 
-function foreignId(what: string) {
+function foreignId(what: string, id = '') {
+  if (isApprovalId(id)) {
+    return gitlabFailure('invalid-target', 'A GitLab approval cannot be edited or reacted to.')
+  }
   return gitlabFailure('invalid-target', `This is not the id of a GitLab ${what} OpenWaggle read.`)
 }
 
@@ -57,7 +61,7 @@ export async function updateComment(
   input: ChangeRequestCommentUpdate,
 ) {
   const note = noteNumber(input.commentId)
-  if (note === null) return foreignId('comment')
+  if (note === null) return foreignId('comment', input.commentId)
   return restWrite(api, target, {
     method: 'PUT',
     path: `${mergeRequestPath(target.repository, target.number)}/notes/${note}`,
@@ -103,7 +107,7 @@ async function awardableOf(
 ) {
   if (subjectId !== undefined) {
     return noteNumber(subjectId) === null
-      ? foreignId('comment')
+      ? foreignId('comment', subjectId)
       : { ok: true as const, value: subjectId }
   }
   const reply = await api.graphql({
