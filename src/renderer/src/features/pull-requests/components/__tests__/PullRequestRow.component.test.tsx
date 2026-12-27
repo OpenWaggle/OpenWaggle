@@ -135,6 +135,17 @@ describe('a request row (story 37)', () => {
     expect(within(button).getByTitle(`acme/${'a'.repeat(80)}#7`)).toContainElement(number)
   })
 
+  // Failed against the mark's className in PullRequestRow.tsx RowPlace, whose text-xs line (16px)
+  // and borders made a GL or SRC row 2px taller than a GitHub row beside it (jsdom has no layout).
+  it("fits the host's mark in the line, so a marked row is a GitHub row's height", () => {
+    const { button } = renderRow(
+      pageRow(7, {
+        repository: { provider: 'gitlab', host: 'gitlab.com', owner: 'acme', repository: 'app' },
+      }),
+    )
+    expect(within(button).getByTitle('GitLab, gitlab.com')).toHaveClass('leading-3.5', 'border')
+  })
+
   it('draws no mark for GitHub, the common case', () => {
     const { button } = renderRow()
     expect(button.querySelector('[title^="GitHub"]')).toBeNull()

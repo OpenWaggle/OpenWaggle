@@ -90,9 +90,11 @@ function RowPlace({ row }: { readonly row: PullRequestRowData }) {
   return (
     <span className="flex min-w-0 items-center gap-2 text-xs text-text-tertiary">
       {mark === null ? null : (
+        // Its 14px line and 1px borders fill the line's 16px, so a marked row is as tall as a
+        // GitHub row and the two line up in one list.
         <span
           title={`${mark.name}, ${row.repository.host}`}
-          className="shrink-0 rounded-sm border border-border-light px-1 font-medium text-text-secondary"
+          className="shrink-0 rounded-sm border border-border-light px-1 leading-3.5 font-medium text-text-secondary"
         >
           <span aria-hidden="true">{mark.mark}</span>
           <span className="sr-only">{mark.name}</span>
