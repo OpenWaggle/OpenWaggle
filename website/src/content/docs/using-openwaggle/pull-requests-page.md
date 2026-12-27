@@ -60,7 +60,7 @@ A host that cannot answer a tab, such as one that cannot tell which requests wai
 
 ## Read a request
 
-The request's header shows its title and number, a state badge (**Open**, **Draft**, **Merged** or **Closed**), and a sentence such as "mkoval wants to merge 3 commits into `main` from `fix-login`". Each branch name has a copy button. Next come the repository, when the request last changed, and the actions. Under them, **Reviewers** shows who was asked and where each stands, **Labels** the labels, and **Merge** what blocks a merge.
+The request's header shows its title and number, a state badge (**Open**, **Draft**, **Merged** or **Closed**), and a sentence such as "mkoval wants to merge 3 commits into `main` from `fix-login`". A request from a fork names its branch with the fork's owner, such as `octo-dev:fix-login`. Each branch name has a copy button. Next come the repository, when the request last changed, and the actions. Under them, **Reviewers** shows who was asked and where each stands, **Labels** the labels, and **Merge** what blocks a merge.
 
 When the detail is narrow, **Details** beside the branches shows or hides the repository, reviewers and labels, so the actions and the tabs stay in view.
 

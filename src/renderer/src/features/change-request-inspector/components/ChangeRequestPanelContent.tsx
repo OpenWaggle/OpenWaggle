@@ -7,6 +7,7 @@ import { changeRequestNumberText } from '@shared/utils/source-control-presentati
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Select } from '@/shared/ui/Select'
+import { headBranchLabel } from '../model/head-branch'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestChecksPane } from './ChangeRequestChecksPane'
 import { ChangeRequestConversationTab } from './ChangeRequestConversationTab'
@@ -14,8 +15,15 @@ import { ChangeRequestInspectorTabs } from './ChangeRequestInspectorTabs'
 import { ChangeRequestMergeControls } from './ChangeRequestMergeControls'
 import { ChangeRequestOverviewTab } from './ChangeRequestOverviewTab'
 import type { InspectorContext } from './inspector-links'
+import { useChangeRequestDetail } from '@/queries/change-request-page-sections'
 import { useChangeRequestAbilities } from './use-change-request-abilities'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
+
+/** The head branch of the request the inspector shows, with a fork's owner once its detail says. */
+function useHeadBranchLabel(details: VcsChangeRequestDetails) {
+  const { outcome } = useChangeRequestDetail(details.url)
+  return outcome?.ok === true ? headBranchLabel(outcome.value.detail) : details.headRef
+}
 
 const STATE_PRESENTATION: Readonly<
   Record<
@@ -85,7 +93,7 @@ function RequestIdentity({
   readonly account: string | null
 }) {
   const state = STATE_PRESENTATION[details.state]
-  const branches = `${details.headRef} → ${details.baseRef}`
+  const branches = `${useHeadBranchLabel(details)} → ${details.baseRef}`
   return (
     <>
       <h3
