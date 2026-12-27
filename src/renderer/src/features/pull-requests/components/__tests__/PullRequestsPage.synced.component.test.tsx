@@ -6,7 +6,7 @@ import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
-import { act, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { NO_FILTERS } from '../../lib/pull-request-filters'
 import { pageList, pageRow } from '../../lib/__tests__/pull-requests.test-utils'
@@ -218,5 +218,61 @@ describe("a synced row's Sessions", () => {
     expect(
       await screen.findByRole('button', { name: '2 sessions, 1 watching' }, { timeout: 5000 }),
     ).toBeInTheDocument()
+  })
+})
+
+describe("the detail's switch between a synced request's copies", () => {
+  const copyShown = () =>
+    within(screen.getByRole('group', { name: 'Showing the copy on' }))
+      .getAllByRole('button')
+      .map((button) => [button.textContent, button.getAttribute('aria-pressed')])
+
+  // Failed against ChangeRequestDetailSlot.tsx with no PullRequestCopySwitch: the detail named one
+  // copy and offered no way to the other.
+  it('shows which copy is open, and opens the other, as a new entry in the history', async () => {
+    await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
+    const page = await renderPullRequestsPage(`?request=${encodeURIComponent(GITHUB.url)}`)
+
+    await waitFor(() =>
+      expect(copyShown()).toEqual([
+        ['GitHub', 'true'],
+        ['TanStack Source', 'false'],
+      ]),
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'TanStack Source' }))
+
+    await waitFor(() => expect(page.router.state.location.search).toEqual({ request: SOURCE.url }))
+    expect(copyShown()).toEqual([
+      ['GitHub', 'false'],
+      ['TanStack Source', 'true'],
+    ])
+    // The detail below reads the Source copy from its own host.
+    await waitFor(
+      () =>
+        expect(
+          api.readChangeRequest.mock.calls.some(
+            ([target, request]) => target.url === SOURCE.url && request === 'detail',
+          ),
+        ).toBe(true),
+      { timeout: 5000 },
+    )
+    page.router.history.back()
+    await waitFor(() => expect(page.router.state.location.search).toEqual({ request: GITHUB.url }))
+  })
+
+  it('has no switch for a request on one host, nor once the copies part', async () => {
+    await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
+    const page = await renderPullRequestsPage(`?request=${encodeURIComponent(GITHUB.url)}`)
+    await screen.findByRole('group', { name: 'Showing the copy on' })
+
+    await hostsAnswer(
+      page,
+      part('github', [GITHUB]),
+      part('tanstack-source', [copyOn('tanstack-source', '05ac9e2')]),
+    )
+
+    await waitFor(() =>
+      expect(screen.queryByRole('group', { name: 'Showing the copy on' })).toBeNull(),
+    )
   })
 })

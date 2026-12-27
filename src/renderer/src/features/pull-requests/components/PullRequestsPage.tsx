@@ -145,6 +145,8 @@ export function PullRequestsPage() {
             listHidden={!showList}
             // A narrow page shows the list instead of the request, so the list's control goes back.
             onToggleList={narrow ? null : () => setListHidden(!listHidden)}
+            copies={lists.copies.get(selected)}
+            onOpen={open}
           />
         )}
       </section>
