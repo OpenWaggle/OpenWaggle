@@ -5,6 +5,7 @@ import {
   git,
   repositories,
 } from '../../../application/__tests__/change-request-work-on.test-support'
+import { runGit } from '../../../adapters/git/run-git'
 import { checkoutChangeRequestWithGit } from '../change-request-git-checkout'
 import { fetchChangeRequestRef } from '../change-request-ref-fetch'
 
@@ -145,6 +146,34 @@ describe('checking a request out with Git', () => {
     })
     expect(await git(project, ['rev-parse', 'feature'])).toBe(main)
     expect(await git(other, ['status', '--porcelain'])).toBe('')
+    expect(await git(project, ['symbolic-ref', '--short', 'HEAD'])).toBe('main')
+  })
+
+  // change-request-git-checkout.ts moved the branch with `update-ref`, and a worktree stopped in a
+  // rebase lists as detached, so branchWorktreeHolder did not see it hold the branch.
+  it('moves nothing when a worktree stopped in a rebase is on the branch', async () => {
+    const { root, project, main, feature } = await repositories()
+    const author = path.join(root, 'author')
+    await git(author, ['switch', '-q', 'feature'])
+    await writeFile(path.join(author, 'later.txt'), 'later')
+    await git(author, ['add', 'later.txt'])
+    await git(author, ['commit', '-q', '-m', 'later'])
+    await git(author, ['push', '-q', 'origin', 'feature:feature', 'feature:refs/pull/7/head'])
+    const other = path.join(root, 'other')
+    await git(project, ['worktree', 'add', '-q', '-b', 'feature', other, feature])
+    await git(other, ['switch', '-q', '-c', 'conflict', main])
+    await writeFile(path.join(other, 'feature.txt'), 'conflicting')
+    await git(other, ['add', 'feature.txt'])
+    await git(other, ['commit', '-q', '-m', 'conflict'])
+    await git(other, ['switch', '-q', 'feature'])
+    await runGit(other, ['rebase', 'conflict'])
+    expect(await git(other, ['status', '--short', '--branch'])).toContain('no branch')
+
+    expect(await checkout(project, { number: 7, headRef: 'feature' })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('feature is in use in another worktree'),
+    })
+    expect(await git(project, ['rev-parse', 'refs/heads/feature'])).toBe(feature)
     expect(await git(project, ['symbolic-ref', '--short', 'HEAD'])).toBe('main')
   })
 

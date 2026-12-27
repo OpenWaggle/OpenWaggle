@@ -30,6 +30,9 @@ function refused(message: string) {
   return result
 }
 
+/** Git's refusal of `branch -f` for a branch a worktree uses (Git 2.54: "used by worktree at"). */
+const USED_BY_WORKTREE = /\bused by worktree\b/u
+
 /** The last line Git wrote, which says why it refused. */
 function gitSaid(stderr: string, fallback: string) {
   return stderr.trim().split('\n').at(-1)?.trim() || fallback
@@ -60,9 +63,17 @@ async function switchToNewBranch(
       )
 }
 
+/** Why `branch -f` did not move the branch: a worktree uses it, or what Git said. */
+function movingRefused(branch: string, stderr: string) {
+  const said = gitSaid(stderr, 'Git refused it')
+  return USED_BY_WORKTREE.test(stderr)
+    ? `${branch} is in use in another worktree, which may have stopped in a rebase or bisect there (${said}). Finish or abort that there, then try again.`
+    : `Could not bring ${branch} up to the pull request's head: ${said}.`
+}
+
 /**
  * Moves an existing `branch` forward to `target` and switches to it. A branch that is not checked
- * out moves first, with `current` as the value it must still hold, so a switch that fails leaves
+ * out moves first, once `current` is known to be behind `target`, so a switch that fails leaves
  * the folder on the branch it was on.
  */
 async function switchToExistingBranch(
@@ -77,19 +88,18 @@ async function switchToExistingBranch(
     )
   }
   if ((await currentBranch(repositoryPath)) !== branch) {
-    // `update-ref` would move a branch another worktree has checked out, under its files.
+    // Moving a branch another worktree has checked out would leave its files behind the head.
     const holder = await branchWorktreeHolder(repositoryPath, branch)
     if (holder !== null) {
       return refused(
         `${branch} is checked out in ${holder}. Switch that folder to another branch, or work on the request there, then try again.`,
       )
     }
-    const ref = `refs/heads/${branch}`
-    const updated = await runGit(repositoryPath, ['update-ref', ref, target, current])
+    // `branch -f`, not `update-ref`: Git refuses a branch that a worktree in a stopped rebase or
+    // bisect is on, which `worktree list` shows as detached.
+    const updated = await runGit(repositoryPath, ['branch', '-f', branch, target])
     if (updated.code !== 0) {
-      return refused(
-        `Could not bring ${branch} up to the pull request's head: ${gitSaid(updated.stderr, 'Git refused it')}.`,
-      )
+      return refused(movingRefused(branch, updated.stderr))
     }
     const switched = await runGit(repositoryPath, ['switch', branch])
     return switched.code === 0
