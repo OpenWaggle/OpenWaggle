@@ -18,14 +18,17 @@ import { TANSTACK_SOURCE_REQUEST_KEY_MIGRATION_ID } from './session-host-schema-
  * the draft comments refer to their parent's key. Where one request has rows under several
  * spellings, one row survives per Session (links, watches) or per request (drafts):
  * - a row already under the folded key stays, since the lookup found it before this change too;
- * - otherwise the newest spelling wins: the link linked last (`linked_at`), the watch and the
- *   draft changed last (`updated_at`), which hold what the person did last (a dismissal, a
- *   snapshot, a draft's body). Every draft's comments join the draft that survives.
+ * - otherwise the newest spelling wins. For a link that is the later of its link and its
+ *   dismissal (`linked_at`, `dismissed_at`), since a dismissal moves only `dismissed_at` and a
+ *   relink both: what the person did last stands. For a draft it is the body changed last
+ *   (`updated_at`). For a watch it is the one polled last (`updated_at`, which each poll moves),
+ *   so its condition need not be the one the person set last. Every draft's comments join the
+ *   draft that survives.
  * Running it again changes nothing: no Source key is left with a letter to fold.
  */
 
 /** The tables keyed by a request, each with the column that says which row is newest. */
-const LINKS = ['session_change_request_links', 'linked_at'] as const
+const LINKS = ['session_change_request_links', 'MAX(linked_at, COALESCE(dismissed_at, 0))'] as const
 const WATCHES = ['session_change_request_watches', 'updated_at'] as const
 const DRAFTS = ['change_request_review_drafts', 'updated_at'] as const
 const COMMENTS = 'change_request_review_draft_comments'

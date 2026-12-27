@@ -51,12 +51,42 @@ function link(
   `
 }
 
-function watch(sql: SqlClient.SqlClient, sessionId: string, key: string) {
+function watch(
+  sql: SqlClient.SqlClient,
+  sessionId: string,
+  key: string,
+  until = 'merged',
+  updatedAt = 3,
+) {
   return sql`
     INSERT INTO session_change_request_watches (
       session_id, request_key, until_condition, started_by, started_at, next_read_at, updated_at
-    ) VALUES (${sessionId}, ${key}, ${'merged'}, ${'agent'}, 1, 2, 3)
+    ) VALUES (${sessionId}, ${key}, ${until}, ${'agent'}, 1, 2, ${updatedAt})
   `
+}
+
+const ACME = 'tanstack-source:source.tanstack.com/ACME/app#7'
+
+/** Two spellings of one request linked in s1, folded; what survives of the links and watches. */
+function foldTwo(
+  tmpRoot: string,
+  add: (sql: SqlClient.SqlClient) => Effect.Effect<unknown, unknown>,
+) {
+  return withMigrationDatabase(tmpRoot, (sql) =>
+    Effect.gen(function* () {
+      yield* applyMigrations(sql, CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION.id)
+      yield* sql.unsafe('PRAGMA foreign_keys = ON')
+      yield* insertSession(sql, 's1')
+      yield* add(sql)
+      yield* runMigrations(APP_MIGRATIONS)
+      return {
+        links:
+          yield* sql`SELECT request_key, linked_at, dismissed_at FROM session_change_request_links`,
+        watches:
+          yield* sql`SELECT request_key, until_condition FROM session_change_request_watches`,
+      }
+    }),
+  )
 }
 
 function draft(
@@ -152,7 +182,6 @@ describe('TanStack Source request key migration', () => {
   })
 
   it('keeps the newest of two mixed spellings, and changes nothing when run again', async () => {
-    const OTHER = 'tanstack-source:source.tanstack.com/ACME/app#7'
     const result = await withMigrationDatabase(tmpRoot, (sql) =>
       Effect.gen(function* () {
         yield* applyMigrations(sql, CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION.id)
@@ -160,8 +189,8 @@ describe('TanStack Source request key migration', () => {
         yield* insertSession(sql, 's1')
         // Linked first as Acme/App, then again as ACME/app and dismissed there.
         yield* link(sql, 's1', MIXED, null, 1)
-        yield* link(sql, 's1', OTHER, 9, 2)
-        yield* draft(sql, OTHER, 'Older body', 'c1', 1)
+        yield* link(sql, 's1', ACME, 9, 2)
+        yield* draft(sql, ACME, 'Older body', 'c1', 1)
         yield* draft(sql, MIXED, 'Newer body', 'c2', 2)
         yield* runMigrations(APP_MIGRATIONS)
         const read = () =>
@@ -187,6 +216,44 @@ describe('TanStack Source request key migration', () => {
       ],
     })
     expect(result.again).toEqual(result.first)
+  })
+
+  // tanstack-source-request-key-migration.ts, LINKS: ordered by `linked_at` alone, the link
+  // linked at 2 won over the one dismissed at 9, and the dismissed request came back.
+  it('keeps a dismissal made after the other spelling was linked', async () => {
+    const result = await foldTwo(tmpRoot, (sql) =>
+      Effect.gen(function* () {
+        yield* link(sql, 's1', MIXED, 9, 1)
+        yield* link(sql, 's1', ACME, null, 2)
+      }),
+    )
+
+    expect(result.links).toEqual([{ request_key: FOLDED, linked_at: 1, dismissed_at: 9 }])
+  })
+
+  it('keeps a relink made after the other spelling was dismissed', async () => {
+    const result = await foldTwo(tmpRoot, (sql) =>
+      Effect.gen(function* () {
+        yield* link(sql, 's1', MIXED, 3, 1)
+        yield* link(sql, 's1', ACME, null, 5)
+      }),
+    )
+
+    expect(result.links).toEqual([{ request_key: FOLDED, linked_at: 5, dismissed_at: null }])
+  })
+
+  // WATCHES: `updated_at` is the last poll, so the watch polled last survives.
+  it('keeps the watch polled last', async () => {
+    const result = await foldTwo(tmpRoot, (sql) =>
+      Effect.gen(function* () {
+        yield* link(sql, 's1', MIXED, null, 1)
+        yield* link(sql, 's1', ACME, null, 2)
+        yield* watch(sql, 's1', MIXED, 'checks', 5)
+        yield* watch(sql, 's1', ACME, 'merged', 3)
+      }),
+    )
+
+    expect(result.watches).toEqual([{ request_key: FOLDED, until_condition: 'checks' }])
   })
 
   it('folds a capital SQLite lower() leaves, as the lookup does', async () => {
