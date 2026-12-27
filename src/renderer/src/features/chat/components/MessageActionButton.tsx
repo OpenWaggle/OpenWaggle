@@ -4,11 +4,14 @@ import { Button } from '@/shared/ui/Button'
 /** An icon button in the row under a prompt or a reply: Edit or Continue, Fork, Copy. */
 export function MessageActionButton({
   label,
+  detail,
   onClick,
   disabledReason,
   children,
 }: {
   readonly label: string
+  /** What it does, where the label alone does not say. */
+  readonly detail?: string
   readonly onClick: () => void
   /** Why the action is not available now: it shows disabled, and the tooltip says why. */
   readonly disabledReason?: string
@@ -18,7 +21,8 @@ export function MessageActionButton({
     <Button
       variant="unstyled"
       type="button"
-      title={disabledReason ?? label}
+      title={label}
+      aria-description={disabledReason ?? detail}
       disabled={disabledReason !== undefined}
       aria-label={label}
       onClick={onClick}

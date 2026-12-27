@@ -91,6 +91,7 @@ export function CommitDialog({
             type="button"
             onClick={onClose}
             className="rounded p-1 text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
+            aria-label="Close"
             title="Close"
           >
             <X className="size-4" />

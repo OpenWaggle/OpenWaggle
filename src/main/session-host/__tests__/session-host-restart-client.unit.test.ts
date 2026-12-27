@@ -91,9 +91,15 @@ describe('what a Session Host restart reads from the client’s errors', () => {
   it.each([
     ['nothing listens', socketError('ENOENT'), 'gone'],
     ['the connection is refused', socketError('ECONNREFUSED'), 'gone'],
+    ['the connection is reset at once', socketError('ECONNRESET'), 'gone'],
     // It may be stopping: the restart waits for it to exit.
     ['the connection breaks', socketError('ECONNRESET', 'read'), 'unanswered'],
     ['the answer times out', new LocalSessionClientTimeoutError('Timed out.'), 'unanswered'],
+    [
+      'the Host gives up on the handshake',
+      new LocalSessionClientProtocolError('handshake_timeout', 'Timed out.'),
+      'unanswered',
+    ],
     [
       'an older Host hands over',
       new LocalSessionHostUpgradePendingError('host-0', [], []),

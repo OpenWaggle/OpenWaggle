@@ -160,7 +160,10 @@ describe.each([
     setWindowSize(420, 600)
     await renderHeader()
 
-    expect(titleButton()).toHaveAttribute('title', `${TITLE}\nDouble-click to rename`)
+    expect(titleButton()).toHaveAttribute(
+      'aria-description',
+      'Double-click, or press Enter, to rename',
+    )
     fireEvent.doubleClick(titleButton())
 
     expect(screen.getByRole('textbox')).toHaveValue(TITLE)
