@@ -1,5 +1,9 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
-import type { ChangeRequestHostList, ChangeRequestPageRow } from '@shared/types/change-request-page'
+import type {
+  ChangeRequestHostList,
+  ChangeRequestListCapabilities,
+  ChangeRequestPageRow,
+} from '@shared/types/change-request-page'
 import type { SourceControlProviderId } from '@shared/types/git'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -31,6 +35,16 @@ function rowOn(
   })
 }
 
+/** What every driver declares today: each lists across its host (GitLab since stage 2). */
+const HOST_WIDE: ChangeRequestListCapabilities = {
+  listStates: ['open', 'closed', 'merged', 'all'],
+  hostWideList: true,
+  hostListFilters: ['draft', 'labels'],
+  checks: true,
+  draftRequests: true,
+  labels: true,
+}
+
 function part(
   provider: SourceControlProviderId,
   hostName: string,
@@ -41,8 +55,8 @@ function part(
   const value: ChangeRequestHostList = {
     provider,
     host: hostName,
-    scope: provider === 'gitlab' ? 'projects' : 'host',
-    capabilities: null,
+    scope: 'host',
+    capabilities: HOST_WIDE,
     outcome,
   }
   return value
@@ -108,6 +122,37 @@ describe('a page of three providers', () => {
     expect(third).toHaveTextContent('acme/jotter #3')
     // GitHub, the common case, has no mark.
     expect(within(third ?? document.body).queryByText(/^(GL|SRC)$/u)).toBeNull()
+  })
+
+  it('lists GitLab in every group, and says quietly only what a host without a driver cannot read', async () => {
+    const noDriver: ChangeRequestHostList = {
+      provider: 'github',
+      host: 'git.corp.example',
+      scope: 'host',
+      capabilities: null,
+      outcome: {
+        ok: false,
+        code: 'unsupported',
+        message: 'OpenWaggle has no driver for git.corp.example.',
+      },
+    }
+    host.lists.set('review-requested', pageList(part('gitlab', 'gitlab.com', [GITLAB]), noDriver))
+    host.lists.set(
+      'mine',
+      pageList(part('tanstack-source', 'source.tanstack.com', [SOURCE]), noDriver),
+    )
+    host.lists.set('involved', pageList(part('github', 'github.com', [GITHUB]), noDriver))
+    await renderPullRequestsPage()
+
+    await waitFor(() => expect(requestRows()).toHaveLength(3))
+    const review = screen.getByRole('heading', { level: 3, name: /^Needs my review/u })
+    expect(review).toHaveAccessibleName('Needs my review, 1 request')
+    expect(requestRows()[0]).toHaveTextContent('acme/jotter !212')
+    // Said once above the groups, with no failure mark; GitLab gets no line of its own.
+    const notes = screen.getAllByText(/has no driver/u)
+    expect(notes).toHaveLength(1)
+    expect(notes[0]?.closest('[data-qa]')).toHaveAttribute('data-qa', 'pull-request-host-note')
+    expect(screen.queryByText(/gitlab\.com:/u)).toBeNull()
   })
 
   it('gives each host that failed its own row with what fixes it', async () => {

@@ -14,8 +14,8 @@ function needsConnection(failure: ChangeRequestFailure) {
 }
 
 /**
- * A host that cannot answer the view (a host listed through projects asked what waits on the
- * person's review): one quiet line with no mark and nothing to press, since it is no failure and
+ * A host that cannot answer the view (`unsupported`: no driver, or a view its driver cannot
+ * read): one quiet line with no mark and nothing to press, since it is no failure and
  * nothing would change the answer.
  */
 function HostCannotAnswer({ host, message }: { readonly host: string; readonly message: string }) {
