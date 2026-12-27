@@ -28,8 +28,9 @@ export function isAlternateClick(event: MouseEvent) {
 }
 
 /**
- * "Open on …" for a request: on the Session's remote host, by the remote's provider, which the
- * Host decided; on any other, by what the address says.
+ * "Open on …" for a request: on the Session's remote host (port included), by the remote's
+ * provider, which the Host decided; on any other, by what the address says. The Linked items row
+ * of the same request names it by its address, as the sidebar glyph and the card do.
  */
 function siteLabel(url: string, remote: SourceControlProviderInfo | null) {
   const host = urlHost(url)

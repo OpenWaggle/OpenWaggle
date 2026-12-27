@@ -66,10 +66,13 @@ export function providerSiteLabel(
   return `Open on ${changeRequestSite(provider, url, origin) ?? 'provider'}`
 }
 
-/** Lowercase host of a URL, or null when it is not a URL. */
+/**
+ * Lowercase host of a URL with its port when not the scheme's default (`git.corp.com:8443`), as a
+ * remote's host is written; null when it is not a URL.
+ */
 export function urlHost(url: string) {
   try {
-    return new URL(url).hostname.toLowerCase()
+    return new URL(url).host.toLowerCase()
   } catch {
     return null
   }
