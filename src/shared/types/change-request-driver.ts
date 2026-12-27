@@ -137,7 +137,7 @@ export interface ChangeRequestCapabilities {
   readonly commits: boolean
   /** Both sides of one changed file. */
   readonly fileContents: boolean
-  /** Viewed-file marks are kept by the host; otherwise OpenWaggle keeps them. */
+  /** Viewed-file marks are kept by the host; without it the window hides the Viewed boxes. */
   readonly viewedFilesOnHost: boolean
   readonly viewerPermissions: boolean
   /** Lifecycle actions. `enable-auto-merge` and `disable-auto-merge` stand for auto-merge. */
