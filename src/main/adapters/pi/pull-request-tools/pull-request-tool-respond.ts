@@ -171,7 +171,6 @@ function invalidReviewPin(lineComments: number, expected: string | undefined) {
   )
 }
 
-/** `pull_request_review`: a verdict, with line comments pinned to the head they were written on. */
 /** What each review verdict does, for the refusal of a host that cannot. */
 const REVIEW_OPERATIONS = {
   approve: 'approve in a review',
@@ -179,6 +178,7 @@ const REVIEW_OPERATIONS = {
   comment: 'submit a review that only comments',
 } as const
 
+/** `pull_request_review`: a verdict, with line comments pinned to the head they were written on. */
 export async function reviewPullRequest(
   env: PullRequestToolEnv,
   params: PullRequestReviewParameters,
