@@ -1,7 +1,7 @@
 import type { ChangeRequestCheckoutResult } from '@shared/types/git'
 import { commitOf, fetchChangeRequestHead, isAncestor } from './change-request-work-on-head'
 import type { GitSignIn } from './git-host-credential'
-import { runGit } from './shared'
+import { runGit } from '../../adapters/git/run-git'
 
 /*
  * Checking a request's branch out in a Session's own folder for a provider with no CLI to do it

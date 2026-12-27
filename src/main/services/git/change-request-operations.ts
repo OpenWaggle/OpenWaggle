@@ -21,10 +21,11 @@ import {
   changeRequestReadiness,
   resolveSourceControlRepository,
 } from '../source-control/change-request-provider'
+import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../../adapters/source-control/github-change-requests/github-change-requests-module'
+import { loadPullRequestTools } from '../../adapters/pi/pull-request-tools/pull-request-tools-extension'
 import { changeRequestService } from '../source-control/change-request-service-runtime'
 import { gitSignInFor } from '../source-control/git-host-sign-in'
 import { listGitBranches } from './branch-list'
-import { checkoutChangeRequestWithGit } from './change-request-git-checkout'
 import { planChangeRequestFetch } from './change-request-refs'
 import { type GitSignIn, gitHostCredentialEnvironment } from './git-host-credential'
 import {
@@ -207,7 +208,10 @@ async function requestToCheckOut(
     : changeRequestService().summary({ ...target, number: Number(identity.reference) })
 }
 
-/** A checkout of a provider with no CLI (TanStack Source), by Git. */
+/**
+ * A checkout of a provider with no CLI (TanStack Source), by Git. Its steps load with Work on
+ * this's in the pull request tools' module; one that cannot load answers why.
+ */
 async function checkoutWithGit(
   repository: SourceControlRepositoryIdentity,
   repositoryPath: string,
@@ -216,7 +220,11 @@ async function checkoutWithGit(
 ) {
   const request = await requestToCheckOut(repository, repositoryPath, reference)
   if (!request.ok) return toSourceControlFailure(request)
-  return checkoutChangeRequestWithGit({
+  const tools = await loadPullRequestTools().catch(() => null)
+  if (tools === null) {
+    return { ok: false, code: 'unknown', message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE } as const
+  }
+  return tools.checkoutChangeRequestWithGit({
     repositoryPath,
     remoteName,
     request: request.value,

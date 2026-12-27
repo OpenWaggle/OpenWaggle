@@ -38,17 +38,11 @@ import { createLogger } from '../../../logger'
 import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
 import { planChangeRequestFetch } from '../../../services/git/change-request-refs'
 import {
-  commitOf,
-  fetchChangeRequestHead,
-  isAncestor,
-  refusedWorkOn,
-  validBranchName,
-} from '../../../services/git/change-request-work-on-head'
-import {
   boundGitMutation,
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
   GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
 } from '../../../services/git/git-mutation-bounds'
+import { gitHostCredentialEnvironment } from '../../../services/git/git-host-credential'
 import { runWithGitNetworkLock, withGitMutationLock } from '../../../services/git/mutation-lock'
 import {
   gitSignInFor,
@@ -84,14 +78,11 @@ declare const __OW_STANDALONE_COMMANDS__: boolean | undefined
 /**
  * Work on this creates its Session through the Local Session dispatcher, whose Host UI graph a
  * standalone command's bundle (`cli-main.js`) leaves out, about 430 KB: such a command never
- * serves a window, so it hands nothing over for it, nor Work on this's own Git steps.
+ * serves a window, so it hands nothing over for it, nor Work on this's Git sign-in.
  */
 const STANDALONE = typeof __OW_STANDALONE_COMMANDS__ !== 'undefined' && __OW_STANDALONE_COMMANDS__
 const SESSION_COMMANDS = STANDALONE ? {} : { dispatchNestedLocalSessionCommand }
-/** What only Work on this reads: its head fetch and its Git sign-in. */
-const WORK_ON_HEAD = STANDALONE
-  ? {}
-  : { commitOf, fetchChangeRequestHead, isAncestor, refusedWorkOn, validBranchName }
+/** What only Work on this reads: its Git sign-in. */
 const WORK_ON_SIGN_IN = STANDALONE ? {} : { gitSignInFor }
 
 /**
@@ -126,7 +117,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
   'src/main/logger.ts': { createLogger },
   'src/main/platform/platform-services.ts': { platformPath, runPlatformEffect },
   'src/main/services/git/change-request-refs.ts': { planChangeRequestFetch },
-  'src/main/services/git/change-request-work-on-head.ts': WORK_ON_HEAD,
+  'src/main/services/git/git-host-credential.ts': { gitHostCredentialEnvironment },
   'src/main/services/git/git-mutation-bounds.ts': {
     boundGitMutation,
     GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,

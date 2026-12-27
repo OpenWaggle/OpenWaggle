@@ -136,3 +136,9 @@ export {
   runChangeRequestPageChannel,
   runChangeRequestPageRead,
 } from './pull-request-tools-page-channels'
+
+/**
+ * A TanStack Source checkout, by Git, loads here with Work on this's head fetch, which only these
+ * two read (change-request-operations.ts `checkoutChangeRequest`).
+ */
+export { checkoutChangeRequestWithGit } from '../../../services/git/change-request-git-checkout'

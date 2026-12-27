@@ -133,6 +133,21 @@ describe('the emitted pull request tools module', () => {
     expect(typeof api?.configureSessionSourceControl).toBe('function')
     expect(typeof api?.runChangeRequestPageRead).toBe('function')
     expect(typeof api?.runChangeRequestPageChannel).toBe('function')
+    expect(typeof api?.checkoutChangeRequestWithGit).toBe('function')
+  })
+
+  // Only Work on this and a TanStack Source checkout run these Git steps, so the main bundle
+  // starts without them and hands over what they read.
+  it("holds Work on this's head fetch and the Git checkout, not the main bundle", () => {
+    expect(mapSources).toEqual(
+      expect.arrayContaining([
+        'src/main/services/git/change-request-work-on-head.ts',
+        'src/main/services/git/change-request-git-checkout.ts',
+      ]),
+    )
+    expect(Object.keys(handedOver ?? {})).not.toContain(
+      'src/main/services/git/change-request-work-on-head.ts',
+    )
   })
 
   it("keeps, finds and revokes an approval in this machine's file through the peers", async () => {
