@@ -32,7 +32,7 @@ import type { LocalSessionServerDependencies } from './local-session-server'
 import { createLocalSessionServerAuthenticator } from './local-session-server-authentication'
 import { ensureLocalUserCredential } from './local-user-credential'
 import { SESSION_HOST_SERVICE_SWITCH } from '../host-main-file'
-import type { SessionHostOwnership } from './session-host-ownership'
+import type { AcquiredSessionHostOwnership } from './session-host-ownership'
 import { recoverHostState } from './session-host-state-recovery'
 import { recordSessionHostProcess } from './session-host-process-record'
 import { readSessionHostUpgradeBlockers } from './session-host-upgrade-blockers'
@@ -69,27 +69,6 @@ function machineDispatcher(runEffect: AppEffectRunner) {
 function hostRunInterruptions(runEffect: AppEffectRunner) {
   registerUpdateRunInterruption(() => runEffect(interruptAllSessionRunsForUpdate()))
   return () => runEffect(interruptAllSessionRuns())
-}
-
-/**
- * The Host's process record (ADR 0109): written once the Host listens, while it owns the profile,
- * so a Session Host restart can prove which process to kill, and removed as the Host stops its
- * services, before the profile is released, so a successor's record is never the one removed.
- */
-function hostProcessRecord(databasePath: string, stopOwnedServices: () => Promise<void>) {
-  let record: ReturnType<typeof recordSessionHostProcess> | null = null
-  return {
-    write: (hostInstanceId: string) => {
-      record = recordSessionHostProcess({ databasePath, hostInstanceId })
-    },
-    stopOwnedServices: async () => {
-      try {
-        await stopOwnedServices()
-      } finally {
-        await record?.remove()
-      }
-    },
-  }
 }
 
 /** The Host's own `local-host-v1` commands: stop and status (ADR 0039, ADR 0047, ADR 0109). */
@@ -131,7 +110,7 @@ function idleLifetime(runEffect: AppEffectRunner, idleGracePeriodMs: number) {
 
 export async function startAppSessionHost(input: {
   readonly paths: LocalSessionHostPaths
-  readonly externalOwnership?: SessionHostOwnership
+  readonly externalOwnership?: AcquiredSessionHostOwnership
   readonly runEffect: AppEffectRunner
   readonly startOwnedServices: () => Promise<void>
   /** Started once the Host serves clients, not awaited. */
@@ -173,7 +152,6 @@ export async function startAppSessionHost(input: {
       ),
   })
 
-  const processRecord = hostProcessRecord(input.paths.databasePath, input.stopOwnedServices)
   const host = await startLocalSessionHost({
     endpoint: input.paths.endpoint,
     databasePath: input.paths.databasePath,
@@ -199,7 +177,7 @@ export async function startAppSessionHost(input: {
     ...(input.startServicesAfterListening
       ? { startServicesAfterListening: input.startServicesAfterListening }
       : {}),
-    stopOwnedServices: processRecord.stopOwnedServices,
+    stopOwnedServices: input.stopOwnedServices,
     dispatchMachine: machineDispatcher(input.runEffect),
     dispatch: async ({
       caller,
@@ -241,6 +219,12 @@ export async function startAppSessionHost(input: {
     },
   })
   mark('host-listening')
-  processRecord.write(host.eventHub.hostInstanceId)
+  // So a restart can prove which process to kill (ADR 0109). It goes only as the profile is released:
+  // a Host that hangs while it stops still owns the profile and must stay provable.
+  const processRecord = recordSessionHostProcess({
+    databasePath: input.paths.databasePath,
+    hostInstanceId: host.eventHub.hostInstanceId,
+  })
+  input.externalOwnership?.beforeRelease(processRecord.remove)
   return host
 }

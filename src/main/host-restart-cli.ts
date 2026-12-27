@@ -18,8 +18,8 @@ import type { SessionHostKillRefusal } from './session-host/session-host-kill'
 import {
   restartSessionHost,
   SESSION_HOST_RESTART_EXIT_WAIT_MS,
-  type SessionHostRestartOutcome,
 } from './session-host/session-host-restart'
+import type { SessionHostRestartOutcome } from './session-host/session-host-restart-types'
 import { sessionHostRestartDependencies } from './session-host/session-host-restart-client'
 import { lookUpOwnUser } from './session-host/session-host-user-lookup'
 import { sessionsCliResponseText, writeSessionsCliError } from './sessions-cli-output'

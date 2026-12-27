@@ -45,7 +45,7 @@ describe('openwaggle host start and a stale Host (ADR 0109)', () => {
   function staleDependencies(
     output: string[],
     work: { activeRuns: number | null; runningActions: number },
-    replaced: 'restarted' | 'kill-refused' = 'restarted',
+    replaced: 'restarted' | 'kill-refused' | 'cancelled' = 'restarted',
   ) {
     const replaceStaleHost = vi.fn(async () =>
       replaced === 'restarted'
@@ -57,7 +57,9 @@ describe('openwaggle host start and a stale Host (ADR 0109)', () => {
             stoppedRuns: 0,
             hostUserLookup: 'ok',
           } as const)
-        : ({ state: 'kill-refused', reason: 'no-record' } as const),
+        : replaced === 'cancelled'
+          ? ({ state: 'cancelled', activeRuns: 1 } as const)
+          : ({ state: 'kill-refused', reason: 'no-record' } as const),
     )
     const base = dependencies('running', output)
     return {
@@ -96,6 +98,13 @@ describe('openwaggle host start and a stale Host (ADR 0109)', () => {
     await expect(runHostStart([], value)).resolves.toBe(8)
     expect(value.replaceStaleHost).not.toHaveBeenCalled()
     expect(output.join('')).toContain('running, but stale')
+  })
+
+  it('says a Run that started meanwhile kept the stale Host, not that replacing it failed', async () => {
+    const output: string[] = []
+    const value = staleDependencies(output, { activeRuns: 0, runningActions: 0 }, 'cancelled')
+    await expect(runHostStart([], value)).resolves.toBe(8)
+    expect(output.join('')).toContain('has active work, so it was left running')
   })
 
   it('exits 8 when replacing the stale Host fails', async () => {

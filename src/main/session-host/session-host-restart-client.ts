@@ -23,16 +23,14 @@ import {
   ensureLocalSessionHost,
   isLocalSessionHostUnavailable,
 } from './local-session-host-launcher'
+import { SessionHostUnreachableError } from './session-host-unreachable-error'
 import { refreshLocalSessionHostEndpoint } from './local-session-paths'
 import {
   type SessionHostProcessRecord,
   sessionHostProcessRecordPath,
 } from './session-host-process-record'
-import type {
-  InspectedSessionHost,
-  SessionHostRestartDependencies,
-  SessionHostStatus,
-} from './session-host-restart'
+import type { SessionHostRestartDependencies } from './session-host-restart'
+import type { InspectedSessionHost, SessionHostStatus } from './session-host-restart-types'
 import {
   defaultReleaseDependencies,
   processExists,
@@ -183,6 +181,7 @@ export function sessionHostRestartDependencies(
     confirmRuns: options.confirmRuns,
     requestStop: () => sendSessionHostStop(client, 'restart'),
     isHostGone: isLocalSessionHostUnavailable,
+    isUnanswered: (error) => error instanceof SessionHostUnreachableError,
     release: { probe: release.probe, processExists },
     kill: sessionHostKillDependencies(client.paths.databasePath),
     start: async () => (await ensureLocalSessionHost(client)).hostInstanceId,

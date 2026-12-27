@@ -7,7 +7,7 @@ import {
 } from './local-session-cli-client'
 import { hasFlag, type ParsedArguments, parseMcpCliArguments } from './mcp-cli-arguments'
 import { SESSION_CLI_EXIT, sessionCliExitCodeForError } from './session-cli-exit-status'
-import type { SessionHostRestartOutcome } from './session-host/session-host-restart'
+import type { SessionHostRestartOutcome } from './session-host/session-host-restart-types'
 import { sessionHostRestartDependencies } from './session-host/session-host-restart-client'
 import { restartSessionHost } from './session-host/session-host-restart'
 import { sessionsCliResponseText, writeSessionsCliError } from './sessions-cli-output'
@@ -64,6 +64,10 @@ async function settleStaleHost(
     return { state: 'stale', hostInstanceId, activeWork: true } satisfies HostStartReport
   }
   const outcome = await (dependencies.replaceStaleHost ?? defaultReplaceStaleHost)(client, own)
+  // A Run that started since the status was read: replacing the Host asks about it, and here nobody can.
+  if (outcome.state === 'cancelled') {
+    return { state: 'stale', hostInstanceId, activeWork: true } satisfies HostStartReport
+  }
   return outcome.state === 'restarted' || outcome.state === 'started'
     ? ({
         state: 'running',
