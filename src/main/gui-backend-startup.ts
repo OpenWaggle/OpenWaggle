@@ -22,6 +22,8 @@ import {
   type GuiSessionHostLifecycle,
   prepareGuiSessionHostLifecycle,
 } from './session-host/gui-session-host-lifecycle'
+import { checkStaleSessionHost } from './session-host/gui-session-host-restart-entry'
+import { setGuiSessionHostClient } from './session-host/gui-stale-session-host-state'
 import type { StartupMark } from './startup-timing'
 import type * as SettingsStore from './store/settings'
 import type * as UsageStatisticsGuiModule from './usage-statistics/usage-statistics-gui'
@@ -45,6 +47,7 @@ export function guiDesktopServicesCleanup() {
 
 export function clearGuiBackend() {
   sessionHostLifecycleOnce = null
+  setGuiSessionHostClient(null)
   sessionHostLifecyclePreparation = null
   cleanupDesktopServicesOnce = null
 }
@@ -107,6 +110,8 @@ export async function startGuiBackend(input: {
   }).then(
     (lifecycle) => {
       sessionHostLifecycleOnce = lifecycle
+      // Restart Session Host works from here on, even before the window attaches (ADR 0109).
+      setGuiSessionHostClient(lifecycle.client)
       return lifecycle
     },
     (error: unknown) => {
@@ -170,6 +175,8 @@ export async function startGuiBackend(input: {
   startupMark('desktop-native-ownership-reconciled')
   releaseGuiBackendGate()
   startupMark('gui-backend-ready')
+  // After the window is up, never on its way: whether the Host it attached to is stale (ADR 0109).
+  checkStaleSessionHost()
   if (!isAutomationMode()) void startGuiAutoUpdater()
   // After the window's backend is up, never on its way (#464).
   scheduleVoiceModelDownload()

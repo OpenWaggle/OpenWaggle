@@ -30,6 +30,7 @@ import { registerScheduledTasksHandlers } from './scheduled-tasks-handler'
 import { registerSessionControlHandlers } from './session-control-handler'
 import { registerSessionDetailsHandlers } from './session-details-handler'
 import { registerSessionResourceHandlers } from './session-resource-handler'
+import { registerSessionHostRestartHandlers } from './session-host-restart-handler'
 import { registerSessionResourceInvalidationBridge } from './session-resource-invalidation-bridge'
 import { registerSessionsHandlers } from './sessions-handler'
 import { registerSettingsHandlers } from './settings-handler'
@@ -86,6 +87,7 @@ export function registerAllIpcHandlers() {
   registerVoiceHandlers()
   registerSkillsHandlers()
   registerShellHandlers()
+  registerSessionHostRestartHandlers()
   registerWaggleHandlers()
   registerWagglePresetsHandlers()
   registerFeedbackHandlers()

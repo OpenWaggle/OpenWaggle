@@ -42,6 +42,7 @@ import {
   runRemoteSessionHostRendererPump,
 } from './session-host-renderer-recovery'
 import { reportSessionHostReachability } from './gui-session-host-reachability'
+import { checkStaleSessionHost } from './gui-session-host-restart-entry'
 import { localSessionHostEndpointHasNoListener } from './local-session-host-connect-probe'
 import { relaysActiveRuns, settleRunsLostWithHost } from './session-host-lost-runs'
 import { relaySessionlessMachineEvent } from './session-host-sessionless-relay'
@@ -284,6 +285,8 @@ export function startRemoteSessionHostRendererBridge(
       hostGone: { worthProbing: relaysActiveRuns, onGone: settleRunsLostWithHost },
       onSnapshot: (snapshots, context) => {
         void reconcileDesktopNotifications()
+        // A new Host instance: the stale banner shows only for a Host checked now (ADR 0109).
+        if (context.hostRestarted) checkStaleSessionHost()
         return reconcileRemoteRunSnapshots(snapshots, context)
       },
       onResyncRequired: (reason) => broadcastToWindows('session-host:resync-required', { reason }),

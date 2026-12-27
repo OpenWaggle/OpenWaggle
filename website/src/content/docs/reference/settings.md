@@ -27,6 +27,8 @@ Automatic compaction also runs by 400,000 tokens at the latest, whatever the per
 
 **Version** shows the installed version. **Latest version** shows the update status, with **Check now** and, once an update has downloaded, **Restart to update**.
 
+**Session Host**, the last group, has **Restart Session Host** with **Restart**, an action rather than a setting. It ends this computer's Session Host and starts a new one, and asks first when agent runs are active. See [Restart the Session Host](/docs/configuration/session-recovery#restart-the-session-host).
+
 Until you choose a channel, a Stable build follows Stable, an Alpha or Beta build follows its own channel, and a release candidate follows Beta.
 
 Until you change **Codemode** or **Keep prompt caches warm** here, each follows your own Pi setting in `~/.pi/agent/settings.json` when you have set it, and the default above otherwise. Once you choose here, your OpenWaggle choice wins. OpenWaggle never writes either value to Pi's files.

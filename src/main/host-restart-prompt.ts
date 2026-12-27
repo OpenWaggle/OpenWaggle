@@ -1,12 +1,6 @@
 import { openLinePrompt } from './adapters/terminal-io/terminal-io'
-import { type PromptTerminal, runsPhrase } from './host-update-prompt'
-
-/** What the restart question says about the Runs it stops; `null` when they cannot be counted. */
-export function restartRunsPhrase(activeRuns: number | null) {
-  return activeRuns === null
-    ? 'The Session Host does not answer, so its agent runs cannot be counted; any it has'
-    : `${runsPhrase(activeRuns)} still working; ${activeRuns === 1 ? 'it' : 'they'}`
-}
+import type { PromptTerminal } from './host-update-prompt'
+import { restartRunsPhrase } from './session-host/session-host-restart-text'
 
 const RESTART_ANSWERS: ReadonlySet<string> = new Set(['y', 'yes'])
 

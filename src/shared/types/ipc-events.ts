@@ -22,6 +22,7 @@ import type { GuiStartupStatus } from './gui-startup'
 import type { AgentPhaseEventPayload } from './phase'
 import type { SessionHostEventEnvelope, SessionRunTerminalStatus } from './session-host-event'
 import type { SessionHostConnectionState } from './session-host-connection'
+import type { StaleSessionHostState } from './session-host-restart'
 import type { SessionPopOutDraftsRequest, SessionPopOutState } from './session-pop-out'
 import type { AgentTransportEvent } from './stream'
 import type { TerminalActivitySnapshot, TerminalWindowEventPayload } from './terminal'
@@ -158,6 +159,10 @@ export interface IpcEventChannelMap {
   /** The window lost its Session Host or reached it again (`app:get-session-host-connection`). */
   'app:session-host-connection-changed': {
     payload: SessionHostConnectionState
+  }
+  /** The stale Session Host banner or the restart's progress changed (`app:get-stale-session-host`). */
+  'app:stale-session-host-changed': {
+    payload: StaleSessionHostState
   }
   /** The paused desktop tools notice may have changed: read `app:get-native-admission-issue`. */
   'app:native-admission-changed': {

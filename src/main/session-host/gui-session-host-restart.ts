@@ -1,0 +1,212 @@
+/**
+ * The desktop app's side of a stale Session Host (ADR 0109): the check that shows the banner, and
+ * the one Restart Session Host that the banner, the macOS app menu and Settings share. It never
+ * restarts a Host on its own. The restart itself is `session-host-restart.ts`, as the CLI's is;
+ * the window brings a native question about active Runs and reconnects through its own recovery.
+ */
+import {
+  judgeStaleSessionHost,
+  type StaleSessionHostVerdict,
+  type UserLookupResult,
+} from '@shared/domain/stale-session-host'
+import { LOCAL_SESSION_CURRENT_REVISION } from '@shared/types/local-session-protocol'
+import type { Logger } from '@shared/types/logger'
+import type { SessionHostRestartProgress } from '@shared/types/session-host-restart'
+import { showMessageBox } from '../desktop-ui'
+import { createLogger } from '../logger'
+import type { DesktopWindow } from '../ports/desktop-shell/desktop-windows'
+import {
+  type GuiSessionHostClient,
+  guiSessionHostClient,
+  updateStaleSessionHostState,
+} from './gui-stale-session-host-state'
+import { restartSessionHost, type SessionHostRestartOutcome } from './session-host-restart'
+import {
+  readSessionHostStatus,
+  serviceHostRestart,
+  sessionHostRestartDependencies,
+} from './session-host-restart-client'
+import { restartRunsPhrase, sessionHostRestartOutcomeText } from './session-host-restart-text'
+import type { SessionHostReleaseClient } from './session-host-update-release'
+import { lookUpOwnUser } from './session-host-user-lookup'
+
+const NOT_ATTACHED_MESSAGE =
+  "OpenWaggle hasn't reached its Session Host yet, so it can't restart it. Wait a moment, then choose Restart Session Host again."
+const RESTART_NOW_CHOICE = 0
+const CANCEL_CHOICE = 1
+
+export interface GuiSessionHostRestartDependencies<Asker> {
+  readonly client: () => GuiSessionHostClient | null
+  readonly lookUpOwnUser: () => Promise<UserLookupResult>
+  /** The Host's own lookup, from its `local-host-v1` status; throws when it does not answer. */
+  readonly readHostUserLookup: (client: SessionHostReleaseClient) => Promise<UserLookupResult>
+  /** Asks about the Runs the restart stops, on the window that asked; true restarts now. */
+  readonly confirmRuns: (activeRuns: number | null, askedBy: Asker) => Promise<boolean>
+  readonly restart: (input: {
+    readonly client: SessionHostReleaseClient
+    readonly own: UserLookupResult
+    readonly confirmRuns: (activeRuns: number | null) => Promise<boolean>
+  }) => Promise<SessionHostRestartOutcome>
+  readonly publish: typeof updateStaleSessionHostState
+  readonly logger: Pick<Logger, 'info' | 'warn'>
+}
+
+/** The window's client as the Host sees it: the desktop app, `gui:local-user`. */
+function releaseClient(client: GuiSessionHostClient) {
+  const release: SessionHostReleaseClient = {
+    ...client,
+    clientKind: 'gui',
+    supportedRevisions: [LOCAL_SESSION_CURRENT_REVISION],
+  }
+  return release
+}
+
+function describeError(error: unknown) {
+  return error instanceof Error ? error.message : String(error)
+}
+
+/** What the restart's outcome leaves the window showing. */
+function progressAfter(outcome: SessionHostRestartOutcome) {
+  if (outcome.state === 'cancelled') return { state: 'idle' } satisfies SessionHostRestartProgress
+  const message = sessionHostRestartOutcomeText(outcome, 'app')
+  const progress: SessionHostRestartProgress =
+    outcome.state === 'restarted' || outcome.state === 'started'
+      ? { state: 'restarted', message }
+      : { state: 'failed', message }
+  return progress
+}
+
+export function createGuiSessionHostRestart<Asker>(
+  dependencies: GuiSessionHostRestartDependencies<Asker>,
+) {
+  let restarting: Promise<void> | null = null
+  /** Counts finished restarts, so a check that read the Host before one ended is dropped. */
+  let restarts = 0
+  /** The last restart failed and its message still shows. */
+  let failureShown = false
+
+  /** Only a Host whose lookup fails while the window's works is stale; anything unread is not. */
+  const verdictOf = async (client: GuiSessionHostClient) => {
+    const own = await dependencies.lookUpOwnUser()
+    // Off macOS, or in a login that ended, the Host is never asked.
+    if (own !== 'ok') return judgeStaleSessionHost({ host: 'unknown', own })
+    const host = await dependencies
+      .readHostUserLookup(releaseClient(client))
+      .catch((error: unknown) => {
+        dependencies.logger.info('Could not read whether the Session Host is stale', {
+          error: describeError(error),
+        })
+        const unread: UserLookupResult = 'unknown'
+        return unread
+      })
+    return judgeStaleSessionHost({ host, own })
+  }
+
+  const publishVerdict = (verdict: StaleSessionHostVerdict) => {
+    if (verdict === 'stale') dependencies.logger.warn('The Session Host is stale (ADR 0109)')
+    // A check follows an attach to a new Host, so what a failed restart said of the old one is over.
+    dependencies.publish({
+      stale: verdict === 'stale',
+      ...(failureShown ? { restart: { state: 'idle' } } : {}),
+    })
+    failureShown = false
+  }
+
+  /**
+   * Checks the Host the window attached to; the window calls it on its first attach and on every
+   * recovery to a new Host instance. It never delays the window: nothing waits for it.
+   */
+  const check = async () => {
+    const client = dependencies.client()
+    if (!client || restarting) return
+    const started = restarts
+    const verdict: StaleSessionHostVerdict = await verdictOf(client)
+    // A restart that began or ended meanwhile says what the Host is now.
+    if (!restarting && started === restarts) publishVerdict(verdict)
+  }
+
+  const run = async (askedBy: Asker) => {
+    const client = dependencies.client()
+    if (!client) {
+      failureShown = true
+      dependencies.publish({ restart: { state: 'failed', message: NOT_ATTACHED_MESSAGE } })
+      return
+    }
+    failureShown = false
+    dependencies.publish({ restart: { state: 'restarting' } })
+    try {
+      const own = await dependencies.lookUpOwnUser()
+      const outcome = await dependencies.restart({
+        client: releaseClient(client),
+        own,
+        confirmRuns: (activeRuns) => dependencies.confirmRuns(activeRuns, askedBy),
+      })
+      restarts += 1
+      dependencies.logger.info('Session Host restart ended', { outcome: outcome.state })
+      const progress = progressAfter(outcome)
+      failureShown = progress.state === 'failed'
+      const freshHost = outcome.state === 'restarted' || outcome.state === 'started'
+      dependencies.publish({
+        // A fresh Host answered: the banner goes unless that one is stale too.
+        ...(freshHost
+          ? { stale: judgeStaleSessionHost({ host: outcome.hostUserLookup, own }) === 'stale' }
+          : {}),
+        restart: progress,
+      })
+    } catch (error) {
+      restarts += 1
+      failureShown = true
+      const message = `The Session Host could not be restarted: ${describeError(error)}`
+      dependencies.logger.warn('Session Host restart failed', { error: describeError(error) })
+      dependencies.publish({ restart: { state: 'failed', message } })
+    }
+  }
+
+  /** Restart Session Host; a request while one runs, its question included, joins it. */
+  const restart = (askedBy: Asker) => {
+    restarting ??= run(askedBy).finally(() => {
+      restarting = null
+    })
+    return restarting
+  }
+
+  return { check, restart }
+}
+
+/**
+ * Asks on the window that asked, or app-modal from the menu with no window, as Restart to update
+ * does (`updater-handler.ts`). Under non-disruptive automation the box rejects instead of showing,
+ * and the restart fails with that error.
+ */
+async function confirmRunsInMessageBox(activeRuns: number | null, askedBy: DesktopWindow | null) {
+  const { response } = await showMessageBox(askedBy, {
+    type: 'warning',
+    buttons: ['Restart now', 'Cancel'],
+    defaultId: CANCEL_CHOICE,
+    cancelId: CANCEL_CHOICE,
+    message: `${restartRunsPhrase(activeRuns)} will stop.`,
+    detail:
+      'Restart the Session Host now, or cancel. Nothing resumes on its own afterwards: the sessions keep their conversations, and you can send a message to go on.',
+  })
+  return response === RESTART_NOW_CHOICE
+}
+
+/** The desktop app's one restart service. */
+export const guiSessionHostRestart = createGuiSessionHostRestart<DesktopWindow | null>({
+  client: guiSessionHostClient,
+  lookUpOwnUser: () => lookUpOwnUser(),
+  readHostUserLookup: async (client) => (await readSessionHostStatus(client)).userLookup,
+  confirmRuns: confirmRunsInMessageBox,
+  restart: async ({ client, own, confirmRuns }) => {
+    const restartService = await serviceHostRestart()
+    return restartSessionHost({
+      ...sessionHostRestartDependencies(client, {
+        confirmRuns,
+        ...(restartService ? { restartService } : {}),
+      }),
+      lookUpOwnUser: () => Promise.resolve(own),
+    })
+  },
+  publish: updateStaleSessionHostState,
+  logger: createLogger('session-host/restart'),
+})

@@ -13,4 +13,8 @@ export interface OpenWaggleStartupApi {
   /** Whether the window reaches its Session Host after startup, for the unreachable banner. */
   getSessionHostConnection: IpcInvokeMethod<'app:get-session-host-connection'>
   onSessionHostConnectionChanged: IpcEventMethod<'app:session-host-connection-changed'>
+  /** Whether this computer's Session Host is stale, for its banner and Restart Session Host. */
+  getStaleSessionHost: IpcInvokeMethod<'app:get-stale-session-host'>
+  onStaleSessionHostChanged: IpcEventMethod<'app:stale-session-host-changed'>
+  restartSessionHost: IpcInvokeMethod<'app:restart-session-host'>
 }

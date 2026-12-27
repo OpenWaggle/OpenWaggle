@@ -51,6 +51,7 @@ const FIRST_LOAD_SHARED_MODULES = [
     'shared/hooks/useNow',
     'shared/hooks/usePopover',
     'shared/hooks/useTopLayerPopover',
+    'shared/hooks/useStaleSessionHost',
     'shared/hooks/useUpdateStatus',
     'shared/lib/browser-preview-owner-work',
     'shared/lib/cn',

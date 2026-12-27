@@ -18,7 +18,7 @@ export const SESSION_HOST_UNREACHABLE_MESSAGE =
  * publishes the state (`app:session-host-connection-changed`); one read covers a window that
  * mounted after the last change.
  */
-function useSessionHostUnreachable() {
+export function useSessionHostUnreachable() {
   const [connection, setConnection] = useState<SessionHostConnectionState>({ status: 'connected' })
   const [shownSince, setShownSince] = useState<number | null>(null)
 
@@ -51,7 +51,7 @@ function useSessionHostUnreachable() {
   return connection.status === 'unreachable' && shownSince === connection.since
 }
 
-interface SessionHostUnreachableNoticeProps {
+export interface SessionHostNoticePlacement {
   /** Settings has no app header, so the notice goes under its content, as the desktop tools one. */
   readonly placement: 'top' | 'bottom'
 }
@@ -59,24 +59,19 @@ interface SessionHostUnreachableNoticeProps {
 /**
  * Says the window lost its Session Host, while it reconnects (QA round 5 of #599: nothing said so,
  * and a Run kept showing Working). It has no action, and it goes once the Host answers again.
+ * `SessionHostNotice` shows it inside its live region.
  */
-export function SessionHostUnreachableNotice({ placement }: SessionHostUnreachableNoticeProps) {
-  const unreachable = useSessionHostUnreachable()
-  // The live region exists before the notice does, so its text is announced when it appears.
+export function SessionHostUnreachableSection({ placement }: SessionHostNoticePlacement) {
   return (
-    <div role="status" className="contents">
-      {unreachable ? (
-        <section
-          aria-label="Session Host connection"
-          className={cn(
-            'flex shrink-0 items-start gap-3 border-warning/30 bg-warning/8 px-4 py-2.5 text-sm text-text-secondary',
-            placement === 'top' ? 'border-b' : 'border-t',
-          )}
-        >
-          <Unplug aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
-          <p className="min-w-0 flex-1 break-words">{SESSION_HOST_UNREACHABLE_MESSAGE}</p>
-        </section>
-      ) : null}
-    </div>
+    <section
+      aria-label="Session Host connection"
+      className={cn(
+        'flex shrink-0 items-start gap-3 border-warning/30 bg-warning/8 px-4 py-2.5 text-sm text-text-secondary',
+        placement === 'top' ? 'border-b' : 'border-t',
+      )}
+    >
+      <Unplug aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
+      <p className="min-w-0 flex-1 break-words">{SESSION_HOST_UNREACHABLE_MESSAGE}</p>
+    </section>
   )
 }
