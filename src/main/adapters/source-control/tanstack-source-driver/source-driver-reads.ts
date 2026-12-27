@@ -22,6 +22,7 @@ import { headRefOf, pullDetail, pullSummary, rowSummary } from './source-driver-
 import {
   CheckRunsSchema,
   FilesSchema,
+  isHeld,
   MergeChecksSchema,
   PullRowSchema,
   PullSchema,
@@ -42,9 +43,12 @@ export function pullPath(target: ChangeRequestTarget) {
   return `${repoPath(target.repository)}/pulls/${target.number}`
 }
 
-/** One request's metadata; a 404 that names the request answers `no-change-request`. */
-export function readPull(session: SourceSession, target: ChangeRequestTarget) {
-  return session.json({
+/**
+ * One request's metadata; a 404 that names the request answers `no-change-request`, and a request
+ * screening holds is not read (`isHeld`).
+ */
+export async function readPull(session: SourceSession, target: ChangeRequestTarget) {
+  const reply = await session.json({
     path: pullPath(target),
     schema: PullSchema,
     refusal: (failure) =>
@@ -52,6 +56,11 @@ export function readPull(session: SourceSession, target: ChangeRequestTarget) {
         ? pullRequestNotFound(target.repository, target.number)
         : null,
   })
+  if (!reply.ok || !isHeld(reply.value)) return reply
+  return driverFailure(
+    'not-found',
+    `TanStack Source holds pull request #${target.number} for a maintainer to review, so OpenWaggle does not read it. Review it on TanStack Source.`,
+  )
 }
 
 export async function readViewer(session: SourceSession) {
@@ -169,7 +178,7 @@ export async function readRepositoryList(session: SourceSession, input: ChangeRe
         const cursor: ListCursor = { v: LIST_CURSOR_VERSION, page, skip: index }
         return ok<ChangeRequestPage>({ items, nextCursor: JSON.stringify(cursor) })
       }
-      if (keepsRow(input.state, row)) items.push(rowSummary(repository, row))
+      if (keepsRow(input.state, row) && !isHeld(row)) items.push(rowSummary(repository, row))
     }
     page = rows.length === 0 ? null : reply.value.next
     skip = 0
@@ -209,7 +218,9 @@ export async function findForBranch(
   })
   if (!reply.ok) return reply
   // Only a row whose head is `ref` itself, whatever else the filter let through.
-  const rows = reply.value.items.filter((entry) => entry.head === ref || headRefOf(entry) === ref)
+  const rows = reply.value.items.filter(
+    (entry) => (entry.head === ref || headRefOf(entry) === ref) && !isHeld(entry),
+  )
   const row = rows.find((entry) => entry.state === 'open') ?? rows[0]
   if (row === undefined) {
     return driverFailure('no-change-request', `No pull request has the branch ${ref} as its head.`)

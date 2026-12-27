@@ -11,6 +11,7 @@ import type { ChangeRequestReviewVerdict } from '@shared/types/change-request-ho
 import { ok, readPages, repoPath, type SourceSession } from './source-driver-context'
 import { pullUrl, isoTime } from './source-driver-pull'
 import { pullPath } from './source-driver-reads'
+import { isHeld } from './source-driver-schemas'
 
 /*
  * A pull request's conversation, review threads and timeline. The timeline of
@@ -18,13 +19,14 @@ import { pullPath } from './source-driver-reads'
  * events, 100 entries a page; line comments in it belong to threads, which
  * `GET /pulls/{n}/comments` answers whole. Past `MAX_TIMELINE_PAGES` pages the answer is
  * `truncated`. Source's events carry no id, so each gets one from its kind, actor and time.
+ * A comment screening holds, and a held one's placeholder, is left out (`isHeld`).
  */
 
 const MAX_TIMELINE_PAGES = 5
 
 const TimelineCommentSchema = Schema.Struct({
   id: Schema.Number,
-  /** Null for a held comment an agent may not read. */
+  /** Null for a held comment's placeholder, which says only that one is there. */
   comment: Schema.NullOr(Schema.String),
   author: Schema.NullOr(Schema.String),
   at: Schema.Number,
@@ -32,6 +34,7 @@ const TimelineCommentSchema = Schema.Struct({
   review: Schema.optionalKey(Schema.NullOr(Schema.String)),
   path: Schema.optionalKey(Schema.NullOr(Schema.String)),
   replyTo: Schema.optionalKey(Schema.NullOr(Schema.Number)),
+  moderation: Schema.optionalKey(Schema.NullOr(Schema.String)),
 })
 type TimelineComment = SchemaType<typeof TimelineCommentSchema>
 
@@ -130,7 +133,14 @@ function toEvent(event: TimelineEvent) {
   return value
 }
 
+/** A comment a reader may see: not held by screening, and not a held one's placeholder. */
+function isReadable(entry: TimelineComment) {
+  return entry.comment !== null && !isHeld(entry)
+}
+
 function toThread(thread: SourceThread, commentUrl: (id: number) => string) {
+  const comments = thread.comments.filter(isReadable)
+  if (comments.length === 0) return []
   const value: ChangeRequestReviewThread = {
     id: String(thread.id),
     path: thread.path,
@@ -138,7 +148,7 @@ function toThread(thread: SourceThread, commentUrl: (id: number) => string) {
     side: thread.side === 'old' ? 'left' : 'right',
     resolved: thread.resolved === true,
     outdated: thread.outdated === true,
-    comments: thread.comments.map((entry, index) =>
+    comments: comments.map((entry, index) =>
       toComment(
         entry,
         'review-comment',
@@ -146,7 +156,7 @@ function toThread(thread: SourceThread, commentUrl: (id: number) => string) {
       ),
     ),
   }
-  return value
+  return [value]
 }
 
 function isLineComment(entry: TimelineComment) {
@@ -182,13 +192,13 @@ export async function readActivity(session: SourceSession, target: ChangeRequest
       if (!SILENT_EVENTS.has(entry.event)) events.push(toEvent(entry))
       continue
     }
-    if (isLineComment(entry)) continue
+    if (isLineComment(entry) || !isReadable(entry)) continue
     const kind = (entry.review ?? null) === null ? 'comment' : 'review'
     conversation.push(toComment(entry, kind, commentUrl(entry.id)))
   }
   const activity: ChangeRequestActivity = {
     conversation: unique(conversation),
-    reviewThreads: unique(threads.value.map((thread) => toThread(thread, commentUrl))),
+    reviewThreads: unique(threads.value.flatMap((thread) => toThread(thread, commentUrl))),
     timeline: unique(events),
     truncated: timeline.value.next !== null,
   }

@@ -11,6 +11,21 @@ const EpochMillis = Schema.Number
 
 export const PULL_STATES = ['open', 'closed', 'merged'] as const
 
+/**
+ * Screening's verdict on a stranger's item: `visible`, or `screening`, `quarantined` or `hidden`
+ * while a maintainer has not let it through. A comment or pull request carries it.
+ */
+const Moderation = Schema.optionalKey(Schema.NullOr(Schema.String))
+
+/**
+ * Whether screening holds an item: TanStack Source holds suspected prompt injections this way,
+ * and OpenWaggle reads with a person's token, which may be a maintainer's that sees them. Held
+ * text reaches neither the window nor the agent, as Source keeps it from agents.
+ */
+export function isHeld(item: { readonly moderation?: string | null }) {
+  return (item.moderation ?? 'visible') !== 'visible'
+}
+
 /** A row of `GET /repos/{owner}/{repo}/pulls`. */
 export const PullRowSchema = Schema.Struct({
   number: Schema.Number,
@@ -27,6 +42,7 @@ export const PullRowSchema = Schema.Struct({
   githubHeadLabel: Schema.optionalKey(Schema.NullOr(Schema.String)),
   createdAt: EpochMillis,
   updatedAt: Schema.optionalKey(Schema.NullOr(EpochMillis)),
+  moderation: Moderation,
 })
 export type SourcePullRow = SchemaType<typeof PullRowSchema>
 
