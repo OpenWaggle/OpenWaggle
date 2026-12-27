@@ -59,6 +59,36 @@ export const RECENT_COMMAND_SETTLE_MS = TERMINAL.PROJECT_ACTION_IDLE_FALLBACK_MS
  */
 const recentCommandByRuntimeKey = new Map<string, RecentCommandRecord>()
 
+/**
+ * Terminals that received unsubmitted text (`submit: false`, such as `pi --session <file>`).
+ * Reusing them while idle would append and execute the staged prompt text.
+ */
+const stagedUnsubmittedRuntimeKeys = new Set<string>()
+
+function pruneStagedUnsubmittedKeys(state: TerminalState) {
+  for (const runtimeKey of stagedUnsubmittedRuntimeKeys) {
+    const stillPresent = Object.values(state.groups).some((group) =>
+      group.tabs.some((tab) =>
+        tab.panes.some(
+          (pane) =>
+            runtimeKey.endsWith(`::${pane.terminalId}`) && state.exits[runtimeKey] === undefined,
+        ),
+      ),
+    )
+    if (!stillPresent) stagedUnsubmittedRuntimeKeys.delete(runtimeKey)
+  }
+}
+
+function noteStagedUnsubmitted(runtimeKey: string) {
+  pruneStagedUnsubmittedKeys(useTerminalStore.getState())
+  stagedUnsubmittedRuntimeKeys.add(runtimeKey)
+  while (stagedUnsubmittedRuntimeKeys.size > MAX_RECENT_COMMAND_RECORDS) {
+    const oldest = stagedUnsubmittedRuntimeKeys.values().next().value
+    if (oldest === undefined) break
+    stagedUnsubmittedRuntimeKeys.delete(oldest)
+  }
+}
+
 function isRecentCommandSettled(record: RecentCommandRecord, now: number, currentRevision: number) {
   const elapsed = now - record.sentAt
   return (
@@ -124,6 +154,7 @@ function isReusableIdlePane(
 ) {
   if (pane.cwd !== cwd || pane.launchEnv !== undefined) return false
   const runtimeKey = runtimeKeyOf(ownerKey, pane.terminalId)
+  if (stagedUnsubmittedRuntimeKeys.has(runtimeKey)) return false
   if (state.exits[runtimeKey] !== undefined) return false
   if (getTerminalActivityStatus(ownerKey, pane.terminalId) !== 'idle') return false
   if (getTerminalProjectActionPending(ownerKey, pane.terminalId)) return false
@@ -223,13 +254,16 @@ export function runSessionTerminalCommand(input: SessionTerminalCommand) {
   // Queued input keeps the dispatcher state alive until the pane attaches and drains it.
   client.release()
   if (enqueueResult.status !== 'accepted') return null
-  noteCommandDispatched(runtimeKeyOf(input.ownerKey, terminalId))
+  const runtimeKey = runtimeKeyOf(input.ownerKey, terminalId)
+  if (input.submit === false) noteStagedUnsubmitted(runtimeKey)
+  else noteCommandDispatched(runtimeKey)
   focusMountedTerminalPane(terminalId)
   return terminalId
 }
 
 export function resetRecentSessionTerminalCommandsForTests() {
   recentCommandByRuntimeKey.clear()
+  stagedUnsubmittedRuntimeKeys.clear()
 }
 
 function hasPane(groups: TerminalState['groups'], terminalId: string) {

@@ -3,7 +3,11 @@ import type { Element } from 'hast'
 import { createContext, type ReactNode, useContext } from 'react'
 import { codeBlockSourceProps } from '@/features/chat/lib/transcript-quote-source-lines'
 import { runSessionTerminalCommand, terminalOwnerContext } from '@/features/terminal'
-import { hastPreCodeText, isClosedCodeFence } from '@/shared/lib/runnable-shell-command'
+import {
+  hastPreCodeText,
+  isClosedCodeFence,
+  isRunnableShellLanguage,
+} from '@/shared/lib/runnable-shell-command'
 import { fencedCodeLanguage } from '@/shared/lib/syntax/markdown-components'
 import { isPopOutWindow } from '@/shared/lib/window-role'
 import { CodeBlock } from './CodeBlock'
@@ -108,6 +112,7 @@ export function SettledFencedCodeBlock({
   const canRun =
     markdown !== null &&
     onRunCommand !== null &&
+    isRunnableShellLanguage(language) &&
     isClosedCodeFence(node, markdown, hastPreCodeText(node))
   return (
     <CodeBlock

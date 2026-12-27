@@ -64,7 +64,11 @@ import { SessionId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { ChatDisplayPathProvider } from '../ChatDisplayPathContext'
-import { SessionChatShellCommandProvider } from '../ChatShellCommandContext'
+import {
+  type ChatRunShellCommand,
+  SessionChatShellCommandProvider,
+  useChatRunShellCommand,
+} from '../ChatShellCommandContext'
 import { StreamingText } from '../StreamingText'
 
 const PARAGRAPHS = 30
@@ -149,6 +153,33 @@ describe('streaming Markdown blocks', () => {
       expect(view.container.textContent).toContain('Paragraph 29 about src/file-29.ts.')
     },
   )
+
+  it('keeps the shell command callback identity stable across fresh SessionDetail objects', () => {
+    const seen: (ChatRunShellCommand | null)[] = []
+    function Observer() {
+      seen.push(useChatRunShellCommand())
+      return null
+    }
+    const renderWithFreshSession = () => (
+      <SessionChatShellCommandProvider
+        session={fromPartial<SessionDetail>({
+          id: SessionId('session-stable-1'),
+          projectPath: '/repo',
+          workspaceKind: 'local',
+          archived: false,
+          messages: [],
+        })}
+        projectPath="/repo"
+      >
+        <Observer />
+      </SessionChatShellCommandProvider>
+    )
+    const view = render(renderWithFreshSession())
+    view.rerender(renderWithFreshSession())
+    expect(seen).toHaveLength(2)
+    expect(seen[0]).not.toBeNull()
+    expect(Object.is(seen[0], seen[1])).toBe(true)
+  })
 
   it('parses each completed block once as more blocks complete', () => {
     const view = render(streamed('One\n\nTwo'))

@@ -81,6 +81,17 @@ describe('StreamingText run in terminal action', () => {
   })
 
   it.each([
+    ['blockquote fence', '> ```bash\n> git -C /repo status\n> ```'],
+    ['inline list-item fence', '- ```bash\n  git -C /repo status\n  ```'],
+    ['four-space list-item fence', '10. Check:\n\n    ```bash\n    git -C /repo status\n    ```'],
+  ])('executes paths verbatim inside a %s without display-path shortening', (_label, markdown) => {
+    const onRunCommand = vi.fn(() => true)
+    renderText(markdown, { onRunCommand })
+    fireEvent.click(screen.getByRole('button', { name: 'Run in terminal' }))
+    expect(onRunCommand).toHaveBeenCalledExactlyOnceWith('git -C /repo status')
+  })
+
+  it.each([
     ['multi-line bash block', '```bash\necho one\necho two\n```'],
     ['non-shell block', '```ts\nconst x = 1\n```'],
     ['empty shell block', '```bash\n\n```'],

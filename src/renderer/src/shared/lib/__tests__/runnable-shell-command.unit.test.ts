@@ -96,6 +96,11 @@ describe('isClosedCodeFence', () => {
     ['unclosed tilde fence', '~~~bash\necho incomplete'],
     ['too-short closing fence', '````bash\necho incomplete\n```'],
     ['mismatched fence character', '```bash\necho mismatch\n~~~'],
+    ['blockquote depth mismatch on closing fence', '> ```bash\n> echo hi\n> > ```'],
+    [
+      'unclosed fence whose last body line is an indented backtick line',
+      '```bash\necho hi\n    ```',
+    ],
     ['indented code block', '    echo indented\n'],
     ['raw HTML pre/code', '<pre><code class="language-bash">echo html</code></pre>'],
   ])('rejects %s', (_label, markdown) => {

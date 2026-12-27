@@ -246,4 +246,32 @@ describe('runSessionTerminalCommand idle reuse', () => {
     expect(selected).toBe(sideId)
     expect(useTerminalStore.getState().groups[sideKey]?.tabs).toHaveLength(1)
   })
+
+  it('never reuses a terminal that has unsubmitted staged input (submit: false)', () => {
+    vi.useFakeTimers()
+    try {
+      const stagedId = runSessionTerminalCommand({
+        ownerKey: SESSION_ID,
+        cwd: '/repo',
+        command: 'pi --session /tmp/s.jsonl',
+        title: 'pi',
+        submit: false,
+      })
+      expect(stagedId).not.toBeNull()
+      terminalInputDispatcher.clearOwner(SESSION_ID)
+      publishActivity(1, [{ terminalId: stagedId ?? '', activityStatus: 'idle' }])
+      vi.advanceTimersByTime(RECENT_COMMAND_SETTLE_MS * 2)
+
+      const nextId = runSessionTerminalCommand({
+        ownerKey: SESSION_ID,
+        cwd: '/repo',
+        command: 'git status',
+        reuseIdle: true,
+      })
+      expect(nextId).not.toBeNull()
+      expect(nextId).not.toBe(stagedId)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

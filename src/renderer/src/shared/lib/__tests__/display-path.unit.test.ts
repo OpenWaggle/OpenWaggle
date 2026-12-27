@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { formatDisplayPath, formatDisplayPathsInText, workspaceRelativePath } from '../display-path'
+import {
+  formatDisplayPath,
+  formatDisplayPathsInMarkdown,
+  formatDisplayPathsInText,
+  workspaceRelativePath,
+} from '../display-path'
 
 const PROJECT_ROOT = '/Users/diego/Projects/OpenWaggle'
 const WORKTREE_ROOT =
@@ -158,4 +163,29 @@ describe('workspaceRelativePath', () => {
   it('compares Windows drive paths case-insensitively', () => {
     expect(workspaceRelativePath('c:\\Repo\\src\\A.ts', 'C:\\repo')).toBe('src/A.ts')
   })
+})
+
+describe('formatDisplayPathsInMarkdown container fences', () => {
+  it.each([
+    [
+      'blockquote fence',
+      'Read /repo/src/a.ts\n\n> ```bash\n> git -C /repo status\n> ```\n\nSee /repo/src/b.ts',
+      'Read src/a.ts\n\n> ```bash\n> git -C /repo status\n> ```\n\nSee src/b.ts',
+    ],
+    [
+      'inline list-item fence',
+      '- ```bash\n  git -C /repo status\n  ```\n\nSee /repo/src/b.ts',
+      '- ```bash\n  git -C /repo status\n  ```\n\nSee src/b.ts',
+    ],
+    [
+      'four-space list-item fence',
+      '10. Check /repo/src/a.ts:\n\n    ```bash\n    git -C /repo status\n    ```\n\nSee /repo/src/b.ts',
+      '10. Check src/a.ts:\n\n    ```bash\n    git -C /repo status\n    ```\n\nSee src/b.ts',
+    ],
+  ])(
+    'preserves paths verbatim inside a %s while shortening surrounding prose',
+    (_label, input, expected) => {
+      expect(formatDisplayPathsInMarkdown(input, ['/repo'])).toBe(expected)
+    },
+  )
 })

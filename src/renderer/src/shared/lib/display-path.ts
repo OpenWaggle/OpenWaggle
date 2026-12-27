@@ -1,3 +1,4 @@
+import { advanceMarkdownCodeState, type MarkdownCodeState } from './display-path-markdown-fence'
 import {
   containsWorktreeRoot,
   removeWorktreePrefixes,
@@ -251,66 +252,13 @@ function formatMarkdownLine(line: string, roots: readonly (string | null | undef
   return result + formatDisplayPathsInText(line.slice(proseStart), roots)
 }
 
-interface MarkdownFence {
-  readonly marker: '`' | '~'
-  readonly length: number
-  readonly prefixLength: number
-}
-
-interface MarkdownCodeState {
-  fence: MarkdownFence | null
-  indentedCode: boolean
-  previousLineBlank: boolean
-}
-
-function markdownFence(line: string) {
-  const match = /^(?: {0,3})(`{3,}|~{3,})/.exec(line)
-  const markerRun = match?.[1]
-  const marker = markerRun?.[0]
-  if (!match || !markerRun || (marker !== '`' && marker !== '~')) return null
-  return {
-    marker,
-    length: markerRun.length,
-    prefixLength: match[0].length,
-  } satisfies MarkdownFence
-}
-
-function closesMarkdownFence(line: string, candidate: MarkdownFence | null, open: MarkdownFence) {
-  return (
-    candidate?.marker === open.marker &&
-    candidate.length >= open.length &&
-    line.slice(candidate.prefixLength).trim() === ''
-  )
-}
-
 function formatMarkdownBlockLine(
   line: string,
   roots: readonly (string | null | undefined)[],
   state: MarkdownCodeState,
 ) {
   if (line === '\n' || line === '\r\n') return line
-  const fence = markdownFence(line)
-  if (state.fence) {
-    if (closesMarkdownFence(line, fence, state.fence)) state.fence = null
-    return line
-  }
-  if (fence) {
-    state.fence = fence
-    state.previousLineBlank = false
-    return line
-  }
-
-  const blank = line.trim() === ''
-  const codeIndented = /^(?: {4}|\t)/.test(line)
-  if (state.indentedCode && (blank || codeIndented)) return line
-  state.indentedCode = false
-  if (codeIndented && state.previousLineBlank) {
-    state.indentedCode = true
-    state.previousLineBlank = false
-    return line
-  }
-
-  state.previousLineBlank = blank
+  if (advanceMarkdownCodeState(line, state)) return line
   return formatMarkdownLine(line, roots)
 }
 
@@ -323,6 +271,7 @@ export function formatDisplayPathsInMarkdown(
     fence: null,
     indentedCode: false,
     previousLineBlank: true,
+    inList: false,
   }
 
   return markdown

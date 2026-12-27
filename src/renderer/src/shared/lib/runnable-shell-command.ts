@@ -65,15 +65,18 @@ function endsWithLineContinuation(command: string, normalizedLanguage: string) {
   )
 }
 
+/** True when `language` names a shell whose single-line fenced blocks can run in a terminal. */
+export function isRunnableShellLanguage(language: string | undefined) {
+  return language !== undefined && RUNNABLE_SHELL_LANGUAGES.has(language.toLowerCase())
+}
+
 /**
  * Returns the single-line shell command to run in an interactive terminal, or `null` when the code
  * block is not a safe, complete single-line command for a supported shell language.
  */
 export function extractRunnableShellCommand(language: string | undefined, rawCode: string) {
-  const normalizedLanguage = language?.toLowerCase()
-  if (normalizedLanguage === undefined || !RUNNABLE_SHELL_LANGUAGES.has(normalizedLanguage)) {
-    return null
-  }
+  if (!isRunnableShellLanguage(language) || language === undefined) return null
+  const normalizedLanguage = language.toLowerCase()
   if (!rawCode.endsWith('\n')) return null
   const body = rawCode.slice(FIRST_CHAR_INDEX, LAST_CHAR_SLICE)
   const command = body.trim()
