@@ -66,3 +66,29 @@ describe('memoryAskBeforeSaving setting', () => {
     expect(settings.getSettings().memoryAskBeforeSaving).toBe(true)
   })
 })
+
+/**
+ * "Resume runs when a usage limit resets" (#735): off, so every Usage-limit pause waits for the
+ * person until they choose otherwise.
+ */
+describe('resumeAtUsageLimitReset setting', () => {
+  installSettingsStoreTestLifecycle()
+
+  it('is off until the user turns it on, and stays on once saved', async () => {
+    const settings = await loadSettingsModule()
+    expect(settings.getSettings().resumeAtUsageLimitReset).toBe(false)
+
+    await settings.updateSettingsDurably({ resumeAtUsageLimitReset: true })
+    await settings.refreshSettingsStore()
+
+    expect(settings.getSettings().resumeAtUsageLimitReset).toBe(true)
+  })
+
+  it('fails closed on a saved value that is not a switch', async () => {
+    await writeRawSetting('resumeAtUsageLimitReset', 'yes')
+
+    const { getSettings } = await loadSettingsModule()
+
+    expect(() => getSettings()).toThrow(/Saved settings are invalid.*resumeAtUsageLimitReset/u)
+  })
+})

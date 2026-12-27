@@ -62,15 +62,25 @@ export function usageLimitHeadline(input: {
     : `${input.providerName} limit reached`
 }
 
+const DAY_MS = 86_400_000
+/** From this many days on, a weekday alone could mean this week, so the date is named too. */
+const DAYS_A_WEEKDAY_NAMES = 7
+
 /**
- * When a limit resets, in the reader's clock: "14:32" today, "Mon 14:32" on a later day.
+ * When a limit resets, in the reader's clock: "14:32" today, "Mon 14:32" on a later day, and with
+ * the date from a week on, where a weekday alone could mean this week: "Mon 4 Jan, 14:32" (#735).
+ * `usageLimitRetryTime` (`chat-status-row-model.ts`) is a copy a test pins to this one.
  */
 export function formatUsageLimitReset(at: number, now: number) {
   const reset = new Date(at)
-  const today = reset.toDateString() === new Date(now).toDateString()
+  const days = Math.round(
+    (new Date(at).setHours(0, 0, 0, 0) - new Date(now).setHours(0, 0, 0, 0)) / DAY_MS,
+  )
   // The locale joins the day and the time: "Mon 14:32", "Mo., 14:32", "14:32 (月)".
-  return reset.toLocaleTimeString([], {
-    weekday: today ? undefined : 'short',
+  return reset.toLocaleString([], {
+    weekday: days === 0 ? undefined : 'short',
+    day: Math.abs(days) >= DAYS_A_WEEKDAY_NAMES ? 'numeric' : undefined,
+    month: Math.abs(days) >= DAYS_A_WEEKDAY_NAMES ? 'short' : undefined,
     hour: '2-digit',
     minute: '2-digit',
   })
@@ -79,12 +89,14 @@ export function formatUsageLimitReset(at: number, now: number) {
 /**
  * The grouped notice for one provider's limit, in two parts: "OpenAI limit reached, resets 14:32"
  * and "3 Sessions waiting". `text` joins them: "OpenAI limit reached, resets 14:32: 3 Sessions
- * waiting".
+ * waiting". With `resumesAt`, when the Runs resume by themselves (#735): "3 Sessions waiting,
+ * resuming at 14:32".
  */
 export function usageLimitNotice(input: {
   readonly limit: AgentLoopUsageLimitPause['limit']
   readonly providerName: string
   readonly resetsAt?: number
+  readonly resumesAt?: number
   readonly waitingSessions: number
   readonly now: number
 }) {
@@ -93,7 +105,11 @@ export function usageLimitNotice(input: {
       ? ''
       : `, resets ${formatUsageLimitReset(input.resetsAt, input.now)}`
   const headline = `${usageLimitHeadline(input)}${resets}`
-  const waiting =
+  const sessions =
     input.waitingSessions === 1 ? '1 Session waiting' : `${input.waitingSessions} Sessions waiting`
+  const waiting =
+    input.resumesAt === undefined
+      ? sessions
+      : `${sessions}, resuming at ${formatUsageLimitReset(input.resumesAt, input.now)}`
   return { headline, waiting, text: `${headline}: ${waiting}` }
 }

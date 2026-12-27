@@ -136,6 +136,7 @@ export const DEFAULT_SETTINGS: Settings = {
   memoryAlwaysLoadedLimit: DEFAULT_ALWAYS_LOADED_LIMIT,
   memoryByProject: {},
   memoryAskBeforeSaving: false,
+  resumeAtUsageLimitReset: false,
   memoryFirstSaveExplanation: null,
   memoryProvidersEnabled: {},
   memorySaveDestination: COMB_MEMORY_PROVIDER_KEY,

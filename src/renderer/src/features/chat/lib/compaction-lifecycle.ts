@@ -1,3 +1,5 @@
+import type { AgentTransportEvent } from '@shared/types/stream'
+
 export interface AgentCompactionTimelineItem {
   readonly id: string
   readonly phase: 'running' | 'completed'
@@ -21,6 +23,11 @@ export type AgentCompactionStatus =
       readonly attempt: number
       readonly maxAttempts: number
       readonly delayMs: number
+      /**
+       * When the wait ends, in epoch milliseconds: the event's time plus its delay, or `retriesAt`.
+       * The row counts down to it, so a Session switch that replays the event later stays right.
+       */
+      readonly endsAt: number
       /** When a wait for a usage limit to reset ends (ADR 0092); no other retry has one. */
       readonly retriesAt?: number
       readonly errorMessage: string
@@ -36,6 +43,24 @@ type TimelineCompactionStatus = Exclude<AgentCompactionStatus, { readonly type: 
 
 export function getTimelineCompactionStatus(status: AgentCompactionStatus | null) {
   return status?.type === 'retrying' ? status.previousCompactionStatus : status
+}
+
+/** The status of a retry wait, keeping the compaction timeline it interrupts. */
+export function retryingCompactionStatus(
+  status: AgentCompactionStatus | null,
+  event: Extract<AgentTransportEvent, { readonly type: 'auto_retry_start' }>,
+) {
+  return {
+    type: 'retrying',
+    attempt: event.attempt,
+    maxAttempts: event.maxAttempts,
+    delayMs: event.delayMs,
+    endsAt: event.retriesAt ?? event.timestamp + event.delayMs,
+    errorMessage: event.errorMessage,
+    ...(event.retriesAt === undefined ? {} : { retriesAt: event.retriesAt }),
+    ...(event.rateLimitedBy === undefined ? {} : { rateLimitedBy: event.rateLimitedBy }),
+    previousCompactionStatus: getTimelineCompactionStatus(status),
+  } satisfies AgentCompactionStatus
 }
 
 export function isCompactionRunning(status: AgentCompactionStatus | null) {

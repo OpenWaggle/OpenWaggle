@@ -29,6 +29,7 @@ describe('buildChatRows retry status', () => {
         attempt: 1,
         maxAttempts: 2,
         delayMs: 2_500,
+        endsAt: 12_500,
         errorMessage: 'Provider unavailable',
         previousCompactionStatus: null,
       },
@@ -37,7 +38,7 @@ describe('buildChatRows retry status', () => {
     expect(rows.find((row) => row.type === 'retry-status')).toEqual({
       type: 'retry-status',
       attempt: 1,
-      label: 'Retrying (1/2) in 3s…',
+      wait: { attempt: 1, maxAttempts: 2, delayMs: 2_500, endsAt: 12_500 },
     })
     expect(rows.some((row) => row.type === 'phase-indicator')).toBe(false)
     expect(
@@ -62,6 +63,7 @@ describe('buildChatRows retry status', () => {
         attempt: 0,
         maxAttempts: 3,
         delayMs: 23_000,
+        endsAt: 33_000,
         errorMessage:
           'Rate limited by Anthropic: another Run on this connection was asked to wait.',
         rateLimitedBy: 'Anthropic',
@@ -72,7 +74,13 @@ describe('buildChatRows retry status', () => {
     expect(rows.find((row) => row.type === 'retry-status')).toEqual({
       type: 'retry-status',
       attempt: 0,
-      label: 'Rate limited by Anthropic, continuing in 23 s…',
+      wait: {
+        attempt: 0,
+        maxAttempts: 3,
+        delayMs: 23_000,
+        endsAt: 33_000,
+        rateLimitedBy: 'Anthropic',
+      },
     })
   })
 })

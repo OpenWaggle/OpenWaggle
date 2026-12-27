@@ -4,7 +4,9 @@ import { describe, expect, it } from 'vitest'
 import {
   continueOnModel,
   pausesOnSameLimit,
+  shownResumeAt,
   STOP_PAUSED_RUN,
+  TRY_AGAIN,
   WAIT_FOR_RESET,
 } from '../usage-limit-pause-answers'
 import {
@@ -76,6 +78,16 @@ describe('the usage-limit pause rows (ADR 0092)', () => {
     })
     expect(usageLimitPauseOutcome(request, WAIT_FOR_RESET)?.label).toBe('Waited for the reset')
     expect(usageLimitPauseOutcome(request, STOP_PAUSED_RUN)?.label).toBe('Stopped')
+    expect(usageLimitPauseOutcome(request, TRY_AGAIN)?.label).toBe('Tried again')
+  })
+
+  it('shows a resume only while the switch is on and its time is ahead (issue 735)', () => {
+    const request = pause('a', 'openai', 1)
+    const resuming = { ...request.usageLimit, resumesAt: 500 }
+    expect(shownResumeAt(resuming, true, 100)).toBe(500)
+    expect(shownResumeAt(resuming, false, 100)).toBeUndefined()
+    expect(shownResumeAt(resuming, true, 500)).toBeUndefined()
+    expect(shownResumeAt(request.usageLimit, true, 100)).toBeUndefined()
   })
 
   it('keeps the status row quiet only while a pause waits unanswered', () => {

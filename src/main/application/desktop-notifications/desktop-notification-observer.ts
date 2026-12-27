@@ -39,6 +39,7 @@ export interface DesktopNotificationObserverDependencies {
   readonly facts: DesktopNotificationFactsShape
   /** The strongest request a Run has parked for the person on the Session, if any. */
   readonly pendingRequest: (sessionId: string) => HivePendingRequest | null
+  readonly resumesAtUsageLimitReset?: () => Effect.Effect<boolean>
 }
 
 /**

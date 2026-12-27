@@ -6,6 +6,7 @@ const CHAT = path.resolve(import.meta.dirname, '../../src/renderer/src/features/
 /** Every file of the usage-limit pause card's lazy chunk: its entry and what only that reaches. */
 const CHUNK_FILES = [
   'components/UsageLimitPauseRibbon.tsx',
+  'components/UsageLimitPauseAllActions.tsx',
   'components/UsageLimitPauseRows.tsx',
   'lib/usage-limit-pause-answers.ts',
 ]

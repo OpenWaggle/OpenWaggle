@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { providerRateLimitWaitMs } from '../rate-limit-headers'
+import { PROVIDER_RATE_LIMIT_WAIT_CAP_MS, providerRateLimitWaitMs } from '../rate-limit-headers'
 
 const NOW = Date.parse('2026-12-18T12:00:00Z')
 
@@ -78,7 +78,24 @@ describe('providerRateLimitWaitMs (#511)', () => {
       429,
       { 'x-ratelimit-remaining-tokens': '0', 'x-ratelimit-reset-tokens': '' },
     ],
+    [
+      // #735: the subscription windows are no wait; reading them as one is a separate decision.
+      'the Anthropic unified (subscription) headers alone',
+      429,
+      {
+        'anthropic-ratelimit-unified-status': 'rejected',
+        'anthropic-ratelimit-unified-reset': '1798203540',
+        'anthropic-ratelimit-unified-5h-remaining': '0',
+        'anthropic-ratelimit-unified-5h-reset': '1798203540',
+      },
+    ],
   ])('names no wait for %s', (_name, status, headers) => {
     expect(providerRateLimitWaitMs({ status, headers, now: NOW })).toBeUndefined()
+  })
+})
+
+describe('PROVIDER_RATE_LIMIT_WAIT_CAP_MS (#735)', () => {
+  it('retries and shares a wait of up to 15 minutes', () => {
+    expect(PROVIDER_RATE_LIMIT_WAIT_CAP_MS).toBe(15 * 60_000)
   })
 })

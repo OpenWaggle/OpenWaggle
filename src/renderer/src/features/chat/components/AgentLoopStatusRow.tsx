@@ -1,7 +1,10 @@
+import { TIME_UNIT } from '@shared/constants/time'
+import { useEffect, useState } from 'react'
 import { ExtensionAgentLoopSurface } from '@/features/extensions'
 import { cn } from '@/shared/lib/cn'
 import { formatElapsed } from '@/shared/lib/format'
-import type { ChatRow } from '../lib/types-chat-row'
+import { retryStatusLabel } from '../lib/chat-status-row-model'
+import type { ChatRow, RetryWait } from '../lib/types-chat-row'
 import type { ChatRowRenderContext } from './ChatRowRenderContext'
 
 type StatusChatRow = Extract<ChatRow, { readonly type: 'phase-indicator' | 'retry-status' }>
@@ -11,6 +14,7 @@ type StatusDetail = NonNullable<
 >[number]
 
 const NO_DETAILS: readonly StatusDetail[] = []
+const RETRY_TICK_MS = TIME_UNIT.MILLISECONDS_PER_SECOND
 
 function CoreStatusIndicator({
   text,
@@ -50,22 +54,17 @@ export function StatusRow({
   readonly row: StatusChatRow
   readonly extensions: ChatRowRenderContext['extensions']
 }) {
-  const isRetry = row.type === 'retry-status'
-  const label = isRetry
-    ? row.label
-    : row.elapsedMs > 0
-      ? `${row.label} for ${formatElapsed(row.elapsedMs)}`
-      : `${row.label}...`
+  if (row.type === 'retry-status') return <RetryStatusRow wait={row.wait} extensions={extensions} />
+  const label =
+    row.elapsedMs > 0 ? `${row.label} for ${formatElapsed(row.elapsedMs)}` : `${row.label}...`
 
   return (
     <ExtensionAgentLoopSurface
       fallback={
         <CoreStatusIndicator
           text={label}
-          details={row.type === 'phase-indicator' ? (row.details ?? NO_DETAILS) : NO_DETAILS}
+          details={row.details ?? NO_DETAILS}
           separated={
-            !isRetry &&
-            row.type === 'phase-indicator' &&
             row.label !== 'Thinking' &&
             row.label !== 'Finishing' &&
             row.label !== 'Starting session'
@@ -74,14 +73,46 @@ export function StatusRow({
       }
       input={{
         surface: 'status',
-        status: isRetry
-          ? { label, tone: 'warning' }
-          : {
-              label: `${row.label}...`,
-              ...(row.elapsedMs > 0 ? { detail: formatElapsed(row.elapsedMs) } : {}),
-              tone: 'running',
-            },
+        status: {
+          label: `${row.label}...`,
+          ...(row.elapsedMs > 0 ? { detail: formatElapsed(row.elapsedMs) } : {}),
+          tone: 'running',
+        },
       }}
+      projectPaths={extensions.projectPaths}
+      registry={extensions.registry}
+    />
+  )
+}
+
+/** The time, re-read every second while `ticking`: one interval, only while a retry row is shown. */
+function useRetryClock(ticking: boolean) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!ticking) return undefined
+    const timer = setInterval(() => setNow(Date.now()), RETRY_TICK_MS)
+    return () => clearInterval(timer)
+  }, [ticking])
+  return now
+}
+
+/**
+ * A retry's wait, counting down to its end (#735). A usage-limit wait names its clock time instead,
+ * so it does not tick.
+ */
+function RetryStatusRow({
+  wait,
+  extensions,
+}: {
+  readonly wait: RetryWait
+  readonly extensions: ChatRowRenderContext['extensions']
+}) {
+  const now = useRetryClock(wait.retriesAt === undefined)
+  const label = retryStatusLabel(wait, now)
+  return (
+    <ExtensionAgentLoopSurface
+      fallback={<CoreStatusIndicator text={label} details={NO_DETAILS} separated={false} />}
+      input={{ surface: 'status', status: { label, tone: 'warning' } }}
       projectPaths={extensions.projectPaths}
       registry={extensions.registry}
     />

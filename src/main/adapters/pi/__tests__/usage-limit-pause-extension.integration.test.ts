@@ -25,7 +25,10 @@ import type {
   AgentKernelUsageLimitPause,
   UsageLimitPauseDecision,
 } from '../../../ports/agent-kernel-usage-limit-pause'
-import { createUsageLimitPauseExtension } from '../usage-limit-pause-extension'
+import {
+  createUsageLimitPauseExtension,
+  type UsageLimitPauseExtensionOptions,
+} from '../usage-limit-pause-extension'
 
 const cleanups: (() => void)[] = []
 
@@ -59,6 +62,7 @@ async function createSession(input: {
   readonly pause: AgentKernelUsageLimitPause
   readonly otherReasoning?: boolean
   readonly defaultThinkingLevel?: 'off' | 'minimal' | 'low' | 'medium' | 'high' | 'xhigh'
+  readonly options?: UsageLimitPauseExtensionOptions
 }) {
   const directory = mkdtempSync(path.join(tmpdir(), 'openwaggle-usage-limit-pause-'))
   cleanups.push(() => rmSync(directory, { recursive: true, force: true }))
@@ -100,7 +104,7 @@ async function createSession(input: {
     cwd: directory,
     agentDir: directory,
     settingsManager,
-    extensionFactories: [countingTool, createUsageLimitPauseExtension(input.pause)],
+    extensionFactories: [countingTool, createUsageLimitPauseExtension(input.pause, input.options)],
     noSkills: true,
     noPromptTemplates: true,
     noThemes: true,
@@ -234,6 +238,46 @@ describe('usage-limit pause extension (ADR 0092)', () => {
     expect(lastAssistant(session)?.errorMessage).toBe(USAGE_LIMIT)
     expect(contextOmissions(session)).toEqual([])
     expect(other.state.callCount).toBe(0)
+  })
+
+  it("passes the reset the Run's rate-limit extension read for the failed response (#735)", async () => {
+    const resetsAt = Date.parse('2026-12-26T12:59:17.345Z')
+    const pause = pauseDeciding({ kind: 'stop' })
+    const seen: AssistantMessage[] = []
+    const { session } = await createSession({
+      limited: [failed(USAGE_LIMIT)],
+      other: [],
+      pause,
+      options: {
+        resetsAtOf: (response) => {
+          seen.push(response)
+          return resetsAt
+        },
+      },
+    })
+
+    await session.prompt('Answer')
+
+    expect(seen).toEqual([expect.objectContaining({ errorMessage: USAGE_LIMIT })])
+    expect(pause.decide).toHaveBeenCalledWith(
+      expect.objectContaining({ errorMessage: USAGE_LIMIT, resetsAt }),
+    )
+  })
+
+  it('names no reset of its own when the headers named none', async () => {
+    const pause = pauseDeciding({ kind: 'stop' })
+    const { session } = await createSession({
+      limited: [failed(USAGE_LIMIT)],
+      other: [],
+      pause,
+      options: { resetsAtOf: () => undefined },
+    })
+
+    await session.prompt('Answer')
+
+    expect(pause.decide).toHaveBeenCalledWith(
+      expect.not.objectContaining({ resetsAt: expect.anything() }),
+    )
   })
 
   it('never pauses a rate limit: Pi retries those itself', async () => {
