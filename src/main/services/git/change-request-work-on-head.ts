@@ -1,7 +1,8 @@
 import type { WorkOnChangeRequestRefusal } from '@shared/types/change-request-work-on'
 import { networkGitOptions, runGit } from '../../adapters/git/run-git'
 import { planChangeRequestFetch } from './change-request-refs'
-import { type GitHostCredential, gitHostCredentialEnvironment } from './git-host-credential'
+import type { GitHostCredential } from './git-host-credential'
+import { type TokenFetchGit, tokenFetchGit } from './git-token-fetch'
 import { runWithGitNetworkLock } from './mutation-lock'
 
 /*
@@ -73,18 +74,13 @@ export async function isAncestor(projectPath: string, ancestor: string, descenda
   return result.code === 0
 }
 
-/** The variables that sign Git in with the request's credential, when there is one. */
-function signedIn(input: ChangeRequestHeadInput) {
-  return gitHostCredentialEnvironment(input.gitCredential ?? null)
-}
-
 /** Whether the remote has a branch of the head's name; a fork's head's is never asked for. */
-async function listsHeadBranch(input: ChangeRequestHeadInput) {
+async function listsHeadBranch(input: ChangeRequestHeadInput, git: TokenFetchGit) {
   if (input.crossRepository === true) return { code: 0, listed: false, stderr: '' }
   const listed = await runGit(
     input.projectPath,
-    ['ls-remote', input.remoteName, `refs/heads/${input.headRef}`],
-    networkGitOptions(HEAD_FETCH_TIMEOUT_MS, signedIn(input)),
+    [...git.args, 'ls-remote', input.remoteName, `refs/heads/${input.headRef}`],
+    networkGitOptions(HEAD_FETCH_TIMEOUT_MS, git.env),
   )
   return { code: listed.code, listed: listed.stdout.trim() !== '', stderr: listed.stderr }
 }
@@ -93,7 +89,9 @@ async function fetchUnderNetworkLock(
   input: ChangeRequestHeadInput,
   plan: { readonly remoteRef: string; readonly localRef: string },
 ) {
-  const listed = await listsHeadBranch(input)
+  // The head's fetch and `ls-remote` are signed in with the request's credential, if any.
+  const git = await tokenFetchGit(input.projectPath, input.remoteName, input.gitCredential ?? null)
+  const listed = await listsHeadBranch(input, git)
   if (listed.code !== 0) return fetchFailed(input, listed.stderr)
   const branchListed = listed.listed
   const trackingRef = `refs/remotes/${input.remoteName}/${input.headRef}`
@@ -103,8 +101,8 @@ async function fetchUnderNetworkLock(
   ]
   const fetched = await runGit(
     input.projectPath,
-    ['fetch', input.remoteName, ...refspecs],
-    networkGitOptions(HEAD_FETCH_TIMEOUT_MS, signedIn(input)),
+    [...git.args, 'fetch', input.remoteName, ...refspecs],
+    networkGitOptions(HEAD_FETCH_TIMEOUT_MS, git.env),
   )
   if (fetched.code !== 0) return fetchFailed(input, fetched.stderr)
   return { branchListed, trackingRef }

@@ -1,7 +1,6 @@
 import { toSourceControlFailure } from '@shared/types/change-request-driver'
 import { type ChangeRequestSummary, vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import type {
-  ChangeRequestCheckoutResult,
   ChangeRequestListResult,
   ChangeRequestPreflightPayload,
   ChangeRequestPreflightResult,
@@ -13,7 +12,6 @@ import type {
 import type { ChangeRequestAdoption } from '@shared/types/ipc-invoke-git'
 import { resolveAutoFeatureBranchName } from '@shared/utils/git-stacked-action'
 import * as Effect from 'effect/Effect'
-import { networkGitOptions } from '../../adapters/git/run-git'
 import { resolveRepositoryChangeRequestIdentity } from '../../adapters/source-control/repository-context'
 import { invalidateGitStatusCache } from '../git-status-cache'
 import {
@@ -26,16 +24,19 @@ import { loadPullRequestTools } from '../../adapters/pi/pull-request-tools/pull-
 import { changeRequestService } from '../source-control/change-request-service-runtime'
 import { gitSignInFor } from '../source-control/git-host-sign-in'
 import { listGitBranches } from './branch-list'
-import { planChangeRequestFetch } from './change-request-refs'
-import { type GitSignIn, gitHostCredentialEnvironment } from './git-host-credential'
 import {
   boundGitMutation,
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
   GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
 } from './git-mutation-bounds'
 import { refusedGitMutation, withGitMutationLock } from './mutation-lock'
-import { runGit } from './shared'
 import { invalidateVcsStatus } from './vcs-status-cache'
+
+const GIT_TOOLS_UNAVAILABLE = {
+  ok: false,
+  code: 'unknown',
+  message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE,
+} as const
 
 const NO_PROVIDER = {
   ok: false,
@@ -60,9 +61,6 @@ export function checkoutFailure(
   return explained
 }
 
-/** Longer than a ref advertisement, because this transfers objects. */
-const CHANGE_REQUEST_FETCH_TIMEOUT_MS = 30_000
-
 async function planChangeRequestHead(projectPath: string, payload: ChangeRequestPreflightPayload) {
   if (!payload.createFeatureBranch) return payload.headRef
   const branchList = await listGitBranches(projectPath)
@@ -73,56 +71,6 @@ async function planChangeRequestHead(projectPath: string, payload: ChangeRequest
   if (branchList.currentBranch === preferred) return preferred
   const existing = branchList.branches.map((branch) => branch.localName)
   return resolveAutoFeatureBranchName(existing, payload.headRef)
-}
-
-/**
- * Make a change request's head commit available locally without touching any working tree.
- *
- * A worktree-mode session only needs the commit as a base for its own tree. Running the provider's
- * checkout instead switched the user's opened checkout to the change-request branch as a side
- * effect - a real branch switch of a tree the session does not even use, which would also fail or
- * leave partial state on a dirty checkout.
- *
- * The reference here is the change request's URL, not its head branch name: the branch only exists
- * on `origin` for a same-repository change request, so a fork-based one either failed to fetch or
- * silently resolved to an unrelated `origin` branch of the same name. Returns the local ref the
- * caller should record as its base.
- */
-async function fetchChangeRequestRef(
-  repositoryPath: string,
-  remoteName: string,
-  changeRequestUrl: string,
-  signIn: GitSignIn,
-) {
-  const plan = planChangeRequestFetch(changeRequestUrl)
-  if (plan === null) {
-    return {
-      ok: false,
-      code: 'unknown',
-      message: `Could not tell which change request "${changeRequestUrl}" refers to.`,
-    } satisfies ChangeRequestCheckoutResult
-  }
-
-  const refspec = `+${plan.remoteRef}:${plan.localRef}`
-  const result = await runGit(
-    repositoryPath,
-    ['fetch', remoteName, refspec],
-    // A fetch reaches the network on an interactive path, so it is bounded and never prompts.
-    networkGitOptions(
-      CHANGE_REQUEST_FETCH_TIMEOUT_MS,
-      gitHostCredentialEnvironment(signIn.credential),
-    ),
-  )
-  if (result.code !== 0) {
-    const said = result.stderr.trim() || `Could not fetch ${plan.remoteRef}.`
-    return {
-      ok: false,
-      code: 'unknown',
-      message: signIn.advice === null ? said : `${said} ${signIn.advice}`,
-    } satisfies ChangeRequestCheckoutResult
-  }
-  // The base ref the session should use: a local ref that exists regardless of forks.
-  return { ok: true, reference: plan.localRef } satisfies ChangeRequestCheckoutResult
 }
 
 /** Plans the head branch of a change request and reads the provider's readiness. */
@@ -221,9 +169,7 @@ async function checkoutWithGit(
   const request = await requestToCheckOut(repository, repositoryPath, reference)
   if (!request.ok) return toSourceControlFailure(request)
   const tools = await loadPullRequestTools().catch(() => null)
-  if (tools === null) {
-    return { ok: false, code: 'unknown', message: GITHUB_CHANGE_REQUESTS_UNAVAILABLE } as const
-  }
+  if (tools === null) return GIT_TOOLS_UNAVAILABLE
   return tools.checkoutChangeRequestWithGit({
     repositoryPath,
     remoteName,
@@ -261,9 +207,11 @@ export function checkoutChangeRequest(
         }
         const signIn = yield* Effect.promise(() => gitSignInFor(repository))
         return yield* Effect.promise(() =>
-          boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
-            fetchChangeRequestRef(repositoryPath, remoteName, identity.url, signIn),
-          ),
+          boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, async () => {
+            const tools = await loadPullRequestTools().catch(() => null)
+            if (tools === null) return GIT_TOOLS_UNAVAILABLE
+            return tools.fetchChangeRequestRef(repositoryPath, remoteName, identity.url, signIn)
+          }),
         )
       }
       // `gh pr checkout` and `glab mr checkout` run with the CLI runner's one-minute timeout.

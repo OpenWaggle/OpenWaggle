@@ -138,7 +138,9 @@ export {
 } from './pull-request-tools-page-channels'
 
 /**
- * A TanStack Source checkout, by Git, loads here with Work on this's head fetch, which only these
- * two read (change-request-operations.ts `checkoutChangeRequest`).
+ * A TanStack Source checkout, by Git, and a Session's adoption fetch of a request's head load here
+ * with Work on this's head fetch, which only these read (change-request-operations.ts
+ * `checkoutChangeRequest`).
  */
 export { checkoutChangeRequestWithGit } from '../../../services/git/change-request-git-checkout'
+export { fetchChangeRequestRef } from '../../../services/git/change-request-ref-fetch'
