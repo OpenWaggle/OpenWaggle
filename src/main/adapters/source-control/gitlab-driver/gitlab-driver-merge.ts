@@ -21,8 +21,11 @@ import { restWrite } from './gitlab-driver-mutation'
  * account, the request and the `sha` pin first, then applies `squash` only when it is true
  * (`merge_request.update(squash: params[:squash]) if params[:squash]`, lib/api/merge_requests.rb
  * at 16.3 and 17.11), then merges. So a squash merge sends `squash: true` and GitLab sets the flag
- * itself after its checks; a merge that then fails in GitLab's merge step leaves it set, which no
- * caller can avoid. `squash: false` leaves the request's stored flag to decide, and a project that
+ * itself after its checks. When the stored flag was off and GitLab then refuses the merge with a
+ * reason (a 422 can come before or after that write), the flag is put back off; a refusal from
+ * one of the checks before it (the bare 405, the `sha` pin, the account) writes nothing, and a
+ * lost answer writes nothing and says the request may now be set to squash.
+ * `squash: false` leaves the request's stored flag to decide, and a project that
  * encourages squashing creates requests with it on, so a merge commit on such a request first
  * clears the flag (`PUT merge_requests/:iid {squash: false}`), after checking that the head is
  * still the one the person read, since that write takes no pin. A refused clear merges nothing. A
@@ -83,6 +86,14 @@ function fixedMethod(squash: boolean) {
   )
 }
 
+/** A failure with a sentence added after GitLab's, its attention and retry time kept. */
+function withSentence(failure: ChangeRequestFailure, sentence: string) {
+  return gitlabFailure(failure.code, `${failure.message} ${sentence}`, {
+    ...(failure.attention === undefined ? {} : { attention: failure.attention }),
+    ...(failure.retryAt === undefined ? {} : { retryAt: failure.retryAt }),
+  })
+}
+
 /** The stored flag could not be cleared, so nothing was merged. */
 function flagNotCleared(failure: ChangeRequestFailure) {
   return gitlabFailure(
@@ -121,7 +132,7 @@ async function flagToClear(api: GitlabApi, target: ChangeRequestTarget, input: M
   if (clear && request.value.diffHeadSha !== input.expectedHeadCommit) {
     return gitlabFailure('head-moved', MOVED)
   }
-  return ok(clear)
+  return ok({ clear, squashWasOff: squash && !request.value.squash })
 }
 
 /** A merge refused after the flag was cleared: the flag goes back, or the failure says it did not. */
@@ -132,14 +143,31 @@ async function afterClearedFlag(
 ) {
   const restored = failure.code === 'unknown' ? null : await setSquashFlag(api, target, true)
   if (restored?.ok === true) return failure
-  return gitlabFailure(
-    failure.code,
-    `${failure.message} OpenWaggle cleared the merge request's squash setting for this merge, and it stays set to keep its commits.`,
-    {
-      ...(failure.attention === undefined ? {} : { attention: failure.attention }),
-      ...(failure.retryAt === undefined ? {} : { retryAt: failure.retryAt }),
-    },
+  return withSentence(
+    failure,
+    `OpenWaggle cleared the merge request's squash setting for this merge, and it stays set to keep its commits.`,
   )
+}
+
+/**
+ * A squash merge refused when the stored flag was off: GitLab may have set it after its checks,
+ * so it goes back off, or the failure says it may now be set to squash.
+ */
+async function afterSquashRefused(
+  api: GitlabApi,
+  target: ChangeRequestTarget,
+  merged: ChangeRequestFailure,
+  refused: ChangeRequestFailure,
+) {
+  const MAY_BE_SET = 'GitLab may have set the merge request to squash its commits.'
+  if (merged.code === 'unknown') return withSentence(refused, MAY_BE_SET)
+  // GitLab's checks before it writes the flag: the account, the bare 405 and the `sha` pin.
+  if (merged.code !== 'rejected' || merged.message === NOT_ALLOWED) return refused
+  if (HEAD_MOVED.test(merged.message)) return refused
+  const restored = await setSquashFlag(api, target, false)
+  return restored.ok
+    ? refused
+    : withSentence(refused, `${MAY_BE_SET} OpenWaggle could not set it back.`)
 }
 
 export async function merge(api: GitlabApi, target: ChangeRequestTarget, input: MergeInput) {
@@ -152,7 +180,7 @@ export async function merge(api: GitlabApi, target: ChangeRequestTarget, input: 
   const squash = input.method === 'squash'
   const clear = await flagToClear(api, target, input)
   if (!clear.ok) return clear
-  if (clear.value) {
+  if (clear.value.clear) {
     const cleared = await setSquashFlag(api, target, false)
     if (!cleared.ok) return flagNotCleared(cleared)
   }
@@ -169,5 +197,6 @@ export async function merge(api: GitlabApi, target: ChangeRequestTarget, input: 
   })
   if (merged.ok) return merged
   const refused = refusalOf(merged)
-  return clear.value ? afterClearedFlag(api, target, refused) : refused
+  if (clear.value.clear) return afterClearedFlag(api, target, refused)
+  return clear.value.squashWasOff ? afterSquashRefused(api, target, merged, refused) : refused
 }
