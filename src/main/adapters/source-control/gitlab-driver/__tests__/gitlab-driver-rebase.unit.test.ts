@@ -70,13 +70,13 @@ describe('GitLab update branch by rebase', () => {
     expect(await driver.runAction?.(TARGET, REBASE)).toEqual({ ok: true, value: null })
   })
 
-  it('rebase says it started when GitLab is still rebasing after 30 s', async () => {
+  it('rebase answers done with a notice when GitLab is still rebasing after 30 s', async () => {
     const running = Array.from({ length: 20 }, () => state('old', null, true))
     const { driver, calls } = gitlab([state('old', null, false), STARTED, ...running])
     expect(await driver.runAction?.(TARGET, REBASE)).toEqual({
-      ok: false,
-      code: 'unknown',
-      message:
+      ok: true,
+      value: null,
+      notice:
         'GitLab started the rebase and it was still running after 30 s. Read the merge request again to see whether it finished.',
     })
     expect(calls).toHaveLength(22)

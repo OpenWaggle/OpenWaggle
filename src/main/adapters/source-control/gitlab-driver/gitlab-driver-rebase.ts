@@ -1,5 +1,5 @@
 import { Schema } from '@shared/schema'
-import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
+import type { ChangeRequestTarget, ChangeRequestValue } from '@shared/types/change-request-driver'
 import { type GitlabApi, mergeRequestPath } from './gitlab-api-client'
 import { gitlabFailure } from './gitlab-api-failure'
 import { gitlabText } from './gitlab-api-text'
@@ -11,7 +11,8 @@ import { restWrite } from './gitlab-driver-mutation'
  * worker (`rebase_async`, lib/api/merge_requests.rb), which can still fail. A done answer would say
  * the branch is updated while it is not, and the re-read request would still offer the rebase. So
  * the driver waits for the worker as GitLab's API docs advise, reading the request with
- * `include_rebase_in_progress`, and answers done only once the rebase finished.
+ * `include_rebase_in_progress`, and answers done once the rebase finished; past 30 s, done with a
+ * notice that the rebase only started.
  *
  * A failed rebase leaves the head where it was and writes its sentence to `merge_error`
  * (MergeRequests::RebaseService, `save_message_on_model`). GitLab never clears an older
@@ -70,8 +71,12 @@ export async function rebase(api: GitlabApi, target: ChangeRequestTarget, wait: 
     const failed = state.value.sha === before.value.sha && state.value.merge_error !== null
     return failed ? gitlabFailure('rejected', gitlabText(state.value.merge_error ?? '')) : ok(null)
   }
-  return gitlabFailure(
-    'unknown',
-    'GitLab started the rebase and it was still running after 30 s. Read the merge request again to see whether it finished.',
-  )
+  // GitLab took the rebase and runs it still: a success the person must know is not finished.
+  const running: ChangeRequestValue<null> = {
+    ok: true,
+    value: null,
+    notice:
+      'GitLab started the rebase and it was still running after 30 s. Read the merge request again to see whether it finished.',
+  }
+  return running
 }
