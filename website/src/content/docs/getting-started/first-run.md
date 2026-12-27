@@ -34,7 +34,9 @@ A provider gives you access to models. You connect a provider once, then pick a 
 2. Expand **API Key Providers** to paste an API key, or **OAuth Providers** to sign in through your browser.
 3. Under **Available Models**, check which models are on. If none was on, OpenWaggle turned on the recommended model of the provider you connected. The models you turn on appear in the model picker beside the message box.
 
-![Settings > Connections with API Key Providers and OAuth Providers collapsed, Source control, and Available Models with 3 models selected](/screenshots/settings-connections.png)
+The same page lists your GitHub, GitLab and TanStack Source hosts under **Source control**, with the sign-in each one uses. [Pull and merge requests](/docs/developer-workflow/pull-requests#how-openwaggle-recognizes-a-host) covers them.
+
+![Settings > Connections with both provider groups collapsed, a GitLab, GitHub and TanStack Source host under Source control, and 3 models selected](/screenshots/settings-connections.png)
 
 If you sign in another way or the connection fails, see [Providers and models](/docs/providers/overview).
 
