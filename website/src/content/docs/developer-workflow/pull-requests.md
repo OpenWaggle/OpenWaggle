@@ -112,10 +112,12 @@ When OpenWaggle cannot read a request, the row and the inspector say what is mis
 
 | Problem | What OpenWaggle offers |
 | --- | --- |
-| CLI missing | The install command for `gh`, `glab` or `src`. For GitHub and TanStack Source, only when no token is saved or set |
+| CLI missing | The install command for `gh`, `glab` or `src`, and **Save a token in Settings** for GitHub and TanStack Source |
 | Signed out | **Sign in to** and the host name |
 | No access | The accounts it tried, and **Sign in with another account** |
 | Unknown host | A one-time question: GitHub, GitLab, TanStack Source, or **None of these** |
+
+For GitHub and TanStack Source, a missing CLI shows only when no token is saved or set. With a saved token, TanStack Source needs `src` for nothing, so its notice offers the token first. GitHub still checks a pull request's branch out with `gh`, so its notice offers `gh` first.
 
 OpenWaggle looks for a missing CLI again when the window gets focus back. **Sign in to** runs `gh auth login --hostname` with that host, or the `glab` or `src` equivalent, in a new terminal tab of the session. **Sign in with another account** adds an account to the CLI when none of the accounts it tried can see the repository. Choose **None of these** for a host that is not GitHub, GitLab or TanStack Source, and OpenWaggle stops asking.
 
