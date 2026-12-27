@@ -277,7 +277,7 @@ export async function captureWaggleWindow(context: CaptureContext) {
 
 /**
  * The context meter of the Waggle Session once its Run stopped: the ring's percentage and the
- * window's token limit, outlined. Its details are a native tooltip, which no screenshot shows.
+ * window's token limit, outlined. Its details are a tooltip, which this capture leaves closed.
  */
 export async function captureContextMeter(context: CaptureContext) {
   const { page } = context
@@ -296,7 +296,7 @@ export async function captureContextMeter(context: CaptureContext) {
   // The ring shows the percentage once the Run's usage snapshot arrives.
   await expect(meter.locator('xpath=..')).toHaveText(/[1-9]\d*$/, { timeout: RUN_TIMEOUT_MS })
   const toolbar = page.getByTestId('composer-toolbar').locator('visible=true').first()
-  // The ring and its "/ 1M" label share the element whose native tooltip holds the details.
+  // The ring and its "/ 1M" label share the element whose tooltip holds the details.
   const gauge = meter.locator('xpath=ancestor::div[@title][1]')
   const thinking = toolbar.getByRole('button', { name: /^Thinking level/ })
   const send = toolbar.getByRole('button', { name: 'Send message' })

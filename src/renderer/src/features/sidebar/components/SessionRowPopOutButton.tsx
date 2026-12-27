@@ -36,7 +36,10 @@ export function SessionRowPopOutButton({
       type="button"
       data-qa="sidebar-row-pop-out"
       aria-label={`${command.label}: ${session.title}`}
-      title={command.poppedOut ? 'Return to app' : 'Pop out: move this session into a small window'}
+      title={command.poppedOut ? 'Return to app' : 'Pop out'}
+      {...(command.poppedOut
+        ? {}
+        : { 'aria-description': 'Moves this session into a small window above other apps.' })}
       onClick={(event) => {
         event.stopPropagation()
         command.run()
