@@ -543,13 +543,13 @@ The current local session protocol revision is 41, and the Session Host accepts 
 
 Revision 41 added the Pull requests page (ADR 0108). The Session Host lists pull and merge requests across your connected hosts, counts those that wait on your review, and checks and applies what you write to one. It also keeps a review's draft until you submit it, starts a session on a request's branch, and names the sessions linked to each request. Reading one request by its address can now read the page's sections. A revision 40 Session Host, which is what 1.0.0-beta.58 runs, does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 40 client when it connects.
 
+Revision 41 also added another answer to a usage-limit pause, **Try again now**, and the `resumeAtUsageLimitReset` setting. Only the person in the desktop app gives either. A pause the setting will resume carries `resumesAt`, the time it resumes. A revision 40 Session Host knows neither.
+
 Revision 40 added several Memory providers at once (ADR 0097). The Session Host lists Comb and the Memory providers your extensions add, turns one on or off, and changes where new notes go. It also counts and copies your Personal notes from one provider to another, and imports notes from Hermes, OpenClaw or a Markdown file you choose. The notes list names the provider of each note. Revision 40 also added saving and removing a source control token, and the pull and merge requests linked to a session. A revision 39 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 39 client when it connects.
 
 Revision 40 also added the Parallel Waggle operations for a terminal, an MCP client and an agent. The `parallel-waggle-v1` request runs, waits on, reads, fuses, keeps, lists, archives, renames and retries a group, and a caller needs the capabilities of launching a session to start one. A revision 39 Session Host does not know it. See [waggle](/docs/developer-workflow/command-line#waggle).
 
 Revision 40 also added a thinking-level choice to a usage-limit pause's Continue answer, so you can pick the thinking level alongside the replacement model without changing the global default.
-
-Revision 41 added another answer to a usage-limit pause, **Try again now**, and the `resumeAtUsageLimitReset` setting. Only the person in the desktop app gives either. A pause the setting will resume carries `resumesAt`, the time it resumes. A revision 40 Session Host knows neither.
 
 Revision 39 added extension installs. The Session Host installs an extension from npm, a Git repository, a `.zip` file or a folder, updates it, lists what you installed and removes it, for the `openwaggle extensions` command. It also removed the extension Trust, Approve and build, Approve update and Reload requests, because an installed extension is on (ADR 0096). A revision 38 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 38 client when it connects.
 
