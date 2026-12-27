@@ -185,6 +185,15 @@ describe('TanStack Source live events', () => {
     expect(events.onUnauthorized).not.toHaveBeenCalled()
   })
 
+  // source-driver-events.ts waited as long as any Retry-After asked.
+  it('waits an hour at most when a 429 asks for longer', async () => {
+    const events = subscribe([refusal(429, 'Slow down', { 'retry-after': '86400' })])
+
+    await until(() => events.waits.length === 1)
+    expect(events.waits).toEqual([3_600_000])
+    events.close()
+  })
+
   it('waits as long as a 429 asks before it tries again', async () => {
     const events = subscribe([
       refusal(429, 'Slow down', { 'retry-after': '20' }),

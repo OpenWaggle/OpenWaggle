@@ -100,6 +100,17 @@ describe('TanStack Source API client', () => {
     expect(await readUser()).toMatchObject({ code: 'rate-limited', retryAt: T0 + 120_000 })
   })
 
+  // source-api-failure.ts and github-api-rate-limit.ts took any wait, so one answer held the host for good.
+  it.each([
+    ['a header of a year', { 'retry-after': '31536000' }, 'Slow down'],
+    ['a date in ten years', { 'retry-after': new Date(T0 + 3.15e11).toUTCString() }, 'Slow down'],
+    ['text of 10000 minutes', {}, 'Try again in 10000 minutes.'],
+  ])('waits an hour at most, for %s', async (_case, headers, text) => {
+    const { readUser } = harness([refusal(429, text, headers)])
+
+    expect(await readUser()).toMatchObject({ code: 'rate-limited', retryAt: T0 + 3_600_000 })
+  })
+
   it('answers unknown for a dropped connection, after one more try of a read', async () => {
     const drop: FakeReply = () => Promise.reject(new TypeError('fetch failed'))
     const { requests, readUser } = harness([drop, drop])

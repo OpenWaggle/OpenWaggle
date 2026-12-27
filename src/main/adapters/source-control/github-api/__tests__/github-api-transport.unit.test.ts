@@ -86,6 +86,22 @@ describe('GitHub rate-limit budget', () => {
     clock.now = T0 + 30_001
     expect((await client.rest(AUTH, { path: PATH, schema: Anything })).ok).toBe(true)
   })
+
+  // github-api-rate-limit.ts `retryAtFromRetryAfter` took any wait, so one answer held the host for good.
+  it('pauses the host an hour at most, whatever retry-after asks', async () => {
+    const { client } = fakeGithub([
+      () =>
+        json(
+          { message: 'You have exceeded a secondary rate limit.' },
+          { status: 403, headers: { 'retry-after': '31536000' } },
+        ),
+    ])
+    const first = await client.rest(AUTH, { path: PATH, schema: Anything })
+    expect(first.ok ? null : first.failure).toMatchObject({
+      retryAfterMs: 3_600_000,
+      retryAt: T0 + 3_600_000,
+    })
+  })
 })
 
 describe('GitHub transport', () => {

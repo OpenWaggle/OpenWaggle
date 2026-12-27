@@ -2,7 +2,7 @@ import { match } from '@openwaggle/ts-match'
 import type { GithubApiFailure } from '../github-api/github-api-failure'
 import { redactGithubApiText } from '../github-api/github-api-failure'
 import type { GithubHttpAnswer } from '../github-api/github-api-http'
-import { retryAtFromRetryAfter } from '../github-api/github-api-rate-limit'
+import { cappedRetryAt, retryAtFromRetryAfter } from '../github-api/github-api-rate-limit'
 import { parseJsonBody } from '../github-api/github-api-response'
 import { HTTP_STATUS, MS_PER_SECOND } from '../github-api/github-api-status'
 
@@ -70,7 +70,7 @@ function said(text: string | null) {
   return text === null ? '' : ` Source said: ${text}`
 }
 
-/** The wait a 429 names: `retry-after`, else the seconds or minutes in Source's text. */
+/** The wait a 429 names, an hour at most: `retry-after`, else the seconds or minutes in Source's text. */
 function retryAtOf(answer: GithubHttpAnswer, text: string | null, now: number) {
   const header = retryAtFromRetryAfter(answer.headers.get('retry-after'), now)
   if (header !== null) return header
@@ -79,7 +79,7 @@ function retryAtOf(answer: GithubHttpAnswer, text: string | null, now: number) {
   const amount = Number(named.groups?.amount)
   const seconds =
     named.groups?.unit?.toLowerCase() === 'minute' ? amount * SECONDS_PER_MINUTE : amount
-  return now + seconds * MS_PER_SECOND
+  return cappedRetryAt(now + seconds * MS_PER_SECOND, now)
 }
 
 function kindOfStatus(status: number) {

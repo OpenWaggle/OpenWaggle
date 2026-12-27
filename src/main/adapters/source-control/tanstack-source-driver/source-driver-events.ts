@@ -1,5 +1,6 @@
 import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import { createLogger } from '../../../logger'
+import { MAX_RETRY_AFTER_MS } from '../github-api/github-api-rate-limit'
 import { HTTP_STATUS, MS_PER_SECOND } from '../github-api/github-api-status'
 import { sourceOrigin } from './source-api-client'
 import { repoPath, type TanstackSourceDriverOptions } from './source-driver-context'
@@ -103,7 +104,9 @@ function frameReader(cursor: { lastEventId: string | undefined }) {
 
 function retryAfterMs(response: Response) {
   const seconds = Number(response.headers.get('retry-after'))
-  return Number.isFinite(seconds) && seconds > 0 ? seconds * MS_PER_SECOND : undefined
+  return Number.isFinite(seconds) && seconds > 0
+    ? Math.min(seconds * MS_PER_SECOND, MAX_RETRY_AFTER_MS)
+    : undefined
 }
 
 function safely(onChange: () => void) {
