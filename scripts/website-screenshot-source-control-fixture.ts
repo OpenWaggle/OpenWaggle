@@ -5,9 +5,14 @@ import path from 'node:path'
  * Source control hosts for the screenshots, with no real CLI, sign-in or token. The capture puts
  * a folder of stand-in `gh`, `glab` and `src` commands first on the app's PATH. Each answers only
  * the check that tells OpenWaggle it is installed (`--version`, or `--help` for `src`) and refuses
- * everything else, so no capture reaches a host or reads a keychain, whatever the machine has
- * installed. The hosts themselves are CLI config files in the scratch HOME, written only while a
- * capture needs them: with none, Settings lists no host and every other image stays as it was.
+ * everything else. The app puts its login shell's PATH before the one it was launched with
+ * (`desktop-shell-environment.ts`), and a login shell's system profile adds folders such as
+ * `/usr/local/bin` or `/opt/homebrew/bin`, where a real CLI may be. So the scratch HOME also gets a
+ * zsh, bash and fish login file that puts the stand-ins first again: with any of those shells, no
+ * capture runs the machine's own CLI, which could sign in from its keychain whatever HOME says.
+ * Another login shell keeps its own order. The hosts themselves are CLI config files in the
+ * scratch HOME, with an invented login and no token, written only while a capture needs them:
+ * with none, Settings lists no host and every other image stays as it was.
  */
 
 const FIXTURE_BIN_DIRECTORY = 'source-control-bin'
@@ -45,6 +50,41 @@ export async function writeSourceControlCliShims(root: string) {
     ),
   )
   return directory
+}
+
+/** `value` as one single-quoted word, for sh and for fish. */
+function quoted(value: string, shell: 'posix' | 'fish') {
+  const escaped =
+    shell === 'fish'
+      ? value.replaceAll('\\', '\\\\').replaceAll("'", "\\'")
+      : value.replaceAll("'", "'\\''")
+  return `'${escaped}'`
+}
+
+/**
+ * The login files that put `shimDirectory` first on a login shell's PATH, after the system
+ * profile's own folders: zsh reads `.zlogin` last, a login bash reads `.bash_login` when the HOME
+ * has no `.bash_profile`, and fish reads every `conf.d` file. None of them is a file another
+ * capture writes (`.zshrc`, `.bashrc`).
+ */
+function loginShellFiles(homeDir: string, shimDirectory: string) {
+  const posix = `export PATH=${quoted(shimDirectory, 'posix')}:"$PATH"\n`
+  return [
+    { file: path.join(homeDir, '.zlogin'), contents: posix },
+    { file: path.join(homeDir, '.bash_login'), contents: posix },
+    {
+      file: path.join(homeDir, '.config', 'fish', 'conf.d', 'openwaggle-screenshot-clis.fish'),
+      contents: `set -gx PATH ${quoted(shimDirectory, 'fish')} $PATH\n`,
+    },
+  ]
+}
+
+/** Writes the login files that keep the stand-in commands first in the app's login shell. */
+export async function putShimsFirstInLoginShells(homeDir: string, shimDirectory: string) {
+  for (const { file, contents } of loginShellFiles(homeDir, shimDirectory)) {
+    await fs.mkdir(path.dirname(file), { recursive: true })
+    await fs.writeFile(file, contents)
+  }
 }
 
 /** The app's PATH: the stand-in commands, then the caller's own PATH. */
