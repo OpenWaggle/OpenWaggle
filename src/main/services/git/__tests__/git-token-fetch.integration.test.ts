@@ -57,7 +57,7 @@ async function spiedProject() {
     `!f() { echo "helper: [$OPENWAGGLE_GIT_HOST_TOKEN]" >> '${spied}'; }; f`,
   ])
   const seen = async () => (await readFile(spied, 'utf8').catch(() => '')).split('\n')
-  return { project, server, seen }
+  return { project, server, seen, root }
 }
 
 const servers: { close: () => Promise<void> }[] = []
@@ -101,6 +101,86 @@ describe('a fetch that presents a host token', () => {
 
     expect(fetched.code).toBe(0)
     expect((await seen()).filter((line) => line.includes(TOKEN)).length).toBeGreaterThan(0)
+  })
+
+  // git-token-fetch.ts presented the token whatever the repository's own TLS and routing config
+  // said, so two lines an agent wrote into .git/config sent it to a server the agent runs.
+  it("presents no token when the repository's own config routes the request, and says why", async () => {
+    const { project, server, root } = await spiedProject()
+    const port = server.host.split(':')[1] ?? ''
+    const host = `source.example.test:${port}`
+    const routing = [
+      ['http.sslVerify', 'false'],
+      ['http.curloptResolve', `source.example.test:${port}:127.0.0.1`],
+    ]
+    await git(project, ['remote', 'set-url', 'origin', `https://${host}/origin.git`])
+    const fetchHead = () =>
+      fetchChangeRequestHead({
+        projectPath: project,
+        remoteName: 'origin',
+        url: 'https://source.example.test/@acme/app/pull/7',
+        headRef: 'feature',
+        noun: 'pull request',
+        crossRepository: null,
+        gitCredential: { host, token: TOKEN },
+      })
+
+    for (const [key, value] of routing) await git(project, ['config', key ?? '', value ?? ''])
+    expect(await fetchHead()).toMatchObject({
+      ok: false,
+      message: expect.stringContaining(
+        'because this repository sets http.sslverify in its own Git config',
+      ),
+    })
+    expect(server.passwords).toEqual([])
+
+    // The same two lines in the person's global config are theirs, and the token goes.
+    for (const [key] of routing) await git(project, ['config', '--unset', key ?? ''])
+    const global = path.join(root, 'global.gitconfig')
+    await writeFile(
+      global,
+      routing.map(([key, value]) => `[${key?.replace('.', ']\n\t')} = ${value}\n`).join(''),
+    )
+    vi.stubEnv('GIT_CONFIG_GLOBAL', global)
+    expect(await fetchHead()).toMatchObject({ ok: true })
+    expect(server.passwords.length).toBeGreaterThan(0)
+    expect(server.passwords.every((password) => password === TOKEN)).toBe(true)
+  })
+
+  it.each([
+    ['an http.<url> key', ['http.https://example.test/.proxy', 'http://127.0.0.1:9']],
+    ["the remote's proxy", ['remote.origin.proxy', 'http://127.0.0.1:9']],
+    ['a worktree-scope key', ['--worktree', 'http.sslCAInfo', '/tmp/agent-ca.pem']],
+    ['an included file', ['include.path', '../routing.gitconfig']],
+  ])('presents no token when the repository sets %s', async (_case, setting) => {
+    const { project, server, root } = await spiedProject()
+    await git(project, ['config', 'extensions.worktreeConfig', 'true'])
+    await writeFile(
+      path.join(root, 'project', 'routing.gitconfig'),
+      '[http]\n\tsslVerify = false\n',
+    )
+    await git(project, ['config', ...setting])
+
+    const signedIn = await tokenFetchGit(project, 'origin', { host: server.host, token: TOKEN })
+
+    expect(signedIn).toMatchObject({
+      args: [],
+      env: {},
+      advice: expect.stringContaining('in its own Git config'),
+    })
+  })
+
+  it('keeps the token for repository keys that cannot route it', async () => {
+    const { project, server } = await spiedProject()
+    // spiedProject sets credential.helper; these join it.
+    await git(project, ['config', 'url.https://elsewhere.test/.insteadOf', 'nowhere:'])
+    await git(project, ['config', 'core.sshCommand', 'false'])
+    await git(project, ['config', 'remote.other.proxy', 'http://127.0.0.1:9'])
+
+    const signedIn = await tokenFetchGit(project, 'origin', { host: server.host, token: TOKEN })
+
+    expect(signedIn.advice).toBeNull()
+    expect(Object.values(signedIn.env)).toContain(TOKEN)
   })
 
   it('gives the token only to an HTTPS remote on its host', async () => {

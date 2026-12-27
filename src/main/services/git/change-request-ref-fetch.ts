@@ -51,10 +51,11 @@ export async function fetchChangeRequestRef(
   )
   if (result.code !== 0) {
     const said = result.stderr.trim() || `Could not fetch ${plan.remoteRef}.`
+    const advice = git.advice ?? signIn.advice
     return {
       ok: false,
       code: 'unknown',
-      message: signIn.advice === null ? said : `${said} ${signIn.advice}`,
+      message: advice === null ? said : `${said} ${advice}`,
     } satisfies ChangeRequestCheckoutResult
   }
   // The base ref the session should use: a local ref that exists regardless of forks.

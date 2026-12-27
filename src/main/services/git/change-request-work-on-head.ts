@@ -2,7 +2,7 @@ import type { WorkOnChangeRequestRefusal } from '@shared/types/change-request-wo
 import { networkGitOptions, runGit } from '../../adapters/git/run-git'
 import { planChangeRequestFetch } from './change-request-refs'
 import type { GitHostCredential } from './git-host-credential'
-import { type TokenFetchGit, tokenFetchGit } from './git-token-fetch'
+import { OWN_SIGN_IN, type TokenFetchGit, tokenFetchGit } from './git-token-fetch'
 import { runWithGitNetworkLock } from './mutation-lock'
 
 /*
@@ -50,11 +50,11 @@ export function refusedWorkOn(reason: WorkOnChangeRequestRefusal, message: strin
   return refused
 }
 
-function fetchFailed(input: ChangeRequestHeadInput, stderr: string) {
+function fetchFailed(input: ChangeRequestHeadInput, git: TokenFetchGit, stderr: string) {
   const why = stderr.trim().split('\n').at(-1)?.trim()
   return refusedWorkOn(
     'fetch-failed',
-    `Could not fetch the ${input.noun}'s head from ${input.remoteName}${why ? `: ${why}` : ''}. ${input.signInAdvice ?? 'Check your connection and your sign-in for that remote, then try again.'}`,
+    `Could not fetch the ${input.noun}'s head from ${input.remoteName}${why ? `: ${why}` : ''}. ${git.advice ?? input.signInAdvice ?? 'Check your connection and your sign-in for that remote, then try again.'}`,
   )
 }
 
@@ -92,7 +92,7 @@ async function fetchUnderNetworkLock(
   // The head's fetch and `ls-remote` are signed in with the request's credential, if any.
   const git = await tokenFetchGit(input.projectPath, input.remoteName, input.gitCredential ?? null)
   const listed = await listsHeadBranch(input, git)
-  if (listed.code !== 0) return fetchFailed(input, listed.stderr)
+  if (listed.code !== 0) return fetchFailed(input, git, listed.stderr)
   const branchListed = listed.listed
   const trackingRef = `refs/remotes/${input.remoteName}/${input.headRef}`
   const refspecs = [
@@ -104,7 +104,7 @@ async function fetchUnderNetworkLock(
     [...git.args, 'fetch', input.remoteName, ...refspecs],
     networkGitOptions(HEAD_FETCH_TIMEOUT_MS, git.env),
   )
-  if (fetched.code !== 0) return fetchFailed(input, fetched.stderr)
+  if (fetched.code !== 0) return fetchFailed(input, git, fetched.stderr)
   return { branchListed, trackingRef }
 }
 
@@ -146,7 +146,7 @@ export async function fetchChangeRequestHead(input: ChangeRequestHeadInput) {
   )
   if ('ok' in fetched) return fetched
   const headCommit = await commitOf(input.projectPath, plan.localRef)
-  if (headCommit === null) return fetchFailed(input, '')
+  if (headCommit === null) return fetchFailed(input, OWN_SIGN_IN, '')
   const holdsHead = await isRequestBranch(input, headCommit, fetched)
   const head: FetchedChangeRequestHead = {
     ok: true,
