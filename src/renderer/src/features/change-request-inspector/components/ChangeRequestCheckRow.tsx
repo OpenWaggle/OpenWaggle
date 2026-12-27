@@ -97,11 +97,21 @@ function CheckMarks({ check, now }: { readonly check: ChangeRequestCheck; readon
 }
 
 /**
- * The log slot a row offers. A row held for a re-run has the replaced run's id, so it offers no
- * Log, and is not marked as the open one: ChecksWithLog closes the log open on it.
+ * The log slot a row offers. A check whose log the host does not keep (`hasLog`) offers none. A
+ * row held for a re-run has the replaced run's id, so it offers no Log, and is not marked as the
+ * open one: ChecksWithLog closes the log open on it.
  */
 function logOf(check: ChangeRequestCheck, log: CheckLogSlot | undefined) {
-  return check.heldForRerun === true ? undefined : log
+  return check.heldForRerun === true || check.hasLog === false ? undefined : log
+}
+
+/**
+ * A completed check the host can re-run offers Re-run: the host re-runs checks, and this one is
+ * not one it copied from elsewhere (`rerunnable`).
+ */
+export function offersRerun(check: ChangeRequestCheck, hostReruns: boolean) {
+  const group = checkGroupOf(check.status)
+  return hostReruns && check.rerunnable !== false && group !== 'running' && group !== 'skipped'
 }
 
 /** The refusal the row says: of its own re-run, else the host's reason from Re-run failed. */
@@ -149,9 +159,7 @@ export function CheckRow({
             <CheckMarks check={check} now={now} />
           </div>
           {rowLog ? <LogToggle check={check} log={rowLog} paneId={paneId} /> : null}
-          {rerun && group !== 'running' && group !== 'skipped' ? (
-            <RerunCheckButton check={check} rerun={rerunWrite} />
-          ) : null}
+          {offersRerun(check, rerun) ? <RerunCheckButton check={check} rerun={rerunWrite} /> : null}
           {check.url ? (
             <ProviderLinkButton
               ownerKey={context.ownerKey}
