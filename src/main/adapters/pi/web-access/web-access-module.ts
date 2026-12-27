@@ -11,7 +11,8 @@ import {
 import { undiciModule } from '../../undici/undici'
 import { piCodingAgentModule } from '../interactive/pi-coding-agent-module'
 import type { WebAccessModule } from './web-access-module-contract'
-import { WEB_ACCESS_MODULE_FILE_NAME, type WebAccessPeers } from './web-access-module-file'
+import { WEB_ACCESS_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
+import { type WebAccessPeers } from './web-access-module-file'
 
 /**
  * The main bundle's own copies of the packages the emitted file leaves out. undici is the process's

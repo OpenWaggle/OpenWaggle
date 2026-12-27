@@ -54,6 +54,8 @@ Open **Permissions** and set **Default access mode**. **Ask for Approval** makes
 
 **General > Context compaction** sets when OpenWaggle shrinks the older part of a long conversation so it can continue. **Automatic compaction threshold** starts at 80% of the model's context window, and compaction runs by 400,000 tokens at the latest, whatever the percentage. The setting covers every model, project and session. The model decides whether compaction uses the provider's own method or a portable summary. There is no switch for that. See [Context and compaction](/docs/using-openwaggle/context-management).
 
+**General > Usage limits** has **Resume runs when a usage limit resets**. It is off by default. When it is on, a run that a provider's usage limit paused tries again on the same model at the reset time the provider gave. Runs out of credits always wait for you, and OpenWaggle must be running at the reset. See [Resume runs when a usage limit resets](/docs/providers/overview#resume-runs-when-a-usage-limit-resets).
+
 **General > Agent tools** has two settings that OpenWaggle passes to Pi:
 
 - **Codemode** lets the agent write a short script that calls several tools in one step. It is on unless you turn it off. Each tool the script calls still asks for approval when it normally would. See [Codemode](/docs/using-openwaggle/codemode).

@@ -8,7 +8,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const NETWORK_PROXY_MODULE_FILE_NAME = 'network-proxy-module.js'
 
 /**
  * The main bundle's source modules the network proxy module imports, by their path from the

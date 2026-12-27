@@ -4,16 +4,18 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadJsZipModule } from '../../src/main/adapters/jszip/jszip'
-import { JSZIP_MODULE_FILE_NAME } from '../../src/main/adapters/jszip/jszip-module-file'
+import {
+  JSZIP_MODULE_FILE_NAME,
+  MARKDOWN_PARSER_MODULE_FILE_NAME,
+  PLIST_MODULE_FILE_NAME,
+  TOML_MODULE_FILE_NAME,
+  YAUZL_MODULE_FILE_NAME,
+} from '../../src/main/utils/main-lazy-module-file-names'
 import { loadMarkdownParserModule } from '../../src/main/adapters/markdown-parser/markdown-parser'
 import { parseMarkdown as parseMarkdownUnbuilt } from '../../src/main/adapters/markdown-parser/markdown-parser-module-entry'
-import { MARKDOWN_PARSER_MODULE_FILE_NAME } from '../../src/main/adapters/markdown-parser/markdown-parser-module-file'
 import { loadPlistModule } from '../../src/main/adapters/plist/plist'
-import { PLIST_MODULE_FILE_NAME } from '../../src/main/adapters/plist/plist-module-file'
 import { loadTomlModule } from '../../src/main/adapters/toml/toml'
-import { TOML_MODULE_FILE_NAME } from '../../src/main/adapters/toml/toml-module-file'
 import { loadYauzlModule } from '../../src/main/adapters/yauzl/yauzl'
-import { YAUZL_MODULE_FILE_NAME } from '../../src/main/adapters/yauzl/yauzl-module-file'
 import { FILE_FORMAT_LAZY_MODULES } from '../vite/file-format-lazy-modules'
 import { buildMainLazyModules, MAIN_LAZY_MODULES } from '../vite/main-lazy-modules'
 

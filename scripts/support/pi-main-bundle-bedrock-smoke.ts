@@ -17,7 +17,7 @@ import type { AddressInfo } from 'node:net'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import type { Readable } from 'node:stream'
-import { AWS_SDK_MODULE_FILE_NAME } from '../../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
+import { AWS_SDK_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import { registerPiBundledBedrockProvider } from '../../src/main/adapters/pi/pi-bundled-bedrock'
 import {
   bedrockAnswerFrames,

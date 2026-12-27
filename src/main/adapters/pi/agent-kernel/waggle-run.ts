@@ -13,7 +13,6 @@ import type { PiModel } from '../pi-provider-catalog'
 import { buildPiRunAssistantMessages, buildPiRunNewMessages } from '../pi-run-result'
 import { notePiRunForUsageStatistics } from '../pi-usage-statistics'
 import { logger } from './constants'
-import { onExtensionTurnStartFailure } from './extension-turn-start-failure'
 import { piEntryNodeIds } from './pi-entry-node-ids'
 import { registerPiLiveRun } from './pi-live-run-registry'
 import { piResponseUsageInput } from './pi-response-usage'
@@ -28,7 +27,7 @@ import {
   buildWaggleTurnMetadata,
   sendInitialWaggleMessages,
 } from './waggle-run-messages'
-import { isRecoverableWaggleTurnError } from './waggle-turn-error'
+import { isRecoverableWaggleTurnError, onExtensionTurnStartFailure } from './waggle-turn-error'
 
 function appendEnabledWaggleModeState(input: {
   readonly session: AgentSession

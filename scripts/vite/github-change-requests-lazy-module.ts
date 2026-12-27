@@ -1,6 +1,6 @@
 import path from 'node:path'
+import { GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
-  GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME,
   GITHUB_CHANGE_REQUESTS_PEER_PACKAGES,
   GITHUB_CHANGE_REQUESTS_PEER_SOURCES,
 } from '../../src/main/adapters/source-control/github-change-requests/github-change-requests-module-file'

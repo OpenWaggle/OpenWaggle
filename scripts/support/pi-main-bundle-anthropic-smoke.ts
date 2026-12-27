@@ -5,7 +5,7 @@
  * must be the classes of anthropic-module.js, the file the main build emits beside it.
  */
 import type { IncomingMessage, ServerResponse } from 'node:http'
-import { ANTHROPIC_MODULE_FILE_NAME } from '../../src/main/adapters/pi/anthropic/anthropic-module-file'
+import { ANTHROPIC_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import type { ProviderSdkCase } from './pi-main-bundle-provider-sdk-smoke'
 
 const HTTP_BAD_REQUEST = 400

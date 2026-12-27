@@ -17,6 +17,7 @@ Settings apply to the whole app unless the table says otherwise. A section or pa
 | **Open web links in** | **System browser**, **OpenWaggle** | **System browser** | Where web links open. Terminal links and detected local ports use it too. |
 | **Voice language** | One of the 99 languages Whisper supports | Your system's language, or English when voice input does not support it | The language voice input writes your speech out in. Under **Voice input**. See [Voice input](/docs/using-openwaggle/attachments-voice#choose-the-language-you-dictate-in). |
 | **Automatic compaction threshold** | 1 to 100 % | 80 % | Compacts before the next model request once context reaches this share of the model's window. |
+| **Resume runs when a usage limit resets** | On, off | Off | At a provider usage limit's reset, a paused run tries again on the same model. Never for credits. Under **Usage limits**. |
 | **Pi sessions** | **Ask**, **OpenWaggle**, **pi** (per project) | **Ask** | What happens when you send in a session the `pi` CLI used last. Kept in your app settings, not in the project. |
 | **Codemode** | On, off | On, or your Pi `defaultTools` | Lets the agent write a short script that calls several tools in one step. |
 | **Keep prompt caches warm** | **Off**, **While working**, **Between runs** | **While working**, or your Pi `cacheWarming` | When Pi resends the conversation so the provider keeps it cached. |

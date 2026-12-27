@@ -11,7 +11,7 @@
  * script of its own, pi-main-bundle-undici-first-entry.ts).
  */
 import { loadUndici } from '../../src/main/adapters/undici/undici'
-import { UNDICI_MODULE_FILE_NAME } from '../../src/main/adapters/undici/undici-module-file'
+import { UNDICI_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import type { UndiciModule } from '../../src/main/adapters/undici/undici-module'
 import { loadedModuleExports } from './pi-main-bundle-smoke-loaded-modules'
 

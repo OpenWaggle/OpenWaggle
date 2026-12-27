@@ -12,8 +12,6 @@ import { ANTHROPIC_SDK_IMPORTS } from '../anthropic/anthropic-module-file'
 import { GOOGLE_GENAI_SDK_IMPORTS } from '../google-genai/google-genai-module-file'
 import { OPENAI_SDK_IMPORTS } from '../openai/openai-module-file'
 
-export const PI_PROVIDER_APIS_MODULE_FILE_NAME = 'pi-provider-apis-module.js'
-
 /**
  * The packages Pi's provider APIs import, with the names they import from each, which the main
  * bundle holds as stand-ins that load each SDK's own lazy module (openai-sdk.ts, anthropic-sdk.ts,

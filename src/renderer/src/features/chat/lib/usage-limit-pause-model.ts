@@ -32,7 +32,10 @@ export function usageLimitPauseOutcome(
         : `Continued on ${model} · ${thinkingLevel}`
     return { accepted: true, label }
   }
-  return { accepted: true, label: 'Waited for the reset' }
+  return {
+    accepted: true,
+    label: response.usageLimit?.choice === 'try-again' ? 'Tried again' : 'Waited for the reset',
+  }
 }
 
 /**

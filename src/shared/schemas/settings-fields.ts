@@ -129,6 +129,11 @@ export const settingsWireFields = {
   memoryByProject: Schema.Record(Schema.String, projectMemorySettingsSchema),
   /** Memory (#622 decision 2): "Ask me before saving" puts every note save behind an approval. */
   memoryAskBeforeSaving: Schema.Boolean,
+  /**
+   * Usage limits (#735): the person's standing answer to a Usage-limit pause on a provider usage
+   * limit with a known reset: at the reset, the Run tries again on the same model. Off by default.
+   */
+  resumeAtUsageLimitReset: Schema.Boolean,
   /** Memory: the saved row that shows the one-time explanation, and whether it was dismissed. */
   memoryFirstSaveExplanation: Schema.NullOr(
     Schema.Struct({ toolCallId: Schema.String, dismissed: Schema.Boolean }),

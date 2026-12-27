@@ -9,7 +9,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const ANTHROPIC_MODULE_FILE_NAME = 'anthropic-module.js'
 
 /**
  * What Pi imports from `@anthropic-ai/sdk` (pi-ai's `dist/api/*.js`), by name, and what each is:

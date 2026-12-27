@@ -5,7 +5,8 @@ import {
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
 import { providerSdkModuleShape } from '../provider-sdk-module'
-import { ANTHROPIC_MODULE_FILE_NAME, ANTHROPIC_SDK_IMPORTS } from './anthropic-module-file'
+import { ANTHROPIC_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
+import { ANTHROPIC_SDK_IMPORTS } from './anthropic-module-file'
 
 const isAnthropicModule = providerSdkModuleShape(ANTHROPIC_SDK_IMPORTS)
 

@@ -1,7 +1,7 @@
 import path from 'node:path'
 import type { Plugin } from 'vite'
+import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
-  PI_PROVIDER_APIS_MODULE_FILE_NAME,
   PI_PROVIDER_APIS_PEER_PACKAGES,
   piProviderApisPeerFile,
 } from '../../src/main/adapters/pi/provider-apis/pi-provider-apis-module-file'

@@ -61,12 +61,21 @@ If a model is not in the model selector, check that it is turned on under **Avai
 When a provider's plan limit is used up, or your prepaid credits run out, the run does not fail. It stops where it was and waits for you, with a card above the message box. OpenWaggle never moves your session to another model by itself. You choose what happens:
 
 - **Continue** goes on with a model you pick. The list starts empty, and it offers only the models you turned on that your project allows, never one from the provider that hit its limit. Your session then uses that model. The run picks up at the step that failed, and tools that already ran do not run again.
-- **Wait for reset** keeps the run waiting and tries again on the same model when the limit resets. It shows only when the provider said when that is. The status line under the conversation says what time it tries again.
+- **Try again now** sends the failed step again on the same model, right away. Use it when you think the limit already reset or you added credits. If the provider refuses again, the card comes back.
+- **Wait for reset** keeps the run waiting and tries again on the same model when the limit resets. It shows only when the provider said when that is. The status line under the conversation says what time it tries again. The day is named when the reset is not today.
 - **Stop** ends the run and shows the provider's message.
 
-When the same limit stops several sessions, each card lists all of them, so you can pick a model for each one. **Wait for reset for all** and **Stop all** answer every one of them at once. OpenWaggle sends one notification for that provider, not one per session.
+When the same limit stops several sessions, each card lists all of them, so you can pick a model for each one. **Try again for all**, **Wait for reset for all** and **Stop all** answer every one of them at once. OpenWaggle sends one notification for that provider, not one per session.
 
-Only you can answer the card. An agent in a [Hive](/docs/using-openwaggle/hives-and-sessions) sees that its worker is waiting for you, and it cannot choose a model in your place. While a run waits, it still counts as running. A short rate limit is different: OpenWaggle retries it after a few seconds without asking. A Waggle run that hits a limit fails as before.
+### Resume runs when a usage limit resets
+
+Turn on **Resume runs when a usage limit resets** in **Settings > General > Usage limits** to answer the card ahead of time. A paused run then tries again on the same model at the time the provider gave, and the card says **Resumes at** that time instead of offering **Wait for reset**. You can still pick another model, try again now or stop the run before then. It is off by default.
+
+It never resumes a run that ran out of credits, or one whose provider gave no reset time. Those wait for you. OpenWaggle must be running at the reset time. If the provider refuses the resumed run again with a reset time already past, the card waits for you. Two resumes of the same run are at least a minute apart. The setting is read when the reset comes, so turning it off before then leaves the card waiting for you.
+
+### Who answers the card
+
+Only you can answer the card, or turn on the setting that answers it. An agent in a [Hive](/docs/using-openwaggle/hives-and-sessions) sees that its worker is waiting for you, and it cannot choose a model in your place. Neither can the CLI or an MCP client. While a run waits, it still counts as running. A rate limit of up to 15 minutes is different: OpenWaggle waits and retries without asking. See [Rate limited by the provider](/docs/configuration/session-recovery#rate-limited-by-the-provider). A Waggle run that hits a limit fails with the usage-limit message.
 
 Your conversation history stays on your computer, but requests to a hosted model leave it. They can include your messages, file contents and tool output. See [Security and privacy](/docs/configuration/security-privacy).
 

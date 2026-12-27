@@ -61,16 +61,29 @@ async function selectModel(
   return pi.setModel(model)
 }
 
-export function createUsageLimitPauseExtension(pause: AgentKernelUsageLimitPause) {
+export interface UsageLimitPauseExtensionOptions {
+  /**
+   * The exact reset the provider's headers named for a failed response of this Run, when the
+   * Run's rate-limit extension read one (#735): it wins over the rounded reset in the error's words.
+   */
+  readonly resetsAtOf?: (response: PiAssistantMessage) => number | undefined
+}
+
+export function createUsageLimitPauseExtension(
+  pause: AgentKernelUsageLimitPause,
+  options: UsageLimitPauseExtensionOptions = {},
+) {
   return ((pi) => {
     pi.on('agent_before_settle', async (event, ctx) => {
       if (event.outcome !== 'error') return undefined
       const failed = failedLastResponse(event)
       if (!failed || !pause.pauses(failed.errorMessage)) return undefined
+      const resetsAt = options.resetsAtOf?.(failed.message)
       const decision = await pause.decide({
         errorMessage: failed.errorMessage,
         model: `${failed.message.provider}/${failed.message.model}`,
         failedAt: failed.message.timestamp,
+        ...(resetsAt === undefined ? {} : { resetsAt }),
       })
       if (decision.kind === 'cancelled') return undefined
       if (decision.kind === 'stop') {

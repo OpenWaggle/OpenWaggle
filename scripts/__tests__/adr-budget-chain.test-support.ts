@@ -135,13 +135,13 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'renderer.initial.entry.bytes', from: 234_496, to: 232_448 },
   { name: 'renderer.chat-ready.requests', from: 120, to: 117 },
   { name: 'renderer.chat-ready.chunks', from: 115, to: 112 },
-  // The Session Host restart and the stale Host check (#707, ADR 0109) are part of `openwaggle host`
-  // and `openwaggle status`, so both entries hold them: cli-main.js measures 9,521,051 bytes and the
-  // startup graph 5,386 modules (ADR 0108 left them at 9,502,260 and 5,372).
+  // The usage-limit pause's Try again now and automatic resume, the long-wait sentence and the 429
+  // header log (#735). Main b9a5e99a8 had 746 bytes left under the CLI's budget: cli-main.js
+  // measures 9,508,527 bytes, 5,807 over it. The window's and Host's entries stay under theirs.
   { name: 'main.startup.cli-node.bytes', from: 9_502_720, to: 9_568_256 },
-  { name: 'main.startup.modules', from: 5_376, to: 5_392 },
-  // The desktop app's side of it (#707): the stale check, its state, the one restart service and its
-  // IPC, and in the renderer the stale state's hook in the first load. The card itself is lazy.
-  { name: 'main.startup.modules', from: 5_392, to: 5_408 },
-  { name: 'renderer.initial.bytes', from: 2_031_616, to: 2_039_808 },
+  // The Session Host restart and the stale Host check (#707, ADR 0109) add about 18 KB to the
+  // commands. They fit, and #735's step goes back, because the commands' bundle no longer holds the
+  // services only a Host starts: cli-main.js measures 9,501,977 bytes. One list of the lazy modules'
+  // file names takes the place of 18 startup modules: 5,368, where main 2a5d0aaa1 has 5,373.
+  { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_502_720 },
 ]

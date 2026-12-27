@@ -26,12 +26,27 @@ import {
   serviceHostRestart,
   sessionHostRestartDependencies,
 } from './session-host-restart-client'
-import { restartRunsPhrase, sessionHostRestartOutcomeText } from './session-host-restart-text'
+import {
+  restartRunsPhrase,
+  sessionHostRestartOutcomeText,
+  type SessionHostRestartWords,
+} from './session-host-restart-text'
 import type { SessionHostReleaseClient } from './session-host-update-release'
 import { lookUpOwnUser } from './session-host-user-lookup'
 
 const NOT_ATTACHED_MESSAGE =
   "OpenWaggle hasn't reached its Session Host yet, so it can't restart it. Wait a moment, then choose Restart Session Host again."
+const WINDOW_WORDS: SessionHostRestartWords = {
+  retry: 'choose Restart Session Host again',
+  // Electron usually aborts in such a login before this can show.
+  ownLoginEnded:
+    'OpenWaggle is running in a macOS login that has ended, so a Session Host it started would not work either. Quit OpenWaggle and open it again.',
+  // The app goes on trying in the background; the CLI does not.
+  afterStartFailed:
+    ' OpenWaggle keeps trying to start one. If it has not after a minute, quit OpenWaggle and open it again.',
+  afterStillRunning: ' in a terminal, and once it is gone, choose Restart Session Host again.',
+  afterNotReplaced: ' Wait a moment, then choose Restart Session Host again.',
+}
 const RESTART_NOW_CHOICE = 0
 const CANCEL_CHOICE = 1
 
@@ -68,7 +83,7 @@ function describeError(error: unknown) {
 /** What the restart's outcome leaves the window showing. */
 function progressAfter(outcome: SessionHostRestartOutcome) {
   if (outcome.state === 'cancelled') return { state: 'idle' } satisfies SessionHostRestartProgress
-  const message = sessionHostRestartOutcomeText(outcome, 'app')
+  const message = sessionHostRestartOutcomeText(outcome, WINDOW_WORDS)
   const progress: SessionHostRestartProgress =
     outcome.state === 'restarted' || outcome.state === 'started'
       ? { state: 'restarted', message }

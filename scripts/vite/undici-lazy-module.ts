@@ -1,7 +1,7 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { UNDICI_MODULE_FILE_NAME } from '../../src/main/adapters/undici/undici-module-file'
+import { UNDICI_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import type { MainLazyModule } from './main-lazy-modules'
 
 /**
@@ -24,7 +24,7 @@ function piUndiciEntry() {
 }
 
 /**
- * undici (src/main/adapters/undici/undici-module-file.ts), built from its CommonJS entry. Its
+ * undici (src/main/utils/main-lazy-module-file-names.ts), built from its CommonJS entry. Its
  * importers reach it two ways: OpenWaggle's own code through the typed loader in
  * src/main/adapters/undici/undici.ts, and Pi's `import * as undici from "undici"`, in the main build
  * only, through a stand-in exporting what Pi uses (PI_UNDICI_IMPORTS), each member loading the file

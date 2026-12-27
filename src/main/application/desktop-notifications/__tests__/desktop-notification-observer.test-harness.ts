@@ -49,6 +49,8 @@ export interface Fixture {
   settledRuns: DesktopNotificationSettledRun[]
   /** Optional error returned by `facts.session(sessionId)` to simulate transient SQLite failure. */
   failSession?: (sessionId: string) => Error | null
+  /** "Resume runs when a usage limit resets" (#735). */
+  resumeAtUsageLimitReset?: boolean
 }
 
 export function session(
@@ -141,6 +143,7 @@ export function setup(overrides: Partial<Fixture> = {}) {
     ledger,
     facts,
     pendingRequest: (id) => fixture.pending[id] ?? null,
+    resumesAtUsageLimitReset: () => Effect.sync(() => fixture.resumeAtUsageLimitReset === true),
   })
   const hostState = new HostStateDesktopNotifications({ ledger, observer, facts, now: () => 500 })
   const emit = (payload: SessionHostEventPayload, timestamp = 100) =>

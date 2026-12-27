@@ -9,7 +9,6 @@
  *
  * The build scripts import this module, so it imports nothing of Pi.
  */
-export const PI_INTERACTIVE_MODULE_FILE_NAME = 'pi-interactive-module.js'
 
 /**
  * The packages Pi's terminal UI imports that the main bundle holds too, as Pi names them. The

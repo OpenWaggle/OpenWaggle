@@ -1,9 +1,9 @@
 /**
  * What a Session Host restart says to the person (ADR 0109), in a terminal (`openwaggle host
  * restart`) or in the desktop app (the stale card, the macOS app menu and Settings). Both say the
- * same; only how to try again and what to do in a login that ended differ.
+ * same; each brings its own words for how to try again and what to do when a restart failed, so
+ * the commands' bundle holds none of the app's.
  */
-import { OWN_LOGIN_ENDED_MESSAGE } from '@shared/domain/stale-session-host'
 import { matchBy } from '@openwaggle/ts-match'
 import type { SessionHostKillRefusal } from './session-host-kill'
 import {
@@ -14,17 +14,19 @@ import {
 const MS_PER_SECOND = 1_000
 const WAIT_SECONDS = SESSION_HOST_RESTART_EXIT_WAIT_MS / MS_PER_SECOND
 
-/** Who reads it: the CLI's terminal, or the desktop app's window. */
-export type SessionHostRestartAudience = 'terminal' | 'app'
-
-const RETRY: Readonly<Record<SessionHostRestartAudience, string>> = {
-  terminal: 'run openwaggle host restart again',
-  app: 'choose Restart Session Host again',
+/** The words that differ between a terminal and the desktop app's window. */
+export interface SessionHostRestartWords {
+  /** How to try again, as the end of a sentence. */
+  readonly retry: string
+  /** The asking process itself runs in a macOS login that has ended. */
+  readonly ownLoginEnded: string
+  /** What follows a start that failed, with its leading space; empty for nothing. */
+  readonly afterStartFailed: string
+  /** What follows a killed process that is still there; ends the sentence. */
+  readonly afterStillRunning: string
+  /** What follows an old Host that still answers, with its leading space; empty for nothing. */
+  readonly afterNotReplaced: string
 }
-
-/** The desktop app itself runs in a login that ended; Electron usually aborts there first. */
-const APP_LOGIN_ENDED_MESSAGE =
-  'OpenWaggle is running in a macOS login that has ended, so a Session Host it started would not work either. Quit OpenWaggle and open it again.'
 
 const KILL_REFUSALS: Readonly<Record<SessionHostKillRefusal, string>> = {
   'no-record':
@@ -53,20 +55,11 @@ function stoppedRunsNote(stoppedRuns: number | null) {
     : ` ${stoppedRuns} agent runs were stopped.`
 }
 
-/** The start failed; the desktop app goes on trying in the background, the CLI does not. */
-function startFailedText(detail: string, audience: SessionHostRestartAudience) {
-  const failed = `The old Session Host is gone, but a new one did not start: ${detail}`
-  return audience === 'app'
-    ? `${failed} OpenWaggle keeps trying to start one. If it has not after a minute, quit OpenWaggle and open it again.`
-    : failed
-}
-
 /** The outcome in plain words, with what to do next when it failed. */
 export function sessionHostRestartOutcomeText(
   outcome: SessionHostRestartOutcome,
-  audience: SessionHostRestartAudience,
+  words: SessionHostRestartWords,
 ) {
-  const retry = RETRY[audience]
   return matchBy(outcome, 'state')
     .with('restarted', ({ killed, stoppedRuns }) =>
       killed
@@ -75,24 +68,26 @@ export function sessionHostRestartOutcomeText(
     )
     .with('started', () => 'No Session Host was running; a new one started.')
     .with('cancelled', () => 'Restart cancelled; the Session Host keeps running.')
-    .with('own-login-ended', () =>
-      audience === 'app' ? APP_LOGIN_ENDED_MESSAGE : OWN_LOGIN_ENDED_MESSAGE,
-    )
+    .with('own-login-ended', () => words.ownLoginEnded)
     .with(
       'kill-refused',
       ({ reason }) =>
-        `The Session Host had not stopped ${WAIT_SECONDS} seconds after it was asked, and it was not ended because ${KILL_REFUSALS[reason]}. Find it with \`pgrep -fl host-boot.js\` and end it with \`kill <pid>\`, then ${retry}.`,
+        `The Session Host had not stopped ${WAIT_SECONDS} seconds after it was asked, and it was not ended because ${KILL_REFUSALS[reason]}. Find it with \`pgrep -fl host-boot.js\` and end it with \`kill <pid>\`, then ${words.retry}.`,
     )
-    .with('still-running', ({ processId }) =>
-      audience === 'app'
-        ? `The Session Host (process ${processId}) was ended but is still there. Check it with \`ps -p ${processId}\` in a terminal, and once it is gone, ${retry}.`
-        : `The Session Host (process ${processId}) was ended but is still there. Check it with \`ps -p ${processId}\`.`,
+    .with(
+      'still-running',
+      ({ processId }) =>
+        `The Session Host (process ${processId}) was ended but is still there. Check it with \`ps -p ${processId}\`${words.afterStillRunning}`,
     )
-    .with('not-replaced', () =>
-      audience === 'app'
-        ? `The Session Host that answers after the restart is still the old one. Wait a moment, then ${retry}.`
-        : 'The Session Host that answers after the restart is still the old one.',
+    .with(
+      'not-replaced',
+      () =>
+        `The Session Host that answers after the restart is still the old one.${words.afterNotReplaced}`,
     )
-    .with('start-failed', ({ detail }) => startFailedText(detail, audience))
+    .with(
+      'start-failed',
+      ({ detail }) =>
+        `The old Session Host is gone, but a new one did not start: ${detail}${words.afterStartFailed}`,
+    )
     .exhaustive()
 }

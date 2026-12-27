@@ -5,6 +5,7 @@ import {
   setLastAgentErrorInfo,
 } from '@/features/chat/lib/agent-error-store'
 import { applyAgentTransportEvent } from '@/features/chat/lib/chat-stream-state'
+import { retryingCompactionStatus } from '@/features/chat/lib/compaction-lifecycle'
 import { isPiSessionFileRefusal } from '@/features/chat/lib/message-delivery'
 import { publishLiveStreamMessage } from '../state/live-stream-message-store'
 import { handleCompactionEndEvent } from './useAgentChat.compaction-events'
@@ -134,19 +135,9 @@ function handleForegroundAgentStateEvent(
     .with('auto_retry_start', (value) => {
       signalStreamChange(context)
       context.setStatus('retrying')
-      context.setCompactionStatus({
-        type: 'retrying',
-        attempt: value.attempt,
-        maxAttempts: value.maxAttempts,
-        delayMs: value.delayMs,
-        errorMessage: value.errorMessage,
-        ...(value.retriesAt === undefined ? {} : { retriesAt: value.retriesAt }),
-        ...(value.rateLimitedBy === undefined ? {} : { rateLimitedBy: value.rateLimitedBy }),
-        previousCompactionStatus:
-          context.compactionStatusRef.current?.type === 'retrying'
-            ? context.compactionStatusRef.current.previousCompactionStatus
-            : context.compactionStatusRef.current,
-      })
+      context.setCompactionStatus(
+        retryingCompactionStatus(context.compactionStatusRef.current, value),
+      )
     })
     .with('auto_retry_end', (value) => handleAutoRetryEndEvent(value, context))
     .with('message_start', (value) => {

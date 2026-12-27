@@ -196,6 +196,7 @@ describe('useAgentChat compaction lifecycle', () => {
     expect(result.current.compactionStatus).toMatchObject({
       type: 'retrying',
       delayMs: 23_000,
+      endsAt: 23_001,
       rateLimitedBy: 'Anthropic',
     })
   })
@@ -301,5 +302,7 @@ describe('useAgentChat compaction lifecycle', () => {
 
     expect(result.current.error).toBeUndefined()
     expect(result.current.status).toBe('ready')
+    // Stop ends the wait at once: no retry row stays behind.
+    expect(result.current.compactionStatus).toBeNull()
   })
 })

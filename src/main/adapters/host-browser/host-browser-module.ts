@@ -41,7 +41,8 @@ import type * as HostBrowserApiModule from './host-browser-api'
 import * as hashing from '../platform/hashing'
 import * as packageResolution from '../platform/package-resolution'
 import * as installPaths from './host-browser-install-paths'
-import { HOST_BROWSER_MODULE_FILE_NAME, type HostBrowserPeers } from './host-browser-module-file'
+import { HOST_BROWSER_MODULE_FILE_NAME } from '../../utils/main-lazy-module-file-names'
+import { type HostBrowserPeers } from './host-browser-module-file'
 
 const moduleLogger = logger.createLogger('host-browser/module')
 

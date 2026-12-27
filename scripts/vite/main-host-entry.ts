@@ -154,7 +154,7 @@ export function mainHostBootBuildConfig(input: MainHostBuildInput) {
  * that wrote the app's `index.js`: the Host the desktop app starts with Electron as Node, and a
  * standalone Host runs on Node (ADR 0090). Then the standalone build's commands, `cli-main.js`
  * and their boot entry `cli-boot.js` (ADR 0095), which the desktop app also ships for the macOS
- * shim's `openwaggle host …` (ADR 0109).
+ * shim's `openwaggle host …` and `status` (ADR 0109).
  */
 export function mainHostEntryPlugin(runBuild: (config: InlineConfig) => Promise<unknown> = build) {
   let outDir = ''

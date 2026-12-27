@@ -15,7 +15,7 @@ import { hivePendingRequestsBySession } from '../application/hive-pending-reques
 import { createLogger } from '../logger'
 import { DesktopNotificationFacts } from '../ports/desktop-notification-facts'
 import { DesktopNotificationHostPresenter } from '../ports/desktop-notification-host-presenter'
-import { SettingsService } from '../services/settings-service'
+import { SettingsService, type SettingsServiceShape } from '../services/settings-service'
 import { forkHostEventSubscriber } from './host-event-subscriber-loop'
 import { publishSessionHostEvent, tryGetSessionHostEventRuntime } from './session-host-events'
 
@@ -33,6 +33,15 @@ function changesStuckWorkers(envelope: SessionHostEventEnvelope) {
   const { payload } = envelope
   if (payload.kind === 'session-state-changed') return true
   return payload.kind === 'session-list-changed' && payload.catalogOnly !== true
+}
+
+/** "Resume runs when a usage limit resets" (#735), off when the settings cannot be read. */
+function resumeSwitch(settings: SettingsServiceShape) {
+  return () =>
+    settings.get().pipe(
+      Effect.map((current) => current.resumeAtUsageLimitReset),
+      Effect.orElseSucceed(() => false),
+    )
 }
 
 /**
@@ -58,6 +67,7 @@ export const runDesktopNotificationsBackground = Effect.gen(function* () {
     ledger,
     facts,
     pendingRequest: (sessionId) => hivePendingRequestsBySession().get(sessionId) ?? null,
+    resumesAtUsageLimitReset: resumeSwitch(settings),
   })
   const hostState = new HostStateDesktopNotifications({
     ledger,

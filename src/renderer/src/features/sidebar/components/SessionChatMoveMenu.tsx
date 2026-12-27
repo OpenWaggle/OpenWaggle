@@ -1,10 +1,17 @@
 import type { SessionId } from '@shared/types/brand'
 import type { SessionStatus } from '@shared/types/session-status'
+import { type RegisteredRouter, useRouter } from '@tanstack/react-router'
 import { FolderInput } from 'lucide-react'
-import { useState } from 'react'
-import { useSessionStatusStore } from '@/features/sessions/state'
-import { MoveChatToProjectDialog } from './MoveChatToProjectDialog'
+import { lazy, Suspense, useEffect, useState } from 'react'
+import { useSessionStatusStore, useSessionStore } from '@/features/sessions/state'
+import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionMenuButton } from './SessionMenuButton'
+
+/** The dialog loads on first use; opening the row's menu starts the load, so it is there in time. */
+const loadMoveDialog = () => import('./MoveChatToProjectDialog')
+const LazyMoveChatToProjectDialog = lazy(() =>
+  loadMoveDialog().then((module) => ({ default: module.MoveChatToProjectDialog })),
+)
 
 /** The statuses of a Session with a Run the Host still holds: the move waits for it to end. */
 const RUN_ACTIVE_STATUSES: ReadonlySet<SessionStatus> = new Set([
@@ -34,6 +41,7 @@ export function useChatMove(sessionId: SessionId, onClose: () => void) {
 type ChatMove = ReturnType<typeof useChatMove>
 
 export function MoveToProjectItem({ chatMove }: { readonly chatMove: ChatMove }) {
+  useEffect(() => void loadMoveDialog(), [])
   return (
     <SessionMenuButton
       icon={FolderInput}
@@ -45,6 +53,42 @@ export function MoveToProjectItem({ chatMove }: { readonly chatMove: ChatMove })
   )
 }
 
+/**
+ * A file open in the Files panel without a root is read from the Session's folder, which the move
+ * makes the project's. Naming the Chat folder keeps a Chat file open across the move (ADR 0076).
+ */
+function keepChatFileOpen(router: RegisteredRouter, sessionId: SessionId, chatFolderPath: string) {
+  const { pathname, search } = router.state.location
+  if (pathname !== `/sessions/${String(sessionId)}`) return
+  if (search.panel !== 'file' || !search.filePath || search.fileRoot) return
+  void router.navigate({
+    to: '/sessions/$sessionId',
+    params: { sessionId: String(sessionId) },
+    search: (previous) => ({ ...previous, fileRoot: chatFolderPath }),
+    replace: true,
+  })
+}
+
+function OpenChatMoveDialog(props: {
+  readonly sessionId: SessionId
+  readonly title: string
+  readonly onClose: () => void
+}) {
+  const router = useRouter()
+  const sessions = useSessionStore((state) => state.sessions)
+  const showMoved = (projectPath: string, chatFolderPath: string | undefined) => {
+    if (chatFolderPath) keepChatFileOpen(router, props.sessionId, chatFolderPath)
+    // The Chat leaves Chats: show it where it went, Projects unfolded if the person folded it.
+    useSidebarViewStore.getState().revealProject(projectPath)
+    void useSessionStore.getState().loadSessions()
+  }
+  return (
+    <Suspense fallback={null}>
+      <LazyMoveChatToProjectDialog {...props} sessions={sessions} onMoved={showMoved} />
+    </Suspense>
+  )
+}
+
 /** Rendered beside the menu, not in it: the menu closes as the dialog opens. */
 export function ChatMoveDialog(props: {
   readonly sessionId: SessionId
@@ -53,7 +97,7 @@ export function ChatMoveDialog(props: {
 }) {
   if (!props.chatMove.open || !props.chat) return null
   return (
-    <MoveChatToProjectDialog
+    <OpenChatMoveDialog
       sessionId={props.sessionId}
       title={props.chat.title}
       onClose={props.chatMove.close}

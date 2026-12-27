@@ -11,8 +11,12 @@ import { createOrchestrationUpdateExtension } from '../orchestration-update-exte
 import { createPeerAgentReportExtension } from '../peer-agent-report-extension'
 import { buildClassicRunMessages } from '../pi-run-result'
 import { notePiRunForUsageStatistics } from '../pi-usage-statistics'
+import { createRunProviderRateLimits } from '../provider-rate-limit/provider-rate-limit-extension'
 import { createRunAttributionExtension } from '../run-attribution-extension'
-import { createUsageLimitPauseExtension } from '../usage-limit-pause-extension'
+import {
+  createUsageLimitPauseExtension,
+  type UsageLimitPauseExtensionOptions,
+} from '../usage-limit-pause-extension'
 import { promptPiSessionForHiveWake } from './hive-wake-prompt'
 import { piEntryNodeIds } from './pi-entry-node-ids'
 import { registerPiLiveRun } from './pi-live-run-registry'
@@ -79,6 +83,8 @@ export type ClassicRunExtensionInput = Pick<
 > & {
   readonly sessionsExtensionFactory?: ExtensionFactory
   readonly extensionFactories?: readonly InlineExtension[]
+  /** The exact reset of a failed reply, from the Run's rate-limit extension (#735). */
+  readonly providerResetsAtOf?: UsageLimitPauseExtensionOptions['resetsAtOf']
 }
 
 /**
@@ -113,7 +119,12 @@ export function classicRunInlineExtensions(input: ClassicRunExtensionInput) {
     // The Run's notes in its opening and its note tools (#622); absent when it gets no Memory.
     input.memory ? createMemoryExtension(input.memory) : undefined,
     // A usage limit or exhausted credits waits for the person before the Run settles (ADR 0092).
-    input.usageLimitPause ? createUsageLimitPauseExtension(input.usageLimitPause) : undefined,
+    input.usageLimitPause
+      ? createUsageLimitPauseExtension(
+          input.usageLimitPause,
+          input.providerResetsAtOf ? { resetsAtOf: input.providerResetsAtOf } : {},
+        )
+      : undefined,
     ...(input.extensionFactories ?? []),
     ...(input.sessionIdentityContext
       ? [
@@ -160,9 +171,15 @@ export async function runPiSession(
 ) {
   const startedAt = Date.now()
   const projectPath = input.workingPath
-  const inline = classicRunInlineExtensions(input)
+  // Created here, not by the runtime, so the usage-limit pause reads the reset its headers named.
+  const rateLimits = createRunProviderRateLimits({ onEvent: input.onEvent, model: input.model })
+  const inline = classicRunInlineExtensions({
+    ...input,
+    providerResetsAtOf: rateLimits.resetsAtOf,
+  })
   const { extensionFactories } = inline
   const { model, session, retryRateLimitedBy } = await createPiRunSessionRuntime({
+    rateLimits,
     // The Session's own selection may continue on its last answering model (as Pi resumes).
     modelFallback: 'last-answering-model',
     session: input.session,
