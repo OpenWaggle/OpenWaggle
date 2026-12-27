@@ -63,9 +63,9 @@ every interrupted Run.
 ## The CLI in a shell of an ended login
 
 Electron aborts there before any JavaScript runs (exit 134), so `openwaggle host status` could not even say what was
-wrong. The macOS shim now runs `openwaggle host …` with the app's binary as Node, which works there, through the same
+wrong. The macOS shim now runs `openwaggle host …` and `openwaggle status` with the app's binary as Node, which works there, through the same
 entry as the standalone build (ADR 0095); the desktop app ships that entry for it. Other commands stay on Electron and
-still abort in such a shell. `host status`, `host start` and `host restart` tell the person to open a new terminal.
+still abort in such a shell. `status`, `host status`, `host start` and `host restart` tell the person to open a new terminal.
 `host stop` still works. An agent gets that sentence and nothing about Sessions.
 
 `openwaggle host status` and `openwaggle status` print their report for a stale Host and exit 8 (host unavailable).

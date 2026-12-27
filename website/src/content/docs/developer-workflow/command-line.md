@@ -374,9 +374,9 @@ Only you can restart the Session Host. Named access profiles and agents cannot.
 
 ### In a terminal of an ended login
 
-A terminal you opened before you logged out and back in on macOS still belongs to the old login. A program started there cannot look up your user either, and a Session Host it started would be stale from its first second. In that terminal, `host status`, `host start` and `host restart` say so, ask you to open a new terminal, and exit with status 8. `host stop` still works there.
+A terminal you opened before you logged out and back in on macOS still belongs to the old login. A program started there cannot look up your user either, and a Session Host it started would be stale from its first second. In that terminal, `status`, `host status`, `host start` and `host restart` say so, ask you to open a new terminal, and exit with status 8. `host stop` still works there.
 
-The `openwaggle` command runs `openwaggle host` commands without starting Electron, which cannot start in such a terminal. Every other command, `openwaggle status` included, fails there, so open a new terminal.
+The `openwaggle` command runs `openwaggle status` and the `openwaggle host` commands without starting Electron, which cannot start in such a terminal. Every other command fails there, so open a new terminal.
 
 ## browser setup
 

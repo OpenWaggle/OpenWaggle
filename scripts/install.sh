@@ -1592,7 +1592,7 @@ elif [ "${PLATFORM}" = "mac" ]; then
   APP_EXECUTABLE="${APPLICATIONS_DIR}/$(basename "${APP_PATH}")/Contents/MacOS/OpenWaggle"
   INSTALL_PATH="${INSTALL_DIR}/openwaggle"
   ESCAPED_APP_EXECUTABLE="$(printf '%s' "${APP_EXECUTABLE}" | sed "s/'/'\"'\"'/g")"
-  # openwaggle host … runs the app's binary as Node with the command entry it ships, so it works
+  # openwaggle host … and status run the app's binary as Node with the command entry it ships, so it works
   # in a shell of an ended login, where Electron aborts (ADR 0109). Same text as cli-shim-content.ts.
   APP_CLI_BOOT="${APPLICATIONS_DIR}/$(basename "${APP_PATH}")/Contents/Resources/app.asar/out/main/cli-boot.js"
   ESCAPED_APP_CLI_BOOT="$(printf '%s' "${APP_CLI_BOOT}" | sed "s/'/'\"'\"'/g")"
@@ -1600,7 +1600,7 @@ elif [ "${PLATFORM}" = "mac" ]; then
   {
     printf '%s\n' '#!/bin/sh'
     printf '%s\n' "${CLI_SHIM_MARKER}"
-    printf '%s\n' 'if [ "$1" = host ] && [ "$2" != run ]; then'
+    printf '%s\n' 'if [ "$1" = status ] || { [ "$1" = host ] && [ "$2" != run ]; }; then'
     printf '  exec env ELECTRON_RUN_AS_NODE=1 '\''%s'\'' '\''%s'\'' "$@"\n' \
       "${ESCAPED_APP_EXECUTABLE}" "${ESCAPED_APP_CLI_BOOT}"
     printf '%s\n' 'fi'
