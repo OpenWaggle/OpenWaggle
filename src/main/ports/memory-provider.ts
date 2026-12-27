@@ -43,6 +43,14 @@ export interface DeleteNotesReceipt {
   readonly failure?: MemoryProviderError
 }
 
+/** Why a save left notes it replaces in another provider, as one error; undefined when none stayed. */
+export function unremovedFailure(receipt: Pick<SaveNoteReceipt, 'unremoved' | 'unremovedReasons'>) {
+  if (receipt.unremoved === undefined || receipt.unremoved.length === 0) return undefined
+  return receipt.unremovedReasons === undefined
+    ? new MemoryProviderError('unavailable', 'A replaced note could not be removed.')
+    : new MemoryProviderRefusal(receipt.unremovedReasons.join(' '))
+}
+
 export interface SaveNoteRequest {
   readonly scope: NoteScope
   /** Added when its ID is new, replaced when the scope already holds a note with that ID. */

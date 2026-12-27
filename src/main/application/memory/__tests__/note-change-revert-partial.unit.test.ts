@@ -262,6 +262,20 @@ describe('an Undo whose second write fails', () => {
     expect((await undo(refused.correction)).message).not.toContain('/Users/ada')
   })
 
+  it('leaves the row as it was when the first write is refused', async () => {
+    const { save, undo, markReplaced, state, failSave } = await harness()
+    const { city, work, correction } = await correctionOfTwo(save)
+    await markReplaced([city, work])
+    const before = await state(correction)
+    failSave(1, new MemoryProviderRefusal('Obsidian vault refused: The note is locked.'))
+
+    expect(await undo(correction)).toEqual({
+      state: before,
+      message: 'Nothing changed: Obsidian vault refused: The note is locked.',
+    })
+    expect(await state(correction)).toBe(before)
+  })
+
   it('records nothing when the first write fails, as nothing changed', async () => {
     const { save, undo, state, texts, recorded, failSave } = await harness()
     const { correction } = await correctionOfTwo(save)

@@ -258,6 +258,8 @@ function restoreNotes(
   })
 }
 
+const STILL_IN_PROJECT = 'The note is in your Personal notes now, but it is still in the project:'
+
 /**
  * A Project note to Personal notes (decision 10), loaded on demand there so it never fails the
  * always-loaded limit. It is saved there before it leaves the project, so a failure between the
@@ -280,8 +282,13 @@ function moveToPersonal(
       note: { ...note, load: 'on-demand' },
       movedFrom: project,
     })
-    yield* context.provider.delete({ scope: project, ids: [note.id] })
-    return DONE
+    // The copy is saved, so a failure here never reads as nothing changed.
+    return yield* context.provider.delete({ scope: project, ids: [note.id] }).pipe(
+      Effect.match({
+        onSuccess: () => DONE,
+        onFailure: ({ message }) => refusedResult(`${STILL_IN_PROJECT} ${message}`),
+      }),
+    )
   })
 }
 

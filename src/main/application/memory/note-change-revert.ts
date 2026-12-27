@@ -29,7 +29,11 @@ import {
   noteChangeWrittenIds,
 } from '../../domain/memory/note-change-reversal'
 import { createLogger } from '../../logger'
-import { memoryRefusalOf, type MemoryProviderShape } from '../../ports/memory-provider'
+import {
+  memoryRefusalOf,
+  type MemoryProviderShape,
+  unremovedFailure,
+} from '../../ports/memory-provider'
 import type { ReplacedNotesStoreShape } from '../../ports/replaced-notes-store'
 import type { SeenNotesStoreShape } from '../../ports/seen-notes-store'
 import type { StoppedUndosStoreShape } from '../../ports/stopped-undos-store'
@@ -37,7 +41,9 @@ import { forgetMemoryActivity, recordMemoryActivity } from './memory-activity'
 import { recordOwnNoteWrite } from './note-updates'
 import {
   type AppliedWrites,
+  forgetReplacedNotes,
   forgetStoppedUndo,
+  keptAfter,
   partlyWrittenMessage,
   recordStoppedUndo,
   stoppedUndoOf,
@@ -170,20 +176,7 @@ function applyWrites(
             removed,
           })
         : Effect.void
-    // A note saved again is back, so no longer one a correction replaced.
-    const savedAgain = writes.save.map((note) => note.id)
-    if (input.replacedNotes && savedAgain.length > 0) {
-      yield* input.replacedNotes.remove(savedAgain).pipe(
-        Effect.catch((error) =>
-          Effect.sync(() =>
-            logger.warn('A restored note could not leave the replaced notes', {
-              error: error.message,
-            }),
-          ),
-        ),
-      )
-    }
-    const applied: AppliedWrites = { saved: [], removed: [], failure: null }
+    const applied: AppliedWrites = { saved: [], removed: [], failure: null, kept: false }
     let remove = writes.remove.filter((id) => held.has(id))
     if (writes.save.length === 0 && remove.length > 0) {
       const outcome = yield* Effect.result(
@@ -192,7 +185,7 @@ function applyWrites(
       if (Result.isFailure(outcome)) applied.failure = outcome.failure
       else {
         applied.removed.push(...outcome.success.deleted)
-        applied.failure = outcome.success.failure ?? null
+        keptAfter(applied, outcome.success.failure)
         yield* recordOwn(undefined, outcome.success.deleted)
       }
     }
@@ -208,7 +201,15 @@ function applyWrites(
         applied.failure = outcome.failure
         break
       }
+      // The notes are coming back, so they are no longer ones a correction replaced.
+      if (applied.saved.length === 0) {
+        yield* forgetReplacedNotes(
+          input.replacedNotes,
+          writes.save.map((saved) => saved.id),
+        )
+      }
       remove = []
+      keptAfter(applied, unremovedFailure(outcome.success))
       applied.saved.push(outcome.success.note)
       applied.removed.push(...outcome.success.replaced)
       yield* recordOwn(outcome.success.note, outcome.success.replaced)

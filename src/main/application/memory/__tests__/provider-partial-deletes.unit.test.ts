@@ -12,6 +12,7 @@ import {
 } from '../../../ports/memory-provider'
 import { SettingsService } from '../../../services/settings-service'
 import { createMemoryProviderCoordinator } from '../memory-provider-coordinator'
+import { revertNoteChange } from '../note-change-revert'
 import { removeNotes } from '../note-corrections'
 import { manageMemoryNotes } from '../notes-management'
 import { inMemoryProvider, testNote } from './memory-providers.test-support'
@@ -30,6 +31,7 @@ function harness(failure: MemoryProviderError) {
     extensions: () => [
       {
         ...vault.coordinated,
+        scopes: ['personal', 'project'],
         provider: { ...vault.coordinated.provider, delete: () => Effect.fail(failure) },
       },
     ],
@@ -105,6 +107,67 @@ describe('a delete of notes two providers hold, when one of them fails (ADR 0097
     )
 
     expect(failure).toBe(REFUSED)
+  })
+})
+
+describe('an Undo of a correction that moved a note to another provider (ADR 0097)', () => {
+  it.each([
+    ['why, when the provider refused', REFUSED, ' Vault refused: The note is locked.'],
+    [
+      'nothing internal otherwise',
+      new MemoryProviderError('unavailable', 'EACCES /Users/ada/vault'),
+      '',
+    ],
+  ])('says the corrected note is still there, and %s', async (_name, failure, why) => {
+    const { comb, vault, provider, layer } = harness(failure)
+    comb.held.clear()
+
+    const reverted = await Effect.runPromise(
+      revertNoteChange({
+        provider,
+        scope: PERSONAL_NOTES,
+        change: {
+          kind: 'saved',
+          scope: 'personal',
+          noteId: VAULT_NOTE.id,
+          text: VAULT_NOTE.text,
+          load: VAULT_NOTE.load,
+          replaced: [COMB_NOTE],
+          note: VAULT_NOTE,
+        },
+        sessionId: 'chat-1',
+        toolCallId: 'call-1',
+        action: 'undo',
+        alwaysLoadedLimit: DEFAULT_SETTINGS.memoryAlwaysLoadedLimit,
+      }).pipe(Effect.provide(layer)),
+    )
+
+    expect(reverted.state).not.toBe('undone')
+    expect(reverted.message).toBe(
+      `Undo stopped partway: “${COMB_NOTE.text}” came back, and a note it should have removed is still there.${why}`,
+    )
+    expect([comb.held.size, vault.held.size]).toEqual([1, 1])
+  })
+})
+
+describe('a Project note moved to Personal notes that its provider will not remove', () => {
+  it('says the note is in both places, not that nothing changed', async () => {
+    const { layer, vault } = harness(REFUSED)
+
+    const result = await Effect.runPromise(
+      manageMemoryNotes({
+        operation: 'move-to-personal',
+        projectPath: '/code/app',
+        noteId: VAULT_NOTE.id,
+      }).pipe(Effect.provide(layer)),
+    )
+
+    expect(vault.held.size).toBe(1)
+    expect(result).toEqual({
+      kind: 'refused',
+      message:
+        'The note is in your Personal notes now, but it is still in the project: Vault refused: The note is locked.',
+    })
   })
 })
 

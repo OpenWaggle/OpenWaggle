@@ -62,7 +62,7 @@ export async function verifyRefusedWrite(
   const reason = plainRefusalReason(given)
   assertContract(reason.length > 0, `${refused.name}: the reason must hold text a person can read.`)
   assertContract(
-    reason.length <= MEMORY_REFUSAL_REASON_MAX_LENGTH,
+    Array.from(reason).length <= MEMORY_REFUSAL_REASON_MAX_LENGTH,
     `${refused.name}: the reason must be at most ${MEMORY_REFUSAL_REASON_MAX_LENGTH} characters.`,
   )
   assertContract(

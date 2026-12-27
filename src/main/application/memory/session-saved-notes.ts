@@ -105,13 +105,12 @@ export function deleteSessionSavedNotes(sessionIds: readonly string[]) {
       if (Result.isSuccess(outcome)) {
         deleted += outcome.success.deleted.length
         yield* recordMemoryActivity('deleted', outcome.success.deleted)
-        if (outcome.success.failure !== undefined) failure ??= outcome.success.failure.message
-        continue
+        if (outcome.success.failure === undefined) continue
       }
-      logger.warn('Could not delete the notes of a deleted Session', {
-        error: outcome.failure.message,
-      })
-      failure ??= outcome.failure.message
+      const reason = (Result.isFailure(outcome) ? outcome.failure : outcome.success.failure)
+        ?.message
+      logger.warn('Could not delete the notes of a deleted Session', { error: reason })
+      failure ??= reason
     }
     return (failure === undefined ? { deleted } : { deleted, failure }) satisfies SavedNotesDeletion
   })
