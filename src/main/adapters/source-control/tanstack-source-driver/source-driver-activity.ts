@@ -11,7 +11,7 @@ import type { ChangeRequestReviewVerdict } from '@shared/types/change-request-ho
 import { httpsLink } from '../change-request-driver-support'
 import { ok, readPages, repoPath, type SourceSession } from './source-driver-context'
 import { pullUrl, isoTime } from './source-driver-pull'
-import { pullPath } from './source-driver-reads'
+import { pullPath, visiblePull } from './source-driver-reads'
 import { isHeld } from './source-driver-schemas'
 
 /*
@@ -171,6 +171,8 @@ function unique<T extends { readonly id: string }>(items: readonly T[]) {
 }
 
 export async function readActivity(session: SourceSession, target: ChangeRequestTarget) {
+  const stopped = await visiblePull(session, target)
+  if (stopped !== null) return stopped
   const [timeline, threads] = await Promise.all([
     readPages(
       session,

@@ -13,7 +13,7 @@ import type { ChangeRequestFileInput } from '../../../ports/change-request-drive
 import { invalidFilePath } from '../change-request-driver-support'
 import { driverFailure } from '../github-driver/github-driver-failure'
 import { ok, pageNumberOf, repoPath, type SourceSession } from './source-driver-context'
-import { pullPath } from './source-driver-reads'
+import { pullPath, visiblePull } from './source-driver-reads'
 import { FilesSchema, type SourceFiles } from './source-driver-schemas'
 
 /*
@@ -69,6 +69,8 @@ function unavailable(reason: string | null | undefined) {
 }
 
 async function readFiles(session: SourceSession, target: ChangeRequestTarget) {
+  const stopped = await visiblePull(session, target)
+  if (stopped !== null) return stopped
   const reply = await session.json({ path: `${pullPath(target)}/files`, schema: FilesSchema })
   if (!reply.ok) return reply
   const { available, files } = reply.value
@@ -119,6 +121,8 @@ export async function readFilePatch(
   target: ChangeRequestTarget,
   input: ChangeRequestFileInput,
 ) {
+  const stopped = await visiblePull(session, target)
+  if (stopped !== null) return stopped
   const reply = await session.json({ path: `${pullPath(target)}/diff`, schema: DiffSchema })
   if (!reply.ok) return reply
   const { available, patch, truncated } = reply.value

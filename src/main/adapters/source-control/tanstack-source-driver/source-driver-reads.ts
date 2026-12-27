@@ -43,24 +43,44 @@ export function pullPath(target: ChangeRequestTarget) {
   return `${repoPath(target.repository)}/pulls/${target.number}`
 }
 
-/**
- * One request's metadata; a 404 that names the request answers `no-change-request`, and a request
- * screening holds is not read (`isHeld`).
- */
-export async function readPull(session: SourceSession, target: ChangeRequestTarget) {
-  const reply = await session.json({
-    path: pullPath(target),
-    schema: PullSchema,
-    refusal: (failure) =>
-      failure.kind === 'not-found' && PULL_NOT_FOUND.test(failure.sourceSaid ?? '')
-        ? pullRequestNotFound(target.repository, target.number)
-        : null,
-  })
-  if (!reply.ok || !isHeld(reply.value)) return reply
+function heldPull(target: ChangeRequestTarget) {
   return driverFailure(
     'not-found',
     `TanStack Source holds pull request #${target.number} for a maintainer to review, so OpenWaggle does not read it. Review it on TanStack Source.`,
   )
+}
+
+/**
+ * One request's metadata; a 404 that names the request answers `no-change-request`, and a request
+ * screening holds is not read (`isHeld`). A read of the same request under way is shared, and
+ * what it found is remembered for `visiblePull`.
+ */
+export async function readPull(session: SourceSession, target: ChangeRequestTarget) {
+  const reply = await session.pulls.read(target, () =>
+    session.json({
+      path: pullPath(target),
+      schema: PullSchema,
+      refusal: (failure) =>
+        failure.kind === 'not-found' && PULL_NOT_FOUND.test(failure.sourceSaid ?? '')
+          ? pullRequestNotFound(target.repository, target.number)
+          : null,
+    }),
+  )
+  if (!reply.ok) return reply
+  session.pulls.remember(target, isHeld(reply.value))
+  return isHeld(reply.value) ? heldPull(target) : reply
+}
+
+/**
+ * Null when the request may be read: it was read as visible in the last minute, or is now. Else
+ * the failure that stops a read keyed by its number (commits, files, activity, checks).
+ */
+export async function visiblePull(session: SourceSession, target: ChangeRequestTarget) {
+  const held = session.pulls.held(target)
+  if (held === false) return null
+  if (held === true) return heldPull(target)
+  const pull = await readPull(session, target)
+  return pull.ok ? null : pull
 }
 
 export async function readViewer(session: SourceSession) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { pathOf, reply, T0, TARGET } from './source-fake-server'
-import { pull, pullRow, sourceDriver } from './source-replies'
+import { pull, pullRow, sourceDriver, VISIBLE } from './source-replies'
 
 /*
  * Screening (#702 PR 5, review 1): TanStack Source holds a stranger's suspected prompt injection
@@ -29,6 +29,7 @@ describe('TanStack Source screening', () => {
   // source-driver-activity.ts mapped every timeline and thread comment it decoded.
   it('leaves held comments, reviews, thread replies and placeholders out of the activity', async () => {
     const { driver } = sourceDriver([
+      VISIBLE,
       reply({
         timeline: [
           comment(1, 'visible'),

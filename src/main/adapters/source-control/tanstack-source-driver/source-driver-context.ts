@@ -12,6 +12,7 @@ import { invalidRepositoryName } from '../change-request-driver-support'
 import { driverFailure } from '../github-driver/github-driver-failure'
 import { type SourceApiClient, type SourceRequest } from './source-api-client'
 import { type SourceApiFailure, unreadableFailure } from './source-api-failure'
+import { NO_PULL_MEMORY, type PullMemory } from './source-driver-pull-memory'
 import {
   type SourceCredentialSource,
   type SourceCredentialUse,
@@ -78,12 +79,16 @@ export interface SourceSession {
   ) => Promise<ChangeRequestOutcome<T>>
   /** A call with a `text/plain` answer, such as a job log. Any other type is unreadable. */
   readonly text: (request: SourceCall) => Promise<ChangeRequestOutcome<SourceText>>
+  /** The driver's memory of which requests screening holds (`source-driver-pull-memory.ts`). */
+  readonly pulls: PullMemory
 }
 
 export interface SourceScope {
   readonly host: string
   readonly repository: SourceControlRepositoryIdentity | null
   readonly operation: SourceCredentialOperation
+  /** The driver's memory of held requests; a call with none remembers nothing. */
+  readonly pulls?: PullMemory
 }
 
 export function ok<T>(value: T) {
@@ -91,7 +96,12 @@ export function ok<T>(value: T) {
   return outcome
 }
 
-function createSession(client: SourceApiClient, credential: SourceCredential, host: string) {
+function createSession(
+  client: SourceApiClient,
+  credential: SourceCredential,
+  host: string,
+  pulls: PullMemory,
+) {
   const use: SourceCredentialUse = {
     host,
     source: credential.source,
@@ -114,6 +124,7 @@ function createSession(client: SourceApiClient, credential: SourceCredential, ho
   const session: SourceSession = {
     host,
     credential: use,
+    pulls,
     json: async (request) => {
       const sent = await send(request)
       if (!sent.ok) return sent.failure
@@ -161,7 +172,8 @@ export async function withSource<T>(
       operation: scope.operation,
     })
     if (!credential.ok) return credential
-    const outcome = await run(createSession(client, credential, scope.host))
+    const session = createSession(client, credential, scope.host, scope.pulls ?? NO_PULL_MEMORY)
+    const outcome = await run(session)
     if (!outcome.ok || credential.account === null) return outcome
     const stamped: ChangeRequestOutcome<T> = { ...outcome, account: credential.account }
     return stamped

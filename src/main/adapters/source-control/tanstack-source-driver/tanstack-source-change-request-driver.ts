@@ -45,6 +45,7 @@ import {
   writeReviewers,
 } from './source-driver-people'
 import { readDiffFiles, readFileContents, readFilePatch } from './source-driver-files'
+import { createPullMemory } from './source-driver-pull-memory'
 
 /*
  * The TanStack Source driver of the change-request contract (ADR 0098), over Source's REST API.
@@ -75,11 +76,13 @@ export function createTanstackSourceChangeRequestDriver(
   options: TanstackSourceDriverOptions,
   client: SourceApiClient,
 ) {
+  const pulls = createPullMemory(options.now ?? Date.now)
   const scopeOf = (target: ChangeRequestRepositoryTarget, write = false) => {
     const scope: SourceScope = {
       host: target.repository.host,
       repository: target.repository,
       operation: write || target.preparesWrite === true ? 'write' : 'read',
+      pulls,
     }
     return scope
   }

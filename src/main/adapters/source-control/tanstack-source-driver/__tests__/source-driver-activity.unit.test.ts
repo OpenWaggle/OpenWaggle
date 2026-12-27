@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HOST, pathOf, refusal, reply, T0, TARGET } from './source-fake-server'
-import { sourceDriver } from './source-replies'
+import { sourceDriver, VISIBLE } from './source-replies'
 
 /* Cut down from a live `GET /issues/{n}` and `GET /pulls/{n}/comments` of a merged request. */
 
@@ -73,6 +73,7 @@ const THREAD = {
 describe('TanStack Source activity', () => {
   it('splits the timeline into conversation, reviews and events, and reads threads', async () => {
     const { driver, requests } = sourceDriver([
+      VISIBLE,
       reply({
         number: 7,
         kind: 'pull',
@@ -94,6 +95,7 @@ describe('TanStack Source activity', () => {
     const outcome = await driver.activity?.(TARGET)
 
     expect(requests.map(pathOf)).toEqual([
+      '/repos/acme/app/pulls/7',
       '/repos/acme/app/issues/7',
       '/repos/acme/app/pulls/7/comments',
     ])
@@ -143,6 +145,7 @@ describe('TanStack Source activity', () => {
       reply({ timeline: [comment(index + 1), comment(1)], next: `p${index + 1}` })
     // The first timeline page and the threads go out together; the later pages follow.
     const { driver, requests } = sourceDriver([
+      VISIBLE,
       page(0),
       reply([]),
       page(1),
@@ -161,11 +164,15 @@ describe('TanStack Source activity', () => {
       '5',
     ])
     expect(outcome?.ok && outcome.value.truncated).toBe(true)
-    expect(pathOf(requests[2])).toBe('/repos/acme/app/issues/7?cursor=p1')
+    expect(pathOf(requests[3])).toBe('/repos/acme/app/issues/7?cursor=p1')
   })
 
   it('fails when the threads cannot be read', async () => {
-    const { driver } = sourceDriver([reply({ timeline: [], next: null }), refusal(403, 'No')])
+    const { driver } = sourceDriver([
+      VISIBLE,
+      reply({ timeline: [], next: null }),
+      refusal(403, 'No'),
+    ])
 
     expect(await driver.activity?.(TARGET)).toMatchObject({ ok: false, code: 'forbidden' })
   })

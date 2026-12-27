@@ -6,6 +6,7 @@ import {
   type FakeReply,
   HEAD,
   HOST,
+  reply,
   T0,
 } from './source-fake-server'
 
@@ -64,6 +65,9 @@ export function pull(overrides: object = {}) {
     ...overrides,
   }
 }
+
+/** The read of the pull a read keyed by its number makes first, to leave a held one out. */
+export const VISIBLE = reply(pull())
 
 /** `GET /check-runs?sha=`: one Source CI job and one check synced from GitHub. */
 export function checkRuns() {

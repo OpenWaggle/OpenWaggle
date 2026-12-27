@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES } from '../tanstack-source-change-request-driver'
 import { BASE, HEAD, pathOf, refusal, reply, TARGET } from './source-fake-server'
-import { files, sourceDriver } from './source-replies'
+import { files, sourceDriver, VISIBLE } from './source-replies'
 
 /* The patch is cut down from a live `GET /pulls/{n}/diff`. */
 
@@ -50,6 +50,7 @@ describe('TanStack Source code reads', () => {
       deletions: 0,
     }))
     const { driver } = sourceDriver([
+      VISIBLE,
       reply(files()),
       reply(files({ files: many })),
       reply(files({ files: many })),
@@ -86,6 +87,7 @@ describe('TanStack Source code reads', () => {
 
   it('says why the diff is missing when Source has none', async () => {
     const { driver } = sourceDriver([
+      VISIBLE,
       reply(files({ available: false, unavailable: 'The base is gone', files: null })),
     ])
 
@@ -97,7 +99,12 @@ describe('TanStack Source code reads', () => {
   })
 
   it("answers one file's hunks from the whole patch", async () => {
-    const { driver, requests } = sourceDriver([reply(diff()), reply(diff()), reply(diff())])
+    const { driver, requests } = sourceDriver([
+      VISIBLE,
+      reply(diff()),
+      reply(diff()),
+      reply(diff()),
+    ])
 
     expect(await driver.filePatch?.(TARGET, { path: 'src/new-name.ts' })).toMatchObject({
       ok: true,
@@ -111,11 +118,11 @@ describe('TanStack Source code reads', () => {
       ok: false,
       code: 'not-found',
     })
-    expect(pathOf(requests[0])).toBe('/repos/acme/app/pulls/7/diff')
+    expect(pathOf(requests[1])).toBe('/repos/acme/app/pulls/7/diff')
   })
 
   it('says a file past a cut patch is not shown, rather than not changed', async () => {
-    const { driver } = sourceDriver([reply(diff({ truncated: true }))])
+    const { driver } = sourceDriver([VISIBLE, reply(diff({ truncated: true }))])
 
     expect(await driver.filePatch?.(TARGET, { path: 'later.ts' })).toMatchObject({
       ok: false,
@@ -125,6 +132,7 @@ describe('TanStack Source code reads', () => {
 
   it('reads both sides of a renamed file at the merge base and the head', async () => {
     const { driver, requests } = sourceDriver([
+      VISIBLE,
       reply(files()),
       reply({
         ref: BASE,
@@ -151,7 +159,7 @@ describe('TanStack Source code reads', () => {
       ok: true,
       value: { oldContents: 'old\n', newContents: 'new\n', previousPath: 'src/old-name.ts' },
     })
-    expect(requests.slice(1).map(pathOf)).toEqual([
+    expect(requests.slice(2).map(pathOf)).toEqual([
       `/repos/acme/app/contents/src/old-name.ts?ref=${BASE}`,
       `/repos/acme/app/contents/src/new-name.ts?ref=${HEAD}`,
     ])
@@ -160,6 +168,7 @@ describe('TanStack Source code reads', () => {
   // source-driver-files.ts returned `content` as it came, so a base64 reply showed as base64.
   it('decodes a side Source marks as base64, and keeps plain text as it is', async () => {
     const { driver } = sourceDriver([
+      VISIBLE,
       reply(files()),
       reply({ binary: false, truncated: false, content: 'plain é\n' }),
       reply({
@@ -178,6 +187,7 @@ describe('TanStack Source code reads', () => {
 
   it('answers null for a side where the file does not exist, and refuses a binary one', async () => {
     const { driver } = sourceDriver([
+      VISIBLE,
       reply(files()),
       refusal(404, 'No directory src/thing.ts at main'),
       reply({ binary: false, truncated: false, content: 'x' }),
@@ -214,6 +224,7 @@ describe('TanStack Source code reads', () => {
       parents: [],
     })
     const { driver } = sourceDriver([
+      VISIBLE,
       reply({
         baseSha: BASE,
         headSha: HEAD,

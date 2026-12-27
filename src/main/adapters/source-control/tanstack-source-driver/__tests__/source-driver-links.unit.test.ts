@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HOST, reply, T0, TARGET } from './source-fake-server'
-import { checkRuns, files, mergeChecks, pull, sourceDriver } from './source-replies'
+import { checkRuns, files, mergeChecks, pull, sourceDriver, VISIBLE } from './source-replies'
 
 /*
  * Links a host gives (#702 PR 5, review 1). The window hands a link it opens to the operating
@@ -72,6 +72,7 @@ describe('TanStack Source links', () => {
   // source-driver-activity.ts passed a thread's `htmlUrl` on as its first comment's link.
   it("links a thread's first comment to the comment when the thread's link is not https", async () => {
     const { driver } = sourceDriver([
+      VISIBLE,
       reply({ timeline: [], next: null }),
       reply([
         {

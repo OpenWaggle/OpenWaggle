@@ -4,7 +4,7 @@ import type { ChangeRequestCommit, ChangeRequestCommits } from '@shared/types/ch
 import { driverFailure } from '../github-driver/github-driver-failure'
 import { MS_PER_SECOND } from '../github-api/github-api-status'
 import { ok, pageNumberOf, type SourceSession } from './source-driver-context'
-import { pullPath } from './source-driver-reads'
+import { pullPath, visiblePull } from './source-driver-reads'
 
 /*
  * A pull request's commits, oldest first. Source answers them in one reply, at most its newest
@@ -45,6 +45,8 @@ export async function readCommits(
   if (page === null) {
     return driverFailure('invalid-target', 'The commit list cursor is not one this list gave out.')
   }
+  const stopped = await visiblePull(session, target)
+  if (stopped !== null) return stopped
   const reply = await session.json({ path: `${pullPath(target)}/commits`, schema: CommitsSchema })
   if (!reply.ok) return reply
   const { available, commits, commitsTruncated } = reply.value
