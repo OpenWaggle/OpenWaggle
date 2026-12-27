@@ -12,7 +12,7 @@ import {
   loadGithubChangeRequestsModule,
 } from '../../src/main/adapters/source-control/github-change-requests/github-change-requests-module'
 import { sharedModuleCopyFailures } from '../main-bundle-lazy-modules'
-import { packageMembersRead } from '../package-members-read'
+import { packageMembersRead, sourcePeerMembersRead } from '../package-members-read'
 import { GITHUB_CHANGE_REQUESTS_LAZY_MODULE } from '../vite/github-change-requests-lazy-module'
 import { MAIN_LAZY_MODULE_DEFINE } from '../vite/main-lazy-module-define'
 import { buildMainLazyModule } from '../vite/main-lazy-modules'
@@ -110,6 +110,23 @@ describe('the emitted GitHub change-request module', () => {
 
     expect(read.unlisted).toEqual([])
     expect(handed.toSorted()).toEqual(read.names)
+  })
+
+  it('is handed exactly the members it reads of each source peer', async () => {
+    const modules = await Promise.all(
+      mapSources
+        .filter((source) => source.startsWith('src/'))
+        .map(async (file) => ({ file, source: await readFile(path.resolve(file), 'utf8') })),
+    )
+    const mismatched = Object.entries(handedOver ?? {})
+      .filter(([peer]) => peer.startsWith('src/') && peer !== 'src/shared/schema.ts')
+      .flatMap(([peer, given]) => {
+        const read = sourcePeerMembersRead(modules, peer)
+        const handed = Object.keys(given).toSorted()
+        return read.join() === handed.join() ? [] : [{ peer, read, handed }]
+      })
+
+    expect(mismatched).toEqual([])
   })
 
   // The hint a refused request carries is read only by the drivers, so no startup graph holds it.

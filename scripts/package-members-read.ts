@@ -10,6 +10,7 @@
  * to refuse. An `import()` or a call whose argument is not a string literal names no package this
  * can read, so it is not listed.
  */
+import path from 'node:path'
 import { isObjectValue } from '@shared/utils/object-shape'
 import { parseSync } from 'vite'
 import type { BuiltModule } from './provider-sdk-imports'
@@ -210,4 +211,29 @@ export function packageMembersRead(
     }
   }
   return { names: [...uses.names].toSorted(), unlisted: uses.unlisted }
+}
+
+const SOURCE_SPECIFIERS = /from\s+['"]([^'"]+)['"]/gu
+
+/** The checkout path an import specifier of `file` names, for `@shared/` and relative ones. */
+function specifierPath(file: string, specifier: string) {
+  if (specifier.startsWith('@shared/')) return `src/shared/${specifier.slice('@shared/'.length)}.ts`
+  if (!specifier.startsWith('.')) return null
+  return `${path.posix.join(path.posix.dirname(file), specifier)}.ts`
+}
+
+/**
+ * The members built modules read of the source module `peer` (a checkout path), however each
+ * imports it. A lazy module hands each source peer exactly these: a whole namespace would keep
+ * every export of the file in the main bundle.
+ */
+export function sourcePeerMembersRead(modules: readonly BuiltModule[], peer: string) {
+  const names = new Set<string>()
+  for (const module of modules) {
+    for (const [, specifier] of module.source.matchAll(SOURCE_SPECIFIERS)) {
+      if (specifier === undefined || specifierPath(module.file, specifier) !== peer) continue
+      for (const name of packageMembersRead([module], specifier, []).names) names.add(name)
+    }
+  }
+  return [...names].toSorted()
 }

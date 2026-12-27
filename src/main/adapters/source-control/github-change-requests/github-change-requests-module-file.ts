@@ -28,7 +28,6 @@ export const GITHUB_CHANGE_REQUESTS_PEER_SOURCES = [
   'src/shared/schemas/validation.ts',
   'src/shared/types/change-request.ts',
   'src/shared/types/change-request-driver.ts',
-  'src/shared/types/change-request-hosted.ts',
   'src/shared/types/source-control.ts',
   'src/shared/utils/object-shape.ts',
   'src/shared/utils/redact.ts',

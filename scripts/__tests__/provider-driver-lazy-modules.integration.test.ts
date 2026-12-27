@@ -7,7 +7,7 @@ import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from '../../src/main/adapters/sour
 import { loadTanstackSourceModule } from '../../src/main/adapters/source-control/tanstack-source-module/tanstack-source-module'
 import { TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES } from '../../src/main/adapters/source-control/tanstack-source-driver/tanstack-source-capabilities'
 import { sharedModuleCopyFailures } from '../main-bundle-lazy-modules'
-import { packageMembersRead } from '../package-members-read'
+import { packageMembersRead, sourcePeerMembersRead } from '../package-members-read'
 import { GITLAB_LAZY_MODULE } from '../vite/gitlab-lazy-module'
 import { MAIN_LAZY_MODULE_DEFINE } from '../vite/main-lazy-module-define'
 import { buildMainLazyModule, type MainLazyModule } from '../vite/main-lazy-modules'
@@ -100,27 +100,6 @@ async function builtSources(mapSources: readonly string[]) {
       .filter((source) => source.startsWith('src/'))
       .map(async (file) => ({ file, source: await readFile(path.resolve(file), 'utf8') })),
   )
-}
-
-const SPECIFIERS = /from\s+['"]([^'"]+)['"]/gu
-
-/** The checkout path an import specifier of `file` names, for `@shared/` and relative ones. */
-function specifierPath(file: string, specifier: string) {
-  if (specifier.startsWith('@shared/')) return `src/shared/${specifier.slice('@shared/'.length)}.ts`
-  if (!specifier.startsWith('.')) return null
-  return `${path.posix.join(path.posix.dirname(file), specifier)}.ts`
-}
-
-/** The members the built files read of the source module `peer`, however each imports it. */
-function sourcePeerMembersRead(modules: readonly { file: string; source: string }[], peer: string) {
-  const names = new Set<string>()
-  for (const module of modules) {
-    for (const [, specifier] of module.source.matchAll(SPECIFIERS)) {
-      if (specifier === undefined || specifierPath(module.file, specifier) !== peer) continue
-      for (const name of packageMembersRead([module], specifier, []).names) names.add(name)
-    }
-  }
-  return [...names].toSorted()
 }
 
 const MODULES = [
