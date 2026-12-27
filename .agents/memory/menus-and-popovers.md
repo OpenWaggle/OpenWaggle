@@ -1,8 +1,9 @@
 # Menus and popovers
 
-How the renderer's menus and popovers open, take presses and keys, and stay inside the window.
+How the renderer's menus, popovers and tooltips open, take presses and keys, and stay inside the
+window.
 Load when touching `shared/ui/Popover.tsx`, `useClickOutside`, `useMenuKeyboard`,
-`useTopLayerPopover`, `useKeepPanelInsideWindow`, or a component that opens a menu.
+`useTopLayerPopover`, `useKeepPanelInsideWindow`, `TooltipHost`, or a component that opens a menu or has a `title`.
 
 ## The menu role and its keyboard model are one decision
 
@@ -12,3 +13,11 @@ Load when touching `shared/ui/Popover.tsx`, `useClickOutside`, `useMenuKeyboard`
 
 - A press outside an open menu only closes it (`useClickOutside`): capture listeners on `window` swallow that press's pointer, mouse, click and context-menu events (pointer events stopped, not cancelled, so touch scrolling still works), keep focus where Escape would, stack layers in open order (a press inside an inner one leaves the outer open) and scope them by modal dialog. The transient Summary panel and the `Allow…` choices use it too; the selection toolbars do not (a press elsewhere is how a selection ends), nor does a list that typing opens, the composer's `@` list and slash menu: a press on Send or in the editor closes it and still acts (`usePressElsewhereCloses`, a `mousedown` listener as the `@` list has on main; the slash menu swallowed that press on main).
 - A menu that sits in a clipping toolbar uses `Popover escapeClipping`. A field inside such a popover must not use `autoFocus`: React focuses it before the panel is in the top layer and the clipping ancestor scrolls. `RightSidebarSheet` leaves Escape to the innermost layer: a menu, or a dialog, inside it.
+
+## Tooltips are the `title` attribute, drawn by one host (December 2026)
+
+- Write a plain `title`. `TooltipHost`, mounted once per window in `main.tsx`, draws it: `TooltipController` listens on `window` and opens after 50 ms on hover (at once within 300 ms of the last one) and at once on Tab focus. The browser's tooltip waits for the operating system's delay and cannot be styled. While the pointer is on an element its `title` is `""`, which is what suppresses the browser's; it is put back on leaving. So an icon button needs an `aria-label`: a `title` alone is no name while hovered.
+- `aria-description` is the tooltip's second line. Use it where the name does not say what happens (Detach, Archive, Fork) or for why a control is off, with the name still in `title`. On a control that already shows its name (Keep) it is the whole tooltip.
+- A `title` that repeats text shown in full opens nothing; it opens once the text is cut off. A shortcut written as `Name (⌘J)` is drawn as keys. `title=""` on a container silences everything in it, as `HoverCard` does. An iframe's title is never touched.
+- Electron gives a disabled button `pointerover`, so its tooltip works (measured in Chromium 156).
+- Component tests do not mount the host, so `getByTitle` still finds a hovered element there.
