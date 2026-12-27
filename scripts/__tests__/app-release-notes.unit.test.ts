@@ -35,8 +35,8 @@ Adds things.
 RC notes
 `
 
-function commit(subject: string, body = '', sha = SHA) {
-  return { sha, subject, body } satisfies ReleaseCommit
+function commit(subject: string, body = '', sha = SHA, parentCount = 1) {
+  return { sha, subject, body, parentCount } satisfies ReleaseCommit
 }
 
 const COMMITS = [
@@ -105,6 +105,50 @@ describe('generated release notes', () => {
 
   it('is empty when no commit is a feature, fix, performance or breaking change', () => {
     expect(generatedReleaseNotes([commit('docs: a guide'), commit('not conventional')])).toBe('')
+  })
+
+  // 2a5d0aaa1 and 31422e876 on main: beta.59's entry left out both, since the subject is generated.
+  it('lists a squash commit titled "Merge pull request #N from refs/pull/N/head" by its PR title', () => {
+    const merged = (number: number, title: string, body = '', parentCount = 1) =>
+      commit(
+        `Merge pull request #${number} from refs/pull/${number}/head`,
+        body === '' ? title : `${title}\n\n${body}`,
+        SHA,
+        parentCount,
+      )
+
+    expect(
+      generatedReleaseNotes([
+        merged(
+          758,
+          'feat(providers): pause a Run on long provider waits, with Try again now and an automatic resume at the reset',
+        ),
+        merged(
+          752,
+          'fix(session-tree): open the Session Tree of a long session, and stop one failed sidebar panel from blocking the others',
+        ),
+        merged(760, 'feat(cli)!: rename the flags'),
+        merged(761, 'fix(host): move the socket', 'BREAKING CHANGE: the socket moved.'),
+        merged(762, 'make things better'),
+        merged(763, 'fix: a true merge', '', 2),
+        commit('Merge pull request #764 from refs/pull/764/head'),
+      ]),
+    ).toBe(
+      [
+        '### Breaking changes',
+        '',
+        '- **cli:** rename the flags ([#760](https://github.com/OpenWaggle/OpenWaggle/pull/760))',
+        '- **host:** move the socket ([#761](https://github.com/OpenWaggle/OpenWaggle/pull/761))',
+        '',
+        '### Features',
+        '',
+        '- **providers:** pause a Run on long provider waits, with Try again now and an automatic resume at the reset ([#758](https://github.com/OpenWaggle/OpenWaggle/pull/758))',
+        '',
+        '### Fixes',
+        '',
+        '- **session-tree:** open the Session Tree of a long session, and stop one failed sidebar panel from blocking the others ([#752](https://github.com/OpenWaggle/OpenWaggle/pull/752))',
+      ].join('\n'),
+    )
   })
 })
 

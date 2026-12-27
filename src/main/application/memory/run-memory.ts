@@ -91,7 +91,7 @@ type LoadedNotes =
     }
   | { readonly kind: 'unavailable'; readonly reason: string }
 
-/** The always-loaded notes of one set, up to the limit, and how many it left out. */
+/** The always-loaded notes of one set that fit the limit, in order, and how many it left out. */
 function loadSet(input: PrepareRunMemoryInput, scope: NoteScope) {
   return input.provider.list({ scope, load: 'always' }).pipe(
     Effect.map(({ notes }) => {

@@ -3,6 +3,12 @@ import { readFile } from 'node:fs/promises'
 import { promisify } from 'node:util'
 import { type CommitSubject, readCommitSubjects } from './commit-subjects'
 import { resolveEffectiveFrom, resolveSubjectFrom } from './commit-policy-range'
+import {
+  affectsPublishablePackage,
+  hasPackageReleaseIntent,
+  isConventionalCommitSubject,
+  squashTitleViolations,
+} from './commit-policy-rules'
 import { collectUpstreamUpdateMergeHashes } from './upstream-merge-attribution'
 import { checkPackageReleaseLines } from './package-release-lines'
 import { touchesPublishablePackage } from './publishable-package-diff'
@@ -12,10 +18,6 @@ const execFile = promisify(execFileCallback)
 
 const ALL_ZERO_SHA_PATTERN = /^0+$/
 const CLI_ARGUMENT_START_INDEX = 2
-const CONVENTIONAL_COMMIT_SUBJECT_PATTERN =
-  /^(?:feat|fix|docs|test|chore|refactor|perf|ci|build|revert)(?:\([^()\r\n]+\))?!?: \S.*$/
-const PACKAGE_RELEASE_INTENT_PATTERN =
-  /^(?:(?:feat|fix|revert)(?:\([^()\r\n]+\))?!?: \S.*|chore\(main\): release \S.*)$/
 const GIT_LOG_MAX_BUFFER_BYTES = 10 * 1024 * 1024
 const POLICY_SCRIPT_PATH = 'scripts/check-conventional-commits.ts'
 
@@ -32,17 +34,6 @@ export interface ConventionalCommitValidationOptions {
   readonly missingReleaseHistory?: 'fail' | 'skip'
   readonly prTitle?: string
   readonly to?: string
-}
-
-export function hasPackageReleaseIntent(title: string) {
-  return PACKAGE_RELEASE_INTENT_PATTERN.test(title)
-}
-
-/** The published npm surface. */
-const PUBLISHABLE_PATH_PREFIX = 'packages/'
-
-function affectsPublishablePackage(commit: CommitSubject) {
-  return commit.changedPaths.some((changedPath) => changedPath.startsWith(PUBLISHABLE_PATH_PREFIX))
 }
 
 function isGeneratedNonPackageMerge(commit: CommitSubject) {
@@ -99,7 +90,10 @@ export function validateConventionalCommitSubjects(
       ]
     }
 
-    return CONVENTIONAL_COMMIT_SUBJECT_PATTERN.test(commit.subject)
+    const squashViolations = squashTitleViolations(commit)
+    if (squashViolations !== null) return squashViolations
+
+    return isConventionalCommitSubject(commit.subject)
       ? []
       : [
           `${commit.hash}: ${JSON.stringify(commit.subject)} is not an allowed Conventional Commit subject.`,
@@ -165,7 +159,7 @@ export async function validateConventionalCommits(
   const prTitleViolations =
     options.prTitle === undefined || options.prTitle.length === 0
       ? []
-      : CONVENTIONAL_COMMIT_SUBJECT_PATTERN.test(options.prTitle)
+      : isConventionalCommitSubject(options.prTitle)
         ? []
         : [`Pull request title "${options.prTitle}" is not an allowed Conventional Commit subject.`]
 
@@ -256,10 +250,7 @@ export function validateCommitMessage(message: string) {
   if (subject.length === 0) {
     return ['The commit message is empty.']
   }
-  if (
-    GENERATED_SUBJECT_PATTERN.test(subject) ||
-    CONVENTIONAL_COMMIT_SUBJECT_PATTERN.test(subject)
-  ) {
+  if (GENERATED_SUBJECT_PATTERN.test(subject) || isConventionalCommitSubject(subject)) {
     return []
   }
   return [

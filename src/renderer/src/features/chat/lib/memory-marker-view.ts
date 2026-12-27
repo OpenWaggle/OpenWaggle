@@ -50,7 +50,12 @@ export function notesChangedEntries(marker: Marker<'changed'>) {
   return marker.updates.flatMap((update) => {
     const entries: NotesChangedEntry[] = [
       ...update.added.map((note) => ({ change: 'added' as const, ...note })),
-      ...update.changed.map((note) => ({ change: 'changed' as const, ...note })),
+      ...update.changed.map(({ previousText, ...note }) => ({
+        change: 'changed' as const,
+        ...note,
+        // A page whose text changed under the same title has no earlier title to strike through.
+        ...(previousText === note.text ? {} : { previousText }),
+      })),
       ...update.removed.map((note) => ({ change: 'removed' as const, ...note })),
     ]
     return entries

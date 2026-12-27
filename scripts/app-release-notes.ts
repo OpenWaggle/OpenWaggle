@@ -9,8 +9,17 @@
  *
  *   node scripts/app-release-notes.ts check --version 2.0.0
  *   node scripts/app-release-notes.ts write --version 1.0.0 --output notes.md
+ *   node scripts/app-release-notes.ts subjects --range v1.0.0..HEAD
+ *   node scripts/app-release-notes.ts bodies --range v1.0.0..HEAD
  */
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import {
+  COMMIT_LOG_FORMAT,
+  type CommitLogEntry,
+  effectiveCommitMessage,
+  parseCommitLog,
+} from './effective-commit-subject.ts'
 import { isInvokedDirectly } from './support/direct-invocation.ts'
 
 export const CHANGELOG_PATH = 'CHANGELOG.md'
@@ -26,6 +35,7 @@ const SUBJECT_PATTERN =
   /^(?<type>[a-z]+)(?:\((?<scope>[^()]+)\))?(?<bang>!)?: (?<description>\S.*)$/u
 const PULL_REQUEST_SUFFIX_PATTERN = / \(#(?<number>\d+)\)$/u
 const BREAKING_FOOTER = 'BREAKING CHANGE'
+const GIT_LOG_MAX_BUFFER_BYTES = 64 * 1024 * 1024
 const SHORT_SHA_LENGTH = 7
 const ARG_VALUE_OFFSET = 1
 const CLI_COMMAND_INDEX = 2
@@ -41,11 +51,7 @@ export const GENERATED_HEADINGS: readonly string[] = [
   ...SECTIONS.map(({ title }) => title),
 ]
 
-export interface ReleaseCommit {
-  readonly sha: string
-  readonly subject: string
-  readonly body: string
-}
+export type ReleaseCommit = CommitLogEntry
 
 interface ParsedCommit {
   readonly commit: ReleaseCommit
@@ -149,14 +155,15 @@ export function reservedHeadingProblems(notes: string) {
 }
 
 function parseCommit(commit: ReleaseCommit) {
-  const groups = SUBJECT_PATTERN.exec(commit.subject)?.groups
+  const { subject, body } = effectiveCommitMessage(commit)
+  const groups = SUBJECT_PATTERN.exec(subject)?.groups
   if (!groups?.type || !groups.description) return null
   const parsed: ParsedCommit = {
     commit,
     type: groups.type,
     scope: groups.scope,
     description: groups.description,
-    breaking: groups.bang === '!' || commit.body.includes(BREAKING_FOOTER),
+    breaking: groups.bang === '!' || body.includes(BREAKING_FOOTER),
   }
   return parsed
 }
@@ -280,16 +287,32 @@ function argument(name: string) {
   return value
 }
 
+/** The effective messages of the commits in `range`, newest first, as the bump step reads them. */
+function effectiveMessages(range: string) {
+  const log = execFileSync('git', ['log', COMMIT_LOG_FORMAT, range], {
+    encoding: 'utf8',
+    maxBuffer: GIT_LOG_MAX_BUFFER_BYTES,
+  })
+  return parseCommitLog(log).map(effectiveCommitMessage)
+}
+
 function runCli() {
   const command = process.argv[CLI_COMMAND_INDEX]
-  const version = argument('--version')
   if (command === 'check') {
+    const version = argument('--version')
     checkReleaseNotes(version)
     process.stdout.write(`${CHANGELOG_PATH} can provide the release notes for ${version}.\n`)
     return
   }
   if (command === 'write') {
-    fs.writeFileSync(argument('--output'), `${requiredEntry(version)}\n`)
+    fs.writeFileSync(argument('--output'), `${requiredEntry(argument('--version'))}\n`)
+    return
+  }
+  // What `git log --format=%s` and `--format=%b` print for the range, with effective subjects.
+  if (command === 'subjects' || command === 'bodies') {
+    const messages = effectiveMessages(argument('--range'))
+    const lines = messages.map(({ subject, body }) => (command === 'subjects' ? subject : body))
+    process.stdout.write(lines.map((line) => `${line}\n`).join(''))
     return
   }
   throw new Error(`Unsupported app release notes command: ${String(command)}.`)
