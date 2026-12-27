@@ -97,6 +97,37 @@ describe('openWaggleToolLabel', () => {
     ).toBe('Read pull request · #7')
   })
 
+  // Failed against wordsOf in tool-labels-pull-requests.ts, which read the call's address only, and
+  // against openWaggleToolLabel, which gave the pull request builders no result.
+  it("takes a call by number's words from the provider its result names", () => {
+    const gitlab = { request: 'acme/app!212', provider: 'gitlab' }
+    const read = openWaggleToolLabel('pull_request_read', { number: 212 }, null, gitlab)
+    expect(read?.done).toBe('Read merge request · !212')
+    const checks = openWaggleToolLabel('pull_request_checks', { number: 212 }, null, gitlab)
+    expect(checks?.done).toBe('Read checks · !212')
+    const merge = openWaggleToolLabel('pull_request_merge', { number: 212 }, null, gitlab)
+    expect(merge?.done).toBe('Merged merge request · !212')
+    const watch = { action: 'start', number: 212 }
+    expect(openWaggleToolLabel('pull_request_watch', watch, null, gitlab)?.done).toBe(
+      'Started merge request watch · !212',
+    )
+    const source = { request: 'acme/app#7', provider: 'tanstack-source' }
+    expect(openWaggleToolLabel('pull_request_read', { number: 7 }, null, source)?.done).toBe(
+      'Read pull request · #7',
+    )
+  })
+
+  it('keeps the words of the call while its result names no provider', () => {
+    const url = 'https://gitlab.com/acme/app/-/merge_requests/212'
+    const truncated = { truncated: { bytes: 900_000 } }
+    expect(openWaggleToolLabel('pull_request_read', { url }, null, truncated)?.done).toBe(
+      'Read merge request · !212',
+    )
+    expect(openWaggleToolLabel('pull_request_read', { number: 3 }, null, 'text')?.done).toBe(
+      'Read pull request · #3',
+    )
+  })
+
   it('describes OpenWaggle docs lookups by query or topic', () => {
     expect(labelOf('openwaggle_docs', { action: 'search', query: 'hives' }).done).toBe(
       'Searched OpenWaggle docs · hives',

@@ -3,9 +3,10 @@ import { label, numberArg, stringArg, type ToolLabel, type Verbs } from './tool-
 
 /*
  * Labels for the agent's `pull_request_*` tools (issue #702), which act on pull and merge
- * requests. The arguments say the provider only through a GitLab address (`/-/merge_requests/12`):
- * such a call says "merge request" and `!12`. A call by number alone acts on the Session remote's
- * request, which the label does not know, so it keeps GitHub's and TanStack Source's words.
+ * requests. A result that names its request also names its `provider`, and a GitLab one says
+ * "merge request" and `!12`. Before the result, only a GitLab address (`/-/merge_requests/12`)
+ * tells: a call by number alone acts on the Session remote's request, which the label does not
+ * know yet, so it says GitHub's and TanStack Source's words until its result comes.
  */
 
 const GITLAB_REQUEST_PATH = /\/-\/merge_requests\/\d+/u
@@ -18,7 +19,15 @@ interface Words {
 const PULL_REQUEST: Words = { noun: 'pull request', sign: '#' }
 const MERGE_REQUEST: Words = { noun: 'merge request', sign: '!' }
 
-function wordsOf(args: JsonObject) {
+function resultProvider(resultDetails: unknown) {
+  if (typeof resultDetails !== 'object' || resultDetails === null) return null
+  if (!('provider' in resultDetails)) return null
+  return typeof resultDetails.provider === 'string' ? resultDetails.provider : null
+}
+
+function wordsOf(args: JsonObject, resultDetails: unknown) {
+  const provider = resultProvider(resultDetails)
+  if (provider !== null) return provider === 'gitlab' ? MERGE_REQUEST : PULL_REQUEST
   const url = stringArg(args, 'url')
   return url !== null && GITLAB_REQUEST_PATH.test(url) ? MERGE_REQUEST : PULL_REQUEST
 }
@@ -67,8 +76,8 @@ const watchVerbs: VerbTable = (noun) => ({
 })
 
 function byArgument(key: string, table: VerbTable, fallback: string, title: string) {
-  return (args: JsonObject) => {
-    const words = wordsOf(args)
+  return (args: JsonObject, resultDetails?: unknown) => {
+    const words = wordsOf(args, resultDetails)
     const named = `${words.noun} ${title}`
     return label(
       table(words.noun)[stringArg(args, key) ?? fallback] ?? verbs(named, named),
@@ -80,8 +89,8 @@ function byArgument(key: string, table: VerbTable, fallback: string, title: stri
 
 /** A tool that does one thing to the request the call names. */
 function onRequest(running: string, done: string, title = '') {
-  return (args: JsonObject) => {
-    const words = wordsOf(args)
+  return (args: JsonObject, resultDetails?: unknown) => {
+    const words = wordsOf(args, resultDetails)
     return label(
       verbs(`${running} ${words.noun}`, `${done} ${words.noun}`),
       requestDetail(args, words),
@@ -118,5 +127,5 @@ export function pullRequestLabels() {
     ['pull_request_review', byArgument('verdict', reviewVerbs, 'comment', 'review')],
     ['pull_request_merge', byArgument('action', mergeVerbs, 'merge', 'merge')],
     ['pull_request_watch', byArgument('action', watchVerbs, 'start', 'watch')],
-  ] satisfies [string, (args: JsonObject) => ToolLabel][]
+  ] satisfies [string, (args: JsonObject, resultDetails?: unknown) => ToolLabel][]
 }
