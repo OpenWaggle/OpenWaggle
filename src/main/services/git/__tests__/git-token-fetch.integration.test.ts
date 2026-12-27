@@ -6,6 +6,7 @@ import {
   repositories,
 } from '../../../application/__tests__/change-request-work-on.test-support'
 import { networkGitOptions, runGit } from '../../../adapters/git/run-git'
+import { fetchChangeRequestRef } from '../change-request-ref-fetch'
 import { fetchChangeRequestHead } from '../change-request-work-on-head'
 import { gitHostCredentialEnvironment } from '../git-host-credential'
 import { type TokenFetchGit, tokenFetchGit } from '../git-token-fetch'
@@ -84,6 +85,24 @@ describe('a fetch that presents a host token', () => {
     })
 
     expect(head).toMatchObject({ ok: true, trackingRef: 'refs/remotes/origin/feature' })
+    expect(server.passwords.length).toBeGreaterThan(0)
+    expect(server.passwords.every((password) => password === TOKEN)).toBe(true)
+    expect((await seen()).filter((line) => line.includes(TOKEN))).toEqual([])
+  })
+
+  // change-request-ref-fetch.ts `fetchChangeRequestRef`, the adoption of a request's head as a
+  // worktree Session's base, ran its fetch with no test of what it starts.
+  it("adopts a request's head with the token and none of the repository's hooks or commands", async () => {
+    const { project, server, seen } = await spiedProject()
+
+    const fetched = await fetchChangeRequestRef(
+      project,
+      'origin',
+      'https://source.example.test/@acme/app/pull/7',
+      { credential: { host: server.host, token: TOKEN }, advice: null },
+    )
+
+    expect(fetched).toMatchObject({ ok: true })
     expect(server.passwords.length).toBeGreaterThan(0)
     expect(server.passwords.every((password) => password === TOKEN)).toBe(true)
     expect((await seen()).filter((line) => line.includes(TOKEN))).toEqual([])
