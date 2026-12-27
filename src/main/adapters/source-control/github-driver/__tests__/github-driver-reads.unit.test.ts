@@ -238,8 +238,12 @@ describe('GitHub driver reads', () => {
   })
 
   // github-driver-check-contexts.ts passed a check's `detailsUrl` and a status's `targetUrl` on,
-  // and any integration with status access sets a status's.
-  it('drops a check link that is not https', async () => {
+  // and any integration with status access sets a status's. An older CI system's `http:` status
+  // link is dropped too, on purpose (ADR 0109, "A host's link is shown on `https` only").
+  it.each([
+    ['file:///etc/passwd', 'javascript:alert(1)'],
+    ['http://ci.example.com/run/1', 'http://cla.example.com/acme/app/7'],
+  ])('drops a check link that is not https: %s, %s', async (detailsUrl, targetUrl) => {
     const { driver } = githubDriver([
       data({
         repository: {
@@ -251,10 +255,7 @@ describe('GitHub driver reads', () => {
                     statusCheckRollup: {
                       state: 'SUCCESS',
                       contexts: {
-                        nodes: [
-                          checkRun({ detailsUrl: 'file:///etc/passwd' }),
-                          statusContext({ targetUrl: 'javascript:alert(1)' }),
-                        ],
+                        nodes: [checkRun({ detailsUrl }), statusContext({ targetUrl })],
                       },
                     },
                   },
