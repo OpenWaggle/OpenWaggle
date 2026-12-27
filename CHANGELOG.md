@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **chat:** run single-line shell code blocks from replies in the terminal ([#774](https://github.com/OpenWaggle/OpenWaggle/pull/774))
 - **sidebar:** archive and delete sessions at the click, and fix archives that stalled or failed ([#770](https://github.com/OpenWaggle/OpenWaggle/pull/770))
 - **renderer:** show tooltips almost instantly, redesigned, with explanations ([#772](https://github.com/OpenWaggle/OpenWaggle/pull/772))
 - **source-control:** add TanStack Source and GitLab to pull requests ([#766](https://github.com/OpenWaggle/OpenWaggle/pull/766))
