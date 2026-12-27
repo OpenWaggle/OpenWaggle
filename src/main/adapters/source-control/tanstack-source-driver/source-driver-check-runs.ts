@@ -1,5 +1,6 @@
 import type { ChangeRequestCheckStatus } from '@shared/types/change-request'
 import type { ChangeRequestCheck } from '@shared/types/change-request-hosted'
+import { httpsLink } from '../change-request-driver-support'
 import type { SourceCheckRun } from './source-driver-schemas'
 
 /*
@@ -90,7 +91,7 @@ function toCheck(
     id: checkIdOf(run),
     name,
     status: checkStatusOf(run),
-    url: run.url ?? null,
+    url: httpsLink(run.url),
     required: isRequired(run, name, required),
     ...(summary === '' ? {} : { description: summary }),
     ...(startedAt === undefined ? {} : { startedAt }),

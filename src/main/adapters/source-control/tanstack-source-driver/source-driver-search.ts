@@ -14,9 +14,9 @@ import * as Result from 'effect/Result'
 import type { ChangeRequestHostListInput } from '../../../ports/change-request-driver'
 import { parseJsonBody } from '../github-api/github-api-response'
 import { driverFailure } from '../github-driver/github-driver-failure'
-import { pageSize } from '../change-request-driver-support'
+import { httpsLink, pageSize } from '../change-request-driver-support'
 import { ok, type SourceSession } from './source-driver-context'
-import { isoTime, requestState } from './source-driver-pull'
+import { isoTime, pullUrl, requestState } from './source-driver-pull'
 import { SearchRowsSchema, type SourceSearchRow } from './source-driver-schemas'
 
 /*
@@ -123,7 +123,7 @@ function toSummary(provider: SourceControlProviderId, host: string, row: SourceS
     repository: rowRepository(provider, host, row.repo),
     number: row.number,
     title: row.title,
-    url: row.htmlUrl,
+    url: httpsLink(row.htmlUrl) ?? pullUrl(rowRepository(provider, host, row.repo), row.number),
     baseRef: '',
     headRef: '',
     state: requestState(row.state, row.draft === true),

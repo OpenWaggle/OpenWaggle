@@ -8,6 +8,7 @@ import type {
   ChangeRequestTimelineKind,
 } from '@shared/types/change-request-conversation'
 import type { ChangeRequestReviewVerdict } from '@shared/types/change-request-hosted'
+import { httpsLink } from '../change-request-driver-support'
 import { ok, readPages, repoPath, type SourceSession } from './source-driver-context'
 import { pullUrl, isoTime } from './source-driver-pull'
 import { pullPath } from './source-driver-reads'
@@ -152,7 +153,7 @@ function toThread(thread: SourceThread, commentUrl: (id: number) => string) {
       toComment(
         entry,
         'review-comment',
-        index === 0 ? (thread.htmlUrl ?? commentUrl(entry.id)) : commentUrl(entry.id),
+        index === 0 ? (httpsLink(thread.htmlUrl) ?? commentUrl(entry.id)) : commentUrl(entry.id),
       ),
     ),
   }

@@ -1,6 +1,7 @@
 import { Schema, type SchemaType } from '@shared/schema'
 import type { ChangeRequestCheckStatus } from '@shared/types/change-request'
 import type { ChangeRequestCheck } from '@shared/types/change-request-hosted'
+import { httpsLink } from '../change-request-driver-support'
 
 /*
  * The head commit's check runs and commit statuses, as GitHub's status rollup lists them. A check
@@ -126,7 +127,7 @@ function fromCheckRun(context: GithubCheckContext) {
     id: `${CHECK_RUN_PREFIX}${context.databaseId}`,
     name: workflow === null ? name : `${workflow.workflow.name} / ${name}`,
     status: checkRunStatus(context),
-    url: context.detailsUrl ?? null,
+    url: httpsLink(context.detailsUrl),
     ...(context.isRequired === undefined ? {} : { required: context.isRequired }),
     ...optionalText('description', context.title),
     ...optionalText('startedAt', context.startedAt),
@@ -150,7 +151,7 @@ function fromStatus(context: GithubCheckContext) {
     id: `${STATUS_PREFIX}${context.context}`,
     name: context.context,
     status: STATUS_STATES.get(context.state ?? '') ?? 'unknown',
-    url: context.targetUrl ?? null,
+    url: httpsLink(context.targetUrl),
     ...(context.isRequired === undefined ? {} : { required: context.isRequired }),
     ...optionalText('description', context.description),
     ...optionalText('startedAt', context.createdAt),

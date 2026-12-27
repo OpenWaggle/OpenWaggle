@@ -11,6 +11,7 @@ import {
   type ChangeRequestDetail,
   type ChangeRequestSummary,
 } from '@shared/types/change-request-hosted'
+import { httpsLink } from '../change-request-driver-support'
 import type {
   SourceFiles,
   SourceMergeChecks,
@@ -83,7 +84,7 @@ export function pullSummary(
 ) {
   const summary: ChangeRequestSummary = {
     ...rowSummary(repository, pull),
-    url: pull.htmlUrl ?? pullUrl(repository, pull.number),
+    url: httpsLink(pull.htmlUrl) ?? pullUrl(repository, pull.number),
     headCommit: pull.headSha,
     mergeability: mergeabilityOf(pull.mergeable),
     checksState: checks === null ? 'unknown' : changeRequestChecksState(checks),

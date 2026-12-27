@@ -8,6 +8,7 @@ import {
   graphqlBody,
   HEAD,
   REPOSITORY,
+  statusContext,
   summaryRow,
   TARGET,
 } from './github-driver-fixtures'
@@ -234,5 +235,47 @@ describe('GitHub driver reads', () => {
     const outcome = await driver.summary(TARGET)
     expect(outcome).toMatchObject({ ok: false, ...expected })
     expect(JSON.stringify(outcome)).not.toContain('ghp_')
+  })
+
+  // github-driver-check-contexts.ts passed a check's `detailsUrl` and a status's `targetUrl` on,
+  // and any integration with status access sets a status's.
+  it('drops a check link that is not https', async () => {
+    const { driver } = githubDriver([
+      data({
+        repository: {
+          pullRequest: detailRow({
+            commits: {
+              nodes: [
+                {
+                  commit: {
+                    statusCheckRollup: {
+                      state: 'SUCCESS',
+                      contexts: {
+                        nodes: [
+                          checkRun({ detailsUrl: 'file:///etc/passwd' }),
+                          statusContext({ targetUrl: 'javascript:alert(1)' }),
+                        ],
+                      },
+                    },
+                  },
+                },
+              ],
+            },
+          }),
+        },
+      }),
+    ])
+
+    const outcome = await driver.detail(TARGET)
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: {
+        checks: [
+          { name: 'CI / unit', url: null },
+          { name: 'license/cla', url: null },
+        ],
+      },
+    })
   })
 })

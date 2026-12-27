@@ -10,6 +10,16 @@ import { driverFailure } from './github-driver/github-driver-failure'
 
 const MAX_PAGE_SIZE = 100
 
+/**
+ * A link a host gave, or null when it is not `https:`. The window hands a link it opens to the
+ * operating system, so a `file:`, `javascript:` or app scheme a check or a comment named must not
+ * reach it.
+ */
+export function httpsLink(url: string | null | undefined) {
+  if (url === null || url === undefined || !URL.canParse(url)) return null
+  return new URL(url).protocol === 'https:' ? url : null
+}
+
 /** A host's words for a create refused because the head's request is open already. */
 const ALREADY_OPEN = /\balready (?:exists|open)\b/iu
 
