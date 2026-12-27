@@ -138,6 +138,7 @@ function startBranch<E, R>(
       noun: gitLab ? 'merge request' : 'pull request',
       forkPrefix: gitLab ? 'mr' : 'pr',
       crossRepository: detail.crossRepository ?? null,
+      headCommit: detail.headCommit,
       gitCredential: signIn.credential,
       ...(signIn.advice === null ? {} : { signInAdvice: signIn.advice }),
     })

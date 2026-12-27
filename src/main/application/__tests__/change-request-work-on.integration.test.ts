@@ -80,6 +80,25 @@ describe('workOnChangeRequestWith against real Git', () => {
     expect(isRequestHeadBranch(await readCheckoutBranch(worktree), head)).toBe(true)
   })
 
+  // change-request-work-on-flow.ts passed no headCommit, so for a request the host calls its own
+  // with no numbered ref, change-request-work-on-head.ts took the same-named branch at any commit.
+  it("takes the head's branch only at the host's head commit when there is no numbered ref", async () => {
+    const { project, main, feature } = await repositories()
+    const request = { url: 'https://github.com/acme/app/pull/9', number: 9, headRef: 'feature' }
+    const own = { ...request, crossRepository: false }
+
+    const moved = await workOn(page(project, { ...own, headCommit: main })).run
+    expect(moved).toMatchObject({ status: 'refused', reason: 'fetch-failed' })
+    expect(moved.status === 'refused' && moved.message).toContain(
+      "feature on origin is not at the pull request's head, so OpenWaggle did not take it",
+    )
+
+    expect(await workOn(page(project, { ...own, headCommit: feature })).run).toMatchObject({
+      status: 'started',
+      branch: 'feature',
+    })
+  })
+
   it('refuses a branch another worktree has checked out', async () => {
     const { root, project } = await repositories()
     const other = path.join(root, 'other')

@@ -74,6 +74,7 @@ export function page(
   request: typeof SAME_REPOSITORY & {
     readonly title?: string
     readonly crossRepository?: boolean
+    readonly headCommit?: string
   },
   state: 'open' | 'merged' = 'open',
 ) {

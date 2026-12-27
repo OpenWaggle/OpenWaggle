@@ -1,7 +1,12 @@
 import type { ChangeRequestCheckoutResult } from '@shared/types/git'
 import { networkGitOptions, runGit } from '../../adapters/git/run-git'
 import { planChangeRequestFetch } from './change-request-refs'
-import { headSourceRef, listRemoteRefs, validBranchName } from './change-request-work-on-head'
+import {
+  headBranchMoved,
+  headSourceRef,
+  listRemoteRefs,
+  validBranchName,
+} from './change-request-work-on-head'
 import type { GitSignIn } from './git-host-credential'
 import { type TokenFetchGit, tokenFetchGit } from './git-token-fetch'
 
@@ -23,7 +28,7 @@ async function headRef(
   head: { readonly branch: string; readonly commit: string } | null,
 ) {
   if (head === null || !(await validBranchName(repositoryPath, head.branch))) {
-    return numberedRef
+    return { ref: numberedRef, moved: false }
   }
   const branchRef = `refs/heads/${head.branch}`
   const listed = await listRemoteRefs(repositoryPath, remoteName, git, [numberedRef, branchRef])
@@ -75,7 +80,12 @@ export async function fetchChangeRequestRef(
       message: git.refusal,
     } satisfies ChangeRequestCheckoutResult
   }
-  const remoteRef = await headRef(repositoryPath, remoteName, git, plan.remoteRef, head)
+  const source = await headRef(repositoryPath, remoteName, git, plan.remoteRef, head)
+  if (source.moved) {
+    const message = headBranchMoved(head?.branch ?? '', remoteName, 'pull request')
+    return { ok: false, code: 'unknown', message } satisfies ChangeRequestCheckoutResult
+  }
+  const remoteRef = source.ref
   const refspec = `+${remoteRef}:${plan.localRef}`
   const result = await runGit(
     repositoryPath,

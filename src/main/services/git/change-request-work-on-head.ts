@@ -100,8 +100,9 @@ export async function listRemoteRefs(
 
 /**
  * Where the head comes from. A host with no numbered ref (a TanStack Source repository of its own,
- * unlike one it syncs from GitHub) has the head as the branch itself: taken when the host says the
- * request is not a fork's, or when the branch holds the very commit the host names as the head.
+ * unlike one it syncs from GitHub) has the head as the branch itself. When the host names the head
+ * commit, the branch is taken only at that commit, and `moved` says it is somewhere else; when the
+ * host names none, only for a request the host says is not a fork's.
  */
 export function headSourceRef(
   commits: ReadonlyMap<string, string>,
@@ -110,9 +111,16 @@ export function headSourceRef(
   own: { readonly crossRepository: boolean | null; readonly headCommit: string | null },
 ) {
   const branchCommit = commits.get(branchRef)
-  const isOwn =
-    own.crossRepository === false || (own.headCommit !== null && branchCommit === own.headCommit)
-  return !commits.has(numberedRef) && branchCommit !== undefined && isOwn ? branchRef : numberedRef
+  const fromBranch = !commits.has(numberedRef) && branchCommit !== undefined
+  const matches =
+    own.headCommit === null ? own.crossRepository === false : branchCommit === own.headCommit
+  const moved = fromBranch && own.headCommit !== null && !matches && own.crossRepository !== true
+  return { ref: fromBranch && matches ? branchRef : numberedRef, moved }
+}
+
+/** What the person reads when the head's branch is not at the commit the host names. */
+export function headBranchMoved(branch: string, remoteName: string, noun: string) {
+  return `${branch} on ${remoteName} is not at the ${noun}'s head, so OpenWaggle did not take it: the branch moved on after the host was read, or it is another branch of that name. Refresh the ${noun}, then try again.`
 }
 
 /**
@@ -144,8 +152,14 @@ async function fetchUnderNetworkLock(
     crossRepository: input.crossRepository,
     headCommit: input.headCommit ?? null,
   })
+  if (headSource.moved) {
+    return refusedWorkOn(
+      'fetch-failed',
+      headBranchMoved(input.headRef, input.remoteName, input.noun),
+    )
+  }
   const refspecs = [
-    `+${headSource}:${plan.localRef}`,
+    `+${headSource.ref}:${plan.localRef}`,
     ...(branchListed ? [`+${branchRef}:${trackingRef}`] : []),
   ]
   const fetched = await runGit(
