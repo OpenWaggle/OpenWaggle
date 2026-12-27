@@ -1,8 +1,8 @@
 # MEMORY.md
 
-Durable OpenWaggle project memory. Keep it technical. No personal/cross-repo agent preferences.
+Durable OpenWaggle project memory. Keep it technical, with no personal agent preferences.
 
-An index: load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
+Load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
 
 ## Topics
 
@@ -17,7 +17,7 @@ An index: load only the `.agents/memory/<topic>.md` files whose trigger matches 
 - [`session-host`](.agents/memory/session-host.md): `src/main/session-host/`, Local Session protocol, Host database, connections, performance.
 - [`host-event-subscribers`](.agents/memory/host-event-subscribers.md): Host background event subscribers, filtering, cursor replay and canonical resync.
 - [`sessions`](.agents/memory/sessions.md): touching Session Control, Follow-ups, steering, Run lifecycle, fork/clone, titles, notifications, or Chats and their Workers (ADR 0076).
-- [`session-removal`](.agents/memory/session-removal.md): archiving, deleting or replacing a Session.
+- [`session-removal`](.agents/memory/session-removal.md): archiving, deleting or replacing a Session (its Hive: `sessions`).
 - [`session-search-and-discovery`](.agents/memory/session-search-and-discovery.md): touching Session search, FTS/semantic discovery, archived-items search or Pi session discovery.
 - [`hive`](.agents/memory/hive.md): touching the `hive` tool, Workers, Delegations, Agent definitions or the Hive panel.
 - [`hive-wake`](.agents/memory/hive-wake.md): touching how an idle parent is woken for Worker updates or reports, Worker settlement or report delivery.
