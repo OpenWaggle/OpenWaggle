@@ -115,4 +115,23 @@ describe('a driver registered before its module loads', () => {
       process.off('unhandledRejection', unhandled)
     }
   })
+
+  // change-request-lazy-driver.ts, subscribeEvents: `stop?.()` ran outside any `try`.
+  it("never throws at the caller when the driver's stop throws", async () => {
+    const driver = lazyChangeRequestDriver(
+      { id: 'tanstack-source', capabilities: DECLARED },
+      async () =>
+        fakeDriver({
+          id: 'tanstack-source',
+          subscribeEvents: () => () => {
+            throw new Error('stream already closed')
+          },
+        }),
+    )
+
+    const stop = driver.subscribeEvents?.(TARGET, () => undefined)
+    await new Promise((resolve) => setTimeout(resolve, 0))
+
+    expect(() => stop?.()).not.toThrow()
+  })
 })

@@ -70,7 +70,8 @@ export function lazyChangeRequestDriver(
 
   /**
    * Follows the request's events once the driver has loaded; stopping first follows nothing. A
-   * driver that throws as it subscribes follows nothing either, as the service's own call does.
+   * driver that throws as it subscribes follows nothing either, as the service's own call does,
+   * and a driver whose stop throws has stopped: the caller is never thrown at.
    */
   function subscribeEvents(
     ...args: Parameters<NonNullable<ChangeRequestDriver['subscribeEvents']>>
@@ -90,7 +91,11 @@ export function lazyChangeRequestDriver(
     )
     return () => {
       stopped = true
-      stop?.()
+      try {
+        stop?.()
+      } catch {
+        // The driver's stream is gone either way, and the caller is leaving.
+      }
     }
   }
 
