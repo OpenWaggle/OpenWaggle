@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises'
+import { realpath, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
@@ -77,6 +77,22 @@ describe('checking a request out with Git', () => {
     })
     expect(await git(project, ['symbolic-ref', '--short', 'HEAD'])).toBe('main')
     expect(await git(project, ['rev-parse', 'feature'])).toBe(feature)
+  })
+
+  // change-request-git-checkout.ts `switchToExistingBranch` looked at this folder only, and
+  // `update-ref` moved a branch another worktree held, leaving its files behind the new head.
+  it('refuses, and moves nothing, when another worktree has the branch checked out', async () => {
+    const { root, project, main } = await repositories()
+    const other = path.join(root, 'other')
+    await git(project, ['worktree', 'add', '-q', '-b', 'feature', other, main])
+
+    expect(await checkout(project, { number: 7, headRef: 'feature' })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining(`feature is checked out in ${await realpath(other)}`),
+    })
+    expect(await git(project, ['rev-parse', 'feature'])).toBe(main)
+    expect(await git(other, ['status', '--porcelain'])).toBe('')
+    expect(await git(project, ['symbolic-ref', '--short', 'HEAD'])).toBe('main')
   })
 
   it('says how to sign in when the fetch fails', async () => {
