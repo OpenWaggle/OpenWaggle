@@ -31,9 +31,21 @@ export interface LineCounts {
   readonly deletions: number
 }
 
-/** True when GitLab left the patch out, for size or because it collapsed it. */
+/**
+ * Git's one line for a binary file, "Binary files a/x and b/x differ", which GitLab gives as the
+ * diff text (GitLab 19.6): a text with no hunk, so no lines to show.
+ */
+function isBinaryNote(diff: string | null) {
+  return diff !== null && diff !== '' && !diff.startsWith('@@')
+}
+
+/** True when GitLab left the patch out: for size, because it collapsed it, or as binary. */
 export function isWithheld(entry: GitlabDiffEntry) {
-  return entry.too_large === true || ((entry.diff ?? '') === '' && entry.collapsed === true)
+  return (
+    entry.too_large === true ||
+    ((entry.diff ?? '') === '' && entry.collapsed === true) ||
+    isBinaryNote(entry.diff)
+  )
 }
 
 /** Changed lines inside hunks. GitLab's diff text starts at the first `@@`, with no file header. */
@@ -80,7 +92,8 @@ export function matchesFile(entry: GitlabDiffEntry, input: ChangeRequestFileInpu
 export function toPatch(entry: GitlabDiffEntry) {
   const patch: ChangeRequestFilePatch = {
     path: entry.new_path,
-    patch: entry.diff ?? '',
+    // A withheld patch is empty, as GitHub leaves one out, so the window says why it has no lines.
+    patch: isWithheld(entry) ? '' : (entry.diff ?? ''),
     truncated: isWithheld(entry),
   }
   return patch

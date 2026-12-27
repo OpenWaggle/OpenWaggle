@@ -3,6 +3,7 @@ import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
 import { fakeGlab, type GlabReply, methodOf, pathOf } from './gitlab-driver-fixtures'
 import {
   LIVE_CHECKS,
+  LIVE_DIFFS,
   LIVE_NOT_ALLOWED,
   LIVE_NOT_RETRYABLE,
   LIVE_REST_REQUEST,
@@ -107,6 +108,18 @@ describe('GitLab 19.6 Free, recorded', () => {
       code: 'rejected',
       message:
         'GitLab cannot merge this merge request now (405 Method Not Allowed). Read it again to see what blocks the merge.',
+    })
+  })
+
+  it('toPatch withholds the line GitLab gives for a binary file, so it shows as binary', async () => {
+    const { driver } = gitlab([LIVE_DIFFS, LIVE_DIFFS])
+    expect(await driver.filePatch?.(LIVE_TARGET, { path: 'assets/pixel.png' })).toEqual({
+      ok: true,
+      value: { path: 'assets/pixel.png', patch: '', truncated: true },
+    })
+    expect(await driver.filePatch?.(LIVE_TARGET, { path: 'docs/guide.md' })).toMatchObject({
+      ok: true,
+      value: { patch: expect.stringContaining('+A guide now.'), truncated: false },
     })
   })
 })

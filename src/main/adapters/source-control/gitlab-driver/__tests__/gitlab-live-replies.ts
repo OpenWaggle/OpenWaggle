@@ -27,9 +27,15 @@ const REASONS: Readonly<Record<number, string>> = {
 }
 
 /** One `glab api --include` answer as glab 1.135.0 prints it. */
-export function liveAnswer(status: number, body: unknown, stderr = '') {
+export function liveAnswer(
+  status: number,
+  body: unknown,
+  stderr = '',
+  extra: readonly string[] = [],
+) {
   const text = JSON.stringify(body)
   const headers = [
+    ...extra,
     'Cache-Control: no-cache',
     `Content-Length: ${text.length}`,
     'Content-Type: application/json',
@@ -201,4 +207,43 @@ export const LIVE_NOT_ALLOWED = liveAnswer(
   405,
   { message: '405 Method Not Allowed' },
   'glab: 405 Method Not Allowed (HTTP 405)\n',
+)
+
+function liveDiff(path: string, diff: string, change: object = {}) {
+  return {
+    diff,
+    collapsed: false,
+    too_large: false,
+    new_path: path,
+    old_path: path,
+    a_mode: '100644',
+    b_mode: '100644',
+    new_file: false,
+    renamed_file: false,
+    deleted_file: false,
+    generated_file: false,
+    ...change,
+  }
+}
+
+/** A request's `diffs` page: a binary file changed, a binary file added, a text file renamed. */
+export const LIVE_DIFFS = liveAnswer(
+  200,
+  [
+    liveDiff('assets/pixel.png', 'Binary files a/assets/pixel.png and b/assets/pixel.png differ\n'),
+    liveDiff('assets/second.png', 'Binary files /dev/null and b/assets/second.png differ\n', {
+      new_file: true,
+      a_mode: '0',
+    }),
+    {
+      ...liveDiff(
+        'docs/guide.md',
+        '@@ -1,3 +1,5 @@\n # Notes\n \n Notes about the widgets.\n+\n+A guide now.\n',
+      ),
+      old_path: 'docs/notes.md',
+      renamed_file: true,
+    },
+  ],
+  '',
+  ['X-Next-Page: ', 'X-Page: 1', 'X-Per-Page: 100', 'X-Total: 3', 'X-Total-Pages: 1'],
 )
