@@ -51,6 +51,7 @@ function page(discussions: unknown[], next: string | null = null, viewer: string
         diffHeadSha: HEAD,
         updatedAt: '2027-01-02T10:00:00Z',
         approvedBy: { nodes: [] },
+        reviewers: { nodes: [] },
         discussions: {
           pageInfo: { hasNextPage: next !== null, endCursor: next },
           nodes: discussions,

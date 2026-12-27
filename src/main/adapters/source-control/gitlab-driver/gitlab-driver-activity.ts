@@ -20,13 +20,13 @@ import {
   toEntry,
 } from './gitlab-driver-activity-map'
 import {
-  type ApprovalNote,
-  APPROVALS,
-  ApprovalsSchema,
-  type GitlabApprovals,
-  approvalNotes,
-  withApprovals,
-} from './gitlab-driver-approvals'
+  type GitlabVerdicts,
+  VERDICTS,
+  type VerdictNote,
+  VerdictsSchema,
+  verdictNotes,
+  withVerdicts,
+} from './gitlab-driver-verdicts'
 import { nodesOf } from './gitlab-driver-schemas'
 
 /*
@@ -43,7 +43,7 @@ const ActivityReply = Schema.Struct({
   ...mergeRequestReply(
     Schema.Struct({
       diffHeadSha: Schema.NullOr(Schema.String),
-      ...ApprovalsSchema.fields,
+      ...VerdictsSchema.fields,
       discussions: DiscussionsSchema,
     }),
   ).fields,
@@ -51,7 +51,7 @@ const ActivityReply = Schema.Struct({
 
 const ACTIVITY_QUERY = `query MergeRequestActivity($fullPath: ID!, $iid: String!, $first: Int!, $after: String) {
   currentUser { username }
-  project(fullPath: $fullPath) { mergeRequest(iid: $iid) { diffHeadSha ${APPROVALS} ${DISCUSSIONS} } }
+  project(fullPath: $fullPath) { mergeRequest(iid: $iid) { diffHeadSha ${VERDICTS} ${DISCUSSIONS} } }
 }`
 
 class ActivityCollector {
@@ -114,20 +114,20 @@ async function readPage(api: GitlabApi, target: ChangeRequestTarget, after: stri
   return ok({ scope, request: request.value })
 }
 
-/** The activity read so far, with the approvals the first page named. */
+/** The activity read so far, with the approvals and reviews the first page named. */
 function finished(
   api: GitlabApi,
   collector: ActivityCollector,
-  approvals: GitlabApprovals,
-  notes: readonly ApprovalNote[],
+  verdicts: GitlabVerdicts,
+  notes: readonly VerdictNote[],
 ) {
-  return ok(withApprovals(collector.activity(), { host: api.host, approvals, notes }))
+  return ok(withVerdicts(collector.activity(), { host: api.host, verdicts, notes }))
 }
 
 export async function readActivity(api: GitlabApi, target: ChangeRequestTarget) {
   const collector = new ActivityCollector()
-  const notes: ApprovalNote[] = []
-  let first: GitlabApprovals | null = null
+  const notes: VerdictNote[] = []
+  let first: GitlabVerdicts | null = null
   let after: string | null = null
   for (let read = 0; read < MAX_PAGES; read += 1) {
     const page = await readPage(api, target, after)
@@ -136,7 +136,7 @@ export async function readActivity(api: GitlabApi, target: ChangeRequestTarget) 
     first ??= request
     const discussions = nodesOf(request.discussions)
     for (const discussion of discussions) collector.add(toEntry(scope, discussion))
-    notes.push(...approvalNotes(discussions))
+    notes.push(...verdictNotes(discussions))
     if (!request.discussions.pageInfo.hasNextPage) {
       return finished(api, collector, first, notes)
     }

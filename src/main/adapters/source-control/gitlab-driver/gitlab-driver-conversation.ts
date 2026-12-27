@@ -17,7 +17,7 @@ import {
   mergeRequestReply,
   mergeRequestVariables,
 } from './gitlab-driver-context'
-import { isApprovalId } from './gitlab-driver-approvals'
+import { verdictRefusal } from './gitlab-driver-verdicts'
 import { mutate, restWrite } from './gitlab-driver-mutation'
 import { AWARD_NAMES } from './gitlab-driver-reactions'
 import { idNumber } from './gitlab-driver-schemas'
@@ -41,9 +41,8 @@ function discussionId(threadId: string) {
 }
 
 function foreignId(what: string, id = '') {
-  if (isApprovalId(id)) {
-    return gitlabFailure('invalid-target', 'A GitLab approval cannot be edited or reacted to.')
-  }
+  const refusal = verdictRefusal(id)
+  if (refusal !== null) return gitlabFailure('invalid-target', refusal)
   return gitlabFailure('invalid-target', `This is not the id of a GitLab ${what} OpenWaggle read.`)
 }
 
