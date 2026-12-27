@@ -34,6 +34,17 @@ export function changeRequestPlural(provider: LinkedChangeRequestProviderId | nu
 }
 
 /**
+ * A request's number as its host writes it: `!12` on GitLab, `#12` elsewhere, as
+ * `changeRequestNumberText` writes it. Written out here for the same reason as the plural.
+ */
+export function changeRequestNumber(
+  provider: LinkedChangeRequestProviderId | null | undefined,
+  number: number,
+) {
+  return `${provider === 'gitlab' ? '!' : '#'}${String(number)}`
+}
+
+/**
  * The request's state glyph. Decorative: the words beside it, or the `label` it is given, say the
  * state for a screen reader.
  */

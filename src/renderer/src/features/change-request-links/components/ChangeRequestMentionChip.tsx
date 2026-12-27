@@ -1,8 +1,11 @@
 import { linkedChangeRequestIdentityFromUrl } from '@shared/utils/change-request-url'
-import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
 import { cn } from '@/shared/lib/cn'
 import type { ChangeRequestMention } from '../model/change-request-mention'
-import { ChangeRequestStateGlyph, changeRequestStateLabel } from './ChangeRequestStateGlyph'
+import {
+  ChangeRequestStateGlyph,
+  changeRequestNumber,
+  changeRequestStateLabel,
+} from './ChangeRequestStateGlyph'
 
 /**
  * The chip a `#` pick becomes: state glyph, number and title, as the file chip looks. Its number
@@ -11,7 +14,7 @@ import { ChangeRequestStateGlyph, changeRequestStateLabel } from './ChangeReques
 export function ChangeRequestMentionChip({ mention }: { readonly mention: ChangeRequestMention }) {
   const state = changeRequestStateLabel(mention.state)
   const provider = linkedChangeRequestIdentityFromUrl(mention.url)?.provider
-  const number = mention.number === null ? null : changeRequestNumberText(provider, mention.number)
+  const number = mention.number === null ? null : changeRequestNumber(provider, mention.number)
   return (
     <span
       className={cn(

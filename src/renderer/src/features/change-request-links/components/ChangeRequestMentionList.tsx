@@ -1,4 +1,3 @@
-import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
 import type { LinkedChangeRequestProviderId } from '@shared/types/linked-change-request'
 import type { ComponentType } from 'react'
 import { cn } from '@/shared/lib/cn'
@@ -8,6 +7,7 @@ import type { MentionCandidate } from '../lib/change-request-mention-items'
 import type { MentionAnchor, MentionPanelProps } from '../model/chunk-peers'
 import {
   ChangeRequestStateGlyph,
+  changeRequestNumber,
   changeRequestPlural,
   changeRequestStateLabel,
 } from './ChangeRequestStateGlyph'
@@ -58,7 +58,7 @@ function MentionRow({
       <ChangeRequestStateGlyph state={item.state} {...(state ? { label: state } : {})} />
       {item.number === null ? null : (
         <span className="shrink-0 tabular-nums text-text-tertiary">
-          {changeRequestNumberText(item.provider, item.number)}
+          {changeRequestNumber(item.provider, item.number)}
         </span>
       )}
       <span className="min-w-0 flex-1 truncate text-text-primary">{item.title}</span>

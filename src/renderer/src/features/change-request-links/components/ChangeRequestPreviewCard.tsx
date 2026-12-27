@@ -1,11 +1,14 @@
-import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
-import type { LinkedChangeRequestIdentity } from '@shared/types/linked-change-request'
+import type {
+  LinkedChangeRequestIdentity,
+  LinkedChangeRequestProviderId,
+} from '@shared/types/linked-change-request'
 import { CircleCheck, CircleDashed, CircleX, Link2, MessageSquare } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 import {
   type ChangeRequestGlyphState,
   ChangeRequestStateGlyph,
+  changeRequestNumber,
   changeRequestStateLabel,
 } from './ChangeRequestStateGlyph'
 
@@ -39,7 +42,7 @@ function PreviewHeading({
   readonly plainLink: boolean
   readonly repository: string | null
   readonly number: number | null
-  readonly provider: string | null
+  readonly provider: LinkedChangeRequestProviderId | null
 }) {
   const label = plainLink ? null : changeRequestStateLabel(state)
   return (
@@ -55,7 +58,7 @@ function PreviewHeading({
         </span>
       )}
       {number === null ? null : (
-        <span className="shrink-0">{changeRequestNumberText(provider, number)}</span>
+        <span className="shrink-0">{changeRequestNumber(provider, number)}</span>
       )}
       {label === null ? null : (
         <>
