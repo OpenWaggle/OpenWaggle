@@ -34,8 +34,8 @@ import { PageInfoSchema, repositoryOfPath } from './gitlab-driver-schemas'
  *   merged, two calls. GitLab cannot list the requests that only mention the person or that they
  *   only commented on, so "involved" leaves those out; GitHub's `involves:@me` has them.
  *
- * `includeAssigned` and `reviewStates` are recent (GitLab 17), and `labelName` replaced `labels` in
- * 17.1. An older self-managed host answers a GraphQL schema error naming the argument; the list is
+ * `reviewStates` came in GitLab 17.0, `labelName` (in place of `labels`) in 17.2 and
+ * `includeAssigned` in 17.11, read from each tag's resolvers and GraphQL reference. An older self-managed host answers a GraphQL schema error naming the argument; the list is
  * then asked again without it, and the host is remembered so later lists skip it. Without
  * `includeAssigned` "mine" is the authored requests only; without `reviewStates` "review-requested"
  * is every request that names the person as reviewer, reviewed or not; without `labelName` the Host
