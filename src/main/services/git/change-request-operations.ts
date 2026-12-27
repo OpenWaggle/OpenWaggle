@@ -157,6 +157,22 @@ async function requestToCheckOut(
 }
 
 /**
+ * The request's head branch and commit as its host reports them, for a provider with no CLI, whose
+ * repositories of their own serve no numbered ref (TanStack Source).
+ */
+async function hostHead(
+  repository: SourceControlRepositoryIdentity,
+  repositoryPath: string,
+  reference: string,
+) {
+  const request = await requestToCheckOut(repository, repositoryPath, reference)
+  if (!request.ok || request.value.headCommit === null) {
+    return null
+  }
+  return { branch: request.value.headRef, commit: request.value.headCommit }
+}
+
+/**
  * A checkout of a provider with no CLI (TanStack Source), by Git. Its steps load with Work on
  * this's in the pull request tools' module; one that cannot load answers why.
  */
@@ -206,11 +222,20 @@ export function checkoutChangeRequest(
           } as const
         }
         const signIn = yield* Effect.promise(() => gitSignInFor(repository))
+        const head = yield* Effect.promise(async () =>
+          provider === null ? hostHead(repository, repositoryPath, reference) : null,
+        )
         return yield* Effect.promise(() =>
           boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, async () => {
             const tools = await loadPullRequestTools().catch(() => null)
             if (tools === null) return GIT_TOOLS_UNAVAILABLE
-            return tools.fetchChangeRequestRef(repositoryPath, remoteName, identity.url, signIn)
+            return tools.fetchChangeRequestRef(
+              repositoryPath,
+              remoteName,
+              identity.url,
+              signIn,
+              head,
+            )
           }),
         )
       }

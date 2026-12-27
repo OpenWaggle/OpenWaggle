@@ -15,7 +15,13 @@ import { branchWorktreeHolder } from '../../adapters/git/worktree-git'
 export interface GitCheckoutInput {
   readonly repositoryPath: string
   readonly remoteName: string
-  readonly request: { readonly url: string; readonly number: number; readonly headRef: string }
+  readonly request: {
+    readonly url: string
+    readonly number: number
+    readonly headRef: string
+    /** The head's commit as the host reports it. */
+    readonly headCommit?: string | null
+  }
   readonly signIn: GitSignIn
 }
 
@@ -110,6 +116,7 @@ export async function checkoutChangeRequestWithGit(input: GitCheckoutInput) {
     headRef: request.headRef,
     noun: 'pull request',
     crossRepository: null,
+    headCommit: request.headCommit ?? null,
     gitCredential: signIn.credential,
     ...(signIn.advice === null ? {} : { signInAdvice: signIn.advice }),
   })

@@ -6,6 +6,7 @@ import {
   repositories,
 } from '../../../application/__tests__/change-request-work-on.test-support'
 import { checkoutChangeRequestWithGit } from '../change-request-git-checkout'
+import { fetchChangeRequestRef } from '../change-request-ref-fetch'
 
 /*
  * A Session's checkout of a TanStack Source request (#702 PR 5). Source has no CLI adapter, so
@@ -15,7 +16,10 @@ import { checkoutChangeRequestWithGit } from '../change-request-git-checkout'
 
 const GIT_OWN = { credential: null, advice: null }
 
-function checkout(project: string, request: { number: number; headRef: string }) {
+function checkout(
+  project: string,
+  request: { number: number; headRef: string; headCommit?: string },
+) {
   return checkoutChangeRequestWithGit({
     repositoryPath: project,
     remoteName: 'origin',
@@ -37,6 +41,55 @@ describe('checking a request out with Git', () => {
     expect(await git(project, ['rev-parse', '--abbrev-ref', 'feature@{upstream}'])).toBe(
       'origin/feature',
     )
+  })
+
+  // change-request-work-on-head.ts fetched only refs/pull/<n>/head, which a TanStack Source
+  // repository of its own does not serve (live, 27 Dec 2026: "couldn't find remote ref
+  // refs/pull/6/head"); its request's head is the branch itself.
+  it('takes the head from its branch when the host has no numbered ref for the request', async () => {
+    const { project, feature } = await repositories()
+
+    expect(await checkout(project, { number: 9, headRef: 'feature', headCommit: feature })).toEqual(
+      { ok: true, reference: 'feature' },
+    )
+    expect(await git(project, ['rev-parse', 'HEAD'])).toBe(feature)
+    expect(await git(project, ['rev-parse', '--abbrev-ref', 'feature@{upstream}'])).toBe(
+      'origin/feature',
+    )
+  })
+
+  it("never takes a same-named branch that does not hold the host's head", async () => {
+    const { project, main, fork } = await repositories()
+
+    expect(await checkout(project, { number: 9, headRef: 'feature' })).toMatchObject({ ok: false })
+    expect(
+      await checkout(project, { number: 9, headRef: 'feature', headCommit: fork }),
+    ).toMatchObject({ ok: false })
+    expect(await git(project, ['rev-parse', 'HEAD'])).toBe(main)
+  })
+
+  // change-request-ref-fetch.ts fetched only refs/pull/<n>/head, so a Session's adoption of a
+  // TanStack Source request (live, 27 Dec 2026) failed with "couldn't find remote ref".
+  it("adopts a request's head from its own branch when the host has no numbered ref", async () => {
+    const { project, feature, fork } = await repositories()
+    const url = 'https://source.example.test/@acme/app/pull/9'
+
+    expect(await fetchChangeRequestRef(project, 'origin', url, GIT_OWN)).toMatchObject({
+      ok: false,
+    })
+    expect(
+      await fetchChangeRequestRef(project, 'origin', url, GIT_OWN, {
+        branch: 'feature',
+        commit: fork,
+      }),
+    ).toMatchObject({ ok: false })
+    expect(
+      await fetchChangeRequestRef(project, 'origin', url, GIT_OWN, {
+        branch: 'feature',
+        commit: feature,
+      }),
+    ).toEqual({ ok: true, reference: 'refs/openwaggle/change-requests/9' })
+    expect(await git(project, ['rev-parse', 'refs/openwaggle/change-requests/9'])).toBe(feature)
   })
 
   it("gives a fork's head a branch of its own that tracks nothing", async () => {

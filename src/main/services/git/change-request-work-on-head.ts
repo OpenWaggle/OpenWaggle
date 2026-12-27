@@ -24,6 +24,8 @@ export interface ChangeRequestHeadInput {
   readonly noun: string
   /** The head is in another repository, as the host reports it; null when the host does not say. */
   readonly crossRepository: boolean | null
+  /** The head's commit as the host reports it, when it does. */
+  readonly headCommit?: string | null
   /** The token Git signs in to the remote's host with; null leaves Git's own sign-in. */
   readonly gitCredential?: GitHostCredential | null
   /** What a failed fetch tells the person to do, in place of checking their sign-in. */
@@ -74,15 +76,55 @@ export async function isAncestor(projectPath: string, ancestor: string, descenda
   return result.code === 0
 }
 
-/** Whether the remote has a branch of the head's name; a fork's head's is never asked for. */
-async function listsHeadBranch(input: ChangeRequestHeadInput, git: TokenFetchGit) {
-  if (input.crossRepository === true) return { code: 0, listed: false, stderr: '' }
+/** The commit each of `refs` names on the remote, in one `ls-remote`; a missing ref is absent. */
+export async function listRemoteRefs(
+  projectPath: string,
+  remoteName: string,
+  git: TokenFetchGit,
+  refs: readonly string[],
+) {
   const listed = await runGit(
-    input.projectPath,
-    [...git.args, 'ls-remote', input.remoteName, `refs/heads/${input.headRef}`],
+    projectPath,
+    [...git.args, 'ls-remote', remoteName, ...refs],
     networkGitOptions(HEAD_FETCH_TIMEOUT_MS, git.env),
   )
-  return { code: listed.code, listed: listed.stdout.trim() !== '', stderr: listed.stderr }
+  const commits = new Map<string, string>()
+  for (const line of listed.stdout.split('\n')) {
+    const [commit, ref] = line.split('\t')
+    if (commit !== undefined && ref !== undefined) {
+      commits.set(ref.trim(), commit.trim())
+    }
+  }
+  return { code: listed.code, commits, stderr: listed.stderr }
+}
+
+/**
+ * Where the head comes from. A host with no numbered ref (a TanStack Source repository of its own,
+ * unlike one it syncs from GitHub) has the head as the branch itself: taken when the host says the
+ * request is not a fork's, or when the branch holds the very commit the host names as the head.
+ */
+export function headSourceRef(
+  commits: ReadonlyMap<string, string>,
+  numberedRef: string,
+  branchRef: string,
+  own: { readonly crossRepository: boolean | null; readonly headCommit: string | null },
+) {
+  const branchCommit = commits.get(branchRef)
+  const isOwn =
+    own.crossRepository === false || (own.headCommit !== null && branchCommit === own.headCommit)
+  return !commits.has(numberedRef) && branchCommit !== undefined && isOwn ? branchRef : numberedRef
+}
+
+/**
+ * Whether the remote has a branch of the head's name, and whether it has the request's numbered
+ * ref. A fork's head's branch is never asked for, and its numbered ref is fetched without asking.
+ */
+async function listsHeadRefs(input: ChangeRequestHeadInput, git: TokenFetchGit, remoteRef: string) {
+  if (input.crossRepository === true) {
+    return { code: 0, commits: new Map([[remoteRef, '']]), stderr: '' }
+  }
+  const branchRef = `refs/heads/${input.headRef}`
+  return listRemoteRefs(input.projectPath, input.remoteName, git, [branchRef, remoteRef])
 }
 
 async function fetchUnderNetworkLock(
@@ -91,13 +133,18 @@ async function fetchUnderNetworkLock(
 ) {
   // The head's fetch and `ls-remote` are signed in with the request's credential, if any.
   const git = await tokenFetchGit(input.projectPath, input.remoteName, input.gitCredential ?? null)
-  const listed = await listsHeadBranch(input, git)
+  const listed = await listsHeadRefs(input, git, plan.remoteRef)
   if (listed.code !== 0) return fetchFailed(input, git, listed.stderr)
-  const branchListed = listed.listed
+  const branchRef = `refs/heads/${input.headRef}`
+  const branchListed = listed.commits.has(branchRef)
   const trackingRef = `refs/remotes/${input.remoteName}/${input.headRef}`
+  const headSource = headSourceRef(listed.commits, plan.remoteRef, branchRef, {
+    crossRepository: input.crossRepository,
+    headCommit: input.headCommit ?? null,
+  })
   const refspecs = [
-    `+${plan.remoteRef}:${plan.localRef}`,
-    ...(branchListed ? [`+refs/heads/${input.headRef}:${trackingRef}`] : []),
+    `+${headSource}:${plan.localRef}`,
+    ...(branchListed ? [`+${branchRef}:${trackingRef}`] : []),
   ]
   const fetched = await runGit(
     input.projectPath,

@@ -1,8 +1,9 @@
 import type { ChangeRequestCheckoutResult } from '@shared/types/git'
 import { networkGitOptions, runGit } from '../../adapters/git/run-git'
 import { planChangeRequestFetch } from './change-request-refs'
+import { headSourceRef, listRemoteRefs, validBranchName } from './change-request-work-on-head'
 import type { GitSignIn } from './git-host-credential'
-import { tokenFetchGit } from './git-token-fetch'
+import { type TokenFetchGit, tokenFetchGit } from './git-token-fetch'
 
 /*
  * A Session's adoption of a change request's head (`checkoutChangeRequest` with `fetch`): in the
@@ -12,6 +13,25 @@ import { tokenFetchGit } from './git-token-fetch'
 
 /** Longer than a ref advertisement, because this transfers objects. */
 const CHANGE_REQUEST_FETCH_TIMEOUT_MS = 30_000
+
+/** The ref the head comes from; the numbered one unless the host's branch is the head. */
+async function headRef(
+  repositoryPath: string,
+  remoteName: string,
+  git: TokenFetchGit,
+  numberedRef: string,
+  head: { readonly branch: string; readonly commit: string } | null,
+) {
+  if (head === null || !(await validBranchName(repositoryPath, head.branch))) {
+    return numberedRef
+  }
+  const branchRef = `refs/heads/${head.branch}`
+  const listed = await listRemoteRefs(repositoryPath, remoteName, git, [numberedRef, branchRef])
+  return headSourceRef(listed.commits, numberedRef, branchRef, {
+    crossRepository: null,
+    headCommit: head.commit,
+  })
+}
 
 /**
  * Make a change request's head commit available locally without touching any working tree.
@@ -25,12 +45,17 @@ const CHANGE_REQUEST_FETCH_TIMEOUT_MS = 30_000
  * on `origin` for a same-repository change request, so a fork-based one either failed to fetch or
  * silently resolved to an unrelated `origin` branch of the same name. Returns the local ref the
  * caller should record as its base.
+ *
+ * `head` is the request's branch and commit as its host reports them, given only for a host whose
+ * repositories of their own serve no numbered ref (TanStack Source): when the numbered ref is
+ * missing, the head comes from that branch if it holds that commit.
  */
 export async function fetchChangeRequestRef(
   repositoryPath: string,
   remoteName: string,
   changeRequestUrl: string,
   signIn: GitSignIn,
+  head: { readonly branch: string; readonly commit: string } | null = null,
 ) {
   const plan = planChangeRequestFetch(changeRequestUrl)
   if (plan === null) {
@@ -41,16 +66,17 @@ export async function fetchChangeRequestRef(
     } satisfies ChangeRequestCheckoutResult
   }
 
-  const refspec = `+${plan.remoteRef}:${plan.localRef}`
   // A fetch reaches the network on an interactive path, so it is bounded and never prompts.
   const git = await tokenFetchGit(repositoryPath, remoteName, signIn.credential)
+  const remoteRef = await headRef(repositoryPath, remoteName, git, plan.remoteRef, head)
+  const refspec = `+${remoteRef}:${plan.localRef}`
   const result = await runGit(
     repositoryPath,
     [...git.args, 'fetch', remoteName, refspec],
     networkGitOptions(CHANGE_REQUEST_FETCH_TIMEOUT_MS, git.env),
   )
   if (result.code !== 0) {
-    const said = result.stderr.trim() || `Could not fetch ${plan.remoteRef}.`
+    const said = result.stderr.trim() || `Could not fetch ${remoteRef}.`
     const advice = git.advice ?? signIn.advice
     return {
       ok: false,

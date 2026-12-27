@@ -1,4 +1,5 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -47,8 +48,8 @@ const { checkoutChangeRequest, listChangeRequests } = await import('../change-re
 
 afterEach(() => configureChangeRequestDrivers(null))
 
-function sourceDriver() {
-  const request = detail({ url: URL_7, number: 7, headRef: 'feature', repository: SOURCE })
+function sourceDriver(own: Partial<ChangeRequestDetail> = {}) {
+  const request = detail({ url: URL_7, number: 7, headRef: 'feature', repository: SOURCE, ...own })
   const findForBranch = vi.fn(async () => ok(request))
   configureChangeRequestDrivers(
     [
@@ -56,6 +57,7 @@ function sourceDriver() {
         {
           id: 'tanstack-source',
           findForBranch,
+          summary: vi.fn(async () => ok(request)),
           list: vi.fn(async () => ok({ items: [request], nextCursor: null })),
         },
         { branchLookup: true },
@@ -86,6 +88,20 @@ describe("a Session's checkout of a TanStack Source request", () => {
       reference: 'refs/openwaggle/change-requests/7',
     })
     expect(await git(project, ['rev-parse', 'refs/openwaggle/change-requests/7'])).toBe(feature)
+  })
+
+  // change-request-operations.ts passed only the request's address, and the numbered ref it names
+  // is missing from a TanStack Source repository of its own (live, 27 Dec 2026).
+  it("fetches a worktree Session's base from the head's branch when the host has no numbered ref", async () => {
+    const url = 'https://source.example.test/@acme/app/pull/9'
+    const { project, feature } = await repositories()
+    sourceDriver({ url, number: 9, headCommit: feature })
+
+    expect(await Effect.runPromise(checkoutChangeRequest(project, url, 'fetch'))).toEqual({
+      ok: true,
+      reference: 'refs/openwaggle/change-requests/9',
+    })
+    expect(await git(project, ['rev-parse', 'refs/openwaggle/change-requests/9'])).toBe(feature)
   })
 
   it("checks a local Session's folder out on the request of the branch it picked", async () => {
