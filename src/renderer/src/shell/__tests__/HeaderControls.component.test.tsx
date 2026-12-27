@@ -45,6 +45,25 @@ describe('HeaderControls', () => {
     expect(onToggleSidebar).toHaveBeenCalledOnce()
   })
 
+  // Failed against the project label's className in HeaderControls.tsx HeaderLeft: at 760 the title
+  // shrank to nothing and left "· project" (jsdom has no container queries, so this reads the rule).
+  it('gives a narrow header to the title, dropping the project with its dot', () => {
+    render(
+      <HeaderLeft
+        projectPath="/Users/demo/OpenWaggle"
+        sessionId={null}
+        sidebarOpen
+        title="Hello"
+        onToggleSidebar={vi.fn()}
+      />,
+    )
+
+    const project = document.querySelector('[data-qa="header-session-project"]')
+    expect(project).toHaveTextContent('·OpenWaggle')
+    expect(project).toHaveClass('@max-[640px]/header:hidden')
+    expect(screen.getByText('Hello')).not.toHaveClass('@max-[640px]/header:hidden')
+  })
+
   it('renders Hive identity on a quiet second line below the session title', () => {
     render(
       <HeaderLeft

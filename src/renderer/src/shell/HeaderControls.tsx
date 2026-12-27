@@ -63,10 +63,14 @@ export function HeaderLeft({
       <div className="min-w-0 flex-1 overflow-hidden">
         <div className="flex min-w-0 items-center gap-1.5" data-qa="header-session-main">
           <HeaderSessionTitle key={String(sessionId)} sessionId={sessionId} title={title} />
+          {/*
+            A narrow header gives the title the room: the project, which the sidebar also names,
+            goes with its "·", which was left alone before it once the title had shrunk to nothing.
+          */}
           {projectPath ? (
             <span
               data-qa="header-session-project"
-              className="no-drag flex min-w-0 max-w-36 shrink-0 items-center gap-1.5 text-xs text-text-tertiary"
+              className="no-drag flex min-w-0 max-w-36 shrink-0 items-center gap-1.5 text-xs text-text-tertiary @max-[640px]/header:hidden"
               title={currentProjectName}
             >
               <span aria-hidden="true" className="text-text-muted">
