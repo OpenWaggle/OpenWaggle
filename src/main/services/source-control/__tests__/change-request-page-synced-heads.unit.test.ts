@@ -3,6 +3,7 @@ import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestPage } from '@shared/types/change-request-hosted'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { readReviewFigure } from '../change-request-page-figure'
 import { listChangeRequestsForWindow } from '../change-request-page-list'
 import { SYNCED_HEADS_WAIT_MS } from '../change-request-page-synced-heads'
 import { pageBackend, row } from './change-request-page-fixtures'
@@ -112,5 +113,31 @@ describe('the heads of possible synced copies', () => {
     await vi.advanceTimersByTimeAsync(SYNCED_HEADS_WAIT_MS)
 
     expect(await answer).toEqual([null, null, null])
+  })
+})
+
+describe("the Sidebar's figure of a synced request", () => {
+  // Failed against change-request-page-figure.ts, which summed each host's count as it read it.
+  it('counts a synced request once, taking it off the Source host', async () => {
+    const { github, source } = drivers(openList)
+    const { backend } = pageBackend([github, source], { hosts: HOSTS })
+
+    const figure = await readReviewFigure(backend)
+
+    // GitHub #1, and Source #2 and acme/gadgets#3; Source #1 is GitHub #1's copy.
+    expect(figure.count).toBe(3)
+    expect(figure.hosts.map((host) => host.outcome)).toEqual([
+      { ok: true, value: { count: 1, capped: false } },
+      { ok: true, value: { count: 2, capped: false } },
+    ])
+  })
+
+  it('counts both copies when the heads differ', async () => {
+    const { github, source } = drivers(async () =>
+      ok({ items: [row(1, SOURCE, { headCommit: 'ccc333' })], nextCursor: null }),
+    )
+    const { backend } = pageBackend([github, source], { hosts: HOSTS })
+
+    expect((await readReviewFigure(backend)).count).toBe(4)
   })
 })
