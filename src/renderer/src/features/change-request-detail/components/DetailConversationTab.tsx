@@ -28,13 +28,16 @@ export function DetailConversationTab({
   url,
   context,
   description,
+  activity,
 }: {
   readonly url: string
   readonly context: InspectorContext
   readonly description: ConversationDescription
+  /** The host reads the conversation; without it the description stands alone. */
+  readonly activity: boolean
 }) {
   const linked = useLinkedSession(url)
-  const conversation = useChangeRequestConversation(url).outcome
+  const conversation = useChangeRequestConversation(activity ? url : null).outcome
   /* The thread of each review comment on a file's line: what "Ask the agent" quotes. */
   const threadOf = new Map<string, PlacedThread>()
   for (const thread of conversation?.ok === true ? conversation.value.reviewThreads : []) {
@@ -62,7 +65,12 @@ export function DetailConversationTab({
   }
   return (
     <InspectorMarkdownContext value={renderMarkdown}>
-      <ChangeRequestConversationTab url={url} context={withCode} description={description} />
+      <ChangeRequestConversationTab
+        url={url}
+        context={withCode}
+        description={description}
+        activity={activity}
+      />
     </InspectorMarkdownContext>
   )
 }

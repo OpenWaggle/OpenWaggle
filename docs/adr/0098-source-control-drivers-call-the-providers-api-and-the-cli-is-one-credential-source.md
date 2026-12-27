@@ -17,12 +17,14 @@ The **Session Host** will call each **Source control provider**'s API itself. Th
 | Provider | Transport |
 | --- | --- |
 | GitHub | GraphQL for reads and most writes; REST for check logs, re-runs and media |
-| TanStack Source, when added | Its REST API (`/api/v1`) |
+| TanStack Source | Its REST API (`/api/v1`), ADR 0109 |
 | GitLab | `glab api` |
 
 GitLab stays on its CLI because `glab` already handles self-hosted instances, custom certificate authorities and the SSH-host mapping. Its driver can move to direct calls later without changing the contract.
 
 One GitHub operation stays on the CLI for now: checking out a request's branch runs `gh pr checkout`, so it needs the `gh` sign-in even when a token serves every other call.
+
+Since stage 2 of PR 5 of #702 every provider has a driver, and the CLI port of ADR 0012 (`SourceControlProvider`) keeps two methods: the CLI sign-in check that the create preflight reads, and checking out a request's branch (`gh pr checkout`, `glab mr checkout`). Its CLI create had no caller once the drivers created requests, and is removed. Reading, listing, merging and the branch and fork lookups go through the drivers only, and the CLI driver that wrapped the port is gone. TanStack Source has no CLI adapter, so the Host checks its requests out with Git (`services/git/change-request-git-checkout.ts`), with the resolver's token.
 
 **One credential resolver per Source control host.** For GitHub it tries, in order: a token saved in Settings, a token in the Session Host's environment (`GH_TOKEN`, or `GH_ENTERPRISE_TOKEN` with `GH_HOST`), then `gh auth token` for the **Provider account** remembered for the repository. Every failure names the source and account it used. A GitHub App device sign-in may be added later as another source. A saved token is a secret and is stored like a provider API key, never in project files or logs.
 
@@ -30,7 +32,7 @@ One GitHub operation stays on the CLI for now: checking out a request's branch r
 
 **One change-request service in the Host**, with a read cache, serves the interface and the agent's tools alike, so a person and an agent see the same state.
 
-**The agent acts as the same account.** The credential chosen for a repository is passed to a Run's shell as the provider's token variable, unless the person set that variable themselves. Each `bash` or PowerShell command of a Run in a project gets `GH_TOKEN` for a repository on github.com or a `*.ghe.com` host, resolved as a write for that command through the resolver's cache, so it is the remembered Provider account or nothing. The shell gets nothing when it already has `GH_TOKEN` or `GITHUB_TOKEN`, when its `GH_HOST` names another host (gh sends `GH_TOKEN` to that host), for GitHub Enterprise Server and GitLab, and in a Chat. A command's output shows `[redacted]` wherever it prints the value it got (`run-shell-provider-credential.ts`, `shell-provider-credential.ts`).
+**The agent acts as the same account.** The credential chosen for a repository is passed to a Run's shell as the provider's token variable, unless the person set that variable themselves. Each `bash` or PowerShell command of a Run in a project gets `GH_TOKEN` for a repository on github.com or a `*.ghe.com` host, resolved as a write for that command through the resolver's cache, so it is the remembered Provider account or nothing. The shell gets nothing when it already has `GH_TOKEN` or `GITHUB_TOKEN`, when its `GH_HOST` names another host (gh sends `GH_TOKEN` to that host), for GitHub Enterprise Server, GitLab and TanStack Source (ADR 0109), and in a Chat. A command's output shows `[redacted]` wherever it prints the value it got (`run-shell-provider-credential.ts`, `shell-provider-credential.ts`).
 
 **Kept from ADR 0048:** OpenWaggle never runs `gh auth switch`; a write is never retried as another account; signing in to a CLI stays the person's step in the terminal; provider detection never contacts a server the person has not confirmed. Git clone, fetch and push keep using Git's own credentials.
 

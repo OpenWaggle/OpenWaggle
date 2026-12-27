@@ -7,7 +7,7 @@ import type {
 import type { ChangeRequestFileInput } from '../../../ports/change-request-driver'
 import type { GithubCompareKey, GithubCompares } from './github-driver-compares'
 import { type GithubSession, ok, repoPath } from './github-driver-context'
-import { driverFailure } from './github-driver-failure'
+import { driverFailure } from '../change-request-driver-support'
 import { FileSchema, toDiffFile } from './github-driver-files'
 
 /*

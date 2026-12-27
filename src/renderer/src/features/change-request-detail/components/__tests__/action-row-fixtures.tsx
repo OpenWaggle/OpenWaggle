@@ -1,4 +1,3 @@
-import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { screen } from '@testing-library/react'
@@ -25,7 +24,7 @@ export const CROWDED: ChangeRequestPageDetail = {
     checksState: 'pending',
   },
   capabilities: {
-    ...NO_CHANGE_REQUEST_CAPABILITIES,
+    ...PAGE_DETAIL.capabilities,
     actions: ['merge', 'draft', 'close'],
     mergeMethods: ['merge'],
   },

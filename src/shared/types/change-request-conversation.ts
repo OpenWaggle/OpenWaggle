@@ -40,6 +40,8 @@ export interface ChangeRequestComment {
   readonly reviewVerdict?: ChangeRequestReviewVerdict | 'dismissed' | 'pending'
   readonly reactions?: readonly ChangeRequestReaction[]
   readonly viewerCanEdit?: boolean
+  /** False when the entry takes no reaction; absent, the host's `reactions` capability decides. */
+  readonly viewerCanReact?: boolean
 }
 
 export type ChangeRequestDiffSide = 'left' | 'right'

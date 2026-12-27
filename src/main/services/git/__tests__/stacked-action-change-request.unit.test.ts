@@ -142,6 +142,7 @@ describe('change-request pushed-head compatibility', () => {
           readCliHosts: async () => ({
             github: [{ host: 'code.acme.io', accounts: [{ login: 'jdoe', active: true }] }],
             gitlab: [],
+            'tanstack-source': [],
           }),
         }),
         null,

@@ -2,7 +2,7 @@ import type { SourceControlProviderId } from '@shared/types/change-request'
 import type { ChangeRequestCapabilities } from '@shared/types/change-request-driver'
 import { useEffect, useId, useRef, useState } from 'react'
 import { hostFilesUrl, hostFileUrl } from './change-request-code-files'
-import { ChangeRequestCodePanes, CodeUnavailable } from './ChangeRequestCodePanes'
+import { ChangeRequestCodePanes } from './ChangeRequestCodePanes'
 import { NewCommitsBanner } from './ChangeRequestCodeStates'
 import { ChangeRequestCodeToolbar } from './ChangeRequestCodeToolbar'
 import { type CodeTabWords, codeTabWords, cutShortText } from './code-tab-words'
@@ -171,13 +171,7 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
  * `lazy(() => import('./code/ChangeRequestCodeTab').then((module) => ({ default: module.ChangeRequestCodeTab })))`.
  */
 export function ChangeRequestCodeTab(props: ChangeRequestCodeTabProps) {
-  const words = codeTabWords(props.provider, props.url)
-  if (!props.capabilities.diff) {
-    return (
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        <CodeUnavailable words={words} onOpenRequest={() => props.onOpenLink(props.url)} />
-      </div>
-    )
-  }
-  return <CodeTabBody {...props} words={words} />
+  // Drawn only where the host lists changed files (`detailTabsFor`); a files read the host still
+  // refuses says so in the panes (`CodeUnavailable`).
+  return <CodeTabBody {...props} words={codeTabWords(props.provider, props.url)} />
 }

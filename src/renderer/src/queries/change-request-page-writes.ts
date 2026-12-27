@@ -8,8 +8,10 @@ import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
+import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
+import { useUIStore } from '@/shell/ui-store'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { noteCheckRerun } from './change-request-check-reruns'
@@ -26,12 +28,17 @@ const logger = createRendererLogger('change-request-write')
 
 /**
  * A write whose call rejected: an unattached Host, an argument the Host could not decode, or a
- * connection lost after the person confirmed. Whether the host applied it cannot be told.
+ * connection lost after the person confirmed. Whether the host applied it cannot be told. It
+ * names the request as its host does: "merge request" on GitLab.
  */
-const UNKNOWN_OUTCOME: ChangeRequestWriteResult = {
-  status: 'failed',
-  code: 'unknown',
-  message: 'OpenWaggle could not tell whether this was done. Check the pull request.',
+function unknownOutcome(url: string) {
+  const provider = linkedChangeRequestIdentityFromUrl(url)?.provider
+  const outcome: ChangeRequestWriteResult = {
+    status: 'failed',
+    code: 'unknown',
+    message: `OpenWaggle could not tell whether this was done. Check the ${getChangeRequestTerminology(provider).singular}.`,
+  }
+  return outcome
 }
 
 function keyOf(url: string) {
@@ -66,12 +73,14 @@ function showWrittenDetail(queryClient: QueryClient, url: string, detail: Change
  * After a submitted review its draft (which the Host clears) is read again too. The lists and the
  * figure are read again once, on the Host's `change-requests-changed` for the write, which the
  * Host publishes for every done write (`useChangeRequestPageEvents`). A `done` write's `detail`
- * shows in `useChangeRequestDetail` at once. After a `done` re-run, whatever shows the checks
+ * shows in `useChangeRequestDetail` at once, and its `notice` (a comment the host holds for a
+ * maintainer to review) in a toast. After a `done` re-run, whatever shows the checks
  * reads them again about 5 s and 15 s later (`useCheckRerunReads`). `pending` is true while one
  * runs.
  */
 export function useChangeRequestWrite(url: string) {
   const queryClient = useQueryClient()
+  const showNoticeToast = useUIStore((state) => state.showNoticeToast)
   const mutation = useMutation({
     mutationFn: async (write: ChangeRequestWrite) => {
       try {
@@ -84,17 +93,25 @@ export function useChangeRequestWrite(url: string) {
         const key = keyOf(url)
         void invalidateChangeRequestLists(queryClient)
         await readChangeRequestsNow(queryClient, key === null ? [] : [key])
-        return UNKNOWN_OUTCOME
+        return unknownOutcome(url)
       }
     },
     onSuccess: async (result, write) => {
       if (result.status !== 'done' && result.status !== 'head-moved') return
+      // The only word that a host held a comment or rebased: 8 s, as long as an action toast.
+      if (result.status === 'done' && result.notice !== undefined) showNoticeToast(result.notice)
       if (result.status === 'done' && result.detail !== null) {
         showWrittenDetail(queryClient, url, result.detail)
       }
       if (result.status === 'done' && write.action === 'rerun-checks') {
         const shown = queryClient.getQueryData(changeRequestQueryKeys.changeRequestChecks(url))
-        noteCheckRerun(url, write.checkIds, shown)
+        // A check the host refused while it re-ran the others is not re-running: hold only the rest.
+        const refused = new Set(result.notRerun?.map((check) => check.checkId))
+        noteCheckRerun(
+          url,
+          write.checkIds.filter((id) => !refused.has(id)),
+          shown,
+        )
       }
       if (write.action === 'submit-review') {
         void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.reviewDrafts })

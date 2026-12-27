@@ -18,7 +18,7 @@ import {
 } from '../../../utils/main-lazy-module-file'
 import { onDemandToolRegistration } from '../openwaggle-on-demand-tools'
 import { LIVE_SOURCE_CONTROL_TOOL_BACKEND } from '../source-control-tool-backend'
-import { redactSourceControlText } from '../source-control-tool-redaction'
+import { redactedHostText } from '../source-control-tool-redaction'
 import { savedFullResult } from '../sessions-tool-result'
 import type { SynchronousExtensionFactory } from '../synchronous-extension-factory'
 import type {
@@ -117,7 +117,7 @@ async function output(call: PullRequestToolCall) {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     const failed: PullRequestToolOutput = {
-      text: redactSourceControlText(message),
+      text: redactedHostText(message),
       details: null,
       isError: true,
     }

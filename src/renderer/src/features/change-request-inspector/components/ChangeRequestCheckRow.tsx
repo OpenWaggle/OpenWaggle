@@ -11,7 +11,7 @@ import {
 } from '../model/change-request-check-groups'
 import { RerunCheckButton, useCheckRerun } from './ChangeRequestCheckRerun'
 import { WriteError } from './change-request-write-parts'
-import { type InspectorContext, ProviderLinkButton } from './inspector-links'
+import { type InspectorContext, linkSiteName, ProviderLinkButton } from './inspector-links'
 
 /* One check of the Checks tab: its state, name, marks, summary and the controls that act on it. */
 
@@ -66,12 +66,13 @@ function LogToggle({
 export interface RowProps {
   readonly url: string
   readonly context: InspectorContext
-  readonly site: string
   readonly now: number
   readonly log: CheckLogSlot | undefined
   readonly paneId: string
   /** The host re-runs checks: a completed check offers Re-run. */
   readonly rerun: boolean
+  /** Why the host did not re-run a check that Re-run failed selected, by check id. */
+  readonly notRerun: ReadonlyMap<string, string>
 }
 
 /** Required, and the status a group does not name, with how long the check took. */
@@ -96,11 +97,26 @@ function CheckMarks({ check, now }: { readonly check: ChangeRequestCheck; readon
 }
 
 /**
- * The log slot a row offers. A row held for a re-run has the replaced run's id, so it offers no
- * Log, and is not marked as the open one: ChecksWithLog closes the log open on it.
+ * The log slot a row offers. A check whose log the host does not keep (`hasLog`) offers none. A
+ * row held for a re-run has the replaced run's id, so it offers no Log, and is not marked as the
+ * open one: ChecksWithLog closes the log open on it.
  */
 function logOf(check: ChangeRequestCheck, log: CheckLogSlot | undefined) {
-  return check.heldForRerun === true ? undefined : log
+  return check.heldForRerun === true || check.hasLog === false ? undefined : log
+}
+
+/**
+ * A completed check the host can re-run offers Re-run: the host re-runs checks, and this one is
+ * not one it copied from elsewhere (`rerunnable`).
+ */
+export function offersRerun(check: ChangeRequestCheck, hostReruns: boolean) {
+  const group = checkGroupOf(check.status)
+  return hostReruns && check.rerunnable !== false && group !== 'running' && group !== 'skipped'
+}
+
+/** The refusal the row says: of its own re-run, else the host's reason from Re-run failed. */
+function refusalOf(own: string | null, notRerun: ReadonlyMap<string, string>, id: string) {
+  return own ?? notRerun.get(id) ?? null
 }
 
 export function CheckRow({
@@ -110,9 +126,10 @@ export function CheckRow({
   readonly check: ChangeRequestCheck
   readonly row: RowProps
 }) {
-  const { url, context, site, now, log, paneId, rerun } = row
+  const { url, context, now, log, paneId, rerun } = row
   const group = checkGroupOf(check.status)
   const rerunWrite = useCheckRerun(url)
+  const refusal = refusalOf(rerunWrite.error, row.notRerun, check.id)
   const { Icon, tone } = GROUP_ICON[group]
   // A failed check's summary is why it failed, so it is shown whole; the others' are one line.
   const description = check.description?.trim() ?? ''
@@ -142,14 +159,12 @@ export function CheckRow({
             <CheckMarks check={check} now={now} />
           </div>
           {rowLog ? <LogToggle check={check} log={rowLog} paneId={paneId} /> : null}
-          {rerun && group !== 'running' && group !== 'skipped' ? (
-            <RerunCheckButton check={check} rerun={rerunWrite} />
-          ) : null}
+          {offersRerun(check, rerun) ? <RerunCheckButton check={check} rerun={rerunWrite} /> : null}
           {check.url ? (
             <ProviderLinkButton
               ownerKey={context.ownerKey}
               url={check.url}
-              label={`Open “${check.name}” on ${site}`}
+              label={`Open “${check.name}” on ${linkSiteName(context.provider, url, check.url)}`}
             />
           ) : null}
         </div>
@@ -164,7 +179,7 @@ export function CheckRow({
             {description}
           </p>
         ) : null}
-        {rerunWrite.error === null ? null : <WriteError message={rerunWrite.error} />}
+        {refusal === null ? null : <WriteError message={refusal} />}
       </div>
     </li>
   )

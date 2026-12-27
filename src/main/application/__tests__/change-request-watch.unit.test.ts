@@ -1,10 +1,11 @@
 import { SessionId } from '@shared/types/brand'
 import type * as Effect from 'effect/Effect'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { HostUiLinkedChangeRequestChannel } from '@shared/types/host-ui-revision-41'
 import type { ChangeRequestWatchRepository } from '../../ports/change-request-watch-repository'
 import type { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
 import {
+  installWatchChecksReader,
   listSessionChangeRequestWatches,
   startChangeRequestWatch,
   stopChangeRequestWatch,
@@ -91,5 +92,50 @@ describe('Starting and stopping Change request watches', () => {
       ),
     )
     expect(result).toMatchObject({ status: 'refused' })
+  })
+
+  it('says there is nothing to wait for when the checks of a watch until checks have finished', async () => {
+    const read = vi.fn(async () => true)
+    const release = installWatchChecksReader(read)
+    try {
+      const result = await runLinks(
+        startChangeRequestWatch(
+          SessionId('other'),
+          { url: REQUEST_URL },
+          { until: 'checks', startedBy: 'person' },
+        ),
+      )
+      expect(result).toEqual({
+        status: 'refused',
+        reason: 'finished',
+        message:
+          'The checks of this pull request have finished, so there is nothing left to wait for.',
+      })
+      expect(read).toHaveBeenCalledWith(
+        expect.objectContaining({ provider: 'github', host: 'github.com', number: 12 }),
+      )
+      expect(await summaries('other')).toEqual([])
+      // A watch until the request closes still starts, and reads no checks.
+      expect(await watchClosed('other')).toMatchObject({ status: 'started' })
+      expect(read).toHaveBeenCalledOnce()
+    } finally {
+      release()
+    }
+  })
+
+  it('starts a watch until checks when they still run or could not be read', async () => {
+    const release = installWatchChecksReader(async () => null)
+    try {
+      const result = await runLinks(
+        startChangeRequestWatch(
+          SessionId('other'),
+          { url: REQUEST_URL },
+          { until: 'checks', startedBy: 'person' },
+        ),
+      )
+      expect(result).toMatchObject({ status: 'started', watch: { until: 'checks' } })
+    } finally {
+      release()
+    }
   })
 })

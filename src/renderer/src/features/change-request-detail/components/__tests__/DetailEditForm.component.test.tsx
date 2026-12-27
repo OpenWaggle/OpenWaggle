@@ -143,4 +143,16 @@ describe('DetailEditForm', () => {
     answer(DONE)
     await waitFor(() => expect(screen.queryByRole('form')).toBeNull())
   })
+
+  // Checked against `page.capabilities.editBase &&` in DetailEditForm.tsx: a host that cannot move
+  // a request to another base (TanStack Source) still offered the field, and refused it on Save.
+  it('offers no base branch where the host cannot move the request, with Save on the title’s row', async () => {
+    const titleOnly = { ...EDITABLE_PAGE_DETAIL.capabilities, editBase: false }
+    const { form, title } = await openEditForm({ ...EDITABLE_PAGE_DETAIL, capabilities: titleOnly })
+
+    expect(within(form).queryByRole('textbox', { name: 'Base branch' })).toBeNull()
+    expect(title.parentElement).toContainElement(
+      within(form).getByRole('button', { name: /^Save/u }),
+    )
+  })
 })

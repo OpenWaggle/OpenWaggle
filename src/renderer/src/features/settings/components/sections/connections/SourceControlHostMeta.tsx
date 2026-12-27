@@ -5,7 +5,7 @@ import { cn } from '@/shared/lib/cn'
 
 /** How the provider was decided, in the user's words. */
 function sourceLabel(entry: SourceControlHostEntry) {
-  if (entry.unsupported) return 'Not GitHub or GitLab'
+  if (entry.unsupported) return 'Not GitHub, GitLab or TanStack Source'
   if (entry.source === null) return 'Provider unknown'
   return match(entry.source)
     .with('user-choice', () => 'Chosen by you')
@@ -117,8 +117,9 @@ function environmentPart(variable: string, account: string | null) {
 }
 
 /**
- * What a GitHub host's requests sign in with, once: the saved token, the token variable, or the
- * CLI. A row whose requests use a token also names the CLI's sign-in, which checking out uses.
+ * What a GitHub or TanStack Source host's requests sign in with, once: the saved token, the token
+ * variable, or the CLI. A row whose requests use a token also names the CLI's sign-in, which
+ * checking out uses.
  */
 function credentialParts(entry: SourceControlHostEntry, thisYear: number) {
   // A Host from before saved tokens leaves `credential` out altogether.

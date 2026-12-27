@@ -1,3 +1,4 @@
+import { SOURCE_CONTROL_PROVIDER_NAMES } from '@shared/types/change-request'
 import { sha256 } from '../platform/hashing'
 import { match, matchBy } from '@openwaggle/ts-match'
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
@@ -14,7 +15,7 @@ import type { SourceControlChangeParameters } from './source-control-tool-parame
 import { redactSourceControlText } from './source-control-tool-redaction'
 import type { SourceControlToolScope } from './source-control-tool-status'
 
-const PROVIDER_NAMES = { github: 'GitHub', gitlab: 'GitLab' } as const
+const PROVIDER_NAMES = SOURCE_CONTROL_PROVIDER_NAMES
 const DESTINATION_NAMES = { inspector: 'the in-app inspector', website: 'the provider website' }
 const SCOPE_NAMES = {
   user: 'for you in every project',
@@ -81,9 +82,14 @@ function describeChange(request: SourceControlConfigureRequest) {
         .with(null, () => `Forget the provider chosen or detected for ${host}.`)
         .with(
           'unsupported',
-          () => `Treat ${host} as neither GitHub nor GitLab and stop asking about it.`,
+          () => `Treat ${host} as running no provider OpenWaggle knows and stop asking about it.`,
         )
-        .with('github', 'gitlab', (id) => `Use ${PROVIDER_NAMES[id]} for ${host} in every project.`)
+        .with(
+          'github',
+          'gitlab',
+          'tanstack-source',
+          (id) => `Use ${PROVIDER_NAMES[id]} for ${host} in every project.`,
+        )
         .exhaustive(),
     )
     .with('declare-project-host', ({ host, provider }) =>

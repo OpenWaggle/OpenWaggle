@@ -11,6 +11,7 @@ import {
   sourceControlRepositoryKey,
 } from '@shared/types/source-control'
 import { getSourceControlProvider } from '../../adapters/source-control'
+import { repositoryWebPath } from '@shared/utils/change-request-url'
 import type { SourceControlProvider } from '../../ports/source-control-provider'
 import { createLiveSourceControlResolutionDeps } from './live-resolution-deps'
 import { projectSettingsKey } from './project-root'
@@ -39,7 +40,11 @@ export interface WorkingTreeSourceControl {
   readonly repository: SourceControlRepositoryIdentity
   readonly hostState: SourceControlHostState
   readonly info: SourceControlProviderInfo
-  readonly provider: SourceControlProvider
+  /**
+   * The provider's CLI adapter; null for one without (TanStack Source), whose requests the
+   * change-request service's driver reads all the same (ADR 0109).
+   */
+  readonly provider: SourceControlProvider | null
   /** Web address of the repository, e.g. `https://git.acme.io/group/app`. */
   readonly webUrl: string
 }
@@ -57,7 +62,7 @@ export interface OpenSourceControlOptions {
 }
 
 export function repositoryWebUrlFor(repository: SourceControlRepositoryIdentity) {
-  return `https://${repository.host}/${repository.owner}/${repository.repository}`
+  return `https://${repository.host}${repositoryWebPath(repository)}`
 }
 
 /** Remembers `login` as the repository's Provider account, unless it already is (ADR 0048). */
@@ -72,33 +77,21 @@ export async function rememberRepositoryAccount(
   await access.patch({ sourceControlRepositoryAccounts: { [key]: login } })
 }
 
-/** A provider for one repository that reads and remembers its Provider account. */
-export function providerForRepository(
-  repository: SourceControlRepositoryIdentity,
-  access: SourceControlSettingsAccess,
-  preferredLogin: string | null,
-) {
-  return getSourceControlProvider(repository.provider, repository, {
-    accountPreference: {
-      preferredLogin,
-      remember: (login) => rememberRepositoryAccount(access, repository, login),
-    },
-  })
-}
-
-/** {@link providerForRepository} with the Provider account remembered for the repository. */
-export async function rememberingProviderForRepository(
+/** A provider for one repository that runs its writes as the Provider account remembered for it. */
+async function rememberingProviderForRepository(
   repository: SourceControlRepositoryIdentity,
   access: SourceControlSettingsAccess,
 ) {
   const settings = await access.read()
   const preferred = settings.sourceControlRepositoryAccounts[sourceControlRepositoryKey(repository)]
-  return providerForRepository(repository, access, preferred ?? null)
+  return getSourceControlProvider(repository.provider, repository, {
+    accountPreference: { preferredLogin: preferred ?? null },
+  })
 }
 
 /**
  * Resolve the Source control host and repository behind a working tree and bind a provider CLI
- * adapter to it (ADR 0048). Every caller goes through this one path so the Session Summary, the
+ * adapter to it, when the provider has one (ADR 0048). Every caller goes through this one path so the Session Summary, the
  * Change request inspector, and the agent tool give the same answer.
  */
 export async function openWorkingTreeSourceControl(
@@ -123,10 +116,6 @@ export async function openWorkingTreeSourceControl(
     return result
   }
   const provider = await rememberingProviderForRepository(resolution.repository, access)
-  if (!provider) {
-    const result: WorkingTreeSourceControlResult = { resolution, sourceControl: null }
-    return result
-  }
   const result: WorkingTreeSourceControlResult = {
     resolution,
     sourceControl: {

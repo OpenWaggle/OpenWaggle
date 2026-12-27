@@ -68,7 +68,6 @@ describe("the review draft channel's operations", () => {
   it.each([
     ['a page that is no request', 'https://github.com/o/r/issues/7'],
     ['a host Settings do not say runs GitHub', 'https://example.com/o/r/pull/7'],
-    ['a TanStack Source request', 'https://source.tanstack.com/@o/r/pull/7'],
   ])('refuses the address of %s', async (_name, url) => {
     const answer = await withDraftDatabase(
       Effect.gen(function* () {

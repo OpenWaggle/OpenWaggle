@@ -33,7 +33,7 @@ describe('source_control configure', () => {
     )
   })
 
-  it('marks a host as neither GitHub nor GitLab so OpenWaggle stops asking', async () => {
+  it('marks a host as running no provider OpenWaggle knows so OpenWaggle stops asking', async () => {
     const { run, backend, authorize } = sourceControlToolHarness()
 
     const result = await run({
@@ -45,7 +45,9 @@ describe('source_control configure', () => {
 
     expect(result.details).toEqual({ ok: true })
     expect(authorize).toHaveBeenCalledWith(
-      expect.objectContaining({ message: expect.stringContaining('neither GitHub nor GitLab') }),
+      expect.objectContaining({
+        message: expect.stringContaining('running no provider OpenWaggle knows'),
+      }),
     )
     expect(backend.configure).toHaveBeenCalledWith(
       { kind: 'set-host-provider', host: 'code.internal', provider: 'unsupported' },

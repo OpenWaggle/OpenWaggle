@@ -1,6 +1,6 @@
 import { WorkingPath } from '@shared/types/brand'
 import type { VcsChangeRequestDetails } from '@shared/types/git'
-import { screen } from '@testing-library/react'
+import { screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ChangeRequestPanel } from '../ChangeRequestPanel'
@@ -58,6 +58,20 @@ describe('the merge method follows Merge', () => {
     expect(method).toBeEnabled()
   })
 
+  // Checked against `MERGE_METHOD_LABEL[value]` in ChangeRequestMergeControls.tsx: the list read
+  // the method ids, "merge" and "squash", where the page's Merge says the host's words.
+  it('names each method in the host’s words', async () => {
+    await showMergeControls({
+      merge: { allowed: true, reason: null, methods: ['merge', 'squash'] },
+    })
+
+    const options = within(mergeControls().method).getAllByRole('option')
+    expect(options.map((option) => option.textContent)).toEqual([
+      'Create a merge commit',
+      'Squash and merge',
+    ])
+  })
+
   // The host refuses each of these, as its driver reports.
   it.each<[string, Partial<VcsChangeRequestDetails>]>([
     ['a draft', { state: 'draft', merge: refused('Mark it ready for review first.') }],
@@ -83,6 +97,18 @@ describe('the merge method follows Merge', () => {
     expect(screen.queryByText('Mergeability')).toBeNull()
     expect(screen.queryByText('Being worked out')).toBeNull()
     expect(screen.queryByText('Not open.')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Open on GitHub' })).toBeInTheDocument()
+  })
+
+  // Checked against `selected.merge.methods.length === 0` in ChangeRequestMergeControls.tsx:
+  // TanStack Source names no method for a merge it refuses, and the inspector drew an empty
+  // method list beside a dimmed Merge, where the page draws no Merge.
+  it('is gone with Merge when the host offers no method', async () => {
+    const reason = 'A required check failed.'
+    await showMergeControls({ merge: { allowed: false, reason, methods: [] } })
+
+    expect(screen.queryByRole('button', { name: 'Merge' })).toBeNull()
+    expect(screen.queryByLabelText('Merge method')).toBeNull()
     expect(screen.getByRole('button', { name: 'Open on GitHub' })).toBeInTheDocument()
   })
 })

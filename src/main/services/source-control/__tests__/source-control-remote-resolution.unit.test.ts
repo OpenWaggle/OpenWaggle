@@ -40,6 +40,7 @@ describe('resolving the source-control repository behind a working tree', () => 
       readCliHosts: async () => ({
         github: [],
         gitlab: [{ host: 'git.acme.io', sshHost: 'ssh.git.acme.io', accounts: [] }],
+        'tanstack-source': [],
       }),
     })
 

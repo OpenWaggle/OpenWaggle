@@ -53,8 +53,19 @@ function scheduledProvenance(origin: MessageScheduledTaskOrigin) {
   }
 }
 
+/**
+ * `!12` for a GitLab merge request's address (its `/-/merge_requests/` path, on any host), `#12`
+ * for any other, as `changeRequestNumberText` writes it. Written out here: that module is a
+ * chunk of its own, which this surface would then wait for (`renderer.chat-ready.requests`).
+ */
+function numberOfAddress(url: string, number: number) {
+  const gitlab = /^https?:\/\/[^/]+\/(?:[^?#]*\/)?-\/merge_requests\/\d+(?:[/?#]|$)/u.test(url)
+  return `${gitlab ? '!' : '#'}${String(number)}`
+}
+
 function watchProvenance(origin: MessageChangeRequestWatchOrigin) {
-  const reference = origin.number === null ? origin.url : `#${origin.number}`
+  // The origin keeps the address, which says the provider: `!12` on GitLab.
+  const reference = origin.number === null ? origin.url : numberOfAddress(origin.url, origin.number)
   const title = origin.title === null || origin.title === '' ? '' : ` ${origin.title}`
   return {
     icon: Eye,

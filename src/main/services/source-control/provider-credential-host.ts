@@ -1,6 +1,7 @@
 import { isMatching, P } from '@openwaggle/ts-match'
 import {
   SOURCE_CONTROL_PROVIDER_IDS,
+  SOURCE_CONTROL_PROVIDER_NAMES,
   type SourceControlProviderId,
 } from '@shared/types/change-request'
 import {
@@ -9,12 +10,14 @@ import {
   type SourceControlConfigureResult,
   type SourceControlHostCredentialState,
   type SourceControlProviderAccount,
+  sourceControlCliForProvider,
   sourceControlHostKey,
 } from '@shared/types/source-control'
 import * as Effect from 'effect/Effect'
 import type * as Redacted from 'effect/Redacted'
 import { homeDirectory } from '../../adapters/platform/platform-info'
 import { runCli } from '../../adapters/source-control/cli-runner'
+import { sourceControlCliInvocation } from '../../adapters/source-control/tanstack-source-cli'
 import { getSourceControlCliEnv, readEnvironmentVariables } from '../../env'
 import { createLogger } from '../../logger'
 import type { ProviderTokenStore, SavedProviderToken } from '../../ports/provider-token-store'
@@ -65,7 +68,10 @@ export const LIVE_PROVIDER_CREDENTIAL_DEPS: ProviderCredentialDeps = {
   tokens: liveProviderTokenStore,
   environment: () => readEnvironmentVariables(PROVIDER_CREDENTIAL_ENVIRONMENT_VARIABLES),
   cliHosts: () => readSourceControlCliHosts(),
-  runCli: (command, args, cwd) => runCli(command, args, cwd, { env: tokenCliEnvironment() }),
+  runCli: async (cli, args, cwd) => {
+    const run = await sourceControlCliInvocation(cli, args)
+    return runCli(run.command, run.args, cwd, { env: tokenCliEnvironment() })
+  },
   rememberedAccount: async (repositoryKey) =>
     (await sourceControlSettingsAccess().read()).sourceControlRepositoryAccounts[repositoryKey] ??
     null,
@@ -136,7 +142,13 @@ function tokenTarget(provider: SourceControlProviderId, rawHost: string) {
   const host = sourceControlHostKey(rawHost)
   if (!isSourceControlHostName(host)) return { ok: false as const, message: 'Choose a host name.' }
   if (!resolvesProviderCredentials(provider)) {
-    return { ok: false as const, message: 'OpenWaggle does not use tokens for this provider yet.' }
+    // GitLab: its one credential is the glab sign-in (ADR 0109), so no token is kept to remove.
+    const [name, cli] = [
+      SOURCE_CONTROL_PROVIDER_NAMES[provider],
+      sourceControlCliForProvider(provider),
+    ]
+    const message = `OpenWaggle keeps no ${name} token: ${name} signs in through ${cli}. Run ${cli} auth login to sign in.`
+    return { ok: false as const, message }
   }
   return { ok: true as const, host }
 }

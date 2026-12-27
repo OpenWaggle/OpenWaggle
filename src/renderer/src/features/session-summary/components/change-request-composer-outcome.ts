@@ -1,4 +1,5 @@
 import type { GitRunStackedActionResult, VcsStatus } from '@shared/types/git'
+import { BROWSER_CREATE } from '@shared/utils/change-request-browser-url'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 
 export interface CreatedRequest {
@@ -32,6 +33,17 @@ export function startsOnDefaultRef(status: VcsStatus | null) {
 
 export function resolveBrowserUrl(fallbackUrl: string | null, vcsStatus: VcsStatus | null) {
   return fallbackUrl ?? vcsStatus?.changeRequest?.url ?? null
+}
+
+/**
+ * Whether the host has a page that opens a new request: what the remote status says once it
+ * answers, and until then (or when the driver's support did not load) the provider's own table.
+ */
+export function offersBrowserPage(vcsStatus: VcsStatus | null) {
+  const answered = vcsStatus?.changeRequestCreation?.browserCreate
+  if (answered !== undefined) return answered
+  const provider = vcsStatus?.sourceControlProvider
+  return provider ? BROWSER_CREATE[provider.id] : true
 }
 
 export function outputRecordingError(shortLabel: string) {

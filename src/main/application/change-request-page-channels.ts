@@ -22,6 +22,7 @@ import type {
 import { listChangeRequestLinkedSessions } from './change-request-linked-sessions'
 import { liveChangeRequestPageBackend } from './change-request-page-live-backend'
 import {
+  outdatedCommentRefusalOf,
   removeSubmittedReviewOf,
   runReviewDraftOperation,
 } from './change-request-review-draft-operation'
@@ -80,6 +81,27 @@ function removeSubmitted(target: LinkedChangeRequestTarget, raw: unknown, starte
   )
 }
 
+/**
+ * A review that sends a line comment written on another commit than its pinned head is refused
+ * before anything is sent. A draft store that cannot be read refuses nothing (logged).
+ */
+function outdatedReviewRefusal(target: LinkedChangeRequestTarget, raw: unknown) {
+  const review = submittedReviewOf(raw)
+  if (review === null) return Effect.succeed(null)
+  return outdatedCommentRefusalOf(target, review).pipe(
+    Effect.catch((error) =>
+      Effect.sync(() => {
+        logger.warn('Could not read a review draft before its submit', {
+          url: target.url,
+          operation: error.operation,
+          cause: String(error.cause),
+        })
+        return null
+      }),
+    ),
+  )
+}
+
 function write(
   phase: 'candidate' | 'apply',
   target: LinkedChangeRequestTarget,
@@ -88,6 +110,8 @@ function write(
 ) {
   return Effect.gen(function* () {
     const startedAt = yield* Clock.currentTimeMillis
+    const refusal = yield* outdatedReviewRefusal(target, raw)
+    if (refusal !== null) return refusal
     const answer = yield* answered(() => writeChangeRequestFromWindow(target, raw, phase, backend))
     if (phase === 'apply' && answer.status === 'done') {
       yield* removeSubmitted(target, raw, startedAt)

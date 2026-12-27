@@ -82,6 +82,14 @@ export interface ChangeRequestWatchRepositoryShape {
   readonly listWorking: (
     now: number,
   ) => Effect.Effect<readonly StoredChangeRequestWatch[], SessionControlRepositoryError>
+  /**
+   * Every watch that still reads (not ending, its Session not archived), whatever its next read:
+   * the requests whose live events the poller holds open, and those an event may read at once.
+   */
+  readonly listReading: () => Effect.Effect<
+    readonly StoredChangeRequestWatch[],
+    SessionControlRepositoryError
+  >
   /** Records a read; answers whether the watch's summary changed (checks started or stopped). */
   readonly saveRead: (
     sessionId: SessionId,

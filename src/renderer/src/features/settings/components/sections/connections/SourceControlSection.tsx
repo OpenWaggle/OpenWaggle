@@ -37,8 +37,10 @@ export function SourceControlSection() {
           GitHub requests try a token saved here, then a token variable such as{' '}
           <code className="text-text-secondary">GH_TOKEN</code>, then your{' '}
           <code className="text-text-secondary">gh</code> sign-in. Checking out a pull request
-          always uses <code className="text-text-secondary">gh</code>. GitLab uses{' '}
-          <code className="text-text-secondary">glab</code>.
+          always uses <code className="text-text-secondary">gh</code>. TanStack Source requests try
+          a token saved here, then <code className="text-text-secondary">SRC_TOKEN</code> on src's
+          default host, then your <code className="text-text-secondary">src</code> sign-in. GitLab
+          uses <code className="text-text-secondary">glab</code>.
         </p>
       </div>
       <div className="overflow-hidden rounded-lg border border-border bg-bg-card">

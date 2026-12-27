@@ -1,28 +1,26 @@
 import type { SourceControlProviderId } from '@shared/types/change-request'
-import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
+import {
+  changeRequestSite,
+  getChangeRequestTerminology,
+} from '@shared/utils/source-control-presentation'
 import type { ListCutShort } from './use-pinned-code-reads'
 
 /** The words the Code tab uses for its request and its host: "pull request" on GitHub. */
 export interface CodeTabWords {
   /** "pull request" or "merge request". */
   readonly noun: string
-  /** "GitHub", or the request's host name where the provider is unknown. */
+  /** "GitHub", or where the provider is unknown the site its address says (`changeRequestSite`). */
   readonly site: string
-}
-
-function hostName(url: string) {
-  try {
-    return new URL(url).hostname
-  } catch {
-    return 'the host'
-  }
 }
 
 export function codeTabWords(provider: SourceControlProviderId | null, url: string) {
   const terminology = getChangeRequestTerminology(provider)
   const words: CodeTabWords = {
     noun: terminology.singular,
-    site: provider === null ? hostName(url) : terminology.providerName,
+    site:
+      provider === null
+        ? (changeRequestSite(null, url, 'address') ?? 'the host')
+        : terminology.providerName,
   }
   return words
 }

@@ -1,4 +1,11 @@
-import type { ChangeRequestState } from '@shared/types/change-request'
+import type { ChangeRequestState, SourceControlProviderId } from '@shared/types/change-request'
+
+/** The branch a request merges into, in each host's word for it. */
+export const BASE_BRANCH_LABEL: Readonly<Record<SourceControlProviderId, string>> = {
+  github: 'Base branch',
+  gitlab: 'Target branch',
+  'tanstack-source': 'Base branch',
+}
 
 /* The header's sentence about what the request merges, in the words of its state. */
 

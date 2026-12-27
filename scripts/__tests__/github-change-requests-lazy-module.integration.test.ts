@@ -12,7 +12,7 @@ import {
   loadGithubChangeRequestsModule,
 } from '../../src/main/adapters/source-control/github-change-requests/github-change-requests-module'
 import { sharedModuleCopyFailures } from '../main-bundle-lazy-modules'
-import { packageMembersRead } from '../package-members-read'
+import { packageMembersRead, sourcePeerMembersRead } from '../package-members-read'
 import { GITHUB_CHANGE_REQUESTS_LAZY_MODULE } from '../vite/github-change-requests-lazy-module'
 import { MAIN_LAZY_MODULE_DEFINE } from '../vite/main-lazy-module-define'
 import { buildMainLazyModule } from '../vite/main-lazy-modules'
@@ -93,7 +93,6 @@ describe('the emitted GitHub change-request module', () => {
     ['effect/Result', 'effect/Result', []],
     ['@openwaggle/ts-match', '@openwaggle/ts-match', []],
     ['@shared/schema', 'src/shared/schema.ts', ['Schema']],
-    ['@shared/schemas/validation', 'src/shared/schemas/validation.ts', []],
   ] as const)('is handed every member it reads of %s', async (specifier, peer, namespaces) => {
     const modules = await Promise.all(
       mapSources
@@ -112,6 +111,32 @@ describe('the emitted GitHub change-request module', () => {
     expect(handed.toSorted()).toEqual(read.names)
   })
 
+  it('is handed exactly the members it reads of each source peer', async () => {
+    const modules = await Promise.all(
+      mapSources
+        .filter((source) => source.startsWith('src/'))
+        .map(async (file) => ({ file, source: await readFile(path.resolve(file), 'utf8') })),
+    )
+    const mismatched = Object.entries(handedOver ?? {})
+      .filter(([peer]) => peer.startsWith('src/') && peer !== 'src/shared/schema.ts')
+      .flatMap(([peer, given]) => {
+        const read = sourcePeerMembersRead(modules, peer)
+        const handed = Object.keys(given).toSorted()
+        const exact = read.unlisted.length === 0 && read.names.join() === handed.join()
+        return exact ? [] : [{ peer, read, handed }]
+      })
+
+    expect(mismatched).toEqual([])
+  })
+
+  // The hint a refused request carries is read only by the drivers, so no startup graph holds it.
+  it('holds the credential hint and takes no credential texts from the main bundle', () => {
+    expect(mapSources).toContain('src/main/services/source-control/provider-credential-hint.ts')
+    expect(GITHUB_CHANGE_REQUESTS_PEER_SOURCES).not.toContain(
+      'src/main/services/source-control/provider-credential-text.ts',
+    )
+  })
+
   it('lists every package peer the driver imports', () => {
     expect(Object.keys(handedOver ?? {}).filter((name) => !name.startsWith('src/'))).toEqual([
       ...GITHUB_CHANGE_REQUESTS_PEER_PACKAGES,
@@ -128,7 +153,7 @@ describe('the emitted GitHub change-request module', () => {
     const provider = api?.createCliSourceControlProvider('gitlab', repository, {})
 
     expect(provider?.id).toBe('gitlab')
-    expect(provider?.account()).toBeNull()
+    expect(provider?.checkoutChangeRequest).toEqual(expect.any(Function))
   })
 
   it('builds the change-request service over the GitHub driver it holds', async () => {

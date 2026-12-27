@@ -1,10 +1,37 @@
 import type { SchemaType } from '@shared/schema'
 import type { changeRequestPreflightPayloadSchema } from '@shared/schemas/git-requests'
 import type { mergeChangeRequestPayloadSchema } from '@shared/schemas/git-session-outputs'
-import type { SourceControlAttention } from './source-control'
+import type { SourceControlAttention, SourceControlCli } from './source-control'
 
-export const SOURCE_CONTROL_PROVIDER_IDS = ['github', 'gitlab'] as const
+export const SOURCE_CONTROL_PROVIDER_IDS = ['github', 'gitlab', 'tanstack-source'] as const
 export type SourceControlProviderId = (typeof SOURCE_CONTROL_PROVIDER_IDS)[number]
+
+/**
+ * The providers and `unsupported`, a host's choices (`SourceControlHostChoice`). Written out, not
+ * spread from the providers: a top-level spread is code the module runs as it loads, which kept
+ * `source-control.ts` and its sign-in commands in the window's first load, where nothing reads
+ * them. The type keeps the list equal to the providers'.
+ */
+export const SOURCE_CONTROL_HOST_CHOICES = [
+  'github',
+  'gitlab',
+  'tanstack-source',
+  'unsupported',
+] as const satisfies readonly [...typeof SOURCE_CONTROL_PROVIDER_IDS, 'unsupported']
+
+/** Each provider's name as a person reads it. */
+export const SOURCE_CONTROL_PROVIDER_NAMES = {
+  github: 'GitHub',
+  gitlab: 'GitLab',
+  'tanstack-source': 'TanStack Source',
+} as const satisfies Record<SourceControlProviderId, string>
+
+/** Each provider's CLI: `gh`, `glab`, and TanStack Source's `src`. */
+export const SOURCE_CONTROL_PROVIDER_CLIS = {
+  github: 'gh',
+  gitlab: 'glab',
+  'tanstack-source': 'src',
+} as const satisfies Record<SourceControlProviderId, SourceControlCli>
 
 export interface SourceControlProviderInfo {
   readonly id: SourceControlProviderId

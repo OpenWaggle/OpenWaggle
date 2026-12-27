@@ -38,7 +38,7 @@ async function disableAutoMerge(env: PullRequestToolEnv, request: ResolvedPullRe
     service.runAction(target, { action: 'disable-auto-merge' }),
   )
   if (!outcome.ok) return outcome
-  return answered({ request: label, autoMerge: false })
+  return answered({ request: label, provider: target.repository.provider, autoMerge: false })
 }
 
 /** A merge, or auto-merge turned on, pinned to the head commit the agent read. */
@@ -76,12 +76,20 @@ async function pinnedMerge(
   if (!outcome.ok) return withReadAgain(outcome)
   return answered({
     request: label,
+    provider: target.repository.provider,
     ...(action === 'merge' ? { merged: true } : { autoMerge: true }),
     method,
     headCommit,
     ...(outcome.value === null ? {} : { now: summaryRow(outcome.value, false) }),
   })
 }
+
+/** What each merge action does, for the refusal of a host that cannot. */
+const MERGE_OPERATIONS = {
+  merge: 'merge change requests',
+  'enable-auto-merge': 'turn on auto-merge',
+  'disable-auto-merge': 'turn off auto-merge',
+} as const
 
 export async function mergePullRequest(
   env: PullRequestToolEnv,
@@ -106,7 +114,7 @@ export async function mergePullRequest(
     (capabilities) =>
       capabilities.actions.includes(action) &&
       (method === undefined || capabilities.mergeMethods.includes(method)),
-    method === undefined ? `${action} change requests` : `merge with the ${method} method`,
+    method === undefined ? MERGE_OPERATIONS[action] : `merge with the ${method} method`,
   )
   if (missing) return missing
   if (action === 'disable-auto-merge' || expected === undefined) {

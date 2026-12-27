@@ -83,6 +83,23 @@ describe('UserMessageBubble Scheduled task provenance', () => {
     expect(container.querySelectorAll('time')).toHaveLength(1)
   })
 
+  // Failed against watchProvenance in ScheduledMessageProvenance.tsx, which wrote `#${origin.number}`.
+  it("writes a GitLab watch's merge request with !", () => {
+    render(
+      <UserMessageBubble
+        message={scheduledMessage({
+          changeRequestWatch: {
+            url: 'https://gitlab.com/acme/app/-/merge_requests/12',
+            number: 12,
+            title: 'Fix CI',
+          },
+        })}
+      />,
+    )
+
+    expect(screen.getByText('Watch · !12 Fix CI')).toBeInTheDocument()
+  })
+
   it('shows no provenance for a message a person typed', () => {
     const { container } = render(<UserMessageBubble message={scheduledMessage(undefined)} />)
 

@@ -77,7 +77,7 @@ Top-level keys belong to OpenWaggle. Pi's own settings go in the `pi` object, wi
 | `defaultModel` | string, `provider/model` | The project's shared default model for new sessions, written by the **Shared** column of **Settings > Connections > Default model**. An invalid value is ignored. |
 | `preferences.authorizationMode` | `yolo` or `ask-for-approval` | The project's access mode, written by **Settings > Permissions > Selected project**. |
 | `authorizationGrants` | array | Saved approvals, written when you choose **Always allow**. Revoke them in **Settings > Permissions**. |
-| `sourceControl.hosts` | object | The provider of each host, `github` or `gitlab`, by host name. |
+| `sourceControl.hosts` | object | The provider of each host, `github`, `gitlab` or `tanstack-source`, by host name. |
 | `sourceControl.changeRequestOpenDestination` | `inspector` or `website` | Where pull and merge requests open for this project: in OpenWaggle or on the provider's site. |
 | `pi` | object | Pi settings for this project. The schema does not check it. |
 | `actions` | array | An older format for project actions. OpenWaggle reads it only to move the actions to their new home. |

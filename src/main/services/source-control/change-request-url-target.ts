@@ -75,9 +75,6 @@ export async function requestTarget(
       { kind: 'choose-provider', host },
     )
   }
-  if (provider === 'tanstack-source') {
-    return failure('unsupported', 'OpenWaggle cannot read TanStack Source requests yet.')
-  }
   const request: ChangeRequestTarget = {
     repository: { provider, host, owner, repository },
     number,

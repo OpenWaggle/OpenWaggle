@@ -63,7 +63,7 @@ describe('Authorization grants listed by the Session Host', () => {
   it("lists and revokes this machine's approvals alone with no project open", async () => {
     const projectPath = await realProject('host-config-machine-grants-')
     await Effect.runPromise(grantProjectAuthorizationOperation(projectPath, MCP_KEY))
-    const machineKey = pullRequestScopeKey('comment', 'github.com/acme/app')
+    const machineKey = pullRequestScopeKey('comment', 'github.com/acme/app', 'github')
     await createMachineAuthorizationGrantStore(path.dirname(machineGrantsFile())).grant(machineKey)
     const listed = expect.objectContaining({ resource: machineKey.resource, place: 'machine' })
     await expect(dispatch('authorization-grants:list', [''])).resolves.toEqual({ grants: [listed] })
@@ -97,7 +97,7 @@ describe('Authorization grants listed by the Session Host', () => {
 
   it("revokes an older build's pull request grant from the project file when this machine's file is not JSON", async () => {
     const projectPath = await realProject('host-config-older-pull-request-grant-')
-    const olderGrant = pullRequestScopeKey('comment', 'github.com/acme/app')
+    const olderGrant = pullRequestScopeKey('comment', 'github.com/acme/app', 'github')
     // Written as a build before the machine's approvals wrote it, past today's refusal.
     await grantProjectAuthorization(projectPath, olderGrant)
     const handWritten = 'not json at all'
@@ -111,7 +111,7 @@ describe('Authorization grants listed by the Session Host', () => {
 
   it("fails a revoke that left this machine's approval in place, rather than report it gone", async () => {
     const projectPath = await realProject('host-config-unrevoked-machine-grant-')
-    const machineKey = pullRequestScopeKey('comment', 'github.com/acme/app')
+    const machineKey = pullRequestScopeKey('comment', 'github.com/acme/app', 'github')
 
     await withHandWrittenMachineFile('not json at all', async () => {
       await expect(

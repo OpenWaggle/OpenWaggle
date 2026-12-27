@@ -148,9 +148,12 @@ describe("A window's reads of one change request by its URL", () => {
   it.each([
     ['text that is not a request', 'pull 7', { code: 'invalid-target' }],
     [
-      'a TanStack Source request',
+      'a TanStack Source request, which has no driver yet',
       'https://source.tanstack.com/@o/r/pull/7',
-      { code: 'unsupported', message: 'OpenWaggle cannot read TanStack Source requests yet.' },
+      {
+        code: 'unsupported',
+        message: 'OpenWaggle cannot read TanStack Source requests on source.tanstack.com yet.',
+      },
     ],
   ])('refuses %s before any driver is asked', async (_case, url, failure) => {
     const driver = readsDriver()

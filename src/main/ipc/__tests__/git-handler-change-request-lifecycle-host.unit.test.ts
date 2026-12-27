@@ -51,7 +51,7 @@ describe('change request lifecycle through the Session Host', () => {
     ).toEqual(['git:change-request:merge-candidate', 'git:change-request:merge-confirmed'])
     // The window's own database cannot see Sessions, so it must not judge ownership itself.
     expect(lifecycleMocks.verifySessionWorkingPath).not.toHaveBeenCalled()
-    expect(lifecycleMocks.mergeChangeRequest).not.toHaveBeenCalled()
+    expect(lifecycleMocks.runAction).not.toHaveBeenCalled()
   })
 
   it('never asks the Host to merge after the window confirmation is cancelled', async () => {
@@ -110,7 +110,7 @@ describe('change request lifecycle through the Session Host', () => {
   })
 
   it('returns a sign-in fix when the provider CLI is not signed in', async () => {
-    lifecycleMocks.getChangeRequestDetails.mockResolvedValue({
+    lifecycleMocks.detail.mockResolvedValue({
       ok: false,
       code: 'not-authenticated',
       message: 'Not authenticated with GitHub.',

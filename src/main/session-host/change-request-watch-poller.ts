@@ -11,6 +11,14 @@ import {
   ChangeRequestWatchRepository,
   type StoredChangeRequestWatch,
 } from '../ports/change-request-watch-repository'
+import {
+  createWatchLiveEvents,
+  groupByRequest,
+  type HoldLiveEvents,
+  readTarget,
+  requestKey,
+  withWatches,
+} from './change-request-watch-live-events'
 import { publishSessionHostEvent } from './session-host-events'
 
 /*
@@ -21,14 +29,17 @@ import { publishSessionHostEvent } from './session-host-events'
  * (ADR 0057). While the Session is busy the changes accumulate. The reading, diffing and message
  * writing load on first use (`logic`); a tick with nothing due loads nothing.
  *
- * Seam: the driver contract's `liveEvents` capability would let a host push "this request
- * changed"; no driver offers it yet, so the watch polls every `WATCH_POLL_MS`.
+ * A host whose driver has live events is followed for every request a watch still reads, and an
+ * event reads the request at once (change-request-watch-live-events.ts). A host that refuses or
+ * drops a stream says nothing, so every watch still polls every `WATCH_POLL_MS`.
  */
 
 const logger = createLogger('change-request-watch')
 
 /** How often the poller looks for due watches and pending wakes. */
 export const CHANGE_REQUEST_WATCH_TICK_MS = 30_000
+/** How long one pass keeps a watched request's live events open: three passes, so one may slip. */
+const WATCH_LIVE_HOLD_MS = 3 * CHANGE_REQUEST_WATCH_TICK_MS
 
 /** What the watch's lazily loaded code offers (github-change-requests-api.ts). */
 export interface ChangeRequestWatchLogic {
@@ -50,6 +61,8 @@ export interface ChangeRequestWatchPollerDeps<R> {
   readonly now: () => number
   readonly logic: () => Promise<ChangeRequestWatchLogic>
   readonly reads: () => WatchReads
+  /** Keeps the request's live events open for `ms` more (the change-request service's hold). */
+  readonly holdLiveEvents?: HoldLiveEvents
   readonly deliver: (
     wake: ChangeRequestWatchWake,
   ) => Effect.Effect<ChangeRequestWatchDelivery, unknown, R>
@@ -82,16 +95,6 @@ function wakeInput(watch: StoredChangeRequestWatch) {
       provider: watch.identity.provider,
     },
   }
-}
-
-function groupByRequest(watches: readonly StoredChangeRequestWatch[]) {
-  const groups = new Map<string, StoredChangeRequestWatch[]>()
-  for (const watch of watches) {
-    const group = groups.get(watch.key) ?? []
-    group.push(watch)
-    groups.set(watch.key, group)
-  }
-  return groups
 }
 
 function removeWatch(watch: StoredChangeRequestWatch) {
@@ -132,42 +135,26 @@ function settleInterrupted(
   })
 }
 
-/** The request a watch reads, when OpenWaggle has a driver for its host. */
-function readTarget(watch: StoredChangeRequestWatch) {
-  const { identity } = watch
-  if (
-    (identity.provider !== 'github' && identity.provider !== 'gitlab') ||
-    identity.host === null ||
-    identity.owner === null ||
-    identity.repository === null ||
-    identity.number === null
-  ) {
-    return null
-  }
-  return {
-    repository: {
-      provider: identity.provider,
-      host: identity.host,
-      owner: identity.owner,
-      repository: identity.repository,
-    },
-    number: identity.number,
-  }
-}
-
-/** One read of a request serves every watch of it that still reads. */
-function readGroup(
+/**
+ * One read of a request serves every watch of it that still reads. It reads when a watch is due,
+ * or at once when the host said the request changed (`changed`).
+ */
+function readGroup<R>(
   group: readonly StoredChangeRequestWatch[],
   logic: ChangeRequestWatchLogic,
-  reads: () => WatchReads,
+  deps: ChangeRequestWatchPollerDeps<R>,
+  changed: ReadonlySet<string>,
   now: number,
 ) {
   return Effect.gen(function* () {
     const reading = group.filter((watch) => watch.ending === null && !watch.sessionArchived)
     const first = reading[0]
-    if (first === undefined || !reading.some((watch) => watch.nextReadAt <= now)) return
-    const request = readTarget(first)
+    const request = first === undefined ? null : readTarget(first)
     if (request === null) return
+    if (!changed.has(requestKey(request)) && !reading.some((watch) => watch.nextReadAt <= now)) {
+      return
+    }
+    const reads = deps.reads
     const result = yield* Effect.promise(() =>
       logic.readWatchedChangeRequest(
         reads(),
@@ -211,6 +198,7 @@ export function createChangeRequestWatchPoller<R>(deps: ChangeRequestWatchPoller
   const newKey = deps.newKey ?? (() => globalThis.crypto.randomUUID())
   /** Watches whose refused wake was logged, so a refusal is logged once. */
   const refusalLogged = new Set<string>()
+  const live = createWatchLiveEvents(deps.holdLiveEvents, WATCH_LIVE_HOLD_MS)
 
   const noteOutcome = (watch: StoredChangeRequestWatch, outcome: ChangeRequestWatchDelivery) => {
     const id = `${watch.sessionId}\u0000${watch.key}`
@@ -268,7 +256,8 @@ export function createChangeRequestWatchPoller<R>(deps: ChangeRequestWatchPoller
   /** One pass: archived Sessions' watches end, due reads run, pending changes are delivered. */
   const tick = Effect.gen(function* () {
     const repository = yield* ChangeRequestWatchRepository
-    const working = yield* repository.listWorking(deps.now())
+    const watched = yield* live.followWatched
+    const working = withWatches(yield* repository.listWorking(deps.now()), watched.ready)
     if (working.length === 0) return
     for (const watch of working.filter((candidate) => candidate.sessionArchived)) {
       yield* removeWatch(watch)
@@ -277,10 +266,13 @@ export function createChangeRequestWatchPoller<R>(deps: ChangeRequestWatchPoller
     const logic = yield* Effect.promise(deps.logic)
     const interrupted = working.filter((watch) => watch.deliveringKey !== null)
     for (const watch of interrupted) yield* settleInterrupted(watch, logic, deps.now())
-    const reading = interrupted.length === 0 ? working : yield* repository.listWorking(deps.now())
+    const reading =
+      interrupted.length === 0
+        ? working
+        : withWatches(yield* repository.listWorking(deps.now()), watched.ready)
     const now = deps.now()
     for (const group of groupByRequest(reading).values()) {
-      yield* readGroup(group, logic, deps.reads, now)
+      yield* readGroup(group, logic, deps, watched.changed, now)
     }
     for (const watch of yield* repository.listWorking(deps.now())) {
       if (watch.sessionArchived || watch.deliveringKey !== null) continue
@@ -288,5 +280,5 @@ export function createChangeRequestWatchPoller<R>(deps: ChangeRequestWatchPoller
     }
   })
 
-  return { tick }
+  return { tick, readNow: live.readNow }
 }

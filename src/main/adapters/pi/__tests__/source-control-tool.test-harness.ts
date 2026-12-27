@@ -46,7 +46,7 @@ type Backend = SourceControlToolBackend
 
 const NO_HOSTS: SourceControlHostsOverview = {
   hosts: [],
-  cliInstalled: { gh: false, glab: false },
+  cliInstalled: { gh: false, glab: false, src: false },
 }
 
 export interface HarnessOptions {
@@ -62,10 +62,7 @@ export interface HarnessOptions {
   readonly providerAccount?: string | null
 }
 
-function workingTreeResult(
-  resolution: SourceControlRemoteResolution,
-  providerAccount: string | null,
-) {
+function workingTreeResult(resolution: SourceControlRemoteResolution) {
   if (resolution.kind !== 'resolved') return { resolution, sourceControl: null }
   return {
     resolution,
@@ -74,7 +71,7 @@ function workingTreeResult(
       repository: resolution.repository,
       hostState: resolution.hostState,
       info: { id: resolution.repository.provider, host: resolution.repository.host },
-      provider: fromPartial<SourceControlProvider>({ account: () => providerAccount }),
+      provider: fromPartial<SourceControlProvider>({}),
       webUrl: `https://${resolution.repository.host}/${resolution.repository.owner}/${resolution.repository.repository}`,
     },
   }
@@ -89,9 +86,7 @@ export function sourceControlToolHarness(options: HarnessOptions = {}) {
   const resolution = options.resolution ?? resolvedGitlab()
   const backend = {
     access: () => access,
-    openWorkingTree: vi.fn<Backend['openWorkingTree']>(async () =>
-      workingTreeResult(resolution, options.providerAccount ?? null),
-    ),
+    openWorkingTree: vi.fn<Backend['openWorkingTree']>(async () => workingTreeResult(resolution)),
     resolveProjectRoot: vi.fn<Backend['resolveProjectRoot']>(async () => PROJECT_ROOT),
     currentBranch: vi.fn<Backend['currentBranch']>(async () =>
       options.branch === undefined ? 'feature' : options.branch,

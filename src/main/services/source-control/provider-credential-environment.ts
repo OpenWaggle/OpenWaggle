@@ -32,6 +32,14 @@ interface ProviderEnvironmentRules {
 
 const GITHUB_DOT_COM_VARIABLES = ['GH_TOKEN', 'GITHUB_TOKEN']
 const GITHUB_ENTERPRISE_VARIABLES = ['GH_ENTERPRISE_TOKEN', 'GITHUB_ENTERPRISE_TOKEN']
+const TANSTACK_SOURCE_VARIABLES = ['SRC_TOKEN']
+const TANSTACK_SOURCE_PUBLIC_HOST = 'source.tanstack.com'
+
+/** The host src sends SRC_TOKEN to: SRC_HOST, or source.tanstack.com without it. */
+function tanstackSourceDefaultHost(environment: ProviderCredentialEnvironment) {
+  const named = setValue(environment, 'SRC_HOST')
+  return named === null ? TANSTACK_SOURCE_PUBLIC_HOST : sourceControlHostKey(named)
+}
 
 /**
  * Environment rules per provider (ADR 0098); a provider without rules takes no environment token.
@@ -71,13 +79,29 @@ const ENVIRONMENT_RULES: Readonly<
     },
   },
   gitlab: null,
+  // src sends SRC_TOKEN only to its default host: SRC_HOST, or source.tanstack.com without it.
+  'tanstack-source': {
+    tokenVariables: (host, environment) =>
+      host === tanstackSourceDefaultHost(environment) ? TANSTACK_SOURCE_VARIABLES : [],
+    lack: (host, environment) => {
+      const defaultHost = tanstackSourceDefaultHost(environment)
+      return host === defaultHost
+        ? 'SRC_TOKEN is not set'
+        : `SRC_TOKEN is sent only to ${defaultHost}`
+    },
+    shellTokenVariables: TANSTACK_SOURCE_VARIABLES,
+    // ADR 0098 hands a Run's shell GH_TOKEN for github.com only: no TanStack Source token.
+    shellVariable: () => null,
+  },
 }
 
 /** The variables the environment source reads from the Session Host's environment. */
 export const PROVIDER_CREDENTIAL_ENVIRONMENT_VARIABLES = [
   ...SOURCE_CONTROL_TOKEN_VARIABLES.github,
   ...SOURCE_CONTROL_TOKEN_VARIABLES.gitlab,
+  ...SOURCE_CONTROL_TOKEN_VARIABLES['tanstack-source'],
   'GH_HOST',
+  'SRC_HOST',
 ] as const
 
 function setValue(environment: ProviderCredentialEnvironment, name: string) {
