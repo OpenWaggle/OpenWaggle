@@ -80,6 +80,25 @@ describe('workOnChangeRequestWith against real Git', () => {
     expect(isRequestHeadBranch(await readCheckoutBranch(worktree), head)).toBe(true)
   })
 
+  // change-request-work-on-flow.ts passed no headCommit, so for a request the host calls its own
+  // with no numbered ref, change-request-work-on-head.ts took the same-named branch at any commit.
+  it("takes the head's branch only at the host's head commit when there is no numbered ref", async () => {
+    const { project, main, feature } = await repositories()
+    const request = { url: 'https://github.com/acme/app/pull/9', number: 9, headRef: 'feature' }
+    const own = { ...request, crossRepository: false }
+
+    const moved = await workOn(page(project, { ...own, headCommit: main })).run
+    expect(moved).toMatchObject({ status: 'refused', reason: 'fetch-failed' })
+    expect(moved.status === 'refused' && moved.message).toContain(
+      "feature on origin is not at the pull request's head, so OpenWaggle did not take it",
+    )
+
+    expect(await workOn(page(project, { ...own, headCommit: feature })).run).toMatchObject({
+      status: 'started',
+      branch: 'feature',
+    })
+  })
+
   it('refuses a branch another worktree has checked out', async () => {
     const { root, project } = await repositories()
     const other = path.join(root, 'other')
@@ -111,6 +130,17 @@ describe('workOnChangeRequestWith against real Git', () => {
     } finally {
       holder.child.kill('SIGKILL')
     }
+  })
+
+  // change-request-work-on-flow.ts titled every Session `#N`, a GitLab merge request's too.
+  it('titles a GitLab Session with the merge request sign', async () => {
+    const { project } = await repositories()
+    const read = page(project, SAME_REPOSITORY)
+    const repository = { ...read.detail.repository, provider: 'gitlab' as const }
+    const { run, created } = workOn({ ...read, detail: { ...read.detail, repository } })
+
+    expect(await run).toMatchObject({ status: 'started' })
+    expect(created[0]?.title).toBe('!7 Fix')
   })
 
   it("refuses the branch the project's own folder has checked out", async () => {

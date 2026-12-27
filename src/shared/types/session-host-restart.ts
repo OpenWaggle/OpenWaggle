@@ -1,5 +1,5 @@
 /**
- * How far the person's Session Host restart from the desktop app got (ADR 0109): `restarting` from
+ * How far the person's Session Host restart from the desktop app got (ADR 0110): `restarting` from
  * the press until the restart ends, then what it ended in, in words for the person. A cancelled
  * restart is `idle` again.
  */

@@ -22,7 +22,7 @@ import {
 import { processExists } from '../session-host-update-release'
 
 /**
- * A restart kills a Host that did not exit only with proof (ADR 0109). These run the real proof
+ * A restart kills a Host that did not exit only with proof (ADR 0110). These run the real proof
  * against a real child process holding the real ownership lock.
  */
 describe('Session Host kill with proof', () => {

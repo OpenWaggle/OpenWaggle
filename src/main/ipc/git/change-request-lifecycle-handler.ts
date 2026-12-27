@@ -1,6 +1,8 @@
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
 import { sourceControlAttentionSchema } from '@shared/schemas/source-control'
 import { WorkingPath } from '@shared/types/brand'
+import { SOURCE_CONTROL_PROVIDER_IDS } from '@shared/types/change-request'
+import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import type {
   ChangeRequestMergeCandidate,
   ChangeRequestMergeCandidateResult,
@@ -18,7 +20,7 @@ const candidateResultSchema = Schema.Union([
   Schema.Struct({
     ok: Schema.Literal(true),
     candidate: Schema.Struct({
-      provider: Schema.Literals(['github', 'gitlab']),
+      provider: Schema.Literals(SOURCE_CONTROL_PROVIDER_IDS),
       account: Schema.NullOr(Schema.String),
       title: Schema.String,
       headRef: Schema.String,
@@ -53,7 +55,7 @@ async function askMergeConfirmation(
   candidate: ChangeRequestMergeCandidate,
   payload: MergeChangeRequestPayload,
 ) {
-  const label = candidate.provider === 'github' ? 'pull request' : 'merge request'
+  const label = getChangeRequestTerminology(candidate.provider).singular
   const ownerWindow = browserWindowFromWebContents(event.sender)
   const confirmation = await showMessageBox(ownerWindow, {
     type: 'warning',

@@ -135,7 +135,8 @@ function failureNotes(checks: readonly BlockerCheck[], site: string) {
   ]
 }
 
-const REVIEW_MISSING = 'It needs an approving review.'
+/** Said for every host: GitHub asks for an approving review, GitLab for an approval. */
+const REVIEW_MISSING = 'It needs an approval.'
 
 function reviewBlocker(details: VcsChangeRequestDetails) {
   if (details.reviewDecision === 'changes-requested') return ['A reviewer requested changes.']

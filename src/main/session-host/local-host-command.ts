@@ -11,7 +11,7 @@ const DESKTOP_APP_CALLER_ID = 'gui:local-user'
  * How long the Host drains when it stops for an update (ADR 0047). Installing an update has
  * already let Runs finish or asked the user, so this bounds the rest: a Run still active is
  * interrupted, and a running Action, CLI wait or export ends with the Host. A restart's stop has
- * the same deadline (ADR 0109).
+ * the same deadline (ADR 0110).
  */
 export const UPDATE_HOST_STOP_DEADLINE_MS = 10_000
 
@@ -95,7 +95,7 @@ async function hostStatus(input: LocalHostCommandInput) {
  * and exits when its active Runs, exports, and other owned work have finished; an update or a
  * restart bounds that with a deadline, and a restart interrupts its Runs at once. Connected
  * clients such as the desktop app reconnect by starting a new Host. `status` says whether a
- * process the Host starts can still look up its user (ADR 0109), and is answered while it drains.
+ * process the Host starts can still look up its user (ADR 0110), and is answered while it drains.
  */
 export async function dispatchLocalHostCommand(input: LocalHostCommandInput) {
   const { request } = input.payload

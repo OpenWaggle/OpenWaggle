@@ -39,12 +39,13 @@ function ImageRefusal({
 }: {
   readonly alt: string
   readonly subject: MarkdownSubject
-  readonly reason: string
+  /** Why the Host did not fetch it; null where the host's images are not read at all. */
+  readonly reason: string | null
 }) {
   return (
     <span
       className="inline-flex flex-wrap items-baseline gap-x-1.5 text-text-tertiary"
-      title={reason}
+      title={reason ?? undefined}
     >
       <span>{alt.length > 0 ? `[Image: ${alt}]` : '[Image]'}</span>
       {/* Opens as the Markdown's own links do. */}
@@ -98,13 +99,12 @@ function SubjectImage({
 }
 
 /**
- * The images of the text `subject` names, for `InspectorMarkdown`, or null where the host's images
- * cannot be read (`capabilities.images`): they are then named, never fetched.
+ * The images of the text `subject` names, for `InspectorMarkdown`. Where the host's images cannot
+ * be read (`capabilities.images`), each is named, never fetched, with a link to see it on the host.
  */
 export function subjectImages(subject: MarkdownSubject, readable: boolean) {
-  if (!readable) return null
-  const images: MarkdownImages = ({ source, alt }) => (
-    <SubjectImage subject={subject} source={source} alt={alt} />
-  )
+  const images: MarkdownImages = readable
+    ? ({ source, alt }) => <SubjectImage subject={subject} source={source} alt={alt} />
+    : ({ alt }) => <ImageRefusal alt={alt} subject={subject} reason={null} />
   return images
 }

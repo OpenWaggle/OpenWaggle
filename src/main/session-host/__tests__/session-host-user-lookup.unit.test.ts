@@ -13,7 +13,7 @@ function dependencies(answers: UserLookupResult[], platform: NodeJS.Platform = '
   return { platform, userId: 501, lookUp, wait } satisfies UserLookupDependencies
 }
 
-describe('Session Host user lookup (ADR 0109)', () => {
+describe('Session Host user lookup (ADR 0110)', () => {
   it('looks once for the asking client', async () => {
     const own = dependencies(['failed', 'ok'])
     await expect(lookUpOwnUser(own)).resolves.toBe('failed')

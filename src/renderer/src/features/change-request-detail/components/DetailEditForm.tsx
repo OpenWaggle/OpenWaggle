@@ -8,11 +8,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
 import { TextInput } from '@/shared/ui/TextInput'
 import { writeFailure } from '../model/detail-actions'
+import { BASE_BRANCH_LABEL } from '../model/detail-words'
 import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { EditSaveRow } from './EditSaveRow'
 
 /*
- * Story 40: the request's title and, while it is open, its base branch, edited in the title's
+ * Story 40: the request's title and, while it is open and the host can move it, its base branch,
+ * edited in the title's
  * place in the header. The description is edited on its card in the conversation
  * (`DescriptionEditor`), where it is read.
  */
@@ -52,8 +54,10 @@ export function DetailEditForm({ page, titleHeight, onClose }: DetailEditFormPro
   const [baseRef, setBaseRef] = useState(detail.baseRef)
   const [saving, setSaving] = useState(false)
   const [failure, setFailure] = useState<string | null>(null)
-  // A merged or closed request merges nowhere: its base no longer changes.
-  const baseEditable = detail.state === 'open' || detail.state === 'draft'
+  // A merged or closed request merges nowhere: its base no longer changes. A host without
+  // `editBase` edits the title only.
+  const baseEditable =
+    page.capabilities.editBase && (detail.state === 'open' || detail.state === 'draft')
   const ready = title.trim() !== '' && baseRef.trim() !== ''
 
   // The caret starts at the title's beginning, so a title longer than the field shows its start.
@@ -118,7 +122,7 @@ export function DetailEditForm({ page, titleHeight, onClose }: DetailEditFormPro
           <EditSaveRow {...row}>
             <div className="flex min-w-0 flex-1 basis-40 items-center gap-2">
               <label htmlFor={`${ids}-base`} className="shrink-0 text-xs text-text-tertiary">
-                {provider === 'gitlab' ? 'Target branch' : 'Base branch'}
+                {BASE_BRANCH_LABEL[provider]}
               </label>
               <TextInput
                 id={`${ids}-base`}

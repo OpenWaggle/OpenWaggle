@@ -1,6 +1,9 @@
 import type { SourceControlFailure } from '@shared/types/git'
 import type { CliResult } from './cli-runner'
 
+/** Runs one repository-scoped gh command, possibly as a specific Provider account. */
+export type GhRun = (args: readonly string[], cwd: string) => Promise<CliResult>
+
 export function cliMissingFailure() {
   const failure: SourceControlFailure = {
     ok: false,

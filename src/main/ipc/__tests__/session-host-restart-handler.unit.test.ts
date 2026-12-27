@@ -27,7 +27,7 @@ function handler(channel: string) {
   return (event: unknown) => Effect.runPromise(handle(event))
 }
 
-describe('the stale Session Host IPC (ADR 0109)', () => {
+describe('the stale Session Host IPC (ADR 0110)', () => {
   beforeEach(() => {
     mocks.typedHandle.mockClear()
     mocks.broadcastToWindows.mockClear()

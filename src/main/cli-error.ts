@@ -84,7 +84,7 @@ function usageErrorFrom(error: unknown) {
 
 /**
  * Refuses a command that needs a working Session Host in a shell of an ended macOS login, where a
- * process cannot look up its user and a Host it started would be stale (ADR 0109). Checked before
+ * process cannot look up its user and a Host it started would be stale (ADR 0110). Checked before
  * anything else, an agent refusal included; returns the lookup for the stale check.
  */
 export async function refuseEndedLogin(lookUp: () => Promise<UserLookupResult>) {

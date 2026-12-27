@@ -9,6 +9,7 @@ import {
   hostListScope,
   requestScope,
 } from './change-request-service-core'
+import { createLiveEventHolds } from './change-request-live-holds'
 import { createChangeRequestReads } from './change-request-service-reads'
 import { createChangeRequestDriverRegistry } from './change-request-service-registry'
 import { createChangeRequestRepositoryReads } from './change-request-service-repository-reads'
@@ -48,6 +49,13 @@ export function createChangeRequestService(options: ChangeRequestServiceOptions)
     now: options.now ?? Date.now,
   })
 
+  const liveHolds = createLiveEventHolds({
+    follow: (target) => core.feed.subscribe(target, () => undefined),
+    liveEvents: (target) =>
+      registry.get(target.repository.provider)?.capabilities.liveEvents === true,
+    keyOf: requestScope,
+  })
+
   return {
     /** What a provider's driver offers, for the window to hide the rest; null without a driver. */
     capabilities: (provider: string) => registry.get(provider)?.capabilities ?? null,
@@ -64,6 +72,11 @@ export function createChangeRequestService(options: ChangeRequestServiceOptions)
     /** Hear about one request changing. While it has listeners, a live-events driver is followed. */
     onChange: (target: ChangeRequestTarget, listener: ChangeRequestChangeListener) =>
       core.feed.subscribe(target, listener),
+    /**
+     * Keep the host's live events for one request open for `ms` more, for a shown detail or a
+     * watch (change-request-live-holds.ts). Nothing for a driver without live events.
+     */
+    holdLiveEvents: (target: ChangeRequestTarget, ms: number) => liveHolds.hold(target, ms),
     /** Hear about every request changing, for a follower of many requests. */
     onAnyChange: (listener: ChangeRequestChangeListener) => core.feed.subscribeAll(listener),
     /**

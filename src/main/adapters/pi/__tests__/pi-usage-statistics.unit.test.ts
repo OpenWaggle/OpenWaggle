@@ -4,7 +4,6 @@ import {
   USAGE_STATISTICS_CATALOG_PROVIDER_MODELS,
   USAGE_STATISTICS_CATALOG_SKILLS,
 } from '@shared/usage-statistics/catalog.generated'
-import { usageStatisticsFieldError } from '@shared/usage-statistics/validation'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const recorded = vi.hoisted(() => {
@@ -80,18 +79,27 @@ describe('Pi Usage statistics hooks', () => {
     })
   })
 
-  it('maps against the generated catalog the endpoint enforces, which matches Pi and its skills', () => {
-    const [provider, models] = Object.entries(USAGE_STATISTICS_CATALOG_PROVIDER_MODELS)[0] ?? []
-    const model = models?.[0]
-    expect(provider && model).toBeTruthy()
-    if (!provider || !model) return
-    expect(piBuiltinCatalogIdentity(provider, model)).toEqual({ provider, model })
-    // The generated file is current for the installed Pi and the declared built-in skills.
-    expect(Object.keys(USAGE_STATISTICS_CATALOG_PROVIDER_MODELS)).toEqual(
-      getBuiltinProviders()
-        .filter((id) => usageStatisticsFieldError({ kind: 'identifier' }, id) === undefined)
-        .sort(),
-    )
+  it('names exactly the providers and models of the generated catalog the endpoint enforces', () => {
+    const custom = { provider: 'custom', model: 'custom' }
+    const catalog = Object.entries(USAGE_STATISTICS_CATALOG_PROVIDER_MODELS)
+    expect(catalog.length).toBeGreaterThan(0)
+    for (const [provider, models] of catalog) {
+      for (const model of models) {
+        expect(piBuiltinCatalogIdentity(provider, model)).toEqual({ provider, model })
+      }
+      expect(piBuiltinCatalogIdentity(provider, 'private-model')).toEqual({
+        provider,
+        model: 'custom',
+      })
+    }
+    for (const provider of getBuiltinProviders()) {
+      const published = USAGE_STATISTICS_CATALOG_PROVIDER_MODELS[provider]
+      for (const { id } of getBuiltinModels(provider)) {
+        const identity = piBuiltinCatalogIdentity(provider, id)
+        if (!published) expect(identity).toEqual(custom)
+        else expect(identity.model).toBe(published.includes(id) ? id : 'custom')
+      }
+    }
     expect(USAGE_STATISTICS_CATALOG_SKILLS).toEqual([...USAGE_STATISTICS_BUILT_IN_SKILLS].sort())
   })
 

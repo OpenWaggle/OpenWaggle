@@ -1,5 +1,5 @@
 /**
- * The desktop app's side of a stale Session Host (ADR 0109): the check that shows the card, and
+ * The desktop app's side of a stale Session Host (ADR 0110): the check that shows the card, and
  * the one Restart Session Host that the card, the macOS app menu and Settings share. It never
  * restarts a Host on its own. The restart itself is `session-host-restart.ts`, as the CLI's is;
  * the window brings a native question about active Runs and reconnects through its own recovery.
@@ -128,7 +128,7 @@ export function createGuiSessionHostRestart<Asker>(
   }
 
   const publishVerdict = (verdict: StaleSessionHostVerdict, clearFailure: boolean) => {
-    if (verdict === 'stale') dependencies.logger.warn('The Session Host is stale (ADR 0109)')
+    if (verdict === 'stale') dependencies.logger.warn('The Session Host is stale (ADR 0110)')
     dependencies.publish({
       stale: verdict === 'stale',
       ...(clearFailure ? { restart: { state: 'idle' } } : {}),

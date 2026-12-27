@@ -68,6 +68,35 @@ function query(overrides: Partial<ChangeRequestListQuery> = {}) {
 }
 
 describe('the Pull requests page list', () => {
+  it('says what each host can list, and nothing for a host with no driver', async () => {
+    const { driver } = githubDriver()
+    const { backend } = pageBackend([driver], {
+      hosts: [
+        { provider: 'github', host: 'github.com' },
+        { provider: 'gitlab', host: 'gitlab.com' },
+      ],
+    })
+
+    const answer = await listChangeRequestsFromWindow(query(), backend)
+
+    expect(answer).toMatchObject({
+      ok: true,
+      value: {
+        hosts: [
+          {
+            host: 'github.com',
+            capabilities: {
+              listStates: ['open', 'closed', 'merged', 'all'],
+              hostWideList: true,
+              hostListFilters: ['repositories', 'draft'],
+            },
+          },
+          { host: 'gitlab.com', capabilities: null },
+        ],
+      },
+    })
+  })
+
   it('lists every host, and a host that fails leaves the others', async () => {
     const { driver } = githubDriver()
     const { backend } = pageBackend([driver], {

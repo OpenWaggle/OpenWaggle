@@ -125,18 +125,13 @@ function RowText({
   )
 }
 
-/** Which provider site names the request's page: GitHub and GitLab by name, any other by host. */
-function siteLabel(request: LinkedChangeRequestView) {
-  const provider =
-    request.provider === 'github' || request.provider === 'gitlab' ? request.provider : null
-  return providerSiteLabel(provider, request.url)
-}
-
 function alternateDestination(request: LinkedChangeRequestView, opener: ChangeRequestOpener) {
   if (isPlainLink(request) || opener.destination === null) return null
   const inApp = opener.destination === 'website'
   return {
-    label: inApp ? 'Open in OpenWaggle' : siteLabel(request),
+    label: inApp
+      ? 'Open in OpenWaggle'
+      : providerSiteLabel(request.provider, request.url, 'address'),
     inApp,
     open: () => openAt(opener, request.url, true),
   }

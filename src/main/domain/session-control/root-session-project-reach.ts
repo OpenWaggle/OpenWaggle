@@ -32,7 +32,7 @@ export const HOST_SHUTDOWN_CALLER_ID = 'local-user:host-shutdown'
 export const APP_UPDATE_CALLER_ID = 'local-user:app-update'
 
 /**
- * The Host stopping Runs for a Session Host restart the person asked for (ADR 0109). It acts with
+ * The Host stopping Runs for a Session Host restart the person asked for (ADR 0110). It acts with
  * the person's authority (`local-user:`), and the transcript names the restart as what stopped
  * the Run.
  */

@@ -23,6 +23,20 @@ describe('runCli failed output', () => {
       stderr: 'no pull requests found',
       code: 1,
       missing: false,
+      cut: false,
+    })
+  })
+
+  it('cliResult says the output is only its start when maxBuffer stopped the CLI', async () => {
+    // A GitLab job log is up to 100 MB by default; the driver bounds what it reads.
+    installFakeChildProcesses(() => ({ code: 0, stdout: 'line one\nline two\n', stderr: '' }))
+
+    await expect(runCli('glab', ['api'], '/repository', { maxBuffer: 9 })).resolves.toEqual({
+      stdout: 'line one\n',
+      stderr: '',
+      code: 1,
+      missing: false,
+      cut: true,
     })
   })
 })

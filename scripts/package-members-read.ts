@@ -10,6 +10,7 @@
  * to refuse. An `import()` or a call whose argument is not a string literal names no package this
  * can read, so it is not listed.
  */
+import path from 'node:path'
 import { isObjectValue } from '@shared/utils/object-shape'
 import { parseSync } from 'vite'
 import type { BuiltModule } from './provider-sdk-imports'
@@ -210,4 +211,34 @@ export function packageMembersRead(
     }
   }
   return { names: [...uses.names].toSorted(), unlisted: uses.unlisted }
+}
+
+const SOURCE_SPECIFIERS = /from\s+['"]([^'"]+)['"]/gu
+
+/** The checkout path an import specifier of `file` names, for `@shared/` and relative ones. */
+function specifierPath(file: string, specifier: string) {
+  if (specifier.startsWith('@shared/')) return `src/shared/${specifier.slice('@shared/'.length)}.ts`
+  if (!specifier.startsWith('.')) return null
+  return `${path.posix.join(path.posix.dirname(file), specifier)}.ts`
+}
+
+/**
+ * The members built modules read of the source module `peer` (a checkout path), however each
+ * imports it, and each use that reads no named member (`unlisted`): a destructure or a bare use of
+ * a namespace import, `export *`, an `import()`. A lazy module hands each source peer exactly the
+ * names: a whole namespace would keep every export of the file in the main bundle, and an unlisted
+ * use would read a member the module was not handed, `undefined` when it runs.
+ */
+export function sourcePeerMembersRead(modules: readonly BuiltModule[], peer: string) {
+  const names = new Set<string>()
+  const unlisted: string[] = []
+  for (const module of modules) {
+    for (const [, specifier] of module.source.matchAll(SOURCE_SPECIFIERS)) {
+      if (specifier === undefined || specifierPath(module.file, specifier) !== peer) continue
+      const read = packageMembersRead([module], specifier, [])
+      for (const name of read.names) names.add(name)
+      unlisted.push(...read.unlisted)
+    }
+  }
+  return { names: [...names].toSorted(), unlisted }
 }

@@ -96,7 +96,7 @@ describe('merging a Session change request through the change-request service', 
     expect(runAction).toHaveBeenCalledTimes(1)
   })
 
-  it("refuses as before when the head moved during the merge, keeping today's words", async () => {
+  it("refuses when the head moved during the merge, in the page's words and the provider's noun", async () => {
     configureChangeRequestDrivers([
       fakeDriver({
         runAction: async () => ({
@@ -110,7 +110,8 @@ describe('merging a Session change request through the change-request service', 
     await expect(merge()).resolves.toEqual({
       ok: false,
       code: 'invalid-target',
-      message: 'The request head changed. Refresh and review the latest commit before merging.',
+      message:
+        'New commits arrived, so this pull request was not merged. Look at them, then merge again.',
     })
   })
 

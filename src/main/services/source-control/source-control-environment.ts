@@ -13,7 +13,7 @@ const CLI_CONFIG_VARIABLES = [
 ] as const
 
 /**
- * Provider token variables that are set. OpenWaggle strips them from every gh and glab command
+ * Provider token variables that are set. OpenWaggle strips them from every gh, glab and src command
  * (ADR 0048); for GitHub's API it reads the ones that apply to the host (ADR 0098).
  */
 export function ignoredSourceControlTokenVariables(provider: SourceControlProviderId) {
@@ -40,12 +40,17 @@ export function getSourceControlCliEnvForAccountToken(
   const variable = match(provider)
     .with('gitlab', () => 'GITLAB_TOKEN')
     .with('github', () => (usesGithubDotComToken(host) ? 'GH_TOKEN' : 'GH_ENTERPRISE_TOKEN'))
+    .with('tanstack-source', () => 'SRC_TOKEN')
     .exhaustive()
   env[variable] = token
   return env
 }
 
-/** Directories the gh and glab CLIs read their host lists from, in precedence order. */
+/**
+ * Directories the gh, glab and src CLIs read their host lists from, in precedence order. `src`
+ * reads one folder only: `%APPDATA%\\src` on Windows, `$XDG_CONFIG_HOME/src` or `~/.config/src`
+ * elsewhere.
+ */
 export function getSourceControlCliConfigDirectories(platform: NodeJS.Platform = process.platform) {
   const home = homeDirectory()
   const values = readEnvironmentVariables(CLI_CONFIG_VARIABLES)
@@ -68,5 +73,10 @@ export function getSourceControlCliConfigDirectories(platform: NodeJS.Platform =
         ...(appData ? [platformPath().join(appData, 'glab-cli')] : []),
         platformPath().join(home, '.config', 'glab-cli'),
       ]
-  return { gh, glab }
+  const src = [
+    platform === 'win32'
+      ? platformPath().join(appData ?? platformPath().join(home, 'AppData', 'Roaming'), 'src')
+      : platformPath().join(xdg ?? platformPath().join(home, '.config'), 'src'),
+  ]
+  return { gh, glab, src }
 }

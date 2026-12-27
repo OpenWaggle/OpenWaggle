@@ -265,7 +265,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * `resumesAt`; and `settings:update` takes the app-wide `resumeAtUsageLimitReset`. A revision-40
  * Host would refuse the answer and the setting. The new request field is optional, so a stored
  * beta.58 audit node still decodes.
- * Revision 41 also finds a stale Session Host and restarts it (#707, ADR 0109), added before 41
+ * Revision 41 also finds a stale Session Host and restarts it (#707, ADR 0110), added before 41
  * shipped. `local-host-v1` gains the `status` operation, which answers the Host's instance and
  * process ids, whether a process it starts can look up its user, and its active Runs and running
  * Actions, and the stop's `purpose: 'restart'`, which interrupts the Host's Runs at once as

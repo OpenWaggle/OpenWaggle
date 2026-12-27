@@ -26,7 +26,7 @@ describe('pull_request_create', () => {
 
     expect(draft).toMatchObject({
       isError: true,
-      text: 'OpenWaggle cannot create draft change requests on github.com: its provider does not support it here.',
+      text: 'OpenWaggle cannot create draft pull requests on github.com: GitHub does not offer it.',
     })
     expect(authorize).not.toHaveBeenCalled()
     expect(create).not.toHaveBeenCalled()
@@ -52,8 +52,44 @@ describe('pull_request_create', () => {
       }),
     ])
     expect(messagesOf(authorize)).toEqual([
-      'The agent wants to open a request in acme/app from fix into release, titled "Fix":\n\nWhy',
+      'The agent wants to open a pull request in acme/app from fix into release, titled "Fix":\n\nWhy',
     ])
+  })
+
+  // pull-request-tool-create.ts answered `created` for a request the host had open already.
+  it('says a request was already open, so the agent does not report one it opened', async () => {
+    const notice = '#7 was already open for this branch, so no new one was opened.'
+    const { run } = pullRequestToolsHarness({
+      driver: {
+        create: vi.fn(async () => ({ ...ok(detail()), notice, foundAfter: 'refusal' as const })),
+      },
+      capabilities: CREATES,
+    })
+
+    const result = await run('pull_request_create', { title: 'Fix' })
+
+    expect(parsed(result)).toMatchObject({ created: { number: 7 }, alreadyOpen: true, notice })
+  })
+
+  // pull-request-tool-create.ts set alreadyOpen for any notice, a lost answer's included, though
+  // the request it found may be this create's own.
+  it('says a request found after a lost answer may be its own, not that it was open', async () => {
+    const notice = 'The answer to the create was lost, and #7 is open for this branch.'
+    const { run } = pullRequestToolsHarness({
+      driver: {
+        create: vi.fn(async () => ({
+          ...ok(detail()),
+          notice,
+          foundAfter: 'lost-answer' as const,
+        })),
+      },
+      capabilities: CREATES,
+    })
+
+    const answer = parsed(await run('pull_request_create', { title: 'Fix' }))
+
+    expect(answer).toMatchObject({ maybeOpenedByThisCall: true, notice })
+    expect(answer).not.toHaveProperty('alreadyOpen')
   })
 
   it('needs head when the working tree is on no branch', async () => {
@@ -103,7 +139,7 @@ describe('pull_request_create into another repository', () => {
       }),
     )
     expect(messagesOf(authorize)).toEqual([
-      'The agent wants to open a request in upstream/app from acme/app:fix, titled "Fix".',
+      'The agent wants to open a pull request in upstream/app from acme/app:fix, titled "Fix".',
     ])
     expect(scopeOf(authorize).map((key) => key?.resource)).toEqual([
       'create:github.com/upstream/app',
@@ -155,7 +191,49 @@ describe('pull_request_create into another repository', () => {
       }),
     )
     expect(messagesOf(authorize)).toEqual([
-      'The agent wants to open a request in gitlab.com/acme/other from acme/app:fix, titled "Fix".',
+      'The agent wants to open a merge request in gitlab.com/acme/other from acme/app:fix, titled "Fix".',
     ])
   })
+
+  // pull-request-tool-target.ts, namedRepository: the refusal did not say which character.
+  // namedRepository refused TanStack Source's own `@owner/name`.
+  it('reads @acme/app as TanStack Source writes it', async () => {
+    const create = vi.fn(async () => ok(detail()))
+    const { run } = pullRequestToolsHarness({ driver: { create }, capabilities: CREATES })
+
+    const result = await run('pull_request_create', { title: 'Fix', repository: '@acme/app' })
+
+    expect(result.isError).toBe(false)
+    expect(create).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ targetRepository: GITHUB_REPOSITORY }),
+    )
+  })
+
+  it.each([
+    ['own/er#1', '"#"'],
+    ['own/er@abc', '"@"'],
+    ['own/er?x', '"?"'],
+    ['own/er%23', '"%"'],
+    ['own/e r', '" "'],
+    ['o\twn/er', '"\\t"'],
+  ])(
+    'refuses %s, whose name an approval key would read as syntax, and names %s',
+    async (repository, held) => {
+      const create = vi.fn(async () => ok(detail()))
+      const { run, authorize } = pullRequestToolsHarness({
+        driver: { create },
+        capabilities: CREATES,
+      })
+
+      const result = await run('pull_request_create', { title: 'Fix', repository })
+
+      expect(result).toMatchObject({
+        isError: true,
+        text: `repository must be "owner/name"; "${repository}" is not: a name cannot hold ${held}.`,
+      })
+      expect(authorize).not.toHaveBeenCalled()
+      expect(create).not.toHaveBeenCalled()
+    },
+  )
 })

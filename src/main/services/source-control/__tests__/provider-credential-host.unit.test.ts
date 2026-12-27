@@ -10,6 +10,9 @@ import {
 } from '../provider-credential-host'
 import { memoryTokenStore } from './provider-credential-test-deps'
 
+const GITLAB_REFUSAL =
+  'OpenWaggle keeps no GitLab token: GitLab signs in through glab. Run glab auth login to sign in.'
+
 function overviewDeps(store = memoryTokenStore()) {
   const deps: HostCredentialOverviewDeps = { tokens: async () => store, environment: () => ({}) }
   return { deps, store }
@@ -59,9 +62,9 @@ describe('saving a source-control token from Settings', () => {
       message: 'Choose a host name.',
     },
     {
-      name: 'a provider OpenWaggle resolves no credential for',
+      name: 'a GitLab token, since GitLab signs in through glab alone',
       input: { provider: 'gitlab', host: 'gitlab.com', token: 'glpat_one' },
-      message: 'OpenWaggle does not use tokens for this provider yet.',
+      message: GITLAB_REFUSAL,
     },
     {
       name: 'a request without a provider',
@@ -76,6 +79,16 @@ describe('saving a source-control token from Settings', () => {
     expect(result).toEqual({ ok: false, message })
     expect(JSON.stringify(result)).not.toContain(input.token.trim() || 'never')
     expect(await store.list()).toEqual([])
+  })
+
+  it('removes no GitLab token, since none is ever saved, and says why', async () => {
+    const { deps } = overviewDeps()
+
+    const result = await Effect.runPromise(
+      removeSourceControlHostTokenOperation({ provider: 'gitlab', host: 'gitlab.com' }, deps),
+    )
+
+    expect(result).toEqual({ ok: false, message: GITLAB_REFUSAL })
   })
 
   it("says the store failed without the store's own words", async () => {

@@ -8,6 +8,7 @@ import type {
   LinkedChangeRequestSnapshot,
 } from '@shared/types/linked-change-request'
 import {
+  foldsNameCase,
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
@@ -133,7 +134,7 @@ export function snapshotFromRead(
  */
 function requestIdOf(repository: SourceControlRepositoryIdentity, number: number) {
   const id = `${repository.provider}:${repository.host}/${repository.owner}/${repository.repository}#${number}`
-  return repository.provider === 'github' ? id.toLowerCase() : id
+  return foldsNameCase(repository.provider) ? id.toLowerCase() : id
 }
 
 function contentOf(snapshot: LinkedChangeRequestSnapshot) {

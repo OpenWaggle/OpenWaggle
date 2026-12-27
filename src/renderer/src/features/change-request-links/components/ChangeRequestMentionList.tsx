@@ -7,6 +7,7 @@ import type { MentionCandidate } from '../lib/change-request-mention-items'
 import type { MentionAnchor, MentionPanelProps } from '../model/chunk-peers'
 import {
   ChangeRequestStateGlyph,
+  changeRequestNumber,
   changeRequestPlural,
   changeRequestStateLabel,
 } from './ChangeRequestStateGlyph'
@@ -56,7 +57,9 @@ function MentionRow({
     >
       <ChangeRequestStateGlyph state={item.state} {...(state ? { label: state } : {})} />
       {item.number === null ? null : (
-        <span className="shrink-0 tabular-nums text-text-tertiary">#{item.number}</span>
+        <span className="shrink-0 tabular-nums text-text-tertiary">
+          {changeRequestNumber(item.provider, item.number)}
+        </span>
       )}
       <span className="min-w-0 flex-1 truncate text-text-primary">{item.title}</span>
       {item.linked ? (

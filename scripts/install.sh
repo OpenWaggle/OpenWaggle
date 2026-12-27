@@ -1593,7 +1593,7 @@ elif [ "${PLATFORM}" = "mac" ]; then
   INSTALL_PATH="${INSTALL_DIR}/openwaggle"
   ESCAPED_APP_EXECUTABLE="$(printf '%s' "${APP_EXECUTABLE}" | sed "s/'/'\"'\"'/g")"
   # openwaggle host … and status run the app's binary as Node with the command entry it ships, so it works
-  # in a shell of an ended login, where Electron aborts (ADR 0109). Same text as cli-shim-content.ts.
+  # in a shell of an ended login, where Electron aborts (ADR 0110). Same text as cli-shim-content.ts.
   APP_CLI_BOOT="${APPLICATIONS_DIR}/$(basename "${APP_PATH}")/Contents/Resources/app.asar/out/main/cli-boot.js"
   ESCAPED_APP_CLI_BOOT="$(printf '%s' "${APP_CLI_BOOT}" | sed "s/'/'\"'\"'/g")"
   SHIM_TEMP_PATH="$(mktemp "${INSTALL_DIR}/.openwaggle-cli.XXXXXX")"

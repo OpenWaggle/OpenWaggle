@@ -1,5 +1,5 @@
 /**
- * The Session Host's process record (ADR 0109): its process id, when that process started and its
+ * The Session Host's process record (ADR 0110): its process id, when that process started and its
  * instance id, in a file beside the Host database. A Session Host restart kills a Host that did not
  * exit only when the live process has the recorded start time and the profile's ownership lock is
  * still held, because process ids are reused. The Host writes it once it owns the profile and

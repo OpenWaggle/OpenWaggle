@@ -8,7 +8,7 @@ const logger = createRendererLogger('session-host-restart')
 const NOT_STALE: StaleSessionHostState = { stale: false, restart: { state: 'idle' } }
 
 /**
- * Whether this computer's Session Host is stale and how far a restart got (ADR 0109), read once
+ * Whether this computer's Session Host is stale and how far a restart got (ADR 0110), read once
  * and then followed as main publishes it. Main checks the Host and owns the restart, so every
  * window and Settings show the same.
  */

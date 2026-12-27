@@ -138,11 +138,13 @@ describe('a Git mutation refused because another OpenWaggle process keeps the lo
   it(
     'answers the checkout and the merge of a change request with the sentence',
     async () => {
+      // The checkout takes the lock first. An adoption (`fetch`) reads the host before it, so in
+      // this repository, which has no provider, it would answer that and never reach the lock.
       const checkedOut = await hostAnswers(
         'git:change-request:checkout',
         repository,
         'https://example.test/acme/app/pull/1',
-        'fetch',
+        'checkout',
       )
       const merged = await Effect.runPromise(
         Effect.provide(

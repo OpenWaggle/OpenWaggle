@@ -139,7 +139,7 @@ describe('interrupting every Run at a drain deadline', () => {
     expect(callers).toEqual([{ callerId: APP_UPDATE_CALLER_ID }])
   })
 
-  // ADR 0109: the transcript says the Session Host restart stopped the Run, not the person.
+  // ADR 0110: the transcript says the Session Host restart stopped the Run, not the person.
   it('stops every Run as the Session Host restart, even when one cannot be stopped', async () => {
     mocks.activities.mockReturnValue([{ sessionId: 'session-a' }, { sessionId: 'session-b' }])
     mocks.dispatch.mockImplementation(({ payload }) => {

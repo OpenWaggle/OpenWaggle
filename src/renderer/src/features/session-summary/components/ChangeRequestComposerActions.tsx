@@ -10,6 +10,10 @@ interface ChangeRequestActionModel {
   readonly running: boolean
   readonly branchMissing: boolean
   readonly onCreate: (draft: boolean) => void
+  /** The host has a page that opens a new request from an address; without it, no browser button. */
+  readonly browserPage: boolean
+  /** The host can open a request as a draft; without it, Create draft is not offered. */
+  readonly draftRequests: boolean
   readonly pendingResourceRecord: boolean
   readonly requestCreated: boolean
   readonly onRetryResourceRecord: () => void
@@ -55,19 +59,21 @@ function CreationActions({
   const disabledTitle = model.preflight.nativeCreationBlocked ? model.preflight.message : undefined
   return (
     <>
-      <Button
-        variant="ghost"
-        className="w-full justify-start"
-        disabled={disabled}
-        aria-disabled={ariaDisabled}
-        title={disabledTitle}
-        onClick={() => {
-          if (!model.running) model.onCreate(true)
-        }}
-      >
-        <GitPullRequest className="size-4" />
-        Create draft {model.terminology.shortLabel}
-      </Button>
+      {model.draftRequests ? (
+        <Button
+          variant="ghost"
+          className="w-full justify-start"
+          disabled={disabled}
+          aria-disabled={ariaDisabled}
+          title={disabledTitle}
+          onClick={() => {
+            if (!model.running) model.onCreate(true)
+          }}
+        >
+          <GitPullRequest className="size-4" />
+          Create draft {model.terminology.shortLabel}
+        </Button>
+      ) : null}
       <Button
         variant="subtle"
         className="w-full justify-between"
@@ -123,18 +129,20 @@ export function ChangeRequestComposerActions({ model }: ChangeRequestComposerAct
     <footer className="space-y-1 border-t border-border p-2">
       <PreflightStatus model={model} />
       <PrimaryActions model={model} />
-      <Button
-        variant="ghost"
-        className="w-full justify-start"
-        disabled={!model.browserUrl}
-        aria-disabled={!model.browserUrl || model.running}
-        onClick={() => {
-          if (!model.running && model.browserUrl) model.onOpenBrowser()
-        }}
-      >
-        <ExternalLink className="size-4" />
-        Open {model.terminology.shortLabel} in browser
-      </Button>
+      {model.browserPage ? (
+        <Button
+          variant="ghost"
+          className="w-full justify-start"
+          disabled={!model.browserUrl}
+          aria-disabled={!model.browserUrl || model.running}
+          onClick={() => {
+            if (!model.running && model.browserUrl) model.onOpenBrowser()
+          }}
+        >
+          <ExternalLink className="size-4" />
+          Open {model.terminology.shortLabel} in browser
+        </Button>
+      ) : null}
     </footer>
   )
 }

@@ -1,5 +1,5 @@
 /**
- * What a Session Host restart says to the person (ADR 0109), in a terminal (`openwaggle host
+ * What a Session Host restart says to the person (ADR 0110), in a terminal (`openwaggle host
  * restart`) or in the desktop app (the stale card, the macOS app menu and Settings). Both say the
  * same; each brings its own words for how to try again and what to do when a restart failed, so
  * the commands' bundle holds none of the app's.

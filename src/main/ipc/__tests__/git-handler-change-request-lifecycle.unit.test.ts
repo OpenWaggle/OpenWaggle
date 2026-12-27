@@ -2,6 +2,7 @@ import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
   details,
+  found,
   lifecycleMocks,
   registeredHandler,
   resetLifecycleHandlers,
@@ -17,7 +18,7 @@ describe('session-bound change request lifecycle handlers', () => {
     await expect(
       handler?.({}, 'session-a', '/repo/session-b', 'https://github.com/o/r/pull/7'),
     ).resolves.toMatchObject({ ok: false, code: 'invalid-target' })
-    expect(lifecycleMocks.resolveSourceControlProvider).not.toHaveBeenCalled()
+    expect(lifecycleMocks.resolveSourceControlRepository).not.toHaveBeenCalled()
   })
 
   it('returns multiple same-repository requests and the selected identity', async () => {
@@ -38,7 +39,10 @@ describe('session-bound change request lifecycle handlers', () => {
         changeRequests: [{ title: 'Feature' }, { title: 'Second' }],
       },
     })
-    expect(lifecycleMocks.getChangeRequestDetails).toHaveBeenCalledWith('/repo/session-a', '7')
+    expect(lifecycleMocks.detail.mock.calls[0]?.[0]).toMatchObject({
+      number: 7,
+      workingPath: '/repo/session-a',
+    })
     expect(lifecycleMocks.listResourcePage).toHaveBeenCalledWith('session-a', {
       view: 'change-requests',
       limit: 50,
@@ -56,14 +60,9 @@ describe('session-bound change request lifecycle handlers', () => {
         locator: 'https://github.com/o/r/pull/8',
       }),
     )
-    lifecycleMocks.getChangeRequestDetails.mockResolvedValue({
-      ok: true,
-      changeRequest: details({
-        title: 'Second',
-        url: 'https://github.com/o/r/pull/8',
-        reference: '8',
-      }),
-    })
+    lifecycleMocks.detail.mockResolvedValue(
+      found(details({ title: 'Second', url: 'https://github.com/o/r/pull/8', reference: '8' })),
+    )
     const handler = registeredHandler('git:change-request:panel')
 
     await expect(
@@ -100,7 +99,7 @@ describe('session-bound change request lifecycle handlers', () => {
     await expect(
       handler?.({}, 'session-a', '/repo/session-a', 'https://github.com/o/r/pull/99'),
     ).resolves.toMatchObject({ ok: false, code: 'invalid-target' })
-    expect(lifecycleMocks.getChangeRequestDetails).not.toHaveBeenCalled()
+    expect(lifecycleMocks.detail).not.toHaveBeenCalled()
   })
 
   it('rejects an unrelated request from the same repository', async () => {
@@ -109,7 +108,7 @@ describe('session-bound change request lifecycle handlers', () => {
     await expect(
       handler?.({}, 'session-a', '/repo/session-a', 'https://github.com/o/r/pull/99'),
     ).resolves.toMatchObject({ ok: false, code: 'invalid-target' })
-    expect(lifecycleMocks.getChangeRequestDetails).not.toHaveBeenCalled()
+    expect(lifecycleMocks.detail).not.toHaveBeenCalled()
   })
 
   it('revalidates Session, identity, and head after confirmation before merging', async () => {
@@ -125,20 +124,18 @@ describe('session-bound change request lifecycle handlers', () => {
     ).resolves.toMatchObject({ ok: true, changeRequest: { state: 'merged' } })
 
     expect(lifecycleMocks.verifySessionWorkingPath).toHaveBeenCalledTimes(2)
-    expect(lifecycleMocks.getChangeRequestDetails).toHaveBeenCalledTimes(2)
-    expect(lifecycleMocks.mergeChangeRequest).toHaveBeenCalledWith(
-      '/repo/session-a',
-      '7',
-      'squash',
-      'abc123',
+    expect(lifecycleMocks.detail).toHaveBeenCalledTimes(2)
+    expect(lifecycleMocks.runAction).toHaveBeenCalledWith(
+      expect.objectContaining({ number: 7, workingPath: '/repo/session-a' }),
+      { action: 'merge', method: 'squash', expectedHeadCommit: 'abc123' },
     )
   })
 
   it('fails closed when the head moves while the confirmation is open', async () => {
     lifecycleMocks.showMessageBox.mockResolvedValue({ response: 1 })
-    lifecycleMocks.getChangeRequestDetails
-      .mockResolvedValueOnce({ ok: true, changeRequest: details() })
-      .mockResolvedValueOnce({ ok: true, changeRequest: details({ headCommit: 'moved' }) })
+    lifecycleMocks.detail
+      .mockResolvedValueOnce(found(details()))
+      .mockResolvedValueOnce(found(details({ headCommit: 'moved' })))
     const handler = registeredHandler('git:change-request:merge')
 
     await expect(
@@ -150,16 +147,15 @@ describe('session-bound change request lifecycle handlers', () => {
     ).resolves.toMatchObject({
       ok: false,
       code: 'invalid-target',
-      message: expect.stringContaining('head changed'),
+      message: expect.stringContaining('New commits arrived'),
     })
-    expect(lifecycleMocks.mergeChangeRequest).not.toHaveBeenCalled()
+    expect(lifecycleMocks.runAction).not.toHaveBeenCalled()
   })
 
   it('rejects a merge method that the provider does not report as available', async () => {
-    lifecycleMocks.getChangeRequestDetails.mockResolvedValue({
-      ok: true,
-      changeRequest: details({ merge: { allowed: true, reason: null, methods: ['merge'] } }),
-    })
+    lifecycleMocks.detail.mockResolvedValue(
+      found(details({ merge: { allowed: true, reason: null, methods: ['merge'] } })),
+    )
     const handler = registeredHandler('git:change-request:merge')
 
     await expect(
@@ -174,7 +170,7 @@ describe('session-bound change request lifecycle handlers', () => {
       message: expect.stringContaining('does not support'),
     })
     expect(lifecycleMocks.showMessageBox).not.toHaveBeenCalled()
-    expect(lifecycleMocks.mergeChangeRequest).not.toHaveBeenCalled()
+    expect(lifecycleMocks.runAction).not.toHaveBeenCalled()
   })
 
   it('does not merge when the native confirmation is cancelled', async () => {
@@ -187,6 +183,6 @@ describe('session-bound change request lifecycle handlers', () => {
         method: 'merge',
       }),
     ).resolves.toMatchObject({ ok: false, code: 'cancelled' })
-    expect(lifecycleMocks.mergeChangeRequest).not.toHaveBeenCalled()
+    expect(lifecycleMocks.runAction).not.toHaveBeenCalled()
   })
 })

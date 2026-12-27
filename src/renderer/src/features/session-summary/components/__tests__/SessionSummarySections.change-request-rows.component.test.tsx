@@ -142,6 +142,22 @@ describe('Session Summary change request rows', () => {
     expect(open.openOnWebsite).toHaveBeenCalledWith(url)
   })
 
+  // Failed against urlHost in change-request-attention.ts, which dropped the port, so a remote on
+  // :8443 never matched its own request and the row fell back to the address's host.
+  it("names the remote's provider for a request on the remote's host and port", () => {
+    const open = opener('inspector')
+    render(
+      <ChangeRequestLinkRow
+        label="Change request"
+        url="https://git.corp.example:8443/o/r/-/merge_requests/9"
+        remote={{ id: 'gitlab', host: 'git.corp.example:8443' }}
+        opener={open}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Open on GitLab' })).toBeInTheDocument()
+  })
+
   it('shows a source-control attention row even before a provider is known', () => {
     renderWithQueryClient(
       <WorkspaceSummarySection
@@ -156,7 +172,9 @@ describe('Session Summary change request rows', () => {
       />,
     )
 
-    expect(screen.getByText('Is git.corp.example GitHub or GitLab?')).toBeInTheDocument()
+    expect(
+      screen.getByText('Is git.corp.example GitHub, GitLab or TanStack Source?'),
+    ).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Create PR' })).toBeNull()
   })
 

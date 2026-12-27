@@ -25,7 +25,7 @@ export interface SourceControlToolInput {
 }
 
 const DESCRIPTION =
-  'Read and configure how OpenWaggle reaches the source control host (GitHub or GitLab, including self-hosted) behind this Session\'s git remote. "status" is read-only: remote, host provider and how it was decided, repository, CLI and signed-in accounts, the current branch\'s change request, the change request open destination, and any attention with a nextStep. Use it to diagnose "View PR/MR doesn\'t work". "configure" applies one persistent change the user asked for and asks them to authorize it: "set-host-provider" or "declare-project-host" for a host like "git.acme.io", "set-open-destination" ("inspector" or "website" at a scope), or "set-repository-account". It never signs in or reads tokens; when status says not-signed-in, tell the user how to sign in.'
+  'Read and configure how OpenWaggle reaches the source control host (GitHub, GitLab or TanStack Source, including self-hosted) behind this Session\'s git remote. "status" is read-only: remote, host provider and how it was decided, repository, CLI and signed-in accounts, the current branch\'s change request, the change request open destination, and any attention with a nextStep. Use it to diagnose "View PR/MR doesn\'t work". "configure" applies one persistent change the user asked for and asks them to authorize it: "set-host-provider" or "declare-project-host" for a host like "git.acme.io", "set-open-destination" ("inspector" or "website" at a scope), or "set-repository-account". It never signs in or reads tokens; when status says not-signed-in, tell the user how to sign in.'
 
 async function execute(
   input: SourceControlToolInput,

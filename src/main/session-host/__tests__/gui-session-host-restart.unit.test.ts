@@ -47,7 +47,7 @@ function harness(
   return { dependencies, published, service: createGuiSessionHostRestart(dependencies) }
 }
 
-describe('the window’s stale Session Host check (ADR 0109)', () => {
+describe('the window’s stale Session Host check (ADR 0110)', () => {
   it('shows the card for a Host whose lookup fails while the window’s works', async () => {
     const { service, published, dependencies } = harness({ host: 'failed' })
     await service.check()
@@ -181,7 +181,7 @@ describe('the window’s stale Session Host check (ADR 0109)', () => {
   })
 })
 
-describe('Restart Session Host from the window (ADR 0109)', () => {
+describe('Restart Session Host from the window (ADR 0110)', () => {
   it('clears the card once a fresh Host answers, and says how many Runs stopped', async () => {
     const { service, published } = harness()
     await service.restart('window')

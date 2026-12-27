@@ -190,6 +190,7 @@ export async function readPullRequest(env: PullRequestToolEnv, params: PullReque
   if (firstFailure && reads.every((read) => !read.ok)) return firstFailure
   return answered({
     request: request.value.label,
+    provider: request.value.target.repository.provider,
     ...Object.fromEntries(
       sections.map((section, index) => {
         const read = reads[index]

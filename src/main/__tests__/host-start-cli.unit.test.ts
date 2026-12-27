@@ -41,7 +41,7 @@ describe('openwaggle host start', () => {
   })
 })
 
-describe('openwaggle host start and a stale Host (ADR 0109)', () => {
+describe('openwaggle host start and a stale Host (ADR 0110)', () => {
   function staleDependencies(
     output: string[],
     work: { activeRuns: number | null; runningActions: number },

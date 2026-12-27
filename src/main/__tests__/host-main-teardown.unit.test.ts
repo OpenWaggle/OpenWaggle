@@ -2,7 +2,7 @@ import * as Exit from 'effect/Exit'
 import { describe, expect, it, vi } from 'vitest'
 import { hostMainTeardown } from '../host-main-teardown'
 
-describe('hostMainTeardown (ADR 0109)', () => {
+describe('hostMainTeardown (ADR 0110)', () => {
   it.each([
     ["exits at once with the Host's code 0", 0, Exit.void, 0],
     ["exits with the Host's own code", 75, Exit.void, 75],

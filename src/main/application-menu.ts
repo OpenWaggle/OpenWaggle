@@ -4,7 +4,7 @@ import type { ShellMenuItem } from './ports/desktop-shell/menus'
 import { restartSessionHostFromMenu } from './session-host/gui-session-host-restart-entry'
 
 /**
- * Restart Session Host (ADR 0109), in a group of its own above Hide. Its ellipsis says it can ask
+ * Restart Session Host (ADR 0110), in a group of its own above Hide. Its ellipsis says it can ask
  * first: with active Runs it asks whether to stop them. Packaged Windows and Linux have no app
  * menu, so there it is only in Settings > General.
  */

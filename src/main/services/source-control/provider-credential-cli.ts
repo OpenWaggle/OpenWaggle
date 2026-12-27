@@ -30,6 +30,19 @@ const CLI_RULES: Readonly<Record<SourceControlProviderId, ProviderCliRules | nul
     ],
   },
   gitlab: null,
+  // `src auth token` takes gh's flags; `src auth switch` is never run (ADR 0109).
+  'tanstack-source': {
+    cli: 'src',
+    accounts: (hosts, host) =>
+      hosts['tanstack-source'].find((entry) => entry.host === host)?.accounts ?? [],
+    tokenArgs: (host, login) => [
+      'auth',
+      'token',
+      '--hostname',
+      host,
+      ...(login === null ? [] : ['--user', login]),
+    ],
+  },
 }
 
 /** The CLI that is the provider's last credential source; null when OpenWaggle resolves none. */

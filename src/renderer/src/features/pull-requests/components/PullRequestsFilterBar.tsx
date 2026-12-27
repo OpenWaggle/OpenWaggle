@@ -7,6 +7,7 @@ import {
   chipValue,
   FILTER_CHIPS,
   FILTER_NAMES,
+  offersFilter,
   type PullRequestFilterChip as Chip,
   setFilterCount,
 } from '../lib/pull-request-filters'
@@ -20,7 +21,7 @@ const CLEAR_ALL_FROM = 2
 
 /**
  * Story 36's filters under the tabs: one quiet "+ Filter" chip whose menu lists the filters not
- * set, a solid chip with its value and a clear control for each one set, and Clear all once two or
+ * set that some host's requests can answer, a solid chip with its value and a clear control for each one set, and Clear all once two or
  * more are on (the host menu in the bar counts). A filter chosen from the menu shows as a chip at
  * once with its choices open; closed without a choice, it goes, and focus returns to "+ Filter".
  */
@@ -28,7 +29,9 @@ export function PullRequestsFilterBar({ lists }: { readonly lists: PullRequestLi
   const choice = usePullRequestsViewStore((state) => state.filters)
   const setFilter = usePullRequestsViewStore((state) => state.setFilter)
   const clearFilters = usePullRequestsViewStore((state) => state.clearFilters)
-  const loaded = loadedValues([lists.review.result, lists.mine.result, lists.involved.result])
+  const results = [lists.review.result, lists.mine.result, lists.involved.result]
+  const loaded = loadedValues(results)
+  const parts = results.flatMap((result) => result?.hosts ?? [])
   const projects = useProjects(loaded.projects)
   const [adding, setAdding] = useState(false)
   /** The chip whose choices are open: a set filter, or one just chosen from "+ Filter". */
@@ -37,7 +40,10 @@ export function PullRequestsFilterBar({ lists }: { readonly lists: PullRequestLi
   const refocusAdd = useRef(false)
   const value = (chip: Chip) => chipValue(chip, choice, projects.label)
   const shown = FILTER_CHIPS.filter((chip) => value(chip) !== null || chip === openChip)
-  const unset = FILTER_CHIPS.filter((chip) => value(chip) === null && chip !== openChip)
+  // A filter that is on stays shown, so a saved view's filter can still be cleared.
+  const unset = FILTER_CHIPS.filter(
+    (chip) => value(chip) === null && chip !== openChip && offersFilter(chip, parts),
+  )
 
   // A chip that goes (cleared, or closed with no choice) hands focus to "+ Filter".
   useEffect(() => {

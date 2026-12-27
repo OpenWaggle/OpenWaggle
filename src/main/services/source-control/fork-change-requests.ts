@@ -8,6 +8,7 @@ import {
 } from '@shared/types/change-request-driver'
 import { type ChangeRequestSummary, vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import type {
+  ChangeRequestCreation,
   SourceControlAttention,
   SourceControlHostState,
   SourceControlProviderInfo,
@@ -179,6 +180,7 @@ export interface OpenChangeRequestState {
   readonly changeRequest: VcsChangeRequest | null
   readonly changeRequestAttention: SourceControlAttention | null
   readonly changeRequestAccount: string | null
+  readonly changeRequestCreation?: ChangeRequestCreation | null
   readonly sourceControlProvider?: SourceControlProviderInfo
   readonly sourceControlHost?: SourceControlHostState
 }

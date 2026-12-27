@@ -2,7 +2,7 @@ import * as Redacted from 'effect/Redacted'
 import { describe, expect, it } from 'vitest'
 import type { ProviderCredential } from '../provider-credential'
 import { providerCredentialShellEnvironment } from '../provider-credential-environment'
-import { providerCredentialAccessHint } from '../provider-credential-text'
+import { providerCredentialAccessHint } from '../provider-credential-hint'
 
 function credential(overrides: Partial<ProviderCredential> = {}) {
   const value: ProviderCredential = {

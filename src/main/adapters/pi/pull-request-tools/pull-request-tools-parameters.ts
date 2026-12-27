@@ -256,14 +256,14 @@ export const PULL_REQUEST_TOOL_PARAMETERS = {
 const WRITE_NOTE = 'Asks the user unless the Session is YOLO.'
 /** Said once, in the tools the agent would otherwise reach for `gh pr` or `glab mr` to do. */
 const NOT_THE_SHELL =
-  "Prefer these pull_request_* tools to gh or glab in the shell: they use the same account and cache as OpenWaggle's interface."
+  "Prefer these pull_request_* tools to gh, glab or src in the shell: they use the same account and cache as OpenWaggle's interface."
 
 /** The tools, in the order they register, under one announcement line (source_control's). */
 export const PULL_REQUEST_TOOLS = [
   {
     name: 'pull_request_read',
     label: 'Read pull request',
-    description: `Read a pull request (GitHub) or merge request (GitLab) in one call. ${NOT_THE_SHELL} ${TARGET_NOTE} sections: summary (state, headCommit, merge readiness, description), conversation, threads (review threads with ids), checks, files (paged), diff (patches; path for one file). A cut section says how to ask for the rest.`,
+    description: `Read a pull request (GitHub, TanStack Source) or merge request (GitLab) in one call. ${NOT_THE_SHELL} ${TARGET_NOTE} sections: summary (state, headCommit, merge readiness, description), conversation, threads (review threads with ids), checks, files (paged), diff (patches; path for one file). A cut section says how to ask for the rest.`,
     parameters: readParameters,
   },
   {

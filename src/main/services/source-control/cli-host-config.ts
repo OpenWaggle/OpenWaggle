@@ -24,14 +24,23 @@ export interface GitlabCliHost {
   readonly accounts: readonly SourceControlProviderAccount[]
 }
 
+/** A host TanStack Source's `src` holds a login for. */
+export interface TanstackSourceCliHost {
+  readonly host: string
+  readonly accounts: readonly SourceControlProviderAccount[]
+}
+
+/** The hosts each provider's CLI is configured for, keyed by provider id. */
 export interface SourceControlCliHosts {
   readonly github: readonly GithubCliHost[]
   readonly gitlab: readonly GitlabCliHost[]
+  readonly 'tanstack-source': readonly TanstackSourceCliHost[]
 }
 
 export interface SourceControlCliConfigDirectories {
   readonly gh: readonly string[]
   readonly glab: readonly string[]
+  readonly src: readonly string[]
 }
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
@@ -132,20 +141,51 @@ function parseGitlabHosts(config: Readonly<Record<string, unknown>> | null) {
   return result
 }
 
+/** A `src` host entry's account members, each still unchecked; its token is never read. */
+interface TanstackSourceHostEntryFields {
+  readonly user?: unknown
+  readonly users?: unknown
+}
+
 /**
- * The hosts gh and glab are configured for, read from their config files without any network
- * call. Tokens are never read into the result.
+ * `src` keeps one JSON key per host in `hosts.json`: the active login in `user`, the others as
+ * the keys of `users`. A host with no login is left out.
+ */
+function parseTanstackSourceHosts(config: Awaited<ReturnType<typeof readFirstYaml>>) {
+  const result: TanstackSourceCliHost[] = Object.entries(config ?? {})
+    .slice(0, MAX_CLI_HOSTS)
+    .flatMap(([host, entry]) => {
+      if (!isRecord(entry) || !isSourceControlHostName(sourceControlHostKey(host))) return []
+      const fields: TanstackSourceHostEntryFields = entry
+      const active = nonEmptyString(fields.user)
+      if (active === null) return []
+      const others = isRecord(fields.users) ? Object.keys(fields.users) : []
+      const logins = [active, ...others.filter((login) => login !== active)]
+      const accounts = logins
+        .slice(0, MAX_ACCOUNTS_PER_HOST)
+        .map((login) => ({ login, active: login === active }))
+      return [{ host: sourceControlHostKey(host), accounts }]
+    })
+  return result
+}
+
+/**
+ * The hosts gh, glab and src are configured for, read from their config files without any
+ * network call. Tokens are never read into the result.
  */
 export async function readSourceControlCliHosts(
   directories: SourceControlCliConfigDirectories = getSourceControlCliConfigDirectories(),
 ) {
-  const [gh, glab] = await Promise.all([
+  // `hosts.json` is JSON, which the YAML parser reads too.
+  const [gh, glab, src] = await Promise.all([
     readFirstYaml(directories.gh, 'hosts.yml'),
     readFirstYaml(directories.glab, 'config.yml'),
+    readFirstYaml(directories.src, 'hosts.json'),
   ])
   const hosts: SourceControlCliHosts = {
     github: parseGithubHosts(gh),
     gitlab: parseGitlabHosts(glab),
+    'tanstack-source': parseTanstackSourceHosts(src),
   }
   return hosts
 }

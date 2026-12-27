@@ -20,6 +20,14 @@ export const isKnownGitHubHost: GitHubHostTest = (host) =>
  */
 export const answeredByGitHub: GitHubHostTest = () => true
 
+/**
+ * Whether a provider's owner and repository names ignore case: GitHub's and TanStack Source's do
+ * (`/Acme/App` and `/acme/app` are one repository), GitLab's do not.
+ */
+export function foldsNameCase(provider: LinkedChangeRequestProviderId | null) {
+  return provider === 'github' || provider === 'tanstack-source'
+}
+
 /** Paths of a change request, by provider. Anything after the number (`/files`) is ignored. */
 const TANSTACK_SOURCE_PATH = /^\/@([^/]+)\/([^/]+)\/pull\/(\d+)(?:\/.*)?$/u
 const GITHUB_PATH = /^\/([^/@][^/]*)\/([^/]+)\/pull\/(\d+)(?:\/.*)?$/u
@@ -32,6 +40,19 @@ interface PathShape {
   readonly provider: LinkedChangeRequestProviderId
   readonly pattern: RegExp
   readonly canonicalPath: (owner: string, repository: string, number: number) => string
+}
+
+/**
+ * A repository's path on its provider's website: TanStack Source puts an `@` before the owner
+ * (`/@owner/repo`), GitHub and GitLab do not.
+ */
+export function repositoryWebPath(repository: {
+  readonly provider: LinkedChangeRequestProviderId
+  readonly owner: string
+  readonly repository: string
+}) {
+  const at = repository.provider === 'tanstack-source' ? '@' : ''
+  return `/${at}${repository.owner}/${repository.repository}`
 }
 
 const PATH_SHAPES: readonly PathShape[] = [
@@ -52,6 +73,21 @@ const PATH_SHAPES: readonly PathShape[] = [
     canonicalPath: (owner, repository, number) => `/${owner}/${repository}/pull/${number}`,
   },
 ]
+
+/** The web address of request `number` of `repository`, in its provider's canonical shape. */
+export function changeRequestWebUrl(
+  repository: {
+    readonly provider: LinkedChangeRequestProviderId
+    readonly host: string
+    readonly owner: string
+    readonly repository: string
+  },
+  number: number,
+) {
+  const shape = PATH_SHAPES.find((entry) => entry.provider === repository.provider)
+  const path = shape?.canonicalPath(repository.owner, repository.repository, number) ?? ''
+  return `https://${repository.host}${path}`
+}
 
 /** A web URL OpenWaggle may store: http(s), with a host and no credentials in it. */
 function webUrl(raw: string) {
@@ -154,15 +190,16 @@ export function linkedChangeRequestIdentityOf(
 /**
  * The key one request has in every Session it is linked to. A request whose URL has a known shape
  * is keyed by that shape, host, repository and number, whatever URL form it came in and whether or
- * not its host was accepted as a provider's; a plain link by its URL. Only a GitHub key is
- * lower-cased: GitHub paths are case-insensitive, GitLab and TanStack Source paths are not.
+ * not its host was accepted as a provider's; a plain link by its URL. A GitHub or TanStack Source
+ * key is lower-cased, since their names ignore case ({@link foldsNameCase}); a GitLab key is not.
+ * Migration 106 lower-cased the TanStack Source keys stored before.
  */
 export function linkedChangeRequestKey(identity: LinkedChangeRequestIdentity) {
   const { host, owner, repository, number } = identity
   const shape = pathShapeOf(webUrl(identity.url)?.pathname ?? '')
   if (shape !== null && host !== null && owner !== null && repository !== null && number !== null) {
     const key = `${shape}:${host}/${owner}/${repository}#${number}`
-    return shape === 'github' ? key.toLowerCase() : key
+    return foldsNameCase(shape) ? key.toLowerCase() : key
   }
   return `url:${identity.url}`
 }

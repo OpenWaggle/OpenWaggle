@@ -136,7 +136,7 @@ describe('unshipped package patterns', () => {
   })
 })
 
-// ADR 0109: the macOS shim runs `openwaggle host …` and `status` with the app's binary as Node, through the
+// ADR 0110: the macOS shim runs `openwaggle host …` and `status` with the app's binary as Node, through the
 // command entry the standalone build runs (ADR 0095), so the app ships it.
 describe("the desktop app's files", () => {
   it("keep the command bundles the shim's host commands run", () => {

@@ -95,6 +95,20 @@ describe('change-request service reads', () => {
       message: 'boom',
     })
   })
+
+  // change-request-service-cache.ts, settledOutcome: redactSensitiveText knew no provider token.
+  it('redacts a provider token in the error a driver throws', async () => {
+    const driver = fakeDriver({
+      detail: vi.fn(async () => {
+        throw new Error(`GET failed for tsp_${'q7Hk2LmZ'.repeat(4)}`)
+      }),
+    })
+    const { service } = serviceWith([driver])
+
+    await expect(service.detail(REQUEST)).resolves.toMatchObject({
+      message: 'GET failed for [REDACTED_TOKEN]',
+    })
+  })
 })
 
 describe('change-request service writes', () => {
@@ -200,7 +214,7 @@ describe('change-request service drivers and capabilities', () => {
     await expect(service.detail(gitlab)).resolves.toMatchObject({
       ok: false,
       code: 'unsupported',
-      message: expect.stringContaining('gitlab'),
+      message: 'OpenWaggle cannot read GitLab requests on github.com yet.',
     })
     await expect(service.checks(REQUEST)).resolves.toMatchObject({
       ok: false,

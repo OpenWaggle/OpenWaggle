@@ -1,5 +1,5 @@
 /**
- * Where the window reaches its stale Session Host check and Restart Session Host (ADR 0109). The
+ * Where the window reaches its stale Session Host check and Restart Session Host (ADR 0110). The
  * service and the restart it runs load on first use, never on the window's way up.
  */
 import { getFocusedRendererWindow, showMessageBox } from '../desktop-ui'

@@ -285,7 +285,7 @@ export function startRemoteSessionHostRendererBridge(
       hostGone: { worthProbing: relaysActiveRuns, onGone: settleRunsLostWithHost },
       onSnapshot: (snapshots, context) => {
         void reconcileDesktopNotifications()
-        // A new Host instance: the stale card shows only for a Host checked now (ADR 0109).
+        // A new Host instance: the stale card shows only for a Host checked now (ADR 0110).
         if (context.hostRestarted) checkStaleSessionHost()
         return reconcileRemoteRunSnapshots(snapshots, context)
       },

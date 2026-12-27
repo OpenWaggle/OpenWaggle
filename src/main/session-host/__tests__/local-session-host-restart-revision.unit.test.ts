@@ -53,7 +53,7 @@ function decodeResponse(response: unknown) {
 }
 
 /**
- * Revision 41 (ADR 0109): `local-host-v1` status and the restart stop. A revision-40 Host decodes
+ * Revision 41 (ADR 0110): `local-host-v1` status and the restart stop. A revision-40 Host decodes
  * the request exactly and would reject both, so they go only to a revision-41 Host.
  */
 describe('Local Session Host restart revision (41)', () => {

@@ -4,6 +4,7 @@ import type {
 } from '@shared/types/change-request'
 import {
   approvalRepository,
+  requestNoun,
   authorizePullRequestWrite,
   type PullRequestWrite,
 } from './pull-request-tool-authorize'
@@ -11,7 +12,7 @@ import { unsupportedWrite } from './pull-request-tool-capabilities'
 import type { PullRequestToolEnv } from './pull-request-tool-context'
 import { answered, failed } from './pull-request-tool-result'
 import { summaryRow } from './pull-request-tool-sections'
-import { namedRepository, sessionSourceControl } from './pull-request-tool-target'
+import { labelOf, namedRepository, sessionSourceControl } from './pull-request-tool-target'
 import type { PullRequestCreateParameters } from './pull-request-tools-parameters'
 
 /*
@@ -82,8 +83,9 @@ function createWrite(payload: OpenChangeRequestPayload, target: SourceControlRep
       : `${payload.headRepository}:${payload.headRef}`
   const write: PullRequestWrite = {
     grant: 'create',
+    provider: target.provider,
     resource: `${target.host}/${nameOf(target)}`,
-    action: `open a ${payload.draft === true ? 'draft ' : ''}request in ${approvalRepository(target)} from ${from}${into}, titled "${payload.title}"`,
+    action: `open a ${payload.draft === true ? 'draft ' : ''}${requestNoun(target.provider)} in ${approvalRepository(target)} from ${from}${into}, titled "${payload.title}"`,
     ...(payload.body === undefined ? {} : { content: payload.body }),
   }
   return write
@@ -139,8 +141,15 @@ export async function createPullRequest(
     title: created.value.title,
   })
   return answered({
+    request: labelOf(target, created.value.number),
+    provider: target.provider,
     created: summaryRow(created.value, false),
     headCommit: created.value.headCommit,
     linkedToSession: linked === 'linked' || linked === 'unchanged',
+    // The head's open request found after a refusal (this create opened nothing) or after a lost
+    // answer (it may be this create's own).
+    ...(created.foundAfter === 'refusal' ? { alreadyOpen: true } : {}),
+    ...(created.foundAfter === 'lost-answer' ? { maybeOpenedByThisCall: true } : {}),
+    ...(created.notice === undefined ? {} : { notice: created.notice }),
   })
 }

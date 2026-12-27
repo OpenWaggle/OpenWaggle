@@ -10,6 +10,7 @@ import {
   GitPullRequestDraft,
 } from 'lucide-react'
 import { type ReactNode, useState } from 'react'
+import { headBranchLabel } from '@/features/change-request-inspector/model'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import {
@@ -172,7 +173,7 @@ function DetailHeaderFacts({
         {/* "from" wraps with its branch, never alone at a line's end. */}
         <span className="inline-flex min-w-0 items-center gap-x-1.5">
           <span>from</span>
-          <BranchName name={detail.headRef} />
+          <BranchName name={headBranchLabel(detail)} />
         </span>
         <DetailsToggle open={details.open} onToggle={details.onToggle} />
       </p>
