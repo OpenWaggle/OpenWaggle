@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { windowRole } from '@/shared/lib/window-role'
 import { AppErrorBoundary } from '@/shared/ui/AppErrorBoundary'
+import { TooltipHost } from '@/shared/ui/TooltipHost'
 import { App } from './App'
 import { startInitialRouteLoad } from './router'
 import { restoreCachedAppearancePreferences } from './shared/lib/appearance-preferences-runtime'
@@ -23,6 +24,7 @@ function startApp() {
     <StrictMode>
       <AppErrorBoundary>
         <App />
+        <TooltipHost />
       </AppErrorBoundary>
     </StrictMode>,
   )
