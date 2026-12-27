@@ -192,6 +192,16 @@ function rememberedCliInstalled(cli: SourceControlCli) {
 }
 
 /**
+ * A host with a credential in use, or, for a provider OpenWaggle resolves no credential for
+ * (GitLab: glab keeps its own sign-in), one whose installed CLI is signed in to it.
+ */
+function isConnected(entry: SourceControlHostEntry) {
+  if (entry.unsupported) return false
+  if (entry.credential !== null) return entry.credential.inUse !== null
+  return entry.cliInstalled && entry.accounts.length > 0
+}
+
+/**
  * The hosts the Pull requests page reads (ADR 0108): each with a decided provider and a
  * credential in use now, and github.com when only an environment token names it. None when
  * nothing is connected, so a person with no account makes no host call; one who signs in later
@@ -212,7 +222,7 @@ export async function connectedChangeRequestHosts(
   }
   const overview = await listSourceControlHosts(access, listedDeps, credentialDeps)
   const hosts = overview.hosts.flatMap((entry) =>
-    entry.provider === null || entry.unsupported || (entry.credential?.inUse ?? null) === null
+    entry.provider === null || !isConnected(entry)
       ? []
       : [{ provider: entry.provider, host: entry.host }],
   )

@@ -53,3 +53,45 @@ describe('the hosts the Pull requests page reads', () => {
     ])
   })
 })
+
+/*
+ * A GitLab host has no credential OpenWaggle resolves (glab keeps its own sign-in), so
+ * source-control-hosts-list.ts dropped every one and the page said no host was connected while
+ * Settings showed it signed in (found with the fake glab, #702 stage 3).
+ */
+function gitlabHosts(input: {
+  readonly accounts: readonly { readonly login: string; readonly active: boolean }[]
+  readonly installed: boolean
+}) {
+  const { access } = memoryAccess({})
+  return connectedChangeRequestHosts(
+    access,
+    {
+      readCliHosts: async () => ({
+        github: [],
+        gitlab: [{ host: 'gitlab.acme.io', sshHost: null, accounts: input.accounts }],
+        'tanstack-source': [],
+      }),
+      isCliInstalled: async () => input.installed,
+    },
+    { tokens: async () => memoryTokenStore([]), environment: () => ({}) },
+  )
+}
+
+describe('the GitLab hosts the Pull requests page reads', () => {
+  it('take a host glab is signed in to', async () => {
+    await expect(
+      gitlabHosts({ accounts: [{ login: 'mona', active: true }], installed: true }),
+    ).resolves.toEqual([{ provider: 'gitlab', host: 'gitlab.acme.io' }])
+  })
+
+  it('leave out a host glab lists without a sign-in', async () => {
+    await expect(gitlabHosts({ accounts: [], installed: true })).resolves.toEqual([])
+  })
+
+  it('leave out every host when glab is not installed', async () => {
+    await expect(
+      gitlabHosts({ accounts: [{ login: 'mona', active: true }], installed: false }),
+    ).resolves.toEqual([])
+  })
+})
