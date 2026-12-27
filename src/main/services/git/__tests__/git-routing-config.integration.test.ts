@@ -65,6 +65,11 @@ describe("the repository's routing config", () => {
       'http.https://example.test/.sslnoverify',
     ],
     ['a key that only looks harmless', '[http]\n\tpostBufferProxy = x\n', 'http.postbufferproxy'],
+    [
+      'a routing key under an address that ends in a harmless word',
+      '[http "https://example.test/x.version"]\n\tproxy = http://127.0.0.1:9\n',
+      'http.https://example.test/x.version.proxy',
+    ],
   ])('finds %s', async (_case, text, key) => {
     const { folder, config } = await project()
     await appendFile(config, text)

@@ -19,7 +19,7 @@ const URL = 'https://source.example.test/@acme/app.git'
 describe('signInToPush', () => {
   // push-routing-check.ts answered GITHUB_CHANGE_REQUESTS_UNAVAILABLE, a sentence about the pull
   // and merge request support, for a push the check could not run for.
-  it('says it did not push with its token when the config check cannot load', async () => {
+  it('says it did not push when the config check cannot load', async () => {
     const signIn = vi.fn(async () => ({
       credential: { host: 'source.example.test', token: 'tsp_Saved0Token' },
       advice: null,
@@ -28,7 +28,7 @@ describe('signInToPush', () => {
     const { refusal } = await signInToPush('/repo', 'origin', URL, signIn)
 
     expect(refusal).toBe(
-      "OpenWaggle could not check this repository's Git config, so it did not push with its token. Reinstalling may help.",
+      "OpenWaggle could not check this repository's Git config, so it did not push. Reinstalling may help.",
     )
   })
 
