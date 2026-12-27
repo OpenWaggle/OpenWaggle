@@ -17,14 +17,16 @@ import { mergeMethodsOf, SquashRuleFields, squashRuleSelection } from './gitlab-
 import { restWrite } from './gitlab-driver-mutation'
 
 /*
- * A merge, or auto-merge, with the method the person chose. GitLab's merge call checks the account,
- * the request and the `sha` pin first, then applies `squash` only when it is true
- * (`merge_request.update(squash: params[:squash]) if params[:squash]`, lib/api/merge_requests.rb at
- * 16.3 and 17.11), then merges. So a squash merge sends `squash: true` and GitLab sets the flag
- * itself after its checks. When the stored flag was off and GitLab then refuses the merge with a
- * reason (a 422 can come before or after that write), the flag is put back off; a refusal from one
- * of the checks before it (the bare 405, the `sha` pin, the account) writes nothing, and a lost
- * answer writes nothing and says the request may now be set to squash. `squash: false` leaves the
+ * A merge, or auto-merge, with the method the person chose. GitLab's merge call applies `squash`
+ * only when it is true (`merge_request.update(squash: params[:squash]) if params[:squash]`,
+ * lib/api/merge_requests.rb), so a squash merge sends `squash: true` and GitLab sets the flag
+ * itself. When it does changed between 18.8 and 18.11: up to 18.8 after `not_allowed!` (the bare
+ * 405) and the first 422, from 18.11 before them (`build_merge_params`, then `execute_merge`), so
+ * on a newer host a squash merge of a draft or of a request with a running pipeline sets the flag
+ * and is refused. So after a refused squash merge of a request whose flag was off, whatever the
+ * answer, the flag is read again and put back off only when it is now on; when that fails, or the
+ * read does, or the merge's answer was lost (nothing more is written then), the failure says the
+ * request may now be set to squash. `squash: false` leaves the
  * request's stored flag to decide, and a project that encourages squashing creates requests with it
  * on, so a merge commit on such a request first clears the flag (`PUT merge_requests/:iid {squash:
  * false}`), after checking that the head is still the one the person read, since that write takes
@@ -152,9 +154,24 @@ async function afterClearedFlag(
   )
 }
 
+const SquashFlag = mergeRequestReply(Schema.Struct({ squash: Schema.Boolean }))
+
+/** The request's stored squash flag as GitLab has it now. */
+async function storedSquash(api: GitlabApi, target: ChangeRequestTarget) {
+  const read = await api.graphql({
+    query: mergeRequestQuery('squash'),
+    variables: mergeRequestVariables(target),
+    schema: SquashFlag,
+  })
+  if (!read.ok) return null
+  const request = mergeRequestOf(target, read.value)
+  return request.ok ? request.value.squash : null
+}
+
 /**
- * A squash merge refused when the stored flag was off: GitLab may have set it after its checks,
- * so it goes back off, or the failure says it may now be set to squash.
+ * A squash merge refused when the stored flag was off: GitLab may have set it on the way to the
+ * refusal (before the bare 405 from 18.11), so it is read again and put back off only when it is on,
+ * which asks for the edit right only when there is something to undo.
  */
 async function afterSquashRefused(
   api: GitlabApi,
@@ -164,9 +181,9 @@ async function afterSquashRefused(
 ) {
   const MAY_BE_SET = 'GitLab may have set the merge request to squash its commits.'
   if (merged.code === 'unknown') return withSentence(refused, MAY_BE_SET)
-  // GitLab's checks before it writes the flag: the account, the bare 405 and the `sha` pin.
-  if (merged.code !== 'rejected' || merged.message === NOT_ALLOWED) return refused
-  if (HEAD_MOVED.test(merged.message)) return refused
+  const squash = await storedSquash(api, target)
+  if (squash === false) return refused
+  if (squash === null) return withSentence(refused, MAY_BE_SET)
   const restored = await setSquashFlag(api, target, false)
   return restored.ok
     ? refused

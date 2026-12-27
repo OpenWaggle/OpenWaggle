@@ -14,6 +14,7 @@ import {
   ranWithout,
   TARGET,
 } from './gitlab-driver-fixtures'
+import { LIVE_NOT_ALLOWED } from './gitlab-live-replies'
 
 /*
  * gitlab-driver-merge.ts, the squash flag a refused squash merge may leave behind: GitLab stores
@@ -46,27 +47,64 @@ const mergeWith = (method: 'merge' | 'squash') =>
 
 const SQUASH_MERGE = ['PUT', `${MR}/merge`, { sha: HEAD, squash: true }]
 
+/** The stored flag as the read after a refusal finds it. */
+const flagNow = (squash: boolean) => mergeRequestData({ squash })
+
+/** The REST writes a merge sent, its GraphQL reads left out. */
+function restWrites(calls: ReturnType<typeof fakeGlab>['calls']) {
+  return sent(calls).filter(([method]) => method === 'PUT')
+}
+
+const NOT_NOW =
+  'GitLab cannot merge this merge request now (405 Method Not Allowed). Read it again to see what blocks the merge.'
+
 describe('the squash flag around a GitLab merge', () => {
   // gitlab-driver-merge.ts afterSquashRefused: `const restored = await setSquashFlag(api, target, false)`.
-  it('afterSquashRefused puts the flag back off when GitLab refuses the merge with a reason', async () => {
+  it('afterSquashRefused puts back the flag GitLab 19.6 set before its bare 405', async () => {
+    // A squash merge of a draft whose flag was off: GitLab 18.11 and later store the flag, then
+    // answer 405, as the sandbox did on 19.6 (the reply is the one recorded there).
     const { driver, calls } = gitlab([
       squashState(false, false),
-      http(422, { message: 'Branch cannot be merged' }),
+      LIVE_NOT_ALLOWED,
+      flagNow(true),
       ok({ iid: 7, squash: false }),
     ])
     expect(await driver.runAction?.(TARGET, mergeWith('squash'))).toEqual({
       ok: false,
       code: 'rejected',
-      message: 'Branch cannot be merged',
+      message: NOT_NOW,
     })
-    expect(sent(calls).slice(1)).toEqual([SQUASH_MERGE, ['PUT', MR, { squash: false }]])
+    expect(restWrites(calls)).toEqual([SQUASH_MERGE, ['PUT', MR, { squash: false }]])
   })
+
+  // gitlab-driver-merge.ts afterSquashRefused: `if (squash === false) return refused`.
+  it.each([
+    [405, '405 Method Not Allowed', 'rejected'],
+    [422, 'Branch cannot be merged', 'rejected'],
+    [409, 'SHA does not match HEAD of source branch: abc', 'head-moved'],
+    [403, '403 Forbidden', 'forbidden'],
+  ] as const)(
+    'afterSquashRefused writes nothing after a %i that left the flag off',
+    async (status, message, code) => {
+      const { driver, calls } = gitlab([
+        squashState(false, false),
+        http(status, { message }),
+        flagNow(false),
+      ])
+      const refused = await driver.runAction?.(TARGET, mergeWith('squash'))
+      expect(refused).toMatchObject({ ok: false, code })
+      expect(refused?.ok === false ? refused.message : '').not.toContain(MAY_BE_SET)
+      expect(restWrites(calls)).toEqual([SQUASH_MERGE])
+      expect(calls).toHaveLength(3)
+    },
+  )
 
   // gitlab-driver-merge.ts afterSquashRefused: `withSentence(refused, `${MAY_BE_SET} OpenWaggle could not set it back.`)`.
   it('afterSquashRefused says the request may now squash when the flag cannot go back', async () => {
     const { driver } = gitlab([
       squashState(false, false),
       http(422, { message: 'Branch cannot be merged' }),
+      flagNow(true),
       http(403, { message: '403 Forbidden' }),
     ])
     expect(await driver.runAction?.(TARGET, mergeWith('squash'))).toEqual({
@@ -74,6 +112,21 @@ describe('the squash flag around a GitLab merge', () => {
       code: 'rejected',
       message: `Branch cannot be merged ${MAY_BE_SET} OpenWaggle could not set it back.`,
     })
+  })
+
+  // gitlab-driver-merge.ts afterSquashRefused: `if (squash === null) return withSentence(refused, MAY_BE_SET)`.
+  it('afterSquashRefused writes nothing when the flag cannot be read again, and says it may be set', async () => {
+    const { driver, calls } = gitlab([
+      squashState(false, false),
+      LIVE_NOT_ALLOWED,
+      ranWithout(LOST),
+    ])
+    expect(await driver.runAction?.(TARGET, mergeWith('squash'))).toEqual({
+      ok: false,
+      code: 'rejected',
+      message: `${NOT_NOW} ${MAY_BE_SET}`,
+    })
+    expect(restWrites(calls)).toEqual([SQUASH_MERGE])
   })
 
   // gitlab-driver-merge.ts afterSquashRefused: `if (merged.code === 'unknown') return withSentence(refused, MAY_BE_SET)`.
@@ -84,23 +137,6 @@ describe('the squash flag around a GitLab merge', () => {
     expect(lost?.ok === false ? lost.message : '').toContain(MAY_BE_SET)
     expect(calls).toHaveLength(2)
   })
-
-  // gitlab-driver-merge.ts afterSquashRefused: `if (merged.code !== 'rejected' || merged.message === NOT_ALLOWED) return refused`,
-  // and for the 409 `if (HEAD_MOVED.test(merged.message)) return refused`.
-  it.each([
-    [405, '405 Method Not Allowed', 'rejected'],
-    [409, 'SHA does not match HEAD of source branch: abc', 'head-moved'],
-    [403, '403 Forbidden', 'forbidden'],
-  ] as const)(
-    'afterSquashRefused writes nothing after a %i, which GitLab answers before it stores the flag',
-    async (status, message, code) => {
-      const { driver, calls } = gitlab([squashState(false, false), http(status, { message })])
-      const refused = await driver.runAction?.(TARGET, mergeWith('squash'))
-      expect(refused).toMatchObject({ ok: false, code })
-      expect(refused?.ok === false ? refused.message : '').not.toContain(MAY_BE_SET)
-      expect(sent(calls).slice(1)).toEqual([SQUASH_MERGE])
-    },
-  )
 
   // gitlab-driver-merge.ts flagToClear: `squashWasOff: squash && !request.value.squash`.
   it('writes nothing after a refused squash merge of a request already set to squash', async () => {

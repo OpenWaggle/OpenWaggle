@@ -202,7 +202,7 @@ export const LIVE_REST_REQUEST = liveAnswer(200, {
   detailed_merge_status: 'unchecked',
 })
 
-/** A merge GitLab cannot make now, such as one with no pipeline while pipelines must succeed. */
+/** A merge GitLab cannot make now: no pipeline where one must pass, or a draft's squash merge. */
 export const LIVE_NOT_ALLOWED = liveAnswer(
   405,
   { message: '405 Method Not Allowed' },
