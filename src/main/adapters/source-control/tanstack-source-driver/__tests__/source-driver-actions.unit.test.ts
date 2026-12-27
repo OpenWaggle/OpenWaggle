@@ -181,6 +181,27 @@ describe('TanStack Source actions and create', () => {
     })
   })
 
+  // source-driver-create.ts `existingRequest` answered a draft asked for with an open request found,
+  // and the notice did not say it was not a draft.
+  it('says the request already open is not a draft when a draft was asked for', async () => {
+    const { driver } = sourceDriver([
+      refusal(422, 'A pull request for this branch already exists'),
+      reply({ items: [pullRow({ head: 'feature/thing', githubHeadLabel: null })], next: null }),
+    ])
+
+    const outcome = await driver.create?.(
+      { repository: REPOSITORY },
+      { headRef: 'feature/thing', baseRef: 'main', title: 'Add it', draft: true },
+    )
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: { number: 7, state: 'open' },
+      notice:
+        '#7 was already open for this branch, so no new one was opened. It is open for review, not a draft.',
+    })
+  })
+
   // source-driver-create.ts `existingRequest` answered any `rejected` with the head's open request.
   it("keeps a refusal that does not say the request exists, though the head's request is open", async () => {
     const { driver, requests } = sourceDriver([

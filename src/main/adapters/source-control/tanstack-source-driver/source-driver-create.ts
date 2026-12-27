@@ -52,7 +52,12 @@ async function existingRequest(
   if (!createMayHaveOpened(failure)) return failure
   const found = await findForBranch(session, target, payload.headRef)
   if (!found.ok || found.value.state === 'closed' || found.value.state === 'merged') return failure
-  return found.value.baseRef === base ? alreadyOpen(found, failure) : failure
+  if (found.value.baseRef !== base) return failure
+  const answer = alreadyOpen(found, failure)
+  // A draft was asked for: say so when the request found is open for review instead.
+  if (payload.draft !== true || found.value.state === 'draft') return answer
+  const notice = `${answer.notice ?? ''} It is open for review, not a draft.`.trim()
+  return { ...answer, notice }
 }
 
 function invalidBranches(payload: OpenChangeRequestPayload) {
