@@ -1,3 +1,5 @@
+import { writeFile } from 'node:fs/promises'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   git,
@@ -59,6 +61,22 @@ describe('checking a request out with Git', () => {
       ok: false,
       message: expect.stringContaining('has commits the pull request'),
     })
+  })
+
+  // change-request-git-checkout.ts `switchToExistingBranch` switched first, so a fast-forward Git
+  // then refused left the folder on the switched branch.
+  it('leaves the folder on its branch when the moved branch cannot be checked out', async () => {
+    const { project, main, feature } = await repositories()
+    await git(project, ['branch', 'feature', main])
+    // An untracked file the head adds stops Git from checking the head out over it.
+    await writeFile(path.join(project, 'feature.txt'), 'local work')
+
+    expect(await checkout(project, { number: 7, headRef: 'feature' })).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('the folder stays on the branch it was on'),
+    })
+    expect(await git(project, ['symbolic-ref', '--short', 'HEAD'])).toBe('main')
+    expect(await git(project, ['rev-parse', 'feature'])).toBe(feature)
   })
 
   it('says how to sign in when the fetch fails', async () => {

@@ -53,7 +53,11 @@ async function switchToNewBranch(
       )
 }
 
-/** Switches to an existing `branch` and moves it forward to `target`. */
+/**
+ * Moves an existing `branch` forward to `target` and switches to it. A branch that is not checked
+ * out moves first, with `current` as the value it must still hold, so a switch that fails leaves
+ * the folder on the branch it was on.
+ */
 async function switchToExistingBranch(
   repositoryPath: string,
   branch: string,
@@ -66,12 +70,19 @@ async function switchToExistingBranch(
     )
   }
   if ((await currentBranch(repositoryPath)) !== branch) {
-    const switched = await runGit(repositoryPath, ['switch', branch])
-    if (switched.code !== 0) {
+    const ref = `refs/heads/${branch}`
+    const updated = await runGit(repositoryPath, ['update-ref', ref, target, current])
+    if (updated.code !== 0) {
       return refused(
-        `Could not check out ${branch}: ${gitSaid(switched.stderr, 'Git refused it')}.`,
+        `Could not bring ${branch} up to the pull request's head: ${gitSaid(updated.stderr, 'Git refused it')}.`,
       )
     }
+    const switched = await runGit(repositoryPath, ['switch', branch])
+    return switched.code === 0
+      ? null
+      : refused(
+          `Moved ${branch} to the pull request's head, but could not check it out, so the folder stays on the branch it was on: ${gitSaid(switched.stderr, 'Git refused it')}.`,
+        )
   }
   const moved = await runGit(repositoryPath, ['merge', '--ff-only', target])
   return moved.code === 0
