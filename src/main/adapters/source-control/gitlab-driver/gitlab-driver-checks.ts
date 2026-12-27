@@ -126,6 +126,9 @@ function pipelineRow(host: string, pipeline: GitlabPipeline, required: boolean |
     url: pipeline.path === null ? null : absoluteUrl(host, pipeline.path),
     ...requiredOf(required),
     ...times(pipeline.startedAt, pipeline.finishedAt),
+    // A pipeline re-runs its failed jobs; its log is its jobs' (gitlab-driver-check-runs.ts).
+    hasLog: false,
+    rerunnable: true,
   }
   return row
 }
@@ -146,6 +149,8 @@ function jobRow(host: string, job: GitlabJob, pipelineRequired: boolean | null) 
         ? {}
         : { description: stage }),
     ...times(job.startedAt, job.finishedAt),
+    hasLog: true,
+    rerunnable: true,
   }
   return row
 }
@@ -193,6 +198,9 @@ async function readStatuses(api: GitlabApi, target: ChangeRequestTarget, sha: st
           ? {}
           : { description: status.description }),
         ...times(status.started_at, status.finished_at),
+        // Another system set it, and keeps its log and re-run.
+        hasLog: false,
+        rerunnable: false,
       }
       return row
     })

@@ -186,7 +186,7 @@ describe('GitHub driver activity and checks', () => {
     })
   })
 
-  it('gives check runs and commit statuses stable ids and keeps whether each is required', async () => {
+  it("gives check runs and commit statuses stable ids, whether each is required, and whether its log and re-run are GitHub Actions'", async () => {
     const { driver } = githubDriver([
       data({
         repository: {
@@ -245,6 +245,8 @@ describe('GitHub driver activity and checks', () => {
             description: '2 tests failed',
             startedAt: '2027-01-01T09:00:00Z',
             completedAt: '2027-01-01T09:05:00Z',
+            hasLog: true,
+            rerunnable: true,
           },
           expect.objectContaining({
             id: 'check-run:102',
@@ -252,7 +254,14 @@ describe('GitHub driver activity and checks', () => {
             status: 'pending',
             required: false,
           }),
-          expect.objectContaining({ id: 'check-run:103', name: 'Vercel', status: 'passed' }),
+          // Vercel's check run is not GitHub Actions': no log or re-run here.
+          expect.objectContaining({
+            id: 'check-run:103',
+            name: 'Vercel',
+            status: 'passed',
+            hasLog: false,
+            rerunnable: false,
+          }),
           {
             id: 'status:license/cla',
             name: 'license/cla',
@@ -261,6 +270,8 @@ describe('GitHub driver activity and checks', () => {
             required: false,
             description: 'Contributor License Agreement is signed.',
             startedAt: '2027-01-01T09:01:00Z',
+            hasLog: false,
+            rerunnable: false,
           },
         ],
         truncated: false,

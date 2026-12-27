@@ -74,7 +74,15 @@ function isRequired(run: SourceCheckRun, name: string, required: ReadonlySet<str
   return required.has(name) || (source !== null && required.has(`${source}:${name}`))
 }
 
-function toCheck(run: SourceCheckRun, name: string, required: ReadonlySet<string>) {
+function toCheck(
+  run: SourceCheckRun,
+  name: string,
+  required: ReadonlySet<string>,
+  jobs: ReadonlyMap<string, SourceCiJob>,
+) {
+  // A log and a re-run are addressed by the job's run, which only a Source CI job listed with the
+  // head's runs has: a check synced from GitHub, or a job whose run was not listed, has neither.
+  const addressable = jobs.has(run.jobId ?? '')
   const startedAt = isoOf(run.startedAt)
   const completedAt = isoOf(run.completedAt)
   const summary = run.summary ?? ''
@@ -87,6 +95,8 @@ function toCheck(run: SourceCheckRun, name: string, required: ReadonlySet<string
     ...(summary === '' ? {} : { description: summary }),
     ...(startedAt === undefined ? {} : { startedAt }),
     ...(completedAt === undefined ? {} : { completedAt }),
+    hasLog: addressable,
+    rerunnable: addressable,
   }
   return check
 }
@@ -105,5 +115,5 @@ export function toChecks(
     const held = newest.get(name)
     if (held === undefined || at > held.at) newest.set(name, { run, at })
   }
-  return [...newest.entries()].map(([name, { run }]) => toCheck(run, name, required))
+  return [...newest.entries()].map(([name, { run }]) => toCheck(run, name, required, jobs))
 }

@@ -143,6 +143,14 @@ export interface ChangeRequestCheck {
   readonly startedAt?: string
   readonly completedAt?: string
   /**
+   * Whether OpenWaggle can read this check's log, and re-run it, on this host. A check a host
+   * copied from elsewhere (a GitHub check synced to TanStack Source, a commit status an outside
+   * service set) has neither. The host's `checkLogs` and `rerunChecks` capabilities stay the
+   * switch for the whole host; absent, the capability alone decides.
+   */
+  readonly hasLog?: boolean
+  readonly rerunnable?: boolean
+  /**
    * Set by the window, never by the Host: the row of a check re-run whose new run the host does
    * not list yet. It keeps the old run's id, so its log would be the old run's.
    */

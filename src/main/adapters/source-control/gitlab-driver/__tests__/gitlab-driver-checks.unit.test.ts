@@ -97,6 +97,9 @@ describe('GitLab checks', () => {
             url: `https://${HOST}/acme/platform/app/-/pipelines/500`,
             required: true,
             startedAt: '2027-01-01T10:00:00Z',
+            // A pipeline re-runs; its log is its jobs'.
+            hasLog: false,
+            rerunnable: true,
           },
           {
             id: 'job:91',
@@ -107,6 +110,8 @@ describe('GitLab checks', () => {
             description: 'test',
             startedAt: '2027-01-01T10:00:00Z',
             completedAt: '2027-01-01T10:05:00Z',
+            hasLog: true,
+            rerunnable: true,
           },
           expect.objectContaining({
             id: 'job:92',
@@ -119,12 +124,16 @@ describe('GitLab checks', () => {
             status: 'passed',
             url: 'https://ci.example.com/build/1',
             description: 'Passed',
+            hasLog: false,
+            rerunnable: false,
           },
           {
             id: 'status:8',
             name: 'external-8',
             status: 'pending',
             url: 'https://ci.example.com/build/1',
+            hasLog: false,
+            rerunnable: false,
           },
         ],
       },
