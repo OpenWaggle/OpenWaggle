@@ -103,7 +103,7 @@ What this change leaves as it is, each checked against the code after the first 
   - The Conversation has one review entry per reviewer, for where they stand now, not one per review they gave (`gitlab-driver-verdicts.ts`).
   - A push between the head check and the approve call leaves the comments posted and the approval refused, since the approval is a separate call pinned to the head (`gitlab-driver-review.ts`).
   - Line comments are published one draft at a time, so GitLab may notify once per comment (`gitlab-driver-review-drafts.ts`).
-  - Update branch (a rebase) takes no head pin. GitLab rebases later in a worker, so the driver waits for it up to 30 s; a rebase still running then answers done with a notice (`gitlab-driver-rebase.ts`).
+  - Update branch (a rebase) takes no head pin. GitLab rebases later in a worker, so the driver waits for it up to 30 s; a rebase still running then answers done with a notice (`gitlab-driver-rebase.ts`). The outcome is the request's `merge_error`: a new one is a failure, even when a push moved the head meanwhile. An unmoved head with no `merge_error` reads as done, so a worker that ended before it wrote anything would read as a rebase that worked.
   - "Request changes" is not offered. The driver declares **Comment** and **Approve** only, though the newest GitLab takes a "requested changes" state when drafts are published.
   - A review whose note lies past the 500 discussions the activity reads (5 pages of 100) takes the request's update time, which can be later than the review (`gitlab-driver-verdicts.ts`).
 - **GitLab writes GitLab cannot take back.**

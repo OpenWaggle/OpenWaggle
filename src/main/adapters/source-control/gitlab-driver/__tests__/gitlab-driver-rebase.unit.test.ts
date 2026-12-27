@@ -125,6 +125,39 @@ describe('GitLab update branch by rebase', () => {
     expect(await driver.runAction?.(TARGET, REBASE)).toEqual({ ok: true, value: null })
   })
 
+  // gitlab-driver-rebase.ts outcomeOf: `if (after.merge_error !== before.merge_error) return rejected(after.merge_error)`.
+  it('outcomeOf answers a new merge_error as a failure though a push moved the head meanwhile', async () => {
+    const hook = 'The rebase pre-receive hook failed: the branch is locked.'
+    const { driver, calls } = gitlab([
+      state('old', null, false),
+      STARTED,
+      state('new', hook, false),
+    ])
+    expect(await driver.runAction?.(TARGET, REBASE)).toEqual({
+      ok: false,
+      code: 'rejected',
+      message: hook,
+    })
+    expect(calls).toHaveLength(3)
+  })
+
+  // gitlab-driver-rebase.ts rebase: `return last === SAME_ERROR ? rejected(again.value.merge_error) : last`.
+  it('rebase answers the new merge_error a second read shows, though the head moved', async () => {
+    const earlier = 'Merge failed: something'
+    const hook = 'The rebase pre-receive hook failed: the branch is locked.'
+    const { driver } = gitlab([
+      state('old', earlier, false),
+      STARTED,
+      state('old', earlier, false),
+      state('new', hook, false),
+    ])
+    expect(await driver.runAction?.(TARGET, REBASE)).toEqual({
+      ok: false,
+      code: 'rejected',
+      message: hook,
+    })
+  })
+
   it('rebase answers done with a notice when GitLab is still rebasing after 30 s', async () => {
     const running = Array.from({ length: 20 }, () => state('old', null, true))
     const { driver, calls } = gitlab([state('old', null, false), STARTED, ...running])

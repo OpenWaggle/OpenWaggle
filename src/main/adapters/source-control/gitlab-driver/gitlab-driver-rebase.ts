@@ -22,11 +22,14 @@ import { restWrite } from './gitlab-driver-mutation'
  * (`Repository#rebase`: `update!(rebase_commit_sha:, merge_error: nil)`), one that failed writes
  * its sentence there (MergeRequests::RebaseService, `save_message_on_model`), both before the
  * worker ends, and `rebase_in_progress` is the job's Sidekiq status, set when it is queued and
- * unset after it ran (16.3 to 18.0). So no `merge_error` is done, and one that differs from the
- * error read before the rebase is GitLab's failure. The same words as before are either the same
- * failure again (`REBASE_ERROR` is one constant sentence) or a read that does not show the
- * worker's write yet; the request's `sha` can lag the branch too, so a moved head is done, and an
- * unmoved one is read once more after a pause before it counts as failed.
+ * unset after it ran (16.3 to master). So no `merge_error` is done, and one that differs from the
+ * error read before the rebase is GitLab's failure, whether or not the head moved meanwhile. The
+ * same words as before are either the same failure again (a conflict writes `REBASE_ERROR` each
+ * time; a hook or command failure writes its own text, which can repeat too) or a read that does
+ * not show the worker's write yet. The request's `sha` can lag the branch, so the same error with
+ * a moved head is done, and with an unmoved head it is read once more after a pause before it
+ * counts as failed. An unmoved head with no error reads as done, as would a worker that ended
+ * before it wrote anything.
  */
 
 /** How long between two reads of a rebase still running, and how long to wait in all, by the clock. */
@@ -83,8 +86,9 @@ function readFailed(read: ChangeRequestFailure) {
 
 /** What a read after the worker ended says, against the read before the rebase started. */
 function outcomeOf(before: RebaseRead, after: RebaseRead) {
-  if (after.merge_error === null || after.sha !== before.sha) return ok(null)
-  return after.merge_error === before.merge_error ? SAME_ERROR : rejected(after.merge_error)
+  if (after.merge_error === null) return ok(null)
+  if (after.merge_error !== before.merge_error) return rejected(after.merge_error)
+  return after.sha === before.sha ? SAME_ERROR : ok(null)
 }
 
 export async function rebase(api: GitlabApi, target: ChangeRequestTarget, clock: RebaseClock) {
@@ -108,8 +112,8 @@ export async function rebase(api: GitlabApi, target: ChangeRequestTarget, clock:
     await wait(REBASE_POLL_MS)
     const again = await readState(api, target)
     if (!again.ok) return readFailed(again)
-    const stayed = again.value.merge_error !== null && again.value.sha === before.value.sha
-    return stayed ? rejected(again.value.merge_error) : ok(null)
+    const last = outcomeOf(before.value, again.value)
+    return last === SAME_ERROR ? rejected(again.value.merge_error) : last
   }
   // GitLab took the rebase and runs it still: a success the person must know is not finished.
   // "30 s" is REBASE_WAIT_MS.
