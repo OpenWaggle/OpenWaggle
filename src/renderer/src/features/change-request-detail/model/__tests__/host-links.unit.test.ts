@@ -19,8 +19,6 @@ describe('links on the host', () => {
     )
   })
 
-  // Checked against `repository === null ? null` in commit-url.ts: an address of another shape
-  // gets no link rather than a made-up one.
   // Failed against commit-url.ts, which put the host's commit id into each address as it came.
   it('escapes a commit id that would reshape the address, on every host', () => {
     const odd = 'abc?x=1#y/../z'
@@ -36,6 +34,8 @@ describe('links on the host', () => {
     )
   })
 
+  // Checked against `repository === null ? null` in commit-url.ts: an address of another shape
+  // gets no link rather than a made-up one.
   it('draws no commit link for a TanStack Source address of another shape', () => {
     expect(commitUrl('https://source.tanstack.com/acme/tools', 'tanstack-source', OID)).toBeNull()
   })
