@@ -10,10 +10,18 @@ import { restoreCachedAppearancePreferences } from './shared/lib/appearance-pref
 import './styles/globals.css'
 import { startWindowErrorReporting } from './window-error-reporting'
 
-/** In its own chunk: the first paint needs no tooltip. */
+/**
+ * In its own chunk: the first paint needs no tooltip. When the chunk does not load, the window
+ * works on with the browser's own tooltips instead of showing the error screen.
+ */
 const TooltipHost = lazy(async () => {
-  const module = await import('@/shared/ui/TooltipHost')
-  return { default: module.TooltipHost }
+  try {
+    const module = await import('@/shared/ui/TooltipHost')
+    return { default: module.TooltipHost }
+  } catch (error) {
+    createRendererLogger('tooltip').error('Could not load the tooltip', { error: String(error) })
+    return { default: () => null }
+  }
 })
 
 function startApp() {
