@@ -18,7 +18,9 @@ type OptionalMethod = {
 }[keyof ChangeRequestDriver]
 
 /** Each optional method, and whether the driver's capabilities say it is on. */
-const METHOD_FLAGS: Readonly<Record<OptionalMethod, (driver: ChangeRequestDriver) => boolean>> = {
+export const METHOD_FLAGS: Readonly<
+  Record<OptionalMethod, (driver: ChangeRequestDriver) => boolean>
+> = {
   listInvolvingViewer: (driver) => driver.capabilities.hostWideList,
   activity: (driver) => driver.capabilities.activity,
   checks: (driver) => driver.capabilities.checks,
