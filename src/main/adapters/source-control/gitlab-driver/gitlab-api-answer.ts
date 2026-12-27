@@ -1,4 +1,5 @@
 import { type GitlabCallContext, gitlabFailure } from './gitlab-api-failure'
+import { gitlabMessages, gitlabText, validationText } from './gitlab-api-text'
 
 /* What `glab api --include` printed: the status line, the headers, the body. */
 
@@ -48,8 +49,8 @@ export function messageOf(body: string) {
   const said = 'message' in parsed.value ? parsed.value.message : null
   const error = 'error' in parsed.value ? parsed.value.error : null
   const value = said ?? error
-  if (typeof value === 'string') return value
-  return value === null ? null : JSON.stringify(value)
+  if (typeof value === 'string') return gitlabText(value) === '' ? null : gitlabText(value)
+  return validationText(value)
 }
 
 export function nonEmpty(value: string | undefined) {
@@ -68,10 +69,12 @@ export const GraphqlEnvelope = {
     if (typeof value !== 'object' || value === null || !('errors' in value)) return []
     const { errors } = value
     if (!Array.isArray(errors)) return []
-    return errors.map((entry: unknown) =>
-      typeof entry === 'object' && entry !== null && 'message' in entry
-        ? String(entry.message)
-        : 'GitLab reported an error.',
+    return gitlabMessages(
+      errors.map((entry: unknown) =>
+        typeof entry === 'object' && entry !== null && 'message' in entry
+          ? String(entry.message)
+          : 'GitLab reported an error.',
+      ),
     )
   },
   dataOf(value: unknown) {

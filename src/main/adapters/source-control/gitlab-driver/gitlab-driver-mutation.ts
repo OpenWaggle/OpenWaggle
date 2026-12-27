@@ -3,6 +3,7 @@ import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type { JsonValue } from '@shared/types/json'
 import type { GitlabApi, GitlabRestCall } from './gitlab-api-client'
 import { gitlabFailure } from './gitlab-api-failure'
+import { gitlabMessages } from './gitlab-api-text'
 import { ok, onRequest } from './gitlab-driver-context'
 import { fullPathOf } from './gitlab-driver-schemas'
 
@@ -45,7 +46,7 @@ export async function mutate(
   const errors = (reply.value[field]?.errors ?? []).filter((error) => !accepts(error))
   return errors.length === 0
     ? ok(null)
-    : gitlabFailure('rejected', `GitLab refused the change: ${errors.join(' ')}`)
+    : gitlabFailure('rejected', `GitLab refused the change: ${gitlabMessages(errors).join(' ')}`)
 }
 
 /** The `projectPath` and `iid` every merge request mutation takes. */

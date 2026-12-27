@@ -17,6 +17,7 @@ export const GITLAB_PEER_SOURCES = [
   'src/shared/schema.ts',
   'src/shared/types/change-request-driver.ts',
   'src/shared/types/change-request-hosted.ts',
+  'src/shared/utils/redact.ts',
 ] as const
 
 /** The packages the driver imports, all of which the main bundle holds. */

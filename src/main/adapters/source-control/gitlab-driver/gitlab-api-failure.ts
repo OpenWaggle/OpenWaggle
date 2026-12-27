@@ -1,4 +1,5 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
+import { gitlabText } from './gitlab-api-text'
 
 /*
  * `glab api` failures as contract failures. The sign-in is glab's own (ADR 0098): OpenWaggle
@@ -127,9 +128,6 @@ export function glabStopped(context: GitlabCallContext) {
   return gitlabFailure('unknown', context.write ? `${said} ${OUTCOME_UNKNOWN}` : said)
 }
 
-/** The longest reason a failure repeats from glab. */
-const MAX_REASON = 300
-
 /** A line of glab 1.135's banner: padded `ERROR` between padded blank lines. */
 const BANNER_LINE = /^(?:ERROR)?$/u
 
@@ -145,8 +143,7 @@ function reasonOf(stderr: string) {
     .filter((line) => !BANNER_LINE.test(line))
     .join(' ')
     .replace(/^glab:\s*/u, '')
-    .replace(/\s+/gu, ' ')
-  return words.length > MAX_REASON ? `${words.slice(0, MAX_REASON - 1)}…` : words
+  return gitlabText(words)
 }
 
 /** glab ended without an HTTP answer: no sign-in, no network, or glab itself failed. */

@@ -2,6 +2,7 @@ import { Schema } from '@shared/schema'
 import type { ChangeRequestTarget } from '@shared/types/change-request-driver'
 import { type GitlabApi, mergeRequestPath } from './gitlab-api-client'
 import { gitlabFailure } from './gitlab-api-failure'
+import { gitlabText } from './gitlab-api-text'
 import { ok, onRequest } from './gitlab-driver-context'
 import { restWrite } from './gitlab-driver-mutation'
 
@@ -67,7 +68,7 @@ export async function rebase(api: GitlabApi, target: ChangeRequestTarget, wait: 
     }
     if (state.value.rebase_in_progress === true) continue
     const failed = state.value.sha === before.value.sha && state.value.merge_error !== null
-    return failed ? gitlabFailure('rejected', state.value.merge_error ?? '') : ok(null)
+    return failed ? gitlabFailure('rejected', gitlabText(state.value.merge_error ?? '')) : ok(null)
   }
   return gitlabFailure(
     'unknown',

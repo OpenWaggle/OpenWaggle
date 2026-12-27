@@ -3,6 +3,7 @@ import { Schema, safeDecodeUnknown } from '@shared/schema'
 import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
 import { changeRequestChecksState } from '@shared/types/change-request-hosted'
 import * as objectShape from '@shared/utils/object-shape'
+import { redactSensitiveText } from '@shared/utils/redact'
 import { createLogger } from '../../../logger'
 import * as platformServices from '../../../platform/platform-services'
 import { lazyModule } from '../../../utils/lazy-module'
@@ -46,6 +47,7 @@ const GITLAB_PEERS: GitlabPeers = {
   },
   'src/shared/types/change-request-driver.ts': { NO_CHANGE_REQUEST_CAPABILITIES },
   'src/shared/types/change-request-hosted.ts': { changeRequestChecksState },
+  'src/shared/utils/redact.ts': { redactSensitiveText },
   '@openwaggle/ts-match': { matchBy },
 }
 

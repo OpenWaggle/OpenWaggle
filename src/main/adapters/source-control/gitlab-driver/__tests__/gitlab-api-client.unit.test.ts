@@ -157,7 +157,7 @@ describe('glab api failures', () => {
     [
       '422',
       http(422, { message: { title: ['is too long'] } }),
-      { code: 'rejected', message: '{"title":["is too long"]}' },
+      { code: 'rejected', message: 'title is too long' },
     ],
     [
       '429',
