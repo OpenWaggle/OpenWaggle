@@ -29,6 +29,22 @@ describe('CopyableCommand', () => {
     expect(screen.getByRole('status')).toHaveTextContent('')
   })
 
+  // Failed against the code element's "truncate" in CopyableCommand.tsx, which cut the GitLab
+  // sign-in command before `glab auth login` at 760 (jsdom has no layout, so this reads the rule).
+  it('wraps a long command anywhere instead of cutting it, the button beside its first line', () => {
+    const command =
+      'env -u GITLAB_TOKEN -u GITLAB_ACCESS_TOKEN -u GITLAB_PRIVATE_TOKEN glab auth login --hostname gitlab.example.test'
+    render(<CopyableCommand command={command} />)
+
+    const code = screen.getByText(command)
+    expect(code).not.toHaveClass('truncate')
+    expect(code).toHaveClass('whitespace-pre-wrap', 'break-all')
+    expect(code.parentElement).toHaveClass('items-start')
+    expect(code.parentElement?.lastElementChild).toBe(
+      screen.getByRole('button', { name: 'Copy command' }),
+    )
+  })
+
   it('says when copying failed', () => {
     copyToClipboard.mockImplementation(() => {
       throw new Error('Clipboard unavailable')
