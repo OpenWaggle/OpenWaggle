@@ -64,6 +64,50 @@ describe('GitLab update branch by rebase', () => {
     })
   })
 
+  it.each([
+    ['the new head', 'new', 'Merge failed: something'],
+    ['no merge_error', 'old', null],
+  ] as const)(
+    'rebase reads an earlier merge_error the worker left as done when a second read shows %s',
+    async (_shown, sha, mergeError) => {
+      // The request's sha can lag the branch after the worker ended (review round 2, P2-2).
+      const earlier = 'Merge failed: something'
+      const { driver, calls } = gitlab([
+        state('old', earlier, false),
+        STARTED,
+        state('old', earlier, false),
+        state(sha, mergeError, false),
+      ])
+      expect(await driver.runAction?.(TARGET, REBASE)).toEqual({ ok: true, value: null })
+      expect(calls).toHaveLength(4)
+    },
+  )
+
+  it('rebase answers the same failure again when a second read still shows it on the old head', async () => {
+    const conflict = 'Rebase failed: Rebase locally, resolve all conflicts, then push the branch.'
+    const { driver, calls } = gitlab([
+      state('old', conflict, false),
+      STARTED,
+      state('old', conflict, false),
+      state('old', conflict, false),
+    ])
+    expect(await driver.runAction?.(TARGET, REBASE)).toEqual({
+      ok: false,
+      code: 'rejected',
+      message: conflict,
+    })
+    expect(calls).toHaveLength(4)
+  })
+
+  it('outcomeOf answers done when the worker cleared merge_error, before the head shows', async () => {
+    const { driver } = gitlab([
+      state('old', 'Merge failed: something', false),
+      STARTED,
+      state('old', null, false),
+    ])
+    expect(await driver.runAction?.(TARGET, REBASE)).toEqual({ ok: true, value: null })
+  })
+
   it('rebase reads an older merge_error as no failure once the head moved', async () => {
     const older = 'Rebase failed: Rebase locally, resolve all conflicts, then push the branch.'
     const { driver } = gitlab([state('old', older, false), STARTED, state('new', older, false)])
