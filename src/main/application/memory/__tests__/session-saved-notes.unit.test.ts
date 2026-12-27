@@ -117,6 +117,24 @@ describe('the notes a deleted Session saved', () => {
     expect(deleted).toEqual({ deleted: 0, failure: 'The notes folder is missing.' })
   })
 
+  it('counts the notes that went and says why others stayed when one provider fails', async () => {
+    const { save, provider, counted, run } = await harness()
+    const spanish = await save(PERSONAL_NOTES, note('Answers in Spanish.', 'chat-a'))
+    const failure = new MemoryProviderError('invalid', 'Vault refused: The note is locked.')
+    const partial: MemoryProviderShape = {
+      ...provider,
+      delete: (request) =>
+        provider.delete(request).pipe(Effect.map(({ deleted }) => ({ deleted, failure }))),
+    }
+
+    const deletion = deleteSessionSavedNotes(['chat-a']).pipe(
+      Effect.provideService(MemoryProvider, partial),
+    )
+
+    expect(await run(deletion)).toEqual({ deleted: 1, failure: failure.message })
+    expect(await counted()).toEqual([['deleted', spanish.id]])
+  })
+
   it("deletes only the deleted Sessions' notes, in every scope, and counts them", async () => {
     const { save, run, provider, personalTexts, counted } = await harness()
     const spanish = await save(PERSONAL_NOTES, note('Answers in Spanish.', 'chat-a'))

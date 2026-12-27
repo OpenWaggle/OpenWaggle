@@ -198,7 +198,9 @@ function applyWrites(
         }),
       )
       if (Result.isFailure(outcome)) {
+        // The message then tells of the notes not written, with this write's reason.
         applied.failure = outcome.failure
+        applied.kept = false
         break
       }
       // The notes are coming back, so they are no longer ones a correction replaced.

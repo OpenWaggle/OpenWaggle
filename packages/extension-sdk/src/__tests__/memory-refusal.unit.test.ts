@@ -71,7 +71,7 @@ describe('contract suite: refusedWrites', () => {
       lockingProvider(refusal('\u0007\u200b')),
       /text a person can read/u,
     ],
-    ['a reason over 300 characters', lockingProvider(refusal('x'.repeat(301))), /at most 300/u],
+    ['a reason over 300 characters', lockingProvider(refusal('😀'.repeat(301))), /at most 300/u],
     ['a refusal after the write', lockingProvider(refusal(LOCKED_REASON), true), /change no note/u],
     [
       'no refusal at all',
@@ -80,5 +80,9 @@ describe('contract suite: refusedWrites', () => {
     ],
   ])('fails for %s', async (_name, provider, message) => {
     await expect(refusedCase(provider)()).rejects.toThrow(message)
+  })
+
+  it('counts a reason in characters, as OpenWaggle does, not in UTF-16 units', async () => {
+    await expect(refusedCase(lockingProvider(refusal('😀'.repeat(300))))()).resolves.toBeUndefined()
   })
 })

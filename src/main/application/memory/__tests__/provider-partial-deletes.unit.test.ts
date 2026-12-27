@@ -9,6 +9,7 @@ import {
   MemoryProvider,
   MemoryProviderError,
   MemoryProviderRefusal,
+  type MemoryProviderShape,
 } from '../../../ports/memory-provider'
 import { SettingsService } from '../../../services/settings-service'
 import { createMemoryProviderCoordinator } from '../memory-provider-coordinator'
@@ -147,6 +148,48 @@ describe('an Undo of a correction that moved a note to another provider (ADR 009
       `Undo stopped partway: “${COMB_NOTE.text}” came back, and a note it should have removed is still there.${why}`,
     )
     expect([comb.held.size, vault.held.size]).toEqual([1, 1])
+  })
+})
+
+describe('an Undo that keeps a note, then cannot write another (ADR 0097)', () => {
+  it('gives the reason of the write that stopped it', async () => {
+    const { comb, provider, layer } = harness(REFUSED)
+    comb.held.clear()
+    const other = testNote('n_01kcm3x5r0a1b2c3d4e5f6g7h9', 'Works from home.')
+    let saves = 0
+    const stopping: MemoryProviderShape = {
+      ...provider,
+      save: (request) => {
+        saves += 1
+        return saves === 1
+          ? provider.save(request)
+          : Effect.fail(new MemoryProviderRefusal('Comb refused: The folder is full.'))
+      },
+    }
+
+    const reverted = await Effect.runPromise(
+      revertNoteChange({
+        provider: stopping,
+        scope: PERSONAL_NOTES,
+        change: {
+          kind: 'saved',
+          scope: 'personal',
+          noteId: VAULT_NOTE.id,
+          text: VAULT_NOTE.text,
+          load: VAULT_NOTE.load,
+          replaced: [COMB_NOTE, other],
+          note: VAULT_NOTE,
+        },
+        sessionId: 'chat-1',
+        toolCallId: 'call-1',
+        action: 'undo',
+        alwaysLoadedLimit: DEFAULT_SETTINGS.memoryAlwaysLoadedLimit,
+      }).pipe(Effect.provide(layer)),
+    )
+
+    expect(reverted.message).toBe(
+      `Undo stopped partway: “${COMB_NOTE.text}” came back, and the other notes could not be written. Comb refused: The folder is full.`,
+    )
   })
 })
 
