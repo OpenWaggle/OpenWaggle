@@ -1,6 +1,6 @@
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { act, waitFor } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useUIStore } from '@/shell/ui-store'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
 import { useChangeRequestLinkedSessions } from '../change-request-linked-sessions'
@@ -68,6 +68,13 @@ function linksChanged() {
   })
 }
 
+/** The store's own action, put back after each test that stubs it, whether or not it passed. */
+const SHOW_NOTICE_TOAST = useUIStore.getState().showNoticeToast
+
+afterEach(() => {
+  useUIStore.setState({ showNoticeToast: SHOW_NOTICE_TOAST })
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.hostListeners.clear()
@@ -83,8 +90,7 @@ describe('Pull requests page writes and drafts', () => {
   it("shows a done write's notice in a toast that stays 8 s", async () => {
     const notice = 'TanStack Source holds this comment for a maintainer to review.'
     mocks.writeChangeRequest.mockResolvedValueOnce({ status: 'done', detail: null, notice })
-    const original = useUIStore.getState().showNoticeToast
-    const showNoticeToast = vi.fn(original)
+    const showNoticeToast = vi.fn(SHOW_NOTICE_TOAST)
     useUIStore.setState({ showNoticeToast })
     const { result } = renderHookWithQueryClient(() => useChangeRequestWrite(URL))
 
@@ -92,7 +98,6 @@ describe('Pull requests page writes and drafts', () => {
 
     await waitFor(() => expect(useUIStore.getState().toastMessage).toBe(notice))
     expect(showNoticeToast).toHaveBeenCalledWith(notice)
-    useUIStore.setState({ showNoticeToast: original })
   })
 
   it('answers a write, reads the request again after it, and never rejects', async () => {
