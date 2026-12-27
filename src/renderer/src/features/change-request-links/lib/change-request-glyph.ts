@@ -1,5 +1,8 @@
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
-import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
+import {
+  changeRequestNumberText,
+  getChangeRequestTerminology,
+} from '@shared/utils/source-control-presentation'
 import {
   GitMerge,
   GitPullRequest,
@@ -48,8 +51,7 @@ export function changeRequestPresentation(
 export function changeRequestNumberLabel(
   request: Pick<LinkedChangeRequestGlyph, 'provider' | 'number'>,
 ) {
-  if (request.number === null) return ''
-  return `${request.provider === 'gitlab' ? '!' : '#'}${String(request.number)}`
+  return request.number === null ? '' : changeRequestNumberText(request.provider, request.number)
 }
 
 /** "pull request" or "merge request", by the request's provider. */

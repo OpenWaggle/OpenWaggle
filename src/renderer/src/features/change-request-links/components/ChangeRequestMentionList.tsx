@@ -1,3 +1,4 @@
+import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
 import type { LinkedChangeRequestProviderId } from '@shared/types/linked-change-request'
 import type { ComponentType } from 'react'
 import { cn } from '@/shared/lib/cn'
@@ -56,7 +57,9 @@ function MentionRow({
     >
       <ChangeRequestStateGlyph state={item.state} {...(state ? { label: state } : {})} />
       {item.number === null ? null : (
-        <span className="shrink-0 tabular-nums text-text-tertiary">#{item.number}</span>
+        <span className="shrink-0 tabular-nums text-text-tertiary">
+          {changeRequestNumberText(item.provider, item.number)}
+        </span>
       )}
       <span className="min-w-0 flex-1 truncate text-text-primary">{item.title}</span>
       {item.linked ? (
