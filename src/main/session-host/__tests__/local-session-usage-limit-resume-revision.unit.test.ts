@@ -1,7 +1,8 @@
 import { decodeUnknownOrThrow } from '@shared/schema'
 import { agentLoopInteractionSchema } from '@shared/schemas/agent-loop-interaction-request'
 import type { Settings } from '@shared/types/settings'
-import { describe, expect, it } from 'vitest'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   decodeLocalSessionCommandPayload,
   decodeLocalSessionCommandPayloadForRevision,
@@ -13,8 +14,19 @@ import {
   LOCAL_SESSION_SUPPORTED_REVISIONS,
   LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION,
 } from '../../../shared/types/local-session-protocol-revisions'
-import { supportedRevisionsForCommand } from '../local-session-client'
+import { executeLocalSessionCommand, supportedRevisionsForCommand } from '../local-session-client'
+import {
+  openLocalSessionConnection,
+  writeLocalSessionFrame,
+} from '../local-session-client-connection'
 import { negotiateLocalSessionProtocol } from '../local-session-negotiation'
+import { resolveLocalSessionHostPaths } from '../local-session-paths'
+
+vi.mock('../local-session-client-connection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../local-session-client-connection')>()),
+  openLocalSessionConnection: vi.fn(),
+  writeLocalSessionFrame: vi.fn(),
+}))
 
 function respond(choice: 'try-again' | 'wait-for-reset') {
   return decodeLocalSessionCommandPayload({
@@ -53,6 +65,8 @@ function settingsUpdate(patch: Partial<Settings>) {
  * settings patch exactly and would refuse the new choice and key.
  */
 describe('Local Session usage-limit resume revision (41)', () => {
+  beforeEach(() => vi.clearAllMocks())
+
   it('is the current revision, the only one supported, and advertises its capability', () => {
     expect(LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION).toBe(41)
     expect(LOCAL_SESSION_CURRENT_REVISION).toBe(41)
@@ -67,6 +81,39 @@ describe('Local Session usage-limit resume revision (41)', () => {
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 40)).toThrow(/revision 41/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 41)).toEqual(command)
   })
+
+  it.each([
+    ['trying a usage-limit pause again', respond('try-again')],
+    ['resuming Runs when a usage limit resets', settingsUpdate({ resumeAtUsageLimitReset: true })],
+  ] as const)(
+    'names what a revision-40 Host lacks before sending it (%s)',
+    async (lacks, payload) => {
+      vi.mocked(openLocalSessionConnection).mockResolvedValue(
+        fromPartial({
+          socket: { destroy: vi.fn() },
+          reader: { next: vi.fn() },
+          negotiation: fromAny({
+            accepted: true,
+            protocol: 'openwaggle-local-session',
+            revision: 40,
+            hostInstanceId: 'old-host',
+            capabilities: LOCAL_SESSION_REVISION_40_CAPABILITIES,
+          }),
+        }),
+      )
+
+      await expect(
+        executeLocalSessionCommand({
+          paths: resolveLocalSessionHostPaths({ userDataRoot: '/test-profile' }),
+          payload,
+          clientKind: 'gui',
+          clientVersion: 'test',
+          supportedRevisions: [40],
+        }),
+      ).rejects.toThrow(`The connected Session Host does not support ${lacks}.`)
+      expect(writeLocalSessionFrame).not.toHaveBeenCalled()
+    },
+  )
 
   it('leaves Wait for reset to the revision that brought it', () => {
     expect(decodeLocalSessionCommandPayloadForRevision(respond('wait-for-reset'), 40)).toEqual(
