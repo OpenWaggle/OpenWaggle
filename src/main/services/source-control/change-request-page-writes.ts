@@ -1,8 +1,4 @@
-import type {
-  ChangeRequestFailure,
-  ChangeRequestOutcome,
-  ChangeRequestTarget,
-} from '@shared/types/change-request-driver'
+import type { ChangeRequestFailure, ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
 import type {
@@ -12,7 +8,7 @@ import type {
 } from '@shared/types/change-request-write'
 import { createLogger } from '../../logger'
 import { mergeRefusal } from './session-change-request-merge'
-import { applyWrite } from './change-request-page-write-calls'
+import { type AppliedWrite, applyWrite } from './change-request-page-write-calls'
 import { confirmationOf, needsConfirmation } from './change-request-page-write-confirmation'
 import type { ChangeRequestService } from './change-request-service'
 import { type ChangeRequestUrlReadBackend, requestTarget } from './change-request-url-target'
@@ -143,10 +139,12 @@ async function checkedDetail(
 }
 
 /** The result of a write, read back from the outcome the service answered. */
-function resultOf(outcome: ChangeRequestOutcome<ChangeRequestDetail | null>) {
-  const result: ChangeRequestWriteResult = outcome.ok
-    ? { status: 'done', detail: outcome.value }
-    : resultOfFailure(outcome)
+function resultOf(outcome: AppliedWrite) {
+  if (!outcome.ok) return resultOfFailure(outcome)
+  const result: ChangeRequestWriteResult =
+    'notRerun' in outcome
+      ? { status: 'done', detail: outcome.value, notRerun: outcome.notRerun }
+      : { status: 'done', detail: outcome.value }
   return result
 }
 

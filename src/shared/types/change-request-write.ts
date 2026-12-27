@@ -21,12 +21,23 @@ export const CONFIRMED_CHANGE_REQUEST_WRITES = [
   'delete-branch',
 ] as const satisfies readonly ChangeRequestWrite['action'][]
 
+/** A selected check the host did not re-run, and the host's reason. */
+export interface ChangeRequestCheckNotRerun {
+  readonly checkId: string
+  readonly reason: string
+}
+
 /** What a write answered. Every `message` is a sentence a person reads. */
 export type ChangeRequestWriteResult =
   | {
       readonly status: 'done'
       /** The request after the write, when the host answered it; otherwise read it again. */
       readonly detail: ChangeRequestDetail | null
+      /**
+       * `rerun-checks` only: the selected checks the host refused while it re-ran the others. A
+       * re-run the host refused for every selected check is `refused`, never `done`.
+       */
+      readonly notRerun?: readonly ChangeRequestCheckNotRerun[]
     }
   | {
       /** The host or the request cannot do this now (`unsupported`, `forbidden`, `rejected`). */
