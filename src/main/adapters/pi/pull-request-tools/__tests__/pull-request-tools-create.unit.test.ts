@@ -158,4 +158,24 @@ describe('pull_request_create into another repository', () => {
       'The agent wants to open a merge request in gitlab.com/acme/other from acme/app:fix, titled "Fix".',
     ])
   })
+
+  it.each(['own/er#1', 'own/er@abc', 'own/er?x', 'own/er%23', 'own/e r', 'o\twn/er'])(
+    'refuses %s, whose name an approval key would read as syntax',
+    async (repository) => {
+      const create = vi.fn(async () => ok(detail()))
+      const { run, authorize } = pullRequestToolsHarness({
+        driver: { create },
+        capabilities: CREATES,
+      })
+
+      const result = await run('pull_request_create', { title: 'Fix', repository })
+
+      expect(result).toMatchObject({
+        isError: true,
+        text: `repository must be "owner/name"; "${repository}" is not.`,
+      })
+      expect(authorize).not.toHaveBeenCalled()
+      expect(create).not.toHaveBeenCalled()
+    },
+  )
 })

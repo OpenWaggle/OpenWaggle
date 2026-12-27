@@ -61,6 +61,13 @@ export async function sessionSourceControl(env: PullRequestToolEnv) {
   return failed('invalid-target', message)
 }
 
+/**
+ * A character no repository or owner name holds that an approval key reads as syntax (`#` a
+ * request, `@` a head) or a URL as a query, an escape or a break. Allowed in a name, `own/er#1`
+ * would be keyed as request 1 of `own/er` and match an "Always allow" kept for `own/er`.
+ */
+const KEY_SYNTAX = /[#@?%\s]/u
+
 /** `owner/name` on the same host as `base`; a GitLab owner may hold groups (`group/sub/name`). */
 export function namedRepository(base: SourceControlRepositoryIdentity, value: string) {
   const parts = value.trim().split('/')
@@ -69,7 +76,9 @@ export function namedRepository(base: SourceControlRepositoryIdentity, value: st
   const valid =
     name !== undefined &&
     owner.length > 0 &&
-    parts.every((part) => part.length > 0 && part !== '.' && part !== '..')
+    parts.every(
+      (part) => part.length > 0 && part !== '.' && part !== '..' && !KEY_SYNTAX.test(part),
+    )
   if (!valid) {
     return failed('invalid-target', `repository must be "owner/name"; "${value}" is not.`)
   }
