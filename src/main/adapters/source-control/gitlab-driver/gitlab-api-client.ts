@@ -91,6 +91,8 @@ export interface GitlabApi {
   readonly restText: (call: GitlabRestCall) => Promise<GitlabResult<string>>
   /** A GraphQL query or mutation; any entry in `errors` fails it. */
   readonly graphql: <A>(call: GraphqlCall<A>, write?: boolean) => Promise<GitlabResult<A>>
+  /** Whether this host already said it lacks a field GitLab added after 16.3. */
+  readonly lacks: (field: LaterField) => boolean
 }
 
 const HTTP_ERROR_FLOOR = 400
@@ -237,6 +239,7 @@ export function createGitlabApi(
 
   const api: GitlabApi = {
     host,
+    lacks: (field) => hostFields.get(hostKey)?.has(field) === true,
     async rest(call, schema) {
       const method = call.method ?? 'GET'
       const ran = await exchange(

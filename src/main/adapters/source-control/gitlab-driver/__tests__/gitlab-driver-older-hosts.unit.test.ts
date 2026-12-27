@@ -1,12 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
 import {
+  data,
   detailNode,
   fakeGlab,
   type GlabReply,
   HOST,
   mergeRequestData,
   missingFields,
+  ok,
+  PROJECT,
+  pathOf,
   queryOf,
   summaryNode,
   TARGET,
@@ -121,6 +125,32 @@ describe('GitLab older than 17.10', () => {
       value: { mergeMethods: ['merge'] },
     })
     expect(queryOf(calls[1])).toContain('project { squashReadOnly }')
+  })
+})
+
+describe('A fork on GitLab older than 17.10', () => {
+  it('gitlab-driver-repository.ts readForkParent asks REST for the parent GraphQL cannot name', async () => {
+    const { driver, calls } = gitlab([
+      missingFields([['Project', 'forkedFrom']]),
+      data({ project: { id: 'gid://gitlab/Project/11' } }),
+      ok({
+        id: 11,
+        path_with_namespace: 'acme/platform/app',
+        forked_from_project: { id: 3, path_with_namespace: 'upstream/group/app' },
+      }),
+      // A project that is no fork has no `forked_from_project` at all.
+      ok({ id: 11, path_with_namespace: 'acme/platform/app' }),
+    ])
+
+    expect(await driver.forkParent?.(TARGET)).toEqual({
+      ok: true,
+      value: {
+        found: true,
+        parent: { provider: 'gitlab', host: HOST, owner: 'upstream/group', repository: 'app' },
+      },
+    })
+    expect(await driver.forkParent?.(TARGET)).toEqual({ ok: true, value: { found: false } })
+    expect(calls.map(pathOf)).toEqual(['graphql', 'graphql', PROJECT, PROJECT])
   })
 })
 

@@ -2,7 +2,7 @@ import { Schema } from '@shared/schema'
 import type { ChangeRequestRepositoryTarget } from '@shared/types/change-request-driver'
 import type { ChangeRequestForkParent } from '../../../ports/change-request-driver'
 import type { ForkChangeRequestHead } from '../../../ports/source-control-provider'
-import type { GitlabApi } from './gitlab-api-client'
+import { type GitlabApi, projectSegment } from './gitlab-api-client'
 import { gitlabFailure } from './gitlab-api-failure'
 import { ok, projectNotFound } from './gitlab-driver-context'
 import { SUMMARY, SummarySchema, toSummary } from './gitlab-driver-merge-request'
@@ -45,25 +45,49 @@ export async function readDefaultBranch(api: GitlabApi, target: ChangeRequestRep
 
 const ForkParentReply = Schema.Struct({
   project: Schema.NullOr(
-    Schema.Struct({ forkedFrom: Schema.NullOr(Schema.Struct({ fullPath: Schema.String })) }),
+    Schema.Struct({
+      forkedFrom: Schema.optionalKey(Schema.NullOr(Schema.Struct({ fullPath: Schema.String }))),
+    }),
   ),
 })
 
+/** REST shows `forked_from_project` only for a fork whose parent the account can read. */
+const RestProjectSchema = Schema.Struct({
+  forked_from_project: Schema.optionalKey(
+    Schema.NullOr(Schema.Struct({ path_with_namespace: Schema.String })),
+  ),
+})
+
+function forkParentOf(target: ChangeRequestRepositoryTarget, path: string | null) {
+  const parent = path === null ? null : repositoryOfPath(target.repository.host, path)
+  const value: ChangeRequestForkParent =
+    parent === null ? { found: false } : { found: true, parent }
+  return ok(value)
+}
+
+/** GraphQL names a fork's parent from GitLab 17.10; an older host answers it through REST. */
+async function restForkParent(api: GitlabApi, target: ChangeRequestRepositoryTarget) {
+  const read = await api.rest({ path: projectSegment(target.repository) }, RestProjectSchema)
+  if (!read.ok) return read.code === 'not-found' ? projectNotFound(target.repository) : read
+  return forkParentOf(target, read.value.forked_from_project?.path_with_namespace ?? null)
+}
+
 /** The project a fork came from. GitLab answers none when the parent is gone or hidden. */
 export async function readForkParent(api: GitlabApi, target: ChangeRequestRepositoryTarget) {
+  if (api.lacks('Project.forkedFrom')) return restForkParent(api, target)
   const reply = await api.graphql({
-    query:
-      'query ForkParent($fullPath: ID!) { project(fullPath: $fullPath) { forkedFrom { fullPath } } }',
+    query: (lacking) =>
+      `query ForkParent($fullPath: ID!) { project(fullPath: $fullPath) { ${
+        lacking.has('Project.forkedFrom') ? 'id' : 'forkedFrom { fullPath }'
+      } } }`,
     variables: { fullPath: fullPathOf(target.repository) },
     schema: ForkParentReply,
   })
   if (!reply.ok) return reply
   if (reply.value.project === null) return projectNotFound(target.repository)
-  const path = reply.value.project.forkedFrom?.fullPath ?? null
-  const parent = path === null ? null : repositoryOfPath(target.repository.host, path)
-  const value: ChangeRequestForkParent =
-    parent === null ? { found: false } : { found: true, parent }
-  return ok(value)
+  const { forkedFrom } = reply.value.project
+  if (forkedFrom === undefined) return restForkParent(api, target)
+  return forkParentOf(target, forkedFrom?.fullPath ?? null)
 }
 
 const CandidateSchema = Schema.Struct({
