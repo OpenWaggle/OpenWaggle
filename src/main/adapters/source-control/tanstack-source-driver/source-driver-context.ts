@@ -6,13 +6,14 @@ import type {
 } from '@shared/types/change-request-driver'
 import * as Result from 'effect/Result'
 import { createLogger } from '../../../logger'
+import { sha256 } from '../../platform/hashing'
 import type { GithubApiFetch } from '../github-api/github-api-http'
 import { parseJsonBody } from '../github-api/github-api-response'
 import { invalidRepositoryName } from '../change-request-driver-support'
 import { driverFailure } from '../github-driver/github-driver-failure'
 import { type SourceApiClient, type SourceRequest } from './source-api-client'
 import { type SourceApiFailure, unreadableFailure } from './source-api-failure'
-import { NO_PULL_MEMORY, type PullMemory } from './source-driver-pull-memory'
+import { NO_PULL_MEMORY, type PullMemory, type PullMemoryStore } from './source-driver-pull-memory'
 import {
   type SourceCredentialSource,
   type SourceCredentialUse,
@@ -88,7 +89,13 @@ export interface SourceScope {
   readonly repository: SourceControlRepositoryIdentity | null
   readonly operation: SourceCredentialOperation
   /** The driver's memory of held requests; a call with none remembers nothing. */
-  readonly pulls?: PullMemory
+  readonly pulls?: PullMemoryStore
+}
+
+/** Who a credential reads as, for the pull memory: its account, else a digest of its token. */
+function accountKey(credential: SourceCredential) {
+  if (credential.account !== null) return `account:${credential.account.toLowerCase()}`
+  return `token:${sha256(credential.token, 'hex')}`
 }
 
 export function ok<T>(value: T) {
@@ -172,7 +179,9 @@ export async function withSource<T>(
       operation: scope.operation,
     })
     if (!credential.ok) return credential
-    const session = createSession(client, credential, scope.host, scope.pulls ?? NO_PULL_MEMORY)
+    const pulls =
+      scope.pulls?.as(accountKey(credential), scope.operation === 'write') ?? NO_PULL_MEMORY
+    const session = createSession(client, credential, scope.host, pulls)
     const outcome = await run(session)
     if (!outcome.ok || credential.account === null) return outcome
     const stamped: ChangeRequestOutcome<T> = { ...outcome, account: credential.account }

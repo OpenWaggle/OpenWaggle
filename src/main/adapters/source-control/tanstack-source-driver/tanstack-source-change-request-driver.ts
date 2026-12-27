@@ -95,10 +95,13 @@ export function createTanstackSourceChangeRequestDriver(
         ...args: A
       ) => Promise<ChangeRequestOutcome<T>>,
     ) =>
-    (target: ChangeRequestTarget, ...args: A) =>
-      withSource(options, client, scopeOf(target, write), (session) =>
+    (target: ChangeRequestTarget, ...args: A) => {
+      // A write forgets what was read of its request, so nothing after it answers the state before.
+      if (write) pulls.forget(target)
+      return withSource(options, client, scopeOf(target, write), (session) =>
         run(session, target, ...args),
       )
+    }
   /** A read of one request. */
   const read = bound(false)
   /** A write to one request: its credential is asked for a write, never a read's. */
