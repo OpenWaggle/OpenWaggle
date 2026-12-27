@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
-import { otherSideLine } from '../gitlab-driver-review'
+import { otherSideLine } from '../gitlab-diff-line'
 import {
   BASE,
   bodyOf,

@@ -7,6 +7,7 @@ import type { ChangeRequestFailure, ChangeRequestTarget } from '@shared/types/ch
 import type { JsonObject } from '@shared/types/json'
 import { type GitlabApi, mergeRequestPath } from './gitlab-api-client'
 import { gitlabFailure } from './gitlab-api-failure'
+import { lineRangeOf, otherSideLine } from './gitlab-diff-line'
 import {
   mergeRequestOf,
   mergeRequestQuery,
@@ -83,36 +84,14 @@ async function pinnedVersion(
   return read.ok ? ok({ version, diffs: read.value.diffs }) : read
 }
 
-/**
- * The other side's line of a commented line: none for an added or removed line, the matching
- * line for an unchanged one, which GitLab needs both numbers of.
- */
-export function otherSideLine(diff: string, side: 'left' | 'right', line: number) {
-  let oldLine = 0
-  let newLine = 0
-  for (const text of diff.split('\n')) {
-    const hunk = /^@@ -(?<old>\d+)(?:,\d+)? \+(?<new>\d+)/u.exec(text)?.groups
-    if (hunk !== undefined) {
-      oldLine = Number(hunk.old)
-      newLine = Number(hunk.new)
-      continue
-    }
-    const mark = text.charAt(0)
-    // A "No newline at end of file" marker belongs to the line before it.
-    if (mark === '\\') continue
-    const here = side === 'right' ? newLine : oldLine
-    if (mark === ' ' && here === line) return side === 'right' ? oldLine : newLine
-    if (mark !== '+') oldLine += 1
-    if (mark !== '-') newLine += 1
-  }
-  return null
-}
-
-function positionOf(
+/** A comment's draft position, with its `line_range` when it covers several lines. */
+async function positionOf(
   version: Version,
   entry: GitlabDiffEntry,
   comment: ChangeRequestReviewCommentDraft,
 ) {
+  const range = await lineRangeOf(entry, comment)
+  if (range === 'missing') return null
   const other = otherSideLine(entry.diff ?? '', comment.side, comment.line)
   const lines =
     comment.side === 'right'
@@ -126,6 +105,7 @@ function positionOf(
     old_path: entry.old_path,
     new_path: entry.new_path,
     ...lines,
+    ...(range === 'none' ? {} : { line_range: range }),
   }
   return position
 }
@@ -149,7 +129,14 @@ async function publishLineComments(
         `${comment.path} is not among the files this version changes.`,
       )
     }
-    drafts.push({ note: comment.body, position: positionOf(pinned.value.version, entry, comment) })
+    const position = await positionOf(pinned.value.version, entry, comment)
+    if (position === null) {
+      return gitlabFailure(
+        'rejected',
+        `Lines ${String(comment.startLine)} to ${String(comment.line)} of ${comment.path} are not all among the lines this version shows.`,
+      )
+    }
+    drafts.push({ note: comment.body, position })
   }
   if (input.body.trim() !== '') drafts.push({ note: input.body })
   return postDrafts(api, target, drafts)
