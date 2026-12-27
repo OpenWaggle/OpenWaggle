@@ -134,6 +134,16 @@ describe.each(['archive', 'delete'] as const)('%s before the Host answers', (act
     expect(mocks.clearDrafts).not.toHaveBeenCalled()
   })
 
+  it("leaves an open Worker of the removed Session for the Session's neighbour", () => {
+    const { actions, active, open } = openOnB()
+    open(WORKER)
+
+    actions[action](B)
+
+    expect(active()).toBe(C)
+    expect(useSessionRemovalStore.getState().removals.has(String(WORKER))).toBe(true)
+  })
+
   it('keeps the row away when the catalog is read again meanwhile', () => {
     const { actions } = openOnB()
 

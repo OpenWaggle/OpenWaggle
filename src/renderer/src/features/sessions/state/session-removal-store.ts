@@ -17,24 +17,29 @@ interface SessionRemovalState {
  */
 export const useSessionRemovalStore = create<SessionRemovalState>(() => ({ removals: new Map() }))
 
-function countRemoval(sessionId: SessionId, change: number) {
+function countRemoval(sessionIds: readonly SessionId[], change: number) {
   useSessionRemovalStore.setState(({ removals }) => {
     const next = new Map(removals)
-    const count = (next.get(String(sessionId)) ?? 0) + change
-    if (count > 0) next.set(String(sessionId), count)
-    else next.delete(String(sessionId))
+    for (const sessionId of sessionIds) {
+      const count = (next.get(String(sessionId)) ?? 0) + change
+      if (count > 0) next.set(String(sessionId), count)
+      else next.delete(String(sessionId))
+    }
     return { removals: next }
   })
 }
 
-/** Hides a Session from the lists. Returns the function that ends it, once lists are current. */
-export function beginSessionRemoval(sessionId: SessionId) {
-  countRemoval(sessionId, 1)
+/**
+ * Hides a Session, with the Workers under it that this window knows, from the lists. Returns the
+ * function that ends it, once lists are current.
+ */
+export function beginSessionRemoval(sessionIds: readonly SessionId[]) {
+  countRemoval(sessionIds, 1)
   let ended = false
   return () => {
     if (ended) return
     ended = true
-    countRemoval(sessionId, -1)
+    countRemoval(sessionIds, -1)
   }
 }
 

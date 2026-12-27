@@ -14,8 +14,8 @@ import { errorMessage } from './sidebar-action-utils'
 export interface SidebarRemovalNavigation {
   /** The live active session. */
   readonly getActiveSessionId: () => SessionId | null
-  /** Sessions in the order the sidebar renders them, read at action time. */
-  readonly getVisibleSessionIds: () => readonly SessionId[]
+  /** The section that holds a session, in the order the sidebar renders it. */
+  readonly getVisibleSessionIds: (sessionId: SessionId) => readonly SessionId[]
   /** Whether a session is still listed: not archived, deleted or being removed. */
   readonly isSessionListed: (sessionId: SessionId) => boolean
   readonly selectSession: (sessionId: SessionId) => void
@@ -62,18 +62,24 @@ export function adjacentSessionId(
  * click, not once the Host is done, which can take many seconds. With no neighbour left, the
  * reader returns to the empty home, without a draft: a new draft looked as if every archive had
  * created a session. A reader on a Sidebar page stays on it, and the Session they left for the
- * page is only forgotten, so nothing reopens it. If the Host then refuses, the row comes back and
+ * page is only forgotten, so nothing reopens it. An open Worker goes with the session it works
+ * for, to that session's neighbour. If the Host then refuses, the row comes back and
  * the reader stays where they are.
  */
-function leaveRemovedActiveSession(deps: SessionRemovalDeps, sessionId: SessionId) {
+function leaveRemovedActiveSession(
+  deps: SessionRemovalDeps,
+  sessionId: SessionId,
+  removedIds: readonly SessionId[],
+) {
   const navigation = deps.removalNavigation
-  if (String(navigation.getActiveSessionId()) !== String(sessionId)) return
+  const active = navigation.getActiveSessionId()
+  if (active === null || !removedIds.includes(active)) return
   if (navigation.isOnSidebarPage()) {
     navigation.clearActiveSession()
     return
   }
   const neighbour = adjacentSessionId(
-    navigation.getVisibleSessionIds(),
+    navigation.getVisibleSessionIds(sessionId),
     sessionId,
     navigation.isSessionListed,
   )
@@ -146,12 +152,12 @@ export async function removeSession<A>(deps: SessionRemovalDeps, removal: Sessio
     sessionId,
     ...catalog.filter((session) => !kept.has(session)).map((session) => session.id),
   ]
-  const endRemoval = beginSessionRemoval(sessionId)
+  const endRemoval = beginSessionRemoval(removedIds)
   const fail = (error: unknown) => {
     deps.showToast(`Failed to ${removal.verb} session: ${errorMessage(error)}`)
   }
   try {
-    leaveRemovedActiveSession(deps, sessionId)
+    leaveRemovedActiveSession(deps, sessionId, removedIds)
     const outcome = await removal.remove().then(
       (removed) => ({ removed }),
       (error: unknown) => {
@@ -168,7 +174,7 @@ export async function removeSession<A>(deps: SessionRemovalDeps, removal: Sessio
       () => Promise.all([removal.refresh(), forgetRemovedSessions(removedIds)]),
     )
     // A reader who reopened it meanwhile, as with Back, leaves it too now that it is gone.
-    leaveRemovedActiveSession(deps, sessionId)
+    leaveRemovedActiveSession(deps, sessionId, removedIds)
   } catch (error) {
     fail(error)
   } finally {

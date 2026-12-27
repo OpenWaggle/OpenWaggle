@@ -18,18 +18,18 @@ import { useRegisterSidebarSessionActions } from './useRegisterSidebarSessionAct
 import { useSidebarState } from './useSidebarState'
 
 /**
- * The rendered section that holds the active session, in display order: the Pinned rows when it
+ * The rendered section that holds a session, in display order: the Pinned rows when it
  * is pinned, otherwise its project group. A neighbour is picked inside that section so removing a
  * session never jumps the reader into another project.
  */
-function visibleSectionSessionIds(state: ReturnType<typeof useSidebarState>) {
-  const activeId = String(useChatStore.getState().activeSessionId ?? '')
+function visibleSectionSessionIds(state: ReturnType<typeof useSidebarState>, sessionId: SessionId) {
+  const heldId = String(sessionId)
   const pinned = state.pinnedRows.map((row) => row.session.id)
-  if (pinned.some((id) => String(id) === activeId)) return pinned
+  if (pinned.some((id) => String(id) === heldId)) return pinned
   const chats = state.sessionGroups.chats.map((session) => session.id)
-  if (chats.some((id) => String(id) === activeId)) return chats
+  if (chats.some((id) => String(id) === heldId)) return chats
   const group = state.sessionGroups.projects.find((candidate) =>
-    candidate.sessions.some((session) => String(session.id) === activeId),
+    candidate.sessions.some((session) => String(session.id) === heldId),
   )
   const result: readonly SessionId[] = group ? group.sessions.map((session) => session.id) : []
   return result
@@ -46,7 +46,7 @@ function createDomainActions(
     activeSessionId: state.activeSessionId,
     removalNavigation: {
       getActiveSessionId: () => useChatStore.getState().activeSessionId,
-      getVisibleSessionIds: () => visibleSectionSessionIds(state),
+      getVisibleSessionIds: (id: SessionId) => visibleSectionSessionIds(state, id),
       // A Session this window may not show, as one popped out, is no neighbour to land on.
       isSessionListed: (id: SessionId) =>
         sessionSelectionAllowed(id) &&

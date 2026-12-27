@@ -74,7 +74,7 @@ describe('the chat store and the routed Session', () => {
       useChatRouteEffects({ branchId: null, diffOpen: false, nodeId: null, sessionId: routed }),
     )
 
-    const endRemoval = beginSessionRemoval(routed)
+    const endRemoval = beginSessionRemoval([routed])
     act(() => useChatStore.getState().setActiveSession(null))
 
     expect(useChatStore.getState().activeSessionId).toBeNull()
