@@ -5,6 +5,7 @@ import {
   type AgentCompactionTimelineItem,
   compactionResultEntryId,
   getTimelineCompactionStatus,
+  retryingCompactionStatus,
   withoutLatestRunningCompaction,
 } from '@/features/chat/lib/compaction-lifecycle'
 
@@ -119,16 +120,7 @@ export function applyCompactionSnapshotEvent(
     return applyCompactionStart(status, event, messages) satisfies AgentCompactionStatus | null
   }
   if (event.type === 'auto_retry_start') {
-    return {
-      type: 'retrying',
-      attempt: event.attempt,
-      maxAttempts: event.maxAttempts,
-      delayMs: event.delayMs,
-      errorMessage: event.errorMessage,
-      ...(event.retriesAt === undefined ? {} : { retriesAt: event.retriesAt }),
-      ...(event.rateLimitedBy === undefined ? {} : { rateLimitedBy: event.rateLimitedBy }),
-      previousCompactionStatus: getTimelineCompactionStatus(status),
-    } satisfies AgentCompactionStatus
+    return retryingCompactionStatus(status, event) satisfies AgentCompactionStatus
   }
   // Pi reports a retry's success only when the retried response ends; its start ends the wait.
   if (

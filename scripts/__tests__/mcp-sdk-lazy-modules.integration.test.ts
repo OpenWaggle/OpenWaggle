@@ -4,9 +4,11 @@ import path from 'node:path'
 import { Client, InMemoryTransport, parseJSONRPCMessage } from '@modelcontextprotocol/client'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadMcpClientSdkModule } from '../../src/main/adapters/mcp/sdk/mcp-client-sdk-module'
-import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
+import {
+  MCP_CLIENT_SDK_MODULE_FILE_NAME,
+  MCP_SERVER_SDK_MODULE_FILE_NAME,
+} from '../../src/main/utils/main-lazy-module-file-names'
 import { loadMcpServerSdkModule } from '../../src/main/mcp-server-sdk/mcp-server-sdk-module'
-import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
 import { buildMainLazyModules } from '../vite/main-lazy-modules'
 import { MCP_SDK_LAZY_MODULES } from '../vite/mcp-sdk-lazy-modules'
 

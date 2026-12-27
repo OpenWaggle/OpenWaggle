@@ -3,8 +3,12 @@
  * client: the CLI's or the desktop app's. The caller brings how it asks about active Runs and, for
  * a Host a systemd user service runs, how that service restarts.
  */
+import { parseJsonUnknown, safeDecodeUnknown, Schema, SchemaCheck } from '@shared/schema'
 import { LOCAL_HOST_CONTRACT_VERSION } from '@shared/types/local-host'
 import { readProcessStartTime } from '../adapters/node-host/node-process-start-time'
+import { fileTextIfPresent } from '../adapters/platform-file-access'
+import { describeError } from '../error-description'
+import { createLogger } from '../logger'
 import { runPlatformEffect } from '../platform/platform-services'
 import {
   executeLocalSessionCommand,
@@ -20,7 +24,10 @@ import {
   isLocalSessionHostUnavailable,
 } from './local-session-host-launcher'
 import { refreshLocalSessionHostEndpoint } from './local-session-paths'
-import { readSessionHostProcessRecord } from './session-host-process-record'
+import {
+  type SessionHostProcessRecord,
+  sessionHostProcessRecordPath,
+} from './session-host-process-record'
 import type {
   InspectedSessionHost,
   SessionHostRestartDependencies,
@@ -33,6 +40,8 @@ import {
   sendSessionHostStop,
 } from './session-host-update-release'
 import { lookUpOwnUser } from './session-host-user-lookup'
+
+const logger = createLogger('session-host/restart-client')
 
 /** A Host that has not finished its handshake in this time is not answering. */
 const INSPECT_PROBE_TIMEOUT_MS = 3_000
@@ -124,6 +133,38 @@ export async function serviceHostRestart() {
   if (process.platform !== 'linux') return undefined
   const { serviceHostRestarter } = await import('../adapters/server-cli/service-host-restart')
   return serviceHostRestarter()
+}
+
+const positiveIntegerSchema = Schema.Number.pipe(
+  Schema.check(SchemaCheck.int()),
+  Schema.check(SchemaCheck.positive()),
+)
+
+const sessionHostProcessRecordSchema = Schema.Struct({
+  processId: positiveIntegerSchema,
+  processStartedAt: Schema.Number,
+  hostInstanceId: Schema.String,
+})
+
+/** The Host's process record, or null when there is none or it cannot be read (logged). */
+export async function readSessionHostProcessRecord(databasePath: string) {
+  const file = sessionHostProcessRecordPath(databasePath)
+  const text = await runPlatformEffect(fileTextIfPresent(file))
+  if (text === undefined) return null
+  let value: unknown
+  try {
+    value = parseJsonUnknown(text)
+  } catch (error) {
+    logger.warn('The Session Host process record is not JSON', { file, ...describeError(error) })
+    return null
+  }
+  const decoded = safeDecodeUnknown(sessionHostProcessRecordSchema, value)
+  if (!decoded.success) {
+    logger.warn('The Session Host process record cannot be read', { file, issues: decoded.issues })
+    return null
+  }
+  const record: SessionHostProcessRecord = decoded.data
+  return record
 }
 
 /** How a restart proves and kills the Host of the profile whose database is `databasePath`. */

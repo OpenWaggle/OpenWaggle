@@ -7,7 +7,7 @@ let loaded: UndiciModule | undefined
 
 /**
  * The process's undici in a built app: the file the main build emits beside the main bundle
- * (undici-module-file.ts), loaded on the first call and the same for every caller after it. Only
+ * (main-lazy-module-file-names.ts), loaded on the first call and the same for every caller after it. Only
  * a built app has the file: code that also runs unbuilt, such as under test, uses `loadUndici`.
  */
 export function undiciModule() {

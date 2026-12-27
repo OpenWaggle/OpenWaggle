@@ -39,7 +39,8 @@ declare const __OW_STANDALONE_COMMANDS__: boolean | undefined
 
 /**
  * True in the standalone commands' bundle, whose runtime never starts the Host's services. A Host
- * service behind `STANDALONE_COMMANDS ? … : import(…)` is not in `cli-main.js`.
+ * service behind `STANDALONE_COMMANDS ? … : import(…)` is not in `cli-main.js`, nor is most of what
+ * `startSessionHostOwnedServices` starts, which returns first there (`runtime.ts`).
  */
 export const STANDALONE_COMMANDS =
   typeof __OW_STANDALONE_COMMANDS__ !== 'undefined' && __OW_STANDALONE_COMMANDS__

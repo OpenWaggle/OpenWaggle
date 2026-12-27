@@ -5,10 +5,8 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
-import {
-  LEGACY_SSE_TRANSPORT_EXPORT,
-  MCP_CLIENT_SDK_MODULE_FILE_NAME,
-} from './mcp-client-sdk-module-file'
+import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
+import { LEGACY_SSE_TRANSPORT_EXPORT } from './mcp-client-sdk-module-file'
 import { platformPath } from '../../../platform/platform-services'
 
 /**

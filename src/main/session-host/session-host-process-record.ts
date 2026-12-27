@@ -5,7 +5,6 @@
  * still held, because process ids are reused. The Host writes it once it owns the profile and
  * removes it on a clean exit.
  */
-import { parseJsonUnknown, safeDecodeUnknown, Schema, SchemaCheck } from '@shared/schema'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import { readProcessStartTime } from '../adapters/node-host/node-process-start-time'
@@ -19,52 +18,31 @@ const logger = createLogger('session-host/process-record')
 /** Only the person's own account reads it, like the rest of the Host state root. */
 const RECORD_FILE_MODE = 0o600
 
-const positiveIntegerSchema = Schema.Number.pipe(
-  Schema.check(SchemaCheck.int()),
-  Schema.check(SchemaCheck.positive()),
-)
-
-const sessionHostProcessRecordSchema = Schema.Struct({
-  processId: positiveIntegerSchema,
+/** `session-host-restart-client.ts` decodes one it reads. */
+export interface SessionHostProcessRecord {
+  readonly processId: number
   /** Epoch ms, as `readProcessStartTime` reads it: `ps`'s elapsed time, to the second. */
-  processStartedAt: Schema.Number,
-  hostInstanceId: Schema.String,
-})
-
-export type SessionHostProcessRecord = typeof sessionHostProcessRecordSchema.Type
+  readonly processStartedAt: number
+  readonly hostInstanceId: string
+}
 
 export function sessionHostProcessRecordPath(databasePath: string) {
   return `${databasePath}.process.json`
 }
 
-/** The record, or null when there is none or it cannot be read (logged). */
-export async function readSessionHostProcessRecord(databasePath: string) {
-  const file = sessionHostProcessRecordPath(databasePath)
-  const text = await runPlatformEffect(fileTextIfPresent(file))
-  if (text === undefined) return null
-  let value: unknown
-  try {
-    value = parseJsonUnknown(text)
-  } catch (error) {
-    logger.warn('The Session Host process record is not JSON', { file, ...describeError(error) })
-    return null
-  }
-  const decoded = safeDecodeUnknown(sessionHostProcessRecordSchema, value)
-  if (!decoded.success) {
-    logger.warn('The Session Host process record cannot be read', { file, issues: decoded.issues })
-    return null
-  }
-  return decoded.data
-}
-
-/** Removes the record when it is still this Host's; a successor's record stays. */
+/**
+ * Removes the record when it is still this Host's; a successor's record stays. Naming this Host's
+ * unique instance id is enough to tell, so the Host's bundle holds no record reader.
+ */
 async function removeOwnRecord(databasePath: string, hostInstanceId: string) {
-  const record = await readSessionHostProcessRecord(databasePath)
-  if (record?.hostInstanceId !== hostInstanceId) return
+  const file = sessionHostProcessRecordPath(databasePath)
   await runPlatformEffect(
-    FileSystem.FileSystem.use((fs) =>
-      fs.remove(sessionHostProcessRecordPath(databasePath), { force: true }),
-    ),
+    Effect.gen(function* () {
+      const text = yield* fileTextIfPresent(file)
+      if (!text?.includes(hostInstanceId)) return
+      const fs = yield* FileSystem.FileSystem
+      yield* fs.remove(file, { force: true })
+    }),
   )
 }
 

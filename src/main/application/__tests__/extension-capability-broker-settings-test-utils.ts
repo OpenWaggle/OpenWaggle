@@ -54,6 +54,10 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.memoryAskBeforeSaving,
       partial.memoryAskBeforeSaving,
     ),
+    resumeAtUsageLimitReset: nextSetting(
+      current.resumeAtUsageLimitReset,
+      partial.resumeAtUsageLimitReset,
+    ),
     memoryFirstSaveExplanation: nextSetting(
       current.memoryFirstSaveExplanation,
       partial.memoryFirstSaveExplanation,

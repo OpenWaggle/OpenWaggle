@@ -4,8 +4,9 @@ import type {
   ExtensionFactory,
   SettingsManager,
 } from '@earendil-works/pi-coding-agent'
-import { TIME_UNIT } from '@shared/constants/time'
 import type { AgentTransportEvent } from '@shared/types/stream'
+import { formatUsageLimitReset } from '@shared/utils/desktop-notification-copy'
+import { createLogger } from '../../../logger'
 import {
   type ProviderBackoffs,
   type ProviderBackoffWait,
@@ -16,13 +17,16 @@ import {
   type AnthropicResponseUsage,
   anthropicResponseUsage,
 } from '../provider-usage/anthropic-usage'
-import { PROVIDER_RATE_LIMIT_WAIT_CAP_MS, providerRateLimitWaitMs } from './rate-limit-headers'
+import { withProviderWaitSentence } from './rate-limit-headers'
+import {
+  PROVIDER_RATE_LIMIT_WAIT_CAP_MS,
+  providerRateLimitWaitMs,
+  rateLimitResponseLogData,
+} from './rate-limit-headers'
 
 const TOO_MANY_REQUESTS = 429
-const MS_PER_MINUTE = TIME_UNIT.SECONDS_PER_MINUTE * TIME_UNIT.MILLISECONDS_PER_SECOND
-const MS_PER_HOUR = TIME_UNIT.MINUTES_PER_HOUR * MS_PER_MINUTE
-/** Up to this wait, the reset reads in minutes; beyond it, in hours. */
-const RESET_IN_MINUTES_UP_TO_MS = 2 * MS_PER_HOUR
+
+const logger = createLogger('provider-rate-limit')
 
 type RetrySettings = ReturnType<SettingsManager['getRetrySettings']>
 
@@ -35,30 +39,26 @@ interface ProviderRateLimitResponse {
   readonly receivedAt: number
 }
 
-function waitText(waitMs: number) {
-  return waitMs <= RESET_IN_MINUTES_UP_TO_MS
-    ? `~${String(Math.ceil(waitMs / MS_PER_MINUTE))} min`
-    : `~${String(Math.ceil(waitMs / MS_PER_HOUR))} h`
-}
+/** The fields of a failed reply that identify it after Pi stored it. */
+type FailedReplyIdentity = Pick<AssistantMessage, 'timestamp' | 'errorMessage'>
 
-function defaultResetTime(at: number) {
-  return new Date(at).toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+function failedReplyKey(reply: FailedReplyIdentity) {
+  return `${String(reply.timestamp)}\n${reply.errorMessage ?? ''}`
 }
 
 /**
- * What a Run that ends on a wait over the cap adds to its error, so the person knows when. With
- * Pi's retry turned off, nothing would have retried a shorter wait either, so the cap goes unsaid.
+ * The exact resets the provider's headers named for this Run's failed replies, by reply, so the
+ * usage-limit pause reads the reset of the very reply it pauses on and not the rounded one in its
+ * words (#735). Only a reply whose wait was over the cap has one; a Run has few of them.
  */
-export function rateLimitResetSentence(input: {
-  readonly providerName: string
-  readonly waitMs: number
-  readonly resetTime: string
-  readonly retryEnabled: boolean
-}) {
-  const tryAgain = `Rate limited by ${input.providerName}: try again in ${waitText(input.waitMs)} (at ${input.resetTime}).`
-  if (!input.retryEnabled) return tryAgain
-  const cap = waitText(PROVIDER_RATE_LIMIT_WAIT_CAP_MS)
-  return `${tryAgain} OpenWaggle retries a rate limit only when the provider's wait is ${cap} or less.`
+function createFailedReplyResets() {
+  const resets = new Map<string, number>()
+  return {
+    note: (reply: FailedReplyIdentity, resetsAt: number) => {
+      resets.set(failedReplyKey(reply), resetsAt)
+    },
+    of: (reply: FailedReplyIdentity) => resets.get(failedReplyKey(reply)),
+  }
 }
 
 export interface RunProviderRateLimitsInput {
@@ -69,7 +69,10 @@ export interface RunProviderRateLimitsInput {
   /** Where a reply's usage headers go for the Session Summary's Usage section (ADR 0091). */
   readonly responseUsage?: Pick<AnthropicResponseUsage, 'note'>
   readonly now?: () => number
-  readonly formatResetTime?: (at: number) => string
+  /** The reset as the person reads it in the error; `formatUsageLimitReset` by default. */
+  readonly formatResetTime?: (at: number, now: number) => string
+  /** Where a 429's rate-limit headers are logged; the Host log by default. */
+  readonly logger?: { readonly warn: (message: string, data?: object) => void }
 }
 
 /**
@@ -139,11 +142,6 @@ function createHeldRequestEvents(
   }
 }
 
-function withResetSentence(message: AssistantMessage, sentence: string) {
-  const errorMessage = message.errorMessage ? `${message.errorMessage}\n${sentence}` : sentence
-  return { message: { ...message, errorMessage } }
-}
-
 /**
  * Honours a provider's rate-limit wait for one Run (#511). Pi's own retry waits a fixed 2, 4,
  * 8 s and ignores `Retry-After`, and Pi sends a response's status and headers only to
@@ -152,12 +150,18 @@ function withResetSentence(message: AssistantMessage, sentence: string) {
  * wait is over the cap. It records the wait for the provider connection, and holds every request
  * of the Run until a wait another Run recorded is over. Pi still decides what it retries: a usage
  * limit, credits or an auth error it does not retry is left alone.
+ *
+ * A wait over the cap is a Provider usage limit (#735): the reply's error says so, and the exact
+ * reset its headers named is kept for that reply (`resetsAtOf`), for the Run's usage-limit pause.
+ * Every 429 logs its rate-limit headers, so a report shows where a wait came from.
  */
 export function createRunProviderRateLimits(input: RunProviderRateLimitsInput) {
   const backoffs = input.backoffs ?? providerBackoffs
   const responseUsage = input.responseUsage ?? anthropicResponseUsage
   const now = input.now ?? Date.now
-  const formatResetTime = input.formatResetTime ?? defaultResetTime
+  const formatResetTime = input.formatResetTime ?? formatUsageLimitReset
+  const log = input.logger ?? logger
+  const failedReplyResets = createFailedReplyResets()
   const retrySettings = createRunRetrySettings()
   const heldRequest = createHeldRequestEvents(
     input,
@@ -183,13 +187,19 @@ export function createRunProviderRateLimits(input: RunProviderRateLimitsInput) {
     if (response.waitMs === undefined) return undefined
     const waitMs = Math.max(0, response.waitMs - (now() - response.receivedAt))
     if (waitMs > PROVIDER_RATE_LIMIT_WAIT_CAP_MS) {
-      const retryEnabled = retrySettings.defaults()?.enabled ?? true
+      // Not shared: other Runs get the provider's own answer instead of being held for hours.
       retrySettings.override({ maxRetries: 0 })
-      const resetTime = formatResetTime(now() + waitMs)
-      return withResetSentence(
-        message,
-        rateLimitResetSentence({ providerName, waitMs, resetTime, retryEnabled }),
-      )
+      // The header's own reset, not one counted from now: the pause shows it to the minute.
+      const resetsAt = response.receivedAt + response.waitMs
+      const errorMessage = withProviderWaitSentence({
+        errorMessage: message.errorMessage ?? '',
+        providerName,
+        waitMs,
+        resetTime: formatResetTime(resetsAt, now()),
+      })
+      const failed = { ...message, errorMessage }
+      failedReplyResets.note(failed, resetsAt)
+      return { message: failed }
     }
     if (model) backoffs.note(providerConnectionKey(model), waitMs, providerName)
     // Pi's first retry already waits `baseDelayMs`, and later ones longer.
@@ -204,6 +214,16 @@ export function createRunProviderRateLimits(input: RunProviderRateLimitsInput) {
     pi.on('after_provider_response', (event, ctx) => {
       // An Anthropic API key's limits are only in its replies' headers (#511).
       if (ctx.model) responseUsage.note(ctx.model.provider, event.headers, now())
+      if (event.status === TOO_MANY_REQUESTS) {
+        log.warn(
+          'Provider answered 429 Too Many Requests',
+          rateLimitResponseLogData({
+            provider: ctx.model?.provider ?? 'unknown',
+            model: ctx.model?.id ?? 'unknown',
+            headers: event.headers,
+          }),
+        )
+      }
       const waitMs = providerRateLimitWaitMs({ ...event, now: now() })
       lastResponse =
         event.status === TOO_MANY_REQUESTS
@@ -219,8 +239,14 @@ export function createRunProviderRateLimits(input: RunProviderRateLimitsInput) {
       const response = lastResponse
       lastResponse = undefined
       if (!response || message.stopReason !== 'error') return undefined
-      // Usage limits, credits and auth errors: Pi does not retry them, and neither does this.
-      if (!isRetryableAssistantError(message)) return undefined
+      // Usage limits, credits and auth errors: Pi does not retry them, and neither does this. The
+      // pause still gets the reset their headers named.
+      if (!isRetryableAssistantError(message)) {
+        if ((response.waitMs ?? 0) > PROVIDER_RATE_LIMIT_WAIT_CAP_MS) {
+          failedReplyResets.note(message, response.receivedAt + (response.waitMs ?? 0))
+        }
+        return undefined
+      }
       return onRateLimitedReply(message, response, ctx)
     })
 
@@ -245,6 +271,11 @@ export function createRunProviderRateLimits(input: RunProviderRateLimitsInput) {
     attach: retrySettings.attach,
     /** The provider whose rate limit Pi's pending retry waits for, if it is one. */
     retryRateLimitedBy: () => retryRateLimitedBy,
+    /**
+     * The exact reset the provider's headers named for this failed reply of the Run, in epoch
+     * milliseconds, when its wait was over the cap; read by the Run's usage-limit pause.
+     */
+    resetsAtOf: failedReplyResets.of,
   }
 }
 

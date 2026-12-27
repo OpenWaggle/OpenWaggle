@@ -10,7 +10,7 @@
  */
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { NETWORK_PROXY_MODULE_FILE_NAME } from '../../src/main/adapters/network-proxy/network-proxy-module-file'
+import { NETWORK_PROXY_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import { startForwardProxy } from '../../src/main/test-support/forward-proxy'
 import { loadedModuleExports } from './pi-main-bundle-smoke-loaded-modules'
 

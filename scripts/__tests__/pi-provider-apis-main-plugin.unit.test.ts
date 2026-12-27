@@ -1,6 +1,6 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../../src/main/adapters/pi/provider-apis/pi-provider-apis-module-file'
+import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import { MAIN_LAZY_MODULES } from '../vite/main-lazy-modules'
 import {
   PI_PROVIDER_APIS_LAZY_MODULE,

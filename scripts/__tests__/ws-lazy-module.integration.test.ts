@@ -4,7 +4,7 @@ import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { RawData } from 'ws'
 import { loadWsModule } from '../../src/main/adapters/ws/ws'
-import { WS_MODULE_FILE_NAME } from '../../src/main/adapters/ws/ws-module-file'
+import { WS_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import { buildMainLazyModules, MAIN_LAZY_MODULES } from '../vite/main-lazy-modules'
 import { WS_LAZY_MODULE } from '../vite/ws-lazy-module'
 

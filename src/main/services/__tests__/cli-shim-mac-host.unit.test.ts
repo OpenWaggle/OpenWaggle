@@ -13,7 +13,7 @@ const execFileAsync = promisify(execFile)
 const APP_EXECUTABLE = '/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle'
 
 /**
- * On macOS the managed shim runs `openwaggle host …` as Node from the app's binary, so it works in
+ * On macOS the managed shim runs `openwaggle host …` and `status` as Node from the app's binary, so it works in
  * a shell of an ended login, where Electron aborts before any JavaScript runs (ADR 0109).
  */
 describe('macOS CLI shim for openwaggle host', () => {
@@ -43,7 +43,7 @@ describe('macOS CLI shim for openwaggle host', () => {
     expect(macCliBootPath(input)).toBe(expected)
   })
 
-  it('runs host commands, but not host run, as Node with the command entry', () => {
+  it('runs status and host commands, but not host run, as Node with the command entry', () => {
     expect(
       managedCliShimContent({
         platform: 'darwin',
@@ -52,7 +52,7 @@ describe('macOS CLI shim for openwaggle host', () => {
       }),
     ).toBe(`#!/bin/sh
 ${MANAGED_CLI_SHIM_MARKER}
-if [ "$1" = host ] && [ "$2" != run ]; then
+if [ "$1" = status ] || { [ "$1" = host ] && [ "$2" != run ]; }; then
   exec env ELECTRON_RUN_AS_NODE=1 '${APP_EXECUTABLE}' '/Applications/OpenWaggle.app/Contents/Resources/app.asar/out/main/cli-boot.js' "$@"
 fi
 exec '${APP_EXECUTABLE}' "$@"
@@ -97,7 +97,11 @@ exec '${APP_EXECUTABLE}' "$@"
       'node=1 args=/repo/out/main/cli-boot.js host restart',
     )
     await expect(run('host', 'run')).resolves.toBe('node=no args=/repo host run')
-    await expect(run('status')).resolves.toBe('node=no args=/repo status')
+    await expect(run('status', '--json')).resolves.toBe(
+      'node=1 args=/repo/out/main/cli-boot.js status --json',
+    )
+    await expect(run('sessions', 'list')).resolves.toBe('node=no args=/repo sessions list')
+    await expect(run()).resolves.toBe('node=no args=/repo')
   })
 
   itPosix('refreshes a shim an older version wrote, which runs host on Electron', async () => {

@@ -9,7 +9,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const MCP_SERVER_SDK_MODULE_FILE_NAME = 'mcp-server-sdk-module.js'
 
 /**
  * What the server code reads from the SDK at run time, all functions or classes: the emitted file

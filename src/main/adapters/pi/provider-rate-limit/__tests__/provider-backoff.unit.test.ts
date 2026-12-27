@@ -68,6 +68,24 @@ describe('provider backoffs (#511)', () => {
     await expect(waiting).resolves.toBe(true)
   })
 
+  it('ends soon after the computer wakes when the wait passed while it slept', async () => {
+    const backoffs = createProviderBackoffs()
+    backoffs.note(ANTHROPIC, 15 * 60_000, 'Anthropic')
+    const { shown, onWait } = waits()
+    let done = false
+    const waiting = backoffs.wait(ANTHROPIC, { signal: undefined, onWait }).then(() => {
+      done = true
+    })
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(done).toBe(false)
+    // Asleep for an hour: the clock moves on and the timer does not.
+    vi.setSystemTime(61 * 60_000)
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(done).toBe(true)
+    await waiting
+    expect(shown).toHaveLength(1)
+  })
+
   it('does not hold a request to another provider', async () => {
     const backoffs = createProviderBackoffs()
     backoffs.note(ANTHROPIC, 60_000, 'Anthropic')

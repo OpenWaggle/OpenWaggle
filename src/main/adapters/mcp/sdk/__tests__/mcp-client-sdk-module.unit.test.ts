@@ -2,7 +2,7 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { MainLazyModuleFileRuntime } from '../../../../utils/main-lazy-module-file'
 import { loadMcpClientSdkModule } from '../mcp-client-sdk-module'
-import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../mcp-client-sdk-module-file'
+import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../../../../utils/main-lazy-module-file-names'
 
 const EMITTED_FILE = '/app/out/main/mcp-client-sdk-module.js'
 

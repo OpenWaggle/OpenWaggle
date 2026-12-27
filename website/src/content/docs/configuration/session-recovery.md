@@ -28,9 +28,9 @@ When an Amazon Bedrock request fails on expired credentials, OpenWaggle tries it
 
 ### Rate limited by the provider
 
-A provider that gets too many requests at once refuses some of them for a while and usually says how long to wait. OpenWaggle waits that long before it retries, and the status row under the reply says so: **Rate limited by Anthropic, retrying in 23 s…**. Your other sessions on the same provider, including the workers of a Hive, hold their next request until the wait is over instead of being refused too. Their row reads **Rate limited by Anthropic, continuing in 23 s…**. **Stop** ends the wait.
+A provider that gets too many requests at once refuses some of them for a while and usually says how long to wait. OpenWaggle waits that long before it retries, and the status row under the reply counts down: **Rate limited by Anthropic, retrying in 7 min 40 s…**. Your other sessions on the same provider, including the workers of a Hive, hold their next request until the wait is over instead of being refused too. Their row reads **Rate limited by Anthropic, continuing in 23 s…**. **Stop** ends the wait.
 
-When the provider asks for a wait longer than 2 minutes, OpenWaggle does not retry. The run ends with the error, followed by a line such as **Rate limited by Anthropic: try again in ~45 min (at 14:32).** Send your message again after that time, or choose another model in the meantime. OpenWaggle never retries a used-up plan limit, an empty credit balance or a rejected key. Wait for the limit to reset, add credits, or fix the key in **Settings > Connections**.
+OpenWaggle waits up to 15 minutes this way. A rate limit that asks for a longer wait is a usage limit, and the run stops and waits for you with the same card as a used-up plan, such as **Anthropic usage limit reached: resets in ~65 h (Fri 12:59).** See [When a usage limit or your credits run out](/docs/providers/overview#when-a-usage-limit-or-your-credits-run-out). Empty credits stop the run with that card too. Any other error that asks for a wait over 15 minutes ends the run, followed by a line such as **Anthropic asked to wait until Fri 12:59 before the next request.** OpenWaggle never retries an empty credit balance or a rejected key by itself. Add credits, or fix the key in **Settings > Connections**.
 
 ### The connection to the provider dropped
 

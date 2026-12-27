@@ -505,7 +505,7 @@ The current local session protocol revision is 41, and the Session Host accepts 
 
 | Revision | What it added |
 | --- | --- |
-| 41 | The Pull requests page: listing pull and merge requests across hosts, counting those that wait on your review, writing to one, keeping a review's draft, starting a session on a request's branch, and naming the sessions linked to each; and the Session Host's status (its user lookup, active runs and process ID) and the restart stop, for `openwaggle host restart` and a stale Session Host |
+| 41 | The Pull requests page: listing pull and merge requests across hosts, counting those that wait on your review, writing to one, keeping a review's draft, starting a session on a request's branch, and naming the sessions linked to each. **Try again now** on a usage-limit pause, and **Resume runs when a usage limit resets**. The Session Host's status (its user lookup, active runs and process ID) and the restart stop, for `openwaggle host restart` and a stale Session Host |
 | 40 | Parallel Waggle for callers other than the window (`openwaggle waggle`, the `openwaggle_waggle` MCP tool and the `hive` tool's `waggle_*` actions), and several Memory providers at once: listing them, turning one on or off, choosing where new notes go, copying notes between providers, and importing notes from other tools |
 | 39 | Installing, updating, listing and removing extensions (`openwaggle extensions`), no extension Trust step, sender-declared `wake` on `report`, `report_wake_requires_ancestor`, waking an idle session to read pending reports, and Parallel Waggle (lineups, defaults, and the group of sessions a message to several models starts) |
 | 38 | Naming the worktree folder a session deletion kept because its project folder is gone |
@@ -542,6 +542,8 @@ The current local session protocol revision is 41, and the Session Host accepts 
 | 7 | MCP authorization. |
 
 Revision 41 added the Pull requests page (ADR 0108). The Session Host lists pull and merge requests across your connected hosts, counts those that wait on your review, and checks and applies what you write to one. It also keeps a review's draft until you submit it, starts a session on a request's branch, and names the sessions linked to each request. Reading one request by its address can now read the page's sections. A revision 40 Session Host, which is what 1.0.0-beta.58 runs, does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 40 client when it connects.
+
+Revision 41 also added another answer to a usage-limit pause, **Try again now**, and the `resumeAtUsageLimitReset` setting. Only the person in the desktop app gives either. A pause the setting will resume carries `resumesAt`, the time it resumes. A revision 40 Session Host knows neither.
 
 Revision 41 also added what a Session Host restart needs (ADR 0109). The Session Host's `status` request answers with its instance ID, its process ID, whether a process it starts can look up your user, its active runs and its running actions. It answers while the Session Host stops, and only to you, never to an access profile or an agent. A stop with the `restart` purpose stops active runs at once and answers with the process ID. A revision 40 Session Host does not know either request. To `openwaggle host restart` it is an older Session Host handing over to this version, which it ends only after 20 seconds and only with a process record, which a revision 40 Session Host never writes.
 

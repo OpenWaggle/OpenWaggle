@@ -11,31 +11,33 @@
  */
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME } from '../src/main/adapters/pi/highlight/highlight-languages-module-file'
-import { JITI_MODULE_FILE_NAME } from '../src/main/adapters/pi/jiti/jiti-module-file'
-import { OPENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/openai/openai-module-file'
-import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../src/main/adapters/pi/google-genai/google-genai-module-file'
-import { WEB_ACCESS_MODULE_FILE_NAME } from '../src/main/adapters/pi/web-access/web-access-module-file'
-import { UNDICI_MODULE_FILE_NAME } from '../src/main/adapters/undici/undici-module-file'
-import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
-import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
-import { HTTP_SERVER_MODULE_FILE_NAME } from '../src/main/adapters/http-server/http-server-module-file'
-import { ANTHROPIC_MODULE_FILE_NAME } from '../src/main/adapters/pi/anthropic/anthropic-module-file'
-import { AWS_SDK_MODULE_FILE_NAME } from '../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
-import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../src/main/adapters/pi/interactive/pi-interactive-module-file'
-import { WORKSPACE_HANDOFF_MODULE_FILE_NAME } from '../src/main/adapters/git/workspace-handoff-module-file'
-import { HOST_BROWSER_MODULE_FILE_NAME } from '../src/main/adapters/host-browser/host-browser-module-file'
-import { NETWORK_PROXY_MODULE_FILE_NAME } from '../src/main/adapters/network-proxy/network-proxy-module-file'
-import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../src/main/adapters/pi/provider-apis/pi-provider-apis-module-file'
-import { PLIST_MODULE_FILE_NAME } from '../src/main/adapters/plist/plist-module-file'
-import { JSZIP_MODULE_FILE_NAME } from '../src/main/adapters/jszip/jszip-module-file'
-import { MARKDOWN_PARSER_MODULE_FILE_NAME } from '../src/main/adapters/markdown-parser/markdown-parser-module-file'
-import { YAUZL_MODULE_FILE_NAME } from '../src/main/adapters/yauzl/yauzl-module-file'
-import { TOML_MODULE_FILE_NAME } from '../src/main/adapters/toml/toml-module-file'
-import { FAST_GLOB_MODULE_FILE_NAME } from '../src/main/adapters/fast-glob/fast-glob-module-file'
-import { WS_MODULE_FILE_NAME } from '../src/main/adapters/ws/ws-module-file'
-import { GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME } from '../src/main/adapters/source-control/github-change-requests/github-change-requests-module-file'
-import { PULL_REQUEST_TOOLS_MODULE_FILE_NAME } from '../src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file'
+import {
+  ANTHROPIC_MODULE_FILE_NAME,
+  AWS_SDK_MODULE_FILE_NAME,
+  FAST_GLOB_MODULE_FILE_NAME,
+  GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME,
+  GOOGLE_GENAI_MODULE_FILE_NAME,
+  HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME,
+  HOST_BROWSER_MODULE_FILE_NAME,
+  HTTP_SERVER_MODULE_FILE_NAME,
+  JITI_MODULE_FILE_NAME,
+  JSZIP_MODULE_FILE_NAME,
+  MARKDOWN_PARSER_MODULE_FILE_NAME,
+  MCP_CLIENT_SDK_MODULE_FILE_NAME,
+  MCP_SERVER_SDK_MODULE_FILE_NAME,
+  NETWORK_PROXY_MODULE_FILE_NAME,
+  OPENAI_MODULE_FILE_NAME,
+  PI_INTERACTIVE_MODULE_FILE_NAME,
+  PI_PROVIDER_APIS_MODULE_FILE_NAME,
+  PLIST_MODULE_FILE_NAME,
+  PULL_REQUEST_TOOLS_MODULE_FILE_NAME,
+  TOML_MODULE_FILE_NAME,
+  UNDICI_MODULE_FILE_NAME,
+  WEB_ACCESS_MODULE_FILE_NAME,
+  WORKSPACE_HANDOFF_MODULE_FILE_NAME,
+  WS_MODULE_FILE_NAME,
+  YAUZL_MODULE_FILE_NAME,
+} from '../src/main/utils/main-lazy-module-file-names'
 
 /** Requiring them takes tens of milliseconds; a loaded CI runner gets far more. */
 export const LAZY_MODULES_PROBE_TIMEOUT_MS = 30_000

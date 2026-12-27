@@ -1,4 +1,6 @@
+import { classifyErrorMessage } from '@shared/domain/error-classifier'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { withProviderWaitSentence } from '../../provider-rate-limit/rate-limit-headers'
 import { runPiWaggle } from '../waggle-run'
 import {
   assistantMessage,
@@ -108,6 +110,24 @@ describe("a Waggle turn's final error", () => {
       type: 'collaboration-stopped',
       reason: `Waggle stopped because Reviewer failed: ${unauthorized}`,
     })
+    expect(triggeredTurns()).toBe(1)
+  })
+
+  it("stops with the usage-limit card when the provider's wait was over the cap (#735)", async () => {
+    // What the Run's rate-limit extension makes of a 429 whose headers ask for ~65 h. A Waggle Run
+    // has no usage-limit pause, so the class of its final error decides the card.
+    const overCap = withProviderWaitSentence({
+      errorMessage:
+        '429 {"type":"error","error":{"type":"rate_limit_error","message":"This request would exceed your account\'s rate limit. Please try again later."}}',
+      providerName: 'Anthropic',
+      waitMs: 65 * 3_600_000,
+      resetTime: 'Fri 12:59',
+    })
+
+    const { result, triggeredTurns } = await waggleRunWithSecondTurn(failedTurn(overCap))
+
+    expect(result).toMatchObject({ terminalError: overCap })
+    expect(classifyErrorMessage(overCap).code).toBe('usage-limit-reached')
     expect(triggeredTurns()).toBe(1)
   })
 

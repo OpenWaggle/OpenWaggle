@@ -56,6 +56,46 @@ describe('background compaction lifecycle', () => {
     ).toMatchObject({ type: 'retrying', attempt: 0, delayMs: 23_000, rateLimitedBy: 'Anthropic' })
   })
 
+  // #735: a Session switch replays the Run's buffered `auto_retry_start` later; the row counts down
+  // to the end the event set, not to its delay from the replay.
+  it.each([
+    [{ delayMs: 460_000 }, 1_000 + 460_000],
+    [{ delayMs: 33 * 60_000, retriesAt: 5_000_000 }, 5_000_000],
+  ])('ends a replayed retry wait %o where the event set it', (wait, endsAt) => {
+    expect(
+      apply(null, {
+        type: 'auto_retry_start',
+        attempt: 1,
+        maxAttempts: 3,
+        errorMessage: '429',
+        timestamp: 1_000,
+        ...wait,
+      }),
+    ).toMatchObject({ type: 'retrying', endsAt })
+  })
+
+  it('drops the retry status when Stop cancels the wait', () => {
+    const retrying = apply(null, {
+      type: 'auto_retry_start',
+      attempt: 0,
+      maxAttempts: 3,
+      delayMs: 900_000,
+      errorMessage: 'Rate limited by Anthropic: another Run on this connection was asked to wait.',
+      rateLimitedBy: 'Anthropic',
+      timestamp: 1,
+    })
+
+    expect(
+      apply(retrying, {
+        type: 'auto_retry_end',
+        success: false,
+        attempt: 0,
+        cancelled: true,
+        timestamp: 2,
+      }),
+    ).toBeNull()
+  })
+
   it('ends a retry once the retried response starts streaming', () => {
     const retrying = apply(null, {
       type: 'auto_retry_start',

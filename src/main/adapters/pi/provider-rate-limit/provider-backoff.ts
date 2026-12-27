@@ -39,6 +39,9 @@ function sleep(milliseconds: number, signal: AbortSignal | undefined) {
   })
 }
 
+/** A timer stands still while the computer sleeps, so a hold reads the clock this often. */
+const WALL_CLOCK_CHECK_MS = 15_000
+
 export interface ProviderBackoffWaitOptions {
   readonly signal: AbortSignal | undefined
   /** Called before each wait the person should see, and again when another Run extends it. */
@@ -85,7 +88,11 @@ export function createProviderBackoffs(now: () => number = Date.now) {
           options.onWait(current)
           shown = true
         }
-        await sleep(current.remainingMs, options.signal)
+        const until = now() + current.remainingMs
+        for (let left = current.remainingMs; left > 0 && !options.signal?.aborted;) {
+          await sleep(Math.min(left, WALL_CLOCK_CHECK_MS), options.signal)
+          left = until - now()
+        }
         current = remaining(key)
       }
       return shown

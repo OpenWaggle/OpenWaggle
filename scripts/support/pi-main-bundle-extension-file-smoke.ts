@@ -10,7 +10,7 @@
 import { copyFile, mkdir } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { JITI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/jiti/jiti-module-file'
+import { JITI_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import { PI_MAIN_BUNDLE_SMOKE_EXTENSION } from './pi-main-bundle-smoke-files'
 
 const EXPECTED_TEXT = 'typescript-tool greets bundle'

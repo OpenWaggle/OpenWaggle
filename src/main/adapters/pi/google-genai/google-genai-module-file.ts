@@ -8,7 +8,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const GOOGLE_GENAI_MODULE_FILE_NAME = 'google-genai-module.js'
 
 /**
  * What Pi imports from `@google/genai` (pi-ai's `dist/api/*.js`), by name, and what each is: the

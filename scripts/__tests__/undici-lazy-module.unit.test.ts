@@ -2,7 +2,7 @@ import { existsSync, readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { UNDICI_MODULE_FILE_NAME } from '../../src/main/adapters/undici/undici-module-file'
+import { UNDICI_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import { MAIN_LAZY_MODULES, mainBundleLoaderOf } from '../vite/main-lazy-modules'
 import { UNDICI_LAZY_MODULE } from '../vite/undici-lazy-module'
 

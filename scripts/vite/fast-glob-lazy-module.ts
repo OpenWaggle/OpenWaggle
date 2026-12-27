@@ -1,9 +1,7 @@
 import path from 'node:path'
 import type { Plugin } from 'vite'
-import {
-  FAST_GLOB_MODULE_FILE_NAME,
-  FAST_GLOB_PEER_PACKAGES,
-} from '../../src/main/adapters/fast-glob/fast-glob-module-file'
+import { FAST_GLOB_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
+import { FAST_GLOB_PEER_PACKAGES } from '../../src/main/adapters/fast-glob/fast-glob-module-file'
 import { comparablePath } from './comparable-path'
 import type { MainLazyModule } from './main-lazy-modules'
 

@@ -23,8 +23,10 @@ import type {
 import { uncheckedFields } from '../../src/shared/utils/object-shape'
 import { McpSdkTransportAdapter } from '../../src/main/adapters/mcp/pool/mcp-sdk-transport-adapter'
 import type { JsonRpcRequest } from '../../src/main/adapters/mcp/pool/mcp-wire'
-import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
-import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
+import {
+  MCP_CLIENT_SDK_MODULE_FILE_NAME,
+  MCP_SERVER_SDK_MODULE_FILE_NAME,
+} from '../../src/main/utils/main-lazy-module-file-names'
 import { serveDualEraMcpStdio } from '../../src/main/mcp-server-stdio'
 import { createOpenWaggleMcpServer } from '../../src/main/openwaggle-mcp-server'
 import { checkBundledLegacySse } from './pi-main-bundle-legacy-sse-smoke'

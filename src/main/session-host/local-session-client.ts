@@ -9,6 +9,7 @@ import {
 } from '@shared/schemas/local-session-command-revision'
 import { isHostRestartCommand } from '@shared/schemas/local-host-command-revision'
 import { decodeLocalSessionCommandPayload } from '@shared/schemas/local-session-protocol'
+import { usageLimitResumeSettingRevision } from '@shared/schemas/local-session-argument-revisions'
 import { HOST_UI_REVISION_37_FIRST_RUN_CHANNELS } from '@shared/types/host-ui-protocol'
 import {
   LOCAL_SESSION_EXTENSION_INSTALL_REVISION,
@@ -82,6 +83,9 @@ function memoryProvidersRevisionFeature(channel: string) {
 }
 
 function unsupportedHostUiFeature(request: HostUiPayload['request']) {
+  if (usageLimitResumeSettingRevision(request) !== undefined) {
+    return 'resuming Runs when a usage limit resets'
+  }
   const revision = requiredHostUiRevision(request)
   if (revision === LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION) {
     return 'the Pull requests page'
@@ -125,6 +129,12 @@ function unsupportedWorktreeFeature(payload: LocalSessionCommandPayload) {
     : undefined
 }
 
+function unsupportedHostFeature(payload: LocalSessionCommandPayload) {
+  return isHostRestartCommand(payload)
+    ? 'reporting its status or being restarted'
+    : 'being stopped from the CLI'
+}
+
 /** What the command needs that an older Host lacks, as the words that end the refusal. */
 function unsupportedFeature(payload: LocalSessionCommandPayload) {
   if (isFollowUpEditCommand(payload)) {
@@ -133,11 +143,8 @@ function unsupportedFeature(payload: LocalSessionCommandPayload) {
   if (payload.contract === 'local-update-v1') {
     return 'update channel commands'
   }
-  if (isHostRestartCommand(payload)) {
-    return 'The connected Session Host does not support reporting its status or being restarted.'
-  }
   if (payload.contract === 'local-host-v1') {
-    return 'being stopped from the CLI'
+    return unsupportedHostFeature(payload)
   }
   if (payload.contract === 'desktop-service-v1') {
     return 'desktop services'
@@ -151,6 +158,9 @@ function unsupportedFeature(payload: LocalSessionCommandPayload) {
     const { operation } = payload.request.command
     if (operation === 'report') {
       return 'report wake'
+    }
+    if (operation === 'request-respond') {
+      return 'trying a usage-limit pause again'
     }
     return operation === 'queue-adopt'
       ? 'sending a queued message as yourself'

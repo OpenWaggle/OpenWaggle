@@ -33,8 +33,9 @@ export const confirmResponseSchema = Schema.Struct({
   noteText: Schema.optionalKey(sessionInputTextSchema),
   /**
    * A usage-limit pause's answer with `accepted: true` (ADR 0092): continue on the model (and
-   * optional thinking level, #689) the person picked, or wait for the limit to reset.
-   * `accepted: false` is Stop.
+   * optional thinking level, #689) the person picked, wait for the limit to reset, or try the
+   * failed step again now on the same model (`try-again`, revision 41, #735). `accepted: false`
+   * is Stop.
    */
   usageLimit: Schema.optionalKey(
     Schema.Union([
@@ -44,6 +45,7 @@ export const confirmResponseSchema = Schema.Struct({
         thinkingLevel: Schema.optionalKey(thinkingLevelSchema),
       }),
       Schema.Struct({ choice: Schema.Literal('wait-for-reset') }),
+      Schema.Struct({ choice: Schema.Literal('try-again') }),
     ]),
   ),
 })

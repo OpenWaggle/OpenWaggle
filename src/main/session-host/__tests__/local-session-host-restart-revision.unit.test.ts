@@ -9,9 +9,21 @@ import {
   LOCAL_SESSION_REVISION_41_CAPABILITIES,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
 } from '@shared/types/local-session-protocol-revisions'
-import { describe, expect, it } from 'vitest'
-import { supportedRevisionsForCommand } from '../local-session-client'
+import { fromAny, fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
+import { executeLocalSessionCommand, supportedRevisionsForCommand } from '../local-session-client'
+import {
+  openLocalSessionConnection,
+  writeLocalSessionFrame,
+} from '../local-session-client-connection'
 import { decodeLocalSessionCommandResponse } from '../local-session-client-response'
+import { resolveLocalSessionHostPaths } from '../local-session-paths'
+
+vi.mock('../local-session-client-connection', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../local-session-client-connection')>()),
+  openLocalSessionConnection: vi.fn(),
+  writeLocalSessionFrame: vi.fn(),
+}))
 
 const statusPayload = {
   contract: 'local-host-v1',
@@ -61,6 +73,37 @@ describe('Local Session Host restart revision (41)', () => {
     expect(supportedRevisionsForCommand(command)).toEqual([41])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 40)).toThrow(/revision 41/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 41)).toEqual(command)
+  })
+
+  it.each([
+    ['status', statusPayload],
+    ['the restart stop', restartPayload],
+  ])('names what a revision-40 Host lacks before sending %s', async (_label, payload) => {
+    vi.mocked(openLocalSessionConnection).mockResolvedValue(
+      fromPartial({
+        socket: { destroy: vi.fn() },
+        reader: { next: vi.fn() },
+        negotiation: fromAny({
+          accepted: true,
+          protocol: 'openwaggle-local-session',
+          revision: 40,
+          hostInstanceId: 'old-host',
+          capabilities: LOCAL_SESSION_REVISION_40_CAPABILITIES,
+        }),
+      }),
+    )
+    await expect(
+      executeLocalSessionCommand({
+        paths: resolveLocalSessionHostPaths({ userDataRoot: '/test-profile' }),
+        payload: decodeLocalSessionCommandPayload(payload),
+        clientKind: 'cli',
+        clientVersion: 'test',
+        supportedRevisions: [40],
+      }),
+    ).rejects.toThrow(
+      /^The connected Session Host does not support reporting its status or being restarted\.$/,
+    )
+    expect(writeLocalSessionFrame).not.toHaveBeenCalled()
   })
 
   it('keeps the plain and update stops at revision 19', () => {

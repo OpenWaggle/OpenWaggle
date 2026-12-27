@@ -6,7 +6,7 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../utils/main-lazy-module-file'
-import { JSZIP_MODULE_FILE_NAME } from './jszip-module-file'
+import { JSZIP_MODULE_FILE_NAME } from '../../utils/main-lazy-module-file-names'
 import { lazyModule } from '../../utils/lazy-module'
 
 /** What the emitted file exports (jszip-module-entry.ts). */
@@ -36,7 +36,7 @@ declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
 
 /**
  * JSZip, loaded on the first archive read or write. A built app keeps it in a file of its own
- * beside the main bundle, so no process reads or compiles it at startup (jszip-module-file.ts);
+ * beside the main bundle, so no process reads or compiles it at startup (main-lazy-module-file-names.ts);
  * the build sets `__OW_MAIN_LAZY_MODULES__` and so drops the import below, and with it the
  * package, from the main bundle. Anything else that runs this source, such as a test, imports the
  * package. A load that fails rejects and is tried again on the next call.

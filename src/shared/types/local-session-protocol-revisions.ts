@@ -1,5 +1,6 @@
 export const LOCAL_SESSION_CURRENT_REVISION = 41 as const
 export const LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION = 41 as const
+export const LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION = 41 as const
 export const LOCAL_SESSION_HOST_RESTART_REVISION = 41 as const
 export const LOCAL_SESSION_MEMORY_PROVIDERS_REVISION = 40 as const
 export const LOCAL_SESSION_WORKTREE_TOOLS_REVISION = 40 as const
@@ -258,6 +259,12 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * request the change-request service saw change, a kind a revision-40 desktop app decodes exactly
  * and would reject. So the window narrows to 41: an older client is refused, and a revision-41 app
  * that finds a revision-40 Host waits for it to drain (`host_upgrade_pending`).
+ * Revision 41 also lets a usage-limit pause try again and resume at its reset (issue #735, ADR 0092
+ * amendment). The confirm answer's `usageLimit` adds the choice `try-again`, which
+ * `session-control-v2` `request-respond` exact-decodes; the pause's `usageLimit` adds optional
+ * `resumesAt`; and `settings:update` takes the app-wide `resumeAtUsageLimitReset`. A revision-40
+ * Host would refuse the answer and the setting. The new request field is optional, so a stored
+ * beta.58 audit node still decodes.
  * Revision 41 also finds a stale Session Host and restarts it (#707, ADR 0109), added before 41
  * shipped. `local-host-v1` gains the `status` operation, which answers the Host's instance and
  * process ids, whether a process it starts can look up its user, and its active Runs and running
