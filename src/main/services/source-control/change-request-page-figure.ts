@@ -5,7 +5,7 @@ import type {
   ChangeRequestReviewFigure,
 } from '@shared/types/change-request-page'
 import type { ChangeRequestPageBackend, ChangeRequestPageHost } from './change-request-page-backend'
-import { syncedPairs } from '@shared/utils/synced-change-requests'
+import { syncedPairs, syncedRequestKey } from '@shared/utils/synced-change-requests'
 import { syncedHeads, withSyncedHead } from './change-request-page-synced-heads'
 import type { ChangeRequestService } from './change-request-service'
 
@@ -18,7 +18,7 @@ import type { ChangeRequestService } from './change-request-service'
  *
  * A request synced between GitHub and TanStack Source counts once (ADR 0109): it is taken off the
  * Source host's count, so each host's figure still adds up to the total. A pair is found only
- * among the rows each host's figure read.
+ * among the rows each host's figure read, so only those rows' Source heads are read.
  */
 
 const NO_FIGURE: ChangeRequestReviewFigure = { count: 0, capped: false, hosts: [] }
@@ -56,10 +56,29 @@ async function hostCount(service: ChangeRequestService, host: ChangeRequestPageH
 }
 
 /** Each host's figure, with the Source copies of GitHub rows it also counted taken off. */
+/**
+ * The rows whose heads can make a pair here: the figure pairs only the rows its own reads gave, so
+ * a Source row is read for only when a GitHub row of the figure has its path and number. The
+ * page's list reads wider, since the window pairs across views and pages.
+ */
+function pairableParts(reads: readonly HostRead[]) {
+  const githubKeys = new Set(
+    reads
+      .filter((read) => read.host.provider === 'github')
+      .flatMap((read) => read.rows.map(syncedRequestKey)),
+  )
+  return reads.map((read) => ({
+    provider: read.host.provider,
+    rows:
+      read.host.provider === 'tanstack-source'
+        ? read.rows.filter((row) => githubKeys.has(syncedRequestKey(row)))
+        : read.rows,
+  }))
+}
+
 async function foldedFigures(service: ChangeRequestService, reads: readonly HostRead[]) {
-  const parts = reads.map((read) => ({ provider: read.host.provider, rows: read.rows }))
-  const githubConnected = reads.some((read) => read.host.provider === 'github')
-  const heads = await syncedHeads(service, { parts, githubConnected })
+  // Every Source row left already has a GitHub row of the figure with its path and number.
+  const heads = await syncedHeads(service, { parts: pairableParts(reads), githubConnected: true })
   const rows = reads.flatMap((read) => read.rows.map((row) => withSyncedHead(row, heads)))
   const copies = new Map<string, number>()
   for (const { source } of syncedPairs(rows)) {

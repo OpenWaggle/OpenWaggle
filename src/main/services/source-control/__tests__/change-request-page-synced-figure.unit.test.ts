@@ -37,15 +37,31 @@ describe("the Sidebar's figure of a synced request", () => {
     expect((await readReviewFigure(backend)).count).toBe(4)
   })
 
-  it('keeps the Source count whole while GitHub fails, with no GitHub row to pair', async () => {
-    const { backend } = pageBackend([githubDriver('failed'), sourceDriver(openList)], {
-      hosts: HOSTS,
-    })
+  // Failed against change-request-page-figure.ts reading heads while a GitHub host was connected:
+  // with GitHub failing, the figure still read Source's lists, whose heads it could not use.
+  it('keeps the Source count whole, and reads no heads, while GitHub fails', async () => {
+    const source = sourceDriver(openList)
+    const { backend } = pageBackend([githubDriver('failed'), source], { hosts: HOSTS })
 
     const figure = await readReviewFigure(backend)
 
     expect(figure.hosts.map((host) => host.outcome.ok)).toEqual([false, true])
     expect(figure.count).toBe(3)
+    expect(source.list).not.toHaveBeenCalled()
+  })
+
+  // Failed against change-request-page-figure.ts handing `syncedHeads` every Source row: a
+  // repository with no GitHub row among the figure's rows was read for nothing.
+  it('reads no heads of a Source repository with no GitHub row among its rows', async () => {
+    const source = sourceDriver(openList)
+    const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS })
+
+    await readReviewFigure(backend)
+
+    expect(source.list).toHaveBeenCalledTimes(1)
+    expect(source.list).toHaveBeenCalledWith(
+      expect.objectContaining({ target: { repository: SOURCE } }),
+    )
   })
 
   // Pins `foldedFigures` matching the Source host by the row's host string: a host with a port
