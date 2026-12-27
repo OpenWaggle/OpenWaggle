@@ -22,3 +22,13 @@ Load when touching `shared/ui/Popover.tsx`, `useClickOutside`, `useMenuKeyboard`
 - Electron gives a disabled button `pointerover`, so its tooltip works (measured in Chromium 156).
 - Hover cards (`HoverCard`, `LinkHoverCard`) open after 150 ms, on purpose slower than a tooltip: their triggers sit in prose and list rows that a pointer crosses.
 - Component tests do not mount the host, so `getByTitle` still finds a hovered element there.
+
+## Anchored boxes and focus in a list that rerenders (#702, December 2026)
+
+- A box placed by CSS anchor positioning is hidden when its anchor has `visibility: hidden`, so
+  an invisible twin that only holds an anchor's place uses `opacity-0`.
+- One `anchor-name` repeated on every row needs `anchor-scope` on each row, or every box finds the
+  last anchor.
+- Chromium sends a `focusout` to a focused element React removes, and jsdom does not. A hook that
+  keeps a list's focus across rerenders (`useRowFocusKept`) defers its `focusout` check a task and
+  ignores removed elements, and its test fakes that event.
