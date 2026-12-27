@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { decodeUnknownResult, Schema } from '@shared/schema'
 import type {
   ChangeRequestCommentUpdate,
   ChangeRequestReviewCommentDraft,
@@ -8,17 +8,21 @@ import type {
 } from '@shared/types/change-request-conversation'
 import type {
   ChangeRequestFailure,
+  ChangeRequestOutcome,
   ChangeRequestTarget,
   ChangeRequestUpdateInput,
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestReviewVerdict } from '@shared/types/change-request-hosted'
+import * as Result from 'effect/Result'
 import { driverFailure } from '../github-driver/github-driver-failure'
 import { ok, repoPath, type SourceSession } from './source-driver-context'
 import { pullPath, readPull } from './source-driver-reads'
+import { isHeld } from './source-driver-schemas'
 
 /*
  * Comments, thread replies and resolutions, reviews and edits. A write's answer is not read
- * past its status: Source applied it once it answered 2xx. A review with line comments is pinned
+ * past its status, and for a comment or review its screening: Source applied it once it answered
+ * 2xx. A review with line comments is pinned
  * to the head its comments were written on: each carries that commit, and the head is checked
  * first, so a review never lands on lines that moved.
  */
@@ -33,8 +37,26 @@ const VERDICTS: Readonly<Record<ChangeRequestReviewVerdict, string>> = {
   'request-changes': 'changes_requested',
 }
 
-/** A write's answer: only its status is read. */
+/** A write's answer: its status, and for a comment or a review whether screening holds it. */
 const Ack = Schema.Unknown
+const Moderated = Schema.Struct({ moderation: Schema.optionalKey(Schema.NullOr(Schema.String)) })
+
+/**
+ * A comment, reply or review Source applied. One screening holds (its answer's `moderation`, as
+ * for a stranger's suspected prompt injection) still succeeds, with a notice: no one else sees it
+ * until a maintainer lets it through, and the conversation leaves it out until then. An answer
+ * that says nothing of screening is an ordinary success.
+ */
+function written(answer: unknown, what: string) {
+  const decoded = decodeUnknownResult(Moderated, answer)
+  if (!Result.isSuccess(decoded) || !isHeld(decoded.success)) return ok(null)
+  const held: ChangeRequestOutcome<null> = {
+    ok: true,
+    value: null,
+    notice: `TanStack Source holds this ${what} for a maintainer to review. No one else sees it until a maintainer lets it through.`,
+  }
+  return held
+}
 
 function invalidId(what: string, id: string) {
   return NUMERIC_ID.test(id)
@@ -53,7 +75,7 @@ export async function addComment(
     body: { body },
     schema: Ack,
   })
-  return sent.ok ? ok(null) : sent
+  return sent.ok ? written(sent.value, 'comment') : sent
 }
 
 /** A comment, a review's text or a line comment: Source edits them all by id. */
@@ -86,7 +108,7 @@ export async function replyToThread(
     body: { replyTo: Number(input.threadId), body: input.body },
     schema: Ack,
   })
-  return sent.ok ? ok(null) : sent
+  return sent.ok ? written(sent.value, 'reply') : sent
 }
 
 export async function setThreadResolved(
@@ -163,7 +185,7 @@ export async function submitReview(
     },
     schema: Ack,
   })
-  if (sent.ok) return ok(null)
+  if (sent.ok) return written(sent.value, 'review')
   return expected === undefined || comments.length === 0
     ? sent
     : refusedReview(session, target, expected, sent)

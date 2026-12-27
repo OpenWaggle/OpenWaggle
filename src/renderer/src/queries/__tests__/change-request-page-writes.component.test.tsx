@@ -1,6 +1,7 @@
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
 import { act, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUIStore } from '@/shell/ui-store'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
 import { useChangeRequestLinkedSessions } from '../change-request-linked-sessions'
 import { useChangeRequestImage } from '../change-request-page-sections'
@@ -77,6 +78,17 @@ beforeEach(() => {
 })
 
 describe('Pull requests page writes and drafts', () => {
+  // change-request-page-writes.ts showed nothing of a write the host held for review.
+  it("shows a done write's notice in a toast", async () => {
+    const notice = 'TanStack Source holds this comment for a maintainer to review.'
+    mocks.writeChangeRequest.mockResolvedValueOnce({ status: 'done', detail: null, notice })
+    const { result } = renderHookWithQueryClient(() => useChangeRequestWrite(URL))
+
+    await result.current.write({ action: 'comment', body: 'Yes' })
+
+    await waitFor(() => expect(useUIStore.getState().toastMessage).toBe(notice))
+  })
+
   it('answers a write, reads the request again after it, and never rejects', async () => {
     mocks.writeChangeRequest.mockResolvedValueOnce({ status: 'done', detail: null })
     mocks.writeChangeRequest.mockRejectedValueOnce(new Error('Host gone'))

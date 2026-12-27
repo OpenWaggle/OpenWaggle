@@ -11,6 +11,7 @@ import {
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
+import { useUIStore } from '@/shell/ui-store'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { noteCheckRerun } from './change-request-check-reruns'
@@ -72,12 +73,14 @@ function showWrittenDetail(queryClient: QueryClient, url: string, detail: Change
  * After a submitted review its draft (which the Host clears) is read again too. The lists and the
  * figure are read again once, on the Host's `change-requests-changed` for the write, which the
  * Host publishes for every done write (`useChangeRequestPageEvents`). A `done` write's `detail`
- * shows in `useChangeRequestDetail` at once. After a `done` re-run, whatever shows the checks
+ * shows in `useChangeRequestDetail` at once, and its `notice` (a comment the host holds for a
+ * maintainer to review) in a toast. After a `done` re-run, whatever shows the checks
  * reads them again about 5 s and 15 s later (`useCheckRerunReads`). `pending` is true while one
  * runs.
  */
 export function useChangeRequestWrite(url: string) {
   const queryClient = useQueryClient()
+  const showToast = useUIStore((state) => state.showToast)
   const mutation = useMutation({
     mutationFn: async (write: ChangeRequestWrite) => {
       try {
@@ -95,6 +98,7 @@ export function useChangeRequestWrite(url: string) {
     },
     onSuccess: async (result, write) => {
       if (result.status !== 'done' && result.status !== 'head-moved') return
+      if (result.status === 'done' && result.notice !== undefined) showToast(result.notice)
       if (result.status === 'done' && result.detail !== null) {
         showWrittenDetail(queryClient, url, result.detail)
       }

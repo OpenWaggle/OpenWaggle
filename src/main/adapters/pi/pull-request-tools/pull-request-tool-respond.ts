@@ -66,6 +66,11 @@ function missingArgument(params: PullRequestRespondParameters) {
   return null
 }
 
+/** A success's notice, such as a comment the host holds for a maintainer to review. */
+function noticeOf(outcome: { readonly notice?: string }) {
+  return outcome.notice === undefined ? {} : { notice: outcome.notice }
+}
+
 function respond(
   service: ChangeRequestService,
   target: ChangeRequestTarget,
@@ -112,7 +117,12 @@ export async function respondOnPullRequest(
   if (refused) return refused
   const outcome = await env.service((service) => respond(service, target, params))
   if (!outcome.ok) return outcome
-  return answered({ request: label, provider: target.repository.provider, done: params.action })
+  return answered({
+    request: label,
+    provider: target.repository.provider,
+    done: params.action,
+    ...noticeOf(outcome),
+  })
 }
 
 function draftsOf(comments: PullRequestReviewParameters['comments']) {
@@ -221,5 +231,6 @@ export async function reviewPullRequest(
     provider: target.repository.provider,
     reviewed: verdict,
     lineComments,
+    ...noticeOf(outcome),
   })
 }

@@ -38,6 +38,8 @@ export type ChangeRequestWriteResult =
        * re-run the host refused for every selected check is `refused`, never `done`.
        */
       readonly notRerun?: readonly ChangeRequestCheckNotRerun[]
+      /** A sentence to show beside the success (`ChangeRequestValue.notice`). */
+      readonly notice?: string
     }
   | {
       /** The host or the request cannot do this now (`unsupported`, `forbidden`, `rejected`). */

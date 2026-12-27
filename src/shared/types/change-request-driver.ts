@@ -247,6 +247,11 @@ export interface ChangeRequestValue<T> {
   readonly value: T
   /** The Provider account the driver acted as, when it knows. */
   readonly account?: string
+  /**
+   * A sentence the person and the agent read beside a success, when the host did the write but
+   * not as asked: TanStack Source holding a comment for a maintainer to review.
+   */
+  readonly notice?: string
 }
 
 /** Every driver and service answer: a value or a typed failure. Nothing throws. */

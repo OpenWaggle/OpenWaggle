@@ -145,7 +145,7 @@ function resultOf(outcome: AppliedWrite) {
     'notRerun' in outcome
       ? { status: 'done', detail: outcome.value, notRerun: outcome.notRerun }
       : { status: 'done', detail: outcome.value }
-  return result
+  return outcome.notice === undefined ? result : { ...result, notice: outcome.notice }
 }
 
 const logger = createLogger('change-request-page-writes')

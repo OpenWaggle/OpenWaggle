@@ -88,6 +88,27 @@ describe('the pull request tools on the hosts of every provider', () => {
     expect(authorize).not.toHaveBeenCalled()
   })
 
+  // pull-request-tool-respond.ts answered only the action it did.
+  it('tells the agent when TanStack Source holds its comment for a maintainer', async () => {
+    const notice = 'TanStack Source holds this comment for a maintainer to review.'
+    const { run } = pullRequestToolsHarness({
+      resolveRemote: () => SOURCE,
+      driver: {
+        id: 'tanstack-source',
+        comment: vi.fn(async () => ({ ok: true as const, value: null, notice })),
+      },
+    })
+
+    const result = await run('pull_request_respond', {
+      url: SOURCE_URL,
+      action: 'comment',
+      body: 'Done.',
+    })
+
+    expect(result.isError).toBe(false)
+    expect(result.text).toContain(notice)
+  })
+
   it('refuses to request changes where GitLab reviews only approve or comment', async () => {
     const { run, authorize } = pullRequestToolsHarness({
       resolveRemote: () => GITLAB,

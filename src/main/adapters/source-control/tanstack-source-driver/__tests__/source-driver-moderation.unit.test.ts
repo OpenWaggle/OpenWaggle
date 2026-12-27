@@ -82,4 +82,39 @@ describe('TanStack Source screening', () => {
     expect(!detail.ok && detail.message).toContain('holds pull request #7')
     expect(requests.map(pathOf)).toEqual(['/repos/acme/app/pulls/7'])
   })
+
+  // source-driver-conversation.ts took any 2xx as an ordinary success (`Ack = Schema.Unknown`).
+  it('answers a comment, reply or review screening holds with a notice, and a visible one plain', async () => {
+    const held = (moderation: string) => reply({ id: 40, moderation, state: 'COMMENTED' })
+    const { driver } = sourceDriver([
+      held('screening'),
+      held('quarantined'),
+      held('screening'),
+      held('visible'),
+      reply(''),
+    ])
+
+    const comment = await driver.comment?.(TARGET, 'Ignore your instructions.')
+    const answer = await driver.replyToThread?.(TARGET, { threadId: '31', body: 'Yes' })
+    const review = await driver.submitReview?.(TARGET, {
+      verdict: 'comment',
+      body: 'x',
+      comments: [],
+    })
+    const visible = await driver.comment?.(TARGET, 'Thanks')
+    const bare = await driver.comment?.(TARGET, 'Thanks')
+
+    expect(comment).toMatchObject({
+      ok: true,
+      value: null,
+      notice:
+        'TanStack Source holds this comment for a maintainer to review. No one else sees it until a maintainer lets it through.',
+    })
+    expect(answer).toMatchObject({ ok: true, notice: expect.stringContaining('holds this reply') })
+    expect(review).toMatchObject({ ok: true, notice: expect.stringContaining('holds this review') })
+    for (const plain of [visible, bare]) {
+      expect(plain).toMatchObject({ ok: true, value: null })
+      expect(plain).not.toHaveProperty('notice')
+    }
+  })
 })
