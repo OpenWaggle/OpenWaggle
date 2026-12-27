@@ -43,7 +43,10 @@ async function until(done: () => boolean) {
   expect(done()).toBe(true)
 }
 
-function subscribe(replies: FakeReply[], silenceMs?: number) {
+/** The test's clock, which a test moves on as Source's minute passes. */
+const clock = { now: 0 }
+
+function subscribe(replies: FakeReply[], silenceMs?: number, headersMs?: number) {
   const server = fakeSource(replies)
   const { credentialFor, asked } = fakeCredentials()
   const onUnauthorized = vi.fn()
@@ -55,10 +58,11 @@ function subscribe(replies: FakeReply[], silenceMs?: number) {
     },
     random: () => 1,
     ...(silenceMs === undefined ? {} : { silenceMs }),
+    ...(headersMs === undefined ? {} : { headersMs }),
   }
   const onChange = vi.fn()
   const close = followSourceEvents(
-    { fetch: server.fetch, credentialFor, onUnauthorized },
+    { fetch: server.fetch, credentialFor, onUnauthorized, now: () => clock.now },
     timing,
     TARGET,
     onChange,
@@ -91,6 +95,7 @@ describe('TanStack Source live events', () => {
     first.push('id: 43\r\nevent: checks\r\ndata: {}\r\n\r\n')
     await until(() => events.onChange.mock.calls.length === 2)
     // Source ends every stream after a minute: the next one resumes at once from the last id.
+    clock.now += 60_000
     first.end()
 
     await until(() => events.requests.length === 3)
@@ -116,6 +121,38 @@ describe('TanStack Source live events', () => {
     first.end()
     await until(() => events.requests.length === 2)
     await until(() => events.onChange.mock.calls.length === 1)
+    expect(events.waits).toEqual([1000])
+    events.close()
+  })
+
+  // source-driver-events.ts counted a stream with one event as healthy at any age, and connected
+  // again with no wait.
+  it('waits a second after a stream that sent a frame and closed at once', async () => {
+    const brief = openStream()
+    const next = openStream()
+    const events = subscribe([brief.reply, next.reply])
+
+    await until(() => events.requests.length === 1)
+    brief.push('id: 1\nevent: item\ndata: {}\n\n')
+    await until(() => events.onChange.mock.calls.length === 1)
+    brief.end()
+
+    await until(() => events.requests.length === 2)
+    expect(events.waits).toEqual([1000])
+    events.close()
+  })
+
+  // source-driver-events.ts gave the stream's fetch no deadline for its headers.
+  it('gives up on a host that sends no headers, and tries again after a backoff', async () => {
+    const hanging: FakeReply = (request) =>
+      new Promise<Response>((_resolve, reject) => {
+        request.signal?.addEventListener('abort', () => reject(new Error('aborted')))
+      })
+    const next = openStream()
+    const events = subscribe([hanging, next.reply], undefined, 5)
+
+    await until(() => events.requests.length === 2)
+    expect(events.requests[0]?.signal?.aborted).toBe(true)
     expect(events.waits).toEqual([1000])
     events.close()
   })

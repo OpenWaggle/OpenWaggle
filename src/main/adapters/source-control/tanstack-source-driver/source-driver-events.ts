@@ -8,7 +8,10 @@ import { repoPath, type TanstackSourceDriverOptions } from './source-driver-cont
  * Live events of one pull request, from Source's event stream (`GET .../events?scope=pr`,
  * `text/event-stream`). Source sends `: ok` when a stream opens and every 15 seconds, and ends
  * each stream after 60: the driver reconnects at once with `Last-Event-ID`, so no event is lost
- * in between. A stream that failed waits longer before each new try, up to a minute. A stream
+ * in between. A stream that failed waits longer before each new try, up to a minute; one that
+ * worked but ended within `HEALTHY_MS` waits a second, so a host that sends a frame and closes is
+ * not asked again at network speed. A host that sends no headers within `HEADERS_MS` counts as a
+ * failed try. A stream
  * Source refuses (401, 403, 404, 406), a redirect, or a credential the resolver refuses ends the
  * subscription: readers then fall back to reading on their own schedule.
  */
@@ -19,6 +22,8 @@ const logger = createLogger('tanstack-source-events')
 const SILENCE_MS = 45_000
 /** A stream that stayed open this long worked, however it ended. */
 const HEALTHY_MS = 30_000
+/** Source answers a stream's headers at once; a host that has not after this is not answering. */
+const HEADERS_MS = 15_000
 const FIRST_BACKOFF_MS = MS_PER_SECOND
 const MAX_BACKOFF_MS = 60_000
 const BACKOFF_FACTOR = 2
@@ -41,12 +46,21 @@ export interface SourceEventsTiming {
   /** 0 to 1, for the jitter of a backoff. */
   readonly random: () => number
   readonly silenceMs?: number
+  readonly headersMs?: number
 }
 
 /** How one connection ended. */
 type Ending =
   | { readonly kind: 'stop' }
-  | { readonly kind: 'reconnect'; readonly healthy: boolean; readonly retryAfterMs?: number }
+  | {
+      readonly kind: 'reconnect'
+      readonly healthy: boolean
+      readonly retryAfterMs?: number
+      /** A stream that worked but ended within `HEALTHY_MS`. */
+      readonly short?: boolean
+    }
+
+type Reconnect = Extract<Ending, { readonly kind: 'reconnect' }>
 
 const STOP: Ending = { kind: 'stop' }
 const FAILED: Ending = { kind: 'reconnect', healthy: false }
@@ -142,6 +156,20 @@ async function readBody(
   }
 }
 
+/** A failed try's wait: doubling to a minute, or longer when a 429 asked for longer. */
+function backoff(failures: number, retryAfter: number | undefined, random: () => number) {
+  const base = Math.min(MAX_BACKOFF_MS, FIRST_BACKOFF_MS * BACKOFF_FACTOR ** (failures - 1))
+  // Half the wait, plus up to the other half at random, so clients do not retry together.
+  const jittered = base * (HALF + random() * HALF)
+  return Math.max(jittered, retryAfter ?? 0)
+}
+
+/** How long to wait before the next try: a backoff after failures, a second after a short stream. */
+function pauseAfter(ending: Reconnect, failures: number, random: () => number) {
+  if (failures > 0) return backoff(failures, ending.retryAfterMs, random)
+  return ending.short === true ? FIRST_BACKOFF_MS : 0
+}
+
 /**
  * Follows one pull request's events until the returned function is called. Never throws, and
  * calls `onChange` once per frame that reports a change, plus once after a reconnect that had no
@@ -174,6 +202,8 @@ export function followSourceEvents(
     const stop = () => connection.abort()
     stopped.signal.addEventListener('abort', stop, { once: true })
     const openedAt = now()
+    // No headers in time aborts the request, which then fails as a dropped one.
+    const headers = setTimeout(stop, timing.headersMs ?? HEADERS_MS)
     try {
       const response = await options.fetch(
         `${origin}/api/v1${repoPath(target.repository)}/events?scope=pr&number=${target.number}`,
@@ -189,10 +219,12 @@ export function followSourceEvents(
           },
         },
       )
+      clearTimeout(headers)
       return await opened(response, credential.token, connection, openedAt, resumes)
     } catch {
       return FAILED
     } finally {
+      clearTimeout(headers)
       connection.abort()
       stopped.signal.removeEventListener('abort', stop)
     }
@@ -238,18 +270,9 @@ export function followSourceEvents(
       silenceMs,
     )
     // An event, or a stream that ran most of Source's minute, shows the stream works.
-    const ended: Ending = {
-      kind: 'reconnect',
-      healthy: events > 0 || now() - openedAt >= HEALTHY_MS,
-    }
+    const short = now() - openedAt < HEALTHY_MS
+    const ended: Ending = { kind: 'reconnect', healthy: events > 0 || !short, short }
     return ended
-  }
-
-  function backoff(failures: number, retryAfter: number | undefined) {
-    const base = Math.min(MAX_BACKOFF_MS, FIRST_BACKOFF_MS * BACKOFF_FACTOR ** (failures - 1))
-    // Half the wait, plus up to the other half at random, so clients do not retry together.
-    const jittered = base * (HALF + timing.random() * HALF)
-    return Math.max(jittered, retryAfter ?? 0)
   }
 
   async function follow() {
@@ -258,7 +281,8 @@ export function followSourceEvents(
       const ending = await connect()
       if (ending.kind === 'stop' || stopped.signal.aborted) return
       failures = ending.healthy ? 0 : failures + 1
-      if (failures > 0) await timing.wait(backoff(failures, ending.retryAfterMs), stopped.signal)
+      const pause = pauseAfter(ending, failures, timing.random)
+      if (pause > 0) await timing.wait(pause, stopped.signal)
     }
   }
 
