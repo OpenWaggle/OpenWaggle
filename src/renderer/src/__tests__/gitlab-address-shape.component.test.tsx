@@ -13,8 +13,10 @@ import {
 /*
  * Two surfaces write `!` or `#` from an address with their own copy of GitLab's merge request
  * shape, since they cannot load `change-request-url` (`renderer.chat-ready.requests`): the watch
- * provenance above a delivered message and the `#` chip while its chunk loads. Each must read an
- * address as GITLAB_PATH in change-request-url.ts does, so a change there fails here.
+ * provenance above a delivered message and the `#` chip while its chunk loads. Each must read the
+ * addresses the Host stores (lower-case scheme, no sign-in part, a project under a namespace) as
+ * GITLAB_PATH in change-request-url.ts does, so a change there fails here. Other spellings are not
+ * tied: the copies take a one-segment path the parser refuses.
  */
 
 vi.mock('@/shared/lib/ipc', () => ({ api: { copyToClipboard: vi.fn() } }))
