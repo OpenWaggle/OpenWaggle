@@ -25,7 +25,13 @@ describe("the GitLab driver's glab runner", () => {
       input: '{"body":"hi"}',
     })
 
-    expect(result).toEqual({ stdout: '{"iid":7}', stderr: '', code: 0, missing: false })
+    expect(result).toEqual({
+      stdout: '{"iid":7}',
+      stderr: '',
+      code: 0,
+      missing: false,
+      cut: false,
+    })
     expect(runs).toHaveLength(1)
     expect(runs[0]).toMatchObject({
       command: 'glab',
@@ -33,6 +39,18 @@ describe("the GitLab driver's glab runner", () => {
       input: '{"body":"hi"}',
     })
     expect(runs[0]?.env?.GITLAB_TOKEN).toBeUndefined()
+  })
+
+  it('runGlab passes the output bound to the runner and says when it cut the output', async () => {
+    // The GitLab driver bounds a job log; without the bound runGlab dropped, the log read whole.
+    installFakeChildProcesses(() => ({
+      stdout: 'HTTP/2.0 200 OK\n\nline one\nline two\n',
+      code: 0,
+    }))
+
+    const result = await runGlab(['api', 'projects/1/jobs/9/trace'], { maxBuffer: 25 })
+
+    expect(result).toMatchObject({ stdout: 'HTTP/2.0 200 OK\n\nline one', cut: true })
   })
 
   it('reports a glab that is not installed, and never throws', async () => {
