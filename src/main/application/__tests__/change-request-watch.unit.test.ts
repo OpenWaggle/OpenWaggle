@@ -1,7 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
-import type { HostUiLinkedChangeRequestChannel } from '@shared/types/host-ui-revision-40'
+import type { HostUiLinkedChangeRequestChannel } from '@shared/types/host-ui-revision-41'
 import type { ChangeRequestWatchRepository } from '../../ports/change-request-watch-repository'
 import type { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
 import {

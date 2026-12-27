@@ -14,6 +14,7 @@ import {
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
   LOCAL_SESSION_MEMORY_PROVIDERS_REVISION,
   LOCAL_SESSION_MEMORY_REVISION,
+  LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
@@ -46,120 +47,123 @@ function isFirstRunRequest(channel: string) {
 }
 
 /** What revision 39 carries beside extension install: report wake's channel and Parallel Waggle. */
-function extensionInstallRevisionMessage(channel: string) {
+function extensionInstallRevisionFeature(channel: string) {
   if (channel === 'sessions:wake-for-pending-reports') {
-    return 'The connected Session Host does not support waking a Session for pending reports.'
+    return 'waking a Session for pending reports'
   }
   if (channel.startsWith('parallel-waggle:')) {
-    return 'The connected Session Host does not support Parallel Waggle.'
+    return 'Parallel Waggle'
   }
-  return 'The connected Session Host does not support installing extensions.'
+  return 'installing extensions'
 }
 
 /** What revision 40 carries beside Memory providers: Usage layouts, linked change requests, tokens. */
-function memoryProvidersRevisionMessage(channel: string) {
+function memoryProvidersRevisionFeature(channel: string) {
   if (channel === 'usage-cost:get-layout') {
-    return 'The connected Session Host does not support Usage layouts.'
+    return 'Usage layouts'
   }
   if (channel.startsWith('linked-change-requests:')) {
-    return 'The connected Session Host does not support linked change requests.'
+    return 'linked change requests'
   }
   if (channel.startsWith('change-request-watch:')) {
-    return 'The connected Session Host does not support watching change requests.'
-  }
-  if (channel.startsWith('change-requests:')) {
-    return 'The connected Session Host does not support the Pull requests page.'
+    return 'watching change requests'
   }
   if (channel.startsWith('change-request:')) {
-    return "The connected Session Host does not support reading a change request's checks and conversation."
+    return "reading a change request's checks and conversation"
   }
   if (
     channel === 'source-control:save-host-token' ||
     channel === 'source-control:remove-host-token'
   ) {
-    return 'The connected Session Host does not support saving source control tokens.'
+    return 'saving source control tokens'
   }
-  return 'The connected Session Host does not support several Memory providers.'
+  return 'several Memory providers'
 }
 
-function unsupportedHostUiMessage(request: HostUiPayload['request']) {
+function unsupportedHostUiFeature(request: HostUiPayload['request']) {
   const revision = requiredHostUiRevision(request)
+  if (revision === LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION) {
+    return 'the Pull requests page'
+  }
   if (revision === LOCAL_SESSION_MEMORY_PROVIDERS_REVISION) {
-    return memoryProvidersRevisionMessage(request.channel)
+    return memoryProvidersRevisionFeature(request.channel)
   }
   if (revision === LOCAL_SESSION_EXTENSION_INSTALL_REVISION) {
-    return extensionInstallRevisionMessage(request.channel)
+    return extensionInstallRevisionFeature(request.channel)
   }
   if (revision === LOCAL_SESSION_KEPT_WORKTREES_REVISION) {
     // Revision 38 also carries the Summary's Usage section and Restart now's stop.
     if (request.channel === 'providers:get-usage') {
-      return 'The connected Session Host does not support reading provider usage.'
+      return 'reading provider usage'
     }
     if (request.channel === 'agent:interrupt-runs-for-update') {
-      return 'The connected Session Host does not support stopping Runs for an update.'
+      return 'stopping Runs for an update'
     }
-    return 'The connected Session Host does not support naming the worktrees a deleted Session kept.'
+    return 'naming the worktrees a deleted Session kept'
   }
   if (revision === LOCAL_SESSION_MEMORY_REVISION) {
     // Revision 37 also carries the first-run dialog's requests.
-    return isFirstRunRequest(request.channel)
-      ? "The connected Session Host does not support the welcome dialog's requests."
-      : 'The connected Session Host does not support Memory.'
+    return isFirstRunRequest(request.channel) ? "the welcome dialog's requests" : 'Memory'
   }
   if (request.channel.startsWith('mcp:')) {
-    return 'The connected Session Host does not support managing MCP servers.'
+    return 'managing MCP servers'
   }
   return request.channel === 'sessions:create'
-    ? 'The connected Session Host does not support creating a Session at a thinking level.'
-    : 'The connected Session Host does not support Host UI requests.'
+    ? 'creating a Session at a thinking level'
+    : 'Host UI requests'
 }
 
-function unsupportedWorktreeMessage(payload: LocalSessionCommandPayload) {
+function unsupportedWorktreeFeature(payload: LocalSessionCommandPayload) {
   if (isWorktreesListQuery(payload)) {
-    return 'The connected Session Host does not support listing worktrees.'
+    return 'listing worktrees'
   }
   if (payload.contract !== 'session-control-v2') return undefined
   const { operation } = payload.request.command
   return operation === 'worktree-remove' || operation === 'worktree-recreate'
-    ? 'The connected Session Host does not support removing or recreating worktrees.'
+    ? 'removing or recreating worktrees'
     : undefined
 }
 
-function unsupportedRevisionMessage(payload: LocalSessionCommandPayload) {
+/** What the command needs that an older Host lacks, as the words that end the refusal. */
+function unsupportedFeature(payload: LocalSessionCommandPayload) {
   if (isFollowUpEditCommand(payload)) {
-    return 'The connected Session Host does not support editing queued messages.'
+    return 'editing queued messages'
   }
   if (payload.contract === 'local-update-v1') {
-    return 'The connected Session Host does not support update channel commands.'
+    return 'update channel commands'
   }
   if (payload.contract === 'local-host-v1') {
-    return 'The connected Session Host does not support being stopped from the CLI.'
+    return 'being stopped from the CLI'
   }
   if (payload.contract === 'desktop-service-v1') {
-    return 'The connected Session Host does not support desktop services.'
+    return 'desktop services'
   }
   if (isRunStartModelCommand(payload)) {
-    return "The connected Session Host does not support changing a Session's model from a message or start."
+    return "changing a Session's model from a message or start"
   }
-  const worktree = unsupportedWorktreeMessage(payload)
+  const worktree = unsupportedWorktreeFeature(payload)
   if (worktree) return worktree
   if (payload.contract === 'session-control-v2') {
     const { operation } = payload.request.command
     if (operation === 'report') {
-      return 'The connected Session Host does not support report wake.'
+      return 'report wake'
     }
     return operation === 'queue-adopt'
-      ? 'The connected Session Host does not support sending a queued message as yourself.'
-      : 'The connected Session Host does not support steering delivery receipts.'
+      ? 'sending a queued message as yourself'
+      : 'steering delivery receipts'
   }
   if (isChatsSearchQuery(payload)) {
-    return 'The connected Session Host does not support searching Chats alone.'
+    return 'searching Chats alone'
   }
-  if (payload.contract === 'host-ui-v1') return unsupportedHostUiMessage(payload.request)
+  if (payload.contract === 'host-ui-v1') return unsupportedHostUiFeature(payload.request)
   return payload.contract === 'local-compaction-v1' ||
     payload.contract === 'local-compaction-cancel-v1'
-    ? 'The connected Session Host does not support manual compaction.'
-    : 'The connected Session Host does not support explicit Waggle commands.'
+    ? 'manual compaction'
+    : 'explicit Waggle commands'
+}
+
+function unsupportedRevisionMessage(payload: LocalSessionCommandPayload) {
+  return `The connected Session Host does not support ${unsupportedFeature(payload)}.`
 }
 
 /**

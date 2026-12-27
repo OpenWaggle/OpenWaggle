@@ -52,9 +52,9 @@ describe('Local Session kept-worktrees revision (38)', () => {
 
   it('is supported through the current Host revision, and advertises kept worktrees from 38', () => {
     expect(LOCAL_SESSION_KEPT_WORKTREES_REVISION).toBe(38)
-    // Revision 39 added extension installs and 40 Memory providers on top.
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(40)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([40])
+    // Revision 39 added extension installs, 40 Memory providers and 41 the Pull requests page on top.
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(41)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([41])
     expect(LOCAL_SESSION_REVISION_37_CAPABILITIES).not.toContain('sessions:kept-worktrees-v1')
     expect(LOCAL_SESSION_REVISION_38_CAPABILITIES).toContain('sessions:kept-worktrees-v1')
   })
@@ -72,7 +72,7 @@ describe('Local Session kept-worktrees revision (38)', () => {
     expect(requiredHostUiRevision({ channel, args: [] })).toBe(38)
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 37)).toThrow(/revision 38/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 38)).toEqual(command)
-    expect(supportedRevisionsForCommand(command)).toEqual([40])
+    expect(supportedRevisionsForCommand(command)).toEqual([41])
   })
 
   it('leaves Memory on revision 37, where beta.56 shipped it', () => {
@@ -127,7 +127,7 @@ describe('Local Session kept-worktrees revision (38)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [40] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [41] })
   })
 
   it('keeps the kept-worktree event to the desktop app, since it carries an absolute path', () => {

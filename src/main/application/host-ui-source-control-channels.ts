@@ -15,9 +15,12 @@ import {
 import type {
   HostUiChangeRequestPageChannel,
   HostUiLinkedChangeRequestChannel,
-} from '@shared/types/host-ui-revision-40'
+} from '@shared/types/host-ui-revision-41'
 
-/** Session-coupled source control (revision 23, ADR 0048) and Linked change requests (revision 40). */
+/**
+ * Session-coupled source control (revision 23, ADR 0048), Linked change requests (revision 40)
+ * and the Pull requests page (revision 41).
+ */
 type HostUiSourceControlChannel =
   | SessionSourceControlChannel
   | HostUiLinkedChangeRequestChannel
