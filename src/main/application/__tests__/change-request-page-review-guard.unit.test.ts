@@ -1,5 +1,5 @@
 import { fromAny, fromPartial } from '@total-typescript/shoehorn'
-import type { HostUiChangeRequestPageChannel } from '@shared/types/host-ui-revision-40'
+import type { HostUiChangeRequestPageChannel } from '@shared/types/host-ui-revision-41'
 import * as Effect from 'effect/Effect'
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { describe, expect, it, vi } from 'vitest'
