@@ -144,6 +144,12 @@ function pipelineRow(host: string, pipeline: GitlabPipeline, required: boolean |
 /** A status another system set: the REST read lists it with its link and description. */
 const EXTERNAL_STATUS_ID = 'gid://gitlab/GenericCommitStatus/'
 
+/**
+ * A `trigger:` job, which starts another pipeline and runs no script: GitLab's job log route finds
+ * builds only, so it has no log. Its re-run finds any job from 17.0 (`find_job!`).
+ */
+const BRIDGE_ID = 'gid://gitlab/Ci::Bridge/'
+
 /** The pipeline's CI jobs by number, its external statuses left out. */
 function ciJobs(pipeline: GitlabPipeline | null) {
   const jobs = new Map<number, GitlabJob>()
@@ -168,7 +174,7 @@ function jobRow(host: string, id: number, job: GitlabJob, pipelineRequired: bool
         ? {}
         : { description: stage }),
     ...times(job.startedAt, job.finishedAt),
-    hasLog: true,
+    hasLog: job.id?.startsWith(BRIDGE_ID) !== true,
     rerunnable: true,
   }
   return row

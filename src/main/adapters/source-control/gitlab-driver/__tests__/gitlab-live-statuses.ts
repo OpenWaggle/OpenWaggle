@@ -103,3 +103,37 @@ export const LIVE_STATUSES_EXTERNAL_ONLY = liveAnswer(200, [
     target_url: 'https://example.test/reviews/32',
   }),
 ])
+
+const BRIDGE_SHA = '4d5e6f7081924d5e6f7081924d5e6f7081924d5e'
+
+/**
+ * A head pipeline with a `trigger:` job that starts a child pipeline: GitLab lists it as a
+ * `Ci::Bridge` with no `webPath`, and its job log route answers 404 for it.
+ */
+export const LIVE_CHECKS_WITH_BRIDGE = checksOf(BRIDGE_SHA, 948, [
+  {
+    id: 'gid://gitlab/Ci::Bridge/2096',
+    name: 'bridge',
+    status: 'SUCCESS',
+    allowFailure: false,
+    webPath: null,
+    startedAt: '2027-01-04T10:26:11Z',
+    finishedAt: '2027-01-04T10:26:11Z',
+    stage: { name: 'test' },
+  },
+  {
+    id: 'gid://gitlab/Ci::Build/2095',
+    name: 'pass',
+    status: 'SUCCESS',
+    allowFailure: false,
+    webPath: '/acme/tools/widgets/-/jobs/2095',
+    startedAt: '2027-01-04T10:26:13Z',
+    finishedAt: '2027-01-04T10:26:19Z',
+    stage: { name: 'test' },
+  },
+])
+
+export const LIVE_STATUSES_WITH_BRIDGE = liveAnswer(200, [
+  restStatus(2095, BRIDGE_SHA, 948, { ref: 'feature/child' }),
+  restStatus(2096, BRIDGE_SHA, 948, { ref: 'feature/child', name: 'bridge' }),
+])
