@@ -127,17 +127,25 @@ describe('TanStack Source conversation writes', () => {
     })
   })
 
-  it('edits the title and description, and refuses a base change it does not declare', async () => {
-    const { driver, requests } = sourceDriver([reply(pull())])
+  // source-driver-conversation.ts `updatePullRequest` refused any base change as undocumented,
+  // though the live host took `base` on the same PATCH (27 Dec 2026, recorded reply `{ ok: true }`).
+  it('edits the title, the description and the base', async () => {
+    const { driver, requests } = sourceDriver([reply({ ok: true }), reply({ ok: true })])
 
-    expect(TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES.editBase).toBe(false)
+    expect(TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES.editBase).toBe(true)
     expect(await driver.update?.(TARGET, { title: 'New title' })).toMatchObject({ ok: true })
-    expect([requests[0]?.method, bodyOf(requests[0])]).toEqual(['PATCH', { title: 'New title' }])
-    expect(await driver.update?.(TARGET, { baseRef: 'release' })).toMatchObject({
-      ok: false,
-      code: 'unsupported',
-    })
-    expect(requests).toHaveLength(1)
+    expect(await driver.update?.(TARGET, { baseRef: 'release' })).toMatchObject({ ok: true })
+    expect(requests.map((request) => [request.method, pathOf(request), bodyOf(request)])).toEqual([
+      ['PATCH', '/repos/acme/app/pulls/7', { title: 'New title' }],
+      ['PATCH', '/repos/acme/app/pulls/7', { base: 'release' }],
+    ])
+  })
+
+  it('refuses an empty or dot base before sending anything', async () => {
+    const { driver, requests } = sourceDriver([])
+
+    expect(await driver.update?.(TARGET, { baseRef: '..' })).toMatchObject({ ok: false })
+    expect(requests).toHaveLength(0)
   })
 
   it('adds labels in one call and removes them one by one', async () => {

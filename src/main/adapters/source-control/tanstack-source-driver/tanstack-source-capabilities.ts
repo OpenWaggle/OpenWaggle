@@ -27,6 +27,7 @@ export const TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilit
   mergeMethods: ['merge', 'squash', 'rebase'],
   updateBranchMethods: ['merge', 'rebase'],
   edit: true,
+  editBase: true,
   comment: true,
   editComment: true,
   threadReplies: true,

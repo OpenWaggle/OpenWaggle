@@ -14,6 +14,7 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestReviewVerdict } from '@shared/types/change-request-hosted'
 import * as Result from 'effect/Result'
+import { invalidSegmentName } from '../change-request-driver-support'
 import { driverFailure } from '../github-driver/github-driver-failure'
 import { ok, repoPath, type SourceSession } from './source-driver-context'
 import { pullPath, readPull } from './source-driver-reads'
@@ -192,26 +193,24 @@ export async function submitReview(
 }
 
 /**
- * The title and description. Source documents no route that moves a pull request's base, so the
- * driver leaves `editBase` off, and this refusal guards a caller that sends a base anyway.
+ * The title, description and base. Source's reference documents only title and body on
+ * `PATCH /pulls/{n}`; live (27 Dec 2026) it also took `base` and moved the request, answering
+ * `{ ok: true }`.
  */
 export async function updatePullRequest(
   session: SourceSession,
   target: ChangeRequestTarget,
   input: ChangeRequestUpdateInput,
 ) {
-  if (input.baseRef !== undefined) {
-    return driverFailure(
-      'unsupported',
-      'TanStack Source has no documented way to change a pull request’s base branch from OpenWaggle. Change it on TanStack Source.',
-    )
-  }
+  const invalid = input.baseRef === undefined ? null : invalidSegmentName('branch', input.baseRef)
+  if (invalid !== null) return invalid
   const sent = await session.json({
     method: 'PATCH',
     path: pullPath(target),
     body: {
       ...(input.title === undefined ? {} : { title: input.title }),
       ...(input.body === undefined ? {} : { body: input.body }),
+      ...(input.baseRef === undefined ? {} : { base: input.baseRef }),
     },
     schema: Ack,
   })

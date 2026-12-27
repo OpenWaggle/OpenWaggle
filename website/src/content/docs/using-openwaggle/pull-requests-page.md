@@ -128,7 +128,7 @@ Once the host takes the review, OpenWaggle removes from the draft the comments i
 
 A control shows only when the host can make that change and, where the host says, your permissions on the repository allow it. TanStack Source does not say what you may do, so it shows every control it has, and refuses a change you may not make.
 
-- **Title and base branch.** Click the pencil beside the title, **Edit title**. The title turns into a **Title** field in place. While the request is open, a **Base branch** field sits beside it, on a host that can move a request to another branch. GitLab calls it **Target branch**, and TanStack Source edits the title only. Change either, then choose **Save**.
+- **Title and base branch.** Click the pencil beside the title, **Edit title**. The title turns into a **Title** field in place. While the request is open, a **Base branch** field sits beside it, on a host that can move a request to another branch. GitLab calls it **Target branch**. Change either, then choose **Save**.
 - **Description.** The header does not edit the description. Click the pencil on the description's card at the top of **Conversation**, **Edit description**, change the text in place and choose **Save**.
 - **Labels.** Click the pencil on the **Labels** row, **Edit labels**, and click a label to add or remove it.
 - **Reviewers.** Click the pencil on the **Reviewers** row, **Edit reviewers**. Type in **Search people and teams** and click a person or team to ask them, or to stop asking. You can change reviewers only while the request is open.

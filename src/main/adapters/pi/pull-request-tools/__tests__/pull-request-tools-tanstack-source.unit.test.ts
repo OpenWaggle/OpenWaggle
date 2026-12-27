@@ -72,7 +72,8 @@ describe('the pull request tools on the hosts of every provider', () => {
     expect(driver.runAction).not.toHaveBeenCalled()
   })
 
-  it('refuses a new base where TanStack Source edits the title but keeps the base', async () => {
+  // The real TanStack Source driver declares editBase (moved live, 27 Dec 2026); this one does not.
+  it("refuses a new base where the driver's flags leave it out", async () => {
     const { run, authorize } = pullRequestToolsHarness({
       resolveRemote: () => SOURCE,
       driver: { id: 'tanstack-source', update: vi.fn() },

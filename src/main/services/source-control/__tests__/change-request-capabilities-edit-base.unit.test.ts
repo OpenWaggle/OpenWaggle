@@ -27,12 +27,13 @@ describe('the base branch of an edit', () => {
     expect(update).toHaveBeenCalledOnce()
   })
 
-  it('is off for TanStack Source, whose API moves no request to another base', () => {
+  // TanStack Source's PATCH /pulls/{n} moved a request's base live on 27 Dec 2026.
+  it('is on for every host, TanStack Source included', () => {
     expect(GITHUB_CHANGE_REQUEST_CAPABILITIES.editBase).toBe(true)
     expect(GITLAB_CHANGE_REQUEST_CAPABILITIES.editBase).toBe(true)
     expect(TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES).toMatchObject({
       edit: true,
-      editBase: false,
+      editBase: true,
     })
   })
 })
