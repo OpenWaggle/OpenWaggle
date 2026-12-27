@@ -139,4 +139,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // header log (#735). Main b9a5e99a8 had 746 bytes left under the CLI's budget: cli-main.js
   // measures 9,508,527 bytes, 5,807 over it. The window's and Host's entries stay under theirs.
   { name: 'main.startup.cli-node.bytes', from: 9_502_720, to: 9_568_256 },
+  // A Memory provider refuses a write in its own words (ADR 0097): the SDK's recogniser of a refusal
+  // (internal/memory-refusal.ts), which the Host and the contract suite share, is one module more.
+  { name: 'main.startup.modules', from: 5_376, to: 5_392 },
 ]

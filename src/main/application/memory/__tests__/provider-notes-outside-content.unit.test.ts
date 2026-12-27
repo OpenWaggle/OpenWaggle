@@ -4,6 +4,7 @@ import * as Effect from 'effect/Effect'
 import { describe, expect, it } from 'vitest'
 import { noteApprovalReasonText } from '../../../domain/memory/outside-content'
 import type { AgentKernelMemoryTool } from '../../../ports/agent-kernel-memory'
+import { MemoryProviderRefusal, type MemoryProviderShape } from '../../../ports/memory-provider'
 import { createMemoryProviderCoordinator } from '../memory-provider-coordinator'
 import type { NoteMutationApproval } from '../note-mutation-approval'
 import { prepareRunMemory } from '../run-memory'
@@ -14,7 +15,7 @@ const VAULT = 'ext:obsidian/vault'
 const COMB_ID = 'n_01kcm3x5r0a1b2c3d4e5f6g7h8'
 const NOTES_ON = { ...DEFAULT_SETTINGS, memoryInChats: true }
 
-function harness(options: { vaultLoad: 'always' | 'on-demand' | null }) {
+function harness(options: { vaultLoad: 'always' | 'on-demand' | null; destination?: string }) {
   const comb = inMemoryProvider({
     key: 'comb',
     name: 'Comb',
@@ -28,11 +29,19 @@ function harness(options: { vaultLoad: 'always' | 'on-demand' | null }) {
         ? []
         : [testNote(`${VAULT}:Travel.md`, 'Window seat.', { load: options.vaultLoad })],
   })
+  let refuses = false
+  const save: MemoryProviderShape['save'] = (request) =>
+    refuses
+      ? Effect.fail(new MemoryProviderRefusal('Vault refused: It is locked.'))
+      : vault.coordinated.provider.save(request)
   const { provider } = createMemoryProviderCoordinator({
     comb: comb.coordinated,
-    extensions: () => [vault.coordinated],
+    extensions: () => [{ ...vault.coordinated, provider: { ...vault.coordinated.provider, save } }],
     choices: () =>
-      Effect.succeed({ memoryProvidersEnabled: { [VAULT]: true }, memorySaveDestination: 'comb' }),
+      Effect.succeed({
+        memoryProvidersEnabled: { [VAULT]: true },
+        memorySaveDestination: options.destination ?? 'comb',
+      }),
   })
   const record = createRunToolRecord({
     sessionId: 'chat-1',
@@ -59,7 +68,14 @@ function harness(options: { vaultLoad: 'always' | 'on-demand' | null }) {
         onProviderNotesRead: record.providerNotesRead,
       }),
     )
-  return { prepare, record, asked }
+  return {
+    prepare,
+    record,
+    asked,
+    refuseWrites: () => {
+      refuses = true
+    },
+  }
 }
 
 function toolNamed(tools: readonly AgentKernelMemoryTool[] | undefined, name: string) {
@@ -79,6 +95,17 @@ describe('notes from an extension’s Memory provider are outside content (ADR 0
 
     expect(record.outsideContent()).toEqual({ kind: 'memory-provider' })
     expect(asked).toEqual([{ kind: 'memory-provider' }])
+  })
+
+  it('counts a save the provider refuses in its own words', async () => {
+    const { prepare, record, refuseWrites } = harness({ vaultLoad: null, destination: VAULT })
+    refuseWrites()
+    const memory = await prepare()
+
+    const result = await toolNamed(memory?.tools, 'save_note').execute({ text: 'Likes tea.' })
+
+    expect(result.text).toContain('Vault refused: It is locked.')
+    expect(record.outsideContent()).toEqual({ kind: 'memory-provider' })
   })
 
   it('does not count a search that returns only Comb’s notes', async () => {

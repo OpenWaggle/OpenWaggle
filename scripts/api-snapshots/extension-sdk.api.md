@@ -22,6 +22,7 @@ export type * from './manifest.js';
 export { defineExtensionManifest } from './manifest.js';
 export type * from './memory.js';
 export { defineMemoryProvider } from './memory.js';
+export { MemoryProviderRefusedError } from './memory-refusal.js';
 export type * from './sdk-types.js';
 export type * from './sqlite.js';
 export type * from './syntax.js';
@@ -894,7 +895,8 @@ export interface MemoryProviderBaseDefinition {
     readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
     /**
      * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
-     * host-side and never rewrites the note through `save` to pin it.
+     * host-side and never rewrites the note through `save` to pin it. Throw a
+     * `MemoryProviderRefusedError` to refuse with a reason the user reads.
      */
     readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
     /**
@@ -910,9 +912,15 @@ export interface ReadOnlyMemoryProviderDefinition extends MemoryProviderBaseDefi
 }
 export interface ReadWriteMemoryProviderDefinition extends MemoryProviderBaseDefinition {
     readonly readOnly?: false;
-    /** Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`. */
+    /**
+     * Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`.
+     * Throw a `MemoryProviderRefusedError` to refuse with a reason the user and the agent read.
+     */
     readonly save: (request: MemoryProviderSaveNoteRequest) => Promise<MemoryProviderSaveNoteResult>;
-    /** Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. */
+    /**
+     * Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. Throw a
+     * `MemoryProviderRefusedError` to refuse with a reason the user and the agent read.
+     */
     readonly delete: (request: MemoryProviderDeleteNotesRequest) => Promise<MemoryProviderDeleteNotesResult>;
 }
 export type MemoryProviderDefinition = ReadOnlyMemoryProviderDefinition | ReadWriteMemoryProviderDefinition;
@@ -2413,6 +2421,28 @@ export type OpenWaggleExtensionManifestFile = typeof OPENWAGGLE_EXTENSION.MANIFE
 export declare function defineExtensionManifest<const TManifest extends OpenWaggleExtensionManifest>(manifest: TManifest): TManifest;
 ```
 
+### Declarations from `dist/memory-refusal.d.ts`
+
+```ts
+/**
+ * Throw this from `save`, `delete` or `setLoad` when the provider understands the request and will
+ * not do it, such as a note the user changed a moment ago. OpenWaggle shows `reason` to the user
+ * and to the agent, after the provider's name.
+ *
+ * Any other error a provider throws, and this one from any other method, is shown as a general
+ * message, with its own message only in OpenWaggle's log.
+ *
+ * Write `reason` as one or two plain sentences that say what is wrong and what to do about it.
+ * OpenWaggle shows at most 300 characters on one line, as plain text. Leave out full file paths,
+ * internals and secrets, because the reason is also sent to the model.
+ */
+export declare class MemoryProviderRefusedError extends Error {
+    readonly code = "openwaggle-memory-refused";
+    readonly reason: string;
+    constructor(reason: string, options?: ErrorOptions);
+}
+```
+
 ## Export `./agent-loop`
 
 Types: `dist/agent-loop.d.ts`
@@ -3208,7 +3238,8 @@ export interface MemoryProviderBaseDefinition {
     readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
     /**
      * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
-     * host-side and never rewrites the note through `save` to pin it.
+     * host-side and never rewrites the note through `save` to pin it. Throw a
+     * `MemoryProviderRefusedError` to refuse with a reason the user reads.
      */
     readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
     /**
@@ -3224,9 +3255,15 @@ export interface ReadOnlyMemoryProviderDefinition extends MemoryProviderBaseDefi
 }
 export interface ReadWriteMemoryProviderDefinition extends MemoryProviderBaseDefinition {
     readonly readOnly?: false;
-    /** Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`. */
+    /**
+     * Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`.
+     * Throw a `MemoryProviderRefusedError` to refuse with a reason the user and the agent read.
+     */
     readonly save: (request: MemoryProviderSaveNoteRequest) => Promise<MemoryProviderSaveNoteResult>;
-    /** Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. */
+    /**
+     * Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. Throw a
+     * `MemoryProviderRefusedError` to refuse with a reason the user and the agent read.
+     */
     readonly delete: (request: MemoryProviderDeleteNotesRequest) => Promise<MemoryProviderDeleteNotesResult>;
 }
 export type MemoryProviderDefinition = ReadOnlyMemoryProviderDefinition | ReadWriteMemoryProviderDefinition;
@@ -5491,7 +5528,7 @@ Types: `dist/testing.d.ts`
  */
 export { createExtensionBrokerSdk, createExtensionBrokerSdkFromInvoke, createExtensionMainBrokerSdkFromInvoke, toInvokeInput, } from './internal/broker-sdk.js';
 export { createExtensionEmbeddingsSdk } from './internal/embeddings-sdk.js';
-export { type MemoryProviderContractTestContext, type MemoryProviderContractTestRunner, type RunMemoryProviderContractTestsOptions, runMemoryProviderContractTests, } from './internal/memory-contract-suite.js';
+export { type MemoryProviderContractTestContext, type MemoryProviderContractTestRunner, type MemoryProviderRefusedWriteCase, type RunMemoryProviderContractTestsOptions, runMemoryProviderContractTests, } from './internal/memory-contract-suite.js';
 export { createRuntimeContributionSdk } from './internal/runtime-sdk.js';
 export { createExtensionSqliteSdk } from './internal/sqlite-sdk.js';
 export type { CreateOpenWaggleSdkOptions, ExtensionBrokerSdk, ExtensionBrokerTransport, ExtensionMainBrokerSdk, ExtensionSdkIdentity, ExtensionSdkInvoke, ExtensionSdkInvokeRequest, } from './sdk-types.js';
@@ -5713,7 +5750,8 @@ export interface MemoryProviderBaseDefinition {
     readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
     /**
      * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
-     * host-side and never rewrites the note through `save` to pin it.
+     * host-side and never rewrites the note through `save` to pin it. Throw a
+     * `MemoryProviderRefusedError` to refuse with a reason the user reads.
      */
     readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
     /**
@@ -5729,9 +5767,15 @@ export interface ReadOnlyMemoryProviderDefinition extends MemoryProviderBaseDefi
 }
 export interface ReadWriteMemoryProviderDefinition extends MemoryProviderBaseDefinition {
     readonly readOnly?: false;
-    /** Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`. */
+    /**
+     * Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`.
+     * Throw a `MemoryProviderRefusedError` to refuse with a reason the user and the agent read.
+     */
     readonly save: (request: MemoryProviderSaveNoteRequest) => Promise<MemoryProviderSaveNoteResult>;
-    /** Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. */
+    /**
+     * Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. Throw a
+     * `MemoryProviderRefusedError` to refuse with a reason the user and the agent read.
+     */
     readonly delete: (request: MemoryProviderDeleteNotesRequest) => Promise<MemoryProviderDeleteNotesResult>;
 }
 export type MemoryProviderDefinition = ReadOnlyMemoryProviderDefinition | ReadWriteMemoryProviderDefinition;
@@ -7274,6 +7318,8 @@ export declare function createExtensionEmbeddingsSdk(invoke: ExtensionSdkInvoke)
 
 ```ts
 import type { MemoryProviderDefinition } from '../memory.js';
+import { type MemoryProviderRefusedWriteCase } from './memory-contract-refusal.js';
+export type { MemoryProviderRefusedWriteCase } from './memory-contract-refusal.js';
 /**
  * Framework-agnostic test runner hooks. Works directly with Vitest (`{ describe, it }`),
  * `bun:test` (`{ describe, test }`), and `node:test` (`{ describe, it }`).
@@ -7303,12 +7349,37 @@ export interface RunMemoryProviderContractTestsOptions {
     readonly projectPaths?: readonly [string, string];
     /** Search query expected to match at least one seeded note on a read-only provider. */
     readonly readOnlySearchQuery?: string;
+    /**
+     * Writes this provider refuses, one test each: the write must reject with a
+     * `MemoryProviderRefusedError` whose reason OpenWaggle can show whole, and change no note.
+     */
+    readonly refusedWrites?: readonly MemoryProviderRefusedWriteCase[];
 }
 /**
  * Registers the OpenWaggle Memory provider contract test suite against any test runner
  * (Vitest, `bun:test`, or `node:test`).
  */
 export declare function runMemoryProviderContractTests(options: RunMemoryProviderContractTestsOptions): void;
+```
+
+### Declarations from `dist/internal/memory-contract-refusal.d.ts`
+
+```ts
+import type { MemoryProviderDefinition, MemoryProviderScope } from '../memory.js';
+export interface MemoryProviderRefusedWriteContext {
+    readonly scope: MemoryProviderScope;
+    readonly signal: AbortSignal;
+}
+/** A write the provider refuses (`refusedWrites`). */
+export interface MemoryProviderRefusedWriteCase {
+    /** What is refused, for the test's name: `'a note that two pages carry'`. */
+    readonly name: string;
+    /** Puts the store in the state the write is refused in, before the notes are compared. */
+    readonly arrange?: (provider: MemoryProviderDefinition, context: MemoryProviderRefusedWriteContext) => void | Promise<void>;
+    /** The `save`, `delete` or `setLoad` call that must be refused. */
+    readonly attempt: (provider: MemoryProviderDefinition, context: MemoryProviderRefusedWriteContext) => Promise<unknown>;
+}
+export declare function verifyRefusedWrite(provider: MemoryProviderDefinition, scope: MemoryProviderScope, refused: MemoryProviderRefusedWriteCase): Promise<void>;
 ```
 
 ### Declarations from `dist/internal/runtime-sdk.d.ts`
@@ -9209,7 +9280,8 @@ export interface MemoryProviderBaseDefinition {
     readonly listBySourceSession?: (request: MemoryProviderListBySourceSessionRequest) => Promise<MemoryProviderListBySourceSessionResult>;
     /**
      * Optional: pin or unpin a note. When omitted, read-only or not, OpenWaggle stores pins
-     * host-side and never rewrites the note through `save` to pin it.
+     * host-side and never rewrites the note through `save` to pin it. Throw a
+     * `MemoryProviderRefusedError` to refuse with a reason the user reads.
      */
     readonly setLoad?: (request: MemoryProviderSetLoadRequest) => Promise<void>;
     /**
@@ -9225,9 +9297,15 @@ export interface ReadOnlyMemoryProviderDefinition extends MemoryProviderBaseDefi
 }
 export interface ReadWriteMemoryProviderDefinition extends MemoryProviderBaseDefinition {
     readonly readOnly?: false;
-    /** Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`. */
+    /**
+     * Add a note, or full-replace an existing note with the same ID, and atomically remove `replaces`.
+     * Throw a `MemoryProviderRefusedError` to refuse with a reason the user and the agent read.
+     */
     readonly save: (request: MemoryProviderSaveNoteRequest) => Promise<MemoryProviderSaveNoteResult>;
-    /** Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. */
+    /**
+     * Delete notes by ID from a scope. Missing IDs are omitted from `deleted`. Throw a
+     * `MemoryProviderRefusedError` to refuse with a reason the user and the agent read.
+     */
     readonly delete: (request: MemoryProviderDeleteNotesRequest) => Promise<MemoryProviderDeleteNotesResult>;
 }
 export type MemoryProviderDefinition = ReadOnlyMemoryProviderDefinition | ReadWriteMemoryProviderDefinition;

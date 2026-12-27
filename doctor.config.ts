@@ -62,6 +62,13 @@ const config: DoctorConfig = {
         rules: ['react-doctor/async-await-in-loop'],
       },
       {
+        // The refusal case lists the notes, attempts the write, then lists them again to prove that
+        // nothing changed, so the first list must finish before the attempt starts.
+        // memory-refusal.unit.test runs it against a provider that writes and then refuses.
+        files: ['packages/extension-sdk/src/internal/memory-contract-refusal.ts'],
+        rules: ['react-doctor/server-sequential-independent-await'],
+      },
+      {
         // A correction writes the new note before it removes the notes it replaces, so a crash
         // between the two leaves both and never neither. comb-stores.unit.test covers the save.
         files: ['src/main/adapters/memory/comb-store.ts'],

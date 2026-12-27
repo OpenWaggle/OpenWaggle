@@ -62,3 +62,10 @@ export function restoreFailedResult(restored: readonly Note[], error: Error) {
     `Only some notes came back: ${texts}. The others could not be restored: ${error.message} Undo again to restore them.`,
   )
 }
+
+/** A note moved to Personal notes that its project's provider would not remove. */
+export function stillInProjectResult(failure: Error) {
+  return refusedResult(
+    `The note is in your Personal notes now, but it is still in the project: ${failure.message}`,
+  )
+}

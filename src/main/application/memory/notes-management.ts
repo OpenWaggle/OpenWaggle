@@ -9,22 +9,11 @@
  */
 import { matchBy } from '@openwaggle/ts-match'
 import type { NoteRecord } from '@shared/types/memory'
-import type {
-  MemoryNotesCommand,
-  MemoryNotesCommandResult,
-  MemoryNoteUntilEdit,
-} from '@shared/types/memory-notes-page'
+import type { MemoryNotesCommand, MemoryNotesCommandResult } from '@shared/types/memory-notes-page'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import * as Result from 'effect/Result'
-import {
-  type Note,
-  type NoteScope,
-  normalizeNoteDetails,
-  normalizeNoteText,
-  PERSONAL_NOTES,
-} from '../../domain/memory/note'
-import { parseNoteUntil } from '../../domain/memory/note-arguments'
+import { type Note, type NoteScope, PERSONAL_NOTES } from '../../domain/memory/note'
 import { checkAlwaysLoadedChange } from '../../domain/memory/notes-page-groups'
 import { alreadyRestored, restoredNote } from '../../domain/memory/note-arguments'
 import { createLogger } from '../../logger'
@@ -32,16 +21,17 @@ import { MemoryProvider, type MemoryProviderShape } from '../../ports/memory-pro
 import { SettingsService } from '../../services/settings-service'
 import { forgetMemoryActivity, recordMemoryActivity } from './memory-activity'
 import { noteRecord } from './note-corrections'
+import { editedNote } from './note-edit'
 import {
   NOTE_GONE_MESSAGE,
   NOTE_READ_ONLY_MESSAGE,
-  NOTE_UNTIL_REFUSED_MESSAGE,
   overLimitMessage,
   providerNameOf,
   refusedResult,
   restoreFailedResult,
   shortenedEditMessage,
   shortenedRestoreMessage,
+  stillInProjectResult,
 } from './notes-management-messages'
 
 const logger = createLogger('memory')
@@ -69,44 +59,6 @@ function limitTokens() {
     const settings = yield* (yield* SettingsService).get()
     return settings.memoryAlwaysLoadedLimit
   })
-}
-
-function untilOf(note: Note, until: MemoryNoteUntilEdit, now: number) {
-  return matchBy(until, 'kind')
-    .with('keep', () => ({ ok: true, value: note.expiresAt }) as const)
-    .with('clear', () => ({ ok: true, value: undefined }) as const)
-    .with('set', ({ value }) => {
-      const parsed = parseNoteUntil(value, now)
-      return parsed.ok ? parsed : ({ ok: false, reason: NOTE_UNTIL_REFUSED_MESSAGE } as const)
-    })
-    .exhaustive()
-}
-
-/** The note as the person edited it, or why it cannot be saved. */
-function editedNote(
-  note: Note,
-  command: Extract<MemoryNotesCommand, { operation: 'edit' }>,
-  now: number,
-) {
-  const text = normalizeNoteText(command.text)
-  if (!text.ok) return { ok: false, reason: text.reason } as const
-  const details = normalizeNoteDetails(command.details)
-  if (!details.ok) return { ok: false, reason: details.reason } as const
-  const until = untilOf(note, command.until, now)
-  if (!until.ok) return { ok: false, reason: until.reason } as const
-  const unchanged =
-    text.text === note.text && details.text === note.details && until.value === note.expiresAt
-  // Spread, so fields this code does not know, such as the person's confirmation, stay.
-  const { details: _oldDetails, expiresAt: _oldExpiry, ...kept } = note
-  const next: Note = {
-    ...kept,
-    text: text.text,
-    ...(details.text === undefined ? {} : { details: details.text }),
-    ...(until.value === undefined ? {} : { expiresAt: until.value }),
-    updatedAt: now,
-    generatedBy: 'user',
-  }
-  return { ok: true, unchanged, note: next } as const
 }
 
 function editNote(
@@ -167,7 +119,7 @@ function setNoteLoad(
 function deleteNotes(context: ManageContext, scope: NoteScope, notes: readonly Note[]) {
   return Effect.gen(function* () {
     if (notes.length === 0) return { kind: 'deleted', notes: [] } satisfies MemoryNotesCommandResult
-    const { deleted } = yield* context.provider.delete({
+    const { deleted, failure } = yield* context.provider.delete({
       scope,
       ids: notes.map((note) => note.id),
     })
@@ -178,7 +130,11 @@ function deleteNotes(context: ManageContext, scope: NoteScope, notes: readonly N
       records.map((note) => note.id),
       context.now,
     )
-    const result: MemoryNotesCommandResult = { kind: 'deleted', notes: records }
+    const result: MemoryNotesCommandResult = {
+      kind: 'deleted',
+      notes: records,
+      ...(failure === undefined ? {} : { message: `Some notes stayed: ${failure.message}` }),
+    }
     return result
   })
 }
@@ -276,8 +232,10 @@ function moveToPersonal(
       note: { ...note, load: 'on-demand' },
       movedFrom: project,
     })
-    yield* context.provider.delete({ scope: project, ids: [note.id] })
-    return DONE
+    // The copy is saved, so a failure here never reads as nothing changed.
+    return yield* context.provider
+      .delete({ scope: project, ids: [note.id] })
+      .pipe(Effect.match({ onSuccess: () => DONE, onFailure: stillInProjectResult }))
   })
 }
 

@@ -4,7 +4,10 @@
  * Undo again: it then reads changed, so every failure here is logged and carried on from.
  */
 import * as Effect from 'effect/Effect'
+import type { Note } from '../../domain/memory/note'
 import { createLogger } from '../../logger'
+import { memoryRefusalOf } from '../../ports/memory-provider'
+import type { ReplacedNotesStoreShape } from '../../ports/replaced-notes-store'
 import type { NoteChangeRowId, StoppedUndosStoreShape } from '../../ports/stopped-undos-store'
 
 const logger = createLogger('memory')
@@ -57,4 +60,61 @@ export function forgetStoppedUndo(
         ),
       ),
     )
+}
+
+/** Takes notes an Undo writes back out of the record of notes that corrections replaced. */
+export function forgetReplacedNotes(
+  store: ReplacedNotesStoreShape | undefined,
+  noteIds: readonly string[],
+) {
+  if (!store) return Effect.void
+  return store.remove(noteIds).pipe(
+    Effect.catch((error) =>
+      Effect.sync(() =>
+        logger.warn('A restored note could not leave the replaced notes', {
+          error: error.message,
+        }),
+      ),
+    ),
+  )
+}
+
+/** What the writes did before they finished or stopped, and why they stopped. */
+export interface AppliedWrites {
+  readonly saved: Note[]
+  readonly removed: Note['id'][]
+  failure: Error | null
+  /** A note the change should have removed is still there, for `failure`. */
+  kept: boolean
+}
+
+/** Records that a note stayed for `failure`; the writes go on. */
+export function keptAfter(applied: AppliedWrites, failure: Error | undefined) {
+  if (failure === undefined) return
+  applied.failure = failure
+  applied.kept = true
+}
+
+/**
+ * Why the writes stopped partway: the notes that came back, and how to finish when the Host kept
+ * the record Undo again needs.
+ */
+export function partlyWrittenMessage(
+  applied: AppliedWrites,
+  action: 'undo' | 'restore',
+  resumable: boolean,
+) {
+  const back = applied.saved.map((note) => `“${note.text}”`).join(', ')
+  const verb = action === 'undo' ? 'Undo' : 'Restore'
+  const came = back.length > 0 ? `: ${back} came back` : ''
+  const rest = applied.kept
+    ? 'a note it should have removed is still there'
+    : 'the other notes could not be written'
+  return [
+    `${verb} stopped partway${came}, and ${rest}.`,
+    memoryRefusalOf(applied.failure),
+    resumable ? `${verb} again to finish.` : undefined,
+  ]
+    .filter((sentence) => sentence !== undefined)
+    .join(' ')
 }

@@ -11,11 +11,17 @@ import {
   primaryScopeFor,
 } from './memory-contract-assertions.js'
 import {
+  type MemoryProviderRefusedWriteCase,
+  verifyRefusedWrite,
+} from './memory-contract-refusal.js'
+import {
   verifyDeleteRemovesFromListAndSearch,
   verifySaveListAndReplace,
   verifyScopeIsolation,
   verifySourceSessionQuery,
 } from './memory-contract-write-cases.js'
+
+export type { MemoryProviderRefusedWriteCase } from './memory-contract-refusal.js'
 
 const DEFAULT_PROJECT_PATHS = [
   '/contract-test/project-alpha',
@@ -61,6 +67,11 @@ export interface RunMemoryProviderContractTestsOptions {
   readonly projectPaths?: readonly [string, string]
   /** Search query expected to match at least one seeded note on a read-only provider. */
   readonly readOnlySearchQuery?: string
+  /**
+   * Writes this provider refuses, one test each: the write must reject with a
+   * `MemoryProviderRefusedError` whose reason OpenWaggle can show whole, and change no note.
+   */
+  readonly refusedWrites?: readonly MemoryProviderRefusedWriteCase[]
 }
 
 function isContextWrapper(
@@ -260,5 +271,13 @@ export function runMemoryProviderContractTests(options: RunMemoryProviderContrac
         )
       }),
     )
+
+    for (const refused of options.refusedWrites ?? []) {
+      runCase(`refuses ${refused.name} with a reason, and changes no note`, () =>
+        withProvider(options.createProvider, (provider) =>
+          verifyRefusedWrite(provider, primaryScopeFor(provider, projectPaths), refused),
+        ),
+      )
+    }
   })
 }
