@@ -1,9 +1,13 @@
 import type { SessionHostConnectionState } from '@shared/types/session-host-connection'
 import { Unplug } from 'lucide-react'
-import { useEffect, useState } from 'react'
-import { cn } from '@/shared/lib/cn'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
+
+// Loaded once a notice shows, which a healthy window never does.
+const LazyFloatingNoticeCard = lazy(() =>
+  import('./FloatingNoticeCard').then((module) => ({ default: module.FloatingNoticeCard })),
+)
 
 const logger = createRendererLogger('session-host-connection')
 
@@ -16,7 +20,7 @@ export const SESSION_HOST_UNREACHABLE_MESSAGE =
 /**
  * Whether the window has been unable to reach its Session Host for the notice's delay. Main
  * publishes the state (`app:session-host-connection-changed`); one read covers a window that
- * mounted after the last change.
+ * mounted after the last change. `close` hides it until the next time the Host is lost.
  */
 function useSessionHostUnreachable() {
   const [connection, setConnection] = useState<SessionHostConnectionState>({ status: 'connected' })
@@ -48,34 +52,32 @@ function useSessionHostUnreachable() {
     return () => clearTimeout(timer)
   }, [connection])
 
-  return connection.status === 'unreachable' && shownSince === connection.since
-}
-
-interface SessionHostUnreachableNoticeProps {
-  /** Settings has no app header, so the notice goes under its content, as the desktop tools one. */
-  readonly placement: 'top' | 'bottom'
+  return {
+    unreachable: connection.status === 'unreachable' && shownSince === connection.since,
+    close: () => setShownSince(null),
+  }
 }
 
 /**
  * Says the window lost its Session Host, while it reconnects (QA round 5 of #599: nothing said so,
  * and a Run kept showing Working). It has no action, and it goes once the Host answers again.
  */
-export function SessionHostUnreachableNotice({ placement }: SessionHostUnreachableNoticeProps) {
-  const unreachable = useSessionHostUnreachable()
+export function SessionHostUnreachableNotice() {
+  const { unreachable, close } = useSessionHostUnreachable()
   // The live region exists before the notice does, so its text is announced when it appears.
   return (
     <div role="status" className="contents">
       {unreachable ? (
-        <section
-          aria-label="Session Host connection"
-          className={cn(
-            'flex shrink-0 items-start gap-3 border-warning/30 bg-warning/8 px-4 py-2.5 text-sm text-text-secondary',
-            placement === 'top' ? 'border-b' : 'border-t',
-          )}
-        >
-          <Unplug aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />
-          <p className="min-w-0 flex-1 break-words">{SESSION_HOST_UNREACHABLE_MESSAGE}</p>
-        </section>
+        <Suspense fallback={null}>
+          <LazyFloatingNoticeCard
+            label="Session Host connection"
+            tone="warning"
+            icon={<Unplug aria-hidden="true" className="mt-0.5 size-4 shrink-0 text-warning" />}
+            close={{ onClose: close }}
+          >
+            <p className="break-words">{SESSION_HOST_UNREACHABLE_MESSAGE}</p>
+          </LazyFloatingNoticeCard>
+        </Suspense>
       ) : null}
     </div>
   )

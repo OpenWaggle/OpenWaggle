@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
 import { DesktopNativeAdmissionNotice } from '../DesktopNativeAdmissionNotice'
 import { useDesktopNativeAdmissionStore } from '../desktop-native-admission-store'
+import { FloatingNotices } from '../FloatingNotices'
 import { ToastOverlay } from '../ToastOverlay'
 import { useUIStore } from '../ui-store'
 
@@ -26,8 +27,8 @@ vi.mock('@/shared/lib/ipc', () => ({
 const ISSUE = 'Desktop tools are paused. If nothing you started is still running, recover them.'
 const RECOVER = { name: 'Recover desktop tools' }
 
-function renderNotice(placement: 'top' | 'bottom' = 'top') {
-  const view = render(<DesktopNativeAdmissionNotice placement={placement} />)
+function renderNotice() {
+  const view = render(<DesktopNativeAdmissionNotice />)
   act(() => useDesktopNativeAdmissionStore.getState().load())
   return view
 }
@@ -175,7 +176,7 @@ describe('desktop native admission notice', () => {
         recovering: false,
       },
     })
-    render(<DesktopNativeAdmissionNotice placement="bottom" />)
+    render(<DesktopNativeAdmissionNotice />)
     expect(screen.getByRole('region', { name: 'Desktop tools status' })).not.toHaveFocus()
   })
 
@@ -200,7 +201,7 @@ describe('desktop native admission notice', () => {
 
   it('reports an unreadable status safely and lets it be dismissed', async () => {
     mocks.getIssue.mockRejectedValue(new Error('credential=do-not-display'))
-    renderNotice('bottom')
+    renderNotice()
     expect(await screen.findByText(/Could not read desktop ownership status/)).toBeInTheDocument()
     expect(screen.queryByText(/credential/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Recover/ })).not.toBeInTheDocument()
@@ -211,7 +212,7 @@ describe('desktop native admission notice', () => {
   it('leaves focus alone when the notice is dismissed with a pointer', async () => {
     mocks.getIssue.mockRejectedValue(new Error('unreadable'))
     render(<Button variant="unstyled">Previous control</Button>)
-    renderNotice('bottom')
+    renderNotice()
     const dismiss = await screen.findByRole('button', { name: 'Dismiss desktop tools notice' })
     dismiss.focus()
     fireEvent.click(dismiss, { detail: 1 })
@@ -219,15 +220,15 @@ describe('desktop native admission notice', () => {
     expect(screen.getByRole('button', { name: 'Previous control' })).not.toHaveFocus()
   })
 
-  it('prefers a control in its own column over a toast that follows it', async () => {
+  it('hands focus to the page rather than to a toast in its column', async () => {
     mocks.getIssue.mockRejectedValue(new Error('unreadable'))
     render(
       <>
-        <div>
-          <Button variant="unstyled">Settings control</Button>
-          <DesktopNativeAdmissionNotice placement="bottom" />
-        </div>
-        <ToastOverlay />
+        <Button variant="unstyled">Page control</Button>
+        <FloatingNotices>
+          <ToastOverlay />
+          <DesktopNativeAdmissionNotice />
+        </FloatingNotices>
       </>,
     )
     act(() => useDesktopNativeAdmissionStore.getState().load())
@@ -240,21 +241,20 @@ describe('desktop native admission notice', () => {
     const dismiss = await screen.findByRole('button', { name: 'Dismiss desktop tools notice' })
     dismiss.focus()
     fireEvent.click(dismiss)
-    expect(screen.getByRole('button', { name: 'Settings control' })).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Page control' })).toHaveFocus()
   })
 
-  it('hands focus back to the nearest usable control when nothing follows it, as in Settings', async () => {
+  it('hands focus back to the nearest usable control of the page, past an inert one', async () => {
     mocks.getIssue.mockRejectedValue(new Error('unreadable'))
-    // Rendered first, so both precede the notice; the inert one stands in for the Settings sidebar.
     render(
       <>
-        <div inert>
-          <Button variant="unstyled">Inert sidebar control</Button>
-        </div>
         <Button variant="unstyled">Previous control</Button>
+        <div inert>
+          <Button variant="unstyled">Inert control</Button>
+        </div>
       </>,
     )
-    renderNotice('bottom')
+    renderNotice()
     const dismiss = await screen.findByRole('button', { name: 'Dismiss desktop tools notice' })
     dismiss.focus()
     fireEvent.click(dismiss)

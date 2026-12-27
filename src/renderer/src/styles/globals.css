@@ -499,8 +499,8 @@
     max-width: min(28rem, calc(100vw - 2.5rem));
   }
 
-  /* The star prompt's and the stale Session Host's cards: 22.5rem wide at most, clearing the rail. */
-  :is([data-github-star-prompt], [data-stale-session-host]) {
+  /* The star prompt and the app's floating notices: 22.5rem wide at most, clearing the rail. */
+  :is([data-github-star-prompt], [data-floating-notice]) {
     max-width: min(22.5rem, calc(100vw - 4.75rem));
   }
 

@@ -75,12 +75,12 @@ const LazyGitHubStarPromptCard = lazy(() =>
  */
 const FULL_PAGE_PATH = /^\/(?:settings|pages|parallel-waggle)(?:\/|$)/
 
-function AdmissionNotice({ placement }: { readonly placement: 'top' | 'bottom' }) {
+function AdmissionNotice() {
   const shown = useDesktopNativeAdmissionStore((state) => state.notice.kind !== 'hidden')
   if (!shown) return null
   return (
     <Suspense fallback={null}>
-      <LazyDesktopNativeAdmissionNotice placement={placement} />
+      <LazyDesktopNativeAdmissionNotice />
     </Suspense>
   )
 }
@@ -129,8 +129,6 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {!fullPageOpen && <Header />}
           {!fullPageOpen && <ActiveParallelWaggleStrip />}
-          {!fullPageOpen && <SessionHostUnreachableNotice placement="top" />}
-          {!fullPageOpen && <AdmissionNotice placement="top" />}
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
             <ActionPanelLayout>
               <WorkspaceRightPanel hidden={fullPageOpen}>
@@ -146,13 +144,13 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             {chatRoute ? <RightPanelHost /> : null}
             <RightPanelMaximizePublisher />
           </div>
-          {fullPageOpen && <SessionHostUnreachableNotice placement="bottom" />}
-          {fullPageOpen && <AdmissionNotice placement="bottom" />}
         </div>
 
         <FloatingNotices>
           <ToastOverlay />
+          <SessionHostUnreachableNotice />
           <StaleSessionHostNotice />
+          <AdmissionNotice />
           <Suspense fallback={null}>
             {githubStarPromptVisible && <LazyGitHubStarPromptCard />}
           </Suspense>

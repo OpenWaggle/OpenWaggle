@@ -5,13 +5,17 @@ interface FloatingNoticesProps {
 }
 
 /**
- * The window's floating notices, one under another at the top right: a toast, the stale Session
- * Host's card and the GitHub star prompt. They lie over the app and take no room in it, so none
+ * The window's floating notices, one under another at the top right: a toast, the cards about
+ * the Session Host and the desktop tools, and the GitHub star prompt. A notice of the whole app goes
+ * here and never into the layout (`docs/agents/design.md`). They lie over the app and take no room in it, so none
  * moves the layout as it comes or goes, and none covers another. The column itself takes no clicks.
  */
 export function FloatingNotices({ children }: FloatingNoticesProps) {
   return (
-    <div className="pointer-events-none fixed inset-x-5 top-16 z-[9999] flex flex-col items-end gap-3">
+    <div
+      data-floating-notices=""
+      className="pointer-events-none fixed inset-x-5 top-16 z-[9999] flex flex-col items-end gap-3"
+    >
       {children}
     </div>
   )
