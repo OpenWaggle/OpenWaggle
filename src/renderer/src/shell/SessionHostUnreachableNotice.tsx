@@ -6,7 +6,7 @@ import { createRendererLogger } from '@/shared/lib/logger'
 
 // Loaded once a notice shows, which a healthy window never does.
 const LazyFloatingNoticeCard = lazy(() =>
-  import('./FloatingNoticeCard').then((module) => ({ default: module.FloatingNoticeCard })),
+  import('./lazy-notice-cards').then((module) => ({ default: module.FloatingNoticeCard })),
 )
 
 const logger = createRendererLogger('session-host-connection')

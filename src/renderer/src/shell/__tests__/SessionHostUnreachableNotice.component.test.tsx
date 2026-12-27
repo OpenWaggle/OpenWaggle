@@ -37,7 +37,7 @@ function publish(state: SessionHostConnectionState) {
 
 // The card loads on first use; here its import is settled before the fake clock starts.
 beforeAll(async () => {
-  await import('../FloatingNoticeCard')
+  await import('../lazy-notice-cards')
 }, COLD_IMPORT_TIMEOUT_MS)
 
 async function advance(milliseconds: number) {

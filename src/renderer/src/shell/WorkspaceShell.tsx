@@ -47,7 +47,7 @@ const LazyProjectFilePicker = lazy(() =>
 )
 // Loaded once desktop tools need a notice, which a healthy window never shows.
 const LazyDesktopNativeAdmissionNotice = lazy(() =>
-  import('./DesktopNativeAdmissionNotice').then((module) => ({
+  import('./lazy-notice-cards').then((module) => ({
     default: module.DesktopNativeAdmissionNotice,
   })),
 )
