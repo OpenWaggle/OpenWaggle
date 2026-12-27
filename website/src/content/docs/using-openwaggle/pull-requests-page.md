@@ -48,6 +48,24 @@ A row shows the request's state icon and its title, then the repository and numb
 
 When sessions work on the request, a last line says how many, such as **1 session**, **watched by 1 session** or **3 sessions, 1 watching**. Click it to open the session, or pick one from its menu when there are several.
 
+### A request on both GitHub and TanStack Source
+
+TanStack Source can sync a repository from GitHub, so each of its pull requests is on both hosts. When both copies have the same repository, number and head commit, the list shows them as one row and counts them once: in the tabs, under the group headings, and in the number on the sidebar's **Pull requests** row.
+
+The row opens one copy. That is the copy your project's `origin` points to. When no project points to either copy, or each copy has its own project, it is the GitHub copy. The row's checks, review state, labels and draft state are those of the copy it opens. Its sessions line counts the sessions on both copies.
+
+After the number, a small button opens the other copy: **+ SRC** on a row that opens GitHub, **+ GH** on a row that opens TanStack Source. It has a darker border than the plain **SRC** mark. **SRC** at the start of a row is not a button. It means the row opens a TanStack Source copy, or that the request is only on TanStack Source. `Tab` moves from a row to its button, and `Enter` opens the other copy.
+
+An open request that is on both hosts shows **Showing the copy on**, with **GitHub** and **TanStack Source**, above its header. Each copy is read from its own host, so its checks, reviews, comments and actions are that host's. Click the other host to open its copy. **Back** returns to the copy you had open.
+
+The copies show as two rows when:
+
+- Their head commits differ, for example until TanStack Source syncs a push. They join again once both have the same head.
+- You choose one host in **All hosts**. The list then reads only that host, so the row opens that host's copy and has no button for the other.
+- OpenWaggle read one copy and not the other. TanStack Source's lists do not name a request's head commit. OpenWaggle therefore also reads the first 100 open pull requests of each repository that has a matching GitHub request, and gives that read 3 seconds. A request past the first 100, or a read that fails or takes longer, leaves two rows until the next read.
+
+The sidebar's number finds matching copies among the up to 20 requests it reads from each host. While GitHub cannot be read, the number keeps GitHub's last count and has nothing to match TanStack Source's requests with, so a request on both hosts can count twice until GitHub answers again.
+
 ### Save a view
 
 To come back to a tab and its filters, click the bookmark button at the end of the tabs, **Save view**. OpenWaggle suggests a name from the tab and filters, such as `Mine · Failing`. Change it if you like, then choose **Save view**.
@@ -215,6 +233,6 @@ The page works the same way on GitHub, GitLab and TanStack Source, but a control
 
 OpenWaggle needs GitLab 16.3 or later for merge requests. GitLab lists merge requests across the host under the same tabs. **Other** leaves out the merge requests that only mention you or that you only commented on, because GitLab cannot list those. A self-managed GitLab older than 17.11 does not offer every filter these tabs ask for. OpenWaggle then asks again without it. Before 17.11, **Mine** holds only the merge requests you opened. Before 17.3, **Needs my review** also holds the ones you already reviewed. Before 17.2, OpenWaggle applies the label filter to the merge requests it read.
 
-TanStack Source lists pull requests across the host too. Each tab reads up to 100 requests for each way you take part: you opened it, it is assigned to you, your review was asked, or it mentions you. **Other** leaves out the requests you only commented on. A request you opened on GitHub that TanStack Source synced counts as yours. A repository that TanStack Source syncs from GitHub lists each request twice, once under each host. The **Checks** filter leaves out TanStack Source requests, because the list does not say how their checks stand. OpenWaggle does not show a comment that TanStack Source holds for a maintainer to review, and does not open a held request, so read those on TanStack Source.
+TanStack Source lists pull requests across the host too. Each tab reads up to 100 requests for each way you take part: you opened it, it is assigned to you, your review was asked, or it mentions you. **Other** leaves out the requests you only commented on. A request you opened on GitHub that TanStack Source synced counts as yours. A request in a repository that TanStack Source syncs from GitHub shows as one row, as [A request on both GitHub and TanStack Source](#a-request-on-both-github-and-tanstack-source) describes. The **Checks** filter leaves out TanStack Source requests, because the list does not say how their checks stand. OpenWaggle does not show a comment that TanStack Source holds for a maintainer to review, and does not open a held request, so read those on TanStack Source.
 
 On GitLab and TanStack Source, OpenWaggle applies some filters to the requests it read instead of asking the host. A filtered group can then show fewer requests than it read, and **Show more** can still find more.
