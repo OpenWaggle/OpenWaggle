@@ -242,4 +242,15 @@ describe('GitLab host-wide list', () => {
       code: 'invalid-target',
     })
   })
+
+  it('refuses a cursor of another version', async () => {
+    const { driver, calls } = gitlab([])
+    const cursor = JSON.stringify({ v: 2, lists: [{ after: null, done: false }] })
+
+    expect(await driver.listInvolvingViewer?.(input({ cursor }))).toMatchObject({
+      ok: false,
+      code: 'invalid-target',
+    })
+    expect(calls).toHaveLength(0)
+  })
 })

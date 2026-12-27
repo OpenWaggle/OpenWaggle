@@ -22,8 +22,10 @@ export interface HostListStream {
 
 const CURSOR_VERSION = 1
 
+// The version is a Number checked by hand: the GitLab module is handed only the Schema members
+// its driver reads (gitlab-module.ts), and Schema.Literal was not one of them.
 const CursorSchema = Schema.Struct({
-  v: Schema.Literal(CURSOR_VERSION),
+  v: Schema.Number,
   lists: Schema.Array(Schema.Struct({ after: Schema.NullOr(Schema.String), done: Schema.Boolean })),
 })
 
@@ -40,7 +42,8 @@ export function readListCursor(cursor: string | undefined, lists: number) {
   }
   const parsed = parseJson(cursor)
   const decoded = parsed.ok ? safeDecodeUnknown(CursorSchema, parsed.value) : null
-  if (decoded === null || !decoded.success || decoded.data.lists.length !== lists) return null
+  if (decoded === null || !decoded.success) return null
+  if (decoded.data.v !== CURSOR_VERSION || decoded.data.lists.length !== lists) return null
   return decoded.data.lists
 }
 
