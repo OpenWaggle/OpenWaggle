@@ -78,6 +78,7 @@ export function TurnReplyActions({ message, actions, latest, running }: TurnRepl
         {onBranchFromMessage ? (
           <MessageActionButton
             label="Continue from here"
+            detail="Goes back to just after this reply, so your next message continues from it."
             onClick={() => onBranchFromMessage(message.id)}
           >
             <GitBranch className="size-3.5" />
@@ -86,6 +87,7 @@ export function TurnReplyActions({ message, actions, latest, running }: TurnRepl
         {onForkFromResponse ? (
           <MessageActionButton
             label="Fork from this response"
+            detail="Starts a new session with the conversation up to and including this reply."
             onClick={() => onForkFromResponse(message.id)}
           >
             <GitFork className="size-3.5" />

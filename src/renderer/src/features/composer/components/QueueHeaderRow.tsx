@@ -73,7 +73,8 @@ function QueueStateButton({
         if (!isChangingState) onPause()
       }}
       aria-disabled={isChangingState}
-      title="Pause Follow-up delivery: the current Run finishes and nothing more starts until you resume"
+      title="Pause Follow-up delivery"
+      aria-description="The current Run finishes and nothing more starts until you resume."
       className={QUEUE_STATE_BUTTON_CLASS}
     >
       <Pause aria-hidden="true" className="size-3" />

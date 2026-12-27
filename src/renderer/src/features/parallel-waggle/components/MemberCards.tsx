@@ -52,6 +52,7 @@ function PrimaryActions({
         size="xs"
         leftIcon={<Check aria-hidden="true" className="size-3.5" />}
         data-keep-member={member.id}
+        aria-description="Archives every other session in the group. This one becomes an ordinary session again."
         onClick={() => actions.onKeep(member)}
       >
         Keep
@@ -177,6 +178,7 @@ export function AttemptCard({
             size="icon-xs"
             aria-label={`Detach ${name} as a standalone session`}
             title="Detach as standalone session"
+            aria-description="Takes this attempt out of the group and keeps it as its own session."
             onClick={() => actions.onDetach(member)}
           >
             <Unlink aria-hidden="true" className="size-3.5" />
@@ -186,6 +188,7 @@ export function AttemptCard({
             size="icon-xs"
             aria-label={`Archive ${name}`}
             title="Archive attempt"
+            aria-description="Archives this attempt only. The others stay in the group."
             onClick={() => actions.onArchive(member)}
           >
             <Archive aria-hidden="true" className="size-3.5" />

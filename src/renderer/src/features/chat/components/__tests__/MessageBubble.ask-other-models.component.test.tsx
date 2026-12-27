@@ -105,7 +105,7 @@ describe('Ask other models on a message of the person', () => {
 
     const ask = screen.getByRole('button', { name: 'Ask other models' })
     expect(ask).toBeDisabled()
-    expect(ask).toHaveAttribute('title', WAIT_FOR_THE_RUN)
+    expect(ask).toHaveAttribute('aria-description', WAIT_FOR_THE_RUN)
     expect(screen.queryByRole('button', { name: 'Edit from here' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Fork from here' })).toBeNull()
 
@@ -126,7 +126,7 @@ describe('Ask other models on a message of the person', () => {
 
     const ask = screen.getByRole('button', { name: 'Ask other models' })
     expect(ask).toBeDisabled()
-    expect(ask).toHaveAttribute('title', CARRIES_FILES)
+    expect(ask).toHaveAttribute('aria-description', CARRIES_FILES)
 
     fireEvent.click(ask)
     expect(onAskOtherModels).not.toHaveBeenCalled()
@@ -151,7 +151,7 @@ describe('Ask other models on a message of the person', () => {
     )
 
     expect(screen.getByRole('button', { name: 'Ask other models' })).toHaveAttribute(
-      'title',
+      'aria-description',
       CARRIES_FILES,
     )
   })
