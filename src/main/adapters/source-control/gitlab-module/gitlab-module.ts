@@ -1,4 +1,4 @@
-import { matchBy } from '@openwaggle/ts-match'
+import { match, matchBy } from '@openwaggle/ts-match'
 import { Schema, safeDecodeUnknown } from '@shared/schema'
 import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
 import { changeRequestChecksState } from '@shared/types/change-request-hosted'
@@ -48,7 +48,7 @@ const GITLAB_PEERS: GitlabPeers = {
   'src/shared/types/change-request-driver.ts': { NO_CHANGE_REQUEST_CAPABILITIES },
   'src/shared/types/change-request-hosted.ts': { changeRequestChecksState },
   'src/shared/utils/redact.ts': { redactSensitiveText },
-  '@openwaggle/ts-match': { matchBy },
+  '@openwaggle/ts-match': { match, matchBy },
 }
 
 function isGitlabModule(value: unknown): value is GitlabModule {

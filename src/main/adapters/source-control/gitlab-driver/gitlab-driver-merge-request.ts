@@ -19,6 +19,7 @@ import {
   toLabel,
 } from './gitlab-driver-schemas'
 import { draftlessTitle } from './gitlab-driver-draft-title'
+import { httpsLink } from '../change-request-driver-support'
 
 /*
  * One merge request as a list row or a header shows it. A single GraphQL selection carries what
@@ -124,11 +125,18 @@ export function mergeabilityOf(summary: Pick<GitlabSummary, 'detailedMergeStatus
   return value
 }
 
-/** The web address of a request, built from the project when GitLab withheld it. */
-function urlOf(repository: SourceControlRepositoryIdentity, summary: GitlabSummary) {
+/**
+ * The web address of a request: GitLab's when it gave an `https:` one, else built from the
+ * project.
+ */
+export function mergeRequestUrl(
+  repository: SourceControlRepositoryIdentity,
+  iid: string | number,
+  given: string | null | undefined,
+) {
   return (
-    summary.webUrl ??
-    `https://${repository.host}/${repository.owner}/${repository.repository}/-/merge_requests/${summary.iid}`
+    httpsLink(given) ??
+    `https://${repository.host}/${repository.owner}/${repository.repository}/-/merge_requests/${iid}`
   )
 }
 
@@ -138,7 +146,7 @@ export function toSummary(repository: SourceControlRepositoryIdentity, summary: 
     repository,
     number: Number(summary.iid),
     title: summary.draft ? draftlessTitle(summary.title) : summary.title,
-    url: urlOf(repository, summary),
+    url: mergeRequestUrl(repository, summary.iid, summary.webUrl),
     baseRef: summary.targetBranch,
     headRef: summary.sourceBranch,
     state: toState(summary.state, summary.draft),

@@ -17,6 +17,7 @@ import {
   toActor,
 } from './gitlab-driver-schemas'
 import { systemLine } from './gitlab-driver-system-text'
+import { httpsLink } from '../change-request-driver-support'
 
 /*
  * GitLab discussions as the contract's activity. A system note is a timeline event; a single
@@ -110,7 +111,7 @@ function toComment(scope: ActivityScope, note: GitlabNote, kind: ChangeRequestCo
     body: note.body,
     createdAt: note.createdAt,
     editedAt: edited ? note.lastEditedAt : null,
-    url: note.url,
+    url: httpsLink(note.url),
     reactions: toReactions(nodesOf(note.awardEmoji), scope.viewer),
     viewerCanEdit: note.userPermissions.adminNote,
   }

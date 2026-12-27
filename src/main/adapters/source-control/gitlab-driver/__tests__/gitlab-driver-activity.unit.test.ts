@@ -286,6 +286,14 @@ describe('GitLab activity', () => {
     ])
   })
 
+  it("toComment drops a note's url that is not https", async () => {
+    const { driver } = gitlab([page([discussion('c1', [note(1, { url: 'javascript:alert(1)' })])])])
+    expect(await driver.activity?.(TARGET)).toMatchObject({
+      ok: true,
+      value: { conversation: [{ url: null }] },
+    })
+  })
+
   it('answers a missing merge request on any page', async () => {
     const { driver } = gitlab([data({ currentUser: null, project: { mergeRequest: null } })])
     expect(await driver.activity?.(TARGET)).toMatchObject({ ok: false, code: 'no-change-request' })

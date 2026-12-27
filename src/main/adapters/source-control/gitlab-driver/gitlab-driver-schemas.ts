@@ -1,6 +1,7 @@
 import { Schema, type SchemaType } from '@shared/schema'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { ChangeRequestActor, ChangeRequestLabel } from '@shared/types/change-request-hosted'
+import { httpsLink } from '../change-request-driver-support'
 
 /* Decoding schemas, GraphQL selections and small mappings several GitLab reads share. */
 
@@ -31,21 +32,25 @@ export const ActorSchema = Schema.Struct({
 
 export type GitlabActor = SchemaType<typeof ActorSchema>
 
-/** GitLab gives an uploaded avatar as a path on the host; the window needs the whole address. */
-export function absoluteUrl(host: string, url: string) {
-  return url.startsWith('/') ? `https://${host}${url}` : url
+/**
+ * An address GitLab gave, whole: a path on the host (an uploaded avatar, a job) gets the host, and
+ * any other address is kept only when it is `https:`. The window hands a link to the operating
+ * system, so a `javascript:` or `file:` address GitLab passed on must not reach it.
+ */
+export function absoluteUrl(host: string, url: string | null | undefined) {
+  if (url === null || url === undefined) return null
+  return url.startsWith('/') && !url.startsWith('//') ? `https://${host}${url}` : httpsLink(url)
 }
 
 export function toActor(host: string, actor: GitlabActor | null | undefined) {
   if (actor === null || actor === undefined) return null
+  const avatarUrl = absoluteUrl(host, actor.avatarUrl)
   const value: ChangeRequestActor = {
     login: actor.username,
     ...(actor.name === undefined || actor.name === null || actor.name === ''
       ? {}
       : { name: actor.name }),
-    ...(actor.avatarUrl === undefined || actor.avatarUrl === null
-      ? {}
-      : { avatarUrl: absoluteUrl(host, actor.avatarUrl) }),
+    ...(avatarUrl === null ? {} : { avatarUrl }),
     ...(actor.bot === undefined || actor.bot === null ? {} : { isBot: actor.bot }),
   }
   return value

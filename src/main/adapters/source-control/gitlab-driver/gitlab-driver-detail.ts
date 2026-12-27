@@ -215,7 +215,7 @@ function detailChecks(host: string, detail: GitlabDetail) {
   return nodesOf(detail.headPipeline?.jobs ?? null).map((job) => ({
     name: job.name ?? 'job',
     status: jobStatus(job.status),
-    url: job.webPath === null ? null : absoluteUrl(host, job.webPath),
+    url: absoluteUrl(host, job.webPath),
   }))
 }
 

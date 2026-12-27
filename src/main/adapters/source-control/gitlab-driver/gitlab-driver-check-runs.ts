@@ -11,6 +11,7 @@ import type {
 import { type GitlabApi, projectSegment } from './gitlab-api-client'
 import { ok } from './gitlab-driver-context'
 import { parseCheckId } from './gitlab-driver-checks'
+import { httpsLink } from '../change-request-driver-support'
 
 /*
  * Logs and re-runs of the checks a checks read listed. A job's log is its trace (two calls: the
@@ -100,7 +101,7 @@ async function jobLog(
   const entry: ChangeRequestCheckLog = {
     checkId,
     name: read.value.name,
-    url: read.value.web_url,
+    url: httpsLink(read.value.web_url),
     // The window heads a cut log "the last lines", so the log itself says it stops early.
     log: cut ? `${log}\n${TRACE_CUT}` : log === '' ? null : log,
     truncated: truncated || cut,

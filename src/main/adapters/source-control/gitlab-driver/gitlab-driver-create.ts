@@ -11,6 +11,7 @@ import { ok, projectNotFound } from './gitlab-driver-context'
 import { toState } from './gitlab-driver-merge-request'
 import { fullPathOf, idNumber, repositoryOfPath, sameProjectPath } from './gitlab-driver-schemas'
 import { draftlessTitle, draftTitle } from './gitlab-driver-draft-title'
+import { mergeRequestUrl } from './gitlab-driver-merge-request'
 
 /*
  * Opening a merge request. One GraphQL read gives the target project's id and default branch,
@@ -49,7 +50,7 @@ function toCreatedSummary(repository: SourceControlRepositoryIdentity, created: 
     repository,
     number: created.iid,
     title: created.draft === true ? draftlessTitle(created.title) : created.title,
-    url: created.web_url,
+    url: mergeRequestUrl(repository, created.iid, created.web_url),
     baseRef: created.target_branch,
     headRef: created.source_branch,
     state: toState(created.state, created.draft === true),

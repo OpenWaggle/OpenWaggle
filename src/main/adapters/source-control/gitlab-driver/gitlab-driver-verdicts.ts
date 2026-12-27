@@ -13,6 +13,7 @@ import {
   nodesOf,
   toActor,
 } from './gitlab-driver-schemas'
+import { httpsLink } from '../change-request-driver-support'
 
 /*
  * Where each reviewer stands, as reviews of the activity, the way the window's Reviewers row and
@@ -125,7 +126,7 @@ export function verdictNotes(discussions: readonly GitlabDiscussion[]) {
         action,
         username: note.author.username,
         createdAt: note.createdAt,
-        url: note.url,
+        url: httpsLink(note.url),
       }
       return [value]
     }),
@@ -177,7 +178,7 @@ export function withVerdicts(
       body: '',
       createdAt: note?.createdAt ?? input.verdicts.updatedAt,
       editedAt: null,
-      url: note?.url ?? null,
+      url: httpsLink(note?.url),
       reviewVerdict: kind.verdict,
       viewerCanEdit: false,
       viewerCanReact: false,

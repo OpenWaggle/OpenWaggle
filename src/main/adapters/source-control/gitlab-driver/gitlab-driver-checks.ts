@@ -17,6 +17,7 @@ import {
   idNumber,
   nodesOf,
 } from './gitlab-driver-schemas'
+import { httpsLink } from '../change-request-driver-support'
 
 /*
  * A request's checks: its head pipeline as one row, the pipeline's latest jobs, and the commit
@@ -123,7 +124,7 @@ function pipelineRow(host: string, pipeline: GitlabPipeline, required: boolean |
     id: `pipeline:${id ?? pipeline.id}`,
     name: `Pipeline #${pipeline.iid}`,
     status: jobStatus(pipeline.status),
-    url: pipeline.path === null ? null : absoluteUrl(host, pipeline.path),
+    url: absoluteUrl(host, pipeline.path),
     ...requiredOf(required),
     ...times(pipeline.startedAt, pipeline.finishedAt),
     // A pipeline re-runs its failed jobs; its log is its jobs' (gitlab-driver-check-runs.ts).
@@ -141,7 +142,7 @@ function jobRow(host: string, job: GitlabJob, pipelineRequired: boolean | null) 
     id: `job:${id}`,
     name: job.name ?? `Job ${id}`,
     status: jobStatus(job.status),
-    url: job.webPath === null ? null : absoluteUrl(host, job.webPath),
+    url: absoluteUrl(host, job.webPath),
     ...requiredOf(pipelineRequired, job.allowFailure),
     ...(job.allowFailure
       ? { description: 'Allowed to fail' }
@@ -193,7 +194,7 @@ async function readStatuses(api: GitlabApi, target: ChangeRequestTarget, sha: st
         id: `status:${status.id}`,
         name: status.name,
         status: jobStatus(status.status),
-        url: status.target_url,
+        url: httpsLink(status.target_url),
         ...(status.description === null || status.description === ''
           ? {}
           : { description: status.description }),
