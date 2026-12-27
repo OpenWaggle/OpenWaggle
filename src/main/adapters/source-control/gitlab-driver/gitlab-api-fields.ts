@@ -1,4 +1,5 @@
 import { gitlabFailure } from './gitlab-api-failure'
+import { gitlabText } from './gitlab-api-text'
 
 /*
  * The oldest GitLab the driver reads merge requests from, and the fields it reads that GitLab
@@ -36,10 +37,14 @@ export function isLaterField(field: string): field is LaterField {
   return Object.hasOwn(LATER_FIELDS, field)
 }
 
-/** A host that lacks a field GitLab 16.3 has: one sentence, naming the floor. */
-export function olderThanFloor(host: string, field: string) {
+/**
+ * A host that lacks a field GitLab 16.3 has: one sentence, naming the floor and the first missing
+ * field that is not a later one, which is the field that shows the floor.
+ */
+export function olderThanFloor(host: string, missing: readonly string[]) {
+  const field = missing.find((name) => !isLaterField(name)) ?? missing[0] ?? ''
   return gitlabFailure(
     'unsupported',
-    `OpenWaggle needs GitLab ${GITLAB_FLOOR} or later for merge requests, and GitLab at ${host} lacks ${field}.`,
+    `OpenWaggle needs GitLab ${GITLAB_FLOOR} or later for merge requests, and GitLab at ${host} lacks ${gitlabText(field)}.`,
   )
 }

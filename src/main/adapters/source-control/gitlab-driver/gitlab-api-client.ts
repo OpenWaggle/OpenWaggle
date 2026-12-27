@@ -258,7 +258,7 @@ export function createGitlabApi(
         if (missing.length > 0) {
           const later = missing.filter(isLaterField).filter((field) => !lacking.has(field))
           const again = !write && typeof query !== 'string' && later.length === missing.length
-          if (!again || pass >= LATER_FIELD_COUNT) return olderThanFloor(host, missing[0] ?? '')
+          if (!again || pass >= LATER_FIELD_COUNT) return olderThanFloor(host, missing)
           hostFields.set(hostKey, new Set([...lacking, ...later]))
           continue
         }

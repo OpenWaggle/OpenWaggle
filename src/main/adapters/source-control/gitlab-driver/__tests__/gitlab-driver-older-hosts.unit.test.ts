@@ -166,15 +166,39 @@ describe('GitLab older than 16.3', () => {
     expect(calls).toHaveLength(1)
   })
 
-  it('gitlab-api-client.ts graphql names the floor when a later field and an older one are both missing', async () => {
+  it('olderThanFloor names the missing field 16.3 has, not the later one listed before it', async () => {
     const { driver, calls } = gitlab([
       missingFields([
         ['MergeRequest', 'squashReadOnly'],
         ['MergeRequest', 'detailedMergeStatus'],
       ]),
     ])
-    expect(await driver.detail(TARGET)).toMatchObject({ ok: false, code: 'unsupported' })
+    expect(await driver.detail(TARGET)).toEqual({
+      ok: false,
+      code: 'unsupported',
+      message: `OpenWaggle needs GitLab 16.3 or later for merge requests, and GitLab at ${HOST} lacks MergeRequest.detailedMergeStatus.`,
+    })
     expect(calls).toHaveLength(1)
+  })
+
+  it('olderThanFloor passes the field GitLab names through gitlabText', async () => {
+    const answer = missingFields([['MergeRequest', 'approved']])
+    const { driver } = gitlab([
+      {
+        ...answer,
+        stdout: answer.stdout
+          .replace(
+            '"typeName":"MergeRequest"',
+            '"typeName":"Merge glpat-abcdefghijklmnopqrstuvwxyz"',
+          )
+          .replace('"fieldName":"approved"', '"fieldName":"x?token=abcdef"'),
+      },
+    ])
+    const refused = await driver.summary(TARGET)
+    expect(refused).toMatchObject({ ok: false, code: 'unsupported' })
+    const message = refused.ok ? '' : refused.message
+    expect(message).toContain('lacks Merge [REDACTED_TOKEN].x?token=[REDACTED].')
+    expect(message).not.toContain('abcdef')
   })
 
   it('reads the field from the message when GitLab gives no extensions', async () => {
