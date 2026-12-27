@@ -95,14 +95,19 @@ export function pipelineChecksState(status: string | null) {
 }
 
 /**
- * GitLab has no single review decision. A reviewer who requested changes wins; then approvals,
- * which GitLab reports as `approved` once the rules are met (at once when no rule needs any).
+ * GitLab has no single review decision. A reviewer who requested changes wins; then approvals.
+ * `approved` means two things: with the approval rules feature (a paid tier) the rules are met, at
+ * once when no rule needs any; without it (Free, CE) someone approved (`Approvable#approved?`:
+ * `approvals.present?`, 16.3 to 19.6), and no rule waits for anyone. So a request needs a review
+ * only when GitLab says its merge waits for approvals (`NOT_APPROVED`, which the approval check
+ * reports only with the feature on). Another blocker GitLab reports first, such as a draft, hides
+ * it.
  */
 export function reviewDecisionOf(summary: GitlabSummary) {
   const reviewers = nodesOf(summary.reviewers)
   const approvers = nodesOf(summary.approvedBy)
   let decision: ChangeRequestReviewDecision = 'none'
-  if (!summary.approved) decision = 'review-required'
+  if (summary.detailedMergeStatus === 'NOT_APPROVED') decision = 'review-required'
   if (summary.approved && approvers.length > 0) decision = 'approved'
   if (
     reviewers.some(

@@ -118,7 +118,6 @@ describe('GitLab reads', () => {
     [{ draft: true }, { state: 'draft' }],
     [{ state: 'locked' }, { state: 'open' }],
     [{ state: 'merged' }, { state: 'merged' }],
-    [{ approved: false, approvedBy: { nodes: [] } }, { reviewDecision: 'review-required' }],
     [{ approvedBy: { nodes: [] } }, { reviewDecision: 'none' }],
     [
       {

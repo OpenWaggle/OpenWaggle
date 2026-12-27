@@ -1,0 +1,40 @@
+import { describe, expect, it } from 'vitest'
+import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
+import { fakeGlab, type GlabReply } from './gitlab-driver-fixtures'
+import { LIVE_TARGET, liveMergeRequest, liveSummaryNode } from './gitlab-live-replies'
+
+/* Faults a private project on a self-managed GitLab 19.6 showed, against its recorded replies. */
+
+function gitlab(replies: readonly GlabReply[]) {
+  const fake = fakeGlab(replies)
+  return { ...fake, driver: createGitlabChangeRequests({ glab: fake.glab }).driver }
+}
+
+describe('GitLab 19.6 Free, recorded', () => {
+  it('reviewDecisionOf reads a request no rule asks to approve as needing no review', async () => {
+    // Without the approval rules feature `approved` is "someone approved" (Approvable#approved?).
+    const { driver } = gitlab([liveMergeRequest(liveSummaryNode())])
+    expect(await driver.summary(LIVE_TARGET)).toMatchObject({
+      ok: true,
+      value: { reviewDecision: 'none', mergeability: 'mergeable' },
+    })
+  })
+
+  it('reviewDecisionOf reads a merge that waits for approvals as needing a review', async () => {
+    const node = liveSummaryNode({ detailedMergeStatus: 'NOT_APPROVED' })
+    const { driver } = gitlab([liveMergeRequest(node)])
+    expect(await driver.summary(LIVE_TARGET)).toMatchObject({
+      ok: true,
+      value: { reviewDecision: 'review-required', mergeability: 'blocked' },
+    })
+  })
+
+  it('reviewDecisionOf reads an approval as approved once someone gave one', async () => {
+    const node = liveSummaryNode({ approved: true, approvedBy: { nodes: [{ username: 'mona' }] } })
+    const { driver } = gitlab([liveMergeRequest(node)])
+    expect(await driver.summary(LIVE_TARGET)).toMatchObject({
+      ok: true,
+      value: { reviewDecision: 'approved' },
+    })
+  })
+})
