@@ -1,67 +1,22 @@
-import { match } from '@openwaggle/ts-match'
 import {
   SOURCE_CONTROL_PROVIDER_NAMES,
   type SourceControlProviderId,
 } from '@shared/types/change-request'
-import {
-  type ProviderCredentialSource,
-  sourceControlCliForProvider,
-} from '@shared/types/source-control'
+import { sourceControlCliForProvider } from '@shared/types/source-control'
 
 /*
  * The words of every Provider credential refusal and failure (ADR 0098). Each is built from the
- * source, the account and the variable's name only, never from a token.
+ * source, the account and the variable's name only, never from a token. What a driver adds to a
+ * refused request is in provider-credential-hint.ts, which loads with the drivers.
  */
 
 const SETTINGS_PAGE = 'Settings > Connections > Source control'
 
 const PROVIDER_NAMES = SOURCE_CONTROL_PROVIDER_NAMES
 
-/** Which credential a request carried: everything a refusal may say about it. */
-export interface ProviderCredentialUse {
-  readonly provider: SourceControlProviderId
-  readonly host: string
-  readonly source: ProviderCredentialSource
-  readonly account: string | null
-  /** The variable an environment token came from. */
-  readonly environmentVariable: string | null
-  /** A read on the CLI's active account in place of this remembered one, which has no CLI token. */
-  readonly fellBackFrom?: string | null
-}
-
 export function listed(names: readonly string[]) {
   if (names.length <= 1) return names.join('')
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''}`
-}
-
-/**
- * Which credential a refused request carried and how to change it, for a failure a person or the
- * agent reads, in the spirit of T3 Code's `credentialAccessHint`. An environment token outranks the
- * account remembered for the repository, so its text says so.
- */
-export function providerCredentialAccessHint(use: ProviderCredentialUse) {
-  const cli = sourceControlCliForProvider(use.provider)
-  const as = use.account === null ? '' : ` (account ${use.account})`
-  return match(use.source)
-    .with('cli', () => {
-      const account =
-        use.account === null ? `the active ${cli} account` : `the ${cli} account ${use.account}`
-      const fellBack =
-        use.fellBackFrom === null || use.fellBackFrom === undefined
-          ? ''
-          : ` The account picked for this repository, ${use.fellBackFrom}, has no ${cli} sign-in on this computer: sign it in with ${cli} to use it.`
-      return `OpenWaggle used ${account} for ${use.host}.${fellBack} If another account can see it, pick that account in ${SETTINGS_PAGE}.`
-    })
-    .with(
-      'settings',
-      () =>
-        `OpenWaggle used the token saved in Settings for ${use.host}${as}, which comes before any ${cli} account. If another account can see it, replace the token in ${SETTINGS_PAGE}.`,
-    )
-    .with('environment', () => {
-      const variable = use.environmentVariable ?? 'a token variable'
-      return `OpenWaggle used ${variable} from the Session Host's environment for ${use.host}${as}, which outranks the account picked for this repository in ${SETTINGS_PAGE}. If another account can see it, change or unset ${variable}.`
-    })
-    .exhaustive()
 }
 
 export function invalidHostMessage() {

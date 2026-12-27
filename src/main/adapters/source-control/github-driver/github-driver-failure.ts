@@ -1,7 +1,7 @@
 import { match, matchBy } from '@openwaggle/ts-match'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
-import { providerCredentialAccessHint } from '../../../services/source-control/provider-credential-text'
+import { providerCredentialAccessHint } from '../../../services/source-control/provider-credential-hint'
 import type { GithubApiFailure } from '../github-api/github-api-failure'
 
 /*

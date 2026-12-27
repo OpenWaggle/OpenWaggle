@@ -3,6 +3,7 @@ import { decodeUnknownResult, Schema } from '@shared/schema'
 import * as changeRequestTypes from '@shared/types/change-request'
 import * as changeRequestDriverTypes from '@shared/types/change-request-driver'
 import * as changeRequestHostedTypes from '@shared/types/change-request-hosted'
+import * as sourceControlTypes from '@shared/types/source-control'
 import * as objectShape from '@shared/utils/object-shape'
 import * as gitPatchPaths from '@shared/utils/git-patch-paths'
 import * as redact from '@shared/utils/redact'
@@ -10,7 +11,6 @@ import * as turnDiffParse from '@shared/utils/turn-diff-parse'
 import { isSuccess } from 'effect/Result'
 import * as logger from '../../../logger'
 import * as platformServices from '../../../platform/platform-services'
-import * as providerCredentialText from '../../../services/source-control/provider-credential-text'
 import { lazyModule } from '../../../utils/lazy-module'
 import {
   type MainLazyModuleFileRuntime,
@@ -42,7 +42,6 @@ interface TanstackSourceModule {
 const TANSTACK_SOURCE_PEERS: TanstackSourcePeers = {
   'src/main/adapters/platform/hashing.ts': hashing,
   'src/main/logger.ts': logger,
-  'src/main/services/source-control/provider-credential-text.ts': providerCredentialText,
   'src/shared/schema.ts': {
     decodeUnknownResult,
     Schema: {
@@ -62,6 +61,7 @@ const TANSTACK_SOURCE_PEERS: TanstackSourcePeers = {
   'src/shared/types/change-request.ts': changeRequestTypes,
   'src/shared/types/change-request-driver.ts': changeRequestDriverTypes,
   'src/shared/types/change-request-hosted.ts': changeRequestHostedTypes,
+  'src/shared/types/source-control.ts': sourceControlTypes,
   'src/shared/utils/git-patch-paths.ts': gitPatchPaths,
   'src/shared/utils/redact.ts': redact,
   'src/shared/utils/turn-diff-parse.ts': turnDiffParse,

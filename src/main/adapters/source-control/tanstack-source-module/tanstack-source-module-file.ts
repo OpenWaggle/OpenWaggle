@@ -15,11 +15,11 @@ export const TANSTACK_SOURCE_MODULE_FILE_NAME = 'tanstack-source-module.js'
 export const TANSTACK_SOURCE_PEER_SOURCES = [
   'src/main/adapters/platform/hashing.ts',
   'src/main/logger.ts',
-  'src/main/services/source-control/provider-credential-text.ts',
   'src/shared/schema.ts',
   'src/shared/types/change-request.ts',
   'src/shared/types/change-request-driver.ts',
   'src/shared/types/change-request-hosted.ts',
+  'src/shared/types/source-control.ts',
   'src/shared/utils/git-patch-paths.ts',
   'src/shared/utils/redact.ts',
   'src/shared/utils/turn-diff-parse.ts',

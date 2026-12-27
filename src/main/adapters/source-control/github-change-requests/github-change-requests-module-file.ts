@@ -23,7 +23,6 @@ export const GITHUB_CHANGE_REQUESTS_PEER_SOURCES = [
   'src/main/adapters/source-control/repository-context.ts',
   'src/main/logger.ts',
   'src/main/services/source-control/cli-host-config.ts',
-  'src/main/services/source-control/provider-credential-text.ts',
   'src/main/services/source-control/source-control-environment.ts',
   'src/shared/schema.ts',
   'src/shared/schemas/validation.ts',

@@ -18,7 +18,7 @@ import {
   CHANGE_REQUEST_WATCH_TICK_MS,
   createChangeRequestWatchPoller,
 } from './change-request-watch-poller'
-import { watchChecksFinished } from './change-request-watch-checks-finished'
+import { watchChecksFinished } from './change-request-watch-live-events'
 import { createChangeRequestWatchStartSignal } from './change-request-watch-start-signal'
 
 const logger = createLogger('change-request-watch')

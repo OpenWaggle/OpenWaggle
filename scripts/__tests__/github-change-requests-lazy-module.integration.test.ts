@@ -112,6 +112,14 @@ describe('the emitted GitHub change-request module', () => {
     expect(handed.toSorted()).toEqual(read.names)
   })
 
+  // The hint a refused request carries is read only by the drivers, so no startup graph holds it.
+  it('holds the credential hint and takes no credential texts from the main bundle', () => {
+    expect(mapSources).toContain('src/main/services/source-control/provider-credential-hint.ts')
+    expect(GITHUB_CHANGE_REQUESTS_PEER_SOURCES).not.toContain(
+      'src/main/services/source-control/provider-credential-text.ts',
+    )
+  })
+
   it('lists every package peer the driver imports', () => {
     expect(Object.keys(handedOver ?? {}).filter((name) => !name.startsWith('src/'))).toEqual([
       ...GITHUB_CHANGE_REQUESTS_PEER_PACKAGES,

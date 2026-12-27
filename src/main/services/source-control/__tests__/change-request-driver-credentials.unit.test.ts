@@ -1,6 +1,6 @@
 import * as Redacted from 'effect/Redacted'
 import { describe, expect, it, vi } from 'vitest'
-import { tanstackSourceCredentialFor } from '../change-request-driver-credentials'
+import { tanstackSourceCredentialFor } from '../change-request-provider-runtime'
 import type { ProviderCredentialRequest, ProviderCredentialResult } from '../provider-credential'
 
 const TOKEN = 'test-token-value'

@@ -16,7 +16,7 @@ import {
   type ResolveCredential,
   resolvedCredential,
   unwrappedCredential,
-} from './change-request-driver-credentials'
+} from './change-request-provider-runtime'
 import { loadGitlabDriver, loadTanstackSourceDriver } from './change-request-provider-runtime'
 import { reportChangeRequestNotice } from './found-change-request-listener'
 import { invalidateProviderCredential, resolveProviderCredential } from './provider-credential-host'

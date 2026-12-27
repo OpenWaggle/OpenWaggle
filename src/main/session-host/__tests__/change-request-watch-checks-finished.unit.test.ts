@@ -1,7 +1,7 @@
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestCheck, ChangeRequestChecks } from '@shared/types/change-request-hosted'
 import { describe, expect, it, vi } from 'vitest'
-import { watchChecksFinished } from '../change-request-watch-checks-finished'
+import { watchChecksFinished } from '../change-request-watch-live-events'
 
 const IDENTITY = {
   provider: 'tanstack-source' as const,

@@ -1,4 +1,6 @@
+import type { SourceControlProviderId } from '@shared/types/change-request'
 import type { LocalVcsStatus } from '@shared/types/git'
+import type { ChangeRequestCreation } from '@shared/types/vcs'
 import { sourceControlRepositoryKey } from '@shared/types/source-control'
 import { createLogger } from '../../logger'
 import type { PrimaryRemote } from './primary-remote'
@@ -9,7 +11,7 @@ import {
   NO_OPEN_CHANGE_REQUEST,
   type OpenChangeRequestState,
 } from '../source-control/fork-change-requests'
-import { changeRequestCreationFor } from '../source-control/change-request-creation'
+import { changeRequestService } from '../source-control/change-request-service-runtime'
 import { reportFoundChangeRequest } from '../source-control/found-change-request-listener'
 import { sourceControlSettingsAccess } from '../source-control/source-control-runtime'
 import {
@@ -19,6 +21,24 @@ import {
 } from '../source-control/working-tree-source-control'
 
 const logger = createLogger('vcs-status-source-control')
+
+/**
+ * Whether a provider's host can create a request, and a draft one, as its driver says (ADR 0109),
+ * for the Session Summary; null when OpenWaggle has no driver for it or its support did not load.
+ * The remote VCS status asks while it looks the branch's request up through the same service.
+ */
+async function changeRequestCreationFor(provider: SourceControlProviderId) {
+  const outcome = await changeRequestService().use(async (service) => ({
+    ok: true as const,
+    value: service.capabilities(provider),
+  }))
+  if (!outcome.ok || outcome.value === null) return null
+  const creation: ChangeRequestCreation = {
+    create: outcome.value.create,
+    draftRequests: outcome.value.draftRequests,
+  }
+  return creation
+}
 
 type LocalSourceControlState = Pick<
   LocalVcsStatus,

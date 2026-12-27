@@ -18,7 +18,6 @@ import type { ChangeRequestService } from '../../../services/source-control/chan
 import type { ChangeRequestChangeListener } from '../../../services/source-control/change-request-service-changes'
 import type { ChangeRequestReadListener } from '../../../services/source-control/change-request-service-core'
 import * as cliHostConfig from '../../../services/source-control/cli-host-config'
-import * as providerCredentialText from '../../../services/source-control/provider-credential-text'
 import * as sourceControlEnvironment from '../../../services/source-control/source-control-environment'
 import { lazyModule } from '../../../utils/lazy-module'
 import {
@@ -62,7 +61,6 @@ const GITHUB_CHANGE_REQUESTS_PEERS: GithubChangeRequestsPeers = {
   'src/main/adapters/source-control/repository-context.ts': repositoryContext,
   'src/main/logger.ts': logger,
   'src/main/services/source-control/cli-host-config.ts': cliHostConfig,
-  'src/main/services/source-control/provider-credential-text.ts': providerCredentialText,
   'src/main/services/source-control/source-control-environment.ts': sourceControlEnvironment,
   'src/shared/schema.ts': {
     decodeUnknownResult,
