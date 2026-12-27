@@ -1,11 +1,18 @@
 /**
- * The rows of the usage-limit pause card (ADR 0092), in its lazy chunk: one per waiting Session,
- * and the actions for all of them. Like the card, they import no code the chat surface loads.
+ * The rows of the usage-limit pause card (ADR 0092), in its lazy chunk: one per waiting Session.
+ * Like the card, they import no code the chat surface loads.
  */
 import type { ThinkingLevel } from '@shared/types/settings'
-import { useId, useState } from 'react'
+import { formatUsageLimitReset } from '@shared/utils/desktop-notification-copy'
+import { useEffect, useId, useState } from 'react'
 import type { SubmitInteractionResponse } from '../hooks/useResponseSubmission'
-import { continueOnModel, STOP_PAUSED_RUN, WAIT_FOR_RESET } from '../lib/usage-limit-pause-answers'
+import {
+  continueOnModel,
+  STOP_PAUSED_RUN,
+  shownResumeAt,
+  TRY_AGAIN,
+  WAIT_FOR_RESET,
+} from '../lib/usage-limit-pause-answers'
 import type { UsageLimitPauseHost } from '../lib/usage-limit-pause-host'
 import type { UsageLimitPauseRequest } from '../lib/usage-limit-pause-model'
 
@@ -18,6 +25,8 @@ const PICKER_CLASS =
 
 const MODEL_PICKER_CLASS = `${PICKER_CLASS} min-w-36 max-w-80 flex-1 basis-48`
 const THINKING_PICKER_CLASS = `${PICKER_CLASS} min-w-24 shrink-0`
+
+const CARD_CLOCK_MS = 15_000
 
 /** The picker's empty first entry: nothing is preselected (ADR 0092). */
 const NO_PICK = ''
@@ -122,9 +131,24 @@ function resolvedThinkingLevel(
 }
 
 /**
+ * The time, re-read while a resume may be shown: a card open past the resume's time stops naming
+ * it, and "Fri 05:00" becomes "05:00" once it is Friday.
+ */
+export function useCardClock(ticking: boolean) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!ticking) return undefined
+    const timer = setInterval(() => setNow(Date.now()), CARD_CLOCK_MS)
+    return () => clearInterval(timer)
+  }, [ticking])
+  return now
+}
+
+/**
  * One waiting Session: its own empty model picker, a thinking-level picker limited to the chosen
- * model's supported levels, Continue (disabled until a model pick), Wait for reset (only when the
- * provider named a reset time) and Stop.
+ * model's supported levels, Continue (disabled until a model pick), Try again now (#735) on the same
+ * model, Wait for reset (only when the provider named a reset time and no automatic resume is
+ * scheduled; that shows "Resumes at 05:00" instead) and Stop.
  */
 export function UsageLimitPauseRow({
   interaction,
@@ -134,7 +158,7 @@ export function UsageLimitPauseRow({
 }: {
   readonly interaction: UsageLimitPauseRequest
   readonly current: boolean
-  /** Wait for reset for all or Stop all is answering this row too. */
+  /** An answer for all is answering this row too. */
   readonly answeringAll: boolean
   readonly onRespond: SubmitInteractionResponse
 }) {
@@ -155,6 +179,9 @@ export function UsageLimitPauseRow({
     thinkingLevel,
     sessionThinkingLevel,
   )
+  const resumeOn = host.usePreferencesStore((state) => state.settings.resumeAtUsageLimitReset)
+  const now = useCardClock(interaction.usageLimit.resumesAt !== undefined)
+  const resumesAt = shownResumeAt(interaction.usageLimit, resumeOn, now)
   const { Button } = host
   function handlePickChange(nextModel: string) {
     setPick(nextModel)
@@ -198,7 +225,7 @@ export function UsageLimitPauseRow({
           supportedLevels={supportedLevels}
           value={selectedThinkingLevel}
         />
-        <div className="flex shrink-0 items-center gap-1 whitespace-nowrap">
+        <div className="flex flex-wrap items-center gap-1 whitespace-nowrap">
           <Button
             disabled={busy || pick === NO_PICK}
             onClick={() => submit(continueOnModel(pick, selectedThinkingLevel))}
@@ -207,7 +234,10 @@ export function UsageLimitPauseRow({
           >
             Continue
           </Button>
-          {interaction.usageLimit.resetsAt === undefined ? null : (
+          <Button disabled={busy} onClick={() => submit(TRY_AGAIN)} size="xs" variant="ghost">
+            Try again now
+          </Button>
+          {interaction.usageLimit.resetsAt === undefined || resumesAt !== undefined ? null : (
             <Button
               disabled={busy}
               onClick={() => submit(WAIT_FOR_RESET)}
@@ -222,63 +252,16 @@ export function UsageLimitPauseRow({
           </Button>
         </div>
       </div>
+      {resumesAt === undefined ? null : (
+        <p className="text-xs text-text-tertiary">
+          Resumes at {formatUsageLimitReset(resumesAt, now)}
+        </p>
+      )}
       {displayError ? (
         <p className="text-xs leading-5 text-error wrap-anywhere" role="alert">
           {displayError}
         </p>
       ) : null}
     </li>
-  )
-}
-
-/**
- * Wait for reset and Stop for every Session on this limit; there is no shared model pick. Like a
- * row, it stays busy after the answers land: the card leaves once the requests are no longer pending.
- */
-export function AllPausesActions({
-  rows,
-  busy,
-  setBusy,
-  onRespond,
-}: {
-  readonly rows: readonly UsageLimitPauseRequest[]
-  readonly busy: boolean
-  readonly setBusy: (busy: boolean) => void
-  readonly onRespond: SubmitInteractionResponse
-}) {
-  const [error, setError] = useState<string | null>(null)
-  const canWait = rows.every((row) => row.usageLimit.resetsAt !== undefined)
-  const { Button } = host
-  function answerAll(response: typeof WAIT_FOR_RESET | typeof STOP_PAUSED_RUN) {
-    setBusy(true)
-    setError(null)
-    Promise.allSettled(rows.map((row) => onRespond(row, response)))
-      .then((results) => {
-        const failed = results.find((result) => result.status === 'rejected')
-        if (failed?.status === 'rejected') {
-          setError(failed.reason instanceof Error ? failed.reason.message : String(failed.reason))
-          setBusy(false)
-          return
-        }
-        host.restoreFocusBeforeRequest()
-      })
-      .catch(() => setBusy(false))
-  }
-  return (
-    <>
-      {canWait ? (
-        <Button disabled={busy} onClick={() => answerAll(WAIT_FOR_RESET)} size="xs" variant="ghost">
-          Wait for reset for all
-        </Button>
-      ) : null}
-      <Button disabled={busy} onClick={() => answerAll(STOP_PAUSED_RUN)} size="xs" variant="ghost">
-        Stop all
-      </Button>
-      {error ? (
-        <p className="basis-full text-xs leading-5 text-error wrap-anywhere" role="alert">
-          {error}
-        </p>
-      ) : null}
-    </>
   )
 }

@@ -8,6 +8,7 @@ import type {
   AgentLoopConfirmInteraction,
   AgentLoopInteraction,
   AgentLoopInteractionResponse,
+  AgentLoopUsageLimitPause,
 } from '@shared/types/agent-loop-interaction'
 import type { SessionId, SupportedModelId } from '@shared/types/brand'
 import { parseModelRef } from '@shared/types/llm'
@@ -108,9 +109,6 @@ export function usageLimitModelChoices(input: {
   return [...choices]
 }
 
-/** The longest a single timer waits; a longer wait for a reset (days) chains timers. */
-const MAX_TIMER_MS = 2_147_483_647
-
 export type UsageLimitPauseServices = SettingsService | ProviderService
 
 export interface UsageLimitPauseInput {
@@ -130,6 +128,8 @@ export interface UsageLimitPauseInput {
   readonly now?: () => number
   /** Resolves true once `ms` passed, false when `signal` aborted first. */
   readonly sleep?: (ms: number, signal: AbortSignal) => Promise<boolean>
+  /** Resolves true once the wall clock reaches `at`, false when `signal` aborted first. */
+  readonly sleepUntil?: (at: number, signal: AbortSignal) => Promise<boolean>
 }
 
 export interface PausedLimit {
@@ -140,36 +140,6 @@ export interface PausedLimit {
   readonly providerMessage?: string
 }
 
-/** A wait that a stopped Run ends early; chains timers past the longest one setTimeout takes. */
-export function sleepUnlessAborted(ms: number, signal: AbortSignal) {
-  return new Promise<boolean>((resolve) => {
-    if (signal.aborted) {
-      resolve(false)
-      return
-    }
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const onAbort = () => {
-      if (timer !== undefined) clearTimeout(timer)
-      resolve(false)
-    }
-    const wait = (remaining: number) => {
-      timer = setTimeout(
-        () => {
-          if (remaining > MAX_TIMER_MS) {
-            wait(remaining - MAX_TIMER_MS)
-            return
-          }
-          signal.removeEventListener('abort', onAbort)
-          resolve(true)
-        },
-        Math.min(Math.max(0, remaining), MAX_TIMER_MS),
-      )
-    }
-    signal.addEventListener('abort', onAbort, { once: true })
-    wait(ms)
-  })
-}
-
 /** The limit a failed response names, when it is one that pauses the Run. */
 export function pausedLimitOf(failure: UsageLimitPauseFailure) {
   const classified = classifyErrorMessage(failure.errorMessage)
@@ -177,7 +147,8 @@ export function pausedLimitOf(failure: UsageLimitPauseFailure) {
   const provider = parseModelRef(failure.model.trim())?.provider
   if (provider === undefined) return null
   const text = classified.providerMessage ?? classified.message
-  const resetsAt = providerLimitResetAt(text, failure.failedAt)
+  // The exact reset from the provider's headers, else the one its words name (rounded).
+  const resetsAt = failure.resetsAt ?? providerLimitResetAt(text, failure.failedAt)
   return {
     limit: classified.code,
     provider,
@@ -233,6 +204,13 @@ export function providerDisplayName(projectPath: string | null, provider: string
   })
 }
 
+/** What the person may answer, for a surface without the card (CLI, notifications, transcript). */
+function pauseChoicesSentence(paused: PausedLimit) {
+  return paused.resetsAt === undefined
+    ? 'Pick another model to continue on, try again now, or stop the Run.'
+    : 'Pick another model to continue on, try again now, wait for the reset, or stop the Run.'
+}
+
 export function pauseInteraction(
   input: UsageLimitPauseInput,
   paused: PausedLimit,
@@ -241,6 +219,8 @@ export function pauseInteraction(
     readonly choices: readonly string[]
     readonly thinkingLevel: ThinkingLevel
     readonly choiceThinkingLevels: Readonly<Record<string, readonly ThinkingLevel[]>>
+    /** When the Host settles the pause itself if the person's switch is on then (#735). */
+    readonly resumesAt?: number
   },
 ) {
   const headline = usageLimitHeadline({ limit: paused.limit, providerName: details.providerName })
@@ -254,7 +234,7 @@ export function pauseInteraction(
     createdAt: (input.now ?? Date.now)(),
     title: headline,
     // What a surface without the pause card shows: the command line, a notification, the transcript.
-    message: `${paused.providerMessage ?? headline}\n\nPick another model to continue on, wait for the reset, or stop the Run.`,
+    message: `${paused.providerMessage ?? headline}\n\n${pauseChoicesSentence(paused)}`,
     purpose: 'user-input',
     respondents: 'person',
     usageLimit: {
@@ -272,6 +252,7 @@ export function pauseInteraction(
             ),
           }),
       ...(paused.resetsAt === undefined ? {} : { resetsAt: paused.resetsAt }),
+      ...(details.resumesAt === undefined ? {} : { resumesAt: details.resumesAt }),
       ...(paused.providerMessage === undefined ? {} : { providerMessage: paused.providerMessage }),
     },
   }
@@ -282,6 +263,7 @@ export function pauseInteraction(
  * Why an answer to a usage-limit pause is refused (ADR 0092), or undefined when it may settle it.
  * A usage-limit choice answers only a usage-limit pause; Continue names one of the models the
  * pause offered and a thinking level that model supports, and Wait for reset needs a reset time.
+ * Try again (#735) retries on the same model and fits every pause, credits included.
  * An accepted answer with no choice is refused, so nothing continues on a model the person did not
  * pick.
  */
@@ -298,20 +280,29 @@ export function usageLimitAnswerRefusal(input: {
   if (!input.response.accepted) {
     return choice === undefined ? undefined : 'Stop carries no usage-limit choice.'
   }
-  if (choice === undefined) return 'Pick a model to continue on, wait for the reset, or stop.'
+  if (choice === undefined) {
+    return 'Pick a model to continue on, try again now, wait for the reset, or stop.'
+  }
+  if (choice.choice === 'try-again') return undefined
   if (choice.choice === 'wait-for-reset') {
     return pause.resetsAt === undefined
       ? 'The provider gave no reset time to wait for; pick a model or stop.'
       : undefined
   }
+  return continueRefusal(pause, choice)
+}
+
+/** Continue names one of the models the pause offered, and a thinking level that model supports. */
+function continueRefusal(
+  pause: AgentLoopUsageLimitPause,
+  choice: { readonly model: string; readonly thinkingLevel?: ThinkingLevel },
+) {
   if (!pause.choices.includes(choice.model)) {
     return 'The picked model is not one this pause offers.'
   }
-  if (choice.thinkingLevel !== undefined) {
-    const supportedLevels = pause.choiceThinkingLevels?.[choice.model]
-    if (!supportedLevels?.includes(choice.thinkingLevel)) {
-      return 'The picked thinking level is not supported by the chosen model.'
-    }
-  }
-  return undefined
+  if (choice.thinkingLevel === undefined) return undefined
+  const supportedLevels = pause.choiceThinkingLevels?.[choice.model]
+  return supportedLevels?.includes(choice.thinkingLevel)
+    ? undefined
+    : 'The picked thinking level is not supported by the chosen model.'
 }

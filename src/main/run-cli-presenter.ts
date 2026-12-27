@@ -62,6 +62,30 @@ export function summarizeToolArguments(args: JsonValue | undefined) {
   return truncate(JSON.stringify(args))
 }
 
+/** A wait in minutes once it is a minute or more ("7 min 40 s"), else in seconds ("23 s"). */
+function waitDuration(delayMs: number) {
+  const seconds = Math.ceil(delayMs / TIME_UNIT.MILLISECONDS_PER_SECOND)
+  if (seconds < TIME_UNIT.SECONDS_PER_MINUTE) return `${String(seconds)} s`
+  const minutes = Math.floor(seconds / TIME_UNIT.SECONDS_PER_MINUTE)
+  const rest = seconds % TIME_UNIT.SECONDS_PER_MINUTE
+  return rest === 0 ? `${String(minutes)} min` : `${String(minutes)} min ${String(rest)} s`
+}
+
+/**
+ * A retry's progress line. A provider's rate-limit wait names its length, since it can last minutes
+ * (#735): attempt 0 waits out another Run's limit, a later attempt is this Run's own retry.
+ */
+function retryNote(retry: Extract<AgentTransportEvent, { readonly type: 'auto_retry_start' }>) {
+  const attempt = `attempt ${String(retry.attempt)}/${String(retry.maxAttempts)}`
+  if (retry.rateLimitedBy === undefined) {
+    return `openwaggle: retrying (${attempt}): ${truncate(retry.errorMessage)}`
+  }
+  const wait = waitDuration(retry.delayMs)
+  return retry.attempt === 0
+    ? `openwaggle: rate limited by ${retry.rateLimitedBy}, continuing in ${wait}`
+    : `openwaggle: rate limited by ${retry.rateLimitedBy}, retrying in ${wait} (${attempt})`
+}
+
 /**
  * Renders one Run's Session Host events as a readable terminal transcript: the assistant's
  * reply goes to stdout, while progress and diagnostics go to stderr.
@@ -145,13 +169,7 @@ export class RunCliPresenter {
       .with('tool_execution_end', (end) => {
         if (end.isError) this.note(`  ${end.toolName} failed`)
       })
-      .with('auto_retry_start', (retry) =>
-        this.note(
-          retry.rateLimitedBy !== undefined && retry.attempt === 0
-            ? `openwaggle: rate limited by ${retry.rateLimitedBy}, continuing in ${String(Math.ceil(retry.delayMs / TIME_UNIT.MILLISECONDS_PER_SECOND))} s`
-            : `openwaggle: retrying (attempt ${retry.attempt}/${retry.maxAttempts}): ${truncate(retry.errorMessage)}`,
-        ),
-      )
+      .with('auto_retry_start', (retry) => this.note(retryNote(retry)))
       .with('compaction_start', () => this.note('openwaggle: compacting context'))
       .with('compaction_end', (end) => {
         if (end.errorMessage) this.note(`openwaggle: compaction failed: ${end.errorMessage}`)

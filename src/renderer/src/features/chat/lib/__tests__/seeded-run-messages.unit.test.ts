@@ -155,6 +155,7 @@ describe('placeSeededRunMessages', () => {
         attempt: 1,
         maxAttempts: 3,
         delayMs: 1000,
+        endsAt: 1000,
         errorMessage: 'overloaded',
         previousCompactionStatus: {
           type: 'compacting',

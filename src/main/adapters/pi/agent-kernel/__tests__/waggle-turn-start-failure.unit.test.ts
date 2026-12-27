@@ -1,7 +1,7 @@
 import type { AgentSession, ExtensionError } from '@earendil-works/pi-coding-agent'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
-import { onExtensionTurnStartFailure } from '../extension-turn-start-failure'
+import { onExtensionTurnStartFailure } from '../waggle-turn-error'
 
 /** A session whose extension runner reports errors the way Pi's does. */
 function sessionWithExtensionErrors() {

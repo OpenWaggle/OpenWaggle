@@ -99,6 +99,8 @@ export interface PreferencesState {
   setChatInstructions: (instructions: string) => Promise<void>
   /** Settings > General > Voice language (#512): the Whisper language voice input uses. */
   setVoiceLanguage: (language: WhisperLanguageCode) => Promise<void>
+  /** "Resume runs when a usage limit resets" (#735), Settings > General. */
+  setResumeAtUsageLimitReset: (enabled: boolean) => Promise<void>
   /** The Memory page (#622): Notes in Chats. */
   setMemoryInChats: (enabled: boolean) => Promise<void>
   /** The Memory page: Use my Personal notes in projects. */

@@ -7,10 +7,10 @@ import type { ThinkingLevel } from '@shared/types/settings'
 
 /**
  * `continue`: retry the failed step on the model (and optional thinking level) the person picked,
- * which are already persisted on the Session. `retry`: the limit's reset time came; retry the step
- * on the Run's own model. `stop`: the person stopped the Run, which ends on the limit's error.
- * `cancelled`: the Run was stopped or its deadline passed while it waited; it ends as stopped Runs
- * do.
+ * which are already persisted on the Session. `retry`: the limit's reset time came, or the person
+ * chose Try again now (#735); retry the step on the Run's own model. `stop`: the person stopped the
+ * Run, which ends on the limit's error. `cancelled`: the Run was stopped or its deadline passed
+ * while it waited; it ends as stopped Runs do.
  */
 export type UsageLimitPauseDecision =
   | {
@@ -29,6 +29,12 @@ export interface UsageLimitPauseFailure {
   readonly model: string
   /** When the failed response arrived, which a relative reset time counts from. */
   readonly failedAt: number
+  /**
+   * The exact reset the provider's headers named for this failed response (#735), in epoch
+   * milliseconds, when the harness read one. It wins over a reset read from the error's words,
+   * which are rounded ("~65 h"); a provider that names its reset only in words has none.
+   */
+  readonly resetsAt?: number
 }
 
 export interface AgentKernelUsageLimitPause {

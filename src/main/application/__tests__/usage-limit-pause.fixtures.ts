@@ -116,11 +116,24 @@ function projectDirectory() {
   return directory
 }
 
+/** A wait for an automatic resume (#735) that the test ends with `fire`. */
+export interface ResumeWait {
+  readonly at: number
+  readonly signal: AbortSignal
+  readonly fire: () => void
+}
+
 export async function pauseWith(
-  options: { readonly controller?: AbortController; readonly thinkingLevel?: ThinkingLevel } = {},
+  options: {
+    readonly controller?: AbortController
+    readonly thinkingLevel?: ThinkingLevel
+    /** The pause's clock; FAILED_AT when not given. */
+    readonly now?: () => number
+  } = {},
 ) {
   const events: AgentTransportEvent[] = []
   const sleeps: number[] = []
+  const resumeWaits: ResumeWait[] = []
   const controller = options.controller ?? new AbortController()
   const setModel = vi.fn<SessionSettingsRepositoryShape['setModel']>(() =>
     Effect.succeed({ changed: true }),
@@ -138,14 +151,19 @@ export async function pauseWith(
       onEvent: (event) => events.push(event),
       signal: controller.signal,
       sessionSettings: { setModel, setThinkingLevel },
-      now: () => FAILED_AT,
+      now: options.now ?? (() => FAILED_AT),
       sleep: (ms, signal) => {
         sleeps.push(ms)
         return Promise.resolve(!signal.aborted)
       },
+      sleepUntil: (at, signal) =>
+        new Promise<boolean>((resolve) => {
+          signal.addEventListener('abort', () => resolve(false), { once: true })
+          resumeWaits.push({ at, signal, fire: () => resolve(!signal.aborted) })
+        }),
     }).pipe(Effect.provide(services())),
   )
-  return { pause, events, sleeps, setModel, setThinkingLevel, controller }
+  return { pause, events, sleeps, resumeWaits, setModel, setThinkingLevel, controller }
 }
 
 export function pausedCard(events: readonly AgentTransportEvent[]) {

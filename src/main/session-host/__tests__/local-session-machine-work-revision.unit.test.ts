@@ -45,8 +45,8 @@ describe('Local Session machine work revision (ADR 0079)', () => {
   it('supports no revision before 35, so a Host never meets a window that owns PTYs again', () => {
     expect(LOCAL_SESSION_MACHINE_WORK_REVISION).toBe(35)
     // Revision 36 added refusal messages, 37 Memory, 38 kept worktrees, 39 extension installs,
-    // report wake and Parallel Waggle, 40 Memory providers, and 41 the Pull requests page; all keep
-    // machine work.
+    // report wake and Parallel Waggle, 40 Memory providers, and 41 the Pull requests page and the
+    // usage-limit resume; all keep machine work.
     expect(LOCAL_SESSION_CURRENT_REVISION).toBe(41)
     expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([41])
     // Revision 34 shipped in beta.53 as the run-start model revision and keeps that meaning.
@@ -67,8 +67,8 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_41_CAPABILITIES)
   })
 
-  it.each([[[33]], [[34]], [[34, 33]], [[35]], [[36]], [[37]], [[38]], [[39]]])(
-    'refuses a client that offers only %j, the beta.52 to beta.57 apps and revision-39 builds',
+  it.each([[[33]], [[34]], [[34, 33]], [[35]], [[36]], [[37]], [[38]], [[39]], [[40]]])(
+    'refuses a client that offers only %j, the beta.52 to beta.58 apps and revision-39 builds',
     (offered) => {
       expect(negotiateLocalSessionProtocol(hello(offered), 'host')).toEqual({
         accepted: false,

@@ -4,7 +4,11 @@ import {
   HOST_UI_REVISION_41_CHANGE_REQUEST_READ_ARGUMENT_COUNT,
   HOST_UI_REVISION_41_REQUIRED_CHANNELS,
 } from '@shared/types/host-ui-revision-41'
-import { LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION } from '@shared/types/local-session-protocol'
+import {
+  LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION,
+  LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION,
+  type LocalSessionCommandPayload,
+} from '@shared/types/local-session-protocol'
 
 /** A request whose arguments, not its channel alone, decide the revision it needs. */
 type Request = Pick<HostUiV1Request, 'channel' | 'args'>
@@ -46,4 +50,37 @@ export function deletesSavedNotes(request: Request) {
     options.value !== null &&
     'deleteSavedNotes' in options.value
   )
+}
+
+/**
+ * `settings:update` with `resumeAtUsageLimitReset`: the channel is older, and a revision-40 Host
+ * decodes its patch exactly and would refuse the field.
+ */
+export function usageLimitResumeSettingRevision(request: Request) {
+  if (request.channel !== 'settings:update') return undefined
+  const patch = request.args[0]
+  const writesSwitch =
+    patch?.kind === 'value' &&
+    typeof patch.value === 'object' &&
+    patch.value !== null &&
+    'resumeAtUsageLimitReset' in patch.value
+  return writesSwitch ? LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION : undefined
+}
+
+/** Try again now on a usage-limit pause, a choice a revision-40 Host would refuse. */
+function usageLimitTryAgainRevision(payload: LocalSessionCommandPayload) {
+  if (payload.contract !== 'session-control-v2') return undefined
+  const { command } = payload.request
+  const triesAgain =
+    command.operation === 'request-respond' &&
+    command.response.kind === 'confirm' &&
+    command.response.usageLimit?.choice === 'try-again'
+  return triesAgain ? LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION : undefined
+}
+
+/** Revision 41 when the command carries Try again now or the resume switch (#735), else undefined. */
+export function usageLimitResumeRevision(payload: LocalSessionCommandPayload) {
+  return payload.contract === 'host-ui-v1'
+    ? usageLimitResumeSettingRevision(payload.request)
+    : usageLimitTryAgainRevision(payload)
 }
