@@ -101,6 +101,8 @@ export interface ChangeRequestDetail extends VcsChangeRequestDetails, ChangeRequ
   readonly baseCommit?: string | null
   /** The head is in another repository (a fork's), as the host reports it; absent when unknown. */
   readonly crossRepository?: boolean
+  /** The owner or namespace of the head's repository, set when `crossRepository` is true. */
+  readonly headOwner?: string
 }
 
 export interface ChangeRequestPage {

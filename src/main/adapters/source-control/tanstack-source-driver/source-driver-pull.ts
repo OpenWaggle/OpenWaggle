@@ -111,10 +111,18 @@ function sumOf(files: SourceFiles | null, field: 'additions' | 'deletions') {
   return files.files.reduce((total, file) => total + (file[field] ?? 0), 0)
 }
 
-function isCrossRepository(repository: SourceControlRepositoryIdentity, pull: SourcePull) {
+/** Whether the head is in another repository, and then its owner (`headRepo` is `owner/repo`). */
+function headRepositoryFields(repository: SourceControlRepositoryIdentity, pull: SourcePull) {
   const headRepo = pull.headRepo ?? null
-  if (headRepo === null) return undefined
-  return headRepo.toLowerCase() !== `${repository.owner}/${repository.repository}`.toLowerCase()
+  if (headRepo === null) return {}
+  const crossRepository =
+    headRepo.toLowerCase() !== `${repository.owner}/${repository.repository}`.toLowerCase()
+  const slash = headRepo.lastIndexOf('/')
+  const owner = slash > 0 ? headRepo.slice(0, slash) : null
+  return {
+    crossRepository,
+    ...(crossRepository && owner !== null ? { headOwner: owner } : {}),
+  }
 }
 
 export interface SourceDetailReads {
@@ -155,7 +163,6 @@ export function pullDetail(repository: SourceControlRepositoryIdentity, reads: S
   const { pull, checks, mergeChecks, files } = reads
   const summary = pullSummary(repository, pull, checks)
   const upToDate = mergeChecks?.upToDate ?? null
-  const crossRepository = isCrossRepository(repository, pull)
   const detail: ChangeRequestDetail = {
     ...summary,
     reference: String(pull.number),
@@ -186,7 +193,7 @@ export function pullDetail(repository: SourceControlRepositoryIdentity, reads: S
         }),
     ...(upToDate === null ? {} : { behindBase: !upToDate }),
     baseCommit: pull.baseSha ?? null,
-    ...(crossRepository === undefined ? {} : { crossRepository }),
+    ...headRepositoryFields(repository, pull),
   }
   return detail
 }
