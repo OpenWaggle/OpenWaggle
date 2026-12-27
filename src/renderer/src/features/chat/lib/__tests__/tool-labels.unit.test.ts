@@ -117,6 +117,40 @@ describe('openWaggleToolLabel', () => {
     )
   })
 
+  // Failed against pull_request_list and pull_request_create in tool-labels-pull-requests.ts, which
+  // wrote "pull request" whatever their result's provider said.
+  it("names a GitLab list, create, check logs and watch list by their result's provider", () => {
+    const gitlab = { provider: 'gitlab' }
+    const list = openWaggleToolLabel('pull_request_list', { involving: 'mine' }, null, gitlab)
+    expect(list?.done).toBe('Listed merge requests · mine')
+    const create = openWaggleToolLabel('pull_request_create', { title: 'Fix' }, null, gitlab)
+    expect(create?.done).toBe('Opened merge request · Fix')
+    const logs = { action: 'logs', number: 2 }
+    expect(openWaggleToolLabel('pull_request_checks', logs, null, gitlab)?.done).toBe(
+      'Read check logs · !2',
+    )
+    const watches = { action: 'list' }
+    expect(openWaggleToolLabel('pull_request_watch', watches, null, gitlab)?.done).toBe(
+      'Listed merge request watches',
+    )
+  })
+
+  it('keeps "pull request" for those four in a result with no provider, as old transcripts have', () => {
+    const old = { created: { number: 2 } }
+    expect(openWaggleToolLabel('pull_request_list', {}, null, old)?.done).toBe(
+      'Listed pull requests',
+    )
+    expect(openWaggleToolLabel('pull_request_create', { title: 'Fix' }, null, old)?.done).toBe(
+      'Opened pull request · Fix',
+    )
+    expect(
+      openWaggleToolLabel('pull_request_checks', { action: 'logs', number: 2 }, null, old)?.done,
+    ).toBe('Read check logs · #2')
+    expect(openWaggleToolLabel('pull_request_watch', { action: 'list' }, null, old)?.done).toBe(
+      'Listed pull request watches',
+    )
+  })
+
   it('keeps the words of the call while its result names no provider', () => {
     const url = 'https://gitlab.com/acme/app/-/merge_requests/212'
     const truncated = { truncated: { bytes: 900_000 } }

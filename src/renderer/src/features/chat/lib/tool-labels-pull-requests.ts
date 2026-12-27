@@ -105,22 +105,22 @@ export function pullRequestLabels() {
     ['pull_request_read', onRequest('Reading', 'Read')],
     [
       'pull_request_list',
-      (args) =>
-        label(
-          verbs('Listing pull requests', 'Listed pull requests'),
+      (args, resultDetails) => {
+        const plural = `${wordsOf(args, resultDetails).noun}s`
+        return label(
+          verbs(`Listing ${plural}`, `Listed ${plural}`),
           stringArg(args, 'involving') ?? stringArg(args, 'repository'),
-          'pull requests',
-        ),
+          plural,
+        )
+      },
     ],
     ['pull_request_checks', byArgument('action', checkVerbs, 'list', 'checks')],
     [
       'pull_request_create',
-      (args) =>
-        label(
-          verbs('Opening pull request', 'Opened pull request'),
-          stringArg(args, 'title'),
-          'pull request',
-        ),
+      (args, resultDetails) => {
+        const { noun } = wordsOf(args, resultDetails)
+        return label(verbs(`Opening ${noun}`, `Opened ${noun}`), stringArg(args, 'title'), noun)
+      },
     ],
     ['pull_request_update', onRequest('Updating', 'Updated', ' update')],
     ['pull_request_respond', byArgument('action', respondVerbs, 'comment', 'reply')],
