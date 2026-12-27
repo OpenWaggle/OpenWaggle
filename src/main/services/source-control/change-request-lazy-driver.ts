@@ -68,7 +68,10 @@ export function lazyChangeRequestDriver(
     return (await run(loaded)) ?? missing(id, method)
   }
 
-  /** Follows the request's events once the driver has loaded; stopping first follows nothing. */
+  /**
+   * Follows the request's events once the driver has loaded; stopping first follows nothing. A
+   * driver that throws as it subscribes follows nothing either, as the service's own call does.
+   */
   function subscribeEvents(
     ...args: Parameters<NonNullable<ChangeRequestDriver['subscribeEvents']>>
   ) {
@@ -76,7 +79,12 @@ export function lazyChangeRequestDriver(
     let stopped = false
     driver().then(
       (loaded) => {
-        if (!stopped) stop = loaded.subscribeEvents?.(...args) ?? null
+        if (stopped) return
+        try {
+          stop = loaded.subscribeEvents?.(...args) ?? null
+        } catch {
+          stop = null
+        }
       },
       () => undefined,
     )

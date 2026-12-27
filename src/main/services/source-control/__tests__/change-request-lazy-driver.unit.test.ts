@@ -90,4 +90,29 @@ describe('a driver registered before its module loads', () => {
     stopLater?.()
     expect(stopLoaded).toHaveBeenCalledOnce()
   })
+
+  it('follows nothing, and leaves no unhandled rejection, when the driver throws as it subscribes', async () => {
+    const unhandled = vi.fn()
+    process.on('unhandledRejection', unhandled)
+    try {
+      const driver = lazyChangeRequestDriver(
+        { id: 'tanstack-source', capabilities: DECLARED },
+        async () =>
+          fakeDriver({
+            id: 'tanstack-source',
+            subscribeEvents: () => {
+              throw new Error('stream refused')
+            },
+          }),
+      )
+
+      const stop = driver.subscribeEvents?.(TARGET, () => undefined)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+
+      expect(unhandled).not.toHaveBeenCalled()
+      expect(() => stop?.()).not.toThrow()
+    } finally {
+      process.off('unhandledRejection', unhandled)
+    }
+  })
 })
