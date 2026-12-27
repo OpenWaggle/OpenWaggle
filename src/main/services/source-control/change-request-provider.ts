@@ -60,7 +60,7 @@ export async function resolveSourceControlProvider(
     probeRemote: options.probeRemote ?? false,
   })
   const sourceControl = opened.sourceControl
-  if (!sourceControl) return null
+  if (!sourceControl?.provider) return null
   return {
     provider: sourceControl.provider,
     info: sourceControl.info,

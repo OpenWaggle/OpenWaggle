@@ -40,7 +40,11 @@ export interface WorkingTreeSourceControl {
   readonly repository: SourceControlRepositoryIdentity
   readonly hostState: SourceControlHostState
   readonly info: SourceControlProviderInfo
-  readonly provider: SourceControlProvider
+  /**
+   * The provider's CLI adapter; null for one without (TanStack Source), whose requests the
+   * change-request service's driver reads all the same (ADR 0109).
+   */
+  readonly provider: SourceControlProvider | null
   /** Web address of the repository, e.g. `https://git.acme.io/group/app`. */
   readonly webUrl: string
 }
@@ -99,7 +103,7 @@ export async function rememberingProviderForRepository(
 
 /**
  * Resolve the Source control host and repository behind a working tree and bind a provider CLI
- * adapter to it (ADR 0048). Every caller goes through this one path so the Session Summary, the
+ * adapter to it, when the provider has one (ADR 0048). Every caller goes through this one path so the Session Summary, the
  * Change request inspector, and the agent tool give the same answer.
  */
 export async function openWorkingTreeSourceControl(
@@ -124,10 +128,6 @@ export async function openWorkingTreeSourceControl(
     return result
   }
   const provider = await rememberingProviderForRepository(resolution.repository, access)
-  if (!provider) {
-    const result: WorkingTreeSourceControlResult = { resolution, sourceControl: null }
-    return result
-  }
   const result: WorkingTreeSourceControlResult = {
     resolution,
     sourceControl: {
