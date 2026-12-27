@@ -213,6 +213,7 @@ function noteTools(input: PrepareRunMemoryInput, access: MemoryRunAccess) {
       ...(input.providers ? { providers: input.providers } : {}),
       ...(input.now ? { now: input.now } : {}),
       ...(seenNotes || activity || replacedNotes ? { onWritten } : {}),
+      ...(input.onProviderNotesRead ? { onProviderNotesRead: input.onProviderNotesRead } : {}),
     }),
     search,
   ]

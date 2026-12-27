@@ -1,19 +1,29 @@
 /**
  * Calls into an extension's Memory provider (ADR 0097): each SDK promise inside Effect with an
  * `AbortSignal`, a timeout, and schema decoding of the answer container, failing as `unavailable`
- * when it throws, is too slow, or returns an unreadable shape.
+ * when it throws, is too slow, or returns an unreadable shape. A write the provider refuses with
+ * the SDK's `MemoryProviderRefusedError` fails as `MemoryProviderRefusal`, with the reason; any
+ * other thrown message stays in the log.
  */
 import type { MemoryProviderDefinition } from '@openwaggle/extension-sdk'
+import {
+  MEMORY_REFUSAL_REASON_MAX_LENGTH,
+  memoryRefusalReason,
+  plainRefusalReason,
+} from '@openwaggle/extension-sdk/internal/memory-refusal'
 import { type DecodingSchema, safeDecodeUnknown, Schema } from '@shared/schema'
 import type { MemoryProviderStatusView } from '@shared/types/memory-providers'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
-import { MemoryProviderError } from '../../ports/memory-provider'
+import { scrubSecrets } from '../../domain/memory/note-secrets'
+import { MemoryProviderError, MemoryProviderRefusal } from '../../ports/memory-provider'
 import type { MemoryHostPinsShape } from '../../ports/memory-providers'
 
 const logger = createLogger('memory')
 
 const MS_PER_SECOND = 1000
+const ELLIPSIS = '…'
+const SENTENCE_END = /[.!?…。！？]$/u
 
 export const listAnswerSchema = Schema.Struct({ notes: Schema.Array(Schema.Unknown) })
 
@@ -68,8 +78,13 @@ export interface ExtensionMemoryContext {
   readonly timeouts: ExtensionMemoryTimeouts
 }
 
+/** What was thrown, for the log. An extension can throw anything, even a value that throws when read. */
 function messageOf(cause: unknown) {
-  return cause instanceof Error ? cause.message : String(cause)
+  try {
+    return cause instanceof Error ? cause.message : String(cause)
+  } catch {
+    return 'a value that cannot be read'
+  }
 }
 
 function tooSlow(context: ExtensionMemoryContext, action: string, timeoutMs: number) {
@@ -102,12 +117,47 @@ function unreadable(context: ExtensionMemoryContext, action: string, issues: unk
   )
 }
 
+/** A refusal's reason as one plain sentence line, without secrets, or null when nothing is left. */
+function shownReason(reason: string) {
+  const plain = scrubSecrets(plainRefusalReason(reason)).text.trim()
+  if (plain === '') return null
+  const characters = Array.from(plain)
+  if (characters.length > MEMORY_REFUSAL_REASON_MAX_LENGTH) {
+    const kept = characters.slice(0, MEMORY_REFUSAL_REASON_MAX_LENGTH - ELLIPSIS.length)
+    return `${kept.join('')}${ELLIPSIS}`
+  }
+  return SENTENCE_END.test(plain) ? plain : `${plain}.`
+}
+
+function thrown(context: ExtensionMemoryContext, action: string, cause: unknown) {
+  return new MemoryProviderError('unavailable', `${context.name} could not ${action}.`, { cause })
+}
+
+/** The provider's refusal of a write in its own words, or the general failure for anything else. */
+function refusedOrThrown(context: ExtensionMemoryContext, action: string, cause: unknown) {
+  const reason = shownReason(memoryRefusalReason(cause) ?? '')
+  return reason === null
+    ? thrown(context, action, cause)
+    : new MemoryProviderRefusal(`${context.name} refused: ${reason}`, { cause })
+}
+
+/** A `save`, `delete` or `setLoad` call: `callProvider` that lets the provider refuse. */
+export function callProviderWrite<A>(
+  context: ExtensionMemoryContext,
+  action: string,
+  run: (signal: AbortSignal) => Promise<unknown>,
+  answer: DecodingSchema<A>,
+) {
+  return callProvider(context, action, context.timeouts.writeMs, run, answer, refusedOrThrown)
+}
+
 export function callProvider<A>(
   context: ExtensionMemoryContext,
   action: string,
   timeoutMs: number,
   run: (signal: AbortSignal) => Promise<unknown>,
   answer: DecodingSchema<A>,
+  failure: typeof thrown = thrown,
 ) {
   return Effect.tryPromise({
     try: async (signal) => run(signal),
@@ -117,9 +167,7 @@ export function callProvider<A>(
         action,
         error: messageOf(cause),
       })
-      return new MemoryProviderError('unavailable', `${context.name} could not ${action}.`, {
-        cause,
-      })
+      return failure(context, action, cause)
     },
   }).pipe(
     Effect.timeoutOrElse({

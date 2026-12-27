@@ -170,8 +170,12 @@ export type MemoryNoteLinkResult =
 
 export type MemoryNotesCommandResult =
   | { readonly kind: 'done' }
-  /** The deleted notes, for the page's Undo. */
-  | { readonly kind: 'deleted'; readonly notes: readonly NoteRecord[] }
+  /** The deleted notes, for the page's Undo, and why others stayed when some did. */
+  | {
+      readonly kind: 'deleted'
+      readonly notes: readonly NoteRecord[]
+      readonly message?: string
+    }
   /**
    * Nothing changed, and why, in a sentence for the person; a restore that stopped partway names
    * the notes it brought back, and the page keeps its Undo to finish it.

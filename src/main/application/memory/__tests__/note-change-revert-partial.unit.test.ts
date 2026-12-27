@@ -8,7 +8,11 @@ import { createFileReplacedNotesStore } from '../../../adapters/memory/file-repl
 import { createFileStoppedUndosStore } from '../../../adapters/memory/file-stopped-undos-store'
 import { NoteId, PERSONAL_NOTES } from '../../../domain/memory/note'
 import { MemoryActivityLog } from '../../../ports/memory-activity-log'
-import { MemoryProviderError, type MemoryProviderShape } from '../../../ports/memory-provider'
+import {
+  MemoryProviderError,
+  MemoryProviderRefusal,
+  type MemoryProviderShape,
+} from '../../../ports/memory-provider'
 import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
 import { readNoteChangeState, revertNoteChange } from '../note-change-revert'
 import { createSaveNoteTool } from '../save-note-tool'
@@ -29,6 +33,7 @@ async function harness(options: { readonly withoutStore?: boolean } = {}) {
   const root = await temporaryTestDirectory('note-change-revert-partial-')
   const comb = createCombMemoryProvider({ personalFolder: path.join(root, 'personal') })
   let failAt: number | null = null
+  let failure = new MemoryProviderError('unavailable', 'The notes folder is offline.')
   const written: string[] = []
   const failing: MemoryProviderShape = {
     ...comb,
@@ -37,7 +42,7 @@ async function harness(options: { readonly withoutStore?: boolean } = {}) {
         failAt -= 1
         if (failAt === 0) {
           failAt = null
-          return Effect.fail(new MemoryProviderError('unavailable', 'The notes folder is offline.'))
+          return Effect.fail(failure)
         }
       }
       written.push(request.note.text)
@@ -87,8 +92,9 @@ async function harness(options: { readonly withoutStore?: boolean } = {}) {
   const markReplaced = (ids: readonly string[]) => Effect.runPromise(replacedNotes.add(ids))
   const counted = async () =>
     (await Effect.runPromise(activity.since(0))).map((entry) => [entry.kind, entry.noteId])
-  const failSave = (nth: number) => {
+  const failSave = (nth: number, error = failure) => {
     failAt = nth
+    failure = error
   }
   return {
     save: saveIn('chat-1'),
@@ -242,6 +248,32 @@ describe('an Undo whose second write fails', () => {
     expect(written()).toEqual([])
     expect(await texts()).toEqual(['Lives in Madrid.'])
     expect(await recorded()).toBeUndefined()
+  })
+
+  it('says why the other notes stayed when their provider refused, and no other reason', async () => {
+    const { save, undo, failSave } = await harness()
+    const refused = await correctionOfTwo(save)
+    failSave(2, new MemoryProviderRefusal('Obsidian vault refused: The note is locked.'))
+
+    expect((await undo(refused.correction)).message).toBe(
+      'Undo stopped partway: “Lives in Lisbon.” came back, and the other notes could not be written. Obsidian vault refused: The note is locked. Undo again to finish.',
+    )
+    failSave(1, new MemoryProviderError('unavailable', 'EACCES /Users/ada/notes'))
+    expect((await undo(refused.correction)).message).not.toContain('/Users/ada')
+  })
+
+  it('leaves the row as it was when the first write is refused', async () => {
+    const { save, undo, markReplaced, state, failSave } = await harness()
+    const { city, work, correction } = await correctionOfTwo(save)
+    await markReplaced([city, work])
+    const before = await state(correction)
+    failSave(1, new MemoryProviderRefusal('Obsidian vault refused: The note is locked.'))
+
+    expect(await undo(correction)).toEqual({
+      state: before,
+      message: 'Nothing changed: Obsidian vault refused: The note is locked.',
+    })
+    expect(await state(correction)).toBe(before)
   })
 
   it('records nothing when the first write fails, as nothing changed', async () => {

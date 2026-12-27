@@ -13,6 +13,7 @@ export { createExtensionEmbeddingsSdk } from './internal/embeddings-sdk.js'
 export {
   type MemoryProviderContractTestContext,
   type MemoryProviderContractTestRunner,
+  type MemoryProviderRefusedWriteCase,
   type RunMemoryProviderContractTestsOptions,
   runMemoryProviderContractTests,
 } from './internal/memory-contract-suite.js'

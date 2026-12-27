@@ -19,7 +19,7 @@
 import type { NoteChange, NoteChangeState, RevertNoteChangeResult } from '@shared/types/memory'
 import * as Effect from 'effect/Effect'
 import * as Result from 'effect/Result'
-import { checkAlwaysLoadedSave } from '../../domain/memory/always-loaded-limit'
+import { checkAlwaysLoadedSave, notesInEffect } from '../../domain/memory/always-loaded-limit'
 import type { Note, NoteScope } from '../../domain/memory/note'
 import {
   type NoteChangeWrites,
@@ -28,15 +28,26 @@ import {
   noteChangeWrites,
   noteChangeWrittenIds,
 } from '../../domain/memory/note-change-reversal'
-import { notesInEffect } from '../../domain/memory/always-loaded-limit'
 import { createLogger } from '../../logger'
-import type { MemoryProviderShape } from '../../ports/memory-provider'
+import {
+  memoryRefusalOf,
+  type MemoryProviderShape,
+  unremovedFailure,
+} from '../../ports/memory-provider'
 import type { ReplacedNotesStoreShape } from '../../ports/replaced-notes-store'
 import type { SeenNotesStoreShape } from '../../ports/seen-notes-store'
 import type { StoppedUndosStoreShape } from '../../ports/stopped-undos-store'
 import { forgetMemoryActivity, recordMemoryActivity } from './memory-activity'
 import { recordOwnNoteWrite } from './note-updates'
-import { forgetStoppedUndo, recordStoppedUndo, stoppedUndoOf } from './stopped-undos'
+import {
+  type AppliedWrites,
+  forgetReplacedNotes,
+  forgetStoppedUndo,
+  keptAfter,
+  partlyWrittenMessage,
+  recordStoppedUndo,
+  stoppedUndoOf,
+} from './stopped-undos'
 
 const logger = createLogger('memory')
 
@@ -147,13 +158,6 @@ function result(state: NoteChangeState, message?: string) {
   return outcome
 }
 
-/** What the writes did before they finished or stopped, and why they stopped. */
-interface AppliedWrites {
-  readonly saved: Note[]
-  readonly removed: Note['id'][]
-  failure: Error | null
-}
-
 /**
  * Saves the notes in order, the first removing what the change names, or only removes them. A note
  * to remove the scope no longer holds is left out: an Undo that stopped partway removed it. A
@@ -172,20 +176,7 @@ function applyWrites(
             removed,
           })
         : Effect.void
-    // A note saved again is back, so no longer one a correction replaced.
-    const savedAgain = writes.save.map((note) => note.id)
-    if (input.replacedNotes && savedAgain.length > 0) {
-      yield* input.replacedNotes.remove(savedAgain).pipe(
-        Effect.catch((error) =>
-          Effect.sync(() =>
-            logger.warn('A restored note could not leave the replaced notes', {
-              error: error.message,
-            }),
-          ),
-        ),
-      )
-    }
-    const applied: AppliedWrites = { saved: [], removed: [], failure: null }
+    const applied: AppliedWrites = { saved: [], removed: [], failure: null, kept: false }
     let remove = writes.remove.filter((id) => held.has(id))
     if (writes.save.length === 0 && remove.length > 0) {
       const outcome = yield* Effect.result(
@@ -194,6 +185,7 @@ function applyWrites(
       if (Result.isFailure(outcome)) applied.failure = outcome.failure
       else {
         applied.removed.push(...outcome.success.deleted)
+        keptAfter(applied, outcome.success.failure)
         yield* recordOwn(undefined, outcome.success.deleted)
       }
     }
@@ -206,10 +198,20 @@ function applyWrites(
         }),
       )
       if (Result.isFailure(outcome)) {
+        // The message then tells of the notes not written, with this write's reason.
         applied.failure = outcome.failure
+        applied.kept = false
         break
       }
+      // The notes are coming back, so they are no longer ones a correction replaced.
+      if (applied.saved.length === 0) {
+        yield* forgetReplacedNotes(
+          input.replacedNotes,
+          writes.save.map((saved) => saved.id),
+        )
+      }
       remove = []
+      keptAfter(applied, unremovedFailure(outcome.success))
       applied.saved.push(outcome.success.note)
       applied.removed.push(...outcome.success.replaced)
       yield* recordOwn(outcome.success.note, outcome.success.replaced)
@@ -218,22 +220,12 @@ function applyWrites(
   })
 }
 
-/**
- * Why the writes stopped partway: the notes that came back, and how to finish when the Host kept
- * the record Undo again needs.
- */
-function partlyWrittenMessage(
-  applied: AppliedWrites,
-  action: 'undo' | 'restore',
-  resumable: boolean,
-) {
-  const back = applied.saved.map((note) => `“${note.text}”`).join(', ')
-  const verb = action === 'undo' ? 'Undo' : 'Restore'
-  const stopped =
-    back.length > 0
-      ? `${verb} stopped partway: ${back} came back, and the other notes could not be written.`
-      : `${verb} stopped partway, and the other notes could not be written.`
-  return resumable ? `${stopped} ${verb} again to finish.` : stopped
+/** The first write failed: why, when the provider refused it, or the failure. */
+function nothingWritten(state: NoteChangeState, failure: Error) {
+  const refusal = memoryRefusalOf(failure)
+  return refusal === undefined
+    ? Effect.fail(failure)
+    : Effect.succeed(result(state, `Nothing changed: ${refusal}`))
 }
 
 /** The notes an Undo counts as undone in the chat: the saved one, or the removed ones. */
@@ -287,7 +279,7 @@ export function revertNoteChange(input: RevertNoteChangeOperationInput) {
       yield* forgetStoppedUndo(input.stoppedUndos, rowOf(input), stoppedUndo)
       return result(target)
     }
-    if (touched.size === 0) return yield* Effect.fail(applied.failure)
+    if (touched.size === 0) return yield* nothingWritten(state, applied.failure)
     logger.warn('A note change stopped partway', {
       sessionId: input.sessionId,
       error: applied.failure.message,
