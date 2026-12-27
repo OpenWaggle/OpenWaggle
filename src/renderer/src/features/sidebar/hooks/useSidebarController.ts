@@ -10,30 +10,13 @@ import {
   withoutRemovedSessions,
 } from '@/features/sessions/state'
 import { resolvePinnedDropNeighbours } from '../lib/pinned-sessions'
+import { visibleSectionSessionIds } from '../lib/visible-section'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { createSidebarBranchActions } from './sidebar-branch-actions'
 import { createSidebarProjectActions } from './sidebar-project-actions'
 import { createSidebarSessionActions } from './sidebar-session-actions'
 import { useRegisterSidebarSessionActions } from './useRegisterSidebarSessionActions'
 import { useSidebarState } from './useSidebarState'
-
-/**
- * The rendered section that holds a session, in display order: the Pinned rows when it
- * is pinned, otherwise its project group. A neighbour is picked inside that section so removing a
- * session never jumps the reader into another project.
- */
-function visibleSectionSessionIds(state: ReturnType<typeof useSidebarState>, sessionId: SessionId) {
-  const heldId = String(sessionId)
-  const pinned = state.pinnedRows.map((row) => row.session.id)
-  if (pinned.some((id) => String(id) === heldId)) return pinned
-  const chats = state.sessionGroups.chats.map((session) => session.id)
-  if (chats.some((id) => String(id) === heldId)) return chats
-  const group = state.sessionGroups.projects.find((candidate) =>
-    candidate.sessions.some((session) => String(session.id) === heldId),
-  )
-  const result: readonly SessionId[] = group ? group.sessions.map((session) => session.id) : []
-  return result
-}
 
 function createDomainActions(
   state: ReturnType<typeof useSidebarState>,

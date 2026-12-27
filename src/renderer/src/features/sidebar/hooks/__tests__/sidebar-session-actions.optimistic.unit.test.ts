@@ -63,17 +63,22 @@ function listed() {
 }
 
 /** A sidebar with B open whose Host call and list reload answer when the test says so. */
-function openOnB() {
+function openOnB(
+  place: { readonly rows?: readonly SessionId[]; readonly onSidebarPage?: boolean } = {},
+) {
+  const rows = place.rows ?? [A, B, C]
   const host = Promise.withResolvers<void>()
   const reload = Promise.withResolvers<void>()
   let active: SessionId | null = B
   const showToast = vi.fn()
+  const navigate = vi.fn()
   mocks.archiveSession.mockImplementation(() => host.promise)
   const actions = createSidebarSessionActions({
     activeSessionId: B,
     removalNavigation: {
       getActiveSessionId: () => active,
-      getVisibleSessionIds: () => [A, B, C],
+      // As the sidebar answers: the section that shows the Session, and none for a hidden Worker.
+      getVisibleSessionIds: (id) => (rows.includes(id) ? rows : []),
       isSessionListed: (id) => listed().includes(String(id)),
       selectSession: (id) => {
         active = id
@@ -81,11 +86,11 @@ function openOnB() {
       clearActiveSession: () => {
         active = null
       },
-      isOnSidebarPage: () => false,
+      isOnSidebarPage: () => place.onSidebarPage ?? false,
     },
     matchingActiveSessionTree: null,
     matchingActiveWorkspace: null,
-    navigate: vi.fn(),
+    navigate,
     projectPath: '/project',
     queryClient: new QueryClient(),
     selectedModel: SupportedModelId('openai/gpt-5'),
@@ -106,6 +111,7 @@ function openOnB() {
     host,
     reload,
     showToast,
+    navigate,
     active: () => active,
     open: (id: SessionId) => {
       active = id
@@ -142,6 +148,26 @@ describe.each(['archive', 'delete'] as const)('%s before the Host answers', (act
 
     expect(active()).toBe(C)
     expect(useSessionRemovalStore.getState().removals.has(String(WORKER))).toBe(true)
+  })
+
+  it('takes a reader on an open Worker home when the removed Session has no neighbour', () => {
+    const { actions, active, open, navigate } = openOnB({ rows: [B] })
+    open(WORKER)
+
+    actions[action](B)
+
+    expect(active()).toBeNull()
+    expect(navigate).toHaveBeenCalledWith({ to: '/' })
+  })
+
+  it('forgets an open Worker without leaving the Sidebar page the reader is on', () => {
+    const { actions, active, open, navigate } = openOnB({ onSidebarPage: true })
+    open(WORKER)
+
+    actions[action](B)
+
+    expect(active()).toBeNull()
+    expect(navigate).not.toHaveBeenCalled()
   })
 
   it('keeps the row away when the catalog is read again meanwhile', () => {
