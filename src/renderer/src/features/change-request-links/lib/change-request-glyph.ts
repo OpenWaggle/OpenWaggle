@@ -1,6 +1,7 @@
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
 import {
   changeRequestNumberText,
+  changeRequestSite,
   getChangeRequestTerminology,
 } from '@shared/utils/source-control-presentation'
 import {
@@ -59,25 +60,13 @@ export function changeRequestNoun(provider: LinkedChangeRequestGlyph['provider']
   return getChangeRequestTerminology(provider === 'gitlab' ? 'gitlab' : 'github').singular
 }
 
-/** The hosts a provider's site name stands for; any other host is named by itself. */
-const SITE_NAMES: Readonly<Record<string, string>> = {
-  'gitlab.com': 'GitLab',
-  'source.tanstack.com': 'TanStack Source',
-}
-
 /**
  * The provider's site, named for "Open on …": GitHub for a GitHub request (the Host decided its
  * host), GitLab and TanStack Source on their own hosts, and the URL's host anywhere else, since a
  * GitLab or TanStack Source path shape alone does not make a host theirs.
  */
 export function changeRequestSiteName(request: Pick<LinkedChangeRequestGlyph, 'provider' | 'url'>) {
-  if (request.provider === 'github') return 'GitHub'
-  try {
-    const { host } = new URL(request.url)
-    return (request.provider === null ? undefined : SITE_NAMES[host]) ?? host
-  } catch {
-    return 'the website'
-  }
+  return changeRequestSite(request.provider, request.url, 'address') ?? 'the website'
 }
 
 /** Failed checks that still matter: a merged or closed request's are history, not work. */

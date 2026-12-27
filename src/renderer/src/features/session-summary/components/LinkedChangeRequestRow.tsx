@@ -129,7 +129,9 @@ function alternateDestination(request: LinkedChangeRequestView, opener: ChangeRe
   if (isPlainLink(request) || opener.destination === null) return null
   const inApp = opener.destination === 'website'
   return {
-    label: inApp ? 'Open in OpenWaggle' : providerSiteLabel(request.provider, request.url),
+    label: inApp
+      ? 'Open in OpenWaggle'
+      : providerSiteLabel(request.provider, request.url, 'address'),
     inApp,
     open: () => openAt(opener, request.url, true),
   }

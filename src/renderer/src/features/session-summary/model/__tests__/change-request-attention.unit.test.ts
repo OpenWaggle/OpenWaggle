@@ -2,7 +2,6 @@ import type { VcsStatus } from '@shared/types/git'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
 import {
-  changeRequestProviderFromUrl,
   effectiveChangeRequestAttention,
   formatAlternatives,
   providerSiteLabel,
@@ -51,21 +50,6 @@ describe('effectiveChangeRequestAttention', () => {
   })
 })
 
-describe('changeRequestProviderFromUrl', () => {
-  it.each([
-    ['https://github.com/o/r/pull/7', 'github'],
-    ['https://git.corp.example/group/sub/r/-/merge_requests/3', 'gitlab'],
-    ['https://gitlab.example/o/r', 'gitlab'],
-    ['https://example.com/o/r', null],
-    ['not a url', null],
-    // Fails against the `/pull/` test that read every such address as GitHub's.
-    ['https://source.tanstack.com/@o/r/pull/7', 'tanstack-source'],
-    ['https://code.corp.example/o/r/pull/7', null],
-  ] as const)('reads %s as %s', (url, provider) => {
-    expect(changeRequestProviderFromUrl(url)).toBe(provider)
-  })
-})
-
 describe('sourceControlCliInstallCommand', () => {
   it('uses Homebrew on macOS and winget on Windows', () => {
     expect(sourceControlCliInstallCommand('gh', MAC)).toBe('brew install gh')
@@ -80,18 +64,29 @@ describe('sourceControlCliInstallCommand', () => {
 })
 
 describe('providerSiteLabel', () => {
-  it('names the provider, or the host when the provider is unknown', () => {
-    expect(providerSiteLabel('github', 'https://ghe.corp.example/o/r')).toBe('Open on GitHub')
-    expect(providerSiteLabel(null, 'https://gitlab.com/o/r')).toBe('Open on GitLab')
-    expect(providerSiteLabel(null, 'https://code.corp.example/o/r')).toBe(
-      'Open on code.corp.example',
+  it('names a provider the Host decided on any host', () => {
+    expect(providerSiteLabel('github', 'https://ghe.corp.example/o/r', 'host')).toBe(
+      'Open on GitHub',
     )
-    expect(providerSiteLabel('tanstack-source', 'https://src.corp.example/@o/r/pull/7')).toBe(
+    expect(providerSiteLabel('gitlab', 'https://git.acme.io/o/r', 'host')).toBe('Open on GitLab')
+    expect(
+      providerSiteLabel('tanstack-source', 'https://src.corp.example/@o/r/pull/7', 'host'),
+    ).toBe('Open on TanStack Source')
+  })
+
+  // Failed against the guess providerSiteLabel made from hostname.includes('gitlab').
+  it('names a host with no provider by itself, and a public host by its provider', () => {
+    expect(providerSiteLabel(null, 'https://gitlab.acme.io/o/r', 'host')).toBe(
+      'Open on gitlab.acme.io',
+    )
+    expect(providerSiteLabel(null, 'https://github.acme.io/o/r', 'host')).toBe(
+      'Open on github.acme.io',
+    )
+    expect(providerSiteLabel(null, 'https://gitlab.com/o/r', 'host')).toBe('Open on GitLab')
+    expect(providerSiteLabel(null, 'https://source.tanstack.com/@o/r/pull/7', 'address')).toBe(
       'Open on TanStack Source',
     )
-    expect(providerSiteLabel(null, 'https://source.tanstack.com/@o/r/pull/7')).toBe(
-      'Open on TanStack Source',
-    )
+    expect(providerSiteLabel(null, 'not a url', 'host')).toBe('Open on provider')
   })
 })
 

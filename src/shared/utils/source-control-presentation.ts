@@ -64,3 +64,43 @@ export function formatViewChangeRequest(provider: SourceControlProviderId | null
 export function changeRequestNumberText(provider: string | null | undefined, number: number) {
   return `${provider === 'gitlab' ? '!' : '#'}${String(number)}`
 }
+
+/**
+ * Where a site's provider came from: `host` when the Host decided it (the Session's own
+ * repository, Settings, detection), `address` when it was read off a link's address (a linked
+ * request, a mention, a card). A caller that cannot tell holds an `address` one.
+ */
+export type SiteProviderOrigin = 'host' | 'address'
+
+/** The public hosts, each of which a link's address alone may name. */
+const PUBLIC_HOSTS: Readonly<Partial<Record<string, SourceControlProviderId>>> = {
+  'github.com': 'github',
+  'gitlab.com': 'gitlab',
+  'source.tanstack.com': 'tanstack-source',
+}
+
+/**
+ * The site an address opens on, as "Open on …" and "Link to …" name it. A provider the Host
+ * decided is named on any host. One read off an address is named on its public host only, as
+ * its path shape alone does not make another host its provider's; GitHub is the exception, as
+ * an address is read as GitHub's only on a host Settings call GitHub. With no provider, a public
+ * host is named by its provider and any other by itself. Null when `url` is not an address.
+ */
+export function changeRequestSite(
+  provider: SourceControlProviderId | null,
+  url: string,
+  origin: SiteProviderOrigin,
+) {
+  let host: string
+  try {
+    host = new URL(url).host
+  } catch {
+    return null
+  }
+  const named =
+    provider !== null &&
+    (origin === 'host' || provider === 'github' || PUBLIC_HOSTS[host] === provider)
+      ? provider
+      : PUBLIC_HOSTS[host]
+  return named === undefined ? host : TERMINOLOGY[named].providerName
+}

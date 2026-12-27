@@ -245,7 +245,7 @@ export function SourceControlAttentionNotice({
             rightIcon={<ExternalLink className="size-3" aria-hidden="true" />}
             onClick={() => actions.openWebsite(websiteUrl)}
           >
-            {providerSiteLabel(attentionProvider(attention), websiteUrl)}
+            {providerSiteLabel(attentionProvider(attention), websiteUrl, 'host')}
           </Button>
         ) : null}
       </div>

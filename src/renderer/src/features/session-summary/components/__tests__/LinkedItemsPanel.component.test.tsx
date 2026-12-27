@@ -122,6 +122,23 @@ describe('Linked items', () => {
     expect(screen.getByRole('button', { name: 'Link a merge request' })).toBeInTheDocument()
   })
 
+  // Failed against LinkedChangeRequestRow.tsx, whose "Open on GitLab" disagreed with the sidebar
+  // glyph's "Link to git.acme.com" for the same request.
+  it('names a self-hosted GitLab merge request by its host, as the sidebar does', async () => {
+    const user = userEvent.setup()
+    const url = 'https://git.acme.com/team/app/-/merge_requests/3'
+    mocks.listLinkedChangeRequests.mockResolvedValue([
+      link({
+        key: 'gitlab:git.acme.com/team/app!3',
+        identity: { ...GITLAB_LINK.identity, host: 'git.acme.com', number: 3, url },
+      }),
+    ])
+    renderPanel()
+
+    await user.click(await screen.findByRole('button', { name: '!3 actions' }))
+    expect(screen.getByRole('menuitem', { name: 'Open on git.acme.com' })).toBeInTheDocument()
+  })
+
   it('uses words for both providers when the list mixes them', async () => {
     mocks.listLinkedChangeRequests.mockResolvedValue([link(), GITLAB_LINK])
     renderPanel()
@@ -131,16 +148,16 @@ describe('Linked items', () => {
     expect(screen.getByRole('region', { name: 'Pull and merge requests' })).toBeInTheDocument()
   })
 
-  // Fails against `providers.size !== 1` in LinkedItemsPanel.tsx's terminologyOf, and against
-  // LinkedChangeRequestRow.tsx's siteLabel, which passed only GitHub and GitLab on, so the
-  // `/pull/7` address read as GitHub's.
+  // Fails against `providers.size !== 1` in LinkedItemsPanel.tsx's terminologyOf. A linked
+  // request's provider was read off its address, so a self-hosted server is named by its host,
+  // as the sidebar glyph names it, and the `/pull/7` address never reads as GitHub's.
   it('says "pull requests" for GitHub and TanStack Source together, and names each site', async () => {
     const user = userEvent.setup()
     mocks.listLinkedChangeRequests.mockResolvedValue([link(), SOURCE_LINK])
     renderPanel()
 
     await user.click(await screen.findByRole('button', { name: '#7 actions' }))
-    expect(screen.getByRole('menuitem', { name: 'Open on TanStack Source' })).toBeInTheDocument()
+    expect(screen.getByRole('menuitem', { name: 'Open on src.corp.example' })).toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Pull requests' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Link a pull request' })).toBeInTheDocument()
   })

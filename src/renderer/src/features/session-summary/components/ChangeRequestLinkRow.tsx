@@ -1,12 +1,9 @@
 import type { ChangeRequestOpenDestination, SourceControlProviderInfo } from '@shared/types/git'
+import { linkedChangeRequestIdentityFromUrl } from '@shared/utils/change-request-url'
 import { ExternalLink, GitPullRequest, PanelRight } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import { Button } from '@/shared/ui/Button'
-import {
-  changeRequestProviderFromUrl,
-  providerSiteLabel,
-  urlHost,
-} from '../model/change-request-attention'
+import { providerSiteLabel, urlHost } from '../model/change-request-attention'
 
 /**
  * Where a Change request row goes. The primary activation follows the user's Change request open
@@ -30,11 +27,20 @@ export function isAlternateClick(event: MouseEvent) {
   return event.metaKey || event.ctrlKey
 }
 
-/** The current remote's provider, unless the request lives on another host. */
-export function requestProvider(url: string, remote: SourceControlProviderInfo | null) {
+/**
+ * "Open on …" for a request: on the Session's remote host, by the remote's provider, which the
+ * Host decided; on any other, by what the address says.
+ */
+function siteLabel(url: string, remote: SourceControlProviderInfo | null) {
   const host = urlHost(url)
-  if (remote && (host === null || host === remote.host.toLowerCase())) return remote.id
-  return changeRequestProviderFromUrl(url)
+  if (remote && (host === null || host === remote.host.toLowerCase())) {
+    return providerSiteLabel(remote.id, url, 'host')
+  }
+  return providerSiteLabel(
+    linkedChangeRequestIdentityFromUrl(url)?.provider ?? null,
+    url,
+    'address',
+  )
 }
 
 /** The destination the row's primary click does not take: the inspector or the provider site. */
@@ -43,9 +49,7 @@ export function secondaryDestinationLabel(
   url: string,
   remote: SourceControlProviderInfo | null,
 ) {
-  return opener.destination === 'website'
-    ? 'Open in OpenWaggle'
-    : providerSiteLabel(requestProvider(url, remote), url)
+  return opener.destination === 'website' ? 'Open in OpenWaggle' : siteLabel(url, remote)
 }
 
 export function ChangeRequestLinkRow({

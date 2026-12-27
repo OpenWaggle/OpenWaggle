@@ -1,19 +1,14 @@
 import type { SourceControlCli, SourceControlProviderId, VcsStatus } from '@shared/types/git'
+import {
+  changeRequestSite,
+  type SiteProviderOrigin,
+} from '@shared/utils/source-control-presentation'
 
 /** Install guides linked next to the copyable install command. */
 export const SOURCE_CONTROL_CLI_INSTALL_GUIDES: Readonly<Record<SourceControlCli, string>> = {
   gh: 'https://github.com/cli/cli#installation',
   glab: 'https://gitlab.com/gitlab-org/cli#installation',
   src: 'https://source.tanstack.com/docs',
-}
-
-/** TanStack Source's public host; a self-hosted one is known only from the remote. */
-const TANSTACK_SOURCE_HOST = 'source.tanstack.com'
-
-const SITE_NAMES: Readonly<Record<SourceControlProviderId, string>> = {
-  github: 'GitHub',
-  gitlab: 'GitLab',
-  'tanstack-source': 'TanStack Source',
 }
 
 const WINGET_PACKAGES: Readonly<Record<Exclude<SourceControlCli, 'src'>, string>> = {
@@ -40,26 +35,6 @@ export function effectiveChangeRequestAttention(status: VcsStatus | null) {
 }
 
 /**
- * Best-effort provider of a change request URL, for provider-specific fallback copy. GitHub and
- * TanStack Source share the `/pull/7` path, so only the host names either of them; any other host
- * is named by itself.
- */
-export function changeRequestProviderFromUrl(url: string) {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    return null
-  }
-  if (parsed.pathname.includes('/-/merge_requests/') || parsed.hostname.includes('gitlab')) {
-    return 'gitlab' as const
-  }
-  if (parsed.hostname === TANSTACK_SOURCE_HOST) return 'tanstack-source' as const
-  if (parsed.hostname.includes('github')) return 'github' as const
-  return null
-}
-
-/**
  * The one-line install command for this platform, or null on Linux, where the package depends on
  * the distribution and the install guide is the better answer. TanStack Source's `src` comes
  * from its own install script on every platform.
@@ -80,17 +55,15 @@ export function sourceControlCliInstallCommand(
 }
 
 /**
- * Label for opening a provider page: "Open on GitHub", "Open on GitLab" or "Open on TanStack
- * Source", or the page's host when the provider is unknown.
+ * Label for opening a provider page: "Open on GitHub", "Open on GitLab", "Open on TanStack
+ * Source", or "Open on <host>", named by `changeRequestSite` for a provider of `origin`.
  */
-export function providerSiteLabel(provider: SourceControlProviderId | null, url: string) {
-  const resolved = provider ?? changeRequestProviderFromUrl(url)
-  if (resolved !== null) return `Open on ${SITE_NAMES[resolved]}`
-  try {
-    return `Open on ${new URL(url).hostname}`
-  } catch {
-    return 'Open on provider'
-  }
+export function providerSiteLabel(
+  provider: SourceControlProviderId | null,
+  url: string,
+  origin: SiteProviderOrigin,
+) {
+  return `Open on ${changeRequestSite(provider, url, origin) ?? 'provider'}`
 }
 
 /** Lowercase host of a URL, or null when it is not a URL. */
