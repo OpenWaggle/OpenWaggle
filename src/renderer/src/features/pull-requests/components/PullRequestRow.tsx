@@ -98,8 +98,10 @@ function RowPlace({ row }: { readonly row: PullRequestRowData }) {
           <span className="sr-only">{mark.name}</span>
         </span>
       )}
-      <span className="min-w-0 flex-1 truncate" title={`${repository}${number}`}>
-        {repository} <span className="tabular-nums">{number}</span>
+      {/* The repository gives way first; the number, what tells two rows apart, never truncates. */}
+      <span className="flex min-w-0 flex-1 gap-1" title={`${repository}${number}`}>
+        <span className="min-w-0 truncate">{repository}</span>{' '}
+        <span className="shrink-0 tabular-nums">{number}</span>
       </span>
       {row.projectPath === null ? <NotAProjectMark /> : null}
       {updated === null ? null : (

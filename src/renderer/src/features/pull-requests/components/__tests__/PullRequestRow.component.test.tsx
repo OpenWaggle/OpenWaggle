@@ -117,6 +117,24 @@ describe('a request row (story 37)', () => {
     )
   })
 
+  // Failed against the one truncating span in PullRequestRow.tsx RowPlace, which cut a long
+  // repository and the number with it, so two rows of one repository looked alike at 760.
+  it('lets a long repository give way, never the number', () => {
+    const long = pageRow(7, {
+      repository: {
+        provider: 'github',
+        host: 'github.com',
+        owner: 'acme',
+        repository: 'a'.repeat(80),
+      },
+    })
+    const { button } = renderRow(long)
+    const number = within(button).getByText('#7')
+    expect(number.closest('.truncate')).toBeNull()
+    expect(within(button).getByText(`acme/${'a'.repeat(80)}`)).toHaveClass('truncate')
+    expect(within(button).getByTitle(`acme/${'a'.repeat(80)}#7`)).toContainElement(number)
+  })
+
   it('draws no mark for GitHub, the common case', () => {
     const { button } = renderRow()
     expect(button.querySelector('[title^="GitHub"]')).toBeNull()
