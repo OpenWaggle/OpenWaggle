@@ -1,5 +1,6 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
-import type { ChangeRequestDetail } from '@shared/types/change-request-hosted'
+import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
+import type { ChangeRequestDetail, ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -7,6 +8,7 @@ import {
   repositories,
 } from '../../../application/__tests__/change-request-work-on.test-support'
 import { configureChangeRequestDrivers } from '../../source-control/change-request-service-runtime'
+import { withGitMutationLock } from '../mutation-lock'
 import {
   detail,
   fakeDriver,
@@ -46,9 +48,15 @@ vi.mock('../../source-control/git-host-sign-in', () => ({
 
 const { checkoutChangeRequest, listChangeRequests } = await import('../change-request-operations')
 
+/** Long enough for an unheld lock to be taken, short beside a held one. */
+const LOCK_WAIT_MS = 2000
+
 afterEach(() => configureChangeRequestDrivers(null))
 
-function sourceDriver(own: Partial<ChangeRequestDetail> = {}) {
+function sourceDriver(
+  own: Partial<ChangeRequestDetail> = {},
+  summary: (() => Promise<ChangeRequestOutcome<ChangeRequestSummary>>) | null = null,
+) {
   const request = detail({ url: URL_7, number: 7, headRef: 'feature', repository: SOURCE, ...own })
   const findForBranch = vi.fn(async () => ok(request))
   configureChangeRequestDrivers(
@@ -57,7 +65,7 @@ function sourceDriver(own: Partial<ChangeRequestDetail> = {}) {
         {
           id: 'tanstack-source',
           findForBranch,
-          summary: vi.fn(async () => ok(request)),
+          summary: vi.fn(summary ?? (async () => ok(request))),
           list: vi.fn(async () => ok({ items: [request], nextCursor: null })),
         },
         { branchLookup: true },
@@ -102,6 +110,36 @@ describe("a Session's checkout of a TanStack Source request", () => {
       reference: 'refs/openwaggle/change-requests/9',
     })
     expect(await git(project, ['rev-parse', 'refs/openwaggle/change-requests/9'])).toBe(feature)
+  })
+
+  // change-request-operations.ts read the host (hostHead) under the repository's mutation lock, and
+  // a failed read left the fetch to fail later with the sign-in advice.
+  it("reads the host before it takes the repository's lock, and says when the read fails", async () => {
+    const { project } = await repositories()
+    let answer: (outcome: ChangeRequestOutcome<ChangeRequestSummary>) => void = () => undefined
+    const read = new Promise<ChangeRequestOutcome<ChangeRequestSummary>>((resolve) => {
+      answer = resolve
+    })
+    const summary = vi.fn(() => read)
+    sourceDriver({}, summary)
+
+    const adoption = Effect.runPromise(checkoutChangeRequest(project, URL_7, 'fetch'))
+    await vi.waitFor(() => expect(summary).toHaveBeenCalled())
+    const other = Effect.runPromise(
+      withGitMutationLock(project, Effect.succeed('ran'), {
+        refused: () => 'busy',
+        waitLimitMs: 0,
+      }),
+    )
+    const held = new Promise((resolve) => setTimeout(() => resolve('held'), LOCK_WAIT_MS))
+    expect(await Promise.race([other, held])).toBe('ran')
+
+    answer({ ok: false, code: 'unknown', message: 'Source is down.' })
+    expect(await adoption).toEqual({
+      ok: false,
+      code: 'unknown',
+      message: 'Could not read the pull request: Source is down.',
+    })
   })
 
   it("checks a local Session's folder out on the request of the branch it picked", async () => {

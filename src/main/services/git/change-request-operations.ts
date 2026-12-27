@@ -1,6 +1,7 @@
 import { toSourceControlFailure } from '@shared/types/change-request-driver'
 import { type ChangeRequestSummary, vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import type {
+  ChangeRequestCheckoutResult,
   ChangeRequestListResult,
   ChangeRequestPreflightPayload,
   ChangeRequestPreflightResult,
@@ -156,20 +157,51 @@ async function requestToCheckOut(
     : changeRequestService().summary({ ...target, number: Number(identity.reference) })
 }
 
+/** A checkout's or an adoption's use of the repository's lock. */
+const LOCK_USE = { refused: refusedGitMutation, waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
+
 /**
- * The request's head branch and commit as its host reports them, for a provider with no CLI, whose
- * repositories of their own serve no numbered ref (TanStack Source).
+ * Fetches a change request's head for a worktree Session's base, under the mutation lock. The host
+ * is read before the lock is taken: its reads can take a minute, which would hold every Git
+ * mutation of the repository and could not be interrupted.
  */
-async function hostHead(
-  repository: SourceControlRepositoryIdentity,
-  repositoryPath: string,
-  reference: string,
-) {
-  const request = await requestToCheckOut(repository, repositoryPath, reference)
-  if (!request.ok || request.value.headCommit === null) {
-    return null
-  }
-  return { branch: request.value.headRef, commit: request.value.headCommit }
+function adoptChangeRequestHead(repositoryPath: string, reference: string) {
+  return Effect.gen(function* () {
+    const sourceControl = yield* Effect.promise(() =>
+      resolveSourceControlRepository(repositoryPath),
+    )
+    if (!sourceControl) return NO_PROVIDER
+    const { repository, remoteName, provider } = sourceControl
+    const identity = resolveRepositoryChangeRequestIdentity(repository, reference)
+    if (!identity) {
+      return {
+        ok: false,
+        code: 'unknown',
+        message: `The change request does not belong to this repository.`,
+      } as const
+    }
+    const signIn = yield* Effect.promise(() => gitSignInFor(repository))
+    // TanStack Source names the head's branch and commit: its own repositories serve no numbered
+    // ref. The host is read here, before the lock.
+    const read =
+      provider === null
+        ? yield* Effect.promise(() => requestToCheckOut(repository, repositoryPath, reference))
+        : null
+    if (read !== null && !read.ok) {
+      const message = `Could not read the pull request: ${read.message}`
+      return { ok: false, code: 'unknown', message } as const
+    }
+    const commit = read?.value.headCommit ?? null
+    const head = read === null || commit === null ? null : { branch: read.value.headRef, commit }
+    const fetch = Effect.promise(() =>
+      boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, async () => {
+        const tools = await loadPullRequestTools().catch(() => null)
+        if (tools === null) return GIT_TOOLS_UNAVAILABLE
+        return tools.fetchChangeRequestRef(repositoryPath, remoteName, identity.url, signIn, head)
+      }),
+    )
+    return yield* withGitMutationLock(repositoryPath, fetch, LOCK_USE).pipe(Effect.uninterruptible)
+  })
 }
 
 /**
@@ -204,7 +236,14 @@ export function checkoutChangeRequest(
   reference: string,
   adoption: ChangeRequestAdoption,
 ) {
-  return withGitMutationLock(
+  if (adoption === 'fetch') {
+    const adopted: Effect.Effect<ChangeRequestCheckoutResult> = adoptChangeRequestHead(
+      repositoryPath,
+      reference,
+    )
+    return adopted
+  }
+  const checkedOut: Effect.Effect<ChangeRequestCheckoutResult> = withGitMutationLock(
     repositoryPath,
     Effect.gen(function* () {
       const sourceControl = yield* Effect.promise(() =>
@@ -212,33 +251,6 @@ export function checkoutChangeRequest(
       )
       if (!sourceControl) return NO_PROVIDER
       const { repository, remoteName, provider } = sourceControl
-      if (adoption === 'fetch') {
-        const identity = resolveRepositoryChangeRequestIdentity(repository, reference)
-        if (!identity) {
-          return {
-            ok: false,
-            code: 'unknown',
-            message: `The change request does not belong to this repository.`,
-          } as const
-        }
-        const signIn = yield* Effect.promise(() => gitSignInFor(repository))
-        const head = yield* Effect.promise(async () =>
-          provider === null ? hostHead(repository, repositoryPath, reference) : null,
-        )
-        return yield* Effect.promise(() =>
-          boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, async () => {
-            const tools = await loadPullRequestTools().catch(() => null)
-            if (tools === null) return GIT_TOOLS_UNAVAILABLE
-            return tools.fetchChangeRequestRef(
-              repositoryPath,
-              remoteName,
-              identity.url,
-              signIn,
-              head,
-            )
-          }),
-        )
-      }
       // `gh pr checkout` and `glab mr checkout` run with the CLI runner's one-minute timeout.
       const checkout = yield* Effect.promise(() =>
         provider === null
@@ -255,6 +267,7 @@ export function checkoutChangeRequest(
       }
       return checkoutFailure(repository.provider, sourceControl.info.host, checkout)
     }),
-    { refused: refusedGitMutation, waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS },
+    LOCK_USE,
   ).pipe(Effect.uninterruptible)
+  return checkedOut
 }
