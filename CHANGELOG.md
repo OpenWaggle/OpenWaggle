@@ -226,6 +226,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **qa:** start bun run dev:debug on Windows ([#756](https://github.com/OpenWaggle/OpenWaggle/pull/756))
 - **memory:** load a pinned vault page with its text, not only its title ([#755](https://github.com/OpenWaggle/OpenWaggle/pull/755))
 - **release:** read the PR title of a squash commit with a generated merge subject ([#769](https://github.com/OpenWaggle/OpenWaggle/pull/769))
 - **source-control:** require session revision 41 for the Pull requests page and put it first on existing installs ([#757](https://github.com/OpenWaggle/OpenWaggle/pull/757))
