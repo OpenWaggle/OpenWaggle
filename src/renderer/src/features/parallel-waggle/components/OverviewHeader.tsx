@@ -101,6 +101,7 @@ export function OverviewHeader({
           size="sm"
           disabled={busy}
           leftIcon={<Archive aria-hidden="true" className="size-3.5" />}
+          aria-description="Archives every session in this group."
           onClick={onArchive}
         >
           Archive

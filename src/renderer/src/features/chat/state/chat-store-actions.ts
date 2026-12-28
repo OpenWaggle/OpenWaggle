@@ -251,11 +251,11 @@ async function deleteSession(
   set: ChatSet,
   get: ChatGet,
 ) {
-  const previous = get()
-  removeMissingSession(id, set)
-
   try {
+    // Forgotten only once the Host deleted it, so a refusal leaves nothing to put back. The lists
+    // hide a Session while it is being deleted (`useSessionRemovalStore`).
     const result = await (options ? api.deleteSession(id, options) : api.deleteSession(id))
+    removeMissingSession(id, set)
     useBackgroundRunStore.getState().clearRunRenderSnapshot(id)
     useComposerStore.getState().clearScopedDraftsForSession(String(id))
     useDiffScopeStore.getState().removeThread(String(id))
@@ -266,14 +266,6 @@ async function deleteSession(
     else void sessions.loadSessions()
     return result
   } catch (err) {
-    set({
-      sessions: previous.sessions,
-      sessionById: previous.sessionById,
-      missingSessionIds: previous.missingSessionIds,
-      draftSession: previous.draftSession,
-      activeSessionId: previous.activeSessionId,
-      activeSession: previous.activeSession,
-    })
     handleStoreError(err, 'delete session', setError(set))
     throw err
   }

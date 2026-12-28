@@ -100,6 +100,7 @@ export function WaggleCollaborationStatus({ currentSessionId, onStop }: Collabor
           type="button"
           onClick={handleDismiss}
           className="ml-auto shrink-0 rounded-md p-1 text-text-muted hover:text-text-primary hover:bg-border transition-colors"
+          aria-label="Stop & dismiss Waggle"
           title="Stop & dismiss Waggle"
         >
           <X className="size-3" />

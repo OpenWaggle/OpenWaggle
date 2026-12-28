@@ -127,7 +127,7 @@ The `v1.0.0-beta.53` release run skipped publication because `Verify release ins
 - Adding or renaming a CI job touches `ci.yml`; `REQUIRED_CI_CHECKS`, `REQUIRED_COMMANDS`, `ALLOWED_JOB_CONDITIONS` and `EXPECTED_STEPS` (`scripts/release-ci-policy*.ts`); `CI_WORKFLOW_AST_CONTRACT` (recompute with `workflowAstContractHash`); `REHEARSAL_BRANCH_GUARD_COUNT` and the gate's needs (`package-release-validator-ci.ts`); the gate's arguments and tiers (`package-release-gate.ts` and its `ci.yml` step); `REQUIRED_CHECK_CONTEXTS` and `DEPLOYED_LEGACY_CHECK_CONTEXTS` (`package-release-bootstrap-model.ts`, the set the live ruleset had before the change, which `package-release:bootstrap` reports as pending); and the live ruleset, after the merge.
 - Both integration tiers were then split in two (`test-integration-component` plus `test-integration-2`, `test-node-integration-1` and `-2`; `ci-reliability.md`, "Integration tiers run as halves"). `EXPECTED_STEPS` builds the four jobs' steps from `integrationSteps(shard)`, and a job that runs the wrong half or every file fails the policy. The gate takes 13 arguments.
 
-- Changing ci.yml steps also changes `CI_WORKFLOW_AST_CONTRACT` in `scripts/package-release-validator-workflow-structure.ts` and the steps in `release-ci-policy-node-runtime-steps.ts` (PR 3a added "Standalone openwaggle on Node.js 26").
+- Changing ci.yml steps or a `node-version` also changes `CI_WORKFLOW_AST_CONTRACT` in `scripts/package-release-validator-workflow-structure.ts` and the steps in `release-ci-policy-node-runtime-steps.ts` (PR 3a added "Standalone openwaggle on Node.js 26").
 
 ## Standalone Linux Host tarball in CI and releases (ADR 0095, December 2026)
 

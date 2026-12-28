@@ -1,6 +1,7 @@
 import '@xterm/xterm/css/xterm.css'
-import { StrictMode } from 'react'
+import { StrictMode, Suspense } from 'react'
 import { createRoot } from 'react-dom/client'
+import { lazyTooltipHost } from '@/shared/lib/lazy-tooltip-host'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { windowRole } from '@/shared/lib/window-role'
 import { AppErrorBoundary } from '@/shared/ui/AppErrorBoundary'
@@ -9,6 +10,11 @@ import { startInitialRouteLoad } from './router'
 import { restoreCachedAppearancePreferences } from './shared/lib/appearance-preferences-runtime'
 import './styles/globals.css'
 import { startWindowErrorReporting } from './window-error-reporting'
+
+const TooltipHost = lazyTooltipHost(async () => {
+  const module = await import('@/shared/ui/TooltipHost')
+  return module.TooltipHost
+})
 
 function startApp() {
   // The startup skeleton paints in the last appearance before the Session Host answers.
@@ -23,6 +29,9 @@ function startApp() {
     <StrictMode>
       <AppErrorBoundary>
         <App />
+        <Suspense fallback={null}>
+          <TooltipHost />
+        </Suspense>
       </AppErrorBoundary>
     </StrictMode>,
   )

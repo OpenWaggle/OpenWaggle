@@ -23,25 +23,6 @@ Load when touching `session-control` code, the Run lifecycle in `agent-kernel`, 
 - The window reports the Session on screen with the one-way `desktop-notifications:set-viewing-session` send, from the route, not from ChatPanel: many ChatPanel tests mock `api` partially.
 - Notification sounds are synthesized with Web Audio in the renderer (`notification-sounds.ts`); there are no bundled audio files.
 
-## A replace must not wait on its Run while holding the attachment transition
-
-The Session Control dispatcher holds a Session's attachment transition for a whole non-interrupt
-command. `replace` waits there for the interrupted Run to settle, and that Run's teardown
-(`withRunAttachmentCleanup`) releases its attachments under the same transition before it
-settles. Every replace of a live classic Run deadlocked: the Worker stayed `active`, the replacing
-Queen's Hive tool call never returned (the dispatch is uninterruptible), and GUI Stop on the
-Queen waited on a Run that could not settle, so the renderer showed "Timed out waiting for the
-Local Session Host" while the Host kept serving other Sessions. Host restart then recovered both
-Runs as `interrupted-by-host-loss` and paused the Worker queue with `host-lost`.
-
-The replacement now lends its transition to exactly the awaited Run
-(`lendSessionAttachmentTransitionToSettlingRun`, borrower named by `settlingRunId`); every other
-operation stays excluded. Explicit Waggle teardown runs `cleanupUnreferenced`, which would delete
-the replacement's bound attachments, so it does not borrow: replacing a live explicit Waggle Run
-can still deadlock. GUI/CLI `interrupt` now waits at most `RUN_INTERRUPTION_SETTLEMENT_WAIT_MS`
-for settlement and then answers `interruption-requested`. The wait must be marked
-`Effect.interruptible`, or the dispatcher's uninterruptible region makes the timeout wait too.
-
 ## Filed under "Renderer And Session Memory"
 
 - `session_nodes.id` is a global primary key, but Pi fork files keep the source entry ids, so every fork and clone failed with `UNIQUE constraint failed: session_nodes.id` (ADR 0041). The fork file is re-keyed before projection. GUI message actions must resolve the persisted node, not the message id: a row sent in the current window keeps its optimistic id after reconciliation, and Pi rejects it as a fork target. The loaded `SessionWorkspace` is not refreshed after a run, so fork and clone read the Host workspace again for a just-sent message or the current branch head. Inline visualizations live in the rendering Session's store, so the Host fork path must set `visualizationSessionId` on copied assistant messages (via the fork's new→source id map); without it a fork showed "The visualization source is outside this session."
@@ -155,6 +136,6 @@ ADR 0076. The person moves an idle Chat with desktop channel `sessions:move-to-p
 - What changes: the binding moves to the project's local Workspace (`resolveHandoffWorkspace` with `mode: 'local'`), `sessions.project_path`/`environment_mode='local'` change, the Session's Heartbeats get the project (`scheduled_tasks.project_path`), and `session_project_moves` (migration 94) records the project, time and `MAX(session_nodes.created_order)`. What stays: id, transcript, title, pin, link, Hive lineage, the Pi file, and the `session_chat_folders` row, so a later delete still trashes the folder and the moved Session's earlier Workers keep it bound.
 - `chatFolderPath` follows the binding, so it disappears and `isChatSession` turns false by itself. `SessionDetail.movedFromChat {chatFolderPath, projectPath, movedAt, afterNodeCreatedOrder?}` (`store/session-details/session-moved-from-chat.ts`) is how a moved Session names the Chat folder it owns; the transcript divider and the Run's prompt section read it.
 - A gui-created Session stores no authority snapshot, so there is nothing to retarget; the authorization target now has the project, so a project scope reaches it. Earlier Workers keep no project and are reached through the Hive only. Workers spawned after the move share the project Workspace.
-- The row menu's disabled **Move to project…** shows its reason as a second line, not a `title`: a disabled button gets no hover, so a tooltip never appears.
+- The row menu's disabled **Move to project…** shows its reason as a second line, readable without a hover.
 - The row menu's dialogs (Move to project…, the Chat delete dialog) render through `RowMenuDialogPortal`. Inside the row, its hover `title` showed over them, a right-click opened the row menu behind them, and in the Hive tree Cancel opened the Session. React bubbles portal events up the component tree, so the wrapper also stops `contextmenu`.
 - Tests: `chat-move.integration.test.ts` and `chat-move-hive.integration.test.ts` (Workers, authorization, Heartbeat firing, worktree handoff after the move), `Sidebar.chat-move.component.test.tsx`.

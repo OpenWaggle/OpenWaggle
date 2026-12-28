@@ -86,9 +86,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   const recordedWorktreePath = session?.worktreePath?.trim() ?? null
   // undefined = not yet checked for this path, so a send is never blocked on an unknown.
   const worktreeExists =
-    worktreeCheck !== null && worktreeCheck.path === recordedWorktreePath
-      ? worktreeCheck.exists
-      : undefined
+    worktreeCheck?.path === recordedWorktreePath ? worktreeCheck.exists : undefined
   useEffect(() => {
     if (recordedWorktreePath === null) return
     let cancelled = false

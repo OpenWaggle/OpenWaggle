@@ -85,6 +85,7 @@ function Toast() {
           type="button"
           onClick={clearToast}
           className="shrink-0 rounded p-0.5 text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
+          aria-label="Dismiss"
           title="Dismiss"
         >
           <X className="size-3.5" />

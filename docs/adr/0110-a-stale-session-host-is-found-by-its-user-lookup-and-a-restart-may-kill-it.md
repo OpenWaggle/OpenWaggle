@@ -83,5 +83,9 @@ in a Host that cannot reach git. With active work it leaves the Host alone and e
 ## Consequences
 
 - The simulation that found all this runs a process with a dead launchd bootstrap port. It gives the incident's `ssh`
-  and `dscl` errors and its exit 134. A real logout, fast user switching and SSH were not reproduced by an agent.
+  and `dscl` errors and its exit 134.
+- A real logout confirmed the check and the restart on macOS 26.7.3 (2026-12-27): an idle Host outlived its login,
+  `id -un` in a process of that login printed the user ID instead of the name, and from the new login
+  `openwaggle host status` said stale and `openwaggle host restart` replaced the Host. The exit 134 in a terminal of the
+  ended login, fast user switching and SSH were not tried.
 - A Host that stopped answering can be restarted too, on every platform, and its Runs end as a Session Host loss.

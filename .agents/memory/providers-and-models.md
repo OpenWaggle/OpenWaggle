@@ -58,7 +58,7 @@ Load when touching provider auth, `features/providers`, model or thinking-level 
   next request uses the new key. The pi-ai patch gives each new client `credentialDefaultProvider:
   defaultProvider({ ...init, ignoreCache: true })`: the files are read again whenever a client
   resolves credentials, so once per client for static keys and on each refresh (about hourly) for
-  SSO or assume-role, never per request; pi-ai 1.11.0 pins `@aws-sdk/credential-provider-node`
+  SSO or assume-role, never per request; pi-ai 1.12.0 pins `@aws-sdk/credential-provider-node`
   3.972.82 while its Bedrock client takes `^3.972.82`, so a root (not pi-ai-scoped) `overrides`
   entry keeps one copy; scoped under pi-ai it left the client a nested older copy (until 1.6.0 a
   `packageExtensions` entry added it), and

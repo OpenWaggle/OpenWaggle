@@ -4,31 +4,19 @@ import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
 import { sessionSelectionAllowed, useBranchSummaryStore, useChatStore } from '@/features/chat/state'
 import { usePopOutSession } from '@/features/session-pop-out'
+import {
+  useSessionRemovalStore,
+  useSessionStore,
+  withoutRemovedSessions,
+} from '@/features/sessions/state'
 import { resolvePinnedDropNeighbours } from '../lib/pinned-sessions'
+import { visibleSectionSessionIds } from '../lib/visible-section'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { createSidebarBranchActions } from './sidebar-branch-actions'
 import { createSidebarProjectActions } from './sidebar-project-actions'
 import { createSidebarSessionActions } from './sidebar-session-actions'
 import { useRegisterSidebarSessionActions } from './useRegisterSidebarSessionActions'
 import { useSidebarState } from './useSidebarState'
-
-/**
- * The rendered section that holds the active session, in display order: the Pinned rows when it
- * is pinned, otherwise its project group. A neighbour is picked inside that section so removing a
- * session never jumps the reader into another project.
- */
-function visibleSectionSessionIds(state: ReturnType<typeof useSidebarState>) {
-  const activeId = String(useChatStore.getState().activeSessionId ?? '')
-  const pinned = state.pinnedRows.map((row) => row.session.id)
-  if (pinned.some((id) => String(id) === activeId)) return pinned
-  const chats = state.sessionGroups.chats.map((session) => session.id)
-  if (chats.some((id) => String(id) === activeId)) return chats
-  const group = state.sessionGroups.projects.find((candidate) =>
-    candidate.sessions.some((session) => String(session.id) === activeId),
-  )
-  const result: readonly SessionId[] = group ? group.sessions.map((session) => session.id) : []
-  return result
-}
 
 function createDomainActions(
   state: ReturnType<typeof useSidebarState>,
@@ -41,14 +29,14 @@ function createDomainActions(
     activeSessionId: state.activeSessionId,
     removalNavigation: {
       getActiveSessionId: () => useChatStore.getState().activeSessionId,
-      hasDraftSession: () => useChatStore.getState().draftSession !== null,
-      getVisibleSessionIds: () => visibleSectionSessionIds(state),
+      getVisibleSessionIds: (id: SessionId) => visibleSectionSessionIds(state, id),
       // A Session this window may not show, as one popped out, is no neighbour to land on.
       isSessionListed: (id: SessionId) =>
         sessionSelectionAllowed(id) &&
-        useChatStore
-          .getState()
-          .sessions.some((session) => String(session.id) === String(id) && !session.archived),
+        withoutRemovedSessions(
+          useSessionStore.getState().sessions,
+          useSessionRemovalStore.getState().removals,
+        ).some((session) => String(session.id) === String(id) && !session.archived),
       selectSession: (id: SessionId) => {
         clearTransientDraftContext()
         useChatStore.getState().setActiveSession(id)

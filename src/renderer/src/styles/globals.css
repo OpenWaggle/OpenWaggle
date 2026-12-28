@@ -100,6 +100,9 @@
   /* Design-specific tokens */
   --color-input-card-border: #2a2f3a;
   --color-button-border: #252c36;
+  /* A tooltip floats over every surface, so it is lighter than all of them; light keeps it white. */
+  --color-tooltip-bg: #262b33;
+  --color-tooltip-border: #343d4d;
   --color-diff-card-bg: #0f1115;
   --color-diff-card-border: #252018;
 
@@ -1635,6 +1638,8 @@
   --color-series-other: #8a93a3;
   --color-input-card-border: #cdd2da;
   --color-button-border: #d5d9e0;
+  --color-tooltip-bg: #ffffff;
+  --color-tooltip-border: #cdd2da;
   --color-diff-card-bg: #f7f8fa;
   --color-diff-card-border: #e3e5ea;
   --color-diff-bg: #fafbfc;

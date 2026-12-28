@@ -163,15 +163,15 @@ export function createGuiSessionHostRestart<Asker>(
   }
 
   const run = async (askedBy: Asker) => {
+    // A check that began before this restart says nothing over it.
+    newest += 1
+    if (checking > 0) checkAfterRestart = 'unfinished'
     const client = dependencies.client()
     if (!client) {
       failureShown = true
       dependencies.publish({ restart: { state: 'failed', message: NOT_ATTACHED_MESSAGE } })
       return
     }
-    // A check that began before this restart says nothing over it.
-    newest += 1
-    if (checking > 0) checkAfterRestart = 'unfinished'
     failureShown = false
     dependencies.publish({ restart: { state: 'restarting' } })
     try {

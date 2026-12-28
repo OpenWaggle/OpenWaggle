@@ -51,7 +51,7 @@ export function HeaderSessionTitle({
       type="button"
       data-qa="header-session-title"
       className={cn(titleClass, 'cursor-default text-left')}
-      title={windowHandle ? title : `${title}\nDouble-click to rename`}
+      title={title}
       aria-description={windowHandle ? KEYBOARD_RENAME_HINT : RENAME_HINT}
       {...(windowHandle ? {} : { onDoubleClick: startRename })}
       onKeyDown={(event) => {

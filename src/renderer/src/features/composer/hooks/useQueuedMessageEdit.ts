@@ -67,7 +67,7 @@ export function useQueuedMessageEdit(
     selectQueuedMessageEdit(sessionId ? String(sessionId) : null),
   )
   const visibleKey = useComposerStore((state) => state.activeDraftContextKey)
-  const isVisible = edit !== null && edit.contextKey === visibleKey
+  const isVisible = edit?.contextKey === visibleKey
 
   async function begin(followUpId: string) {
     if (!sessionId) return

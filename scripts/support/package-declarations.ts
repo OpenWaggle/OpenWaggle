@@ -5,7 +5,7 @@
  */
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
-import { createScanner, LanguageVariant, SyntaxKind } from 'typescript/unstable/ast'
+import { createScanner, LanguageVariant, SyntaxKind } from 'typescript/ast'
 import { Schema } from '@shared/schema'
 import { objectEntries, objectFields, unknownField } from './object-fields'
 

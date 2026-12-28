@@ -156,16 +156,29 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_830_400 },
   { name: 'renderer.initial.bytes', from: 2_031_616, to: 2_039_808 },
   { name: 'renderer.chat-surface.bytes', from: 880_640, to: 884_736 },
+  // Running single-line shell code blocks from settled assistant replies (#774): shell command
+  // validation, AST-backed Markdown display-path preservation, Session terminal idle reuse, and
+  // the Run action in MarkdownCodeBlock cross one 4 KiB chat-surface quantum (no new chunks or
+  // chat-ready requests, and initial bundle bytes stay unchanged).
+  { name: 'renderer.chat-surface.bytes', from: 884_736, to: 888_832 },
+  // The 2026-12-28 dependency batch: Pi 1.12.0, Electron 45.8.2, TanStack Query and React Hotkeys,
+  // Bun 1.5.0 and the transitive refresh. Several budgets fall (the renderer's first load and
+  // chat surface, the main bundle's workers and boot files). The lazy web access and AWS SDK
+  // modules grow, and shiki 4.7.0's 17 new languages add 20 lazy renderer assets.
+  { name: 'main.lazy-modules.bytes', from: 11_927_552, to: 11_993_088 },
+  { name: 'main.boot.bytes', from: 26_880, to: 26_624 },
+  { name: 'main.workers.bytes', from: 152_576, to: 151_552 },
+  { name: 'renderer.assets.bytes', from: 20_578_304, to: 21_430_272 },
+  { name: 'renderer.assets.files', from: 592, to: 612 },
+  { name: 'renderer.initial.entry.bytes', from: 232_448, to: 231_424 },
+  { name: 'renderer.initial.bytes', from: 2_039_808, to: 2_015_232 },
+  { name: 'renderer.chat-surface.bytes', from: 888_832, to: 868_352 },
   // The Session Host restart and the stale Host check (#707, ADR 0110) add about 18 KB to the
   // commands. They fit, and the steps of #735 and #702 go back, because no main bundle holds a copy
   // of Pi's model catalog for the usage statistics any more (41 KB each), the commands' bundle holds
   // no service only a Host starts, and neither it nor the Host's holds the window's relay to a Host.
-  // cli-main.js measures 9,422,171 bytes, host-main.js 9,700,726 and index.js 10,244,738. One list of
-  // the lazy modules' file names takes 20 modules off startup: 5,383, inside main's 5,392.
-  { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_437_184 },
+  // cli-main.js measures 9,447,907 bytes, host-main.js 9,725,970 and index.js 10,271,070. One list of
+  // the lazy modules' file names takes 20 modules off startup: 5,382, inside main's 5,392.
+  { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_502_720 },
   { name: 'main.startup.host-node.bytes', from: 9_830_400, to: 9_764_864 },
-  // The Move to project dialog loads when its row menu opens, not with every window (#707), which
-  // pays for the stale Session Host's card and takes #702's step back: the first load measures
-  // 2,030,994 bytes.
-  { name: 'renderer.initial.bytes', from: 2_039_808, to: 2_031_616 },
 ]
