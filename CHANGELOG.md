@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **chat:** add file-type icons and website favicons in conversations ([#787](https://github.com/OpenWaggle/OpenWaggle/pull/787))
 - **tooling:** enforce renderer Tailwind token validity and Electron QA gate before pr:ready ([#785](https://github.com/OpenWaggle/OpenWaggle/pull/785))
 - **renderer:** show list changes and switches at the click, and fix a replaced Waggle that hung ([#778](https://github.com/OpenWaggle/OpenWaggle/pull/778))
 - **chat:** render structured JSON cards, fold tall prose, and preview attachment chips ([#780](https://github.com/OpenWaggle/OpenWaggle/pull/780))
