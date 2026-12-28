@@ -18,16 +18,20 @@ Runs as `interrupted-by-host-loss` and paused the Worker queue with `host-lost`.
 
 The replacement now lends its transition to exactly the awaited Run
 (`lendSessionAttachmentTransitionToSettlingRun`, borrower named by `settlingRunId`); every other
-operation stays excluded. Explicit Waggle teardown runs `cleanupUnreferenced`, which would delete
-the replacement's bound attachments, so it does not borrow: replacing a live explicit Waggle Run
-can still deadlock. GUI/CLI `interrupt` now waits at most `RUN_INTERRUPTION_SETTLEMENT_WAIT_MS`
+operation stays excluded. An explicit Waggle that was still pending (waiting for the previous Run's
+writer) hung the same way; a running one did not, as its writer is released before the cleanup. Its
+teardown runs `cleanupUnreferenced`, which under the replacement's loan would delete the attachments
+the replacement has bound and not yet referenced. So it borrows the loan to settle but leaves that
+pass until after the replacement (`unreferencedAttachmentCleanupForRun`).
+
+GUI/CLI `interrupt` now waits at most `RUN_INTERRUPTION_SETTLEMENT_WAIT_MS`
 for settlement and then answers `interruption-requested`. The wait must be marked
 `Effect.interruptible`, or the dispatcher's uninterruptible region makes the timeout wait too.
 
 Archive had the same deadlock: `withSessionDesktopRemoval` waited its whole 30 s for Runs whose
 teardown needed the transition the archive command held, then failed. It now lends the transition to
 every teardown of the Session's own work (`lendSessionAttachmentTransitionToRemovedSessionRuns`),
-explicit Waggle included (`settlesForRemoval`), since a removal binds no attachments for
+explicit Waggle included, which runs its pass at once: a removal binds no attachments for
 `cleanupUnreferenced` to delete. Do not step aside from the transition instead: archive also holds
 the command serialization, so a Follow-up queued meanwhile would take the transition and deadlock.
 
