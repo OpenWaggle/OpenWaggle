@@ -1,6 +1,6 @@
 import type { GitStatusSummary } from '@shared/types/git'
 import { describe, expect, it } from 'vitest'
-import { buildSessionGitIndicator } from '../session-git-indicator'
+import { buildSessionGitIndicator, buildSessionWorktreeDiff } from '../session-git-indicator'
 
 function status(overrides: Partial<GitStatusSummary> = {}) {
   const summary: GitStatusSummary = {
@@ -72,5 +72,35 @@ describe('buildSessionGitIndicator', () => {
     expect(indicator.ahead).toBe(0)
     expect(indicator.behind).toBe(0)
     expect(indicator.label).toBe('')
+  })
+})
+
+describe('buildSessionWorktreeDiff', () => {
+  it('returns null when status is unknown, workspace is not a worktree, or diff is zero', () => {
+    expect(buildSessionWorktreeDiff(null, 'worktree')).toBeNull()
+    expect(buildSessionWorktreeDiff(undefined, 'worktree')).toBeNull()
+    expect(buildSessionWorktreeDiff(status({ additions: 12, deletions: 4 }), 'local')).toBeNull()
+    expect(buildSessionWorktreeDiff(status({ additions: 12, deletions: 4 }), undefined)).toBeNull()
+    expect(buildSessionWorktreeDiff(status({ additions: 0, deletions: 0 }), 'worktree')).toBeNull()
+  })
+
+  it('returns additions, deletions, and an accessible description for dirty worktrees', () => {
+    expect(
+      buildSessionWorktreeDiff(status({ additions: 42, deletions: 9, clean: false }), 'worktree'),
+    ).toEqual({
+      additions: 42,
+      deletions: 9,
+      description: '+42 additions, -9 deletions in worktree',
+    })
+  })
+
+  it('clamps negative counts safely', () => {
+    expect(
+      buildSessionWorktreeDiff(status({ additions: -4, deletions: 3, clean: false }), 'worktree'),
+    ).toEqual({
+      additions: 0,
+      deletions: 3,
+      description: '+0 additions, -3 deletions in worktree',
+    })
   })
 })

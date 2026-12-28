@@ -65,19 +65,19 @@ const STATUS_PILL_MAP: Record<Exclude<SessionStatus, 'idle'>, SessionStatusPill>
   },
   'awaiting-input': {
     icon: 'MessageCircle',
-    colorClass: 'text-info',
+    colorClass: 'text-warning',
     animateClass: null,
-    shortLabel: 'Input',
-    colorVar: 'var(--color-info)',
-    labelColorVar: 'var(--color-info-text)',
+    shortLabel: 'Needs you',
+    colorVar: 'var(--color-warning)',
+    labelColorVar: 'var(--color-warning)',
   },
   'waggle-running': {
     icon: 'WaggleBee',
-    colorClass: 'text-accent',
+    colorClass: 'text-review',
     animateClass: 'animate-pulse',
     shortLabel: 'Waggle',
-    colorVar: 'var(--color-accent)',
-    labelColorVar: 'var(--color-accent)',
+    colorVar: 'var(--color-review)',
+    labelColorVar: 'var(--color-review)',
   },
   error: {
     icon: 'XCircle',
@@ -100,8 +100,8 @@ const STATUS_PILL_MAP: Record<Exclude<SessionStatus, 'idle'>, SessionStatusPill>
  */
 export const INTERRUPTED_RUN_PILL = {
   shortLabel: 'Interrupted',
-  colorVar: 'var(--color-warning)',
-  labelColorVar: 'var(--color-warning)',
+  colorVar: 'var(--color-error)',
+  labelColorVar: 'var(--color-error-text)',
   description: 'A run was interrupted in this session',
 } as const
 

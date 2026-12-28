@@ -43,12 +43,12 @@ describe('resolveSessionStatusPill', () => {
     expect(resolveSessionStatusPill('completed')?.colorClass).toBe('text-success')
   })
 
-  it('awaiting input means information', () => {
-    expect(resolveSessionStatusPill('awaiting-input')?.colorClass).toBe('text-info')
+  it('awaiting input means warning (Needs Me Now)', () => {
+    expect(resolveSessionStatusPill('awaiting-input')?.colorClass).toBe('text-warning')
   })
 
-  it('a waggle run wears the brand accent', () => {
-    expect(resolveSessionStatusPill('waggle-running')?.colorClass).toBe('text-accent')
+  it('a waggle run wears the review violet role', () => {
+    expect(resolveSessionStatusPill('waggle-running')?.colorClass).toBe('text-review')
   })
 
   it('error means error', () => {
@@ -65,9 +65,9 @@ describe('resolveSessionStatusPill', () => {
     expect(pill?.labelColorVar).toBe('var(--color-error-text)')
   })
 
-  it('names every state in one word for the row', () => {
+  it('names every state concisely for the row', () => {
     expect(resolveSessionStatusPill('working')?.shortLabel).toBe('Working')
-    expect(resolveSessionStatusPill('awaiting-input')?.shortLabel).toBe('Input')
+    expect(resolveSessionStatusPill('awaiting-input')?.shortLabel).toBe('Needs you')
     expect(resolveSessionStatusPill('completed')?.shortLabel).toBe('Done')
     expect(resolveSessionStatusPill('error')?.shortLabel).toBe('Error')
     expect(resolveSessionStatusPill('waggle-running')?.shortLabel).toBe('Waggle')
