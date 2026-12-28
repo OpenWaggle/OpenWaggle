@@ -1,24 +1,15 @@
 import type { UIMessage } from '@shared/types/chat-ui'
 import { Check, Copy, GitBranch, GitFork, Layers, Waypoints } from 'lucide-react'
-import { Children, cloneElement, isValidElement, type ReactNode, useEffect } from 'react'
-import type { Components } from 'react-markdown'
-import ReactMarkdown from 'react-markdown'
-import remarkBreaks from 'remark-breaks'
-import { remarkSessionLinks } from '@/features/chat/lib/remark-session-links'
+import { useEffect } from 'react'
 import { SessionMessageImages, useSessionMessageImageResources } from '@/features/session-summary'
 import { useCopyToClipboard } from '@/shared/hooks/useCopyToClipboard'
 import { releaseMessageImagePreviewUrls } from '@/shared/lib/attachment-preview-urls'
 import { cn } from '@/shared/lib/cn'
-import { NonFetchingMarkdownImage } from '@/shared/lib/markdown-link-components'
-import { safeMarkdownRehypePlugins, safeMarkdownUrlTransform } from '@/shared/lib/markdown-safety'
-import { createSyntaxMarkdownComponents } from '@/shared/lib/syntax/markdown-components'
-import { useChatDisplayTextFormatter } from './ChatDisplayPathContext'
-import { renderTextWithMentions } from './MentionText'
+import { MessageActionButton } from './MessageActionButton'
+import { MessageTimestamp } from './MessageTimestamp'
 import { OptimisticMessageImages } from './OptimisticMessageImages'
 import { ScheduledMessageFrame } from './ScheduledMessageProvenance'
 import { SteerDeliveryStatus } from './SteerDeliveryStatus'
-import { MessageActionButton } from './MessageActionButton'
-import { MessageTimestamp } from './MessageTimestamp'
 import {
   isAttachmentText,
   isLegacyImageInputText,
@@ -26,56 +17,7 @@ import {
   UserMessageAttachmentChips,
   visibleAttachmentParts,
 } from './UserMessageAttachments'
-import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
-
-/**
- * People write prompts as typed text, not strict CommonMark: a single newline they type or paste
- * is meant as a line break. `remark-breaks` keeps those lines instead of folding them into one
- * paragraph, while Markdown (lists, headings, fences, tables) still renders.
- */
-const USER_REMARK_PLUGINS = [remarkGfmParse, remarkBreaks, remarkSessionLinks]
-
-/**
- * Recursively walks ReactNode children, replacing string nodes with
- * composer-reference-chip-enriched fragments. Skips recursion into <a> and
- * <code> elements to avoid chipifying link text or code content.
- *
- * Uses Children.map/cloneElement because ReactMarkdown children are opaque
- * ReactNode trees. If React deprecates these APIs, migrate
- * to a custom remark plugin instead.
- */
-function processChildrenForComposerReferences(children: ReactNode): ReactNode {
-  return Children.map(children, (child) => {
-    if (typeof child === 'string') {
-      const parts = renderTextWithMentions(child)
-      return parts.length > 0 ? parts : child
-    }
-
-    if (isValidElement<{ children?: ReactNode }>(child) && child.props.children !== undefined) {
-      // Don't recurse into links or code — @mentions there should stay plain
-      if (typeof child.type === 'string' && (child.type === 'a' || child.type === 'code')) {
-        return child
-      }
-      return cloneElement(child, {}, processChildrenForComposerReferences(child.props.children))
-    }
-
-    return child
-  })
-}
-
-function UserMarkdownParagraph({ children }: { readonly children?: ReactNode }) {
-  return <p>{processChildrenForComposerReferences(children)}</p>
-}
-
-function UserMarkdownListItem({ children }: { readonly children?: ReactNode }) {
-  return <li>{processChildrenForComposerReferences(children)}</li>
-}
-
-const userMarkdownComponents: Components = createSyntaxMarkdownComponents({
-  p: UserMarkdownParagraph,
-  li: UserMarkdownListItem,
-  img: NonFetchingMarkdownImage,
-})
+import { UserMessageContent } from './UserMessageContent'
 
 function WaggleInvocationChip({ message }: { readonly message: UIMessage }) {
   const invocation = message.metadata?.waggleInvocation
@@ -89,37 +31,6 @@ function WaggleInvocationChip({ message }: { readonly message: UIMessage }) {
         <span className="text-xs uppercase tracking-wide text-accent/60">agent</span>
       ) : null}
     </span>
-  )
-}
-
-function UserMessageContent({
-  message,
-  contentParts,
-}: {
-  readonly message: UIMessage
-  readonly contentParts: readonly Extract<UIMessage['parts'][number], { type: 'text' }>[]
-}) {
-  const formatDisplayText = useChatDisplayTextFormatter()
-  if (contentParts.length === 0) return null
-  return (
-    <div
-      className={cn(
-        'prose prose-user min-w-0 flex-1 max-w-none break-words [overflow-wrap:anywhere]',
-        message.metadata?.steerDelivery !== undefined && 'text-text-secondary',
-      )}
-    >
-      {contentParts.map((part) => (
-        <ReactMarkdown
-          key={`${message.id}-text-${part.content}`}
-          remarkPlugins={USER_REMARK_PLUGINS}
-          rehypePlugins={safeMarkdownRehypePlugins}
-          urlTransform={safeMarkdownUrlTransform}
-          components={userMarkdownComponents}
-        >
-          {formatDisplayText(part.content)}
-        </ReactMarkdown>
-      ))}
-    </div>
   )
 }
 

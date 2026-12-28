@@ -30,10 +30,26 @@ function buildClientUserMessageParts(payload: AgentSendPayload) {
   const text = payload.text.trim()
   const extract: Extract<UIMessage['parts'][number], { type: 'text' }>[] = [
     ...(text ? [{ type: 'text' as const, content: text }] : []),
-    ...payload.attachments.map((attachment) => ({
-      type: 'text' as const,
-      content: formatAttachmentPreview(attachment),
-    })),
+    ...payload.attachments.map((attachment) => {
+      const hasPreviewableText =
+        attachment.kind !== 'image' && attachment.extractedText.trim().length > 0
+      return {
+        type: 'text' as const,
+        content: formatAttachmentPreview(attachment),
+        ...(hasPreviewableText
+          ? {
+              attachment: {
+                id: attachment.id,
+                name: attachment.name,
+                mimeType: attachment.mimeType,
+                sizeBytes: attachment.sizeBytes,
+                ...(attachment.origin === undefined ? {} : { origin: attachment.origin }),
+                extractedText: attachment.extractedText,
+              },
+            }
+          : {}),
+      }
+    }),
   ]
   return extract
 }
