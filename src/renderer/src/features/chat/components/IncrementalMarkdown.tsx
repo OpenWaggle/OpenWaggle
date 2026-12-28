@@ -4,6 +4,10 @@ import type { ReactNode } from 'react'
 import { Fragment, jsx, jsxs } from 'react/jsx-runtime'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
+import {
+  chatMarkdownUrlTransform,
+  remarkChatFileLinks,
+} from '@/features/chat/lib/chat-markdown-safety'
 import { parseMarkdownToHast } from '@/features/chat/lib/markdown-hast'
 import { remarkSessionLinks } from '@/features/chat/lib/remark-session-links'
 import { remarkStreamingListTail } from '@/features/chat/lib/streaming-list-tail'
@@ -24,12 +28,13 @@ import {
 } from '@/features/chat/lib/transcript-quote-source-lines'
 import {
   NonFetchingMarkdownImage,
-  SafeMarkdownLink,
   ScrollingMarkdownTable,
 } from '@/shared/lib/markdown-link-components'
-import { type RehypePlugins, safeMarkdownUrlTransform } from '@/shared/lib/markdown-safety'
+import type { RehypePlugins } from '@/shared/lib/markdown-safety'
 import { fencedCodeLanguage } from '@/shared/lib/syntax/markdown-components'
 import { useChatDisplayMarkdown, useChatDisplayMarkdownFormatter } from './ChatDisplayPathContext'
+import { ChatMarkdownCode } from './ChatMarkdownCode'
+import { ChatFileLinkDisambiguationProvider, ChatMarkdownLink } from './ChatMarkdownLink'
 import {
   SettledFencedCodeBlock,
   SettledMarkdownRunProvider,
@@ -38,12 +43,12 @@ import {
 import { CodeBlock } from './CodeBlock'
 import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 
-const REMARK_PLUGINS = [remarkGfmParse, remarkSessionLinks]
+const REMARK_PLUGINS = [remarkGfmParse, remarkSessionLinks, remarkChatFileLinks]
 /**
  * A streaming block may hold half a Session link; it is linked once the block completes. The
  * live tail parses a streaming list's finished items once (`remarkStreamingListTail`).
  */
-const LIVE_TAIL_REMARK_PLUGINS = [remarkGfmParse, remarkStreamingListTail]
+const LIVE_TAIL_REMARK_PLUGINS = [remarkGfmParse, remarkStreamingListTail, remarkChatFileLinks]
 
 interface IncrementalMarkdownProps {
   text: string
@@ -84,11 +89,12 @@ function fencedCodeBlock(highlight: boolean) {
 }
 
 /**
- * Shared component overrides for both prefix and tail rendering. `code` has none: a component gets
- * the syntax node (`passNode`), and spread onto the DOM it rendered as node="[object Object]".
+ * Shared component overrides for both prefix and tail rendering. Both `a` and `code` destructure
+ * `node` out so `passNode` never leaks `node="[object Object]"` onto the DOM.
  */
 const markdownComponents: Components = {
-  a: SafeMarkdownLink,
+  a: ChatMarkdownLink,
+  code: ChatMarkdownCode,
   img: NonFetchingMarkdownImage,
   pre: fencedCodeBlock(true),
   table: ScrollingMarkdownTable,
@@ -105,12 +111,7 @@ const streamingTailMarkdownComponents: Components = {
   pre: fencedCodeBlock(false),
 }
 
-/**
- * A completed block: parsed and rendered once. Its text never changes while the answer streams,
- * so the compiler keeps its tree, and a token re-renders none of the blocks before it (ADR 0026).
- * Display paths are shortened per block, so they are not rewritten across the answer per token.
- * The answer's reference definitions the block uses are parsed with it.
- */
+/** A completed block: parsed once; tokens never re-render earlier blocks (ADR 0026). */
 function StreamingMarkdownBlock({
   text,
   definitions,
@@ -122,20 +123,13 @@ function StreamingMarkdownBlock({
 }) {
   const withDefinitions = withReferenceDefinitions(text, definitions)
   const markdown = useChatDisplayMarkdown(withDefinitions)
-  // Completed blocks parse with the same plugins as settled text.
   const tree = parseMarkdownToHast(markdown)
   if (sourceLine !== null) {
     annotateSourceLines(tree, sourceMapping(withDefinitions, text, sourceLine, false))
   }
   return (
     <>
-      {toJsxRuntime(tree, {
-        Fragment,
-        jsx,
-        jsxs,
-        passNode: true,
-        components: markdownComponents,
-      })}
+      {toJsxRuntime(tree, { Fragment, jsx, jsxs, passNode: true, components: markdownComponents })}
     </>
   )
 }
@@ -202,7 +196,7 @@ function LiveTail({
               [rehypeSourceLines, sourceMapping(withDefinitions, tail.text, sourceLine, true)],
             ]
       }
-      urlTransform={safeMarkdownUrlTransform}
+      urlTransform={chatMarkdownUrlTransform}
       components={streamingTailMarkdownComponents}
     >
       {formatDisplayMarkdown(withDefinitions)}
@@ -268,18 +262,23 @@ export function IncrementalMarkdown({
     const formatted = formatDisplayMarkdown(text)
     const canRunCommands = runnableShellCommands && onRunShellCommand !== null
     const document = (
-      <ReactMarkdown
-        remarkPlugins={REMARK_PLUGINS}
-        rehypePlugins={
-          sourceLine === undefined
-            ? rehypePlugins
-            : [...rehypePlugins, [rehypeSourceLines, sourceMapping(text, text, sourceLine, false)]]
-        }
-        urlTransform={safeMarkdownUrlTransform}
-        components={canRunCommands ? settledMarkdownComponents : markdownComponents}
-      >
-        {formatted}
-      </ReactMarkdown>
+      <ChatFileLinkDisambiguationProvider text={formatted}>
+        <ReactMarkdown
+          remarkPlugins={REMARK_PLUGINS}
+          rehypePlugins={
+            sourceLine === undefined
+              ? rehypePlugins
+              : [
+                  ...rehypePlugins,
+                  [rehypeSourceLines, sourceMapping(text, text, sourceLine, false)],
+                ]
+          }
+          urlTransform={chatMarkdownUrlTransform}
+          components={canRunCommands ? settledMarkdownComponents : markdownComponents}
+        >
+          {formatted}
+        </ReactMarkdown>
+      </ChatFileLinkDisambiguationProvider>
     )
     return canRunCommands ? (
       <SettledMarkdownRunProvider markdown={formatted}>{document}</SettledMarkdownRunProvider>
@@ -291,7 +290,7 @@ export function IncrementalMarkdown({
   const { tail, definitions } = splitStreamingMarkdown(text)
   const prefix = tail ? text.slice(0, tail.start) : text
   return (
-    <>
+    <ChatFileLinkDisambiguationProvider text={text}>
       <CompletedBlocks prefix={prefix} definitions={definitions} sourceLine={sourceLine ?? null} />
       {tail ? (
         <LiveTail
@@ -302,7 +301,7 @@ export function IncrementalMarkdown({
           sourceLine={tailSourceLine(prefix, sourceLine)}
         />
       ) : null}
-    </>
+    </ChatFileLinkDisambiguationProvider>
   )
 }
 
