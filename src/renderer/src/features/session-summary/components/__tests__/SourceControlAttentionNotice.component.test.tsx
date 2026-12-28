@@ -269,6 +269,7 @@ describe('SourceControlAttentionNotice', () => {
     expect(
       screen.getByText('Is github.example.com GitHub, GitLab or TanStack Source?'),
     ).toBeInTheDocument()
+    expect(screen.getByRole('region', { name: 'Change request setup' })).toHaveFocus()
 
     // Cancel returns to the sign-in notice without saving.
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
@@ -288,8 +289,29 @@ describe('SourceControlAttentionNotice', () => {
     expect(screen.getByRole('region', { name: 'Change request setup' })).toHaveFocus()
   })
 
+  it('strips a non-default port when saving a provider choice inline', async () => {
+    const { onRecheck } = renderNotice({
+      ...NOT_SIGNED_IN,
+      host: 'code.example.com:8443',
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wrong provider?' }))
+    expect(
+      screen.getByText('Is code.example.com GitHub, GitLab or TanStack Source?'),
+    ).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'TanStack Source' }))
+
+    await waitFor(() => expect(onRecheck).toHaveBeenCalledOnce())
+    expect(mocks.configureSourceControl).toHaveBeenCalledWith({
+      kind: 'set-host-provider',
+      host: 'code.example.com',
+      provider: 'tanstack-source',
+    })
+  })
+
   it.each([
     ['github.com', 'github', 'gh'],
+    ['github.com:8443', 'github', 'gh'],
     ['gitlab.com', 'gitlab', 'glab'],
     ['source.tanstack.com', 'tanstack-source', 'src'],
   ] as const)('hides Wrong provider? on known public host %s', (host, provider, cli) => {

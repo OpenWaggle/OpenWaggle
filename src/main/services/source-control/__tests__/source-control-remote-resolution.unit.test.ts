@@ -123,6 +123,27 @@ describe('resolving the source-control repository behind a working tree', () => 
     expect(readCredentialHelpers).not.toHaveBeenCalled()
   })
 
+  it('treats a host signed in to src as recognised before resolving SSH aliases', async () => {
+    const resolveSshHostName = vi.fn(async () => 'ssh.forge.acme.io')
+
+    const result = await resolve({
+      readPrimaryRemote: async () => ({ name: 'origin', url: 'git@forge.acme.io:acme/app.git' }),
+      readCliHosts: async () => ({
+        github: [],
+        gitlab: [],
+        'tanstack-source': [{ host: 'forge.acme.io', accounts: [{ login: 'me', active: true }] }],
+      }),
+      resolveSshHostName,
+    })
+
+    expect(result).toMatchObject({
+      kind: 'resolved',
+      repository: { provider: 'tanstack-source', host: 'forge.acme.io' },
+      hostState: { host: 'forge.acme.io', provider: 'tanstack-source', source: 'cli-sign-in' },
+    })
+    expect(resolveSshHostName).not.toHaveBeenCalled()
+  })
+
   it('maps the providers’ SSH-over-443 hostnames back to their web hosts', async () => {
     const result = await resolve({
       readPrimaryRemote: async () => ({ name: 'origin', url: 'git@work-gitlab:acme/app.git' }),

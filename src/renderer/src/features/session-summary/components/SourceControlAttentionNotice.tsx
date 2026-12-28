@@ -11,6 +11,7 @@ import { Button } from '@/shared/ui/Button'
 import { formatAlternatives, providerSiteLabel } from '../model/change-request-attention'
 import {
   ChoiceButton,
+  ChooseProviderBody,
   CliMissingBody,
   NoticeActions,
   type NoticeControls,
@@ -24,13 +25,6 @@ import {
 } from './use-source-control-attention-actions'
 
 type Kind<K extends SourceControlAttention['kind']> = Extract<SourceControlAttention, { kind: K }>
-
-const HOST_CHOICES = [
-  ['github', 'GitHub'],
-  ['gitlab', 'GitLab'],
-  ['tanstack-source', 'TanStack Source'],
-  ['unsupported', 'None of these'],
-] as const
 
 const DECLARATION_DECISIONS = [
   ['approved', 'Allow'],
@@ -97,37 +91,6 @@ function TokenSourcesNote({ attention }: { readonly attention: Kind<'not-signed-
     <p className="text-xs text-text-tertiary">
       OpenWaggle uses {attention.cli}'s stored sign-in, not {formatAlternatives(ignored)}.
     </p>
-  )
-}
-
-function ChooseProviderBody({
-  host,
-  controls,
-  onCancel,
-}: {
-  readonly host: string
-  readonly controls: NoticeControls
-  readonly onCancel?: () => void
-}) {
-  return (
-    <>
-      <NoticeTitle>Is {host} GitHub, GitLab or TanStack Source?</NoticeTitle>
-      <NoticeActions>
-        {HOST_CHOICES.map(([provider, label]) => (
-          <ChoiceButton
-            key={provider}
-            label={label}
-            controls={controls}
-            request={{ kind: 'set-host-provider', host, provider }}
-          />
-        ))}
-        {onCancel ? (
-          <Button variant="ghost" size="xs" onClick={onCancel}>
-            Cancel
-          </Button>
-        ) : null}
-      </NoticeActions>
-    </>
   )
 }
 
@@ -208,9 +171,19 @@ function statusText(controls: Pick<NoticeControls, 'checking' | 'signingIn'>) {
   return ''
 }
 
-function changeableProviderHost(attention: SourceControlAttention) {
+/** Strips an optional `:port` suffix so host checks and user choices use the bare hostname. */
+function providerHostName(host: string) {
+  const colon = host.lastIndexOf(':')
+  if (colon === -1) return host
+  const port = host.slice(colon + 1)
+  return /^\d+$/u.test(port) ? host.slice(0, colon) : host
+}
+
+function changeableProviderTarget(attention: SourceControlAttention) {
   if (attention.kind !== 'not-signed-in' && attention.kind !== 'cli-missing') return null
-  return publicSourceControlProvider(attention.host) === undefined ? attention.host : null
+  const host = providerHostName(attention.host)
+  if (publicSourceControlProvider(host) !== undefined) return null
+  return { host, key: `${attention.kind}:${attention.provider}:${host}` }
 }
 
 /**
@@ -232,17 +205,18 @@ export function SourceControlAttentionNotice({
   readonly onRecheck: () => Promise<void> | void
 }) {
   const regionRef = useRef<HTMLElement>(null)
-  const [editingHost, setEditingHost] = useState<string | null>(null)
+  const [editingKey, setEditingKey] = useState<string | null>(null)
   const actions = useSourceControlAttentionActions({ terminal, onRecheck })
-  const changeableHost = changeableProviderHost(attention)
-  const choosingProvider = changeableHost !== null && editingHost === changeableHost
+  const changeable = changeableProviderTarget(attention)
+  const choosingHost =
+    editingKey !== null && editingKey === changeable?.key ? changeable.host : null
   const controls: NoticeControls = {
     ...actions,
     choose: (request) => {
       void actions.configure(request).then((saved) => {
         // The choice buttons go away once the answer lands; keep focus on the notice itself.
         if (saved) {
-          setEditingHost(null)
+          setEditingKey(null)
           regionRef.current?.focus()
         }
       })
@@ -250,7 +224,7 @@ export function SourceControlAttentionNotice({
   }
   useRecheckOnWindowFocus(needsFocusRecheck(attention), actions.recheck)
   const status = statusText(actions)
-  const showWrongProvider = changeableHost !== null && !choosingProvider
+  const showWrongProvider = changeable !== null && choosingHost === null
   return (
     <section
       ref={regionRef}
@@ -260,12 +234,12 @@ export function SourceControlAttentionNotice({
     >
       <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-1.5">
-        {choosingProvider ? (
+        {choosingHost !== null ? (
           <ChooseProviderBody
-            host={changeableHost}
+            host={choosingHost}
             controls={controls}
             onCancel={() => {
-              setEditingHost(null)
+              setEditingKey(null)
               regionRef.current?.focus()
             }}
           />
@@ -301,7 +275,10 @@ export function SourceControlAttentionNotice({
                 variant="link"
                 size="none"
                 className="text-xs"
-                onClick={() => setEditingHost(changeableHost)}
+                onClick={() => {
+                  setEditingKey(changeable.key)
+                  regionRef.current?.focus()
+                }}
               >
                 Wrong provider?
               </Button>
