@@ -11,6 +11,7 @@ import {
   type QueuedMessageAnchor,
   type QueuedMessageMove,
 } from '../lib/queued-message-order'
+import { beginQueuedMessageMove, inQueueChangeOrder } from '../state/queued-message-changes-store'
 
 export const MOVE_NOT_APPLIED_MESSAGE =
   'The queue changed before your move could be applied. Check the order and try again.'
@@ -28,17 +29,22 @@ function lockedIds(sessionId: SessionId) {
   return new Set(selectPendingSteerFollowUps(sessionId)(useOptimisticSteerStore.getState()))
 }
 
+/** The move on the Host's queue, or why there is none: already made, or no longer possible. */
 function planMove(
   sessionId: SessionId,
   snapshot: SessionFollowUpQueueSnapshot,
   followUpId: string,
   anchor: QueuedMessageAnchor,
 ) {
+  const locks = lockedIds(sessionId)
+  const movable = new Set(snapshot.items.map((item) => item.id).filter((id) => !locks.has(id)))
+  if (!movable.has(followUpId) || !movable.has(anchor.followUpId)) return 'gone' as const
   const ids = snapshot.items.map((item) => item.id)
-  return moveQueuedMessage(ids, lockedIds(sessionId), followUpId, anchor)
+  return moveQueuedMessage(ids, locks, followUpId, anchor) ?? ('made' as const)
 }
 
-interface QueueMoveRetry {
+interface QueueMoveHost {
+  readonly current: () => SessionFollowUpQueueSnapshot
   readonly refresh: () => Promise<SessionFollowUpQueueSnapshot | undefined>
   readonly reorder: (order: readonly string[], revision: number) => Promise<void>
   readonly onToast: (message: string) => void
@@ -49,55 +55,86 @@ async function retryAgainstFreshQueue(
   id: SessionId,
   followUpId: string,
   anchor: QueuedMessageAnchor,
-  { refresh, reorder, onToast }: QueueMoveRetry,
+  { refresh, reorder, onToast }: QueueMoveHost,
 ) {
   try {
     const fresh = await refresh()
-    const locks = lockedIds(id)
-    const movable = new Set(fresh?.items.map((item) => item.id).filter((item) => !locks.has(item)))
-    if (!fresh || !movable.has(followUpId) || !movable.has(anchor.followUpId)) {
+    const planned = fresh ? planMove(id, fresh, followUpId, anchor) : 'gone'
+    if (planned === 'gone') {
       onToast(MOVE_NOT_APPLIED_MESSAGE)
-      return null
+      return
     }
-    const planned = planMove(id, fresh, followUpId, anchor)
-    // Null here means the queue already has this order: someone made the same move.
-    if (!planned) return null
+    // The queue already has this order: someone made the same move.
+    if (planned === 'made' || !fresh) return
     await reorder(planned.order, fresh.revision)
-    const move: QueuedMessageMove | null = planned
-    return move
   } catch (error) {
     onToast(isStaleRevision(error) ? MOVE_NOT_APPLIED_MESSAGE : errorMessage(error))
-    return null
   }
+}
+
+/**
+ * Asks the Host for one move, planned on the queue it has now. When another change landed first,
+ * the move is replayed once against the refetched queue (same neighbour, fresh locks); the user
+ * hears about it only when it still cannot be applied (either message left the queue).
+ */
+async function sendMove(
+  sessionId: SessionId,
+  followUpId: string,
+  anchor: QueuedMessageAnchor,
+  host: QueueMoveHost,
+) {
+  const snapshot = host.current()
+  const planned = planMove(sessionId, snapshot, followUpId, anchor)
+  if (planned === 'gone') {
+    host.onToast(MOVE_NOT_APPLIED_MESSAGE)
+    return
+  }
+  if (planned === 'made') return
+  const moved = await attempt(() => host.reorder(planned.order, snapshot.revision))
+  if (moved.ok) return
+  if (isStaleRevision(moved.error)) {
+    await retryAgainstFreshQueue(sessionId, followUpId, anchor, host)
+    return
+  }
+  host.onToast(errorMessage(moved.error))
 }
 
 /**
  * Follow-up reordering from the queue dock, by drag or by Move up / Move down.
  *
- * Moves are revision-guarded. When another change landed first, the move is replayed once against
- * the refetched queue (same neighbour, fresh locks); the user hears about it only when it still
- * cannot be applied (either message left the queue). Resolves with where the message ended up.
+ * The dock shows a move at once, on the order it shows (`visible`), and returns where the message
+ * landed. The Host then gets the moves one after another, each revision-guarded and planned on
+ * the queue the one before left. A move stops being shown once the queue was read again after
+ * the Host answered, so the dock then shows the Host's order whatever it decided.
  */
 export function useQueuedMessageReorder(
   sessionId: SessionId | null,
+  visible: readonly { readonly id: string }[],
   onToast: (message: string) => void,
 ) {
-  const { snapshot, refresh, reorder } = useSessionFollowUpQueue(sessionId)
+  const { current, refresh, reorder } = useSessionFollowUpQueue(sessionId)
 
-  async function move(followUpId: string, anchor: QueuedMessageAnchor) {
+  function move(followUpId: string, anchor: QueuedMessageAnchor) {
     if (!sessionId) return null
-    const planned = planMove(sessionId, snapshot, followUpId, anchor)
-    if (!planned) return null
-    const moved = await attempt(() => reorder(planned.order, snapshot.revision))
-    if (moved.ok) {
-      const result: QueuedMessageMove | null = planned
-      return result
-    }
-    if (isStaleRevision(moved.error)) {
-      return retryAgainstFreshQueue(sessionId, followUpId, anchor, { refresh, reorder, onToast })
-    }
-    onToast(errorMessage(moved.error))
-    return null
+    const shown: QueuedMessageMove | null = moveQueuedMessage(
+      visible.map((item) => item.id),
+      new Set(),
+      followUpId,
+      anchor,
+    )
+    if (!shown) return null
+    const endMove = beginQueuedMessageMove(sessionId, followUpId, anchor)
+    const host = { current, refresh, reorder, onToast }
+    void inQueueChangeOrder(sessionId, () =>
+      sendMove(sessionId, followUpId, anchor, host).then(
+        () => endMove(current().revision),
+        (error: unknown) => {
+          endMove(current().revision)
+          onToast(errorMessage(error))
+        },
+      ),
+    )
+    return shown
   }
 
   return { move }

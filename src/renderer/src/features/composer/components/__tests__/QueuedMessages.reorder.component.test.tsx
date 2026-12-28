@@ -9,6 +9,7 @@ import { useOptimisticSteerStore } from '@/features/chat/state'
 import { queueItem, snapshotOf } from '../../hooks/__tests__/queued-message-edit.test-support'
 import { MOVE_NOT_APPLIED_MESSAGE } from '../../hooks/useQueuedMessageReorder'
 import { QUEUED_MESSAGE_DRAG_TYPE } from '../QueuedMessageReorderHandle'
+import { useQueuedMessageChangesStore } from '../../state/queued-message-changes-store'
 import { QueuedMessages } from '../QueuedMessages'
 import { makeDataTransfer } from './queued-message-drag.test-support'
 
@@ -31,6 +32,7 @@ vi.mock('@/features/chat/hooks/useSessionFollowUpQueue', async (importOriginal) 
     error: null,
     refresh: queueMock.refresh,
     reorder: queueMock.reorder,
+    current: () => queueMock.snapshot,
   }),
 }))
 
@@ -54,6 +56,7 @@ function rowFor(text: string) {
 
 describe('QueuedMessages reordering', () => {
   beforeEach(() => {
+    useQueuedMessageChangesStore.setState({ sessions: new Map() })
     queueMock.snapshot = snapshotOf(
       [
         queueItem({ id: 'a', text: 'first' }),

@@ -14,6 +14,7 @@ import { DOCKED_ROW_ATTRIBUTE } from '@/shared/lib/dock-room'
 import { focusedByKeyboard, revealInDock } from '@/shared/lib/docked-card-reveal'
 import { useQueueControls } from '../hooks/useQueueControls'
 import { useQueuedMessageArrangement } from '../hooks/useQueuedMessageArrangement'
+import { useQueuedMessageDismiss } from '../hooks/useQueuedMessageDismiss'
 import { useQueuedMessageEdit } from '../hooks/useQueuedMessageEdit'
 import { sendAsMeStartsNow } from '../lib/send-as-me'
 import {
@@ -22,6 +23,11 @@ import {
   useComposerActivityStore,
 } from '../state/composer-activity-store'
 import { useComposerStore } from '../state/composer-store'
+import {
+  selectQueuedMessageChanges,
+  useQueuedMessageChangesStore,
+  withQueuedMessageChanges,
+} from '../state/queued-message-changes-store'
 import { ComposerDock } from './ComposerDock'
 import { QueueHeader } from './QueueHeader'
 import { QueuedMessagesFoldedLine } from './QueueHeaderRow'
@@ -146,13 +152,25 @@ function useQueueInDock(sessionId: SessionId | null, count: number) {
 
 export function QueuedMessages(props: QueuedMessagesProps) {
   const { sessionId, onSteer, isStreaming, onToast } = props
-  const { snapshot, error, refresh, withdraw } = useSessionFollowUpQueue(sessionId)
+  const { snapshot, error, refresh, withdraw, current } = useSessionFollowUpQueue(sessionId)
   const controls = useQueueControls(sessionId, onToast)
   const pendingPromotions = useOptimisticSteerStore(selectPendingSteerFollowUps(sessionId))
+  const pendingChanges = useQueuedMessageChangesStore(selectQueuedMessageChanges(sessionId))
   // Reserved by a pending steering promotion: hidden from the dock and locked in place.
   const pendingIds = new Set(pendingPromotions)
-  const queue = snapshot.items.filter((item) => !pendingIds.has(item.id))
+  // Withdrawals and moves the Host has not settled show at once, on top of its queue.
+  const queue = withQueuedMessageChanges(
+    snapshot.items.filter((item) => !pendingIds.has(item.id)),
+    pendingChanges,
+    snapshot.revision,
+  )
   const queuedEdit = useQueuedMessageEdit(sessionId, onToast)
+  const dismiss = useQueuedMessageDismiss(sessionId, {
+    withdraw,
+    current,
+    endWithdrawnEdit: queuedEdit.endWithdrawnEdit,
+    onToast,
+  })
   // Destructured: reading a ref off the hook's result during render made the compiler skip this.
   const { listRef, listDragHandlers, ...arrangement } = useQueuedMessageArrangement(
     sessionId,
@@ -167,17 +185,8 @@ export function QueuedMessages(props: QueuedMessagesProps) {
     queue.length,
   )
 
-  async function dismiss(followUpId: string) {
-    try {
-      await withdraw(followUpId)
-      queuedEdit.endWithdrawnEdit(followUpId)
-    } catch (error) {
-      onToast(error instanceof Error ? error.message : String(error))
-    }
-  }
-
   const rowActions: QueuedMessageRowActions = {
-    onDismiss: (followUpId) => void dismiss(followUpId),
+    onDismiss: dismiss,
     onSteer: (followUpId) => void onSteer(followUpId),
     onAdopt: (followUpId) => void controls.sendAsMe(followUpId),
     onEdit: (followUpId) => {

@@ -37,6 +37,7 @@ vi.mock('@/features/chat/hooks/useSessionFollowUpQueue', async (importOriginal) 
     refresh: vi.fn(),
     beginEdit: queueMock.beginEdit,
     withdraw: queueMock.withdraw,
+    current: () => queueMock.snapshot,
   }),
 }))
 

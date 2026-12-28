@@ -43,6 +43,16 @@ export function useSessionFollowUpQueue(sessionId: SessionId | null) {
     return result.data
   }
 
+  /** The latest cached snapshot, not this render's: what a refresh that just ended read. */
+  function current() {
+    const options = sessionFollowUpQueueOptions(sessionId)
+    return (
+      queryClient.getQueryData<SessionFollowUpQueueSnapshot>(options.queryKey) ??
+      query.data ??
+      EMPTY_SNAPSHOT
+    )
+  }
+
   /** The caller's revision guard, else the loaded snapshot's. */
   async function guardRevision(id: SessionId, expected: number | undefined) {
     return expected ?? (query.data ?? (await readQueue(id))).revision
@@ -212,12 +222,7 @@ export function useSessionFollowUpQueue(sessionId: SessionId | null) {
    * so awaiting `refresh()` first is enough when it may be stale.
    */
   function resumeEdit(followUpId: string) {
-    const options = sessionFollowUpQueueOptions(sessionId)
-    const latest =
-      queryClient.getQueryData<SessionFollowUpQueueSnapshot>(options.queryKey) ??
-      query.data ??
-      EMPTY_SNAPSHOT
-    return heldEdit(latest, followUpId)
+    return heldEdit(current(), followUpId)
   }
 
   /**
@@ -282,5 +287,6 @@ export function useSessionFollowUpQueue(sessionId: SessionId | null) {
     saveEdit,
     cancelEdit,
     refresh,
+    current,
   }
 }
