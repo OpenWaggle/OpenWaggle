@@ -1779,6 +1779,19 @@
   --focus-ring: transparent;
   --focus-shadow: none;
   --shadow-strength: 0.16;
+  /* File-type icon palette in Light Appearance (ADR 0105). */
+  --file-icon-blue: #1a85d4;
+  --file-icon-coral: #d5512f;
+  --file-icon-cyan: #1ca1c7;
+  --file-icon-green: #199f43;
+  --file-icon-magenta: #a631be;
+  --file-icon-muted: #84848a;
+  --file-icon-orange: #d47628;
+  --file-icon-pink: #d32a61;
+  --file-icon-purple: #693acf;
+  --file-icon-red: #d52c36;
+  --file-icon-teal: #17a5af;
+  --file-icon-yellow: #c4980a;
 }
 
 /*
@@ -1792,22 +1805,6 @@
 :root[data-theme="light"] :is(.bg-bg-card, [data-surface="card"]) {
   --color-bg-hover: #e4e7ec;
   --color-bg-tertiary: #e9ebef;
-}
-
-/* File-type icon palette in Light Appearance (ADR 0105). */
-:root[data-theme="light"] {
-  --file-icon-blue: #1a85d4;
-  --file-icon-coral: #d5512f;
-  --file-icon-cyan: #1ca1c7;
-  --file-icon-green: #199f43;
-  --file-icon-magenta: #a631be;
-  --file-icon-muted: #84848a;
-  --file-icon-orange: #d47628;
-  --file-icon-pink: #d32a61;
-  --file-icon-purple: #693acf;
-  --file-icon-red: #d52c36;
-  --file-icon-teal: #17a5af;
-  --file-icon-yellow: #c4980a;
 }
 
 /*
