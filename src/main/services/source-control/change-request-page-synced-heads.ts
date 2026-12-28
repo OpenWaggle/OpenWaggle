@@ -2,7 +2,7 @@ import type { SourceControlRepositoryIdentity } from '@shared/types/change-reque
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { syncedRequestKey } from '@shared/utils/synced-change-requests'
 import type { ChangeRequestService } from './change-request-service'
-import { CHANGE_REQUEST_LIST_LIMIT } from './change-request-service-repository-reads'
+import { CHANGE_REQUEST_LIST_LIMIT } from './change-request-list-limit'
 
 /*
  * The head commits of TanStack Source rows that may be a GitHub row's synced copy (ADR 0109).

@@ -6,7 +6,7 @@ import {
   SYNCED_HEADS_REPOSITORY_LIMIT,
   SYNCED_HEADS_WAIT_MS,
 } from '../change-request-page-synced-heads'
-import { CHANGE_REQUEST_LIST_LIMIT } from '../change-request-service-repository-reads'
+import { CHANGE_REQUEST_LIST_LIMIT } from '../change-request-list-limit'
 import { pageBackend, row } from './change-request-page-fixtures'
 import { ok } from './change-request-service-fixtures'
 import {
