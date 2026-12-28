@@ -49,10 +49,11 @@ export function settingsGitHubHostTest(settings: SourceControlSettings) {
   const userChoices = settings.sourceControlHostProviders
   const detected = settings.sourceControlDetectedHostProviders
   return (host: string) => {
-    const bare = sourceControlHostName(host)
+    const key = sourceControlHostKey(host)
+    const bare = sourceControlHostName(key)
     if (isKnownGitHubHost(bare)) return true
-    const chosen = userChoices[bare] ?? userChoices[host]
+    const chosen = userChoices[bare] ?? userChoices[key]
     if (chosen !== undefined) return chosen === 'github'
-    return (detected[bare] ?? detected[host]) === 'github'
+    return (detected[bare] ?? detected[key]) === 'github'
   }
 }
