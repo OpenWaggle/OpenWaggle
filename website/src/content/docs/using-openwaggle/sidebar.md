@@ -94,9 +94,9 @@ From the keyboard, **Arrange pages…** is the way to bring a page out of **More
 
 ### Search
 
-Click **Search**, or press `Cmd+F` on macOS or `Ctrl+F` on Windows and Linux, and type. The **Search** row turns into the search field. While it holds text, one list of matching sessions takes the place of **Pages**, **Pinned**, **Projects** and **Chats**. Search matches a session's title and its project's name. The best matches come first: a title that starts with what you typed, then a title with a word that starts with it, then a title that contains it, then sessions whose project's name matched. Within each of those, the most recent session comes first.
+Click **Search**, or press `Cmd+F` on macOS or `Ctrl+F` on Windows and Linux, and type. The **Search** row turns into the search field. While it holds text, one list of matching sessions takes the place of **Pages**, **Pinned**, **Projects** and **Chats**. Search matches a session's title, its project's name and the pull or merge requests it links. Type a request's number, such as `#212`, `!212` for a GitLab merge request, or just `212`, or words from its title. A request you unlinked doesn't count. The best matches come first: a session whose request has the number you typed, then a title that starts with what you typed, then a title with a word that starts with it, then a title that contains it, then sessions whose project's name or request title matched. Within each of those, the most recent session comes first.
 
-Each row names the session's project, or says **Chat** for a chat. A worker found this way names the session that started it. When nothing matches, the list says **No sessions match**.
+Each row names the session's project, or says **Chat** for a chat. A worker found this way names the session that started it. A session found by a request shows that request's number and state on its row, with its title when you point at it. When nothing matches, the list says **No sessions match**.
 
 ![Search with "the" typed, listing chats first, then sessions in jotter and OpenWaggle, with two workers named by the session that spawned them](/screenshots/sidebar-search.png)
 
@@ -106,7 +106,7 @@ While you type in the field:
 - `Enter` opens the highlighted session, or the first one when none is highlighted.
 - `Escape` clears the search and brings the sections back.
 
-With fewer than three characters, search looks only at the sessions the sidebar has already loaded. From three characters it also searches the sessions the sidebar has not loaded yet, and adds them at the end of the list as they arrive. Archived sessions are never in the list. Find them on the **Archived items** page.
+With fewer than three characters, search looks only at the sessions the sidebar has already loaded, unless you typed a request's number. From three characters it also searches the sessions the sidebar has not loaded yet, and adds them at the end of the list as they arrive. Archived sessions are never in the list. Find them on the **Archived items** page.
 
 Search never hides rows inside **Projects** or **Chats**. Those lists always show every session. OpenWaggle forgets the search and any active state chip when you quit.
 

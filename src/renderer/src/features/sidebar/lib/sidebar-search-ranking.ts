@@ -1,10 +1,15 @@
+import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
 import type { SessionSummary } from '@shared/types/session'
+import { findChangeRequestSearchMatch } from '@shared/utils/change-request-search-match'
 
 /*
  * How well a Session's title matches a Sidebar search query (ADR 0093, decision 11), best first:
  * the title starts with the query, a word in the title starts with it, the title contains it, or
- * the title does not hold it at all, because only the project's name matched.
+ * the title does not hold it at all, because only the project's name or a linked request's title
+ * matched. A query that names one of the Session's linked requests by its number (`#123`) ranks
+ * the Session above them all (#702).
  */
+const REQUEST_NAMED = -1
 const TITLE_STARTS = 0
 const WORD_STARTS = 1
 const TITLE_CONTAINS = 2
@@ -21,8 +26,8 @@ export function normalizeSidebarSearchQuery(query: string) {
 /**
  * The tier of one title for a query already normalized by `normalizeSidebarSearchQuery`.
  *
- * Every candidate the list ranks already matched by its title or its project's name, so a title
- * without the query means the project matched. An empty query puts every Session in the first
+ * Every candidate the list ranks already matched by its title, its project's name or a linked
+ * request, so a title without the query means one of the others matched. An empty query puts every Session in the first
  * tier, which leaves the order to recency.
  */
 export function sidebarSearchMatchTier(title: string, query: string) {
@@ -38,10 +43,25 @@ export function sidebarSearchMatchTier(title: string, query: string) {
   return TITLE_CONTAINS
 }
 
+function sessionTier(
+  session: SessionSummary,
+  query: string,
+  requestsOf: (session: SessionSummary) => readonly LinkedChangeRequestGlyph[],
+) {
+  if (query !== '' && findChangeRequestSearchMatch(requestsOf(session), query)?.kind === 'number') {
+    return REQUEST_NAMED
+  }
+  return sidebarSearchMatchTier(session.title, query)
+}
+
 /** Best match first, then the most recently updated. Returns a new array. */
-export function rankSidebarSearchResults(sessions: readonly SessionSummary[], query: string) {
+export function rankSidebarSearchResults(
+  sessions: readonly SessionSummary[],
+  query: string,
+  requestsOf: (session: SessionSummary) => readonly LinkedChangeRequestGlyph[] = () => [],
+) {
   return sessions
-    .map((session) => ({ session, tier: sidebarSearchMatchTier(session.title, query) }))
+    .map((session) => ({ session, tier: sessionTier(session, query, requestsOf) }))
     .sort(
       (left, right) => left.tier - right.tier || right.session.updatedAt - left.session.updatedAt,
     )

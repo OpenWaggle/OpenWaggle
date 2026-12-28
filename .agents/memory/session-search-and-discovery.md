@@ -111,3 +111,8 @@ every candidate node repeats FTS posting traversal and scales with transcript le
 single-MIN bare-column selection preserves the matching node here because Session created_order
 is unique; keep the regression asserting earliest node/Run attribution and the query-plan guard
 against correlated rowid-plus-MATCH re-probes.
+
+## Sidebar search is the catalog list, not discovery (#702 PR 5c)
+
+- Sidebar search pages read `sessions:query` `list` with `searchText` (`sqlite-session-query-catalog.ts`, filter in `sqlite-session-catalog-search.ts`), not the lexical discovery SQL in `sqlite-session-lexical-search.ts`, which serves the `search` operation (hive, CLI). Only the sidebar sends `searchText`.
+- `searchText` also matches a Session's linked change requests that stand (`dismissed_at IS NULL`): `#N`, `!N` on GitLab, the bare `N`, or every word of the title, as `src/shared/utils/change-request-search-match.ts` decides. The title lives in `snapshot_json`, so the filter reads the links and matches in TypeScript (Unicode folding), then passes the Session ids through `json_each`. The sidebar's loaded rows, its ranking and the command palette use the same matcher over the sidebar's glyph rows, so all three agree.

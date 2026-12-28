@@ -80,6 +80,32 @@ describe('rankSidebarSearchResults', () => {
     expect(ids(ranked)).toEqual(['new', 'middle', 'old'])
   })
 
+  // issue 702 story 16: a Session found by its request's number had only the project-only tier.
+  it('puts a Session whose linked request the query names by number above every title match', () => {
+    const named = session('named', 'Other work', 1)
+    const ranked = rankSidebarSearchResults(
+      [session('title', '12345 notes', 50), named],
+      '12345',
+      (candidate) =>
+        candidate === named
+          ? [
+              {
+                key: 'k',
+                url: 'https://example.test/acme/widgets/pull/12345',
+                provider: 'github',
+                number: 12345,
+                title: null,
+                state: 'open',
+                failedChecks: null,
+                reviewDecision: null,
+                watch: null,
+              },
+            ]
+          : [],
+    )
+    expect(ids(ranked)).toEqual(['named', 'title'])
+  })
+
   it('does not change the array it is given', () => {
     const sessions = [session('old', 'Audit', 1), session('new', 'Audit', 2)]
     rankSidebarSearchResults(sessions, 'audit')

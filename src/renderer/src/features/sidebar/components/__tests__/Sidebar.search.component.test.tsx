@@ -112,6 +112,8 @@ describe('Sidebar search lists, it does not narrow (ADR 0093, decision 11)', () 
       provider: 'gitlab',
       url: 'https://gitlab.com/o/r/-/merge_requests/42',
       number: 42,
+      // A glyph always carries its title, null before the Host read the request.
+      title: null,
       state: 'open',
     })
     useSidebarChangeRequestStore.setState({
