@@ -100,6 +100,17 @@ export function resolveExternalWebLinkHost(href: string | null | undefined) {
   }
 }
 
+export function resolveExternalWebLinkOrigin(href: string | null | undefined) {
+  if (!href) return null
+  try {
+    const url = new URL(href.startsWith('//') ? `https:${href}` : href)
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null
+    return url.host ? `${url.protocol}//${url.host.toLowerCase()}` : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * Google's s2/favicons returns a 404 globe PNG when a site has no favicon, which `<img>` treats as
  * loaded. `nfrp=2` on the faviconV2 endpoint makes a missing favicon return an empty 404 instead so
