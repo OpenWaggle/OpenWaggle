@@ -80,7 +80,7 @@ const {
     // No worktree launch owns a send's recovery here.
     { getState: () => ({ getWorktreeLaunch: () => null }) },
   )
-  const upsertSessionMock = vi.fn()
+  const upsertSessionMock = vi.fn<(value: unknown) => void>()
   const useChatStoreMock = vi.fn(
     (selector: (state: { upsertSession: (value: unknown) => void }) => unknown) =>
       selector({ upsertSession: upsertSessionMock }),

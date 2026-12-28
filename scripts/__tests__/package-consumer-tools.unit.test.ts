@@ -123,7 +123,7 @@ describe('package consumer tools', () => {
       ['npm', '11.18.0'],
       ['yarn', '4.17.1'],
       ['pnpm', '11.15.1'],
-      ['bun', '1.4.5'],
+      ['bun', '1.5.0'],
     ])
     const workingDirectories: string[] = []
     await verifyPackageConsumerTools('/tmp/tools', {
