@@ -1,6 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import { lazy, Suspense, useId } from 'react'
 import { useSessionStatusStore } from '@/features/sessions/state'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_LAYOUT } from '../constants/sidebar-layout'
 import { useSessionGitIndicators } from '../hooks/useSessionGitIndicators'
@@ -21,6 +22,11 @@ const LazySidebarAutoArchiveMergedRunner = lazy(() =>
     default: module.SidebarAutoArchiveMergedRunner,
   })),
 )
+
+/** A Session row's title, which opens it: an Archive there would archive the next one on Enter. */
+function sessionRowTitle(row: Element) {
+  return row.querySelector<HTMLElement>('[data-qa="sidebar-row-title-line"] button')
+}
 
 export function Sidebar() {
   const controller = useSidebarController()
@@ -57,6 +63,13 @@ export function Sidebar() {
   }
   const actions = buildSidebarActions(controller, markUnread)
   const search = useSidebarSearchList(controller)
+  // An archived or deleted Session leaves its section at the click, with the focus it held.
+  const focus = useLeavingRowFocus<HTMLDivElement>({
+    rows: '[data-session-id]',
+    controlOf: sessionRowTitle,
+    fallback: (list) =>
+      list?.querySelector<HTMLElement>('[data-qa="sidebar-sections"] button') ?? null,
+  })
 
   return (
     // inert alone: aria-hidden too warned when the sidebar hid around a focused button (#356).
@@ -78,7 +91,7 @@ export function Sidebar() {
         className={`flex h-full ${SIDEBAR_LAYOUT.WIDTH_CLASS} shrink-0 flex-col justify-between border-r border-border bg-bg-secondary text-sm leading-normal tracking-normal`}
       >
         {/* The whole sidebar never scrolls: each section scrolls inside itself (ADR 0093). */}
-        <div className="flex min-h-0 flex-1 flex-col">
+        <div {...focus} className="flex min-h-0 flex-1 flex-col">
           <SidebarTitleBar isFullscreen={controller.isFullscreen} />
           <SidebarPrimaryActions
             onNewSession={controller.handleNewSession}

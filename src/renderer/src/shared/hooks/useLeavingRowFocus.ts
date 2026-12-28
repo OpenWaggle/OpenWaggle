@@ -15,6 +15,8 @@ interface LeavingRowFocusOptions<Container extends HTMLElement> {
   readonly rows?: string
   /** Where focus goes when no row is left: the list's heading or the control beside it. */
   readonly fallback?: (container: Container | null) => HTMLElement | null
+  /** The control of a neighbouring row to focus, when it is not the one that left. */
+  readonly controlOf?: (row: Element) => HTMLElement | null
   /** The row an element outside every row stands for, such as a task's detail for its row. */
   readonly rowOf?: (element: Element, container: Container) => Element | null
 }
@@ -38,14 +40,19 @@ function controlIn(row: Element, kind: string | null) {
   return focusableIn(sameKind ?? named(row, `[${FOCUS_KIND_ATTRIBUTE}]`) ?? row)
 }
 
-/** The same kind of control in the first row after `left` still shown, else the last before. */
-function neighbourOf(rows: readonly Element[], left: Element, kind: string | null, within: Node) {
+/** The control in the first row after `left` still shown, else in the last before. */
+function neighbourOf(
+  rows: readonly Element[],
+  left: Element,
+  controlOf: (row: Element) => HTMLElement | null,
+  within: Node,
+) {
   const at = rows.indexOf(left)
   if (at === -1) return null
   const candidates = [...rows.slice(at + 1), ...rows.slice(0, at).reverse()]
   for (const row of candidates) {
     if (!row.isConnected || !within.contains(row)) continue
-    const control = controlIn(row, kind)
+    const control = controlOf(row)
     if (control !== null) return control
   }
   return null
@@ -138,7 +145,12 @@ export function useLeavingRowFocus<Container extends HTMLElement>(
     const neighbour =
       place.row === null
         ? null
-        : neighbourOf(rows.current, place.row, place.control, container ?? document)
+        : neighbourOf(
+            rows.current,
+            place.row,
+            options.controlOf ?? ((row) => controlIn(row, place.control)),
+            container ?? document,
+          )
     const next = neighbour ?? options.fallback?.(container) ?? null
     next?.focus()
   })
