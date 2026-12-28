@@ -16,3 +16,8 @@ export function boundedAttachmentText(text: string) {
 export function isTruncatedAttachmentText(text: string) {
   return text.endsWith(ATTACHMENT_TRUNCATED_MARKER)
 }
+
+/** Remove the trailing truncation sentinel for display when a dedicated banner is shown. */
+export function stripAttachmentTruncatedMarker(text: string) {
+  return isTruncatedAttachmentText(text) ? text.slice(0, -ATTACHMENT_TRUNCATED_MARKER.length) : text
+}
