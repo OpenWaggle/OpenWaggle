@@ -4,6 +4,7 @@ import {
   type SourceControlAttention,
   type SourceControlProviderId,
 } from '@shared/types/git'
+import { sourceControlHostName } from '@shared/utils/change-request-url'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { CircleAlert, ExternalLink } from 'lucide-react'
 import { useRef, useState } from 'react'
@@ -171,17 +172,9 @@ function statusText(controls: Pick<NoticeControls, 'checking' | 'signingIn'>) {
   return ''
 }
 
-/** Strips an optional `:port` suffix so host checks and user choices use the bare hostname. */
-function providerHostName(host: string) {
-  const colon = host.lastIndexOf(':')
-  if (colon === -1) return host
-  const port = host.slice(colon + 1)
-  return /^\d+$/u.test(port) ? host.slice(0, colon) : host
-}
-
 function changeableProviderTarget(attention: SourceControlAttention) {
   if (attention.kind !== 'not-signed-in' && attention.kind !== 'cli-missing') return null
-  const host = providerHostName(attention.host)
+  const host = sourceControlHostName(attention.host)
   if (publicSourceControlProvider(host) !== undefined) return null
   return { host, key: `${attention.kind}:${attention.provider}:${host}` }
 }

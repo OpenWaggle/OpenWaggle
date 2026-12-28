@@ -193,6 +193,45 @@ describe("A window's reads of one change request by its URL", () => {
     })
   })
 
+  it('normalizes host:port when asking for or matching a provider choice', async () => {
+    const driver = readsDriver()
+    configureChangeRequestDrivers([driver])
+    const url = 'https://git.example.com:8443/acme/app/pull/7'
+
+    const undecided = await read(url)
+    expect(undecided).toMatchObject({
+      ok: false,
+      code: 'unsupported',
+      attention: { kind: 'choose-provider', host: 'git.example.com' },
+    } satisfies Partial<ChangeRequestFailure>)
+
+    // Bare-hostname choice applies to the port URL and overrides any stale host:port entry.
+    configureSourceControlSettingsAccess({
+      read: async () => ({
+        ...DEFAULT_SETTINGS,
+        sourceControlHostProviders: {
+          'git.example.com:8443': 'github',
+          'git.example.com': 'unsupported',
+        },
+      }),
+      patch: async () => undefined,
+    })
+    expect(await read(url)).toMatchObject({ ok: false, code: 'unsupported' })
+
+    configureSourceControlSettingsAccess({
+      read: async () => ({
+        ...DEFAULT_SETTINGS,
+        sourceControlHostProviders: { 'git.example.com': 'github' },
+      }),
+      patch: async () => undefined,
+    })
+    expect(await read(url)).toEqual({ ok: true, value: CHECKS })
+    expect(driver.checks).toHaveBeenCalledWith({
+      repository: { ...REPOSITORY, host: 'git.example.com:8443' },
+      number: 7,
+    })
+  })
+
   it('refuses a section it does not know', async () => {
     await expect(dispatch('change-request:read', [{ url: URL }, 'files'])).rejects.toThrow()
   })
