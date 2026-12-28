@@ -34,17 +34,32 @@ function readAs({
   actions,
   permissions = null,
   behindBase = false,
+  autoMerge = false,
 }: {
   readonly state?: VcsChangeRequestDetails['state']
   readonly actions: ChangeRequestCapabilities['actions']
   readonly permissions?: ChangeRequestViewerPermissions | null
   readonly behindBase?: boolean
+  readonly autoMerge?: boolean
 }) {
-  const base = pageDetail({ actions, updateBranchMethods: ['merge'] })
+  const base = pageDetail({
+    actions,
+    updateBranchMethods: ['merge'],
+    mergeMethods: ['merge', 'squash'],
+  })
   if (!base.ok) throw new Error('The fixture reads.')
   const detail: ChangeRequestOutcome<ChangeRequestPageDetail> = {
     ok: true,
-    value: { ...base.value, permissions, detail: { ...base.value.detail, state, behindBase } },
+    value: {
+      ...base.value,
+      permissions,
+      detail: {
+        ...base.value.detail,
+        state,
+        behindBase,
+        autoMerge: { enabled: autoMerge, method: autoMerge ? 'squash' : null },
+      },
+    },
   }
   inspectorApi.getChangeRequestPanel.mockResolvedValue(panelSnapshot(requestDetails({ state })))
   answerReads({ detail })
@@ -171,5 +186,69 @@ describe('the inspector’s More actions', () => {
       await screen.findByText('GitHub says you may not close this pull request.'),
     ).toBeVisible()
     expect(screen.getAllByRole('alert').some((alert) => alert.textContent !== '')).toBe(true)
+  })
+})
+
+describe('auto-merge in the inspector', () => {
+  const AUTO_MERGE = ['merge', 'enable-auto-merge', 'disable-auto-merge'] as const
+
+  beforeEach(() => {
+    resetInspectorApi()
+  })
+
+  // Failed before `AutoMergeItem` joined `ChangeRequestMoreActions`: only the page offered it.
+  it('turns on with the method chosen beside Merge, pinned to the head the inspector shows', async () => {
+    readAs({ actions: [...AUTO_MERGE] })
+    await showPanel()
+    await userEvent.setup().selectOptions(screen.getByLabelText('Merge method'), 'squash')
+    const { user, menu } = await openMenu()
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'Merge when checks pass' }))
+
+    expect(inspectorApi.writeChangeRequest).toHaveBeenCalledWith(
+      { url: REQUEST_URL },
+      { action: 'enable-auto-merge', method: 'squash', expectedHeadCommit: 'abcdef1234567890' },
+    )
+  })
+
+  it('turns off once it is on', async () => {
+    readAs({ actions: [...AUTO_MERGE], autoMerge: true })
+    await showPanel()
+    const { user, menu } = await openMenu()
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'Turn off auto-merge' }))
+
+    expect(inspectorApi.writeChangeRequest).toHaveBeenCalledWith(
+      { url: REQUEST_URL },
+      { action: 'disable-auto-merge' },
+    )
+  })
+
+  it('names the host when new commits arrived, since the inspector has no Commits tab', async () => {
+    readAs({ actions: [...AUTO_MERGE] })
+    inspectorApi.writeChangeRequest.mockResolvedValue({
+      status: 'head-moved',
+      headCommit: '1234567fedcba',
+      message: 'The head moved.',
+    })
+    await showPanel()
+    const { user, menu } = await openMenu()
+
+    await user.click(within(menu).getByRole('menuitem', { name: 'Merge when checks pass' }))
+
+    expect(
+      await screen.findByText(
+        'New commits arrived (now at 1234567), so auto-merge was not turned on. Look at them on GitHub, then try again.',
+      ),
+    ).toBeVisible()
+  })
+
+  it('is not offered where the host cannot switch it', async () => {
+    readAs({ actions: ['merge', 'close'] })
+    await showPanel()
+
+    const { menu } = await openMenu()
+
+    expect(itemNames(menu)).toEqual(['Close pull request'])
   })
 })

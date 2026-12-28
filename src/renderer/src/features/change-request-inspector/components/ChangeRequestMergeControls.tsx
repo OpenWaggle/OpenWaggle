@@ -9,7 +9,7 @@ import { Select } from '@/shared/ui/Select'
 import { MERGE_METHOD_LABEL } from '../model/merge-method-labels'
 import { ChangeRequestMoreActions } from './ChangeRequestMoreActions'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
-import { openOnLabel } from './inspector-links'
+import { openOnLabel, providerName } from './inspector-links'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
 import { useInspectorWrite } from './use-inspector-write'
 
@@ -73,8 +73,9 @@ function offersMethod(selected: VcsChangeRequestDetails) {
 }
 
 /** What the last write from "More actions" answered, when it needs saying: a refusal or a failure. */
-function WriteAnswer({ write }: { readonly write: DetailWrite }) {
-  const sentence = write.answer === null ? null : answerSentence(write.answer)
+function WriteAnswer({ write, site }: { readonly write: DetailWrite; readonly site: string }) {
+  // The inspector has no Commits or Code tab: new commits are read on the host.
+  const sentence = write.answer === null ? null : answerSentence(write.answer, `on ${site}`)
   return (
     <div role="alert" className="empty:hidden">
       {sentence === null ? null : <p className="text-xs text-error-text">{sentence}</p>}
@@ -145,8 +146,21 @@ function SelectedMergeControls({
   const reason = controller.mergeDisabledReason
   const showsReason = reason !== null && verdictId === null && !finished
   const merges = !finished && offersMethod(selected)
+  const head = selected.headCommit
   const actions = (
-    <ChangeRequestMoreActions page={detail?.ok === true ? detail.value : null} write={write} />
+    <ChangeRequestMoreActions
+      page={detail?.ok === true ? detail.value : null}
+      write={write}
+      autoMergeStart={
+        head
+          ? {
+              action: 'enable-auto-merge',
+              method: controller.effectiveMethod,
+              expectedHeadCommit: head,
+            }
+          : null
+      }
+    />
   )
   return (
     <div className="mt-3 space-y-2">
@@ -164,7 +178,10 @@ function SelectedMergeControls({
         </p>
       ) : null}
       <MergeStatus controller={controller} />
-      <WriteAnswer write={write} />
+      <WriteAnswer
+        write={write}
+        site={providerName(controller.snapshot?.provider.id ?? null, selected.url)}
+      />
       <WebsiteRow controller={controller} selected={selected} actions={merges ? null : actions} />
     </div>
   )
