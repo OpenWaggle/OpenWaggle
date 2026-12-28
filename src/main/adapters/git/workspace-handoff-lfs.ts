@@ -89,7 +89,7 @@ export async function holdsLfsObject(objectsFolder: string, pointer: LfsPointer)
   const held = await withFileSystem((fs) => fs.stat(lfsObjectFile(objectsFolder, pointer))).catch(
     () => null,
   )
-  return held !== null && held.type === 'File' && fileSizeBytes(held) === pointer.size
+  return held?.type === 'File' && fileSizeBytes(held) === pointer.size
 }
 
 async function batch(cwd: string, format: readonly string[], blobs: readonly string[]) {

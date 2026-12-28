@@ -222,8 +222,7 @@ function resolveTrackedPushRef(
   const ref: ResolvedPushRef = {
     ok: true,
     upstream: ownBranch,
-    replacesUpstream:
-      upstream !== null && upstream.remote === remote && upstream.branch !== branchName,
+    replacesUpstream: upstream?.remote === remote && upstream.branch !== branchName,
   }
   return ref
 }
