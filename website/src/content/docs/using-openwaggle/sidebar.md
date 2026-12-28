@@ -39,7 +39,7 @@ To hide the sidebar, click **Hide sidebar** or press `Cmd+B` on macOS or `Ctrl+B
 
 ### When the window is short
 
-The sidebar itself never scrolls. When the window is too short for everything, **Projects** keeps room for five rows and the other sections give up space in this order:
+The sidebar itself never scrolls. When the window is too short for everything, **Projects** keeps room for four rows and the other sections give up space in this order:
 
 1. **Pages** moves its rows into **More**, one at a time, until only **More** is left.
 2. **Chats** gives up rows, down to two.
@@ -128,38 +128,44 @@ To clear a **Done** count, open the session.
 
 ## Read a session's row
 
-A row is one line: an icon for the session's state, its title and the time of its last activity. A session linked to a pull or merge request also shows that request's glyph before the time. A Queen's row also shows how many workers it has, and a popped-out session shows the pop-out icon. Point at a row to see its actions, and a tooltip with its state, what the agent is doing and its branch.
+Each of **Pinned**, **Projects** and **Chats** chooses one of three row layouts:
 
-Rows that need you, in the **Input**, **Interrupted** or **Error** state, also have a bar on their left edge.
+- **1-Line** shows the status icon when non-idle, the title and the time of last activity on one line. A session linked to a pull or merge request shows its glyph before the time, a Queen shows its worker count, and a popped-out session shows the pop-out icon.
+- **Compact** adds a second bar under the title for the workspace branch, divergence, worktree diff delta, running terminals, Queen worker badge and linked pull request.
+- **3-Zone** puts a dedicated status and timing strip above the title, gives the title the full width of the card, and shows telemetry in the bottom bar.
+
+New installs start with **3-Zone** in **Projects** and **Compact** in **Pinned** and **Chats**. Plain idle cards without a pull request, Queen workers, divergence, worktree diff or running terminals auto-fold to one line until you turn **Auto-fold quiet idle** off.
+
+Rows that need your action, in the **Needs you**, **Interrupted** or **Error** state, carry a left-edge bar and directional tint. Active runs stay on a neutral card with a moving bottom progress line and elapsed time. Hover a row to reach **Inspect**, **Pin**, **Archive** (with an **Undo** toast), **Pop out** and the **...** menu.
 
 ### Turn on detailed rows
 
-Each of **Pinned**, **Projects** and **Chats** has a **Detailed rows** button on its heading. Turn it on to give that section's rows a second line with the state, what the agent is doing, the branch and the icons below. Each section remembers its own choice, and all three start off.
+Each of **Pinned**, **Projects** and **Chats** has a **Row display options** button on its heading. Clicking it opens a panel beside the sidebar so you can watch rows update as you pick **1-Line**, **Compact** or **3-Zone**, toggle **Auto-fold quiet idle**, **Worktree diff (+/−)** and **Status tint & shimmer**, or jump to **Settings > Appearance > Sidebar session rows** for every display and merged-request cleanup option.
 
 ![The jotter project with Detailed rows on and outlined, its sessions showing Error, Working, Input, Done and Interrupted with their branches](/screenshots/sidebar-states.png)
 
 | State | Meaning |
 |-------|---------|
-| Input | The agent needs an answer from you. |
-| Working or Connecting | Work is in progress. The row may also name the activity, such as Testing. |
+| Needs you | The agent needs approval or an answer from you. |
+| Working or Connecting | Work is in progress. The card shows the active phase and elapsed run time. |
 | Checks running | The agent is idle, and a pull request it watches is still running checks. The tooltip says **Working while checks run**. |
 | Interrupted | Work stopped before it finished. Open the session to decide how to continue. |
 | Error | A request or action failed. Open the session for details. |
 | Waggle | A Sequential Waggle with two agents is running. |
-| Done | Work finished while you were away. |
+| Done | Work finished while you were away, with the last turn's duration. |
 
 An idle session has no state label.
 
-A session with [workers](/docs/using-openwaggle/hives-and-sessions) also shows **Working** while any worker below it is running, and **Done** when the last of them finishes while you are away.
+A session with [workers](/docs/using-openwaggle/hives-and-sessions) also shows **Working** while any worker below it is running, and **Done** when the last of them finishes while you are away. Click a Queen card's worker badge to open a compact drawer listing only the workers that currently need you or are running, with a link to the full Hive panel.
 
 Hover an icon for details about where the session works:
 
 | Icon | Meaning |
 |------|---------|
-| Chess queen | The session is a Hive's Queen. The count beside it is its direct workers. See [Hives and sessions](/docs/using-openwaggle/hives-and-sessions). |
+| Chess queen | The session is a Hive's Queen. The count beside it is its direct workers, and an orange dot counts workers that need you. See [Hives and sessions](/docs/using-openwaggle/hives-and-sessions). |
 | Pickaxe | The session is a Hive worker. A count beside it is the workers it started itself. |
-| Branch | The tooltip names the Git branch. |
-| Split | The session works in its own worktree, not in the folder you opened. |
+| Branch | The Git branch name shown beside the icon. |
+| Split | The session works in its own worktree, not in the folder you opened. Isolated worktrees also show `+n -m` line diffs. |
 | List tree | The conversation has more than one branch. The count is beside it. |
 | `↑n` `↓n` | Commits ahead of and behind the branch's upstream. |
 
@@ -169,7 +175,9 @@ Conversation branches are other paths through the conversation, not Git branches
 
 A session linked to a pull or merge request shows one request's glyph on its row, in the colour of its state: green when open, gray for a draft, purple when merged and red when closed. An open or draft request comes before a merged or closed one, and the branch's own request before the others. A request on a host OpenWaggle can't read shows a link glyph, but only when the session links nothing else, since any real request comes first.
 
-A red dot on the glyph means the request's checks failed or a reviewer requested changes. Checks that failed on a merged or closed request add no dot. With **Detailed rows** on, the glyph also shows the number and state, such as **#212 Open**, and **+2** when the session links two more.
+A red dot on the glyph means the request's checks failed or a reviewer requested changes. Checks that failed on a merged or closed request add no dot. In **Compact** and **3-Zone** layouts, the glyph also shows the number and state, such as **#212 Open**, and **+2** when the session links two more.
+
+When idle, unpinned project sessions have merged requests, a cleanup banner appears under the project heading with a one-click **Archive** button and an **Undo** toast. You can turn off the banner or turn on automatic archiving for merged idle sessions in **Settings > Appearance > Sidebar session rows**.
 
 Point at the glyph, or press it, to open its card, **Linked to this session**. The card lists every request the session links, the main one first. Each shows its state, its review, which checks failed or how many still run, its unresolved comments, and whether OpenWaggle watches it. Click a title to open the request where your requests open, the inspector unless you changed it. Click a number to open the request on its website. When the main request merged, the card says **This session's pull request merged.** and offers **Archive session**.
 
@@ -179,9 +187,9 @@ Point at the glyph, or press it, to open its card, **Linked to this session**. T
 
 The controls on each section's heading are always visible.
 
-- **Projects** has **Detailed rows**, **Open project folder** and **Projects options**.
-- **Chats** has **Detailed rows**, **New chat** and **Chats options**.
-- **Pinned** has **Detailed rows** and **Pinned options**.
+- **Projects** has **Row display options**, **Open project folder** and **Projects options**.
+- **Chats** has **Row display options**, **New chat** and **Chats options**.
+- **Pinned** has **Row display options** and **Pinned options**.
 
 ### Swap Projects and Chats
 
@@ -193,7 +201,7 @@ The controls on each section's heading are always visible.
 
 **Pinned options** has its own sort: **Manual**, **Recent**, **Oldest** or **Name (A->Z)**. With **Manual**, drag the pinned rows into the order you want. `Cmd+1` to `Cmd+9` on macOS, or `Ctrl+1` to `Ctrl+9` on Windows and Linux, open the first nine pinned sessions in the order **Pinned** shows them.
 
-OpenWaggle remembers the sorts, which projects you collapsed, the order of **Projects** and **Chats**, the height of **Chats**, your page order, which of **Pages**, **Projects** and **Chats** you folded, and each section's **Detailed rows** between launches. [Data and file locations](/docs/reference/data-locations) says where.
+OpenWaggle remembers the sorts, which projects you collapsed, the order of **Projects** and **Chats**, the height of **Chats**, your page order, which of **Pages**, **Projects** and **Chats** you folded, and each section's row layout and display preferences between launches. [Data and file locations](/docs/reference/data-locations) says where.
 
 ## Find and restore archived sessions
 
