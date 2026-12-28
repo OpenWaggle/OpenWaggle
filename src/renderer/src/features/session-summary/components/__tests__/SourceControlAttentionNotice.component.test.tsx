@@ -262,6 +262,47 @@ describe('SourceControlAttentionNotice', () => {
     )
   })
 
+  it('lets a user change the provider inline when a non-public host is misdetected', async () => {
+    const { onRecheck } = renderNotice(NOT_SIGNED_IN)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Wrong provider?' }))
+    expect(
+      screen.getByText('Is github.example.com GitHub, GitLab or TanStack Source?'),
+    ).toBeInTheDocument()
+
+    // Cancel returns to the sign-in notice without saving.
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(screen.getByText('Not signed in to github.example.com')).toBeInTheDocument()
+    expect(mocks.configureSourceControl).not.toHaveBeenCalled()
+
+    // Picking a provider saves the choice and rechecks.
+    fireEvent.click(screen.getByRole('button', { name: 'Wrong provider?' }))
+    fireEvent.click(screen.getByRole('button', { name: 'TanStack Source' }))
+
+    await waitFor(() => expect(onRecheck).toHaveBeenCalledOnce())
+    expect(mocks.configureSourceControl).toHaveBeenCalledWith({
+      kind: 'set-host-provider',
+      host: 'github.example.com',
+      provider: 'tanstack-source',
+    })
+    expect(screen.getByRole('region', { name: 'Change request setup' })).toHaveFocus()
+  })
+
+  it.each([
+    ['github.com', 'github', 'gh'],
+    ['gitlab.com', 'gitlab', 'glab'],
+    ['source.tanstack.com', 'tanstack-source', 'src'],
+  ] as const)('hides Wrong provider? on known public host %s', (host, provider, cli) => {
+    renderNotice({
+      kind: 'cli-missing',
+      provider,
+      host,
+      cli,
+    })
+
+    expect(screen.queryByRole('button', { name: 'Wrong provider?' })).toBeNull()
+  })
+
   it.each([
     ['https://gitlab.com/o/r', 'Open on GitLab'],
     ['https://git.corp.example/o/r', 'Open on git.corp.example'],
