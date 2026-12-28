@@ -57,15 +57,21 @@ describe('useAgentDefinitions', () => {
     act(() => settleToggle())
 
     await waitFor(() =>
-      expect(invalidate).toHaveBeenCalledWith({
-        queryKey: queryKeys.agentDefinitions('/tmp/alpha'),
-        exact: true,
-      }),
+      expect(invalidate).toHaveBeenCalledWith(
+        {
+          queryKey: queryKeys.agentDefinitions('/tmp/alpha'),
+          exact: true,
+        },
+        { throwOnError: true },
+      ),
     )
-    expect(invalidate).not.toHaveBeenCalledWith({
-      queryKey: queryKeys.agentDefinitions('/tmp/beta'),
-      exact: true,
-    })
+    expect(invalidate).not.toHaveBeenCalledWith(
+      {
+        queryKey: queryKeys.agentDefinitions('/tmp/beta'),
+        exact: true,
+      },
+      { throwOnError: true },
+    )
   })
 
   it('moves the switch at the click and keeps it there while the Host answers', async () => {
