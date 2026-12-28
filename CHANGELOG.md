@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **sidebar:** redesign session rows with flush three-density cards ([#777](https://github.com/OpenWaggle/OpenWaggle/pull/777))
 - **shell:** float the app's notices so none moves the layout ([#764](https://github.com/OpenWaggle/OpenWaggle/pull/764))
 - **pull-requests:** show a request synced between GitHub and TanStack Source as one row ([#775](https://github.com/OpenWaggle/OpenWaggle/pull/775))
 - **session-host:** restart a stale Session Host from the app ([#763](https://github.com/OpenWaggle/OpenWaggle/pull/763))
