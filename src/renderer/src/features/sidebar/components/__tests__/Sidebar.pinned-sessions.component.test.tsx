@@ -144,7 +144,10 @@ function resetStores(pins: readonly PinnedSession[]) {
   useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
   usePinnedSessionsStore.setState({ pins, sortMode: 'manual' })
   useSidebarFilterStore.setState({ query: '' })
-  useSidebarViewStore.setState({ detailedRows: DEFAULT_DETAILED_ROWS })
+  useSidebarViewStore.setState({
+    rowDensity: { pinned: 'oneline', projects: 'oneline', chats: 'oneline' },
+    detailedRows: DEFAULT_DETAILED_ROWS,
+  })
 }
 
 const pinnedSection = () => screen.getByRole('region', { name: 'Pinned sessions' })

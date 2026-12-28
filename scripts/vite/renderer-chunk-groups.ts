@@ -1,106 +1,84 @@
 import type { Rolldown } from 'vite'
+import { FIRST_LOAD_SHARED_MODULES } from './first-load-shared-modules'
 
 /**
- * The `first-load-shared` group's modules. A member imports packages, other members, or app code
- * whose chunk never imports the group back (today the `ipc` and `right-panel-catalog` chunks), so
- * the group's chunk sits under every chunk that imports it. A member that imports app code a low
- * chunk shares pulls that chunk under the group while the low chunks the other members serve
- * import the group: the chunks import each other, and the one entered first runs after a chunk
- * that reads it. #736 blanked the window that way (.agents/memory/source-control.md, "PR 3 of
- * #702's renderer budgets"). Add a module with what it imports,
- * or leave it out: the build fails when the group's chunk sits in any chunk cycle, harmless or not
- * (`ACYCLIC_RENDERER_CHUNKS`, chunk-evaluation-order-plugin.ts).
- */
-const FIRST_LOAD_SHARED_MODULES = [
-  'node_modules/effect/dist/Brand.js',
-  ...[
-    'build-identity-runtime',
-    'canonical-json',
-    'constants/time',
-    'domain/running-workers',
-    'domain/session-host-unreachable',
-    'session-input-limits',
-    'types/brand',
-    'types/project-actions',
-    'types/right-panel-surface-id',
-    'types/session-query',
-    'types/shortcut-catalog',
-    'types/shortcut-contract',
-    'types/shortcut-defaults',
-    'types/shortcut-rule-helpers',
-    'utils/automatic-worktree-removal',
-    'utils/code-point-length',
-    'utils/object-shape',
-    'utils/project-action-shortcut-when',
-    'utils/project-action-shortcuts',
-    'utils/regex-named-groups',
-    'utils/session-link',
-    'utils/shortcut-rules',
-    'utils/validation',
-    'utils/worktree',
-  ].map((module) => `src/shared/${module}.ts`),
-  ...[
-    'features/settings/lib/right-panel-surface-shortcuts',
-    'features/terminal/lib/terminal-event-owner-alias',
-    'queries/query-keys',
-    'shared/hooks/hotkey-input-policy',
-    'shared/hooks/useClickOutside',
-    'shared/hooks/useEscapeHotkey',
-    'shared/hooks/useKeepPanelInsideWindow',
-    'shared/hooks/useMenuKeyboard',
-    'shared/hooks/useNow',
-    'shared/hooks/usePopover',
-    'shared/hooks/useTopLayerPopover',
-    'shared/hooks/useStaleSessionHost',
-    'shared/hooks/useUpdateStatus',
-    'shared/lib/browser-preview-owner-work',
-    'shared/lib/cn',
-    'shared/lib/ipc-error-message',
-    'shared/lib/panel-fit',
-    'shared/lib/right-panel-surfaces',
-    'shared/lib/shortcut-display',
-    'shared/lib/window-buttons',
-    'shell/desktop-native-admission-store',
-    'shell/useFullscreen',
-    'shell/workspace-browser-close',
-  ].map((module) => `src/renderer/src/${module}.ts`),
-  // The menus' Popover, with the hooks above, which import only React and each other.
-  'src/renderer/src/shared/ui/Popover.tsx',
-]
-
-/**
- * The packages `first-load-shared` takes whole: the query runtime, Zustand's middleware and
- * ts-match, which the first load shares with most lazy surfaces and which import no app code.
+ * The packages `first-load-shared` takes whole: the query and router runtimes, Zustand's middleware
+ * and ts-match, which the first load shares with most lazy surfaces and which import no app code.
  * Rolldown chunks a module by the set of lazy chunks that import it, so a new lazy page that reads
- * a query split these into chunks of their own (the Pull requests page added four, #702). The
- * router's query integration comes with the query runtime: it reaches `dehydrateQuery` only on a
- * server, a branch the minifier drops within one chunk, while across chunks the export kept that
- * function (about 430 bytes) in the first load. In a group of their own beside this one they cost
- * a request before chat ready and about 650 bytes of imports and longer names.
+ * a query or router hook split these into chunks of their own (the Pull requests page added four,
+ * #702; deferred sidebar surfaces split the router hooks, #777). The router's query integration
+ * comes with the query runtime: it reaches `dehydrateQuery` only on a server, a branch the minifier
+ * drops within one chunk, while across chunks the export kept that function (about 430 bytes) in
+ * the first load. In a group of their own beside this one they cost a request before chat ready and
+ * about 650 bytes of imports and longer names.
  */
 const FIRST_LOAD_PACKAGES =
-  /node_modules[\\/](?:@openwaggle[\\/]ts-match[\\/]|@tanstack[\\/](?:react-query|query-core|react-router-ssr-query|router-ssr-query-core)[\\/]|zustand[\\/]esm[\\/]middleware)/
+  /node_modules[\\/](?:@openwaggle[\\/]ts-match[\\/]|@tanstack[\\/](?:react-query|query-core|react-router-ssr-query|router-ssr-query-core)[\\/]|effect[\\/]dist[\\/]|zustand[\\/]esm[\\/]middleware)/
+
+/**
+ * React's runtime packages (`react`, `react/jsx-runtime`, `react/compiler-runtime`, `react-dom`),
+ * `zustand` core, and the initial `lucide-react` runtime + icons sit strictly below every app and
+ * library chunk (`router-runtime`, `first-load-shared`), eliminating separate runtime/icon chunk
+ * requests and collapsing hundreds of cross-chunk runtime and icon import statements with zero
+ * risk of chunk cycles. Non-initial icons stay out because this group requires `tags: ['$initial']`.
+ */
+const REACT_RUNTIME_PACKAGES =
+  /node_modules[\\/](?:react[\\/]|react-dom[\\/](?:index\.js|cjs[\\/]react-dom\.production\.js)|lucide-react[\\/]dist[\\/]esm[\\/]|zustand[\\/]esm[\\/](?:vanilla|react)\.mjs)/
+
+/**
+ * TanStack Router's shared hook & core runtime sits strictly between `react-runtime` and
+ * `first-load-shared` (importing only `rolldown-runtime` and `react-runtime`). Without its own
+ * group, each router hook shared with lazy surfaces (`useNavigate`, `useMatch`, `useRouterState`,
+ * `useSearch`, `useParams`) splits into a separate 200-550 byte chunk.
+ */
+const ROUTER_RUNTIME_PACKAGES =
+  /node_modules[\\/](?:@tanstack[\\/](?:react-router[\\/]dist[\\/]esm[\\/](?:matchContext|routerContext|useMatch|useNavigate|useParams|useRouter|useRouterState|useSearch|utils)\.js|router-core[\\/]dist[\\/]esm[\\/](?:invariant|load-client|new-process-route-tree|not-found|path|qss|redirect|rewrite|root|router|scroll-restoration|searchParams|sieve-cache|stores|utils)\.js|react-store[\\/]dist[\\/]useSelector\.js|history[\\/]dist[\\/]esm[\\/]index\.js)|use-sync-external-store[\\/])/
 
 /**
  * The chunks that must sit in no chunk cycle, whatever reads what: the build fails when one does
  * (chunk-evaluation-order-plugin.ts).
  */
-export const ACYCLIC_RENDERER_CHUNKS = ['first-load-shared']
+export const ACYCLIC_RENDERER_CHUNKS = ['react-runtime', 'router-runtime', 'first-load-shared']
 
 /** The renderer's manual chunk groups (`output.codeSplitting.groups`). */
 export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
+  {
+    name: 'react-runtime',
+    test: REACT_RUNTIME_PACKAGES,
+    tags: ['$initial'],
+    includeDependenciesRecursively: false,
+  },
+  {
+    name: 'router-runtime',
+    test: ROUTER_RUNTIME_PACKAGES,
+    tags: ['$initial'],
+    includeDependenciesRecursively: false,
+  },
   /**
-   * Every icon the page's first load imports goes in one chunk. Rolldown chunks a module by the
-   * set of lazy chunks that also import it, so each icon a lazy surface shared with the first load
-   * was a chunk of its own: about forty of the 300-byte requests before a chat is ready.
-   * `index.html` loads all of them anyway, so one chunk loads the same bytes. Only the icon modules
-   * are grouped: their dependencies (the icon factory, React) stay in their own chunks, and an icon
-   * only lazy surfaces use stays with them.
+   * Shared non-initial UI primitives, helpers, and icons already loaded by the chat surface and
+   * reused across lazy modals and pages.
    */
   {
-    name: 'icons',
-    test: /node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
-    tags: ['$initial'],
+    name: 'chat-shared-ui',
+    test: /(?:src[\\/]shared[\\/]utils[\\/]source-control-presentation\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]terminal-shell\.ts$|features[\\/]session-summary[\\/]model[\\/]session-summary-layout\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-right|circle-exclamation-point|heart-pulse|link-horizontal|minus|radio|rotate-cw|send|shield-check|square-arrow-up-right-exit|square-pen|upload)\.mjs$)/,
+    includeDependenciesRecursively: false,
+  },
+  /**
+   * Small non-initial UI primitives, helpers, and icons shared across secondary pages and dialogs
+   * (Settings, Onboarding, Hive, Pull Requests) without touching the initial or chat bundles.
+   */
+  {
+    name: 'lazy-shared-ui',
+    test: /(?:src[\\/]shared[\\/]utils[\\/]change-request-url\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|queries[\\/](?:linked-change-request-keys|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|plug-zap|star)\.mjs$)/,
+    includeDependenciesRecursively: false,
+  },
+  /**
+   * Non-initial change-request query and inspector helpers shared between the Pull Requests page
+   * and the change-request detail/inspector surfaces.
+   */
+  {
+    name: 'change-request-shared',
+    test: /src[\\/]renderer[\\/]src[\\/](?:queries[\\/]change-request-(?:check-reruns|figure-counts|linked-sessions|page|page-events|page-keys|page-sections|page-writes|read-rounds|reads|refresh)\.ts$|features[\\/]change-request-inspector[\\/](?:model[\\/](?:change-request-check-groups|change-request-merge-blockers|change-request-time|head-branch|merge-method-labels)\.ts$|components[\\/](?:ChangeRequestCheckRerun|ChangeRequestCheckRow|ChangeRequestReadFailure|change-request-write-parts|inspector-links)\.tsx$))/,
     includeDependenciesRecursively: false,
   },
   /**
@@ -116,6 +94,16 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
     name: 'sidebar',
     test: /src[\\/]renderer[\\/]src[\\/](?:features[\\/]sidebar[\\/]|features[\\/]session-summary[\\/]lib[\\/]load-session-summary-components\.ts|shared[\\/]lib[\\/]sidebar-page|queries[\\/]usage-cost\.ts|features[\\/]usage-cost[\\/](?:lib[\\/]usage-cost-format|hooks[\\/]use-today-spend)\.ts|features[\\/]pull-requests[\\/](?:index\.ts|pull-requests-loaders\.tsx)|routes[\\/]-sidebar-page-route-(?:surface\.tsx|search\.ts)|shell[\\/]SidebarPageFrame\.tsx|shared[\\/]ui[\\/]SidebarPageHeaderSlot\.tsx)/,
     tags: ['$initial'],
+    includeDependenciesRecursively: false,
+  },
+  /**
+   * Non-initial sidebar surfaces (loaded lazily on interaction or when change requests/branches/
+   * updates appear) share one chunk in production so direct per-file `lazy(() => import(...))`
+   * calls stay fast in Vitest without splitting the production build into ten tiny chunks.
+   */
+  {
+    name: 'sidebar-deferred',
+    test: /src[\\/]renderer[\\/]src[\\/]features[\\/]sidebar[\\/](?:components[\\/](?:MoveChatToProjectDialog|RowMenuDialogPortal|SessionDeleteDialog|SessionQueenWorkersDrawer|SessionRowHoverInspector|SessionRowInspectCard|SidebarAutoArchiveMergedRunner|SidebarBranchRows|SidebarDisplayPopover|SidebarParallelWaggleGroup|SidebarProjectActionsMenu|SidebarProjectMergedStrip|SidebarUpdateChip|open-session-hive-panel)\.tsx?$|hooks[\\/](?:sidebar-merged-archive|useAutoArchiveMergedSessions)\.ts$|lib[\\/]sidebar-merged-cleanup\.ts$)/,
     includeDependenciesRecursively: false,
   },
   /**

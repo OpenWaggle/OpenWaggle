@@ -15,7 +15,7 @@ import {
   Sparkles,
   Trash2,
 } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useSessionNotificationMute } from '@/features/desktop-notifications'
 import { useSessionTitleRegeneration } from '@/features/session-title'
 import { copySessionLink } from '@/features/sessions/commands'
@@ -28,7 +28,13 @@ import type { SidebarSessionActions } from '../model'
 import { ChatMoveDialog, MoveToProjectItem, useChatMove } from './SessionChatMoveMenu'
 import { SessionMenuButton } from './SessionMenuButton'
 import { SessionPopOutMenuItem } from './SessionRowPopOutButton'
-import { SessionDeleteDialog, type SessionDeleteDialogKind } from './SessionDeleteDialog'
+import type { SessionDeleteDialogKind } from './SessionDeleteDialog'
+
+const LazySessionDeleteDialog = lazy(() =>
+  import('./SessionDeleteDialog').then((module) => ({
+    default: module.SessionDeleteDialog,
+  })),
+)
 
 interface SessionItemContextMenuProps {
   readonly open: boolean
@@ -131,17 +137,19 @@ function useSessionDeleteConfirmation(input: {
   }
 
   const dialog = dialogKind ? (
-    <SessionDeleteDialog
-      sessionId={sessionId}
-      title={state.title ?? ''}
-      kind={dialogKind}
-      directWorkerCount={state.directWorkerCount ?? 0}
-      onCancel={() => setDialogKind(null)}
-      onDelete={(choice) => {
-        setDialogKind(null)
-        actions.delete(sessionId, choice)
-      }}
-    />
+    <Suspense fallback={null}>
+      <LazySessionDeleteDialog
+        sessionId={sessionId}
+        title={state.title ?? ''}
+        kind={dialogKind}
+        directWorkerCount={state.directWorkerCount ?? 0}
+        onCancel={() => setDialogKind(null)}
+        onDelete={(choice) => {
+          setDialogKind(null)
+          actions.delete(sessionId, choice)
+        }}
+      />
+    </Suspense>
   ) : null
   return { confirm, dialog }
 }

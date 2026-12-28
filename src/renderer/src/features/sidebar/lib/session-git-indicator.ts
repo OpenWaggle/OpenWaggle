@@ -1,4 +1,32 @@
-import type { GitStatusSummary } from '@shared/types/git'
+import type { GitStatusSummary, WorkspaceKind } from '@shared/types/git'
+
+/**
+ * Line diff stats for an isolated worktree Session.
+ *
+ * Intentionally absent for local-checkout sessions: multiple local sessions share one working
+ * tree, so showing uncommitted stats there would repeat identical numbers on every row.
+ */
+export interface SessionWorktreeDiff {
+  readonly additions: number
+  readonly deletions: number
+  readonly description: string
+}
+
+export function buildSessionWorktreeDiff(
+  status: GitStatusSummary | null | undefined,
+  workspaceKind: WorkspaceKind | undefined,
+) {
+  if (workspaceKind !== 'worktree' || !status) return null
+  const additions = Math.max(0, status.additions)
+  const deletions = Math.max(0, status.deletions)
+  if (additions === 0 && deletions === 0) return null
+  const diff: SessionWorktreeDiff = {
+    additions,
+    deletions,
+    description: `+${String(additions)} additions, -${String(deletions)} deletions in worktree`,
+  }
+  return diff
+}
 
 /**
  * What a session's row shows about its working tree at a glance.

@@ -1,7 +1,10 @@
+import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
+import { useSidebarChangeRequestStore } from '../../state/sidebar-change-request-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
 import { Sidebar } from '../Sidebar'
 import {
@@ -39,6 +42,7 @@ const options = () =>
 
 beforeEach(() => {
   resetSearchStores()
+  useSidebarChangeRequestStore.setState({ rows: new Map(), host: null, linked: null })
   navigateMock.mockReset()
 })
 
@@ -99,6 +103,43 @@ describe('Sidebar search lists, it does not narrow (ADR 0093, decision 11)', () 
 
     expect(options()).toHaveLength(0)
     expect(screen.getByText('No sessions match')).toBeInTheDocument()
+  })
+
+  it('renders a non-interactive change-request badge with GitLab !N syntax and no nested button inside role="option"', () => {
+    const target = useChatStore.getState().sessions.find((item) => item.title === 'Run an audit')
+    if (target === undefined) throw new Error('Expected seeded audit session')
+    const main = fromPartial<LinkedChangeRequestGlyph>({
+      provider: 'gitlab',
+      url: 'https://gitlab.com/o/r/-/merge_requests/42',
+      number: 42,
+      state: 'open',
+    })
+    useSidebarChangeRequestStore.setState({
+      rows: new Map([
+        [
+          target.id,
+          {
+            sessionId: target.id,
+            main,
+            count: 1,
+            workingWhileChecksRun: false,
+            requests: [main],
+          },
+        ],
+      ]),
+      host: null,
+      linked: null,
+    })
+
+    render(<Sidebar />)
+    openSearch()
+    type('Run an audit')
+
+    const option = screen.getByRole('option', { name: /Run an audit/ })
+    const badge = option.querySelector('[data-qa="sidebar-search-change-request"]')
+    expect(badge).not.toBeNull()
+    expect(badge?.textContent).toBe('!42 Open')
+    expect(option.querySelectorAll('button')).toHaveLength(0)
   })
 
   it('moves a highlight with the arrows while focus stays in the field, and Enter opens it', () => {

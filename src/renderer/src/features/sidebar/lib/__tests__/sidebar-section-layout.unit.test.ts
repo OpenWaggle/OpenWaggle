@@ -177,8 +177,8 @@ describe('sidebarSectionLayout', () => {
       },
       projects: { minRows: 5, rowPx: SIDEBAR_ROW_PX.sessionOneLine, folded: false },
     }
-    // Pinned is 26 + 5 × 48 = 266 and Chats 26 + 2 × 32 + 6 = 96.
-    expect(at(194 + 266 + 96 + 176, pinnedTwoLine)).toMatchObject({
+    // Pinned is 26 + 5 × 52 = 286 and Chats 26 + 2 × 32 + 6 = 96.
+    expect(at(194 + 286 + 96 + 176, pinnedTwoLine)).toMatchObject({
       pagesShown: 5,
       pinnedRows: 5,
       chatsBodyPx: 64,

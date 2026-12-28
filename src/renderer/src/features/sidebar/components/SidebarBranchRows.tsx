@@ -31,7 +31,7 @@ interface BranchMenuController {
 
 function DraftBranchRow({ sourceLabel }: { readonly sourceLabel: string | null }) {
   return (
-    <div className="mx-2 flex h-7 items-center gap-2 rounded-md border border-dashed border-border pl-11 pr-3 text-left text-text-tertiary">
+    <div className="mx-2 flex h-7 items-center gap-2 rounded-md border border-dashed border-border pr-3 pl-5 text-left text-text-tertiary">
       <GitBranch className="size-3 shrink-0" />
       <span className="min-w-0 flex-1 truncate text-xs" title={sourceLabel ?? undefined}>
         {sourceLabel ? `Draft branch from “${sourceLabel}”` : 'Draft branch'}
@@ -156,7 +156,7 @@ function SidebarBranchItem({
   return (
     <div
       className={cn(
-        'group mx-2 flex h-7 items-center gap-2 rounded-md pl-11 pr-1.5 text-left transition-colors',
+        'group mx-2 flex h-7 items-center gap-2 rounded-md pr-1.5 pl-5 text-left transition-colors',
         row.isActive
           ? 'bg-bg-active text-text-primary'
           : 'text-text-tertiary hover:bg-bg-hover hover:text-text-secondary',
@@ -242,7 +242,7 @@ export function SidebarBranchRows({ sessionId, rows, actions }: SidebarBranchRow
   if (rows.length === 0) return null
 
   return (
-    <div className="mb-1 space-y-0.5">
+    <div className="relative mb-1 space-y-0.5 before:pointer-events-none before:absolute before:top-0 before:bottom-1 before:left-4 before:w-px before:bg-border-light">
       {rows.map((row) =>
         row.type === 'draft' ? (
           <DraftBranchRow key="draft" sourceLabel={row.sourceLabel} />

@@ -42,6 +42,7 @@ it('shows the deletion reason without transport details', async () => {
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast,
     showPersistentToast: vi.fn(),
+    showActionToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
     deleteSession: async () => {
       throw new Error(`Error invoking remote method 'sessions:delete': Error: ${reason}`)
@@ -81,6 +82,7 @@ it('refreshes a committed archive after cleanup fails and preserves that error i
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast,
     showPersistentToast: vi.fn(),
+    showActionToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
     deleteSession: vi.fn(async () => NOTHING_KEPT),
     loadChatSessions,
@@ -124,6 +126,7 @@ it.each(['archive', 'delete'] as const)(
       selectedModel: SupportedModelId('openai/gpt-5'),
       showToast: vi.fn(),
       showPersistentToast: vi.fn(),
+      showActionToast: vi.fn(),
       clearTransientDraftContext: vi.fn(),
       deleteSession: async () => {
         throw new Error('1 Worker could not be deleted.')
@@ -182,6 +185,7 @@ function archiveActions(
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast,
     showPersistentToast: vi.fn(),
+    showActionToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
     deleteSession: async (id) => {
       await input.deleteSession?.(id)

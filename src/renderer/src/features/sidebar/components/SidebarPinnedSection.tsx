@@ -2,6 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import { ArrowDownAZ, Calendar, Check, Clock, GripVertical } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import type { SidebarRowDensity } from '../constants/sidebar-layout'
 import {
   PINNED_SHORTCUT_LIMIT,
   type PinnedSessionRow,
@@ -103,7 +104,7 @@ export function SidebarPinnedSection({
   workerAttentionOf,
   onReorder,
 }: SidebarPinnedSectionProps) {
-  const detailed = useSidebarViewStore((state) => state.detailedRows.pinned)
+  const density = useSidebarViewStore((state) => state.rowDensity.pinned)
   if (rows.length === 0) return null
 
   const draggable = sort.mode === 'manual'
@@ -122,20 +123,22 @@ export function SidebarPinnedSection({
         <PinnedOptionsMenu sort={sort} />
       </SidebarSectionHead>
       <SidebarScroller maxHeightPx={visible.rows * visible.rowPx}>
-        <ul>
+        <ul className={density === 'oneline' ? 'space-y-0.5' : 'space-y-1'}>
           {rows.map((row, renderIndex) => (
             <PinnedSessionListItem
               key={String(row.session.id)}
               row={row}
-              place={{ index: renderIndex, count: rows.length, draggable, detailed }}
+              place={{ index: renderIndex, count: rows.length, draggable, density }}
               highlight={pinnedRowHighlight({
                 activeSessionId: active.sessionId,
                 activeHiveRootId: active.hiveRootId,
                 sessionId: String(row.session.id),
               })}
               projectLabel={
-                showProjectLabel && row.session.projectPath
-                  ? displayProjectName(row.session.projectPath)
+                showProjectLabel
+                  ? row.session.projectPath
+                    ? displayProjectName(row.session.projectPath)
+                    : 'Chat'
                   : ''
               }
               sessionActions={sessionActions}
@@ -187,7 +190,7 @@ function PinnedSessionListItem({
     readonly index: number
     readonly count: number
     readonly draggable: boolean
-    readonly detailed: boolean
+    readonly density: SidebarRowDensity
   }
   readonly highlight: SessionRowHighlight
   readonly projectLabel: string
@@ -210,7 +213,7 @@ function PinnedSessionListItem({
       highlight={highlight}
       actions={sessionActions}
       isPinned
-      detailed={place.detailed}
+      density={place.density}
       workerAttention={workerAttention}
       pinnedRow={{
         projectLabel,

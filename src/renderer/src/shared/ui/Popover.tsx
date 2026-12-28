@@ -13,7 +13,11 @@ import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { useKeepPanelInsideWindow } from '@/shared/hooks/useKeepPanelInsideWindow'
 import { useMenuKeyboard } from '@/shared/hooks/useMenuKeyboard'
 import { usePopover } from '@/shared/hooks/usePopover'
-import { type PopoverPlacement, useTopLayerPopover } from '@/shared/hooks/useTopLayerPopover'
+import {
+  type PanelPlacer,
+  type PopoverPlacement,
+  useTopLayerPopover,
+} from '@/shared/hooks/useTopLayerPopover'
 import { cn } from '@/shared/lib/cn'
 
 const placementClasses: Record<PopoverPlacement, string> = {
@@ -21,6 +25,14 @@ const placementClasses: Record<PopoverPlacement, string> = {
   'top-end': 'bottom-full right-0 mb-1',
   'bottom-start': 'top-full left-0 mt-1',
   'bottom-end': 'top-full right-0 mt-1',
+  'right-start': 'top-0 left-full ml-2',
+}
+
+function resolvePlacementClass(placement: PopoverPlacement | PanelPlacer, escapeClipping: boolean) {
+  if (typeof placement === 'function') {
+    return escapeClipping ? null : placementClasses['bottom-start']
+  }
+  return placementClasses[placement]
 }
 
 interface PopoverProps {
@@ -35,9 +47,9 @@ interface PopoverProps {
   /**
    * Dropdown placement relative to the trigger. A panel that would draw past the window's edge, or
    * past an ancestor that clips it, moves to the trigger's other edge or side instead
-   * (`useKeepPanelInsideWindow`).
+   * (`useKeepPanelInsideWindow`). Custom `PanelPlacer` functions require `escapeClipping`.
    */
-  placement?: PopoverPlacement
+  placement?: PopoverPlacement | PanelPlacer
   /** Keep menus usable inside clipped or scrolling panels through the native top layer. */
   escapeClipping?: boolean
   /** Additional classes for the dropdown panel. */
@@ -124,7 +136,7 @@ function usePopoverPanelPlacement(input: {
   readonly escapeClipping: boolean
   readonly containerRef: RefObject<HTMLDivElement | null>
   readonly panelRef: RefObject<HTMLElement | null>
-  readonly placement: PopoverPlacement
+  readonly placement: PopoverPlacement | PanelPlacer
 }) {
   const { open, escapeClipping, containerRef, panelRef, placement } = input
   useTopLayerPopover({ enabled: escapeClipping && open, containerRef, panelRef, placement })
@@ -152,7 +164,7 @@ function useDialogPanelFocus(
     // its first control as it shows. What opened it is then the trigger, the container's control
     // outside the panel.
     const restoreFocus =
-      active && panel.contains(active)
+      !active || active === document.body || panel.contains(active)
         ? ([...(containerRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find(
             (control) => !panel.contains(control),
           ) ?? null)
@@ -233,7 +245,7 @@ export function Popover({
    */
   const panelClass = cn(
     'no-drag absolute z-50 cursor-default rounded-lg border border-border-light bg-bg-secondary shadow-lg',
-    placementClasses[placement],
+    resolvePlacementClass(placement, escapeClipping),
     className,
   )
 

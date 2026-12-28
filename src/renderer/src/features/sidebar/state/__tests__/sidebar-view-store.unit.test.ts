@@ -231,6 +231,8 @@ describe('sidebar view store', () => {
       'pagesFolded',
       'projectExpandedByPath',
       'projectsFolded',
+      'rowDensity',
+      'rowDisplayPrefs',
       'sectionOrder',
       'sessionSortMode',
     ])

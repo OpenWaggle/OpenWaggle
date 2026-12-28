@@ -1,10 +1,16 @@
-import { ArrowDownToLine, ArrowUpToLine, Ellipsis, Plus, Rows2 } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowDownToLine, ArrowUpToLine, Ellipsis, Plus, SlidersHorizontal } from 'lucide-react'
+import { lazy, Suspense, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 import type { SidebarDetailedRowsSection, SidebarSectionOrder } from '../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SidebarIconButton } from './SidebarSectionHead'
+
+const LazySidebarDisplayPopover = lazy(() =>
+  import('./SidebarDisplayPopover').then((module) => ({
+    default: module.SidebarDisplayPopover,
+  })),
+)
 
 const SECTION_LABEL: Readonly<Record<SidebarDetailedRowsSection, string>> = {
   pinned: 'Pinned',
@@ -13,28 +19,47 @@ const SECTION_LABEL: Readonly<Record<SidebarDetailedRowsSection, string>> = {
 }
 
 /**
- * "Detailed rows" on a section heading (ADR 0093, decision 19): gives that section's Session rows
- * their second line, and only that section's. A toggle, so it says whether it is on, and its name
- * says which section it changes, since all three headings have one.
+ * Per-section Display popover trigger on the heading of Pinned, Projects, and Chats (ADR 0093,
+ * 2026-12-27 amendment). Loads the popover body lazily on first open so density controls and
+ * placement logic stay out of the sidebar's first-load chunk.
  */
 export function SidebarDetailedRowsButton({
   section,
 }: {
   readonly section: SidebarDetailedRowsSection
 }) {
-  const on = useSidebarViewStore((state) => state.detailedRows[section])
-  const toggle = useSidebarViewStore((state) => state.toggleDetailedRows)
-  return (
+  const [open, setOpen] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const density = useSidebarViewStore((state) => state.rowDensity[section])
+  const sectionName = SECTION_LABEL[section]
+  const trigger = (
     <SidebarIconButton
-      label={`Detailed rows in ${SECTION_LABEL[section]}`}
-      title="Detailed rows"
-      aria-pressed={on}
-      isActive={on}
+      label={`Row display options in ${sectionName}`}
+      title="Row display options"
+      aria-haspopup="dialog"
+      aria-expanded={open}
+      isActive={open || density !== 'oneline'}
       data-qa={`sidebar-detailed-rows-${section}`}
-      onClick={() => toggle(section)}
+      onClick={() => {
+        setLoaded(true)
+        setOpen((current) => !current)
+      }}
     >
-      <Rows2 aria-hidden="true" className="size-3.5" />
+      <SlidersHorizontal aria-hidden="true" className="size-3.5" />
     </SidebarIconButton>
+  )
+
+  if (!loaded) return trigger
+  return (
+    <Suspense fallback={trigger}>
+      <LazySidebarDisplayPopover
+        section={section}
+        sectionName={sectionName}
+        open={open}
+        onOpenChange={setOpen}
+        trigger={trigger}
+      />
+    </Suspense>
   )
 }
 
@@ -45,7 +70,6 @@ export function SidebarSectionOptionsMenu({
   onSetOpen,
   children,
 }: {
-  /** "Projects options": the trigger's name and the menu's. */
   readonly label: string
   readonly open: boolean
   readonly onSetOpen: (open: boolean) => void
@@ -70,7 +94,6 @@ export function SidebarSectionOptionsMenu({
   )
 }
 
-/** The order the item leads to, and what it says, from the side of the section it sits in. */
 function sectionOrderMove(section: 'projects' | 'chats', order: SidebarSectionOrder) {
   const first = (section === 'projects') === (order === 'projects-first')
   const other = section === 'projects' ? 'Chats' : 'Projects'
@@ -78,17 +101,11 @@ function sectionOrderMove(section: 'projects' | 'chats', order: SidebarSectionOr
   return { label: first ? `Move below ${other}` : `Move above ${other}`, next, downward: first }
 }
 
-/**
- * The Section order item in the Projects and Chats menus (ADR 0093, decision 14). It says where
- * the section goes, so the result shows as it is chosen. Picking it closes the menu and swaps the
- * two; the menu gives focus back to its trigger, which moved with its section.
- */
 export function SidebarSectionOrderItem({
   section,
   onDone,
 }: {
   readonly section: 'projects' | 'chats'
-  /** Closes the menu. */
   readonly onDone: () => void
 }) {
   const order = useSidebarViewStore((state) => state.sectionOrder)
@@ -114,10 +131,6 @@ export function SidebarSectionOrderItem({
   )
 }
 
-/**
- * The Chats heading's controls (ADR 0093, decisions 15 and 19): "Detailed rows", "New chat", and a
- * menu holding the Section order item. Chats has no sort of its own; the Projects sort orders it.
- */
 export function SidebarChatsHeadActions({ onNewChat }: { readonly onNewChat: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false)
   return (

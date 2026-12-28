@@ -64,6 +64,7 @@ beforeEach(() => {
     pagesFolded: false,
     projectsFolded: false,
     chatsFolded: false,
+    rowDensity: { pinned: 'oneline', projects: 'oneline', chats: 'oneline' },
   })
 })
 

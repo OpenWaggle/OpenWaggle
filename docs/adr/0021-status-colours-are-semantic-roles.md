@@ -60,6 +60,22 @@ The rule for adding a role: measure against `--color-bg-active`, not the resting
 
 `--color-review` is also the colour of a merged pull or merge request (#702), as its host draws one.
 
+## Amendment of 2026-12-27: Signal vs. Motion sidebar status mapping
+
+Measuring the redesigned sidebar cards exposed two hue collisions in the original status assignments: `awaiting-input` (`--color-info`, blue) visually collided with `working` (`--color-progress`, sky blue), and `waggle-running` (`--color-accent`, amber) visually collided with `interrupted` (`--color-warning`, orange).
+
+Sidebar rows, project Roll-up pips, and State strip chips now share one collision-free **Signal vs. Motion** mapping over the existing semantic roles:
+
+- **Needs me (only states that earn a left-fade surface tint and 3px left bar):**
+  - `awaiting-input` ("Needs approval" / "Needs answer" from `pendingInteractionKind`, or "Needs you") uses `--color-warning`.
+  - `interrupted` and `error` use `--color-error` (glyph/border/tint) and `--color-error-text` (small labels).
+- **Running on its own (neutral card surface + animated bottom shimmer hairline):**
+  - `working`, `connecting`, and `checks-running` use `--color-progress`.
+  - `waggle-running` uses `--color-review` (violet), cleanly separated from warnings and brand amber.
+- **Ready and quiet (neutral card surface, no tint):**
+  - `completed` uses `--color-success`.
+  - Active card selection uses neutral elevated borders (`--color-border-light` / `--color-bg-active`), reserving `--color-accent` for brand controls rather than selection rings.
+
 ### `--color-accent` was not renamed to `--color-primary`
 
 `--color-primary` is the more common name and reads better beside `--color-error` and `--color-warning`, and renaming 24 call sites is mechanical. It was deferred deliberately. In most design systems `primary` implies a set, `--color-primary-hover` and `--color-primary-foreground` among them, and adopting the word without the set gives the vocabulary of a contract without the contract. That decision belongs to the design token contract work in issue #148, which owns the role set; this ADR records the option and the reason it was not taken here.

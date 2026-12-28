@@ -13,7 +13,7 @@ import { api } from '@/shared/lib/ipc'
 import { sessionOperationFailureMessage } from '@/shared/lib/session-operation-failure'
 import type { ToastData } from '@/shell/ui-store'
 import { archiveWorkspaceOwner, deleteWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
-import { clearComposerDraftForSession } from './sidebar-action-utils'
+import { clearComposerDraftForSession, showArchiveSessionUndoToast } from './sidebar-action-utils'
 import { announceDeletionAftermath } from './sidebar-kept-chat-folders'
 import { removeSession, type SessionRemovalDeps } from './sidebar-session-removal'
 
@@ -25,6 +25,8 @@ interface SidebarSessionActionDeps extends SessionRemovalDeps {
   readonly selectedModel: SupportedModelId | undefined
   /** A toast that stays until dismissed, with one action. */
   readonly showPersistentToast: (data: ToastData) => void
+  /** A toast with one button that dismisses itself after 8 s. */
+  readonly showActionToast: (data: ToastData) => void
   readonly deleteSession: (
     sessionId: SessionId,
     options?: { readonly deleteSavedNotes: boolean },
@@ -135,7 +137,17 @@ async function cloneSessionWithModel(
 export function createSidebarSessionActions(deps: SidebarSessionActionDeps) {
   return {
     archive: (sessionId: SessionId) => {
-      // Archiving is reversible from the archived list, so it does not ask first; only deletion does.
+      // Archiving is reversible from the archived list and via Undo toast, so it does not ask first.
+      const chatState = useChatStore.getState()
+      const sessionState = useSessionStore.getState()
+      const sessionTitle =
+        chatState.sessions.find((item) => String(item.id) === String(sessionId))?.title ??
+        chatState.sessionById.get(sessionId)?.title ??
+        sessionState.sessions.find((item) => String(item.id) === String(sessionId))?.title ??
+        (sessionState.activeSessionTree?.session.id === sessionId
+          ? sessionState.activeSessionTree.session.title
+          : undefined) ??
+        'Session'
       void removeSession(deps, {
         verb: 'archive',
         sessionId,
@@ -143,6 +155,7 @@ export function createSidebarSessionActions(deps: SidebarSessionActionDeps) {
         cleanUp: async () => {
           await archiveWorkspaceOwner(String(sessionId))
           clearComposerDraftForSession(sessionId)
+          showArchiveSessionUndoToast(deps, sessionId, sessionTitle)
         },
         refresh: () =>
           Promise.all([

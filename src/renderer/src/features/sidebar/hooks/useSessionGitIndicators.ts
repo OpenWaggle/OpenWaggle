@@ -4,7 +4,7 @@ import { resolveSessionWorkingDir } from '@shared/utils/worktree'
 import { useEffect, useEffectEvent } from 'react'
 import { selectWorkingTreeStatus, useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
-import { buildSessionGitIndicator } from '../lib/session-git-indicator'
+import { buildSessionGitIndicator, buildSessionWorktreeDiff } from '../lib/session-git-indicator'
 
 /**
  * Load git status for every listed session's working tree, so each row can show its
@@ -80,4 +80,14 @@ export function useSessionGitBranch(session: SessionSummary) {
   const branch = useGitStore((s) => selectWorkingTreeStatus(s, workingPath).status?.branch)
   const trimmed = branch?.trim()
   return trimmed !== undefined && trimmed.length > 0 ? trimmed : null
+}
+
+/**
+ * Worktree-only line diff stats (`+additions -deletions`). Always null for local checkouts and
+ * clean worktrees.
+ */
+export function useSessionWorktreeDiff(session: SessionSummary) {
+  const workingPath = sessionWorkingPath(session)
+  const status = useGitStore((s) => selectWorkingTreeStatus(s, workingPath).status)
+  return buildSessionWorktreeDiff(status, session.workspaceKind)
 }

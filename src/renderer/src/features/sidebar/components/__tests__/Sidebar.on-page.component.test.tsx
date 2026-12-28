@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
+import { useSidebarViewStore } from '../../state/sidebar-view-store'
 import { Sidebar } from '../Sidebar'
 import { QUIET, resetSearchStores } from './Sidebar.search.test-utils'
 
@@ -81,6 +82,7 @@ describe('the sidebar beside a Sidebar page (ADR 0093)', () => {
 describe('a draft row', () => {
   it('is one line saying Draft, the height of the rows around it', () => {
     routerState.pathname = '/'
+    useSidebarViewStore.getState().setRowDensity('chats', 'oneline')
     useChatStore.setState({ draftSession: { projectPath: null } })
     render(<Sidebar />)
 
@@ -89,5 +91,17 @@ describe('a draft row', () => {
     expect(draft).toHaveTextContent('New chatDraft')
     expect(draft).not.toHaveTextContent('unsaved')
     expect(draft).not.toHaveClass('min-h-11')
+  })
+
+  it('shows unsaved status on a compact draft card when Chats uses compact density', () => {
+    routerState.pathname = '/'
+    useSidebarViewStore.getState().setRowDensity('chats', 'compact')
+    useChatStore.setState({ draftSession: { projectPath: null } })
+    render(<Sidebar />)
+
+    const draft = screen.getByRole('button', { name: 'Draft chat' })
+    expect(draft).toHaveAttribute('aria-current', 'true')
+    expect(draft).toHaveTextContent('New chat')
+    expect(draft).toHaveTextContent('unsaved')
   })
 })

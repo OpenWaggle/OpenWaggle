@@ -91,8 +91,8 @@ describe('SessionListItem', () => {
 
     const row = document.querySelector('[data-qa="sidebar-session-row-hive-home"]')
     expect(row).not.toBeNull()
-    // A distinct highlight: the active background plus an accent ring, no aria-current.
-    expect(row?.className).toContain('ring-accent/40')
+    // A distinct neutral highlight: active background plus subtle ring, no aria-current.
+    expect(row?.className).toContain('ring-border-light')
     expect(row?.getAttribute('aria-current')).toBeNull()
     expect(row?.getAttribute('title')).toContain('Worker of this Queen')
   })
@@ -120,7 +120,7 @@ describe('SessionListItem', () => {
     )
   })
 
-  it('reports hidden Workers that need you, and a muted count waiting for the Queen (issue 380)', () => {
+  it('reports hidden Workers that need you on the Queen pill and names waiting Workers in its label (issue 380)', () => {
     const queen = makeSession({
       title: 'Queen',
       lineage: { role: 'queen', directWorkerCount: 3, activeDirectWorkerCount: 2 },
@@ -133,12 +133,12 @@ describe('SessionListItem', () => {
         workerAttention={{ needYou: 2, waiting: 1 }}
       />,
     )
+    const pill = document.querySelector('[data-qa="sidebar-session-lineage"]')
     const needYou = document.querySelector('[data-qa="sidebar-row-worker-attention"]')
-    expect(needYou?.textContent).toBe('2 need you')
-    expect(needYou).toHaveClass('text-warning')
-    const waiting = document.querySelector('[data-qa="sidebar-row-worker-waiting"]')
-    expect(waiting?.textContent).toBe('1 waiting for Queen')
-    expect(waiting).not.toHaveClass('text-warning')
+    expect(pill).toHaveClass('text-warning')
+    expect(pill?.getAttribute('aria-label')).toContain('2 need you')
+    expect(pill?.getAttribute('aria-label')).toContain('1 waiting')
+    expect(needYou?.textContent).toBe('· ● 2')
 
     rerender(
       <SessionListItem
@@ -149,9 +149,8 @@ describe('SessionListItem', () => {
       />,
     )
     expect(document.querySelector('[data-qa="sidebar-row-worker-attention"]')?.textContent).toBe(
-      '1 needs you',
+      '· ● 1',
     )
-    expect(document.querySelector('[data-qa="sidebar-row-worker-waiting"]')).toBeNull()
 
     rerender(
       <SessionListItem

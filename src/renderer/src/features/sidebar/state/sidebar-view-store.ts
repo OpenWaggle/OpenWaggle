@@ -1,25 +1,31 @@
 import { create } from 'zustand'
-import { createJSONStorage, persist, type StateStorage } from 'zustand/middleware'
+import { createJSONStorage, persist } from 'zustand/middleware'
 import { SIDEBAR_PAGE_IDS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
+import type { SidebarRowDensity } from '../constants/sidebar-layout'
 import { SIDEBAR_SORT_MODES, type SidebarSessionSortMode } from '../lib/sidebar-sort'
 import {
   clampChatsHeightPx,
   DEFAULT_CHATS_HEIGHT_PX,
-  DEFAULT_DETAILED_ROWS,
+  DEFAULT_ROW_DENSITY,
+  DEFAULT_ROW_DISPLAY_PREFS,
   DEFAULT_SECTION_ORDER,
+  detailedRowsFromDensity,
   type SidebarDetailedRows,
   type SidebarDetailedRowsSection,
+  type SidebarRowDensityMap,
+  type SidebarRowDisplayPrefs,
   type SidebarSectionOrder,
   samePageOrder,
   sanitizeBoolean,
   sanitizeChatsHeightPx,
-  sanitizeDetailedRows,
   sanitizePageOrder,
+  sanitizeRowDensity,
+  sanitizeRowDisplayPrefs,
   sanitizeSectionOrder,
 } from './sidebar-view-fields'
+import { debouncedSidebarViewStorage, resolveSidebarViewStorage } from './sidebar-view-storage'
 
 const STORAGE_KEY = 'openwaggle:sidebar-view:v1'
-const WRITE_DELAY_MS = 500
 
 export const DEFAULT_SESSION_SORT_MODE: SidebarSessionSortMode = 'recent'
 
@@ -55,8 +61,12 @@ interface SidebarViewState {
   readonly projectsFolded: boolean
   /** The person folded Chats to its heading. */
   readonly chatsFolded: boolean
-  /** "Detailed rows" per section: the second line with state, phase and branch. */
+  /** Per-section row style (`oneline` | `compact` | `card`, ADR 0093 2026-12-27 amendment). */
+  readonly rowDensity: SidebarRowDensityMap
+  /** Derived legacy view (`rowDensity[section] !== 'oneline'`). */
   readonly detailedRows: SidebarDetailedRows
+  /** Configurable telemetry & cleanup toggles for sidebar Session cards. */
+  readonly rowDisplayPrefs: SidebarRowDisplayPrefs
   readonly setSessionSortMode: (mode: SidebarSessionSortMode) => void
   readonly setProjectExpanded: (projectPath: string, expanded: boolean) => void
   /**
@@ -72,6 +82,12 @@ interface SidebarViewState {
   readonly setPagesFolded: (folded: boolean) => void
   readonly setProjectsFolded: (folded: boolean) => void
   readonly setChatsFolded: (folded: boolean) => void
+  readonly setRowDensity: (section: SidebarDetailedRowsSection, density: SidebarRowDensity) => void
+  readonly setAllRowDensities: (density: SidebarRowDensity) => void
+  readonly setRowDisplayPref: <K extends keyof SidebarRowDisplayPrefs>(
+    key: K,
+    value: SidebarRowDisplayPrefs[K],
+  ) => void
   readonly toggleDetailedRows: (section: SidebarDetailedRowsSection) => void
 }
 
@@ -81,74 +97,6 @@ export function isProjectExpanded(
   projectPath: string,
 ) {
   return projectExpandedByPath[projectPath] ?? true
-}
-
-/** Memory-backed storage so the store is safe to construct without a DOM (tests). */
-function resolveStorage() {
-  if (typeof window !== 'undefined') return window.localStorage
-  const memory = new Map<string, string>()
-  return {
-    getItem: (key) => memory.get(key) ?? null,
-    setItem: (key, value) => {
-      memory.set(key, value)
-    },
-    removeItem: (key) => {
-      memory.delete(key)
-    },
-  } satisfies StateStorage
-}
-
-/**
- * Defer writes, coalesce them, and skip writes that would not change anything.
- *
- * `localStorage.setItem` is synchronous and serialising runs on the renderer thread, so
- * writing on every click puts JSON work directly in the interaction path. Collapsing four
- * projects quickly should cost one write, not four. Pending writes flush on `pagehide` so
- * quitting the app does not discard the last change.
- *
- * The value check matters because zustand's persist middleware writes after every
- * `setState`, including calls where a mutator returned the identical state. Comparing the
- * serialised payload is what makes a no-op click cost no disk write at all.
- */
-function debouncedStorage(inner: StateStorage, delayMs = WRITE_DELAY_MS) {
-  const pending = new Map<string, string>()
-  const lastWritten = new Map<string, string>()
-  let timer: ReturnType<typeof setTimeout> | null = null
-
-  function flush() {
-    if (timer !== null) {
-      clearTimeout(timer)
-      timer = null
-    }
-    for (const [key, value] of pending) {
-      if (lastWritten.get(key) === value) continue
-      inner.setItem(key, value)
-      lastWritten.set(key, value)
-    }
-    pending.clear()
-  }
-
-  if (typeof window !== 'undefined') window.addEventListener('pagehide', flush)
-
-  return {
-    getItem: (key) => {
-      const queued = pending.get(key)
-      if (queued !== undefined) return queued
-      const stored = inner.getItem(key)
-      if (typeof stored === 'string') lastWritten.set(key, stored)
-      return stored
-    },
-    setItem: (key, value) => {
-      if (lastWritten.get(key) === value && !pending.has(key)) return
-      pending.set(key, value)
-      if (timer === null) timer = setTimeout(flush, delayMs)
-    },
-    removeItem: (key) => {
-      pending.delete(key)
-      lastWritten.delete(key)
-      inner.removeItem(key)
-    },
-  } satisfies StateStorage
 }
 
 function sanitizeSortMode(value: unknown) {
@@ -184,7 +132,9 @@ export const useSidebarViewStore = create<SidebarViewState>()(
       pagesFolded: false,
       projectsFolded: false,
       chatsFolded: false,
-      detailedRows: DEFAULT_DETAILED_ROWS,
+      rowDensity: DEFAULT_ROW_DENSITY,
+      detailedRows: detailedRowsFromDensity(DEFAULT_ROW_DENSITY),
+      rowDisplayPrefs: DEFAULT_ROW_DISPLAY_PREFS,
 
       // Every mutator returns the identical state object when nothing changes, so an
       // unchanged click causes no re-render and no write.
@@ -249,15 +199,49 @@ export const useSidebarViewStore = create<SidebarViewState>()(
       setChatsFolded: (folded) =>
         set((state) => (state.chatsFolded === folded ? state : { chatsFolded: folded })),
 
+      setRowDensity: (section, density) =>
+        set((state) => {
+          if (state.rowDensity[section] === density) return state
+          const rowDensity = { ...state.rowDensity, [section]: density }
+          return { rowDensity, detailedRows: detailedRowsFromDensity(rowDensity) }
+        }),
+
+      setAllRowDensities: (density) =>
+        set((state) => {
+          if (
+            state.rowDensity.pinned === density &&
+            state.rowDensity.projects === density &&
+            state.rowDensity.chats === density
+          ) {
+            return state
+          }
+          const rowDensity: SidebarRowDensityMap = {
+            pinned: density,
+            projects: density,
+            chats: density,
+          }
+          return { rowDensity, detailedRows: detailedRowsFromDensity(rowDensity) }
+        }),
+
+      setRowDisplayPref: (key, value) =>
+        set((state) =>
+          state.rowDisplayPrefs[key] === value
+            ? state
+            : { rowDisplayPrefs: { ...state.rowDisplayPrefs, [key]: value } },
+        ),
+
       toggleDetailedRows: (section) =>
-        set((state) => ({
-          detailedRows: { ...state.detailedRows, [section]: !state.detailedRows[section] },
-        })),
+        set((state) => {
+          const nextDensity: SidebarRowDensity =
+            state.rowDensity[section] === 'oneline' ? 'card' : 'oneline'
+          const rowDensity = { ...state.rowDensity, [section]: nextDensity }
+          return { rowDensity, detailedRows: detailedRowsFromDensity(rowDensity) }
+        }),
     }),
     {
       name: STORAGE_KEY,
       version: 1,
-      storage: createJSONStorage(() => debouncedStorage(resolveStorage())),
+      storage: createJSONStorage(() => debouncedSidebarViewStorage(resolveSidebarViewStorage())),
       partialize: (state) => ({
         sessionSortMode: state.sessionSortMode,
         projectExpandedByPath: state.projectExpandedByPath,
@@ -267,27 +251,37 @@ export const useSidebarViewStore = create<SidebarViewState>()(
         pagesFolded: state.pagesFolded,
         projectsFolded: state.projectsFolded,
         chatsFolded: state.chatsFolded,
+        rowDensity: state.rowDensity,
         detailedRows: state.detailedRows,
+        rowDisplayPrefs: state.rowDisplayPrefs,
       }),
       /**
        * Validate on read rather than trusting the payload. A hand-edited or half-written
        * entry falls back to defaults instead of putting an impossible sort mode into the
        * UI, and a storage failure never blocks the sidebar from rendering.
        */
-      merge: (persisted, current) => ({
-        ...current,
-        sessionSortMode: sanitizeSortMode(readField(persisted, 'sessionSortMode')),
-        projectExpandedByPath: sanitizeExpandedByPath(
-          readField(persisted, 'projectExpandedByPath'),
-        ),
-        sectionOrder: sanitizeSectionOrder(readField(persisted, 'sectionOrder')),
-        chatsHeightPx: sanitizeChatsHeightPx(readField(persisted, 'chatsHeightPx')),
-        pageOrder: sanitizePageOrder(readField(persisted, 'pageOrder')),
-        pagesFolded: sanitizeBoolean(readField(persisted, 'pagesFolded'), false),
-        projectsFolded: sanitizeBoolean(readField(persisted, 'projectsFolded'), false),
-        chatsFolded: sanitizeBoolean(readField(persisted, 'chatsFolded'), false),
-        detailedRows: sanitizeDetailedRows(readField(persisted, 'detailedRows')),
-      }),
+      merge: (persisted, current) => {
+        const rowDensity = sanitizeRowDensity(
+          readField(persisted, 'rowDensity'),
+          readField(persisted, 'detailedRows'),
+        )
+        return {
+          ...current,
+          sessionSortMode: sanitizeSortMode(readField(persisted, 'sessionSortMode')),
+          projectExpandedByPath: sanitizeExpandedByPath(
+            readField(persisted, 'projectExpandedByPath'),
+          ),
+          sectionOrder: sanitizeSectionOrder(readField(persisted, 'sectionOrder')),
+          chatsHeightPx: sanitizeChatsHeightPx(readField(persisted, 'chatsHeightPx')),
+          pageOrder: sanitizePageOrder(readField(persisted, 'pageOrder')),
+          pagesFolded: sanitizeBoolean(readField(persisted, 'pagesFolded'), false),
+          projectsFolded: sanitizeBoolean(readField(persisted, 'projectsFolded'), false),
+          chatsFolded: sanitizeBoolean(readField(persisted, 'chatsFolded'), false),
+          rowDensity,
+          detailedRows: detailedRowsFromDensity(rowDensity),
+          rowDisplayPrefs: sanitizeRowDisplayPrefs(readField(persisted, 'rowDisplayPrefs')),
+        }
+      },
     },
   ),
 )

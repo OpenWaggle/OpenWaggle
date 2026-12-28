@@ -1,6 +1,7 @@
 import type { SessionId, SessionNodeId } from '@shared/types/brand'
-import type { SessionBranch, SessionTree } from '@shared/types/session'
+import type { SessionBranch, SessionSummary, SessionTree } from '@shared/types/session'
 import type { SidebarProjectGroup } from '../lib/sidebar-project-groups'
+import type { SidebarRowState } from '../lib/sidebar-row-state'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 
 export type SidebarView = 'chat' | 'page' | 'settings'
@@ -65,4 +66,8 @@ export interface SidebarProjectRenderState {
   readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention
   /** The Queen of the Hive the open Worker belongs to, for her secondary row highlight. */
   readonly activeHiveRootId: string | null
+  /** Derived visible row state for each listed session (shared from `useSidebarRowStates`). */
+  readonly stateOf: (session: SessionSummary) => SidebarRowState
+  /** Live check for whether a Sidebar page is open over the chat area (ADR 0093). */
+  readonly isOnSidebarPage?: () => boolean
 }

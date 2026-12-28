@@ -68,14 +68,14 @@ describe('SidebarUpdateButton', () => {
     broadcast({ type: 'installing', version: '1.0.0' })
     await act(async () => resolveRead({ type: 'downloaded', version: '1.0.0' }))
 
-    expect(screen.getByRole('button', { name: 'Installing v1.0.0…' })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Installing v1.0.0…' })).toBeInTheDocument()
   })
 
   it('opens an opaque popover that installs the ready update', async () => {
     render(<SidebarUpdateButton />)
     broadcast({ type: 'downloaded', version: '1.0.0' })
 
-    fireEvent.click(screen.getByRole('button', { name: 'Restart to update to v1.0.0' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Restart to update to v1.0.0' }))
     const dialog = screen.getByRole('dialog', { name: 'v1.0.0 is ready' })
     expect(dialog).toHaveClass('bg-bg-secondary')
     // Restart to update quits the app, so focus starts on the harmless Later.
@@ -87,11 +87,13 @@ describe('SidebarUpdateButton', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   })
 
-  it('counts the runs it waits for and offers Restart now', () => {
+  it('counts the runs it waits for and offers Restart now', async () => {
     render(<SidebarUpdateButton />)
     broadcast({ type: 'downloaded', version: '1.0.0', waitingForRuns: 2 })
 
-    const button = screen.getByRole('button', { name: 'v1.0.0 installs when 2 agent runs finish' })
+    const button = await screen.findByRole('button', {
+      name: 'v1.0.0 installs when 2 agent runs finish',
+    })
     expect(button).toHaveTextContent('2')
 
     fireEvent.click(button)
@@ -109,10 +111,10 @@ describe('SidebarUpdateButton', () => {
     expect(mocks.installUpdate).not.toHaveBeenCalled()
   })
 
-  it('closes the popover when the update moves on, keeping the same trigger', () => {
+  it('closes the popover when the update moves on, keeping the same trigger', async () => {
     render(<SidebarUpdateButton />)
     broadcast({ type: 'downloaded', version: '1.0.0' })
-    const trigger = screen.getByRole('button', { name: 'Restart to update to v1.0.0' })
+    const trigger = await screen.findByRole('button', { name: 'Restart to update to v1.0.0' })
     fireEvent.click(trigger)
     expect(screen.getByRole('dialog')).toBeInTheDocument()
 
@@ -125,10 +127,10 @@ describe('SidebarUpdateButton', () => {
     )
   })
 
-  it('keeps a downloaded update and its open popover through a re-check', () => {
+  it('keeps a downloaded update and its open popover through a re-check', async () => {
     render(<SidebarUpdateButton />)
     broadcast({ type: 'downloaded', version: '1.0.0', waitingForRuns: 1 })
-    const trigger = screen.getByRole('button', {
+    const trigger = await screen.findByRole('button', {
       name: 'v1.0.0 installs when 1 agent run finishes',
     })
     fireEvent.click(trigger)
@@ -141,10 +143,12 @@ describe('SidebarUpdateButton', () => {
     expect(screen.getByRole('dialog', { name: 'Restarting when idle' })).toBeInTheDocument()
   })
 
-  it('does not reopen a popover when the state it was opened for comes back', () => {
+  it('does not reopen a popover when the state it was opened for comes back', async () => {
     render(<SidebarUpdateButton />)
     broadcast({ type: 'downloaded', version: '1.0.0', waitingForRuns: 1 })
-    fireEvent.click(screen.getByRole('button', { name: /installs when 1 agent run finishes/ }))
+    fireEvent.click(
+      await screen.findByRole('button', { name: /installs when 1 agent run finishes/ }),
+    )
     expect(screen.getByRole('dialog')).toBeInTheDocument()
 
     broadcast({ type: 'downloaded', version: '1.0.0', installFailure: 'failed' })
@@ -154,11 +158,11 @@ describe('SidebarUpdateButton', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
   })
 
-  it('reports download progress and disappears when the update is withdrawn', () => {
+  it('reports download progress and disappears when the update is withdrawn', async () => {
     render(<SidebarUpdateButton />)
     broadcast({ type: 'downloading', version: '1.0.0', percent: 42 })
 
-    const button = screen.getByRole('button', { name: 'Downloading v1.0.0' })
+    const button = await screen.findByRole('button', { name: 'Downloading v1.0.0' })
     // The name stays put while it downloads; the tooltip carries the percentage.
     expect(button).toHaveAttribute('title', 'Downloading v1.0.0 · 42%')
     broadcast({ type: 'downloading', version: '1.0.0', percent: 43 })

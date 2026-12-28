@@ -31,7 +31,9 @@ describe('a parent row and its Running Workers', () => {
 
     expect(qaOne('sidebar-row-state')).toHaveTextContent('Working')
     expect(
-      screen.getByRole('img', { name: 'Queen Session · 3 direct Workers · 2 Workers running' }),
+      screen.getByRole('button', {
+        name: /Queen Session · 3 direct Workers · 2 Workers running/,
+      }),
     ).toBeVisible()
 
     rerender(row(queen({ runningWorkerCount: 0, workersLastRunEndedAt: 2_000 })))

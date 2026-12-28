@@ -147,9 +147,10 @@ describe('Sidebar catalog pagination', () => {
     expect(useSidebarViewStore.getState().projectsFolded).toBe(true)
   })
 
-  it('draws that row as tall as a Chat row, one line or detailed, as the layout counts it', async () => {
+  it('draws that row as tall as a Chat row, one line or compact, as the layout counts it', async () => {
     useSidebarViewStore.setState({
       projectsFolded: true,
+      rowDensity: { ...useSidebarViewStore.getState().rowDensity, chats: 'compact' },
       detailedRows: { ...useSidebarViewStore.getState().detailedRows, chats: true },
     })
     await renderInMemoryRouter(
@@ -160,7 +161,10 @@ describe('Sidebar catalog pagination', () => {
     const chats = screen.getByRole('region', { name: 'Chats' })
     expect(within(chats).getByRole('button', { name: 'Load more sessions' })).toHaveClass('h-12')
 
-    await userEvent.click(within(chats).getByRole('button', { name: 'Detailed rows in Chats' }))
+    await userEvent.click(
+      within(chats).getByRole('button', { name: 'Row display options in Chats' }),
+    )
+    await userEvent.click(await screen.findByRole('button', { name: '1-Line' }))
     expect(within(chats).getByRole('button', { name: 'Load more sessions' })).toHaveClass('h-7.5')
   })
 })

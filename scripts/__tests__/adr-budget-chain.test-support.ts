@@ -181,4 +181,17 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // the lazy modules' file names takes 20 modules off startup: 5,382, inside main's 5,392.
   { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_502_720 },
   { name: 'main.startup.host-node.bytes', from: 9_830_400, to: 9_764_864 },
+  // Flush three-density sidebar session cards, right-side Display popover, Hover Inspector,
+  // clickable Queen Worker drawer, and merged change-request cleanup (#777, ADR 0093 2026-12-27
+  // amendment): deferring non-initial sidebar surfaces (HoverCard + Hover Inspector, Queen Worker
+  // drawer, Display popover, merged cleanup banner/auto-archive, row dialogs, project actions menu,
+  // update chip, parallel Waggle and branch rows) into the `sidebar-deferred` chunk and grouping
+  // the acyclic `react-runtime`, `router-runtime`, `chat-shared-ui`, `lazy-shared-ui`, and
+  // `change-request-shared` chunks keeps initial bytes, chat-surface bytes, and total asset bytes
+  // within main's budgets while dropping entry bytes (231,424 -> 230,400), asset files
+  // (612 -> 564), and chat-ready requests/chunks (117/112 -> 81/76).
+  { name: 'renderer.initial.entry.bytes', from: 231_424, to: 230_400 },
+  { name: 'renderer.assets.files', from: 612, to: 564 },
+  { name: 'renderer.chat-ready.requests', from: 117, to: 81 },
+  { name: 'renderer.chat-ready.chunks', from: 112, to: 76 },
 ]

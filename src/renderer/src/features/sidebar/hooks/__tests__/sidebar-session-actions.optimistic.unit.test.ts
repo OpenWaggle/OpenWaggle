@@ -96,6 +96,7 @@ function openOnB(
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast,
     showPersistentToast: vi.fn(),
+    showActionToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
     deleteSession: async () => {
       await host.promise

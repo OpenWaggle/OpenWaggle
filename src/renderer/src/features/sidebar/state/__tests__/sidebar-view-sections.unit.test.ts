@@ -6,7 +6,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SIDEBAR_PAGE_IDS } from '@/shared/lib/sidebar-pages'
 import { SIDEBAR_ROW_PX } from '../../constants/sidebar-layout'
-import { DEFAULT_CHATS_HEIGHT_PX, DEFAULT_DETAILED_ROWS } from '../sidebar-view-fields'
+import {
+  DEFAULT_CHATS_HEIGHT_PX,
+  DEFAULT_ROW_DENSITY,
+  DEFAULT_ROW_DISPLAY_PREFS,
+  detailedRowsFromDensity,
+} from '../sidebar-view-fields'
 import { useSidebarViewStore } from '../sidebar-view-store'
 
 const STORAGE_KEY = 'openwaggle:sidebar-view:v1'
@@ -21,7 +26,9 @@ function resetSections() {
     pagesFolded: false,
     projectsFolded: false,
     chatsFolded: false,
-    detailedRows: DEFAULT_DETAILED_ROWS,
+    rowDensity: DEFAULT_ROW_DENSITY,
+    detailedRows: detailedRowsFromDensity(DEFAULT_ROW_DENSITY),
+    rowDisplayPrefs: DEFAULT_ROW_DISPLAY_PREFS,
   })
 }
 
@@ -45,7 +52,7 @@ describe('sidebar view store: section preferences', () => {
     vi.useRealTimers()
   })
 
-  it('starts with Projects first, five rows of Chats, the default pages, nothing folded, and one-line rows', async () => {
+  it('starts with Projects first, 3-Zone cards in Projects, Compact in Pinned and Chats, and default display prefs', async () => {
     const state = await relaunchWith({})
 
     expect(state.sectionOrder).toBe('projects-first')
@@ -54,12 +61,22 @@ describe('sidebar view store: section preferences', () => {
     expect(state.pagesFolded).toBe(false)
     expect(state.projectsFolded).toBe(false)
     expect(state.chatsFolded).toBe(false)
-    expect(state.detailedRows).toEqual({ pinned: false, projects: false, chats: false })
-    // Five one-line Chat rows, each 32px with the gap under it.
+    expect(state.rowDensity).toEqual({ pinned: 'compact', projects: 'card', chats: 'compact' })
+    expect(state.detailedRows).toEqual({ pinned: true, projects: true, chats: true })
+    expect(state.rowDisplayPrefs).toEqual(DEFAULT_ROW_DISPLAY_PREFS)
     expect(DEFAULT_CHATS_HEIGHT_PX).toBe(5 * SIDEBAR_ROW_PX.chatOneLine)
   })
 
-  it('restores every section preference after a relaunch', async () => {
+  it('migrates legacy detailedRows losslessly when rowDensity is absent', async () => {
+    const state = await relaunchWith({
+      detailedRows: { pinned: true, projects: false, chats: false },
+    })
+
+    expect(state.rowDensity).toEqual({ pinned: 'card', projects: 'oneline', chats: 'oneline' })
+    expect(state.detailedRows).toEqual({ pinned: true, projects: false, chats: false })
+  })
+
+  it('restores every section preference, density, and display pref after a relaunch', async () => {
     const store = useSidebarViewStore.getState()
     store.setSectionOrder('chats-first')
     store.setChatsHeightPx(320)
@@ -67,7 +84,10 @@ describe('sidebar view store: section preferences', () => {
     store.setPagesFolded(true)
     store.setProjectsFolded(true)
     store.setChatsFolded(true)
-    store.toggleDetailedRows('chats')
+    store.setRowDensity('chats', 'oneline')
+    store.setRowDensity('projects', 'compact')
+    store.setRowDisplayPref('autoArchiveMerged', true)
+    store.setRowDisplayPref('autoFoldQuietIdle', false)
     await vi.advanceTimersByTimeAsync(WRITE_DRAIN_MS)
     const onDisk = window.localStorage.getItem(STORAGE_KEY)
 
@@ -83,7 +103,10 @@ describe('sidebar view store: section preferences', () => {
     expect(state.pagesFolded).toBe(true)
     expect(state.projectsFolded).toBe(true)
     expect(state.chatsFolded).toBe(true)
-    expect(state.detailedRows).toEqual({ pinned: false, projects: false, chats: true })
+    expect(state.rowDensity).toEqual({ pinned: 'compact', projects: 'compact', chats: 'oneline' })
+    expect(state.detailedRows).toEqual({ pinned: true, projects: true, chats: false })
+    expect(state.rowDisplayPrefs.autoArchiveMerged).toBe(true)
+    expect(state.rowDisplayPrefs.autoFoldQuietIdle).toBe(false)
   })
 
   it('falls back field by field when the payload is malformed', async () => {
@@ -94,7 +117,8 @@ describe('sidebar view store: section preferences', () => {
       pagesFolded: 'yes',
       projectsFolded: 1,
       chatsFolded: null,
-      detailedRows: { pinned: true, projects: 'no' },
+      rowDensity: { pinned: 'card', projects: 'huge' },
+      rowDisplayPrefs: { autoFoldQuietIdle: 'nope', showBranch: false },
     })
 
     expect(state.sectionOrder).toBe('projects-first')
@@ -103,7 +127,9 @@ describe('sidebar view store: section preferences', () => {
     expect(state.pagesFolded).toBe(false)
     expect(state.projectsFolded).toBe(false)
     expect(state.chatsFolded).toBe(false)
-    expect(state.detailedRows).toEqual({ pinned: true, projects: false, chats: false })
+    expect(state.rowDensity).toEqual({ pinned: 'card', projects: 'card', chats: 'compact' })
+    expect(state.rowDisplayPrefs.autoFoldQuietIdle).toBe(true)
+    expect(state.rowDisplayPrefs.showBranch).toBe(false)
   })
 
   it('drops unknown and repeated pages from a saved order and appends the missing ones', async () => {
@@ -137,18 +163,27 @@ describe('sidebar view store: section preferences', () => {
     before.setPagesFolded(false)
     before.setProjectsFolded(false)
     before.setChatsFolded(false)
+    before.setRowDensity('projects', 'card')
+    before.setRowDisplayPref('showBranch', true)
 
     expect(useSidebarViewStore.getState()).toBe(before)
   })
 
-  it('toggles Detailed rows for one section only', () => {
-    useSidebarViewStore.getState().toggleDetailedRows('projects')
-    expect(useSidebarViewStore.getState().detailedRows).toEqual({
-      pinned: false,
-      projects: true,
-      chats: false,
+  it('updates row density per section or across all sections', () => {
+    useSidebarViewStore.getState().setRowDensity('projects', 'oneline')
+    expect(useSidebarViewStore.getState().rowDensity).toEqual({
+      pinned: 'compact',
+      projects: 'oneline',
+      chats: 'compact',
+    })
+    useSidebarViewStore.getState().setAllRowDensities('oneline')
+    expect(useSidebarViewStore.getState().rowDensity).toEqual({
+      pinned: 'oneline',
+      projects: 'oneline',
+      chats: 'oneline',
     })
     useSidebarViewStore.getState().toggleDetailedRows('projects')
-    expect(useSidebarViewStore.getState().detailedRows.projects).toBe(false)
+    expect(useSidebarViewStore.getState().rowDensity.projects).toBe('card')
+    expect(useSidebarViewStore.getState().detailedRows.projects).toBe(true)
   })
 })

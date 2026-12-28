@@ -121,6 +121,7 @@ function resetStores(sessions: readonly SessionSummary[]) {
   useSidebarViewStore.setState({
     sessionSortMode: 'recent',
     projectExpandedByPath: {},
+    rowDensity: { pinned: 'oneline', projects: 'oneline', chats: 'oneline' },
     detailedRows: DEFAULT_DETAILED_ROWS,
   })
 }
@@ -236,15 +237,13 @@ describe('Sidebar Chats (ADR 0076)', () => {
 
   it("shows a Chat's Workers with their Chat, as a project shows a Queen's", async () => {
     resetStores([PROJECT_SESSION, QUEEN_CHAT, CHAT_WORKER])
-    useSidebarViewStore.getState().toggleDetailedRows('chats')
+    useSidebarViewStore.getState().setRowDensity('chats', 'card')
     await renderSidebar()
 
     const chats = chatsSection()
     expect(within(chats).queryByText('Compare flight prices')).toBeNull()
     expect(within(chats).getByText('Gift ideas for dad')).toBeInTheDocument()
-    expect(chats.querySelector('[data-qa="sidebar-row-worker-waiting"]')?.textContent).toBe(
-      '1 waiting for Gift ideas for dad',
-    )
+    expect(chats.querySelector('[data-qa="sidebar-session-lineage"]')).not.toBeNull()
   })
 
   it('keeps the Chat highlighted while one of its Workers is open', async () => {

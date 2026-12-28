@@ -5,11 +5,16 @@ import type { SessionSummary } from '@shared/types/session'
 import { type SessionStatus, TERMINAL_STATUSES } from '@shared/types/session-status'
 import { create, type StateCreator } from 'zustand'
 import { createSessionReadReceiptWriter } from './session-read-receipt-writer'
+import { nextRunDurationMaps, syncHydratedRunStart } from './session-status-duration'
 
 interface SessionStatusState {
   statuses: Map<SessionId, SessionStatus>
   /** When a terminal status (completed/error) was recorded */
   completedAt: Map<SessionId, number>
+  /** When the current active Run started, for live elapsed duration on sidebar cards. */
+  runStartedAt: Map<SessionId, number>
+  /** Elapsed ms of the most recently finished Run, shown on unseen Done cards. */
+  lastTurnDurationMs: Map<SessionId, number>
   /** Source timestamp of the latest status projection, used to reject stale catalog pages. */
   statusUpdatedAt: Map<SessionId, number>
   /** When the user last visited (navigated to) a session */
@@ -42,6 +47,7 @@ function updateStatusState(
   status: SessionStatus,
   updatedAt: number,
   sourceUpdatedAt = updatedAt,
+  seedRunStartedAt?: number,
 ) {
   const previousUpdatedAt = state.statusUpdatedAt.get(id)
   if (previousUpdatedAt !== undefined && previousUpdatedAt > sourceUpdatedAt) return state
@@ -60,6 +66,17 @@ function updateStatusState(
   }
 
   const isTerminal = TERMINAL_STATUSES.has(status)
+  Object.assign(
+    next,
+    nextRunDurationMaps({
+      id,
+      previousStatus: state.statuses.get(id) ?? 'idle',
+      nextStatus: status,
+      runStartedAt: state.runStartedAt,
+      lastTurnDurationMs: state.lastTurnDurationMs,
+      ...(seedRunStartedAt === undefined ? {} : { sourceUpdatedAt: seedRunStartedAt }),
+    }),
+  )
   if (isTerminal) {
     const completedAt = new Map(state.completedAt)
     completedAt.set(id, updatedAt)
@@ -98,6 +115,8 @@ function statusForPersistedSession(session: SessionSummary) {
 interface HydrationMaps {
   readonly statuses: Map<SessionId, SessionStatus>
   readonly completedAt: Map<SessionId, number>
+  readonly runStartedAt: Map<SessionId, number>
+  readonly lastTurnDurationMs: Map<SessionId, number>
   readonly statusUpdatedAt: Map<SessionId, number>
   readonly lastVisitedAt: Map<SessionId, number>
   readonly phases: Map<SessionId, AgentPhaseLabel>
@@ -160,6 +179,15 @@ function hydratePersistedSession(maps: HydrationMaps, session: SessionSummary) {
     return changed
   }
   const status = statusForPersistedSession(session)
+  const runStart = session.latestRun?.updatedAt ?? Date.now()
+  changed =
+    syncHydratedRunStart(
+      maps.runStartedAt,
+      maps.lastTurnDurationMs,
+      session.id,
+      status,
+      runStart,
+    ) || changed
   changed = updateProjectedStatus(maps, session, status, projectedAt) || changed
   return updateProjectedCompletion(maps, session.id, status, projectedAt) || changed
 }
@@ -168,6 +196,8 @@ function hydratePersistedState(state: SessionStatusState, sessions: readonly Ses
   const maps: HydrationMaps = {
     statuses: new Map(state.statuses),
     completedAt: new Map(state.completedAt),
+    runStartedAt: new Map(state.runStartedAt),
+    lastTurnDurationMs: new Map(state.lastTurnDurationMs),
     statusUpdatedAt: new Map(state.statusUpdatedAt),
     lastVisitedAt: new Map(state.lastVisitedAt),
     phases: new Map(state.phases),
@@ -177,24 +207,31 @@ function hydratePersistedState(state: SessionStatusState, sessions: readonly Ses
   return changed ? { ...state, ...maps } : state
 }
 
+function withoutKey<V>(map: Map<SessionId, V>, id: SessionId) {
+  const copy = new Map(map)
+  copy.delete(id)
+  return copy
+}
+
 function clearStatusState(state: SessionStatusState, id: SessionId) {
-  if (
-    !state.statuses.has(id) &&
-    !state.completedAt.has(id) &&
-    !state.statusUpdatedAt.has(id) &&
-    !state.phases.has(id)
-  ) {
-    return state
+  const present = [
+    state.statuses,
+    state.completedAt,
+    state.runStartedAt,
+    state.lastTurnDurationMs,
+    state.statusUpdatedAt,
+    state.phases,
+  ].some((map) => map.has(id))
+  if (!present) return state
+  return {
+    ...state,
+    statuses: withoutKey(state.statuses, id),
+    completedAt: withoutKey(state.completedAt, id),
+    runStartedAt: withoutKey(state.runStartedAt, id),
+    lastTurnDurationMs: withoutKey(state.lastTurnDurationMs, id),
+    statusUpdatedAt: withoutKey(state.statusUpdatedAt, id),
+    phases: withoutKey(state.phases, id),
   }
-  const statuses = new Map(state.statuses)
-  const completedAt = new Map(state.completedAt)
-  const statusUpdatedAt = new Map(state.statusUpdatedAt)
-  const phases = new Map(state.phases)
-  statuses.delete(id)
-  completedAt.delete(id)
-  statusUpdatedAt.delete(id)
-  phases.delete(id)
-  return { ...state, statuses, completedAt, statusUpdatedAt, phases }
 }
 
 function updatePhaseState(state: SessionStatusState, id: SessionId, phase: AgentPhaseLabel | null) {
@@ -225,27 +262,28 @@ const createSessionStatusState: StateCreator<SessionStatusState> = (set, get) =>
   return {
     statuses: new Map<SessionId, SessionStatus>(),
     completedAt: new Map<SessionId, number>(),
+    runStartedAt: new Map<SessionId, number>(),
+    lastTurnDurationMs: new Map<SessionId, number>(),
     statusUpdatedAt: new Map<SessionId, number>(),
     lastVisitedAt: new Map<SessionId, number>(),
     phases: new Map<SessionId, AgentPhaseLabel>(),
 
     setStatus(id: SessionId, status: SessionStatus, sourceUpdatedAt: number) {
-      set((state) => updateStatusState(state, id, status, sourceUpdatedAt))
+      set((state) =>
+        updateStatusState(state, id, status, sourceUpdatedAt, sourceUpdatedAt, sourceUpdatedAt),
+      )
     },
-
     markWaggleRunning(id: SessionId) {
-      set((state) => {
-        const sourceUpdatedAt = state.statusUpdatedAt.get(id) ?? 0
-        return updateStatusState(state, id, 'waggle-running', sourceUpdatedAt)
-      })
+      // Omit `seedRunStartedAt` so Waggle runs always start timing from `Date.now()`, never from
+      // the previous run's stale `statusUpdatedAt`.
+      set((state) =>
+        updateStatusState(state, id, 'waggle-running', state.statusUpdatedAt.get(id) ?? 0),
+      )
     },
-
     markRunCompleted(id: SessionId) {
       set((state) => {
         if (TERMINAL_STATUSES.has(state.statuses.get(id) ?? 'idle')) return state
-        // The completion broadcast has no durable outcome or timestamp. Keep the last
-        // source timestamp so a later Host catalog projection can correct failures and
-        // interruptions, while using wall time only for the unread indicator.
+        // Keep the last source timestamp so Host catalog projection can correct failures/interruptions.
         return updateStatusState(
           state,
           id,
@@ -255,31 +293,24 @@ const createSessionStatusState: StateCreator<SessionStatusState> = (set, get) =>
         )
       })
     },
-
     hydratePersistedStatuses(sessions) {
       set((state) => hydratePersistedState(state, sessions))
     },
-
     clearStatus(id: SessionId) {
       set((state) => clearStatusState(state, id))
     },
-
     getStatus(id: SessionId) {
       return get().statuses.get(id) ?? 'idle'
     },
-
     setPhase(id: SessionId, phase: AgentPhaseLabel | null) {
       set((state) => updatePhaseState(state, id, phase))
     },
-
     getPhase(id: SessionId) {
       return get().phases.get(id) ?? null
     },
-
     markVisited(id: SessionId) {
       markReadReceipt(id, Date.now())
     },
-
     markUnread(id: SessionId) {
       markReadReceipt(id, 0)
     },
