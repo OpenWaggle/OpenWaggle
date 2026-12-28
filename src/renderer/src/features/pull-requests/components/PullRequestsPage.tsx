@@ -5,6 +5,7 @@ import { cn } from '@/shared/lib/cn'
 import { usePageLayout } from '../hooks/usePageLayout'
 import { usePullRequestLists } from '../hooks/usePullRequestLists'
 import { usePullRequestSelection } from '../hooks/usePullRequestSelection'
+import { useShownCopies } from '../hooks/useShownCopies'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { ChangeRequestDetailSlot } from './ChangeRequestDetailSlot'
 import { PullRequestSavedViews } from './PullRequestSavedViews'
@@ -13,7 +14,7 @@ import { PullRequestsHeaderControls } from './PullRequestsHeaderControls'
 import type { OpenedHostPages } from './PullRequestHostPages'
 import { PullRequestsList } from './PullRequestsList'
 import { PullRequestsViewTabs } from './PullRequestsViewTabs'
-import { PULL_REQUEST_ROW_SELECTOR } from './PullRequestRow'
+import { focusRowOf } from './pull-request-rows-focus'
 
 function NothingOpen() {
   return (
@@ -22,16 +23,6 @@ function NothingOpen() {
       <p className="max-w-xs text-xs text-text-tertiary">Choose a request to read it here.</p>
     </div>
   )
-}
-
-function focusRow(list: HTMLElement | null, url: string) {
-  const rows = list?.querySelectorAll<HTMLElement>(PULL_REQUEST_ROW_SELECTOR) ?? []
-  for (const row of rows) {
-    if (row.dataset.url === url) {
-      row.focus()
-      return
-    }
-  }
 }
 
 /** Focus is nowhere, or still in the detail that closed. */
@@ -61,15 +52,16 @@ function leavesRequest(event: KeyboardEvent) {
  * request to give the detail the width (story 38).
  */
 export function PullRequestsPage() {
-  const lists = usePullRequestLists()
-  const { selected, open, close } = usePullRequestSelection()
-  const { ref, layout } = usePageLayout()
-  const [listHidden, setListHidden] = useState(false)
   const [openPages, setOpenPages] = useState<ReadonlySet<string>>(() => new Set())
   const pages: OpenedHostPages = {
     has: (id) => openPages.has(id),
     open: (id) => setOpenPages((opened) => new Set([...opened, id])),
   }
+  const lists = usePullRequestLists(pages.has)
+  const { selected, open, openCopy, close } = usePullRequestSelection()
+  const copies = useShownCopies(lists, selected)
+  const { ref, layout } = usePageLayout()
+  const [listHidden, setListHidden] = useState(false)
   const tab = usePullRequestsViewStore((state) => state.tab)
   const idPrefix = useId()
   const listRef = useRef<HTMLElement>(null)
@@ -84,6 +76,15 @@ export function PullRequestsPage() {
     close()
   }
 
+  /** A row, or its "+" control: the open request's other copy keeps the tab, as the switch does. */
+  function openRow(url: string) {
+    if (copies?.other.url === url || copies?.opened.url === url) {
+      openCopy(url)
+    } else {
+      open(url)
+    }
+  }
+
   useEscapeHotkey(closeDetail, {
     enabled: narrow && selected !== null,
     shouldHandle: leavesRequest,
@@ -95,7 +96,9 @@ export function PullRequestsPage() {
     const previous = shownRequest.current
     shownRequest.current = selected
     if (selected === null) {
-      if (previous !== null && focusLeftWith(detailRef.current)) focusRow(listRef.current, previous)
+      if (previous !== null && focusLeftWith(detailRef.current)) {
+        focusRowOf(listRef.current, previous)
+      }
       return
     }
     if (narrow && !detailRef.current?.contains(document.activeElement)) detailRef.current?.focus()
@@ -125,7 +128,7 @@ export function PullRequestsPage() {
           pages={pages}
           panelId={`${idPrefix}-panel`}
           tabId={`${idPrefix}-tab-${tab}`}
-          onOpen={open}
+          onOpen={openRow}
         />
       </section>
       <section
@@ -144,6 +147,8 @@ export function PullRequestsPage() {
             listHidden={!showList}
             // A narrow page shows the list instead of the request, so the list's control goes back.
             onToggleList={narrow ? null : () => setListHidden(!listHidden)}
+            copies={copies}
+            onOpenCopy={openCopy}
           />
         )}
       </section>

@@ -5,6 +5,7 @@ import { useUIStore } from '@/shell/ui-store'
 import type { PullRequestLists } from '../../hooks/usePullRequestLists'
 import { NO_FILTERS } from '../../lib/pull-request-filters'
 import { PullRequestsHeaderControls } from '../PullRequestsHeaderControls'
+import { NO_SYNCED_COPIES } from '../../lib/pull-request-synced-rows'
 
 const { refreshLists, refreshRequest } = vi.hoisted(() => ({
   refreshLists: vi.fn<() => Promise<void>>(),
@@ -25,6 +26,7 @@ const LISTS: PullRequestLists = {
   review: read,
   mine: read,
   involved: read,
+  copies: NO_SYNCED_COPIES,
   choice: NO_FILTERS,
   filters: {},
   refreshing: false,

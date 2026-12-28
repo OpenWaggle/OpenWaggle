@@ -1,6 +1,13 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
-import type { ChangeRequestPageList, ChangeRequestPageRow } from '@shared/types/change-request-page'
+import type { ChangeRequestPageList } from '@shared/types/change-request-page'
 import type { SourceControlProviderId } from '@shared/types/change-request'
+import {
+  NO_SYNCED_COPIES,
+  type PullRequestRowData,
+  rowOf,
+  rowUrls,
+  type SyncedCopiesByUrl,
+} from './pull-request-synced-rows'
 
 /*
  * What the Pull requests list shows, from the Host's per-host parts (issue #702, stories 35 to 37).
@@ -48,9 +55,6 @@ export function viewTab(view: PullRequestListView) {
   return tab
 }
 
-/** A row as the list draws it: the Host's summary and the project here, or null for none. */
-export type PullRequestRowData = ChangeRequestPageRow
-
 /** A host that could not be read, with the reason it answered. */
 export interface PullRequestHostFailure {
   readonly provider: SourceControlProviderId
@@ -82,13 +86,19 @@ export function newestFirst(rows: readonly PullRequestRowData[]) {
   return [...rows].sort((left, right) => updatedAtMs(right) - updatedAtMs(left))
 }
 
-/** One view's rows, more and failures, from the Host's answer; `hide` drops rows shown elsewhere. */
+/**
+ * One view's rows, more and failures, from the Host's answer; `hide` drops rows shown elsewhere.
+ * A synced request is one row (`copies`), whichever of its copies the view lists, and it is
+ * dropped when either copy shows elsewhere.
+ */
 export function groupOf(
   view: PullRequestListView,
   list: ChangeRequestPageList,
   hide: ReadonlySet<string> = new Set(),
+  copies: SyncedCopiesByUrl = NO_SYNCED_COPIES,
 ) {
   const rows: PullRequestRowData[] = []
+  const held = new Set(hide)
   const more: PullRequestHostCursor[] = []
   const failures: PullRequestHostFailure[] = []
   for (const part of list.hosts) {
@@ -100,7 +110,13 @@ export function groupOf(
       failures.push({ provider: part.provider, host: part.host, failure: part.outcome })
       continue
     }
-    rows.push(...part.outcome.value.items.filter((row) => !hide.has(row.url)))
+    for (const item of part.outcome.value.items) {
+      const row = rowOf(item, copies)
+      const urls = rowUrls(row)
+      if (urls.some((url) => held.has(url))) continue
+      for (const url of urls) held.add(url)
+      rows.push(row)
+    }
     if (part.outcome.value.nextCursor !== null) {
       more.push({ host: part.host, cursor: part.outcome.value.nextCursor })
     }
