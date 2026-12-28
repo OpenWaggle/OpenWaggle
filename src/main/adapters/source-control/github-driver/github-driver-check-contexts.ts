@@ -78,7 +78,8 @@ export type GithubCheckContext = SchemaType<typeof CheckContextSchema>
 /** One check with what re-runs and logs need beside the contract's fields. */
 export interface GithubCheck {
   readonly check: ChangeRequestCheck
-  readonly kind: 'check-run' | 'status'
+  /** `workflow-run`: a run that waits for approval and has no check run yet (github-driver-workflow-runs.ts). */
+  readonly kind: 'check-run' | 'status' | 'workflow-run'
   /** The check run's id, which for GitHub Actions is also the job's id. */
   readonly checkRunId: number | null
   /** The Actions workflow run, when GitHub Actions ran the check. */
@@ -95,6 +96,8 @@ const CONCLUSIONS: ReadonlyMap<string, ChangeRequestCheckStatus> = new Map([
   ['CANCELLED', 'cancelled'],
   ['FAILURE', 'failed'],
   ['TIMED_OUT', 'failed'],
+  // An app asking for action on its own page (`detailsUrl`), not a workflow run waiting for a
+  // maintainer's approval: that run has no check run (github-driver-workflow-runs.ts).
   ['ACTION_REQUIRED', 'failed'],
   ['STARTUP_FAILURE', 'failed'],
   ['STALE', 'failed'],

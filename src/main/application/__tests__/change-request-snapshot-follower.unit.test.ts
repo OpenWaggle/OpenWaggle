@@ -77,6 +77,35 @@ describe('the linked change request snapshot follower', () => {
     })
   })
 
+  // checksRollup counted a run that waits for approval as running, so the hover card and the
+  // Summary said "1 check running".
+  it('counts a pending check that waits on a person as waiting too', async () => {
+    const { follow, writes } = followerLinking([URL])
+    const waitingOn = { kind: 'workflow-approval' as const, author: 'mona' }
+
+    await follow({
+      kind: 'read',
+      read: {
+        kind: 'detail',
+        value: detail({
+          url: URL,
+          checks: [
+            { name: 'CI', status: 'pending', url: null, waitingOn },
+            { name: 'unit', status: 'pending', url: null },
+          ],
+        }),
+      },
+    })
+
+    expect(writes[0]?.snapshot.checks).toEqual({
+      passed: 0,
+      failed: 0,
+      pending: 2,
+      waiting: 1,
+      failedNames: [],
+    })
+  })
+
   it('writes an unchanged read again only after the recheck interval', async () => {
     const { follow, writes, clock } = followerLinking([URL])
     const read = { kind: 'read' as const, read: { kind: 'summary' as const, value: detail() } }

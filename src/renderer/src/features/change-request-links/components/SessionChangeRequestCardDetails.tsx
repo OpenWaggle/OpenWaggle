@@ -1,5 +1,5 @@
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
-import { CircleCheck, CircleDashed, CircleX, Eye, MessageSquare } from 'lucide-react'
+import { CircleCheck, CircleDashed, CirclePause, CircleX, Eye, MessageSquare } from 'lucide-react'
 import { Fragment, type ReactNode } from 'react'
 import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 import { Button } from '@/shared/ui/Button'
@@ -103,9 +103,27 @@ function FailedChecksLine({
   )
 }
 
+/** Running checks, or those that wait for a person's approval and how many others still run. */
+function PendingChecksLine({ checks }: { readonly checks: LinkedChangeRequestView['checks'] }) {
+  const running = checks.pending - checks.waiting
+  if (checks.waiting === 0) {
+    return (
+      <DetailLine icon={<CircleDashed className="size-3 text-progress" />}>
+        {`${count(checks.pending, 'check', 'checks')} running`}
+      </DetailLine>
+    )
+  }
+  return (
+    <DetailLine icon={<CirclePause className="size-3 text-warning" />}>
+      {`${count(checks.waiting, 'check', 'checks')} waiting for approval`}
+      {running > 0 ? <span className="text-text-tertiary">{`, ${running} running`}</span> : null}
+    </DetailLine>
+  )
+}
+
 /**
- * The checks line: failed, running or passed; nothing when none ran or none was read. A merged or
- * closed request's failed checks are history, so it says nothing of them.
+ * The checks line: failed, waiting for approval, running or passed; nothing when none ran or none
+ * was read. A merged or closed request's failed checks are history, so it says nothing of them.
  */
 function ChecksLine({
   request,
@@ -120,13 +138,7 @@ function ChecksLine({
   const live = request.state !== 'merged' && request.state !== 'closed'
   const failed = live ? (checks?.failed ?? request.failedChecks ?? 0) : 0
   if (failed > 0) return <FailedChecksLine failed={failed} checks={checks} openLog={openLog} />
-  if (checks?.state === 'pending') {
-    return (
-      <DetailLine icon={<CircleDashed className="size-3 text-progress" />}>
-        {`${count(checks.pending, 'check', 'checks')} running`}
-      </DetailLine>
-    )
-  }
+  if (checks?.state === 'pending') return <PendingChecksLine checks={checks} />
   if (checks?.state === 'passing') {
     return (
       <DetailLine icon={<CircleCheck className="size-3 text-success" />}>Checks passed</DetailLine>

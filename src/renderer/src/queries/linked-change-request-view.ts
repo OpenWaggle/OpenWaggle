@@ -23,6 +23,8 @@ export interface LinkedChangeRequestChecksRollup {
   readonly passed: number
   readonly failed: number
   readonly pending: number
+  /** Of `pending`, the checks that wait on a person, such as a workflow run's approval. */
+  readonly waiting: number
   readonly failedNames: readonly string[]
 }
 
@@ -76,6 +78,7 @@ const UNKNOWN_CHECKS: LinkedChangeRequestChecksRollup = {
   passed: 0,
   failed: 0,
   pending: 0,
+  waiting: 0,
   failedNames: [],
 }
 
@@ -89,7 +92,11 @@ function checksStateOf(checks: NonNullable<LinkedChangeRequestSnapshot['checks']
 function checksRollupOf(snapshot: LinkedChangeRequestSnapshot | null) {
   const checks = snapshot?.checks ?? null
   if (checks === null) return UNKNOWN_CHECKS
-  const rollup: LinkedChangeRequestChecksRollup = { state: checksStateOf(checks), ...checks }
+  const rollup: LinkedChangeRequestChecksRollup = {
+    state: checksStateOf(checks),
+    ...checks,
+    waiting: Math.min(checks.waiting ?? 0, checks.pending),
+  }
   return rollup
 }
 

@@ -55,24 +55,39 @@ interface Remembered {
 }
 
 type LinkedChecks = NonNullable<LinkedChangeRequestSnapshot['checks']>
-type CheckList = readonly { readonly name: string; readonly status: ChangeRequestCheckStatus }[]
+type CheckList = readonly {
+  readonly name: string
+  readonly status: ChangeRequestCheckStatus
+  readonly waitingOn?: unknown
+}[]
 /** A read that carries the request's URL: a summary or a detail. */
 type PlacedChangeRequestRead = Exclude<ChangeRequestRead, { readonly kind: 'checks' }>
 
-/** The counts a link shows of a request's checks; a cancelled check counts as failed. */
+/**
+ * The counts a link shows of a request's checks; a cancelled check counts as failed. A pending
+ * check that waits on a person (a workflow approval, an environment review) also counts as waiting.
+ */
 function checksRollup(list: CheckList) {
   const checks: LinkedChecks = { passed: 0, failed: 0, pending: 0, failedNames: [] }
   const failedNames: string[] = []
   let { passed, failed, pending } = checks
+  let waiting = 0
   for (const check of list) {
     if (check.status === 'passed') passed += 1
     if (check.status === 'pending') pending += 1
+    if (check.status === 'pending' && check.waitingOn !== undefined) waiting += 1
     if (check.status === 'failed' || check.status === 'cancelled') {
       failed += 1
       failedNames.push(check.name)
     }
   }
-  return { passed, failed, pending, failedNames } satisfies LinkedChecks
+  return {
+    passed,
+    failed,
+    pending,
+    ...(waiting > 0 ? { waiting } : {}),
+    failedNames,
+  } satisfies LinkedChecks
 }
 
 /** Counts a summary's checks state still agrees with, or null when they are stale or unknown. */

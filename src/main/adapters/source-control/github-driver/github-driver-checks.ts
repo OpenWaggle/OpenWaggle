@@ -17,6 +17,14 @@ import { ACCOUNT_FAILURES } from '../change-request-driver-support'
 import { checksStateOfRollup } from './github-driver-pull-request'
 import { pullRequestOf, pullRequestQuery, pullRequestReply } from './github-driver-reads'
 import { nodesOf, PAGE_INFO, PageInfoSchema } from './github-driver-schemas'
+import {
+  CHECK_SUITES_SELECTION,
+  WAITING_RUN_NOTE,
+  CheckSuitesSchema,
+  waitingRunChecks,
+  withWaitingRuns,
+  workflowAuthorOf,
+} from './github-driver-workflow-runs'
 
 /*
  * The head commit's checks, and the logs of the ones GitHub Actions ran. A check is named by an
@@ -32,6 +40,9 @@ const LOG_TAIL_BYTES = 512 * 1024
 const ChecksReply = pullRequestReply(
   Schema.Struct({
     headRefOid: Schema.NullOr(Schema.String),
+    isCrossRepository: Schema.optionalKey(Schema.Boolean),
+    headRepositoryOwner: Schema.optionalKey(Schema.NullOr(Schema.Struct({ login: Schema.String }))),
+    author: Schema.optionalKey(Schema.NullOr(Schema.Struct({ login: Schema.String }))),
     headRef: Schema.optionalKey(
       Schema.NullOr(
         Schema.Struct({ target: Schema.NullOr(Schema.Struct({ oid: Schema.String })) }),
@@ -43,6 +54,7 @@ const ChecksReply = pullRequestReply(
           Schema.NullOr(
             Schema.Struct({
               commit: Schema.Struct({
+                checkSuites: CheckSuitesSchema,
                 statusCheckRollup: Schema.NullOr(
                   Schema.Struct({
                     state: Schema.String,
@@ -61,10 +73,15 @@ const ChecksReply = pullRequestReply(
   }),
 )
 
+/** Each page names the head's check suites again; only the first page's are read. */
 function checksSelection(cloud: boolean) {
-  return `headRefOid headRef { target { oid } } commits(last: 1) { nodes { commit { statusCheckRollup { state
-    contexts(first: ${CHECKS_PAGE}, after: $after) { ${PAGE_INFO} nodes { ${checkContextSelection(cloud)} } }
-  } } } }`
+  return `headRefOid headRef { target { oid } } isCrossRepository headRepositoryOwner { login }
+  author { login } commits(last: 1) { nodes { commit {
+    ${CHECK_SUITES_SELECTION}
+    statusCheckRollup { state
+      contexts(first: ${CHECKS_PAGE}, after: $after) { ${PAGE_INFO} nodes { ${checkContextSelection(cloud)} } }
+    }
+  } } }`
 }
 
 export interface GithubChecksRead {
@@ -90,9 +107,10 @@ function readChecksPage(session: GithubSession, target: ChangeRequestTarget, aft
   })
 }
 
-/** Every check of the head commit, up to `MAX_CHECK_PAGES` pages of the rollup. */
+/** Every check of the head commit, up to `MAX_CHECK_PAGES` pages of the rollup, then its waiting runs. */
 export async function readGithubChecks(session: GithubSession, target: ChangeRequestTarget) {
   const checks: GithubCheck[] = []
+  let waiting: readonly GithubCheck[] = []
   let after: string | null = null
   let headCommit: string | null = null
   let branchCommit: string | null = null
@@ -105,7 +123,11 @@ export async function readGithubChecks(session: GithubSession, target: ChangeReq
     if (!pullRequest.ok) return pullRequest
     headCommit = pullRequest.value.headRefOid
     branchCommit = pullRequest.value.headRef?.target?.oid ?? null
-    const rollup = nodesOf(pullRequest.value.commits)[0]?.commit.statusCheckRollup ?? null
+    const commit = nodesOf(pullRequest.value.commits)[0]?.commit ?? null
+    if (page === 0) {
+      waiting = waitingRunChecks(commit?.checkSuites, workflowAuthorOf(pullRequest.value))
+    }
+    const rollup = commit?.statusCheckRollup ?? null
     if (rollup === null) break
     rollupState = rollup.state
     checks.push(...toGithubChecks(nodesOf(rollup.contexts)))
@@ -113,6 +135,7 @@ export async function readGithubChecks(session: GithubSession, target: ChangeReq
     if (!truncated) break
     after = rollup.contexts.pageInfo.endCursor
   }
+  checks.push(...waiting)
   const read: GithubChecksRead = { headCommit, branchCommit, rollupState, checks, truncated }
   return ok(read)
 }
@@ -120,11 +143,12 @@ export async function readGithubChecks(session: GithubSession, target: ChangeReq
 export async function readChecks(session: GithubSession, target: ChangeRequestTarget) {
   const read = await readGithubChecks(session, target)
   if (!read.ok) return read
+  const checks = read.value.checks.map((entry) => entry.check)
   const value: ChangeRequestChecks = {
     headCommit: read.value.headCommit,
     branchCommit: read.value.branchCommit,
-    state: checksStateOfRollup(read.value.rollupState),
-    checks: read.value.checks.map((entry) => entry.check),
+    state: withWaitingRuns(checksStateOfRollup(read.value.rollupState), checks),
+    checks,
     truncated: read.value.truncated,
   }
   return ok(value)
@@ -174,6 +198,7 @@ async function readLog(
   if (entry.kind === 'status') {
     return none('A commit status keeps no log on GitHub; open its page for details.')
   }
+  if (entry.kind === 'workflow-run') return none(WAITING_RUN_NOTE)
   if (!entry.actions || entry.checkRunId === null) {
     return none('This check did not run on GitHub Actions; open its page for its output.')
   }
