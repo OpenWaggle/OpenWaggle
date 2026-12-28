@@ -1,7 +1,12 @@
 import type { SessionSummary } from '@shared/types/session'
 import { lazy, Suspense } from 'react'
+import {
+  pendingBranchesCollapsed,
+  useSessionBranchChangesStore,
+  withPendingBranchChanges,
+} from '@/features/sessions/state'
 import type { SidebarRowDensity } from '../constants/sidebar-layout'
-import { buildSidebarBranchRows } from '../lib/sidebar-branches'
+import { buildSidebarBranchRows, sidebarSessionBranches } from '../lib/sidebar-branches'
 import type { SidebarProjectGroup } from '../lib/sidebar-project-groups'
 import type { SidebarStateCount } from '../lib/sidebar-row-state'
 import type {
@@ -44,16 +49,27 @@ interface ProjectGroupSectionProps {
   readonly branchActions: SidebarBranchActions
 }
 
-function sessionBranchDisclosure(session: SessionSummary, state: SidebarProjectRenderState) {
-  const sourceBranches =
-    state.activeSessionTree?.session.id === session.id
-      ? state.activeSessionTree.branches
-      : (session.branches ?? [])
-  const visibleBranchCount = sourceBranches.filter((branch) => branch.archived !== true).length
+/**
+ * A Session's branch rows and their disclosure, with the archives, renames and collapses the Host
+ * has not settled applied: they show from the click (`sidebar-branch-actions`).
+ */
+function useSessionBranchDisclosure(session: SessionSummary, state: SidebarProjectRenderState) {
+  const changes = useSessionBranchChangesStore()
+  const branches = withPendingBranchChanges(
+    session.id,
+    sidebarSessionBranches(session, state.activeSessionTree),
+    changes,
+  )
+  const visibleBranchCount = branches.filter((branch) => branch.archived !== true).length
   const hasDraftBranch = state.draftBranch?.sessionId === session.id
-  const branchesCollapsed = session.treeUiState?.branchesSidebarCollapsed === true
+  const branchesCollapsed = pendingBranchesCollapsed(
+    session.id,
+    session.treeUiState?.branchesSidebarCollapsed === true,
+    changes,
+  )
 
   return {
+    branches,
     hasDisclosure: visibleBranchCount > 1 && !hasDraftBranch,
     rowsCollapsed: branchesCollapsed && !hasDraftBranch,
   }
@@ -148,9 +164,10 @@ function ProjectSessionRow({
   readonly branchActions: SidebarBranchActions
   readonly density: SidebarRowDensity
 }) {
-  const disclosure = sessionBranchDisclosure(session, state)
+  const disclosure = useSessionBranchDisclosure(session, state)
   const branchRows = buildSidebarBranchRows({
     session,
+    branches: disclosure.branches,
     activeSessionTree: state.activeSessionTree,
     activeBranchId:
       (session.id === state.activeSessionId ? state.activeBranchId : session.lastActiveBranchId) ??
