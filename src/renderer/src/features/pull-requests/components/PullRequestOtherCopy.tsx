@@ -39,12 +39,15 @@ export function OtherCopyControl({
   open,
   tabbable,
   onOpen,
+  onFocus,
 }: {
   readonly other: ChangeRequestPageRow | undefined
   /** The other copy is the one the detail shows. */
   readonly open: boolean
   readonly tabbable: boolean
   readonly onOpen: (url: string) => void
+  /** Focus on the control is its row's: the row becomes the tab stop and keeps focus on a fold. */
+  readonly onFocus: () => void
 }) {
   const mark = other === undefined ? null : copyMark(other.repository.provider)
   if (other === undefined || mark === null) return null
@@ -58,6 +61,7 @@ export function OtherCopyControl({
       aria-label={`Open the ${mark.name} copy of ${other.repository.owner}/${other.repository.repository} ${number}`}
       title={`Also on ${mark.name}. Open that copy.`}
       onClick={() => onOpen(other.url)}
+      onFocus={onFocus}
       className={cn(
         SHAPE,
         // Over its twin; the wider ::before makes it easier to hit than its 16px line. No z-index:

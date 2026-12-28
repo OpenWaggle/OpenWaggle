@@ -200,6 +200,7 @@ export function PullRequestRow({
         open={otherOpen}
         tabbable={tabbable}
         onOpen={onOpen}
+        onFocus={() => onFocus(row.url)}
       />
       {linked.length === 0 ? null : (
         <div className="-mt-1.5 flex min-w-0 pr-2.5 pb-1.5 pl-7.5">

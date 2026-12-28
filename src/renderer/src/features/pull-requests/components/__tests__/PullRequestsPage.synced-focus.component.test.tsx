@@ -126,4 +126,22 @@ describe('focus on a row whose other copy arrives', () => {
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
     expect(document.activeElement).toBe(document.body)
   })
+
+  // Failed against PullRequestRow.tsx giving the "+" control no `onFocus`: focus on the control of
+  // a row whose button never had focus left no address, and when the pair parted and the control
+  // went, focus fell to the page's body.
+  it('focuses the row when its focused "+" control goes as the pair parts', async () => {
+    focusoutOnRemoval()
+    await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE]))
+    const page = await renderPullRequestsPage()
+    await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, null]]))
+    screen.getByRole('button', { name: /^Open the TanStack Source copy of/ }).focus()
+
+    const behind = copyOn('tanstack-source', '05ac9e2')
+    await hostsAnswer(page, part('github', [GITHUB]), part('tanstack-source', [behind]))
+
+    await waitFor(() => expect(rows()).toHaveLength(2))
+    await waitFor(() => expect(document.activeElement).toBe(rows()[0]))
+    expect(rows()[0]?.dataset.url).toBe(GITHUB.url)
+  })
 })
