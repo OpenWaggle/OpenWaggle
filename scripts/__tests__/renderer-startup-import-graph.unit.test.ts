@@ -118,6 +118,9 @@ const DEFERRED_SHELL_SURFACES = [
   'features/pull-requests/components/PullRequestsPage.tsx',
   'features/pull-requests/components/PullRequestsFigure.tsx',
   'features/change-request-detail/index.ts',
+  // Sidebar inline Queen Worker drawer and Hover Inspector load lazily on interaction (ADR 0093).
+  'features/sidebar/components/SessionQueenWorkersDrawer.tsx',
+  'features/sidebar/components/SessionRowHoverInspector.tsx',
   'features/github-star-prompt/components/GitHubStarPromptCard.tsx',
   'features/github-star-prompt/lib/github-star-prompt-controller.ts',
 ] as const

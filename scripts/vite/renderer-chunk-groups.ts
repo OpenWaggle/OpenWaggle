@@ -63,7 +63,8 @@ const FIRST_LOAD_SHARED_MODULES = [
     'shell/useFullscreen',
     'shell/workspace-browser-close',
   ].map((module) => `src/renderer/src/${module}.ts`),
-  // The menus' Popover, with the hooks above, which import only React and each other.
+  // The menus' Popover and HoverCard, with the hooks above, which import only React and each other.
+  'src/renderer/src/shared/ui/HoverCard.tsx',
   'src/renderer/src/shared/ui/Popover.tsx',
 ]
 
