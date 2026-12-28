@@ -1,7 +1,6 @@
 import { resolveExternalWebLinkHost } from '@shared/utils/favicon'
 import {
   buildFileLinkParentSuffixByPath,
-  extractMarkdownFileLinkPaths,
   formatFileLinkLabel,
   formatFileLinkTooltip,
   isMarkdownFileLinkLabel,
@@ -23,6 +22,7 @@ import { cn } from '@/shared/lib/cn'
 import { FileTypeIcon } from '@/shared/ui/icons/FileTypeIcon'
 import { WebsiteFavicon } from '@/shared/ui/icons/WebsiteFavicon'
 import { isAllowedChatMarkdownUrl } from '../lib/chat-markdown-safety'
+import { extractMarkdownFileLinkPaths } from '../lib/markdown-hast'
 import {
   useChatDisplayPath,
   useChatDisplayPathFormatter,

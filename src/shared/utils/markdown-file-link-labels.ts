@@ -11,8 +11,6 @@ import {
 const MIN_DISAMBIGUATION_SEGMENTS = 2
 const MIN_COLLIDING_PATHS = 2
 
-export { extractMarkdownFileLinkPaths } from './markdown-file-link-extractor'
-
 export function fileBasenameOf(pathValue: string) {
   const normalized = pathValue.replaceAll('\\', '/').replace(/\/+$/u, '')
   const slashIndex = normalized.lastIndexOf('/')

@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { resolveFileTypeIcon } from '../file-type-icon'
 import {
   buildFileLinkParentSuffixByPath,
-  extractMarkdownFileLinkPaths,
   formatFileLinkLabel,
   isMarkdownFileLinkLabel,
 } from '../markdown-file-link-labels'
@@ -116,41 +115,5 @@ describe('file link disambiguation and labeling', () => {
     expect(isMarkdownFileLinkLabel('ready.ts', destination)).toBe(true)
     expect(isMarkdownFileLinkLabel('scripts/pr/ready.ts:42', destination)).toBe(true)
     expect(isMarkdownFileLinkLabel('the ready gate', destination)).toBe(false)
-  })
-
-  it('extracts file link paths from markdown while skipping images and web links', () => {
-    const markdown =
-      'Update [SKILL.md](.agents/skills/ready/SKILL.md), ![shot](screen.png), [PR](https://github.com/a/b/pull/1), and [SKILL.md](OpenWaggle/ready/SKILL.md).'
-    expect(extractMarkdownFileLinkPaths(markdown)).toEqual([
-      '.agents/skills/ready/SKILL.md',
-      'OpenWaggle/ready/SKILL.md',
-    ])
-  })
-
-  it('extracts reference-style file links (full, collapsed, shortcut) and ignores code examples', () => {
-    const markdown = [
-      'Compare [SKILL.md][ready-skill], [SKILL.md][pr skill], [ready.ts][], and [AGENTS.md].',
-      'Ignore ![img][ready-skill], inline `[SKILL.md](ignored/inline/SKILL.md)`, and fenced examples:',
-      '```md',
-      '[SKILL.md](ignored/fenced/SKILL.md)',
-      '[fenced-ref]: ignored/fenced-ref/SKILL.md',
-      '```',
-      '~~~markdown',
-      '[SKILL.md](ignored/tilde/SKILL.md)',
-      '~~~',
-      '',
-      '[READY-SKILL]: .agents/skills/ready/SKILL.md "Ready skill"',
-      '[pr   skill]: <.agents/skills/pr/SKILL.md>',
-      '[ready.ts]: scripts/pr/ready.ts#L42',
-      '[agents.md]: AGENTS.md',
-      '[unused-ref]: ignored/unused/SKILL.md',
-    ].join('\n')
-
-    expect(extractMarkdownFileLinkPaths(markdown)).toEqual([
-      '.agents/skills/ready/SKILL.md',
-      '.agents/skills/pr/SKILL.md',
-      'scripts/pr/ready.ts',
-      'AGENTS.md',
-    ])
   })
 })
