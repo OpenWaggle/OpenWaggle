@@ -234,6 +234,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **source-control:** prevent non-GitHub host misdetection and add inline provider switch ([#781](https://github.com/OpenWaggle/OpenWaggle/pull/781))
 - **deps:** weekly dependency updates 2026-12-28 ([#776](https://github.com/OpenWaggle/OpenWaggle/pull/776))
 - **qa:** start bun run dev:debug on Windows ([#756](https://github.com/OpenWaggle/OpenWaggle/pull/756))
 - **memory:** load a pinned vault page with its text, not only its title ([#755](https://github.com/OpenWaggle/OpenWaggle/pull/755))
