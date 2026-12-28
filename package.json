@@ -190,7 +190,7 @@
     "@headless-tree/react": "1.8.1",
     "@lexical/react": "0.54.0",
     "@lobehub/icons-static-svg": "1.107.0",
-    "@modelcontextprotocol/conformance": "0.2.0-alpha.12",
+    "@modelcontextprotocol/conformance": "0.2.0",
     "@modelcontextprotocol/ext-apps": "2.2.0",
     "@modelcontextprotocol/sdk": "1.32.3",
     "@oxlint/plugins": "1.98.0",
