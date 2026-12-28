@@ -24,6 +24,17 @@ Important surfaces:
 - Diff, git status, commit flow, and built-in terminal.
 - The Waggle band inside the composer card, the Waggle Mode page (pairs, lineups, running and fusing defaults) and the Parallel Waggle Overview.
 
+## Canonical UI Surface Exemplars
+
+Mirror these reference files when building or updating matching surfaces instead of hand-rolling parallel chrome:
+
+| Surface | Reference file(s) | Use for |
+| --- | --- | --- |
+| Inline code and collapsible tool/data cards | `src/renderer/src/shared/ui/MarkdownCodeBlock.tsx`, `src/renderer/src/features/chat/components/ToolCallBlockChrome.tsx` | Card framing, header action controls, and collapsible tool/data block headers. |
+| Segmented mode or view toggles | `src/renderer/src/shared/ui/SegmentedRadioGroup.tsx` | Compact single-choice toggles with WAI-ARIA radio keyboard navigation and Light/Dark surface stepping. |
+| Preview modal / resource viewer chrome | `src/renderer/src/features/session-summary/components/SessionResourceViewerChrome.tsx` | Full-surface `ModalDialog` viewer layout, 48px (`h-12`) header bar, and `bg-bg-tertiary` preview well. |
+| Syntax typography and structured payloads | `.syntax-typography` (`src/renderer/src/styles/globals.css`), `src/renderer/src/shared/ui/SyntaxBlock.tsx`, `src/renderer/src/shared/ui/StructuredPayload.tsx` | Worker-backed syntax highlighting, Code text typography, and formatted structured data views. |
+
 ## Design Rules For Agents
 
 - Preserve existing visual language unless the task explicitly asks for redesign.
