@@ -1,9 +1,10 @@
 import { SKILL_COMMAND_PREFIX } from '@shared/utils/skill-id'
-import { FileText, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useOpenWorkspaceFile } from '@/features/workspace-files/hooks'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import { FileTypeIcon } from '@/shared/ui/icons/FileTypeIcon'
 
 const ICON_SIZE = 12
 
@@ -70,7 +71,7 @@ function FileReferenceChip({ reference }: { readonly reference: string }) {
       title={`Open ${filePath}`}
       onClick={() => openWorkspaceFile(filePath)}
     >
-      <FileText size={ICON_SIZE} className="shrink-0" />
+      <FileTypeIcon path={filePath} className="size-3.5 shrink-0" />
       <span>{basename}</span>
     </Button>
   )

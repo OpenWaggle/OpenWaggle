@@ -53,6 +53,7 @@ interface ChatPanelContentProps {
   readonly onOpenChangeRequest?: (url: string) => void
   readonly onOpenResources?: (target: SessionResourceBrowserTarget) => void
   readonly onOpenExtensionSidePanel?: (target: SessionSummaryExtensionSidePanelTarget) => void
+  readonly onOpenWorkspaceFile?: ((relativePath: string, line?: number | null) => void) | null
   readonly rightSidebarOpen?: boolean
 }
 
@@ -183,25 +184,29 @@ function ChatTranscriptArea({
   )
 }
 
+function activeSessionIdOf(sections: ChatPanelSections) {
+  return sections.transcript.activeSessionId ? String(sections.transcript.activeSessionId) : null
+}
+
+function summaryMessageCountOf(sections: ChatPanelSections) {
+  if (sections.composer.isFirstMessage) return 0
+  return Math.max(sections.transcript.messages.length, sections.transcript.chatRows.length)
+}
+
 export function ChatPanelContent({
   sections,
   onOpenDiff = () => {},
   onOpenChangeRequest = () => {},
   onOpenResources = () => {},
   onOpenExtensionSidePanel = () => {},
+  onOpenWorkspaceFile = null,
   rightSidebarOpen = false,
   ...sessionTree
 }: ChatPanelContentProps) {
-  const activeSessionId = sections.transcript.activeSessionId
-    ? String(sections.transcript.activeSessionId)
-    : null
+  const activeSessionId = activeSessionIdOf(sections)
   const hiveAvailable = useHiveAvailable(activeSessionId)
   useSessionResourceOwnerActivation(sections.transcript.activeSessionId)
-  const messageCount = Math.max(
-    sections.transcript.messages.length,
-    sections.transcript.chatRows.length,
-  )
-  const summaryMessageCount = sections.composer.isFirstMessage ? 0 : messageCount
+  const summaryMessageCount = summaryMessageCountOf(sections)
   const resourceSessionId = summaryMessageCount > 0 ? activeSessionId : null
   useSessionResourceBackfill(resourceSessionId)
   const activeMessageNodeIds = useNodeIdsForKey(nodeIdsKey(messageNodeIds(sections.transcript)))
@@ -223,6 +228,7 @@ export function ChatPanelContent({
             projectPath={sections.transcript.projectPath}
             worktreePath={sections.transcript.worktreePath}
             workingPath={sections.transcript.workingPath}
+            onOpenWorkspaceFile={onOpenWorkspaceFile}
           >
             <SessionChatShellCommandProvider
               session={sections.composer.session}

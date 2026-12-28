@@ -1,7 +1,8 @@
 import type { TurnDiffFileSummary } from '@shared/types/turn-diff'
-import { ChevronRight, File, Folder, FolderClosed } from 'lucide-react'
+import { ChevronRight, Folder, FolderClosed } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/shared/ui/Button'
+import { FileTypeIcon } from '@/shared/ui/icons/FileTypeIcon'
 import { buildTurnDiffTree, type TurnDiffTreeNode } from '../lib/changed-files-presentation'
 import { DiffStatLabel } from './DiffStatLabel'
 
@@ -107,7 +108,7 @@ export function ChangedFilesTree({
         {hasDirectoryNodes || depth > 0 ? (
           <span aria-hidden="true" className="size-3.5 shrink-0" />
         ) : null}
-        <File className="size-3.5 shrink-0 text-text-tertiary" />
+        <FileTypeIcon path={node.path} className="size-3.5 shrink-0" />
         <span className="truncate font-mono text-xs text-text-secondary">{node.name}</span>
         {node.binary ? (
           // In place of the counts, styled as the Changes panel's note for a binary file.

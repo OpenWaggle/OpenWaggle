@@ -7,7 +7,8 @@ import {
 import type { ReactNode } from 'react'
 import rehypeSanitize from 'rehype-sanitize'
 import { cn } from '@/shared/lib/cn'
-import { type RehypePlugins, safeMarkdownSanitizeSchema } from '@/shared/lib/markdown-safety'
+import { type RehypePlugins } from '@/shared/lib/markdown-safety'
+import { chatMarkdownSanitizeSchema } from '../lib/chat-markdown-safety'
 import {
   QUOTABLE_PART_ATTRIBUTE,
   type RegisteredQuotablePart,
@@ -19,7 +20,7 @@ import { IncrementalMarkdown } from './IncrementalMarkdown'
 import { InlineVisualization } from './InlineVisualization'
 
 /** Sanitize plugin tuple — never changes, hoisted to module scope. */
-const SANITIZE_PLUGIN_TUPLE: RehypePlugins[number] = [rehypeSanitize, safeMarkdownSanitizeSchema]
+const SANITIZE_PLUGIN_TUPLE: RehypePlugins[number] = [rehypeSanitize, chatMarkdownSanitizeSchema]
 
 /** Tail parsing stays lightweight; fenced code delegates incremental tokenization to SyntaxBlock. */
 const TAIL_STREAMING_PLUGINS: RehypePlugins = [SANITIZE_PLUGIN_TUPLE]

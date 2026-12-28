@@ -171,6 +171,8 @@ describe('buildContentSecurityPolicy', () => {
     expect(CONTENT_SECURITY_POLICY).toContain("style-src 'self' 'unsafe-inline'")
     expect(CONTENT_SECURITY_POLICY).toContain("img-src 'self' data:")
     expect(CONTENT_SECURITY_POLICY).toContain('openwaggle-session-resource:')
+    expect(CONTENT_SECURITY_POLICY).toContain('https://t2.gstatic.com')
+    expect(CONTENT_SECURITY_POLICY).not.toMatch(/img-src[^;]*https:(?!\/\/t2\.gstatic\.com)/u)
     expect(CONTENT_SECURITY_POLICY).toContain("media-src 'self' blob:")
     expect(CONTENT_SECURITY_POLICY).toContain("frame-src 'self' blob: openwaggle-extension-frame:")
     expect(CONTENT_SECURITY_POLICY).toContain(

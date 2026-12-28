@@ -1,10 +1,10 @@
-import { FileText } from 'lucide-react'
 import { lazy, Suspense } from 'react'
 import type { EditDiffData } from '@/features/chat/lib/edit-tool-result'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useOpenWorkspaceFile } from '@/features/workspace-files/hooks'
 import { useSyntaxTheme } from '@/shared/hooks/useSyntaxTheme'
 import { Button } from '@/shared/ui/Button'
+import { FileTypeIcon } from '@/shared/ui/icons/FileTypeIcon'
 import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
 import { RenderErrorBoundary } from '@/shared/ui/RenderErrorBoundary'
 import { SyntaxBlock } from '@/shared/ui/SyntaxBlock'
@@ -86,7 +86,7 @@ function EditDiffFileName({ path, line }: { readonly path: string; readonly line
   const relativePath = useChatWorkspaceRelativePath(path)
   const label = (
     <>
-      <FileText className="size-3 shrink-0" aria-hidden="true" />
+      <FileTypeIcon path={path} className="size-3.5 shrink-0" />
       <span className="truncate font-mono">{basename(displayPath)}</span>
     </>
   )
