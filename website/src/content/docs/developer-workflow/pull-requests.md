@@ -169,11 +169,11 @@ OpenWaggle works with github.com, gitlab.com, source.tanstack.com, GitHub Enterp
 2. A choice the project declares, once you approve it.
 3. github.com, gitlab.com, source.tanstack.com, and GitHub Enterprise Cloud hosts (`*.ghe.com`).
 4. Hosts you are signed in to with `gh`, `glab` or `src`.
-5. A `gh`, `glab` or `src` Git credential helper for the host, or a repository path deeper than *owner/repository*, which only GitLab allows.
+5. A `gh`, `glab` or `src` Git credential helper for the host, a repository path deeper than *owner/repository* (GitLab), or a single `@owner` segment (TanStack Source).
 6. A host name that contains `github` or `gitlab`.
-7. The request refs the remote advertises (`refs/pull/*` or `refs/merge-requests/*`). OpenWaggle remembers the answer for the host.
+7. The merge-request refs the remote advertises (`refs/merge-requests/*`, GitLab only). OpenWaggle remembers the answer for the host.
 
-If none of these answers, the Session Summary asks you once. Bitbucket, Azure DevOps, Codeberg and gitea.com remotes, and Azure DevOps or Bitbucket Server repository paths, count as other forges and are never asked about, unless a check higher in the list says otherwise. A self-hosted Gitea or Forgejo server advertises the same refs as GitHub, so OpenWaggle may take it for GitHub. Set it to **None of these** in Settings.
+If none of these answers, the Session Summary asks you once. OpenWaggle does not probe `refs/pull/*` because GitHub Enterprise, GitHub-synced TanStack Source, Gitea and Forgejo all advertise it, so unknown self-hosted servers ask instead of assuming GitHub. Bitbucket, Azure DevOps, Codeberg and gitea.com remotes, and Azure DevOps or Bitbucket Server repository paths, count as other forges and are never asked about, unless a check higher in the list says otherwise. If a non-public host is still matched to the wrong provider on a sign-in or missing-CLI notice, click **Wrong provider?** to switch it in place.
 
 OpenWaggle resolves SSH host aliases from `~/.ssh/config` to the real host first, and `glab`'s `ssh_host` setting maps an SSH host back to its GitLab instance. It never contacts the API of a server you have not confirmed just to identify it.
 

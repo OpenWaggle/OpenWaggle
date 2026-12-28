@@ -168,6 +168,13 @@ export function CliMissingBody({
   )
 }
 
+const HOST_CHOICES = [
+  ['github', 'GitHub'],
+  ['gitlab', 'GitLab'],
+  ['tanstack-source', 'TanStack Source'],
+  ['unsupported', 'None of these'],
+] as const
+
 export function ChoiceButton({
   label,
   controls,
@@ -188,5 +195,36 @@ export function ChoiceButton({
     >
       {label}
     </Button>
+  )
+}
+
+export function ChooseProviderBody({
+  host,
+  controls,
+  onCancel,
+}: {
+  readonly host: string
+  readonly controls: NoticeControls
+  readonly onCancel?: () => void
+}) {
+  return (
+    <>
+      <NoticeTitle>Is {host} GitHub, GitLab or TanStack Source?</NoticeTitle>
+      <NoticeActions>
+        {HOST_CHOICES.map(([provider, label]) => (
+          <ChoiceButton
+            key={provider}
+            label={label}
+            controls={controls}
+            request={{ kind: 'set-host-provider', host, provider }}
+          />
+        ))}
+        {onCancel ? (
+          <Button variant="ghost" size="xs" onClick={onCancel}>
+            Cancel
+          </Button>
+        ) : null}
+      </NoticeActions>
+    </>
   )
 }

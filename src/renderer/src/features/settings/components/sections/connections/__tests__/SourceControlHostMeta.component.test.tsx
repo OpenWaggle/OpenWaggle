@@ -58,4 +58,25 @@ describe("a Source control host row's second line", () => {
     expect(saved.textContent).not.toContain(String(new Date().getFullYear()))
     expect(saved).toHaveAttribute('title', expect.stringMatching(/^Saved /u))
   })
+
+  it('calls an ignored public host Ignored with its built-in provider instead of claiming it is none of them', () => {
+    render(
+      <SourceControlHostMeta
+        entry={{
+          host: 'source.tanstack.com',
+          provider: null,
+          source: 'user-choice',
+          cli: null,
+          unsupported: true,
+          cliInstalled: false,
+          accounts: [],
+          credential: null,
+        }}
+      />,
+    )
+
+    expect(screen.getByText('Ignored')).toBeInTheDocument()
+    expect(screen.getByText('TanStack Source public host')).toBeInTheDocument()
+    expect(screen.queryByText('Not GitHub, GitLab or TanStack Source')).toBeNull()
+  })
 })

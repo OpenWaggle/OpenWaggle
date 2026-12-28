@@ -1,13 +1,35 @@
 import { match } from '@openwaggle/ts-match'
-import type { ProviderCredentialInUse, SourceControlHostEntry } from '@shared/types/git'
+import {
+  type ProviderCredentialInUse,
+  publicSourceControlProvider,
+  type SourceControlHostEntry,
+} from '@shared/types/git'
+import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { Fragment, type ReactNode, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 
 /** How the provider was decided, in the user's words. */
-function sourceLabel(entry: SourceControlHostEntry) {
-  if (entry.unsupported) return 'Not GitHub, GitLab or TanStack Source'
-  if (entry.source === null) return 'Provider unknown'
-  return match(entry.source)
+function sourceParts(entry: SourceControlHostEntry) {
+  if (entry.unsupported) {
+    const publicProvider = publicSourceControlProvider(entry.host)
+    if (publicProvider !== undefined) {
+      const name = getChangeRequestTerminology(publicProvider).providerName
+      const ignoredParts: readonly MetaPart[] = [
+        { key: 'source', node: 'Ignored' },
+        { key: 'public-host', node: `${name} public host` },
+      ]
+      return ignoredParts
+    }
+    const unsupportedParts: readonly MetaPart[] = [
+      { key: 'source', node: 'Not GitHub, GitLab or TanStack Source' },
+    ]
+    return unsupportedParts
+  }
+  if (entry.source === null) {
+    const unknownParts: readonly MetaPart[] = [{ key: 'source', node: 'Provider unknown' }]
+    return unknownParts
+  }
+  const label = match(entry.source)
     .with('user-choice', () => 'Chosen by you')
     .with('project-declaration', () => 'Declared by the project')
     .with('public-host', () => 'Public host')
@@ -17,6 +39,8 @@ function sourceLabel(entry: SourceControlHostEntry) {
     .with('host-name', () => 'From the host name')
     .with('remote-refs', () => 'Detected from the remote')
     .exhaustive()
+  const decidedParts: readonly MetaPart[] = [{ key: 'source', node: label }]
+  return decidedParts
 }
 
 /** Characters of a login shown before it is cut; GitHub allows 39. */
@@ -148,10 +172,7 @@ export function SourceControlHostMeta({
 }) {
   // A date this year leaves the year out; the year is read once, not on every render.
   const [thisYear] = useState(() => new Date().getFullYear())
-  const parts: MetaPart[] = [
-    { key: 'source', node: sourceLabel(entry) },
-    ...credentialParts(entry, thisYear),
-  ]
+  const parts: MetaPart[] = [...sourceParts(entry), ...credentialParts(entry, thisYear)]
   const shown = parts.filter((part) => part.node !== null)
   return (
     <p className={cn('mt-0.5 text-xs leading-5 text-text-tertiary', className)}>

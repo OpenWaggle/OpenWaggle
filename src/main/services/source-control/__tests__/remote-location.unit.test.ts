@@ -3,19 +3,35 @@ import { parseRemoteLocation } from '../remote-location'
 
 describe('reading where a Git remote points', () => {
   it.each([
-    ['git@github.com:acme/app.git', 'github.com', 'github.com', 'acme', 'app'],
+    ['git@github.com:acme/app.git', 'github.com', 'github.com', 'acme', 'app', false],
     [
       'https://gitlab.acme.io:8443/group/sub/app.git',
       'gitlab.acme.io',
       'gitlab.acme.io:8443',
       'group/sub',
       'app',
+      false,
     ],
-    ['ssh://git@ssh.acme.io:2222/team/app.git', 'ssh.acme.io', 'ssh.acme.io', 'team', 'app'],
-    ['https://GitHub.com/Acme/App', 'github.com', 'github.com', 'Acme', 'App'],
-    ['git@gh_work:acme/app.git', 'gh_work', 'gh_work', 'acme', 'app'],
-  ])('parses %s', (url, host, webAuthority, owner, repository) => {
-    expect(parseRemoteLocation(url)).toMatchObject({ host, webAuthority, owner, repository })
+    ['ssh://git@ssh.acme.io:2222/team/app.git', 'ssh.acme.io', 'ssh.acme.io', 'team', 'app', false],
+    ['https://GitHub.com/Acme/App', 'github.com', 'github.com', 'Acme', 'App', false],
+    ['git@gh_work:acme/app.git', 'gh_work', 'gh_work', 'acme', 'app', false],
+    ['https://forge.acme.io/@acme/app.git', 'forge.acme.io', 'forge.acme.io', 'acme', 'app', true],
+    [
+      'https://gitlab.acme.io/@group/sub/app.git',
+      'gitlab.acme.io',
+      'gitlab.acme.io',
+      'group/sub',
+      'app',
+      false,
+    ],
+  ])('parses %s', (url, host, webAuthority, owner, repository, hasAtOwnerPrefix) => {
+    expect(parseRemoteLocation(url)).toMatchObject({
+      host,
+      webAuthority,
+      owner,
+      repository,
+      hasAtOwnerPrefix,
+    })
   })
 
   it.each([

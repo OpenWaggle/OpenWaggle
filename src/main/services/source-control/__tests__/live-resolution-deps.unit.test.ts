@@ -33,8 +33,10 @@ afterEach(() => {
 })
 
 describe('reading change-request refs from a remote', () => {
+  // Regression guard: refs/pull/* is shared by GitHub Enterprise, GitHub-synced TanStack Source,
+  // Gitea and Forgejo, so probing it must not assume GitHub on an unknown host.
   it.each([
-    ['refs/pull/7/head', 'github'],
+    ['refs/pull/7/head', null],
     ['refs/merge-requests/7/head', 'gitlab'],
     [null, null],
   ])('recognises %s', async (ref, provider) => {
@@ -46,7 +48,7 @@ describe('reading change-request refs from a remote', () => {
   it('remembers an answer for a while instead of asking the remote on every refresh', async () => {
     const { work } = repositoryWithRemote(null)
     await expect(probeRemoteChangeRequestRefs(work, 'origin')).resolves.toBeNull()
-    git(work, 'push', '--quiet', 'origin', 'HEAD:refs/pull/1/head')
+    git(work, 'push', '--quiet', 'origin', 'HEAD:refs/merge-requests/1/head')
 
     await expect(probeRemoteChangeRequestRefs(work, 'origin')).resolves.toBeNull()
   })

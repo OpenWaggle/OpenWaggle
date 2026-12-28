@@ -89,10 +89,11 @@ export function forgetRemoteRefProbes() {
 }
 
 /**
- * Whether a remote advertises GitHub pull or GitLab merge-request refs. Answers are reused for a
- * while, so an undecided host does not cost a network round trip on every status refresh.
- * Gitea and Forgejo also advertise `refs/pull/*`; known public hosts of those are excluded
- * earlier, and the user can change any detected provider.
+ * Whether a remote advertises GitLab merge-request refs (`refs/merge-requests/*`). Answers are
+ * reused for a while, so an undecided host does not cost a network round trip on every status
+ * refresh. `refs/pull/*` is shared by GitHub Enterprise, GitHub-synced TanStack Source, Gitea
+ * and Forgejo, so it is not probed: an unknown host with no stronger offline signal asks the
+ * user once instead of assuming GitHub.
  */
 export async function probeRemoteChangeRequestRefs(workingPath: string, remoteName: string) {
   const key = `${workingPath}\0${remoteName}`
@@ -111,7 +112,7 @@ async function readRemoteChangeRequestRefs(workingPath: string, remoteName: stri
   // ls-remote patterns are globs matched against the end of each ref name.
   const result = await runGit(
     workingPath,
-    ['ls-remote', '--refs', remoteName, 'refs/pull/*/head', 'refs/merge-requests/*/head'],
+    ['ls-remote', '--refs', remoteName, 'refs/merge-requests/*/head'],
     {
       ...networkGitOptions(REMOTE_REFS_TIMEOUT_MS),
       maxBuffer: REMOTE_REFS_MAX_BUFFER_BYTES,
@@ -125,7 +126,6 @@ async function readRemoteChangeRequestRefs(workingPath: string, remoteName: stri
     })
     return null
   }
-  if (/\trefs\/pull\/\d+\//u.test(output)) return 'github' as const
   if (/\trefs\/merge-requests\/\d+\//u.test(output)) return 'gitlab' as const
   return null
 }

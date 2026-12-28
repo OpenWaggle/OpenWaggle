@@ -49,15 +49,23 @@ function hostNameProvider(host: string) {
   return undefined
 }
 
+function repositoryPathProvider(owner: string, hasAtOwnerPrefix: boolean) {
+  if (owner.includes('/')) return 'gitlab' as const
+  if (hasAtOwnerPrefix) return 'tanstack-source' as const
+  return undefined
+}
+
 /**
  * Decide a host's provider from offline signals, in ADR 0048 order. A null result means the
  * caller may check the remote's refs and otherwise asks the user once. `owner` is the remote
- * path before the repository name; GitHub only ever has one segment there.
+ * path before the repository name; GitHub only ever has one segment there, while TanStack Source
+ * prefixes a single owner segment with `@`.
  */
 export function decideSourceControlHostProvider(
   host: string,
   owner: string,
   signals: SourceControlHostSignals,
+  hasAtOwnerPrefix = false,
 ) {
   const decision: SourceControlHostProviderDecision | null =
     decided(signals.userChoices[host], 'user-choice') ??
@@ -65,7 +73,7 @@ export function decideSourceControlHostProvider(
     decided(publicSourceControlProvider(host), 'public-host') ??
     decided(cliSignInProvider(host, signals.cliHosts), 'cli-sign-in') ??
     decided(signals.credentialHelpers[host], 'git-credential-helper') ??
-    decided(owner.includes('/') ? 'gitlab' : undefined, 'repository-path') ??
+    decided(repositoryPathProvider(owner, hasAtOwnerPrefix), 'repository-path') ??
     decided(hostNameProvider(host), 'host-name') ??
     decided(signals.detectedHosts[host], 'remote-refs')
   return decision
