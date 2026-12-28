@@ -1,6 +1,6 @@
 import path from 'node:path'
+import { WORKSPACE_HANDOFF_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
-  WORKSPACE_HANDOFF_MODULE_FILE_NAME,
   WORKSPACE_HANDOFF_PEER_PACKAGES,
   WORKSPACE_HANDOFF_PEER_SOURCES,
 } from '../../src/main/adapters/git/workspace-handoff-module-file'

@@ -27,10 +27,8 @@ import type {
   PullRequestToolOutput,
 } from './pull-request-tool-context'
 import type * as PullRequestToolsApiModule from './pull-request-tools-api'
-import {
-  PULL_REQUEST_TOOLS_MODULE_FILE_NAME,
-  type PullRequestToolsPeers,
-} from './pull-request-tools-module-file'
+import { PULL_REQUEST_TOOLS_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
+import { type PullRequestToolsPeers } from './pull-request-tools-module-file'
 import { PULL_REQUEST_TOOLS_PEERS } from './pull-request-tools-module-peers-live'
 import { PULL_REQUEST_TOOLS } from './pull-request-tools-parameters'
 

@@ -6,7 +6,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const GITLAB_MODULE_FILE_NAME = 'gitlab-module.js'
 
 /**
  * The main bundle's source modules the driver imports, by their path from the checkout. The

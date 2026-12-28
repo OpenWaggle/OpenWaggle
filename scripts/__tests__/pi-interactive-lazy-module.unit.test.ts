@@ -1,9 +1,7 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it } from 'vitest'
-import {
-  PI_INTERACTIVE_MODULE_FILE_NAME,
-  PI_INTERACTIVE_PEER_PACKAGES,
-} from '../../src/main/adapters/pi/interactive/pi-interactive-module-file'
+import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
+import { PI_INTERACTIVE_PEER_PACKAGES } from '../../src/main/adapters/pi/interactive/pi-interactive-module-file'
 import { MAIN_LAZY_MODULES } from '../vite/main-lazy-modules'
 import { NODE_BUILTIN_MODULES } from '../vite/node-builtins'
 import {

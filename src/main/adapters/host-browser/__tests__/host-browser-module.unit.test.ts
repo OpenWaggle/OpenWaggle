@@ -15,8 +15,8 @@ import {
   loadHostBrowserModule,
   makeLazyHostHeadlessBrowser,
 } from '../host-browser-module'
+import { HOST_BROWSER_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
 import {
-  HOST_BROWSER_MODULE_FILE_NAME,
   HOST_BROWSER_PEER_PACKAGES,
   HOST_BROWSER_PEER_SOURCES,
   type HostBrowserPeers,

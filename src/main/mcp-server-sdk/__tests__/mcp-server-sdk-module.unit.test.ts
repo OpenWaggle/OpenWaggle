@@ -3,10 +3,8 @@ import { describe, expect, it, vi } from 'vitest'
 import type { MainLazyModuleFileRuntime } from '../../utils/main-lazy-module-file'
 import { loadMcpServerSdkModule } from '../mcp-server-sdk-module'
 import * as entry from '../mcp-server-sdk-module-entry'
-import {
-  MCP_SERVER_SDK_EXPORTS,
-  MCP_SERVER_SDK_MODULE_FILE_NAME,
-} from '../mcp-server-sdk-module-file'
+import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../../utils/main-lazy-module-file-names'
+import { MCP_SERVER_SDK_EXPORTS } from '../mcp-server-sdk-module-file'
 
 const EMITTED_FILE = '/app/out/main/mcp-server-sdk-module.js'
 

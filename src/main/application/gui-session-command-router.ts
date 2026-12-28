@@ -34,6 +34,12 @@ type GuiSessionCommandRoute =
   | { readonly mode: 'remote'; readonly client: GuiSessionClientInput }
   | { readonly mode: 'retired-for-upgrade' }
 
+/** Set by the build (`main-lazy-module-define.ts`): true in the Host's and the commands' bundles. */
+declare const __OW_WITHOUT_WINDOW__: boolean | undefined
+
+/** True where no window runs, so nothing is relayed and the build drops the relay and its client. */
+const WITHOUT_WINDOW = typeof __OW_WITHOUT_WINDOW__ !== 'undefined' && __OW_WITHOUT_WINDOW__
+
 let guiSessionCommandRoute: GuiSessionCommandRoute = { mode: 'local' }
 let guiSessionCommandRouteEpoch = 0
 
@@ -132,6 +138,7 @@ export async function invokeConfiguredHostUiRaw(
   channel: HostBackedGuiChannel,
   args: readonly unknown[],
 ) {
+  if (WITHOUT_WINDOW) return { handled: false } satisfies ConfiguredHostUiInvocation
   const replaySafe = isReadOnlyHostUiInvocation(channel, args)
   try {
     return await relayConfiguredHostUi(channel, args, replaySafe)
@@ -179,6 +186,7 @@ export function dispatchConfiguredGuiSessionCommand(
   },
   dependencyOverrides: Partial<GuiSessionCommandDependencies> = {},
 ) {
+  if (WITHOUT_WINDOW) return undefined
   const dependencies: GuiSessionCommandDependencies = {
     execute: executeLocalSessionCommand,
     ensure: ensureLocalSessionHost,

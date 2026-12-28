@@ -5,7 +5,8 @@ import {
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
 import { providerSdkModuleShape } from '../provider-sdk-module'
-import { OPENAI_MODULE_FILE_NAME, OPENAI_SDK_IMPORTS } from './openai-module-file'
+import { OPENAI_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
+import { OPENAI_SDK_IMPORTS } from './openai-module-file'
 
 const isOpenAiModule = providerSdkModuleShape(OPENAI_SDK_IMPORTS)
 

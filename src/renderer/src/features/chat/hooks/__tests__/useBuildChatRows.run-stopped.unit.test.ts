@@ -103,6 +103,7 @@ describe('runStoppedLabel', () => {
   it.each([
     [{ kind: 'user' }, 'Stopped by you'],
     [{ kind: 'app-update' }, 'Stopped by the app update'],
+    [{ kind: 'host-restart' }, 'Stopped by the Session Host restart'],
     [{ kind: 'queen' }, 'Interrupted by the Queen'],
     [{ kind: 'session', title: 'Triage issues' }, 'Interrupted by Triage issues'],
     [{ kind: 'session' }, 'Interrupted by another session'],

@@ -260,6 +260,7 @@ export async function openLocalSessionConnection(input: LocalSessionClientConnec
       }
       throw new LocalSessionHostUnavailableError(
         'The Local Session Host has no compatible transport revision.',
+        { incompatible: true },
       )
     }
     return { socket, reader, negotiation, timeoutMs }

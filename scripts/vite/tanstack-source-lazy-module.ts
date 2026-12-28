@@ -1,6 +1,6 @@
 import path from 'node:path'
+import { TANSTACK_SOURCE_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
-  TANSTACK_SOURCE_MODULE_FILE_NAME,
   TANSTACK_SOURCE_PEER_PACKAGES,
   TANSTACK_SOURCE_PEER_SOURCES,
 } from '../../src/main/adapters/source-control/tanstack-source-module/tanstack-source-module-file'

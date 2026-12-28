@@ -2,10 +2,10 @@ import { readFileSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import type { Plugin } from 'vite'
+import { HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
   HIGHLIGHT_JS_CORE_SPECIFIER,
   HIGHLIGHT_JS_LANGUAGES_SPECIFIER,
-  HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME,
 } from '../../src/main/adapters/pi/highlight/highlight-languages-module-file'
 import type { MainLazyModule } from './main-lazy-modules'
 

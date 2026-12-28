@@ -1,6 +1,6 @@
 import path from 'node:path'
+import { GITLAB_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
-  GITLAB_MODULE_FILE_NAME,
   GITLAB_PEER_PACKAGES,
   GITLAB_PEER_SOURCES,
 } from '../../src/main/adapters/source-control/gitlab-module/gitlab-module-file'

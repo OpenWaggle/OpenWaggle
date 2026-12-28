@@ -19,41 +19,52 @@ import { decideSessionHostEvent } from './local-session-event-validation'
 
 const logger = createLogger('session-host/event-client')
 
-/** The frame fields this client reads; each one's value is decoded where it is used. */
-const serverFrameFieldsSchema = Schema.Struct({
-  kind: Schema.String,
-  requestId: Schema.optionalKey(Schema.Unknown),
-  subscriptionId: Schema.optionalKey(Schema.Unknown),
-  cursor: Schema.optionalKey(Schema.Unknown),
-  activeRuns: Schema.optionalKey(Schema.Unknown),
-  event: Schema.optionalKey(Schema.Unknown),
-  reason: Schema.optionalKey(Schema.Unknown),
-})
+/**
+ * The schemas of the frames this client reads, built in one call marked pure: the Session Host's
+ * bundle imports this module through the client but never watches events, and the bundler keeps
+ * every top-level schema call it cannot tell is pure.
+ */
+function eventFrameSchemas() {
+  return {
+    /** The frame fields this client reads; each one's value is decoded where it is used. */
+    serverFrameFields: Schema.Struct({
+      kind: Schema.String,
+      requestId: Schema.optionalKey(Schema.Unknown),
+      subscriptionId: Schema.optionalKey(Schema.Unknown),
+      cursor: Schema.optionalKey(Schema.Unknown),
+      activeRuns: Schema.optionalKey(Schema.Unknown),
+      event: Schema.optionalKey(Schema.Unknown),
+      reason: Schema.optionalKey(Schema.Unknown),
+    }),
+    resyncRequiredFrame: Schema.Struct({
+      reason: Schema.Literals([
+        'host-restarted',
+        'cursor-expired',
+        'cursor-ahead',
+        'slow-consumer',
+      ]),
+      cursor: sessionHostEventCursorSchema,
+    }),
+    describedEvent: Schema.Struct({
+      payload: Schema.Struct({
+        kind: Schema.optionalKey(Schema.Unknown),
+        sessionId: Schema.optionalKey(Schema.Unknown),
+        event: Schema.optionalKey(Schema.Unknown),
+      }),
+    }),
+    describedTransportEvent: Schema.Struct({ type: Schema.optionalKey(Schema.Unknown) }),
+  }
+}
 
-type ServerFrameFields = SchemaType<typeof serverFrameFieldsSchema>
+const schemas = /* @__PURE__ */ eventFrameSchemas()
 
-const resyncRequiredFrameSchema = Schema.Struct({
-  reason: Schema.Literals(['host-restarted', 'cursor-expired', 'cursor-ahead', 'slow-consumer']),
-  cursor: sessionHostEventCursorSchema,
-})
-
-const describedEventSchema = Schema.Struct({
-  payload: Schema.Struct({
-    kind: Schema.optionalKey(Schema.Unknown),
-    sessionId: Schema.optionalKey(Schema.Unknown),
-    event: Schema.optionalKey(Schema.Unknown),
-  }),
-})
-
-const describedTransportEventSchema = Schema.Struct({
-  type: Schema.optionalKey(Schema.Unknown),
-})
+type ServerFrameFields = SchemaType<typeof schemas.serverFrameFields>
 
 /** What the log may say about an event: never its content. */
 function describeEventFrame(event: unknown) {
-  if (!Schema.is(describedEventSchema)(event)) return {}
+  if (!Schema.is(schemas.describedEvent)(event)) return {}
   const { kind, sessionId } = event.payload
-  const transport = Schema.is(describedTransportEventSchema)(event.payload.event)
+  const transport = Schema.is(schemas.describedTransportEvent)(event.payload.event)
     ? event.payload.event.type
     : undefined
   return {
@@ -96,7 +107,7 @@ async function establishSubscription(
       : {}),
   })
   const value = await reader.next(timeoutMs)
-  if (!Schema.is(serverFrameFieldsSchema)(value)) {
+  if (!Schema.is(schemas.serverFrameFields)(value)) {
     throw new Error('Local Session Host returned an invalid subscription frame.')
   }
   const first = value
@@ -142,7 +153,7 @@ async function consumeSubscriptionFrame(
   subscriptionId: string,
   input: LocalSessionWatchInput,
 ) {
-  if (!Schema.is(serverFrameFieldsSchema)(frame)) {
+  if (!Schema.is(schemas.serverFrameFields)(frame)) {
     throw new Error('Local Session Host returned an invalid event frame.')
   }
   if (frame.kind === 'event' && frame.subscriptionId === subscriptionId) {
@@ -229,7 +240,7 @@ export async function watchLocalSessionEvents(input: LocalSessionWatchInput) {
 }
 
 function decodeResyncRequired(frame: ServerFrameFields) {
-  const decoded = safeDecodeUnknown(resyncRequiredFrameSchema, frame)
+  const decoded = safeDecodeUnknown(schemas.resyncRequiredFrame, frame)
   if (!decoded.success) {
     throw new Error('Local Session Host returned an invalid resynchronization frame.')
   }

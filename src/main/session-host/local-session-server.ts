@@ -66,6 +66,12 @@ export interface LocalSessionServerDependencies {
       readonly hostInstanceId: string
       readonly runningActions: number
     }
+    /** Who the Host is, its running Actions and whether it drains, for `local-host-v1` status. */
+    readonly readHostState: () => {
+      readonly hostInstanceId: string
+      readonly runningActions: number
+      readonly draining: boolean
+    }
   }) => Promise<unknown>
   /** Answers a `machine` frame (revision 35); without it, every machine frame fails. */
   readonly dispatchMachine?: (input: {

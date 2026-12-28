@@ -8,7 +8,8 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../utils/main-lazy-module-file'
-import { FAST_GLOB_MODULE_FILE_NAME, type FastGlobPeers } from './fast-glob-module-file'
+import { FAST_GLOB_MODULE_FILE_NAME } from '../../utils/main-lazy-module-file-names'
+import { type FastGlobPeers } from './fast-glob-module-file'
 
 declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
 

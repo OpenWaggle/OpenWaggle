@@ -34,7 +34,7 @@ type HostAnswer =
   | { readonly state: 'not-running' }
   | { readonly state: 'running'; readonly hostInstanceId: string }
 
-interface StoppingHost {
+export interface StoppingHost {
   readonly hostInstanceId: string
   readonly processId?: number
 }
@@ -49,7 +49,7 @@ export interface SessionHostReleaseDependencies {
   readonly platform: NodeJS.Platform
 }
 
-function processExists(processId: number) {
+export function processExists(processId: number) {
   try {
     process.kill(processId, 0)
     return true
@@ -76,7 +76,11 @@ export type SessionHostReleaseClient = Omit<
   'payload'
 >
 
-async function sendStop(client: SessionHostReleaseClient, forUpdate: boolean) {
+/** Sends `local-host-v1` stop, plain or with its purpose, and returns the stopping Host. */
+export async function sendSessionHostStop(
+  client: SessionHostReleaseClient,
+  purpose: 'update' | 'restart' | undefined,
+) {
   const result = await executeLocalSessionCommand({
     ...client,
     paths: await refreshLocalSessionHostEndpoint(client.paths),
@@ -85,15 +89,17 @@ async function sendStop(client: SessionHostReleaseClient, forUpdate: boolean) {
       request: {
         contractVersion: LOCAL_HOST_CONTRACT_VERSION,
         operation: 'stop',
-        ...(forUpdate ? { purpose: 'update' as const } : {}),
+        ...(purpose === undefined ? {} : { purpose }),
       },
     },
   })
-  if (result.contract !== 'local-host-v1') {
+  if (result.contract !== 'local-host-v1' || result.response.operation !== 'stop') {
     throw new Error('The Session Host returned an unexpected response to stop.')
   }
   const { hostInstanceId, processId } = result.response
-  return processId === undefined ? { hostInstanceId } : { hostInstanceId, processId }
+  const stopping: StoppingHost =
+    processId === undefined ? { hostInstanceId } : { hostInstanceId, processId }
+  return stopping
 }
 
 /** How a Host that predates `purpose` answers it: its exact decoder fails the command. */
@@ -102,7 +108,7 @@ export function defaultReleaseDependencies(client: SessionHostReleaseClient) {
     // Bounded by the client's default 10 s response timeout; the Host answers a stop at once.
     requestStop: async () => {
       try {
-        return await sendStop(client, true)
+        return await sendSessionHostStop(client, 'update')
       } catch (error) {
         // An older Host already hands over once its Runs end; waiting for it is the stop.
         if (error instanceof LocalSessionHostUpgradePendingError) {
@@ -114,7 +120,7 @@ export function defaultReleaseDependencies(client: SessionHostReleaseClient) {
         logger.debug('The Session Host refused an update stop; asking for a plain stop', {
           message: error.message,
         })
-        return await sendStop(client, false)
+        return await sendSessionHostStop(client, undefined)
       }
     },
     probe: async () => {
@@ -143,7 +149,10 @@ export function defaultReleaseDependencies(client: SessionHostReleaseClient) {
 }
 
 /** Whether the stopping Host is gone. The process itself is the proof; its socket closes first. */
-async function hostHasExited(host: StoppingHost, dependencies: SessionHostReleaseDependencies) {
+async function hostHasExited(
+  host: StoppingHost,
+  dependencies: Pick<SessionHostReleaseDependencies, 'probe' | 'processExists'>,
+) {
   if (host.processId !== undefined && dependencies.processExists(host.processId)) return 'running'
   const answer = await dependencies.probe().catch((error: unknown) => {
     // A Host shutting down refuses even new connections; that is progress, not failure.
@@ -186,14 +195,30 @@ export async function releaseSessionHostForUpdate(
     return 'refused' as const
   }
   if (!(options.waitForExit ?? dependencies.platform === 'darwin')) return 'stop-requested' as const
-  while (dependencies.now() - startedAt < timeoutMs) {
+  const state = await waitForStoppedHost(host, dependencies, startedAt + timeoutMs)
+  if (state === 'timed-out') {
+    logger.warn('The Session Host was still running when the update quit', {
+      hostInstanceId: host.hostInstanceId,
+      timeoutMs,
+    })
+  }
+  return state
+}
+
+/**
+ * Waits until a stopping Host's process has exited, or another Host took its place, until
+ * `deadline` (on `dependencies.now`): the update's stop and a Session Host restart wait the same
+ * way (ADR 0047, ADR 0110).
+ */
+export async function waitForStoppedHost(
+  host: StoppingHost,
+  dependencies: Pick<SessionHostReleaseDependencies, 'probe' | 'processExists' | 'now' | 'wait'>,
+  deadline: number,
+) {
+  while (dependencies.now() < deadline) {
     const state = await hostHasExited(host, dependencies)
     if (state !== 'running') return state
     await dependencies.wait(RELEASE_POLL_INTERVAL_MS)
   }
-  logger.warn('The Session Host was still running when the update quit', {
-    hostInstanceId: host.hostInstanceId,
-    timeoutMs,
-  })
   return 'timed-out' as const
 }

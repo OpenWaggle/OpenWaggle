@@ -2,8 +2,8 @@ import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import type { Plugin } from 'vite'
 import { comparablePath } from './comparable-path'
+import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
-  PI_INTERACTIVE_MODULE_FILE_NAME,
   PI_INTERACTIVE_PEER_PACKAGES,
   piInteractivePeerFile,
 } from '../../src/main/adapters/pi/interactive/pi-interactive-module-file'

@@ -49,10 +49,8 @@ import * as runGit from './run-git'
 import * as streamGit from './stream-git'
 import type * as WorkspaceHandoffApiModule from './workspace-handoff-api'
 import * as lfsDownloads from './workspace-handoff-lfs-downloads'
-import {
-  WORKSPACE_HANDOFF_MODULE_FILE_NAME,
-  type WorkspaceHandoffPeers,
-} from './workspace-handoff-module-file'
+import { WORKSPACE_HANDOFF_MODULE_FILE_NAME } from '../../utils/main-lazy-module-file-names'
+import { type WorkspaceHandoffPeers } from './workspace-handoff-module-file'
 import * as worktreeFailures from './worktree-failures'
 import * as worktreeGit from './worktree-git'
 import * as worktreeSessionLock from './worktree-session-lock'

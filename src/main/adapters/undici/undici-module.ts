@@ -7,7 +7,7 @@ import {
 } from '../../utils/main-lazy-module-file'
 import { platformPath } from '../../platform/platform-services'
 import { PI_UNDICI_IMPORTS } from '../pi/undici/pi-undici-imports'
-import { UNDICI_MODULE_FILE_NAME } from './undici-module-file'
+import { UNDICI_MODULE_FILE_NAME } from '../../utils/main-lazy-module-file-names'
 
 /**
  * What the main bundle's code reads from undici, each a class or a function: the secure MCP fetch

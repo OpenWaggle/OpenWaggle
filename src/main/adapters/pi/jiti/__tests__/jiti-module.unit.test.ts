@@ -2,7 +2,7 @@ import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import type { MainLazyModuleFileRuntime } from '../../../../utils/main-lazy-module-file'
 import { loadJitiModule } from '../jiti-module'
-import { JITI_MODULE_FILE_NAME } from '../jiti-module-file'
+import { JITI_MODULE_FILE_NAME } from '../../../../utils/main-lazy-module-file-names'
 
 const EMITTED_FILE = '/app/out/main/jiti-module.js'
 
