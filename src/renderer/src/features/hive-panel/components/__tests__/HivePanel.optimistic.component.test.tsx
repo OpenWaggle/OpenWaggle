@@ -118,7 +118,11 @@ describe('Hive rows before the Host answers', () => {
 
   it.each([
     ['keeps the new title once the Host renamed it', null, 'Renamed'],
-    ['brings the old title back when the Host refuses, and says why', 'Title is locked', 'live'],
+    [
+      'ends on the title the Host has when it refuses, and says why',
+      'Title is locked',
+      'Named elsewhere',
+    ],
   ])('%s', async (_case, refusal, ending) => {
     const answer = Promise.withResolvers<void>()
     api.updateSessionTitle.mockReturnValue(answer.promise)
@@ -137,6 +141,8 @@ describe('Hive rows before the Host answers', () => {
       setOnHost('live', { title: 'Renamed' })
       answer.resolve()
     } else {
+      // Renamed elsewhere meanwhile: the row ends on what the Host has, not on what it showed.
+      setOnHost('live', { title: 'Named elsewhere' })
       answer.reject(new Error(refusal))
     }
     await waitFor(() => expect(useHivePendingTitlesStore.getState().titles.size).toBe(0))

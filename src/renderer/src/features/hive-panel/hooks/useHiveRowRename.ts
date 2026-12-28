@@ -12,7 +12,7 @@ import { showPendingHiveTitle } from '../state/hive-pending-titles-store'
 /**
  * Inline rename for a Hive row. The row reads its title from the Hive tree, which the stores a
  * rename updates do not hold, so the new title shows on the Hive rows from the click until the tree
- * was read again after the Host renamed it, or until the Host refused.
+ * was read again after the Host answered.
  */
 export function useHiveRowRename(sessionId: SessionId, title: string) {
   const queryClient = useQueryClient()
@@ -23,7 +23,7 @@ export function useHiveRowRename(sessionId: SessionId, title: string) {
     const stopShowing = showPendingHiveTitle(id, renamed)
     try {
       const saved = await renameSession(id, titles, draft)
-      if (saved) await queryClient.invalidateQueries({ queryKey: queryKeys.sessionHives })
+      await queryClient.invalidateQueries({ queryKey: queryKeys.sessionHives })
       return saved
     } finally {
       stopShowing()
