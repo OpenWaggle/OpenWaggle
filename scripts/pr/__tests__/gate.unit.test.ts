@@ -40,7 +40,8 @@ const IPC_BULLET = 'Desktop QA of the changed IPC path'
 const BRANCHES = [
   {
     path: 'src/renderer/src/app.tsx',
-    bullet: 'React Doctor, and desktop QA with the `electron-qa` skill when practical',
+    bullet:
+      'React Doctor, and hidden Electron QA (`bun run dev:debug`, `electron-qa` skill) for visible renderer UI changes',
   },
   { path: 'src/preload/index.ts', bullet: IPC_BULLET },
   { path: 'src/main/ipc/handlers.ts', bullet: IPC_BULLET },
