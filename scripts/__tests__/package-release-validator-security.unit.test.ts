@@ -60,11 +60,11 @@ describe('package release workflow security validation', () => {
   it('rejects mutable or unknown actions and missing version comments', async () => {
     const invalidWorkflow = validWorkflow
       .replace(
-        'googleapis/release-please-action@0b6b3fc0186a2f7118bfd88fab9ea481e1839504 # v5',
+        'googleapis/release-please-action@27f1e904f8f8f51ba798e71484ab92895a74d0dc # v5',
         'googleapis/release-please-action@v5',
       )
       .replace(
-        'actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8',
+        'actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8',
         'attacker/download@main # v1',
       )
     const result = await validateWorkflow(invalidWorkflow)

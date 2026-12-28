@@ -3,8 +3,8 @@
  * as plain TypeScript: objects as `{ readonly field: T }`, arrays as `readonly T[]`, unions member
  * by member, and any nested type that is another public type by that type's name.
  */
-import type { Checker, Symbol as TsSymbol, Type } from 'typescript/unstable/async'
-import { SymbolFlags, TypeFlags } from 'typescript/unstable/async'
+import type { Checker, Symbol as TsSymbol, Type } from 'typescript/async'
+import { SymbolFlags, TypeFlags } from 'typescript/async'
 
 /**
  * TypeScript's `CheckFlags.Readonly`, which a property of a mapped type such as an Effect
@@ -106,7 +106,6 @@ export function createTypePrinter(input: {
     const optional = (property.flags & SymbolFlags.Optional) !== 0
     const readonly = (property.checkFlags & CHECK_FLAG_READONLY) !== 0
     const propertyType = await checker.getTypeOfSymbol(property)
-    if (propertyType === undefined) throw new Error(`No type for property ${property.name}.`)
     const printed = optional ? await printOptional(propertyType) : await print(propertyType)
     const doc = await checker.getDocumentationCommentOfSymbol(property)
     const comment = doc.length > 0 ? `/** ${doc.replaceAll('\n', ' ')} */\n` : ''
@@ -122,7 +121,7 @@ export function createTypePrinter(input: {
     const [only] = members
     if (members.length === 1 && only !== undefined) return print(only)
     const nonNullable = await checker.getNonNullableType(type)
-    const named = nonNullable === undefined ? undefined : names.get(nonNullable.id)
+    const named = names.get(nonNullable.id)
     const hasNull = members.some((member) => hasFlag(member, TypeFlags.Null))
     return named !== undefined && !hasNull ? reference(named) : printUnionMembers(members)
   }

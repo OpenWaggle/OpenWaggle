@@ -78,7 +78,7 @@ function parseNpmSource(source: string) {
       `"${packageName}" is not an npm package name. Write npm:<name> or npm:<name>@<version>, such as npm:@scope/name@1.0.0.`,
     )
   }
-  if (version !== null && version.trim().length === 0) {
+  if (version?.trim().length === 0) {
     return refused(`The npm source "${source}" ends with @ but names no version.`)
   }
   return parsed({

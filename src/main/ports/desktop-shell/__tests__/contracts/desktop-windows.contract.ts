@@ -248,7 +248,7 @@ export const desktopWindowsContract = definePortContract<DesktopWindowsContractH
       moveWindow(window, POP_OUT.bounds)
 
       expect(moves.at(-1)).toEqual(moved)
-      expect(moves.every((bounds) => bounds !== null && bounds.x === 40)).toBe(true)
+      expect(moves.every((bounds) => bounds?.x === 40)).toBe(true)
     },
 
     // A maximized or minimized window's place is not the one to open at.

@@ -166,7 +166,7 @@ export async function qaPortsOfProject(
 ) {
   const leases = await Promise.all(ports.map((port) => readLease(port)))
   return leases.flatMap((lease) =>
-    lease !== null && lease.metadata.projectPath === projectPath ? [lease.metadata.port] : [],
+    lease?.metadata.projectPath === projectPath ? [lease.metadata.port] : [],
   )
 }
 

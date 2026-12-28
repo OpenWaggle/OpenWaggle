@@ -21,6 +21,7 @@ export const PI_INTERACTIVE_PEER_PACKAGES = [
   '@earendil-works/pi-ai/api/llama-cpp-classify.lazy',
   '@earendil-works/pi-ai/api/typesafe-system-one.lazy',
   '@earendil-works/pi-ai/compat',
+  '@earendil-works/pi-ai/providers/preferred',
   '@earendil-works/pi-ai/providers/radius-config',
   '@earendil-works/pi-ai/utils/sse',
   '@earendil-works/pi-mcp',

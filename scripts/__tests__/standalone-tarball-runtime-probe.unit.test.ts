@@ -65,7 +65,7 @@ describe('standalone tarball required package resolution', () => {
       version: '1.0.0',
       platform: 'linux',
       arch: 'x64',
-      nodeVersion: '26.15.0',
+      nodeVersion: '26.15.1',
       supportTier: 'supported',
       buildChannel: 'stable',
     }

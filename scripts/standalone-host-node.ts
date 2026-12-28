@@ -16,7 +16,7 @@ import { promisify } from 'node:util'
 
 const execFile = promisify(execFileCallback)
 
-export const STANDALONE_HOST_NODE_VERSION = '26.15.0'
+export const STANDALONE_HOST_NODE_VERSION = '26.15.1'
 export const STANDALONE_HOST_ARCHES = ['x64', 'arm64'] as const
 export type StandaloneHostArch = (typeof STANDALONE_HOST_ARCHES)[number]
 
@@ -28,7 +28,7 @@ export interface StandaloneNodeDistribution {
   readonly sha256: string
 }
 
-/** Exact SHA-256 checksums from `https://nodejs.org/dist/v26.15.0/SHASUMS256.txt`. */
+/** Exact SHA-256 checksums from `https://nodejs.org/dist/v26.15.1/SHASUMS256.txt`. */
 export const STANDALONE_HOST_NODE_DISTRIBUTIONS: Readonly<
   Record<StandaloneHostArch, StandaloneNodeDistribution>
 > = {
@@ -37,14 +37,14 @@ export const STANDALONE_HOST_NODE_DISTRIBUTIONS: Readonly<
     arch: 'x64',
     fileName: `node-v${STANDALONE_HOST_NODE_VERSION}-linux-x64.tar.xz`,
     url: `https://nodejs.org/dist/v${STANDALONE_HOST_NODE_VERSION}/node-v${STANDALONE_HOST_NODE_VERSION}-linux-x64.tar.xz`,
-    sha256: '8cca2e7a67e8e7d21ba7929638b18c5ad1c77a3229c1105b687dd1522b7c3fc6',
+    sha256: '382e7f8a496c242fcfa2063d23d7904cb5b0629a6cb059e26548f047511e41ae',
   },
   arm64: {
     version: STANDALONE_HOST_NODE_VERSION,
     arch: 'arm64',
     fileName: `node-v${STANDALONE_HOST_NODE_VERSION}-linux-arm64.tar.xz`,
     url: `https://nodejs.org/dist/v${STANDALONE_HOST_NODE_VERSION}/node-v${STANDALONE_HOST_NODE_VERSION}-linux-arm64.tar.xz`,
-    sha256: '9e5b85bcf94d014fa1790a3215f9d72974ad5832fa9f9b9459fa01d415fd30af',
+    sha256: '47740c479c839dec174bfffccda8207540211c4d33031759fa168472f2fa6420',
   },
 }
 

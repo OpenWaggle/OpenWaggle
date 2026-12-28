@@ -34,5 +34,5 @@ export function useSessionTurns(sessionId: SessionId | null, refreshToken: numbe
     }
   }, [sessionId, refreshToken])
 
-  return loaded !== null && loaded.sessionId === sessionId ? loaded.turns : EMPTY_TURNS
+  return loaded?.sessionId === sessionId ? loaded.turns : EMPTY_TURNS
 }
