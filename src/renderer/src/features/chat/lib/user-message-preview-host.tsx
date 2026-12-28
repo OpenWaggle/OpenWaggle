@@ -1,6 +1,9 @@
 import { ATTACHMENT } from '@shared/constants/resource-limits'
-import { isTruncatedAttachmentText } from '@shared/utils/attachment-text'
-import { Check, ChevronDown, ChevronRight, Copy, FileText, X } from 'lucide-react'
+import {
+  isTruncatedAttachmentText,
+  stripAttachmentTruncatedMarker,
+} from '@shared/utils/attachment-text'
+import { Check, ChevronRight, Copy, FileText, X } from 'lucide-react'
 import ReactMarkdown from 'react-markdown'
 import { cn } from '@/shared/lib/cn'
 import { api } from '@/shared/lib/ipc'
@@ -45,10 +48,11 @@ export const USER_MESSAGE_PREVIEW_HOST: UserMessagePreviewHost = {
   StructuredPayload,
   SyntaxBlock,
   renderMarkdown: renderAttachmentMarkdown,
-  icons: { Check, ChevronDown, ChevronRight, Copy, FileText, X },
+  icons: { Check, ChevronRight, Copy, FileText, X },
   cn,
   copyText: (text) => api.copyToClipboard(text),
   languageFromPath,
   isTruncatedAttachmentText,
+  stripAttachmentTruncatedMarker,
   maxExtractedTextChars: ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS,
 }

@@ -9,11 +9,13 @@ import {
 import type { UserMessagePreviewHost } from '../lib/user-message-preview-host-types'
 
 const MAX_INLINE_STRING_PREVIEW = 96
+const TREE_META_TAG_CLASS =
+  'ml-1.5 inline-flex items-center rounded bg-bg-tertiary px-1.5 py-0.5 font-sans text-xs leading-none text-text-tertiary'
 
 function TreeKeyLabel({ label }: { readonly label: string }) {
   return (
     <>
-      <span className="text-info-text">{label}</span>
+      <span className="font-medium text-text-secondary">{label}</span>
       <span className="text-text-muted">:</span>{' '}
     </>
   )
@@ -25,16 +27,13 @@ function PrimitiveLeafValue({ value }: { readonly value: unknown }) {
       value.length > MAX_INLINE_STRING_PREVIEW
         ? `${value.slice(0, MAX_INLINE_STRING_PREVIEW)}...`
         : value
-    return <span className="text-success">&quot;{truncated}&quot;</span>
+    return <span className="text-text-primary">&quot;{truncated}&quot;</span>
   }
-  if (typeof value === 'number') {
-    return <span className="text-warning">{String(value)}</span>
+  if (typeof value === 'number' || typeof value === 'boolean') {
+    return <span className="font-medium text-accent">{String(value)}</span>
   }
-  if (typeof value === 'boolean' || value === null) {
-    return <span className="text-accent">{String(value)}</span>
-  }
-  if (value === undefined) {
-    return <span className="text-text-muted">undefined</span>
+  if (value === null || value === undefined) {
+    return <span className="italic text-text-muted">{value === null ? 'null' : 'undefined'}</span>
   }
   return <span className="text-text-secondary">{JSON.stringify(value) ?? ''}</span>
 }
@@ -48,8 +47,8 @@ function TreeNodeList({
   readonly host: UserMessagePreviewHost
   readonly onToggle: (path: string) => void
 }) {
-  const { Button, icons } = host
-  const { ChevronDown, ChevronRight } = icons
+  const { Button, cn, icons } = host
+  const { ChevronRight } = icons
 
   return nodes.map((node) => {
     if (node.kind === 'primitive') {
@@ -73,27 +72,24 @@ function TreeNodeList({
           <div className="flex items-start gap-1 rounded px-1 py-0.5 hover:bg-bg-hover">
             <Button
               variant="unstyled"
+              type="button"
               aria-label={`${node.isOpen ? 'Collapse' : 'Expand'} ${node.keyLabel}`}
               aria-expanded={node.isOpen}
               onClick={() => onToggle(node.path)}
               className="mt-0.5 grid size-4 shrink-0 place-items-center text-text-muted hover:text-text-primary"
             >
-              {node.isOpen ? (
-                <ChevronDown className="size-3" />
-              ) : (
-                <ChevronRight className="size-3" />
-              )}
+              <ChevronRight
+                className={cn('size-3 transition-transform', node.isOpen && 'rotate-90')}
+              />
             </Button>
             <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
               <TreeKeyLabel label={node.keyLabel} />
-              <span className="text-success">&quot;{node.preview}&quot;</span>
-              <span className="ml-1.5 inline-flex items-center rounded-full border border-border-light bg-bg-tertiary px-1.5 font-sans text-2xs text-text-tertiary">
-                {node.lineCount} lines
-              </span>
+              <span className="text-text-primary">&quot;{node.preview}&quot;</span>
+              <span className={TREE_META_TAG_CLASS}>{node.lineCount} lines</span>
             </div>
           </div>
           {node.isOpen ? (
-            <div className="my-1 ml-5 whitespace-pre-wrap break-words rounded-md border border-border bg-bg-secondary px-2.5 py-2 font-sans text-xs leading-relaxed text-text-primary [overflow-wrap:anywhere]">
+            <div className="my-1.5 ml-5 whitespace-pre-wrap break-words rounded-md border border-border bg-bg-secondary px-3 py-2.5 font-sans text-xs leading-relaxed text-text-primary [overflow-wrap:anywhere]">
               {node.fullText}
             </div>
           ) : null}
@@ -106,25 +102,24 @@ function TreeNodeList({
         <div className="flex items-start gap-1 rounded px-1 py-0.5 hover:bg-bg-hover">
           <Button
             variant="unstyled"
+            type="button"
             aria-label={`${node.isOpen ? 'Collapse' : 'Expand'} ${node.keyLabel}`}
             aria-expanded={node.isOpen}
             onClick={() => onToggle(node.path)}
             className="mt-0.5 grid size-4 shrink-0 place-items-center text-text-muted hover:text-text-primary"
           >
-            {node.isOpen ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
+            <ChevronRight
+              className={cn('size-3 transition-transform', node.isOpen && 'rotate-90')}
+            />
           </Button>
           <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
             <TreeKeyLabel label={node.keyLabel} />
             <span className="text-text-tertiary">{node.summaryLabel}</span>
-            {node.embeddedJson ? (
-              <span className="ml-1.5 inline-flex items-center rounded-full border border-accent/30 bg-accent-fill/10 px-1.5 font-sans text-2xs text-accent">
-                embedded JSON
-              </span>
-            ) : null}
+            {node.embeddedJson ? <span className={TREE_META_TAG_CLASS}>embedded JSON</span> : null}
           </div>
         </div>
         {node.isOpen && node.children.length > 0 ? (
-          <div className="ml-3 border-l border-border pl-2">
+          <div className="ml-3 border-l border-border-light/60 pl-2">
             <TreeNodeList nodes={node.children} host={host} onToggle={onToggle} />
           </div>
         ) : null}
@@ -157,18 +152,19 @@ export function UserMessageJsonTree({
   }
 
   const { nodes, truncated } = buildRootTree(value, openPaths, tryParseEmbeddedJson)
+  const { cn } = host
 
   return (
     <div
       data-structured-json-tree
-      className={
-        className ??
-        'max-h-80 overflow-auto bg-bg p-2 font-mono text-xs leading-5 text-text-secondary'
-      }
+      className={cn(
+        'syntax-typography overflow-auto p-3 text-text-secondary',
+        className ?? 'max-h-80',
+      )}
     >
       <TreeNodeList nodes={nodes} host={host} onToggle={togglePath} />
       {truncated ? (
-        <div className="mt-1 border-t border-border pt-1.5 font-sans text-2xs text-text-muted">
+        <div className="mt-2 border-t border-border pt-2 font-sans text-xs text-text-muted">
           Tree display capped at {MAX_RENDERED_TREE_NODES} nodes. Switch to Source for the full
           JSON.
         </div>

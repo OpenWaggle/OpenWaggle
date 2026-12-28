@@ -3,12 +3,15 @@ import { useEffect, useId, useState } from 'react'
 import {
   formatCompactByteSize,
   parseStructuredJsonObjectOrArray,
+  type StructuredJsonViewMode,
   summarizeStructuredJson,
 } from '@/shared/lib/structured-json'
 import type { UserMessagePreviewHost } from '../lib/user-message-preview-host-types'
-import { UserMessageJsonCard } from './UserMessageJsonCard'
+import { JsonViewModeSwitch, UserMessageJsonBody } from './UserMessageJsonCard'
 
 const COPY_FEEDBACK_MS = 1_500
+const PREVIEW_BODY_MAX_HEIGHT_CLASS =
+  'max-h-(--attachment-preview-max-height) [--attachment-preview-max-height:75vh]'
 
 function isJsonAttachment(name: string, mimeType?: string) {
   const lowerName = name.toLowerCase()
@@ -27,49 +30,65 @@ function isMarkdownAttachment(name: string, mimeType?: string) {
   )
 }
 
+function parseJsonAttachment(attachment: ChatAttachmentPreview, text: string, truncated: boolean) {
+  if (truncated || !isJsonAttachment(attachment.name, attachment.mimeType)) return null
+  const value = parseStructuredJsonObjectOrArray(text)
+  if (!value) return null
+  const { serialized, summary } = summarizeStructuredJson(value, text)
+  return { value, serialized, summary }
+}
+
 function AttachmentPreviewBody({
   attachment,
-  text,
-  truncated,
+  displayText,
+  parsedJson,
+  jsonMode,
   host,
 }: {
   readonly attachment: ChatAttachmentPreview
-  readonly text: string
-  readonly truncated: boolean
+  readonly displayText: string
+  readonly parsedJson: ReturnType<typeof parseJsonAttachment>
+  readonly jsonMode: StructuredJsonViewMode
   readonly host: UserMessagePreviewHost
 }) {
-  const { PlainTextBlock, SyntaxBlock } = host
+  const { PlainTextBlock, SyntaxBlock, cn } = host
+
+  if (parsedJson) {
+    return (
+      <UserMessageJsonBody
+        mode={jsonMode}
+        value={parsedJson.value}
+        serialized={parsedJson.serialized}
+        host={host}
+        ariaLabel={attachment.name}
+        treeClassName={cn(PREVIEW_BODY_MAX_HEIGHT_CLASS, 'bg-bg p-4')}
+        sourceClassName={cn(PREVIEW_BODY_MAX_HEIGHT_CLASS, 'rounded-none border-0 p-4')}
+      />
+    )
+  }
 
   if (isJsonAttachment(attachment.name, attachment.mimeType)) {
-    const parsed = truncated ? null : parseStructuredJsonObjectOrArray(text)
-    if (parsed) {
-      const { serialized, summary } = summarizeStructuredJson(parsed, text)
-      return (
-        <UserMessageJsonCard
-          value={parsed}
-          serialized={serialized}
-          summary={summary}
-          host={host}
-          alwaysExpanded
-          bodyClassName="max-h-96"
-        />
-      )
-    }
     return (
       <SyntaxBlock
-        source={text}
+        source={displayText}
         language="json"
         ariaLabel={attachment.name}
         wrap
-        className="max-h-96"
+        showLineNumbers
+        className={cn(PREVIEW_BODY_MAX_HEIGHT_CLASS, 'rounded-none border-0')}
       />
     )
   }
 
   if (isMarkdownAttachment(attachment.name, attachment.mimeType)) {
     return (
-      <div className="prose prose-sm max-h-96 max-w-none overflow-auto rounded-lg border border-border bg-bg p-3 text-text-primary">
-        {host.renderMarkdown(text)}
+      <div
+        className={cn(
+          'prose max-w-none overflow-auto bg-bg p-5 text-text-primary *:first:mt-0',
+          PREVIEW_BODY_MAX_HEIGHT_CLASS,
+        )}
+      >
+        {host.renderMarkdown(displayText)}
       </div>
     )
   }
@@ -77,18 +96,23 @@ function AttachmentPreviewBody({
   if (host.languageFromPath(attachment.name) !== 'text') {
     return (
       <SyntaxBlock
-        source={text}
+        source={displayText}
         path={attachment.name}
         ariaLabel={attachment.name}
         wrap
-        className="max-h-96"
+        showLineNumbers
+        className={cn(PREVIEW_BODY_MAX_HEIGHT_CLASS, 'rounded-none border-0')}
       />
     )
   }
 
   return (
-    <PlainTextBlock reason="prose" ariaLabel={attachment.name} className="max-h-96">
-      {text}
+    <PlainTextBlock
+      reason="prose"
+      ariaLabel={attachment.name}
+      className={cn(PREVIEW_BODY_MAX_HEIGHT_CLASS, 'rounded-none bg-bg p-4')}
+    >
+      {displayText}
     </PlainTextBlock>
   )
 }
@@ -118,9 +142,14 @@ export function AttachmentPreviewModal({
   readonly onClose: () => void
 }) {
   const headingId = useId()
-  const [copied, setCopied] = useState(false)
   const text = attachment.extractedText ?? ''
   const truncated = host.isTruncatedAttachmentText(text)
+  const displayText = truncated ? host.stripAttachmentTruncatedMarker(text) : text
+  const parsedJson = parseJsonAttachment(attachment, text, truncated)
+  const [jsonMode, setJsonMode] = useState<StructuredJsonViewMode>(
+    () => parsedJson?.summary.defaultMode ?? 'tree',
+  )
+  const [copied, setCopied] = useState(false)
   const subtitle = attachmentSubtitle(attachment)
   const { Button, ModalDialog, icons } = host
   const { Check, Copy, FileText, X } = icons
@@ -137,51 +166,67 @@ export function AttachmentPreviewModal({
   }
 
   return (
-    <ModalDialog labelledBy={headingId} onClose={onClose} className="max-w-3xl p-0">
-      <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <FileText className="size-4 shrink-0 text-text-tertiary" />
-          <div className="min-w-0">
-            <h2 id={headingId} className="truncate text-sm font-semibold text-text-primary">
-              {attachment.name}
-            </h2>
-            {subtitle ? <p className="truncate text-xs text-text-tertiary">{subtitle}</p> : null}
+    <ModalDialog
+      labelledBy={headingId}
+      onClose={onClose}
+      className="max-w-192 overflow-y-hidden p-0"
+    >
+      <div className="flex max-h-(--modal-max-height) min-h-0 flex-col bg-bg">
+        <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border px-4">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <FileText className="size-4 shrink-0 text-text-tertiary" />
+            <div className="min-w-0">
+              <h2
+                id={headingId}
+                className="truncate text-sm font-medium leading-tight text-text-primary"
+              >
+                {attachment.name}
+              </h2>
+              {subtitle ? (
+                <p className="truncate text-xs leading-tight text-text-tertiary">{subtitle}</p>
+              ) : null}
+            </div>
           </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {text ? (
-            <Button
-              variant="secondary"
-              size="xs"
-              aria-label={`Copy ${attachment.name}`}
-              onClick={handleCopy}
-            >
-              {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
+          <div className="flex shrink-0 items-center gap-2">
+            {parsedJson ? (
+              <JsonViewModeSwitch mode={jsonMode} host={host} onChange={setJsonMode} />
+            ) : null}
+            {text ? (
+              <Button
+                variant="ghost"
+                size="xs"
+                aria-label={`Copy ${attachment.name}`}
+                onClick={handleCopy}
+              >
+                {copied ? <Check className="size-3.5" /> : <Copy className="size-3.5" />}
+                <span>{copied ? 'Copied' : 'Copy'}</span>
+              </Button>
+            ) : null}
+            <Button variant="ghost" size="icon-sm" aria-label="Close preview" onClick={onClose}>
+              <X className="size-4" />
             </Button>
-          ) : null}
-          <Button variant="ghost" size="icon-sm" aria-label="Close preview" onClick={onClose}>
-            <X className="size-4" />
-          </Button>
-        </div>
-      </div>
+          </div>
+        </header>
 
-      <div className="flex flex-col gap-3 p-4">
         {truncated ? (
           <div
             role="status"
-            className="rounded-md border border-border-light bg-bg-tertiary px-3 py-2 text-xs text-text-secondary"
+            className="shrink-0 border-b border-border bg-bg-tertiary px-4 py-2 text-xs text-text-secondary"
           >
             Showing the first {host.maxExtractedTextChars.toLocaleString('en-US')} characters
             (truncated).
           </div>
         ) : null}
-        <AttachmentPreviewBody
-          attachment={attachment}
-          text={text}
-          truncated={truncated}
-          host={host}
-        />
+
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <AttachmentPreviewBody
+            attachment={attachment}
+            displayText={displayText}
+            parsedJson={parsedJson}
+            jsonMode={jsonMode}
+            host={host}
+          />
+        </div>
       </div>
     </ModalDialog>
   )
