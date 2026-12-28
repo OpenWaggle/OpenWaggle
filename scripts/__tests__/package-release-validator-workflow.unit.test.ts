@@ -269,8 +269,8 @@ describe('package release workflow validation', () => {
       .replace('scripts/package-release-plan.ts', 'scripts/skipped-plan.ts')
       .replace('scripts/package-release-artifacts.ts prepare', 'scripts/skipped-artifacts.ts')
       .replace(
-        'actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a',
-        'actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10',
+        'actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f',
+        'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803',
       )
     const result = await validatePackageReleaseFiles(
       await temporaryProject(validWorkflow, invalidCi),

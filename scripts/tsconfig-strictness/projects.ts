@@ -1,14 +1,15 @@
 /**
  * Loads the TypeScript projects reachable from the root tsconfig.json through `references`, with
  * TypeScript's own config resolution (extends, include, exclude, files) from the
- * `typescript/unstable/async` API. Config files are read from a given map instead of the disk, so
+ * `typescript/async` API. Config files are read from a given map instead of the disk, so
  * the same source tree can be checked under the configs of another commit. Results are cached by
  * a hash of those configs and of the repository's file list.
  */
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, realpath, rename, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { API } from 'typescript/unstable/async'
+import { API } from 'typescript/async'
+import { serverFS } from 'typescript/fs'
 import type { ProjectCoverage } from './coverage'
 import { Schema } from '@shared/schema'
 import { objectFields, unknownField } from '../support/object-fields'
@@ -116,6 +117,12 @@ async function withTimeout<T>(work: Promise<T>, milliseconds: number) {
   }
 }
 
+function readConfig(configs: ReadonlyMap<string, string | null>, file: string) {
+  const text = configs.get(path.resolve(file))
+  if (text === undefined) return serverFS.useOS
+  return text ?? undefined
+}
+
 async function parseProjects(root: string, configs: ConfigTexts) {
   // TypeScript asks for real paths (macOS /tmp is /private/tmp), so map both spellings.
   const real = await realpath(root)
@@ -128,7 +135,16 @@ async function parseProjects(root: string, configs: ConfigTexts) {
   const api = new API({
     cwd: real,
     // A config in the map is read from it, null meaning missing; anything else from the disk.
-    fs: { readFile: (file) => absolute.get(path.resolve(file)) },
+    fs: {
+      directoryExists: serverFS.useOS,
+      fileExists: serverFS.useOS,
+      getAccessibleEntries: serverFS.useOS,
+      readFile: (file) => readConfig(absolute, file),
+      realpath: serverFS.useOS,
+      stat: serverFS.useOS,
+      writeFile: serverFS.useOS,
+      removeFile: serverFS.useOS,
+    },
   })
   try {
     const projects: ProjectCoverage[] = []

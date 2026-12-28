@@ -161,4 +161,16 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // the Run action in MarkdownCodeBlock cross one 4 KiB chat-surface quantum (no new chunks or
   // chat-ready requests, and initial bundle bytes stay unchanged).
   { name: 'renderer.chat-surface.bytes', from: 884_736, to: 888_832 },
+  // The 2026-12-28 dependency batch: Pi 1.12.0, Electron 45.8.2, TanStack Query and React Hotkeys,
+  // Bun 1.5.0 and the transitive refresh. Several budgets fall (the renderer's first load and
+  // chat surface, the main bundle's workers and boot files). The lazy web access and AWS SDK
+  // modules grow, and shiki 4.7.0's 17 new languages add 20 lazy renderer assets.
+  { name: 'main.lazy-modules.bytes', from: 11_927_552, to: 11_993_088 },
+  { name: 'main.boot.bytes', from: 26_880, to: 26_624 },
+  { name: 'main.workers.bytes', from: 152_576, to: 151_552 },
+  { name: 'renderer.assets.bytes', from: 20_578_304, to: 21_430_272 },
+  { name: 'renderer.assets.files', from: 592, to: 612 },
+  { name: 'renderer.initial.entry.bytes', from: 232_448, to: 231_424 },
+  { name: 'renderer.initial.bytes', from: 2_039_808, to: 2_015_232 },
+  { name: 'renderer.chat-surface.bytes', from: 888_832, to: 868_352 },
 ]

@@ -59,5 +59,5 @@ export function useBaseRefChoices(repositoryPath: RepositoryPath | null) {
    * repository's refs "(unavailable)" - a guess presented as fact, which is the regression this
    * flag exists to stop.
    */
-  return state !== null && state.repositoryPath === repositoryPath ? state.choices : NOT_LOADED
+  return state?.repositoryPath === repositoryPath ? state.choices : NOT_LOADED
 }

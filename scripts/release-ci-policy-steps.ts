@@ -16,9 +16,9 @@ import {
   NODE_SETUP_STEP,
 } from './release-ci-policy-node-runtime-steps'
 
-const ACTION_CHECKOUT = 'actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6'
+const ACTION_CHECKOUT = 'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6'
 const ACTION_SETUP_BUN = 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2'
-const ACTION_CACHE = 'actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5'
+const ACTION_CACHE = 'actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6'
 export const IMMUTABLE_ACTIONS = [ACTION_CHECKOUT, ACTION_SETUP_BUN, ACTION_SETUP_NODE] as const
 export const REQUIRED_COMMANDS = new Map<string, string>([
   ['Typecheck & Lint', 'bun scripts/check/output-budget.ts check'],
@@ -65,7 +65,7 @@ export const ALLOWED_JOB_CONDITIONS: ReadonlyMap<string, readonly string[]> = ne
     ],
   ],
   [
-    'Website & Docs Rehearsal (Node 24.23.0)',
+    'Website & Docs Rehearsal (Node 24.24.0)',
     [
       '    if: >-\n',
       "      (github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.ci_tier == 'full')) &&\n",

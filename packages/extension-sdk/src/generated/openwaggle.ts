@@ -57,11 +57,7 @@ export type ExtensionStateCurrentProjectReadResult = {
     | 'current-session'
     | 'model-preferences'
     | 'recent-projects'
-  readonly value: {
-    readonly projectPath: string
-    readonly displayName: string | null
-    readonly active: boolean
-  } | null
+  readonly value: ExtensionProjectView | null
 }
 
 export type ExtensionStateCurrentSessionReadResult = {
@@ -76,11 +72,7 @@ export type ExtensionStateCurrentSessionReadResult = {
     | 'current-session'
     | 'model-preferences'
     | 'recent-projects'
-  readonly value: {
-    readonly sessionId: string
-    readonly title: string
-    readonly projectPath: string | null
-  } | null
+  readonly value: ExtensionSessionView | null
 }
 
 export type ExtensionStateCurrentBranchReadResult = {
@@ -95,13 +87,7 @@ export type ExtensionStateCurrentBranchReadResult = {
     | 'current-session'
     | 'model-preferences'
     | 'recent-projects'
-  readonly value: {
-    readonly branchId: string
-    readonly sessionId: string
-    readonly name: string
-    readonly main: boolean
-    readonly archived: boolean
-  } | null
+  readonly value: ExtensionBranchView | null
 }
 
 export type ExtensionStateRecentProjectsReadResult = {
@@ -131,12 +117,7 @@ export type ExtensionStateModelPreferencesReadResult = {
     | 'current-session'
     | 'model-preferences'
     | 'recent-projects'
-  readonly value: {
-    readonly selectedModel: string
-    readonly favoriteModels: readonly string[]
-    readonly enabledModels: readonly string[]
-    readonly thinkingLevel: string
-  }
+  readonly value: ExtensionModelPrefs
 }
 
 export type ExtensionActionSelectProjectResult = {

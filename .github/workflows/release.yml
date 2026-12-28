@@ -46,7 +46,7 @@ jobs:
           test "$GITHUB_REF" = "refs/heads/main"
           test -n "$RELEASE_TARGET_VERSION"
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
 
@@ -54,7 +54,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           package-manager-cache: false
@@ -748,7 +748,7 @@ jobs:
     # GitHub retired the macos-14 image; jobs on it are cancelled before any step runs.
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.version.outputs.new_tag }}
 
@@ -756,7 +756,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           package-manager-cache: false
@@ -918,7 +918,7 @@ jobs:
           test -d "$APP_PATH"
           test -x "$APP_PATH/Contents/MacOS/OpenWaggle"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: macos-artifacts
           path: |
@@ -931,7 +931,7 @@ jobs:
       # The minified bundles' hidden source maps (electron.vite.config.ts), to map field stack
       # traces back to source. Never in the app, and not release assets (the publish job downloads
       # only *-artifacts).
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: macos-source-maps
           path: out/**/*.map
@@ -947,7 +947,7 @@ jobs:
     # made node-pty need glibc 2.38 in 1.0.0-beta.25.
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.version.outputs.new_tag }}
 
@@ -955,7 +955,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           package-manager-cache: false
@@ -996,7 +996,7 @@ jobs:
       - name: Smoke packaged Linux PTY runtime
         run: bun run packaged-app:smoke
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: linux-artifacts
           path: |
@@ -1007,7 +1007,7 @@ jobs:
       # The minified bundles' hidden source maps (electron.vite.config.ts), to map field stack
       # traces back to source. Never in the app, and not release assets (the publish job downloads
       # only *-artifacts).
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: linux-source-maps
           path: out/**/*.map
@@ -1020,7 +1020,7 @@ jobs:
     if: needs.version.outputs.should_release == 'true'
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.version.outputs.new_tag }}
 
@@ -1028,7 +1028,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           package-manager-cache: false
@@ -1070,7 +1070,7 @@ jobs:
       - name: Smoke packaged Windows PTY runtimes
         run: bun run packaged-app:smoke
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows-artifacts
           path: |
@@ -1082,7 +1082,7 @@ jobs:
       # The minified bundles' hidden source maps (electron.vite.config.ts), to map field stack
       # traces back to source. Never in the app, and not release assets (the publish job downloads
       # only *-artifacts).
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: windows-source-maps
           path: out/**/*.map
@@ -1105,7 +1105,7 @@ jobs:
             runner: ubuntu-22.04-arm
     runs-on: ${{ matrix.runner }}
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.version.outputs.new_tag }}
 
@@ -1113,7 +1113,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
           package-manager-cache: false
@@ -1152,7 +1152,7 @@ jobs:
       - name: Smoke standalone Linux Host tarball
         run: bun scripts/standalone-tarball-smoke.ts dist/openwaggle-host-*.tar.gz --expect-channel "$OPENWAGGLE_RELEASE_CHANNEL"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: host-linux-${{ matrix.arch }}-artifacts
           path: dist/openwaggle-host-*.tar.gz
@@ -1168,7 +1168,7 @@ jobs:
       id-token: write
       attestations: write
     steps:
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: 'host-linux-*-artifacts'
           path: ${{ runner.temp }}/host-tarballs
@@ -1176,13 +1176,13 @@ jobs:
 
       - name: Attest standalone Linux x64 Host tarball
         id: attest-x64
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3
         with:
           subject-path: ${{ runner.temp }}/host-tarballs/openwaggle-host-${{ needs.version.outputs.new_version }}-linux-x64.tar.gz
 
       - name: Attest standalone Linux arm64 Host tarball
         id: attest-arm64
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3
         with:
           subject-path: ${{ runner.temp }}/host-tarballs/openwaggle-host-${{ needs.version.outputs.new_version }}-linux-arm64.tar.gz
 
@@ -1199,7 +1199,7 @@ jobs:
           cp "$X64_BUNDLE" "$RUNNER_TEMP/host-attestations/openwaggle-host-${VERSION}-linux-x64.tar.gz.sigstore.json"
           cp "$ARM64_BUNDLE" "$RUNNER_TEMP/host-attestations/openwaggle-host-${VERSION}-linux-arm64.tar.gz.sigstore.json"
 
-      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: host-attestations-artifacts
           path: ${{ runner.temp }}/host-attestations/*.sigstore.json
@@ -1222,16 +1222,16 @@ jobs:
             artifact_name: windows-artifacts
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.version.outputs.new_tag }}
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: ${{ matrix.artifact_name }}
           path: ${{ runner.temp }}/release/${{ matrix.platform }}
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         if: matrix.platform == 'linux'
         with:
           name: host-linux-x64-artifacts
@@ -1242,7 +1242,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         if: matrix.platform == 'windows'
         with:
           node-version: 24.14.0
@@ -1338,16 +1338,16 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.version.outputs.new_tag }}
 
-      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           pattern: '*-artifacts'
           path: artifacts
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
 
@@ -1387,7 +1387,7 @@ jobs:
 
       - name: Upload GitHub Release as a draft
         if: steps.existing-release.outputs.published != 'true'
-        uses: softprops/action-gh-release@efb35369e0ad2afab669f228072c1b0d510eae64 # v3
+        uses: softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3 # v3
         with:
           tag_name: ${{ needs.version.outputs.new_tag }}
           name: ${{ needs.version.outputs.new_tag }}
@@ -1440,11 +1440,11 @@ jobs:
     permissions:
       contents: read
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ needs.version.outputs.new_tag }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24
 

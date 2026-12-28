@@ -38,8 +38,8 @@ function fakeDistribution(payload: string, sha256 = sha256Of(payload)) {
   const distribution: StandaloneNodeDistribution = {
     version: STANDALONE_HOST_NODE_VERSION,
     arch: 'x64',
-    fileName: 'node-v26.15.0-linux-x64.tar.xz',
-    url: 'https://nodejs.org/dist/v26.15.0/node-v26.15.0-linux-x64.tar.xz',
+    fileName: 'node-v26.15.1-linux-x64.tar.xz',
+    url: 'https://nodejs.org/dist/v26.15.1/node-v26.15.1-linux-x64.tar.xz',
     sha256,
   }
   return distribution
@@ -306,7 +306,7 @@ describe('trimBundledNodeDirectory', () => {
       'include/node/node.h',
       'lib/node_modules/npm/index.js',
       'share/man/man1/node.1',
-      // The top level of node-v26.15.0-linux-x64.tar.xz: bin/, include/, lib/, share/ and these.
+      // The top level of node-v26.15.1-linux-x64.tar.xz: bin/, include/, lib/, share/ and these.
       'CHANGELOG.md',
       'LICENSE',
       'README.md',

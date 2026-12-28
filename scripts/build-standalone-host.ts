@@ -6,7 +6,7 @@
  *
  * Requires `bun run docs:generate` and `electron-vite build` to have produced `build/openwaggle-docs`
  * and `out/main`. Compiles `better-sqlite3` and `node-pty` from source inside staging against the
- * bundled Node 26.15.0 headers so the checkout's own `node_modules` is never mutated.
+ * bundled Node 26.15.1 headers so the checkout's own `node_modules` is never mutated.
  */
 import { randomUUID } from 'node:crypto'
 import fs from 'node:fs/promises'

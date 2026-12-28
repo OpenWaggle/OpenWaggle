@@ -9,20 +9,20 @@ export const DIRECT_NODE = 'node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON'
 const APPROVED_ACTIONS = [
   {
     name: 'actions/attest-build-provenance',
-    sha: '977bb373ede98d70efdf65b84cb5f73e068dcc2a',
+    sha: '96278af6caaf10aea03fd8d33a09a777ca52d62f',
     version: 'v3',
   },
-  { name: 'actions/cache', sha: 'caa296126883cff596d87d8935842f9db880ef25', version: 'v5' },
-  { name: 'actions/checkout', sha: 'df4cb1c069e1874edd31b4311f1884172cec0e10', version: 'v6' },
+  { name: 'actions/cache', sha: '55cc8345863c7cc4c66a329aec7e433d2d1c52a9', version: 'v6' },
+  { name: 'actions/checkout', sha: 'd23441a48e516b6c34aea4fa41551a30e30af803', version: 'v6' },
   {
     name: 'actions/download-artifact',
-    sha: '3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c',
+    sha: '9000827ccba6bdab643e8b6fd33ac0654aef8333',
     version: 'v8',
   },
-  { name: 'actions/setup-node', sha: '48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e', version: 'v6' },
+  { name: 'actions/setup-node', sha: '8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce', version: 'v7' },
   {
     name: 'actions/upload-artifact',
-    sha: '043fb46d1a93c77aae656e7c1c64a875d1fc6a0a',
+    sha: 'cf430e030ddbb5b0abf93d22962f4752f3646cd9',
     version: 'v7',
   },
   {
@@ -31,7 +31,7 @@ const APPROVED_ACTIONS = [
     version: RELEASE_PLEASE_CONTRACT.actionVersion,
   },
   { name: 'oven-sh/setup-bun', sha: '0c5077e51419868618aeaa5fe8019c62421857d6', version: 'v2' },
-  { name: 'pnpm/action-setup', sha: 'ea17c68df8912ef543352723c149a84f56e3d413', version: 'v6' },
+  { name: 'pnpm/action-setup', sha: '73e46992e05b19abd31f2f3c20e0e7370d762115', version: 'v6' },
 ] as const
 
 /*

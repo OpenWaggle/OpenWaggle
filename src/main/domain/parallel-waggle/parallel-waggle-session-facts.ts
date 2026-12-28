@@ -37,5 +37,5 @@ export interface ParallelWaggleSessionFacts {
 
 /** Its first Run failed and the Session never held a message: the prompt was not sent. */
 export function isUnstarted(facts: ParallelWaggleSessionFacts | null) {
-  return facts !== null && facts.run === 'failed' && !facts.hasMessages
+  return facts?.run === 'failed' && !facts.hasMessages
 }
