@@ -1,16 +1,17 @@
+import type { ChangeRequestWrite } from '@shared/types/change-request-write'
 import type { VcsChangeRequestDetails } from '@shared/types/git'
 import { GitMerge } from 'lucide-react'
 import { type ReactNode, useId } from 'react'
 import { type DetailWrite } from '@/features/change-request-detail/hooks'
 import { answerSentence } from '@/features/change-request-detail/model'
-import { useChangeRequestDetail } from '@/queries/change-request-page-sections'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
 import { MERGE_METHOD_LABEL } from '../model/merge-method-labels'
 import { ChangeRequestMoreActions } from './ChangeRequestMoreActions'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
-import { openOnLabel, providerName } from './inspector-links'
+import { openOnLabel, providerName, requestNoun } from './inspector-links'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
+import type { InspectorUnlink } from './use-inspector-unlink'
 import { useInspectorWrite } from './use-inspector-write'
 
 /** The merge method, Merge, both off whenever a merge cannot run, and the "More actions" menu. */
@@ -72,10 +73,22 @@ function offersMethod(selected: VcsChangeRequestDetails) {
   return selected.merge.methods.length > 0
 }
 
-/** What the last write from "More actions" answered, when it needs saying: a refusal or a failure. */
-function WriteAnswer({ write, site }: { readonly write: DetailWrite; readonly site: string }) {
+/**
+ * What the last write or unlink from "More actions" answered, when it needs saying: a refusal or
+ * a failure.
+ */
+function ActionsAnswer({
+  write,
+  unlink,
+  site,
+}: {
+  readonly write: DetailWrite
+  readonly unlink: InspectorUnlink | null
+  readonly site: string
+}) {
   // The inspector has no Commits or Code tab: new commits are read on the host.
-  const sentence = write.answer === null ? null : answerSentence(write.answer, `on ${site}`)
+  const sentence =
+    unlink?.failure ?? (write.answer === null ? null : answerSentence(write.answer, `on ${site}`))
   return (
     <div role="alert" className="empty:hidden">
       {sentence === null ? null : <p className="text-xs text-error-text">{sentence}</p>}
@@ -130,36 +143,48 @@ function WebsiteRow({
   )
 }
 
+/**
+ * Auto-merge with the method chosen beside Merge, pinned to the head the inspector shows, as Merge
+ * is; null while that head is unknown.
+ */
+function autoMergeStart(
+  controller: ChangeRequestPanelController,
+  selected: VcsChangeRequestDetails,
+) {
+  if (!selected.headCommit) return null
+  const start: ChangeRequestWrite = {
+    action: 'enable-auto-merge',
+    method: controller.effectiveMethod,
+    expectedHeadCommit: selected.headCommit,
+  }
+  return start
+}
+
+interface MergeControlsProps {
+  readonly controller: ChangeRequestPanelController
+  readonly verdictId: string | null
+  readonly unlink: InspectorUnlink | null
+}
+
 function SelectedMergeControls({
   controller,
   selected,
   verdictId,
-}: {
-  readonly controller: ChangeRequestPanelController
-  readonly selected: VcsChangeRequestDetails
-  readonly verdictId: string | null
-}) {
+  unlink,
+}: MergeControlsProps & { readonly selected: VcsChangeRequestDetails }) {
   const reasonId = useId()
-  const detail = useChangeRequestDetail(selected.url).outcome
   const write = useInspectorWrite(selected.url, () => controller.query.refetch())
   const finished = selected.state === 'merged' || selected.state === 'closed'
   const reason = controller.mergeDisabledReason
   const showsReason = reason !== null && verdictId === null && !finished
   const merges = !finished && offersMethod(selected)
-  const head = selected.headCommit
   const actions = (
     <ChangeRequestMoreActions
-      page={detail?.ok === true ? detail.value : null}
+      url={selected.url}
       write={write}
-      autoMergeStart={
-        head
-          ? {
-              action: 'enable-auto-merge',
-              method: controller.effectiveMethod,
-              expectedHeadCommit: head,
-            }
-          : null
-      }
+      unlink={unlink}
+      noun={requestNoun(controller.snapshot?.provider.id ?? null)}
+      autoMergeStart={autoMergeStart(controller, selected)}
     />
   )
   return (
@@ -178,8 +203,9 @@ function SelectedMergeControls({
         </p>
       ) : null}
       <MergeStatus controller={controller} />
-      <WriteAnswer
+      <ActionsAnswer
         write={write}
+        unlink={unlink}
         site={providerName(controller.snapshot?.provider.id ?? null, selected.url)}
       />
       <WebsiteRow controller={controller} selected={selected} actions={merges ? null : actions} />
@@ -195,14 +221,15 @@ function SelectedMergeControls({
  * no merge to make, and a host that names no method offers none, so only its page shows, with
  * "More actions" beside it.
  */
-export function ChangeRequestMergeControls({
-  controller,
-  verdictId,
-}: {
-  readonly controller: ChangeRequestPanelController
-  readonly verdictId: string | null
-}) {
+export function ChangeRequestMergeControls({ controller, verdictId, unlink }: MergeControlsProps) {
   const selected = controller.selected
   if (!selected) return null
-  return <SelectedMergeControls controller={controller} selected={selected} verdictId={verdictId} />
+  return (
+    <SelectedMergeControls
+      controller={controller}
+      selected={selected}
+      verdictId={verdictId}
+      unlink={unlink}
+    />
+  )
 }
