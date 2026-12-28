@@ -8,3 +8,9 @@ export function useSessionWithPendingBranches(session: SessionSummary) {
   const shown = withPendingBranchChanges(session.id, branches, changes)
   return shown === branches ? session : { ...session, branches: shown }
 }
+
+/** How many of a Session's branches its row counts: those not archived, or being archived. */
+export function useShownBranchCount(session: SessionSummary) {
+  const { branches } = useSessionWithPendingBranches(session)
+  return (branches ?? []).filter((branch) => branch.archived !== true).length
+}

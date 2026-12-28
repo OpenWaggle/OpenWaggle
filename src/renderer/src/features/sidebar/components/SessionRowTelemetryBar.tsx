@@ -18,7 +18,7 @@ import {
   useSessionGitIndicator,
   useSessionWorktreeDiff,
 } from '../hooks/useSessionGitIndicators'
-import { useSessionWithPendingBranches } from '../hooks/useSessionWithPendingBranches'
+import { useShownBranchCount } from '../hooks/useSessionWithPendingBranches'
 import { PINNED_SHORTCUT_LIMIT } from '../lib/pinned-sessions'
 import { sessionLineagePresentation } from '../lib/session-lineage'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
@@ -40,15 +40,15 @@ export interface SessionRowTelemetryBarProps {
 
 function TelemetryLeadMarks({
   session,
+  visibleBranches,
   showLineageParent,
   scheduledTaskName,
 }: {
   readonly session: SessionSummary
+  readonly visibleBranches: number
   readonly showLineageParent: boolean
   readonly scheduledTaskName: string | null
 }) {
-  const { branches } = useSessionWithPendingBranches(session)
-  const visibleBranches = (branches ?? []).filter((b) => b.archived !== true).length
   const showScheduled = scheduledTaskName !== null && scheduledTaskName.trim() !== ''
   const derivation = session.derivation
   const derivationVerb = derivation?.position === 'before' ? 'Forked' : 'Cloned'
@@ -154,6 +154,7 @@ function TelemetryGitLead({
 
 function hasTelemetryContent(input: {
   readonly session: SessionSummary
+  readonly visibleBranches: number
   readonly prefs: SidebarRowDisplayPrefs
   readonly gitBranch: string | null
   readonly hasGitIndicator: boolean
@@ -166,9 +167,7 @@ function hasTelemetryContent(input: {
   readonly showShortcut: boolean
   readonly scheduledTaskName: string | null
 }) {
-  const { session, prefs } = input
-  const { branches } = useSessionWithPendingBranches(session)
-  const visibleBranches = (branches ?? []).filter((b) => b.archived !== true).length
+  const { session, prefs, visibleBranches } = input
   const signals: readonly boolean[] = [
     prefs.showBranch && input.gitBranch !== null,
     input.hasGitIndicator,
@@ -214,9 +213,9 @@ export function SessionRowTelemetryBar({
   )
   const showShortcut = shortcutIndex !== null && shortcutIndex < PINNED_SHORTCUT_LIMIT
   const lineage = sessionLineagePresentation(session)
-
-  const visible = hasTelemetryContent({
+  const content = {
     session,
+    visibleBranches: useShownBranchCount(session),
     prefs,
     gitBranch,
     hasGitIndicator: gitIndicator.label !== '',
@@ -228,8 +227,8 @@ export function SessionRowTelemetryBar({
     projectLabel,
     showShortcut,
     scheduledTaskName,
-  })
-  if (!visible) return null
+  }
+  if (!hasTelemetryContent(content)) return null
 
   return (
     <div
@@ -265,6 +264,7 @@ export function SessionRowTelemetryBar({
         <TelemetryGitLead session={session} prefs={prefs} gitBranch={gitBranch} />
         <TelemetryLeadMarks
           session={session}
+          visibleBranches={content.visibleBranches}
           showLineageParent={showLineageParent}
           scheduledTaskName={scheduledTaskName}
         />

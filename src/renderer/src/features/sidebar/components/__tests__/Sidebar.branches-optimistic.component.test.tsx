@@ -147,6 +147,8 @@ async function renderSidebar() {
       <Sidebar />
     </QueryClientProvider>,
   )
+  // The branch rows load on demand.
+  await screen.findAllByRole('button', { name: /^Open branch actions for / })
 }
 
 function openBranchMenu(name: string) {
