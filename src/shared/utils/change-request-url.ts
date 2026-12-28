@@ -10,6 +10,15 @@ import type {
  */
 export type GitHubHostTest = (host: string) => boolean
 
+/** Bare lowercase hostname without any trailing `:port`, matching per-host provider keys. */
+export function sourceControlHostName(host: string) {
+  const key = host.trim().toLowerCase()
+  const colon = key.lastIndexOf(':')
+  if (colon === -1) return key
+  const port = key.slice(colon + 1)
+  return /^\d+$/u.test(port) ? key.slice(0, colon) : key
+}
+
 /** github.com and GitHub Enterprise Cloud with data residency (`*.ghe.com`): GitHub by name. */
 export const isKnownGitHubHost: GitHubHostTest = (host) =>
   host === 'github.com' || host.endsWith('.ghe.com')

@@ -26,6 +26,7 @@ import {
   linkedChangeRequestIdentityOf,
   linkedChangeRequestKey,
   parseChangeRequestUrl,
+  sourceControlHostName,
 } from '@shared/utils/change-request-url'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import * as utf8ByteLength from '@shared/utils/utf8-byte-length'
@@ -206,6 +207,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     linkedChangeRequestIdentityOf,
     linkedChangeRequestKey,
     parseChangeRequestUrl,
+    sourceControlHostName,
   },
   'src/shared/utils/source-control-presentation.ts': { getChangeRequestTerminology },
   'src/shared/utils/utf8-byte-length.ts': utf8ByteLength,

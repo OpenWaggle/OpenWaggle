@@ -9,7 +9,7 @@ import type {
   LinkedChangeRequestTarget,
 } from '@shared/types/linked-change-request'
 import type { SourceControlAttention } from '@shared/types/source-control'
-import { parseChangeRequestUrl } from '@shared/utils/change-request-url'
+import { parseChangeRequestUrl, sourceControlHostName } from '@shared/utils/change-request-url'
 import type { PullRequestToolBackend } from '../../adapters/pi/pull-request-tools/pull-request-tool-context'
 import { createLogger } from '../../logger'
 import type { ChangeRequestService } from './change-request-service'
@@ -72,7 +72,7 @@ export async function requestTarget(
     return failure(
       'unsupported',
       `OpenWaggle does not know whether ${host} runs GitHub. Choose its provider in Settings > Connections > Source control.`,
-      { kind: 'choose-provider', host },
+      { kind: 'choose-provider', host: sourceControlHostName(host) },
     )
   }
   const request: ChangeRequestTarget = {

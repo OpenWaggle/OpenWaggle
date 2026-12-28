@@ -1,6 +1,7 @@
-import type {
-  SourceControlProviderId,
-  SourceControlRepositoryIdentity,
+import {
+  SOURCE_CONTROL_PROVIDER_IDS,
+  type SourceControlProviderId,
+  type SourceControlRepositoryIdentity,
 } from '@shared/types/change-request'
 import {
   isSourceControlHostName,
@@ -162,13 +163,18 @@ async function decideProvider(
 ) {
   const declarations = declarationState(input.projectPath, inputs.declared, inputs.preferences)
   const decide = (credentialHelpers: Readonly<Record<string, SourceControlProviderId>>) =>
-    decideSourceControlHostProvider(location.host, location.owner, {
-      userChoices: providerChoices(inputs.preferences.userChoices),
-      approvedDeclarations: declarations.approved,
-      cliHosts: inputs.cliHosts,
-      credentialHelpers,
-      detectedHosts: inputs.preferences.detectedHosts,
-    })
+    decideSourceControlHostProvider(
+      location.host,
+      location.owner,
+      {
+        userChoices: providerChoices(inputs.preferences.userChoices),
+        approvedDeclarations: declarations.approved,
+        cliHosts: inputs.cliHosts,
+        credentialHelpers,
+        detectedHosts: inputs.preferences.detectedHosts,
+      },
+      location.hasAtOwnerPrefix,
+    )
   const offline = decide({})
   const decision =
     offline && !WEAKER_THAN_CREDENTIAL_HELPER.has(offline.source)
@@ -201,8 +207,9 @@ function isRecognised(host: string, inputs: DecisionInputs) {
     inputs.preferences.userChoices[host] ||
     inputs.preferences.detectedHosts[host] ||
     inputs.declared[host] ||
-    inputs.cliHosts.github.some((entry) => entry.host === host) ||
-    inputs.cliHosts.gitlab.some((entry) => entry.host === host),
+    SOURCE_CONTROL_PROVIDER_IDS.some((provider) =>
+      inputs.cliHosts[provider].some((entry) => entry.host === host),
+    ),
   )
 }
 

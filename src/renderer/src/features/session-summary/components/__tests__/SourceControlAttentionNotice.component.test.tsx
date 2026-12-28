@@ -263,6 +263,65 @@ describe('SourceControlAttentionNotice', () => {
   })
 
   it.each([
+    ['not-signed-in', NOT_SIGNED_IN, 'github.example.com', 'Not signed in to github.example.com'],
+    [
+      'not-signed-in with port',
+      { ...NOT_SIGNED_IN, host: 'code.example.com:8443' },
+      'code.example.com',
+      'Not signed in to code.example.com:8443',
+    ],
+    [
+      'cli-missing',
+      { kind: 'cli-missing', provider: 'github', host: 'code.example.com', cli: 'gh' } as const,
+      'code.example.com',
+      'Install gh to see pull requests',
+    ],
+  ])(
+    'switches provider inline on %s for a non-public host',
+    async (_label, notice, host, title) => {
+      const { onRecheck } = renderNotice(notice)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Wrong provider?' }))
+      expect(screen.getByText(`Is ${host} GitHub, GitLab or TanStack Source?`)).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Change request setup' })).toHaveFocus()
+
+      const cancel = screen.getByRole('button', { name: 'Cancel' })
+      cancel.focus()
+      fireEvent.click(cancel)
+      expect(screen.getByText(title)).toBeInTheDocument()
+      expect(screen.getByRole('region', { name: 'Change request setup' })).toHaveFocus()
+      expect(mocks.configureSourceControl).not.toHaveBeenCalled()
+
+      fireEvent.click(screen.getByRole('button', { name: 'Wrong provider?' }))
+      fireEvent.click(screen.getByRole('button', { name: 'TanStack Source' }))
+
+      await waitFor(() => expect(onRecheck).toHaveBeenCalledOnce())
+      expect(mocks.configureSourceControl).toHaveBeenCalledWith({
+        kind: 'set-host-provider',
+        host,
+        provider: 'tanstack-source',
+      })
+      expect(screen.getByRole('region', { name: 'Change request setup' })).toHaveFocus()
+    },
+  )
+
+  it.each([
+    ['github.com', 'github', 'gh'],
+    ['github.com:8443', 'github', 'gh'],
+    ['gitlab.com', 'gitlab', 'glab'],
+    ['source.tanstack.com', 'tanstack-source', 'src'],
+  ] as const)('hides Wrong provider? on known public host %s', (host, provider, cli) => {
+    renderNotice({
+      kind: 'cli-missing',
+      provider,
+      host,
+      cli,
+    })
+
+    expect(screen.queryByRole('button', { name: 'Wrong provider?' })).toBeNull()
+  })
+
+  it.each([
     ['https://gitlab.com/o/r', 'Open on GitLab'],
     ['https://git.corp.example/o/r', 'Open on git.corp.example'],
   ])('always leaves the provider site open as a way out (%s)', async (url, label) => {

@@ -1,12 +1,18 @@
 import { matchBy } from '@openwaggle/ts-match'
-import type { SourceControlAttention, SourceControlProviderId } from '@shared/types/git'
+import {
+  publicSourceControlProvider,
+  type SourceControlAttention,
+  type SourceControlProviderId,
+} from '@shared/types/git'
+import { sourceControlHostName } from '@shared/utils/change-request-url'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { CircleAlert, ExternalLink } from 'lucide-react'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { formatAlternatives, providerSiteLabel } from '../model/change-request-attention'
 import {
   ChoiceButton,
+  ChooseProviderBody,
   CliMissingBody,
   NoticeActions,
   type NoticeControls,
@@ -20,13 +26,6 @@ import {
 } from './use-source-control-attention-actions'
 
 type Kind<K extends SourceControlAttention['kind']> = Extract<SourceControlAttention, { kind: K }>
-
-const HOST_CHOICES = [
-  ['github', 'GitHub'],
-  ['gitlab', 'GitLab'],
-  ['tanstack-source', 'TanStack Source'],
-  ['unsupported', 'None of these'],
-] as const
 
 const DECLARATION_DECISIONS = [
   ['approved', 'Allow'],
@@ -105,19 +104,7 @@ function AttentionBody({
 }) {
   return matchBy(attention, 'kind')
     .with('choose-provider', (current) => (
-      <>
-        <NoticeTitle>Is {current.host} GitHub, GitLab or TanStack Source?</NoticeTitle>
-        <NoticeActions>
-          {HOST_CHOICES.map(([provider, label]) => (
-            <ChoiceButton
-              key={provider}
-              label={label}
-              controls={controls}
-              request={{ kind: 'set-host-provider', host: current.host, provider }}
-            />
-          ))}
-        </NoticeActions>
-      </>
+      <ChooseProviderBody host={current.host} controls={controls} />
     ))
     .with('approve-declaration', (current) => (
       <>
@@ -185,6 +172,13 @@ function statusText(controls: Pick<NoticeControls, 'checking' | 'signingIn'>) {
   return ''
 }
 
+function changeableProviderTarget(attention: SourceControlAttention) {
+  if (attention.kind !== 'not-signed-in' && attention.kind !== 'cli-missing') return null
+  const host = sourceControlHostName(attention.host)
+  if (publicSourceControlProvider(host) !== undefined) return null
+  return { host, key: `${attention.kind}:${attention.provider}:${host}` }
+}
+
 /**
  * Why change requests cannot load, the one fix, and the provider site as a way out. Shared by
  * the Session Summary's Change request row and the Change request inspector; `label` names the
@@ -204,18 +198,26 @@ export function SourceControlAttentionNotice({
   readonly onRecheck: () => Promise<void> | void
 }) {
   const regionRef = useRef<HTMLElement>(null)
+  const [editingKey, setEditingKey] = useState<string | null>(null)
   const actions = useSourceControlAttentionActions({ terminal, onRecheck })
+  const changeable = changeableProviderTarget(attention)
+  const choosingHost =
+    editingKey !== null && editingKey === changeable?.key ? changeable.host : null
   const controls: NoticeControls = {
     ...actions,
     choose: (request) => {
       void actions.configure(request).then((saved) => {
         // The choice buttons go away once the answer lands; keep focus on the notice itself.
-        if (saved) regionRef.current?.focus()
+        if (saved) {
+          setEditingKey(null)
+          regionRef.current?.focus()
+        }
       })
     },
   }
   useRecheckOnWindowFocus(needsFocusRecheck(attention), actions.recheck)
   const status = statusText(actions)
+  const showWrongProvider = changeable !== null && choosingHost === null
   return (
     <section
       ref={regionRef}
@@ -225,7 +227,18 @@ export function SourceControlAttentionNotice({
     >
       <CircleAlert className="mt-0.5 size-4 shrink-0 text-warning" aria-hidden="true" />
       <div className="min-w-0 flex-1 space-y-1.5">
-        <AttentionBody attention={attention} controls={controls} />
+        {choosingHost !== null ? (
+          <ChooseProviderBody
+            host={choosingHost}
+            controls={controls}
+            onCancel={() => {
+              setEditingKey(null)
+              regionRef.current?.focus()
+            }}
+          />
+        ) : (
+          <AttentionBody attention={attention} controls={controls} />
+        )}
         {actions.error ? (
           <p role="alert" className="text-xs text-error-text">
             {actions.error}
@@ -237,16 +250,33 @@ export function SourceControlAttentionNotice({
         >
           {status}
         </output>
-        {websiteUrl ? (
-          <Button
-            variant="link"
-            size="none"
-            className="text-xs"
-            rightIcon={<ExternalLink className="size-3" aria-hidden="true" />}
-            onClick={() => actions.openWebsite(websiteUrl)}
-          >
-            {providerSiteLabel(attentionProvider(attention), websiteUrl, 'host')}
-          </Button>
+        {websiteUrl || showWrongProvider ? (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {websiteUrl ? (
+              <Button
+                variant="link"
+                size="none"
+                className="text-xs"
+                rightIcon={<ExternalLink className="size-3" aria-hidden="true" />}
+                onClick={() => actions.openWebsite(websiteUrl)}
+              >
+                {providerSiteLabel(attentionProvider(attention), websiteUrl, 'host')}
+              </Button>
+            ) : null}
+            {showWrongProvider ? (
+              <Button
+                variant="link"
+                size="none"
+                className="text-xs"
+                onClick={() => {
+                  setEditingKey(changeable.key)
+                  regionRef.current?.focus()
+                }}
+              >
+                Wrong provider?
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </section>

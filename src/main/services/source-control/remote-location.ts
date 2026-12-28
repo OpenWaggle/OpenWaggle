@@ -11,6 +11,8 @@ export interface RemoteLocation {
   readonly authority: string
   readonly owner: string
   readonly repository: string
+  /** True when the remote used TanStack Source's single-segment `@owner/repo` path shape. */
+  readonly hasAtOwnerPrefix: boolean
 }
 
 const SCP_REMOTE = /^(?:[^@/\s]+@)?(?<host>[^:/\s]+):(?<path>[^/].*)$/u
@@ -20,7 +22,8 @@ const NETWORK_SCHEMES = new Set(['http:', 'https:', 'ssh:', 'git:', 'git+ssh:', 
 
 /**
  * TanStack Source puts `@` before the owner (`/@owner/repo.git`). Neither a GitHub owner nor a
- * GitLab group starts with `@`, so the owner is kept without it.
+ * GitLab group starts with `@`, so the owner is kept without it while `hasAtOwnerPrefix` records
+ * the shape for offline provider resolution.
  */
 function splitRepositoryPath(rawPath: string) {
   const segments = rawPath
@@ -28,8 +31,11 @@ function splitRepositoryPath(rawPath: string) {
     .split('/')
     .filter(Boolean)
   const repository = segments.at(-1)
-  const owner = segments.slice(0, -1).join('/').replace(/^@/u, '')
-  return repository && owner ? { owner, repository } : null
+  const ownerSegments = segments.slice(0, -1)
+  const hasAtOwnerPrefix =
+    ownerSegments.length === 1 && (ownerSegments[0]?.startsWith('@') ?? false)
+  const owner = ownerSegments.join('/').replace(/^@/u, '')
+  return repository && owner ? { owner, repository, hasAtOwnerPrefix } : null
 }
 
 /** `user@host:owner/repo`; a single-letter host is a Windows drive, not a remote. */
