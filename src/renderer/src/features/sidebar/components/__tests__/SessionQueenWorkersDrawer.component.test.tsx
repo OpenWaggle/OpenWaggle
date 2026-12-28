@@ -40,7 +40,6 @@ function member(id: SessionId, title: string, extra: Partial<HiveSession> = {}) 
     title,
     projectPath: '/repo',
     createdAt: 1,
-    updatedAt: 2,
     archived: false,
     ...extra,
   })

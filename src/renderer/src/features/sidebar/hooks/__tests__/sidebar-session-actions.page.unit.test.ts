@@ -55,6 +55,7 @@ function actionsWith(place: { onSidebarPage: boolean }) {
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast: vi.fn(),
     showPersistentToast: vi.fn(),
+    showActionToast: vi.fn(),
     clearTransientDraftContext: vi.fn(),
     deleteSession: async () => ({ keptChatFolders: [] }),
     loadChatSessions: async () => {},
