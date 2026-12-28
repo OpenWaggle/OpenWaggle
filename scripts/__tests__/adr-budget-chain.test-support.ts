@@ -186,12 +186,12 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // amendment): deferring non-initial sidebar surfaces (HoverCard + Hover Inspector, Queen Worker
   // drawer, Display popover, merged cleanup banner/auto-archive, row dialogs, project actions menu,
   // update chip, parallel Waggle and branch rows) into the `sidebar-deferred` chunk and grouping
-  // the acyclic `react-runtime`, `router-runtime`, `chat-icons`, `chat-shared-ui`, and
-  // `lazy-shared-ui` chunks keeps initial bytes, chat-surface bytes, and total asset bytes within
-  // main's budgets while dropping entry bytes (231,424 -> 230,400), asset files (612 -> 580), and
-  // chat-ready requests/chunks (117/112 -> 90/85).
+  // the acyclic `react-runtime`, `router-runtime`, `chat-shared-ui`, `lazy-shared-ui`, and
+  // `change-request-shared` chunks keeps initial bytes, chat-surface bytes, and total asset bytes
+  // within main's budgets while dropping entry bytes (231,424 -> 230,400), asset files
+  // (612 -> 564), and chat-ready requests/chunks (117/112 -> 81/76).
   { name: 'renderer.initial.entry.bytes', from: 231_424, to: 230_400 },
-  { name: 'renderer.assets.files', from: 612, to: 580 },
-  { name: 'renderer.chat-ready.requests', from: 117, to: 90 },
-  { name: 'renderer.chat-ready.chunks', from: 112, to: 85 },
+  { name: 'renderer.assets.files', from: 612, to: 564 },
+  { name: 'renderer.chat-ready.requests', from: 117, to: 81 },
+  { name: 'renderer.chat-ready.chunks', from: 112, to: 76 },
 ]
