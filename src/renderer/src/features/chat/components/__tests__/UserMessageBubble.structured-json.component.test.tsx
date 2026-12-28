@@ -38,20 +38,34 @@ describe('UserMessageBubble structured JSON and prose folding', () => {
     vi.unstubAllGlobals()
   })
 
-  it('renders small standalone JSON expanded in Source mode and lets users switch to Tree', async () => {
+  it('renders small standalone JSON expanded in Source mode and lets users switch to Tree via click or arrow keys', async () => {
     const message = createUserMessage('u-small', '{"status":429,"provider":"anthropic"}')
     render(<UserMessageBubble message={message} />)
 
     expect(await screen.findByText('JSON')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Source' })).toHaveAttribute('aria-pressed', 'true')
+    const sourceRadio = screen.getByRole('radio', { name: 'Source' })
+    const treeRadio = screen.getByRole('radio', { name: 'Tree' })
+    expect(sourceRadio).toHaveAttribute('aria-checked', 'true')
+    expect(treeRadio).toHaveAttribute('aria-checked', 'false')
     expect(screen.getByText(/429/)).toBeInTheDocument()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Tree' }))
-    expect(screen.getByRole('button', { name: 'Tree' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(treeRadio)
+    expect(treeRadio).toHaveAttribute('aria-checked', 'true')
     expect(screen.getByText('status')).toBeInTheDocument()
+    expect(screen.getByText('status').closest('[data-structured-json-tree]')).toHaveClass(
+      'syntax-typography',
+    )
+
+    fireEvent.keyDown(treeRadio, { key: 'ArrowRight' })
+    expect(sourceRadio).toHaveAttribute('aria-checked', 'true')
+    expect(document.activeElement).toBe(sourceRadio)
+
+    fireEvent.keyDown(sourceRadio, { key: 'Home' })
+    expect(treeRadio).toHaveAttribute('aria-checked', 'true')
+    expect(document.activeElement).toBe(treeRadio)
   })
 
-  it('renders prose + embedded JSON collapsed by default, expands into Tree, and copies exact raw text', async () => {
+  it('renders prose + embedded JSON collapsed by default, expands into Tree via header toggle, and copies exact raw text', async () => {
     const payload = {
       instructions: 'Read the issue and propose a plan.',
       context: [
@@ -70,11 +84,16 @@ describe('UserMessageBubble structured JSON and prose folding', () => {
     render(<UserMessageBubble message={message} />)
 
     expect(screen.getByText('Source task in a new worktree.')).toBeInTheDocument()
-    const expandButton = await screen.findByRole('button', { name: 'Expand' })
-    expect(expandButton).toHaveAttribute('aria-expanded', 'false')
+    const toggleButton = await screen.findByRole('button', { name: /Expand JSON/i })
+    expect(toggleButton).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByRole('radiogroup', { name: 'JSON view mode' })).toBeNull()
 
-    fireEvent.click(expandButton)
-    expect(screen.getByRole('button', { name: 'Tree' })).toHaveAttribute('aria-pressed', 'true')
+    fireEvent.click(toggleButton)
+    expect(screen.getByRole('button', { name: /Collapse JSON/i })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+    expect(screen.getByRole('radio', { name: 'Tree' })).toHaveAttribute('aria-checked', 'true')
 
     // Expand context -> [0] -> [1] (embedded JSON) -> body (multiline string)
     fireEvent.click(screen.getByRole('button', { name: 'Expand [0]' }))
