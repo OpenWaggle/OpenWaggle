@@ -84,6 +84,15 @@ function beginChange(
   }
 }
 
+/**
+ * The queue revision to end a change at. A read that fails after the Host accepted the change leaves
+ * the queue from before it in the cache, and ending there showed the old queue again: the change
+ * then stays until a queue past `acceptedAt`, the revision it was sent on, is drawn.
+ */
+export function settledQueueRevision(read: number, acceptedAt: number | null) {
+  return acceptedAt === null ? read : Math.max(read, acceptedAt + 1)
+}
+
 /** Hides a message from the dock until the Host answered (see `beginChange`). */
 export function beginQueuedMessageWithdrawal(sessionId: SessionId, followUpId: string) {
   return beginChange(sessionId, { kind: 'withdraw', followUpId })

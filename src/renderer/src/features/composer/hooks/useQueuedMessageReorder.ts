@@ -11,7 +11,11 @@ import {
   type QueuedMessageAnchor,
   type QueuedMessageMove,
 } from '../lib/queued-message-order'
-import { beginQueuedMessageMove, inQueueChangeOrder } from '../state/queued-message-changes-store'
+import {
+  beginQueuedMessageMove,
+  inQueueChangeOrder,
+  settledQueueRevision,
+} from '../state/queued-message-changes-store'
 
 export const MOVE_NOT_APPLIED_MESSAGE =
   'The queue changed before your move could be applied. Check the order and try again.'
@@ -50,7 +54,10 @@ interface QueueMoveHost {
   readonly onToast: (message: string) => void
 }
 
-/** Replays a move once against the re-read queue; kept out of the hook (see `attempt`). */
+/**
+ * Replays a move once against the re-read queue; kept out of the hook (see `attempt`). Resolves the
+ * revision the Host accepted it on, or null.
+ */
 async function retryAgainstFreshQueue(
   id: SessionId,
   followUpId: string,
@@ -62,20 +69,23 @@ async function retryAgainstFreshQueue(
     const planned = fresh ? planMove(id, fresh, followUpId, anchor) : 'gone'
     if (planned === 'gone') {
       onToast(MOVE_NOT_APPLIED_MESSAGE)
-      return
+      return null
     }
     // The queue already has this order: someone made the same move.
-    if (planned === 'made' || !fresh) return
+    if (planned === 'made' || !fresh) return null
     await reorder(planned.order, fresh.revision)
+    return fresh.revision
   } catch (error) {
     onToast(isStaleRevision(error) ? MOVE_NOT_APPLIED_MESSAGE : errorMessage(error))
+    return null
   }
 }
 
 /**
  * Asks the Host for one move, planned on the queue it has now. When another change landed first,
  * the move is replayed once against the refetched queue (same neighbour, fresh locks); the user
- * hears about it only when it still cannot be applied (either message left the queue).
+ * hears about it only when it still cannot be applied (either message left the queue). Resolves
+ * the revision the Host accepted it on, or null.
  */
 async function sendMove(
   sessionId: SessionId,
@@ -87,16 +97,16 @@ async function sendMove(
   const planned = planMove(sessionId, snapshot, followUpId, anchor)
   if (planned === 'gone') {
     host.onToast(MOVE_NOT_APPLIED_MESSAGE)
-    return
+    return null
   }
-  if (planned === 'made') return
+  if (planned === 'made') return null
   const moved = await attempt(() => host.reorder(planned.order, snapshot.revision))
-  if (moved.ok) return
+  if (moved.ok) return snapshot.revision
   if (isStaleRevision(moved.error)) {
-    await retryAgainstFreshQueue(sessionId, followUpId, anchor, host)
-    return
+    return retryAgainstFreshQueue(sessionId, followUpId, anchor, host)
   }
   host.onToast(errorMessage(moved.error))
+  return null
 }
 
 /**
@@ -127,7 +137,7 @@ export function useQueuedMessageReorder(
     const host = { current, refresh, reorder, onToast }
     void inQueueChangeOrder(sessionId, () =>
       sendMove(sessionId, followUpId, anchor, host).then(
-        () => endMove(current().revision),
+        (acceptedAt) => endMove(settledQueueRevision(current().revision, acceptedAt)),
         (error: unknown) => {
           endMove(current().revision)
           onToast(errorMessage(error))

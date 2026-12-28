@@ -159,6 +159,27 @@ describe('dismissing a queued message', () => {
     expect(toast).not.toHaveBeenCalled()
   })
 
+  // A refetch that fails resolves with the queue from before, at the old revision.
+  it('keeps accepted changes shown when the queue read after them fails', async () => {
+    host.withdraw.mockResolvedValue(undefined)
+    host.reorder.mockResolvedValue(undefined)
+    renderDock()
+
+    dismiss('first')
+    await settleMicrotasks()
+    await deliverReads()
+    expect(shown()).toEqual(['b', 'c'])
+
+    await move('third', 'Move up')
+    await settleMicrotasks()
+    await deliverReads()
+    expect(shown()).toEqual(['c', 'b'])
+
+    host.land(snapshotOf([C, B], 6))
+    await deliverReads()
+    expect(shown()).toEqual(['c', 'b'])
+  })
+
   it('brings back only the refused message, with the reason, while another stays away', async () => {
     const answers = answerLater(host.withdraw)
     renderDock()
