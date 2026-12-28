@@ -89,6 +89,21 @@ describe('deciding which provider a Source control host belongs to', () => {
     })
   })
 
+  it('reads a single @owner segment as TanStack Source unless a stronger signal decides', () => {
+    expect(decideSourceControlHostProvider('forge.acme.io', 'acme', NO_SIGNALS, true)).toEqual({
+      provider: 'tanstack-source',
+      source: 'repository-path',
+    })
+    expect(
+      decideSourceControlHostProvider(
+        'forge.acme.io',
+        'acme',
+        signals({ credentialHelpers: { 'forge.acme.io': 'github' } }),
+        true,
+      ),
+    ).toEqual({ provider: 'github', source: 'git-credential-helper' })
+  })
+
   it('falls back to a hostname that names a provider', () => {
     expect(decideSourceControlHostProvider('github.acme.io', 'acme', NO_SIGNALS)).toEqual({
       provider: 'github',

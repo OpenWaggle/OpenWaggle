@@ -171,11 +171,32 @@ describe('resolving the source-control repository behind a working tree', () => 
     expect(probeRemoteRefs).not.toHaveBeenCalled()
   })
 
+  it('resolves a self-hosted @owner/repo remote as TanStack Source offline', async () => {
+    const result = await resolve({
+      readPrimaryRemote: async () => ({
+        name: 'origin',
+        url: 'https://forge.acme.io/@acme/app.git',
+      }),
+    })
+
+    expect(result).toMatchObject({
+      kind: 'resolved',
+      repository: {
+        provider: 'tanstack-source',
+        host: 'forge.acme.io',
+        owner: 'acme',
+        repository: 'app',
+      },
+      hostState: { host: 'forge.acme.io', provider: 'tanstack-source', source: 'repository-path' },
+    })
+  })
+
   it.each([
     'git@bitbucket.org:acme/app.git',
     'https://dev.azure.com/acme/project/_git/app',
     'https://git.acme.io/scm/proj/app.git',
     'https://codeberg.org/acme/app.git',
+    'https://codeberg.org/@acme/app.git',
   ])('does not mistake another forge for GitHub or GitLab: %s', async (url) => {
     const result = await resolve(
       {
