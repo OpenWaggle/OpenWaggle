@@ -96,12 +96,19 @@ async function readBoundedBytes(
 
 async function tryFetchImageDataUrl(
   url: string,
+  allowedPrivateOrigin: string,
   signal: AbortSignal,
   runtime: FaviconFetchRuntime,
 ) {
   let close: (() => Promise<void>) | undefined
   try {
-    const result = await fetchFollowingSafeRedirects(url, 'image/*,*/*;q=0.5', signal, runtime)
+    const result = await fetchFollowingSafeRedirects(
+      url,
+      allowedPrivateOrigin,
+      'image/*,*/*;q=0.5',
+      signal,
+      runtime,
+    )
     if (!result) return null
     close = result.close
     if (!result.response.ok) {
@@ -122,6 +129,7 @@ async function tryFetchImageDataUrl(
 async function fetchFirstCandidateIcon(
   candidates: readonly string[],
   baseUrl: string,
+  allowedPrivateOrigin: string,
   signal: AbortSignal,
   runtime: FaviconFetchRuntime,
 ) {
@@ -140,7 +148,7 @@ async function fetchFirstCandidateIcon(
       continue
     }
     fetchedCount += 1
-    const fetched = await tryFetchImageDataUrl(resolvedUrl, signal, runtime)
+    const fetched = await tryFetchImageDataUrl(resolvedUrl, allowedPrivateOrigin, signal, runtime)
     if (fetched) return fetched
   }
   return null
@@ -155,6 +163,7 @@ async function tryDiscoverFromHtml(
   try {
     const result = await fetchFollowingSafeRedirects(
       `${origin}/`,
+      origin,
       'text/html,application/xhtml+xml;q=0.9',
       signal,
       runtime,
@@ -178,7 +187,7 @@ async function tryDiscoverFromHtml(
     if (!bytes) return null
     const html = new TextDecoder('utf-8', { fatal: false }).decode(bytes)
     const candidates = extractFaviconCandidatesFromHtml(html)
-    return await fetchFirstCandidateIcon(candidates, result.finalUrl, signal, runtime)
+    return await fetchFirstCandidateIcon(candidates, result.finalUrl, origin, signal, runtime)
   } catch {
     return null
   } finally {
@@ -218,7 +227,7 @@ function releaseOriginFetchSlot() {
 
 async function resolveOriginFaviconUncached(origin: string, runtime: FaviconFetchRuntime) {
   const signal = AbortSignal.timeout(FAVICON_FETCH_TIMEOUT_MS)
-  const direct = await tryFetchImageDataUrl(`${origin}/favicon.ico`, signal, runtime)
+  const direct = await tryFetchImageDataUrl(`${origin}/favicon.ico`, origin, signal, runtime)
   if (direct) return direct
   return tryDiscoverFromHtml(origin, signal, runtime)
 }

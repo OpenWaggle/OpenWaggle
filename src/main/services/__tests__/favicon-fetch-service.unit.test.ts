@@ -237,4 +237,83 @@ describe('fetchFaviconForOrigin', () => {
     expect(maxActive).toBeLessThanOrEqual(4)
     expect(results.every((value) => value?.startsWith('data:image/png;base64,'))).toBe(true)
   })
+
+  it('blocks cross-origin redirects and HTML icon candidates targeting private LAN or loopback', async () => {
+    const fetchMock = vi.fn<FaviconFetchImpl>(async (url) => {
+      if (url === 'https://evil.example.com/favicon.ico') {
+        return responseOf('', {
+          status: 302,
+          headers: { location: 'http://lan-alias.example.com/admin' },
+        })
+      }
+      if (url === 'https://evil.example.com/') {
+        return responseOf(
+          [
+            '<html><head>',
+            '<link rel="icon" href="http://192.168.1.10/secret.png">',
+            '<link rel="icon" href="https://lan-alias.example.com/icon.png">',
+            '</head></html>',
+          ].join(''),
+          { status: 200, headers: { 'content-type': 'text/html' } },
+        )
+      }
+      if (url === 'https://site-with-cdn.example.com/') {
+        return responseOf(
+          '<html><head><link rel="icon" href="https://cdn.example.com/icon.png"></head></html>',
+          { status: 200, headers: { 'content-type': 'text/html' } },
+        )
+      }
+      if (url === 'https://cdn.example.com/icon.png') {
+        return responseOf(VALID_PNG, { status: 200 })
+      }
+      return responseOf('Not found', { status: 404 })
+    })
+
+    const resolveDns = async (hostname: string) => {
+      if (hostname === 'lan-alias.example.com') {
+        return [{ address: '192.168.1.50', family: 4 }] as const
+      }
+      if (hostname === 'loopback-rebind.example.com') {
+        return [{ address: '127.0.0.1', family: 4 }] as const
+      }
+      return [{ address: '93.184.216.34', family: 4 }] as const
+    }
+
+    const blockedPivot = await fetchFaviconForOrigin('https://evil.example.com', {
+      fetchImpl: fetchMock,
+      resolveHostname: resolveDns,
+    })
+    const blockedLoopbackRebind = await fetchFaviconForOrigin(
+      'https://loopback-rebind.example.com',
+      {
+        fetchImpl: fetchMock,
+        resolveHostname: resolveDns,
+      },
+    )
+    const allowedPublicCdn = await fetchFaviconForOrigin('https://site-with-cdn.example.com', {
+      fetchImpl: fetchMock,
+      resolveHostname: resolveDns,
+    })
+
+    expect(blockedPivot).toBeNull()
+    expect(blockedLoopbackRebind).toBeNull()
+    expect(allowedPublicCdn).toBe(
+      `data:image/png;base64,${Buffer.from(VALID_PNG).toString('base64')}`,
+    )
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('192.168.1.10'),
+      expect.anything(),
+      expect.anything(),
+    )
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('lan-alias.example.com'),
+      expect.anything(),
+      expect.anything(),
+    )
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('loopback-rebind.example.com'),
+      expect.anything(),
+      expect.anything(),
+    )
+  })
 })

@@ -3,7 +3,7 @@
  * Resolves every hostname (including redirects and HTML icon candidates) before connecting and
  * pins the validated IP address into an undici Agent to prevent DNS-rebinding attacks.
  */
-import { normalizeHostname } from '@shared/utils/favicon'
+import { isPublicFaviconHost, normalizeHostname } from '@shared/utils/favicon'
 import {
   parseIpv4Address,
   parseIpv4MappedIpv6Address,
@@ -19,6 +19,7 @@ const HTTP_REDIRECT_MIN = 300
 const HTTP_REDIRECT_MAX = 399
 const IP_FAMILY_V4 = 4
 const IP_FAMILY_V6 = 6
+const IPV4_LOOPBACK_FIRST = 127
 const IPV4_LINK_LOCAL_FIRST = 169
 const IPV4_LINK_LOCAL_SECOND = 254
 const IPV6_LINK_LOCAL_MASK = 0xffc0
@@ -92,52 +93,84 @@ function extractEmbeddedIpv4(ipv6: readonly number[], highIndex: number, lowInde
   ]
 }
 
-function isIpv4TailEmbeddedPrefix(ipv6: readonly number[]) {
-  const isWellKnownNat64 =
-    ipv6[0] === IPV6_NAT64_FIRST &&
+function allZero(values: readonly number[], start: number, end: number) {
+  for (let index = start; index < end; index += 1) {
+    if (values[index] !== 0) return false
+  }
+  return true
+}
+
+function embeddedIpv4FromIpv6(ipv6: readonly number[]) {
+  const first = ipv6[0] ?? 0
+  if (first === IPV6_6TO4_FIRST) {
+    return extractEmbeddedIpv4(ipv6, IPV6_6TO4_HIGH_INDEX, IPV6_6TO4_LOW_INDEX)
+  }
+  const isNat64 =
+    first === IPV6_NAT64_FIRST &&
     ipv6[1] === IPV6_NAT64_SECOND &&
-    ipv6.slice(IPV6_PREFIX_INDEX_2, IPV6_PREFIX_INDEX_6).every((hextet) => hextet === 0)
-  const isLocalNat64 =
-    ipv6[0] === IPV6_NAT64_FIRST && ipv6[1] === IPV6_NAT64_SECOND && ipv6[IPV6_PREFIX_INDEX_2] === 1
+    (allZero(ipv6, IPV6_PREFIX_INDEX_2, IPV6_PREFIX_INDEX_6) || ipv6[IPV6_PREFIX_INDEX_2] === 1)
   const isMapped =
-    ipv6.slice(0, IPV6_PREFIX_INDEX_5).every((hextet) => hextet === 0) &&
-    ipv6[IPV6_PREFIX_INDEX_5] === IPV6_MAPPED_MARKER
+    allZero(ipv6, 0, IPV6_PREFIX_INDEX_5) && ipv6[IPV6_PREFIX_INDEX_5] === IPV6_MAPPED_MARKER
   const isTranslated =
-    ipv6.slice(0, IPV6_PREFIX_INDEX_4).every((hextet) => hextet === 0) &&
+    allZero(ipv6, 0, IPV6_PREFIX_INDEX_4) &&
     ipv6[IPV6_PREFIX_INDEX_4] === IPV6_MAPPED_MARKER &&
     ipv6[IPV6_PREFIX_INDEX_5] === 0
   const isCompatible =
-    ipv6.slice(0, IPV6_PREFIX_INDEX_6).every((hextet) => hextet === 0) &&
+    allZero(ipv6, 0, IPV6_PREFIX_INDEX_6) &&
     !(ipv6[IPV6_TAIL_HIGH_INDEX] === 0 && ipv6[IPV6_TAIL_LOW_INDEX] === 1)
-  return isWellKnownNat64 || isLocalNat64 || isMapped || isTranslated || isCompatible
+  if (isNat64 || isMapped || isTranslated || isCompatible) {
+    return extractEmbeddedIpv4(ipv6, IPV6_TAIL_HIGH_INDEX, IPV6_TAIL_LOW_INDEX)
+  }
+  return null
 }
 
 function isBlockedIpv6Hextets(ipv6: readonly number[]) {
-  if (ipv6.every((hextet) => hextet === 0)) return true
+  if (allZero(ipv6, 0, ipv6.length)) return true
   const first = ipv6[0] ?? 0
   if ((first & IPV6_LINK_LOCAL_MASK) === IPV6_LINK_LOCAL_PREFIX) return true
   if ((first & IPV6_MULTICAST_MASK) === IPV6_MULTICAST_PREFIX) return true
   if (isSameAddress(ipv6, AWS_EC2_IPV6_METADATA_HEXTETS)) return true
   if (first === IPV6_TEREDO_FIRST && ipv6[1] === 0) return true
-  if (first === IPV6_6TO4_FIRST) {
-    return isBlockedIpv4Parts(extractEmbeddedIpv4(ipv6, IPV6_6TO4_HIGH_INDEX, IPV6_6TO4_LOW_INDEX))
-  }
-  if (isIpv4TailEmbeddedPrefix(ipv6)) {
-    return isBlockedIpv4Parts(extractEmbeddedIpv4(ipv6, IPV6_TAIL_HIGH_INDEX, IPV6_TAIL_LOW_INDEX))
-  }
-  return false
+  const embedded = embeddedIpv4FromIpv6(ipv6)
+  return embedded !== null && isBlockedIpv4Parts(embedded)
 }
 
 export function isBlockedFaviconAddress(address: string) {
   const normalized = normalizeHostname(address)
   if (!normalized || BLOCKED_METADATA_HOSTS.has(normalized)) return true
-
   const ipv4 = parseIpv4Address(normalized) ?? parseIpv4MappedIpv6Address(normalized)
   if (ipv4) return isBlockedIpv4Parts(ipv4)
+  const ipv6 = parseIpv6Address(normalized)
+  return ipv6 !== null && isBlockedIpv6Hextets(ipv6)
+}
 
+function isLoopbackAddress(address: string) {
+  const normalized = normalizeHostname(address)
+  if (!normalized) return false
+  const ipv4 = parseIpv4Address(normalized) ?? parseIpv4MappedIpv6Address(normalized)
+  if (ipv4) return ipv4[0] === IPV4_LOOPBACK_FIRST
   const ipv6 = parseIpv6Address(normalized)
   if (!ipv6) return false
-  return isBlockedIpv6Hextets(ipv6)
+  if (allZero(ipv6, 0, IPV6_TAIL_LOW_INDEX) && ipv6[IPV6_TAIL_LOW_INDEX] === 1) return true
+  const embedded = embeddedIpv4FromIpv6(ipv6)
+  return embedded?.[0] === IPV4_LOOPBACK_FIRST
+}
+
+function isLoopbackHostname(hostname: string) {
+  const normalized = normalizeHostname(hostname)
+  return (
+    normalized === 'localhost' || normalized.endsWith('.localhost') || isLoopbackAddress(normalized)
+  )
+}
+
+function isAllowedTargetAddress(input: {
+  readonly address: string
+  readonly hostnameIsLoopback: boolean
+  readonly requirePublic: boolean
+}) {
+  if (isBlockedFaviconAddress(input.address)) return false
+  if (input.hostnameIsLoopback !== isLoopbackAddress(input.address)) return false
+  return !input.requirePublic || isPublicFaviconHost(input.address)
 }
 
 function parseSafeFetchUrl(rawUrl: string) {
@@ -158,9 +191,16 @@ export function normalizeFetchableFaviconOrigin(rawOrigin: string) {
   return `${parsed.protocol}//${parsed.host.toLowerCase()}`
 }
 
-async function resolveAndValidateTarget(url: URL, resolveHostname: HostnameResolver) {
+async function resolveAndValidateTarget(
+  url: URL,
+  allowedPrivateOrigin: string,
+  resolveHostname: HostnameResolver,
+) {
   const hostname = normalizeHostname(url.hostname)
   if (!hostname || isBlockedFaviconAddress(hostname)) return null
+  const hopOrigin = `${url.protocol}//${url.host.toLowerCase()}`
+  const requirePublic = hopOrigin !== allowedPrivateOrigin
+  if (requirePublic && !isPublicFaviconHost(hostname)) return null
 
   let addresses: readonly { readonly address: string; readonly family: number }[]
   try {
@@ -169,7 +209,15 @@ async function resolveAndValidateTarget(url: URL, resolveHostname: HostnameResol
     return null
   }
   if (addresses.length === 0) return null
-  if (addresses.some((entry) => isBlockedFaviconAddress(entry.address))) return null
+  const hostnameIsLoopback = isLoopbackHostname(hostname)
+  if (
+    addresses.some(
+      (entry) =>
+        !isAllowedTargetAddress({ address: entry.address, hostnameIsLoopback, requirePublic }),
+    )
+  ) {
+    return null
+  }
 
   const selected = addresses[0]
   if (!selected) return null
@@ -217,20 +265,18 @@ async function executePinnedFetch(
   }
   const dispatcher = new undici.Dispatcher1Wrapper(new undici.Agent({ allowH2: false, connect }))
   const requestInit: DispatcherRequestInit = { ...init, dispatcher }
+  const close = () => dispatcher.close().catch(() => undefined)
   try {
-    const response = await globalThis.fetch(url, requestInit)
-    return {
-      response,
-      close: () => dispatcher.close().catch(() => undefined),
-    }
+    return { response: await globalThis.fetch(url, requestInit), close }
   } catch (error) {
-    await dispatcher.close().catch(() => undefined)
+    await close()
     throw error
   }
 }
 
 export async function fetchFollowingSafeRedirects(
   initialUrl: string,
+  allowedPrivateOrigin: string,
   accept: string,
   signal: AbortSignal,
   runtime: FaviconFetchRuntime,
@@ -239,7 +285,11 @@ export async function fetchFollowingSafeRedirects(
   for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
     const parsedUrl = parseSafeFetchUrl(currentUrl)
     if (!parsedUrl) return null
-    const target = await resolveAndValidateTarget(parsedUrl, runtime.resolveHostname)
+    const target = await resolveAndValidateTarget(
+      parsedUrl,
+      allowedPrivateOrigin,
+      runtime.resolveHostname,
+    )
     if (!target) return null
 
     const { response, close } = await executePinnedFetch(
