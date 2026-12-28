@@ -216,4 +216,8 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'renderer.assets.bytes', from: 21_495_808, to: 21_561_344 },
   { name: 'renderer.chat-ready.requests', from: 81, to: 82 },
   { name: 'renderer.chat-ready.chunks', from: 76, to: 77 },
+  // Developer-tool brand marks, configured/self-hosted source-control matching, and direct
+  // main-process favicon fallback: adds inline brand SVGs and direct favicon resolution to the
+  // chat surface (main startup, preload, initial bytes, and chat-ready counts stay unchanged).
+  { name: 'renderer.chat-surface.bytes', from: 917_504, to: 929_792 },
 ]
