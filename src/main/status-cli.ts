@@ -1,3 +1,4 @@
+import { refuseEndedLogin } from './cli-error'
 import { isTaskScheduleJittered } from '@shared/domain/scheduled-tasks/task-schedule'
 import { judgeStaleSessionHost, type UserLookupResult } from '@shared/domain/stale-session-host'
 import type { BackgroundRunSnapshot } from '@shared/types/background-run'
@@ -5,7 +6,6 @@ import type { LocalSessionCommandResult } from '@shared/types/local-session-prot
 import { SCHEDULED_TASKS_CONTRACT_VERSION } from '@shared/types/scheduled-task'
 import { SESSION_QUERY_CONTRACT_VERSION, type SessionQuery } from '@shared/types/session-query'
 import { STATUS_CLI_AGENT_REFUSAL } from './cli-agent-refusals'
-import { refuseEndedLogin } from './cli-own-login'
 import { writeCliStdout } from './cli-stdout'
 import { validateCommandCliOptions } from './command-cli-option-contract'
 import { appLifecycle } from './host-shell/app-lifecycle'

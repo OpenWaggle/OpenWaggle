@@ -3,7 +3,12 @@ import { SessionId, SupportedModelId } from '@shared/types/brand'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LocalSessionWatchInput, LocalSessionWatchResult } from '../local-session-event-client'
 
-const { broadcastToWindowsMock } = vi.hoisted(() => ({ broadcastToWindowsMock: vi.fn() }))
+const { broadcastToWindowsMock, checkStaleSessionHost } = vi.hoisted(() => ({
+  broadcastToWindowsMock: vi.fn(),
+  checkStaleSessionHost: vi.fn(),
+}))
+
+vi.mock('../gui-session-host-restart-entry', () => ({ checkStaleSessionHost }))
 
 vi.mock('../../utils/broadcast', () => ({
   broadcastToWindows: broadcastToWindowsMock,
@@ -153,6 +158,7 @@ async function resyncWithoutTheRun(resyncReason: 'host-restarted' | 'cursor-expi
 describe('a Run missing from the snapshot of a resync', () => {
   afterEach(() => {
     broadcastToWindowsMock.mockReset()
+    checkStaleSessionHost.mockReset()
     clearStreamBuffer(SESSION_ID)
   })
 
@@ -160,12 +166,15 @@ describe('a Run missing from the snapshot of a resync', () => {
     await resyncWithoutTheRun('host-restarted')
 
     expect(runCompletions()).toEqual([{ sessionId: SESSION_ID, runId: 'run-1', hostLost: true }])
+    // The new Host is checked for a login that ended (ADR 0110), and only a new one.
+    expect(checkStaleSessionHost).toHaveBeenCalledOnce()
   })
 
   it('settles as a missed settlement when the same Host only dropped the cursor', async () => {
     await resyncWithoutTheRun('cursor-expired')
 
     expect(runCompletions()).toEqual([{ sessionId: SESSION_ID, runId: 'run-1' }])
+    expect(checkStaleSessionHost).not.toHaveBeenCalled()
   })
 })
 

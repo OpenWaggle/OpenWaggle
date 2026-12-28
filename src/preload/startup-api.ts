@@ -18,4 +18,7 @@ export const startupApi = {
   onStartupStatusChanged: on('app:startup-status-changed'),
   getSessionHostConnection: invoke('app:get-session-host-connection'),
   onSessionHostConnectionChanged: on('app:session-host-connection-changed'),
+  getStaleSessionHost: invoke('app:get-stale-session-host'),
+  onStaleSessionHostChanged: on('app:stale-session-host-changed'),
+  restartSessionHost: invoke('app:restart-session-host'),
 }

@@ -1,7 +1,6 @@
 import type { SessionId } from '@shared/types/brand'
-import { type RegisteredRouter, useRouter } from '@tanstack/react-router'
+import type { SessionSummary } from '@shared/types/session'
 import { useId, useState } from 'react'
-import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
 import { api } from '@/shared/lib/ipc'
@@ -9,7 +8,6 @@ import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { Select } from '@/shared/ui/Select'
-import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { RowMenuDialogPortal } from './RowMenuDialogPortal'
 
 /**
@@ -17,10 +15,9 @@ import { RowMenuDialogPortal } from './RowMenuDialogPortal'
  * project a loaded Session works in. The Session Host accepts the same: a recent project, or one
  * with a Session or Workspace (ADR 0076).
  */
-function useKnownProjects() {
+function useKnownProjects(sessions: readonly SessionSummary[]) {
   const recentProjects = usePreferencesStore((state) => state.settings.recentProjects)
   const displayNames = usePreferencesStore((state) => state.settings.projectDisplayNames)
-  const sessions = useSessionStore((state) => state.sessions)
   const paths = [
     ...new Set([
       ...recentProjects,
@@ -31,52 +28,39 @@ function useKnownProjects() {
 }
 
 /**
- * A file open in the Files panel without a root is read from the Session's folder, which the move
- * makes the project's. Naming the Chat folder keeps a Chat file open across the move (ADR 0076).
- */
-function keepChatFileOpen(router: RegisteredRouter, sessionId: SessionId, chatFolderPath: string) {
-  const { pathname, search } = router.state.location
-  if (pathname !== `/sessions/${String(sessionId)}`) return
-  if (search.panel !== 'file' || !search.filePath || search.fileRoot) return
-  void router.navigate({
-    to: '/sessions/$sessionId',
-    params: { sessionId: String(sessionId) },
-    search: (previous) => ({ ...previous, fileRoot: chatFolderPath }),
-    replace: true,
-  })
-}
-
-/**
  * Asks which project a Chat moves to (ADR 0076). The move is one way and copies nothing, so the
  * dialog says where the next message runs and where the Chat's files stay.
+ *
+ * It loads on first use (`SessionChatMoveMenu`), so the sessions come in as props and `onMoved`
+ * shows the Chat where it went: importing the router, the sidebar's store or the sessions' here
+ * would split each into a chunk of its own in the first load.
  */
 export function MoveChatToProjectDialog(props: {
   readonly sessionId: SessionId
   readonly title: string
+  readonly sessions: readonly SessionSummary[]
+  /** The Chat is in `projectPath` now; `chatFolderPath` is the folder it had before. */
+  readonly onMoved: (projectPath: string, chatFolderPath: string | undefined) => void
   readonly onClose: () => void
 }) {
   const titleId = useId()
   const projectId = useId()
-  const projects = useKnownProjects()
+  const projects = useKnownProjects(props.sessions)
   const [chosen, setChosen] = useState<string | null>(null)
   const [moving, setMoving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const projectPath = chosen ?? projects[0]?.path ?? null
-  const router = useRouter()
 
   async function move() {
     if (projectPath === null) return
     setMoving(true)
     setError(null)
-    const chatFolderPath = useSessionStore
-      .getState()
-      .sessions.find((session) => session.id === props.sessionId)?.chatFolderPath
+    const chatFolderPath = props.sessions.find(
+      (session) => session.id === props.sessionId,
+    )?.chatFolderPath
     try {
       await api.moveChatToProject(props.sessionId, projectPath)
-      if (chatFolderPath) keepChatFileOpen(router, props.sessionId, chatFolderPath)
-      // The Chat leaves Chats: show it where it went, Projects unfolded if the person folded it.
-      useSidebarViewStore.getState().revealProject(projectPath)
-      void useSessionStore.getState().loadSessions()
+      props.onMoved(projectPath, chatFolderPath ?? undefined)
       props.onClose()
     } catch (cause) {
       setError(ipcFailureMessage(cause, 'The chat could not be moved.'))

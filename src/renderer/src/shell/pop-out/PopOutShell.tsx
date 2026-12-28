@@ -1,6 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { ReactNode } from 'react'
 import { useParallelWaggleGroupSync } from '@/features/parallel-waggle'
+import { FloatingNotices } from '../FloatingNotices'
 import { ToastOverlay } from '../ToastOverlay'
 import { PopOutHeader } from './PopOutHeader'
 import { usePopOutLifecycle } from './usePopOutLifecycle'
@@ -24,7 +25,9 @@ function PopOutShell({
     <div data-qa="pop-out-shell" className="flex size-full flex-col overflow-hidden bg-bg">
       <PopOutHeader sessionId={sessionId} />
       <div className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden">{children}</div>
-      <ToastOverlay />
+      <FloatingNotices>
+        <ToastOverlay />
+      </FloatingNotices>
     </div>
   )
 }
