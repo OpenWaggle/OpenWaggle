@@ -73,6 +73,13 @@ switches that no longer grey out would otherwise have two calls in flight that c
 - Conversation branches use `useSessionBranchChangesStore`, pins the pending list in
   `pinned-sessions-store`, Archived items `useArchivedItemsLeavingStore`, and Parallel Waggle groups
   `useArchivingGroupsStore`.
+- An accepted change whose next read fails must not end at the old data: `invalidateQueries` and
+  `refetch` resolve with it. `createPendingChanges` needs a `reread` that rejects (`throwOnError`) and
+  tries it again; the Follow-up queue keeps the change until a newer revision is drawn.
+- Merged Sessions archived together or automatically go through `archiveMergedSessionsWithUndo`.
+- A row that leaves takes keyboard focus with it: `useLeavingRowFocus` moves it to the next row.
+- Undo in an archive's or a restore's toast still waits for the Host: the catalog dropped the row, so
+  the window has no summary left to draw it from.
 - Emptying the Archived page switches it to its empty state at the click, so its errors and selection
   live above the list. There is one toast slot: a partly failed restore says both in one toast, so
   Undo survives.
