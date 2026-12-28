@@ -11,7 +11,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const FAST_GLOB_MODULE_FILE_NAME = 'fast-glob-module.js'
 
 /** Packages the main bundle hands the file instead of bundling them twice. */
 export const FAST_GLOB_PEER_PACKAGES = ['micromatch'] as const

@@ -100,6 +100,7 @@ describe('who stopped a turn', () => {
     const runs = [
       ['by-you', 'interrupted', 'gui:local-user'],
       ['by-update', 'interrupted', 'local-user:app-update'],
+      ['by-restart', 'interrupted', 'local-user:host-restart'],
       ['by-queen', 'interrupted', 'session-agent:' + String(queen) + ':run-queen'],
       ['by-reviewer', 'interrupted', 'session-agent:' + String(reviewer) + ':run-reviewer'],
       ['by-host', 'interrupted', null],
@@ -115,6 +116,7 @@ describe('who stopped a turn', () => {
     expect(Object.fromEntries(turns.map((turn) => [turn.turnId, turn.stoppedBy]))).toEqual({
       'by-you': { kind: 'user' },
       'by-update': { kind: 'app-update' },
+      'by-restart': { kind: 'host-restart' },
       'by-queen': { kind: 'queen' },
       'by-reviewer': { kind: 'session', title: 'Review the diff' },
       'by-host': undefined,

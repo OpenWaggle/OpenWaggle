@@ -6,7 +6,11 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { getSafeChildEnv } from '../../env'
 import { SESSION_HOST_SCRIPT } from '../../test-support/script-fixtures'
-import { acquireSessionHostOwnership, type SessionHostOwnership } from '../session-host-ownership'
+import {
+  acquireSessionHostOwnership,
+  isSessionHostOwnershipLockHeld,
+  type SessionHostOwnership,
+} from '../session-host-ownership'
 
 describe('Session Host ownership', () => {
   let temporaryRoot = ''
@@ -63,6 +67,19 @@ describe('Session Host ownership', () => {
     ownerships.push(second)
     await expect(second.release()).resolves.toBeUndefined()
     await expect(second.release()).resolves.toBeUndefined()
+  })
+
+  it('runs what waits for the release while it still owns the profile, even when that fails', async () => {
+    const targetPath = path.join(temporaryRoot, 'session-host.sqlite')
+    const first = await acquireSessionHostOwnership(targetPath)
+    const heldDuringTask: boolean[] = []
+    first.beforeRelease(async () => {
+      heldDuringTask.push(isSessionHostOwnershipLockHeld(targetPath))
+      throw new Error('could not clean up')
+    })
+    await first.release()
+    expect(heldDuringTask).toEqual([true])
+    expect(isSessionHostOwnershipLockHeld(targetPath)).toBe(false)
   })
 
   it('does not mistake a successor acquired during release for the previous owner', async () => {

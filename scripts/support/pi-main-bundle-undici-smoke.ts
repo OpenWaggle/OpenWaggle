@@ -11,7 +11,7 @@
  */
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
-import { UNDICI_MODULE_FILE_NAME } from '../../src/main/adapters/undici/undici-module-file'
+import { UNDICI_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
   expectNoBunReimplementedPackage,
   loadedModuleExports,

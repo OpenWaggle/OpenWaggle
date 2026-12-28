@@ -1,7 +1,7 @@
 import { realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { JITI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/jiti/jiti-module-file'
+import { JITI_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import type { MainLazyModule } from './main-lazy-modules'
 
 /**
@@ -17,7 +17,7 @@ function jitiStaticEntry() {
   return path.join(path.dirname(jitiManifest), 'lib', 'jiti-static.mjs')
 }
 
-/** jiti, which Pi loads extension files with (src/main/adapters/pi/jiti/jiti-module-file.ts). */
+/** jiti, which Pi loads extension files with (src/main/utils/main-lazy-module-file-names.ts). */
 export const JITI_LAZY_MODULE: MainLazyModule = {
   entry: jitiStaticEntry(),
   fileName: JITI_MODULE_FILE_NAME,

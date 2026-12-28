@@ -1,6 +1,6 @@
 import path from 'node:path'
+import { PULL_REQUEST_TOOLS_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
-  PULL_REQUEST_TOOLS_MODULE_FILE_NAME,
   PULL_REQUEST_TOOLS_PEER_PACKAGES,
   PULL_REQUEST_TOOLS_PEER_SOURCES,
 } from '../../src/main/adapters/pi/pull-request-tools/pull-request-tools-module-file'

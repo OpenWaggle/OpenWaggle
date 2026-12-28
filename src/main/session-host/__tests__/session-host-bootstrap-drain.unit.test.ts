@@ -7,13 +7,21 @@ import { describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   startLocalSessionHost: vi.fn<(input: StartLocalSessionHostInput) => Promise<unknown>>(
-    async () => ({}),
+    async () => ({ eventHub: { hostInstanceId: 'host-1' } }),
   ),
+  recordProcess: vi.fn<(input: { databasePath: string; hostInstanceId: string }) => unknown>(),
+  removeProcessRecord: vi.fn(async () => undefined),
   interruptAllSessionRuns: Symbol('interruptAllSessionRuns effect'),
 }))
 
 vi.mock('../local-session-host-runtime', () => ({
   startLocalSessionHost: (input: StartLocalSessionHostInput) => mocks.startLocalSessionHost(input),
+}))
+vi.mock('../session-host-process-record', () => ({
+  recordSessionHostProcess: (input: { databasePath: string; hostInstanceId: string }) => {
+    mocks.recordProcess(input)
+    return { written: Promise.resolve(true), remove: mocks.removeProcessRecord }
+  },
 }))
 vi.mock('../local-user-credential', () => ({
   ensureLocalUserCredential: async () => 'local-user-credential',
@@ -93,6 +101,35 @@ describe('Session Host bootstrap', () => {
 
     // macOS counts the Host until this process exits, which is after its socket closes.
     expect(result).toMatchObject({ response: { processId: process.pid } })
+  })
+
+  it('records its process once it listens and keeps the record until the profile is released', async () => {
+    mocks.startLocalSessionHost.mockClear()
+    mocks.recordProcess.mockClear()
+    mocks.removeProcessRecord.mockClear()
+    const beforeRelease = vi.fn<(task: () => Promise<void>) => void>()
+    await startAppSessionHost({
+      paths,
+      externalOwnership: {
+        targetPath: paths.databasePath,
+        release: async () => undefined,
+        beforeRelease,
+      },
+      runEffect: async <A, E, R>(_effect: Effect.Effect<A, E, R>) =>
+        fromAny<A, unknown>(DEFAULT_SETTINGS),
+      startOwnedServices: async () => undefined,
+      stopOwnedServices: async () => undefined,
+    })
+
+    expect(mocks.recordProcess).toHaveBeenCalledExactlyOnceWith({
+      databasePath: paths.databasePath,
+      hostInstanceId: 'host-1',
+    })
+    await mocks.startLocalSessionHost.mock.calls[0]?.[0].stopOwnedServices?.()
+    // A Host that hangs from here on still owns the profile, so a restart must be able to prove it.
+    expect(mocks.removeProcessRecord).not.toHaveBeenCalled()
+    await beforeRelease.mock.calls[0]?.[0]()
+    expect(mocks.removeProcessRecord).toHaveBeenCalledOnce()
   })
 
   it('reads upgrade blockers through the app runtime, never by opening the database file', async () => {

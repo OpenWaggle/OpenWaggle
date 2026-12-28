@@ -8,7 +8,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const OPENAI_MODULE_FILE_NAME = 'openai-module.js'
 
 /**
  * What Pi imports from `openai` (pi-ai's `dist/api/*.js`), by name, and what each is: the stand-in

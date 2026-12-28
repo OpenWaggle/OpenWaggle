@@ -6,7 +6,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const TANSTACK_SOURCE_MODULE_FILE_NAME = 'tanstack-source-module.js'
 
 /**
  * The main bundle's source modules the driver imports, by their path from the checkout. The

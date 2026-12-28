@@ -11,7 +11,10 @@ import { lazyExternalRequiresPlugin } from './lazy-external-requires'
 import { isLazyMainExternal, rolldownExternalFixPlugin } from './main-externals'
 import { mainLazyModulesPlugin } from './main-lazy-modules'
 import { nodeBuiltinsPlugin } from './node-builtins'
-import { STANDALONE_COMMANDS_DEFINE_KEY } from './main-lazy-module-define'
+import {
+  STANDALONE_COMMANDS_DEFINE_KEY,
+  WITHOUT_WINDOW_DEFINE_KEY,
+} from './main-lazy-module-define'
 import { piInteractiveMainPlugin } from './pi-interactive-main-plugin'
 
 /** The Session Host's Node entry (ADR 0090), emitted beside the main bundle. */
@@ -153,7 +156,8 @@ export function mainHostBootBuildConfig(input: MainHostBuildInput) {
  * Emits `out/main/host-main.js` and its boot entry `out/main/host-boot.js` after every main build
  * that wrote the app's `index.js`: the Host the desktop app starts with Electron as Node, and a
  * standalone Host runs on Node (ADR 0090). Then the standalone build's commands, `cli-main.js`
- * and their boot entry `cli-boot.js` (ADR 0095), which the desktop app never packages.
+ * and their boot entry `cli-boot.js` (ADR 0095), which the desktop app also ships for the macOS
+ * shim's `openwaggle host …` and `status` (ADR 0110).
  */
 export function mainHostEntryPlugin(runBuild: (config: InlineConfig) => Promise<unknown> = build) {
   let outDir = ''
@@ -169,13 +173,15 @@ export function mainHostEntryPlugin(runBuild: (config: InlineConfig) => Promise<
     },
     async writeBundle(_options, bundle) {
       if (!(MAIN_BUNDLE_FILE_NAME in bundle)) return
-      await runBuild(mainHostBuildConfig({ outDir, define, alias }))
+      // Neither the Host nor the commands ever run a window (main-lazy-module-define.ts).
+      const withoutWindow = { ...define, [WITHOUT_WINDOW_DEFINE_KEY]: 'true' }
+      await runBuild(mainHostBuildConfig({ outDir, define: withoutWindow, alias }))
       await runBuild(mainHostBootBuildConfig({ outDir, define, alias }))
       await runBuild(
         mainHostBuildConfig({
           outDir,
           // The commands never serve a Host request (main-lazy-module-define.ts).
-          define: { ...define, [STANDALONE_COMMANDS_DEFINE_KEY]: 'true' },
+          define: { ...withoutWindow, [STANDALONE_COMMANDS_DEFINE_KEY]: 'true' },
           alias,
           entry: MAIN_CLI_ENTRY,
           fileName: CLI_MAIN_FILE_NAME,

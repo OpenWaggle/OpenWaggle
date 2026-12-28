@@ -18,6 +18,7 @@ import * as Exit from 'effect/Exit'
 import * as FileSystem from 'effect/FileSystem'
 import { bindNodeHostShell } from './adapters/node-host/node-host-shell'
 import { homeDirectory } from './adapters/platform/platform-info'
+import { hostMainTeardown } from './host-main-teardown'
 import { createLogger } from './logger'
 import type { SessionHostProcessShell } from './session-host-run'
 import { installHostProcessFailurePolicy } from './host-process-failure-policy'
@@ -28,7 +29,6 @@ import { PlatformServicesLive } from './platform/platform-services'
 import { configureSessionScratchNamespace } from './utils/session-scratch-directory'
 
 const logger = createLogger('session-host-node')
-const FAILURE_EXIT_CODE = 1
 /** `node host-main.js <arguments>`: the Host's own arguments follow the runtime and the script. */
 const HOST_ARGUMENTS_START = 2
 
@@ -114,7 +114,8 @@ const runHost = Effect.uninterruptibleMask((restore) =>
 
 NodeRuntime.runMain(runHost.pipe(Effect.provide(PlatformServicesLive)), {
   // A signal's exit waits for the Host's own code.
-  teardown: (exit, onExit) => {
-    onExit(hostExitCode ?? (Exit.isSuccess(exit) ? 0 : FAILURE_EXIT_CODE))
-  },
+  teardown: hostMainTeardown(
+    () => hostExitCode,
+    (code) => process.exit(code),
+  ),
 })

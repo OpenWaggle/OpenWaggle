@@ -12,6 +12,7 @@ import { nodeRuntime } from './support/node-runtime'
 export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/__tests__/cli-entry-graph.unit.test.ts',
   'src/main/__tests__/host-entry-graph.unit.test.ts',
+  'src/main/__tests__/host-main-teardown.unit.test.ts',
   'src/main/__tests__/node-command-entry.unit.test.ts',
   'src/main/__tests__/host-process-failure-policy.unit.test.ts',
   'src/main/__tests__/session-host-quit-signals.unit.test.ts',

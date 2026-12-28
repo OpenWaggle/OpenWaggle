@@ -6,7 +6,7 @@ import {
   requireMainLazyModuleFile,
 } from '../../utils/main-lazy-module-file'
 import { parseMarkdown as parseMarkdownUnbuilt } from './markdown-parser-module-entry'
-import { MARKDOWN_PARSER_MODULE_FILE_NAME } from './markdown-parser-module-file'
+import { MARKDOWN_PARSER_MODULE_FILE_NAME } from '../../utils/main-lazy-module-file-names'
 
 declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
 
@@ -40,7 +40,7 @@ let loaded: MarkdownParserModule | undefined
 
 function markdownParserModule() {
   // A built app requires the file beside the main bundle on the first parse
-  // (markdown-parser-module-file.ts): the build sets `__OW_MAIN_LAZY_MODULES__`, so the unbuilt
+  // (main-lazy-module-file-names.ts): the build sets `__OW_MAIN_LAZY_MODULES__`, so the unbuilt
   // branch and, with it, the entry and remark leave the main bundle. Anything else that runs this
   // source, such as a test, parses with the entry's own code.
   loaded ??=

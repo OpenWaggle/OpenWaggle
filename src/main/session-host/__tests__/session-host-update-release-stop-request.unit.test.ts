@@ -20,7 +20,7 @@ const { defaultReleaseDependencies } = await import('../session-host-update-rele
 const stopped = (processId?: number) => {
   const result: LocalSessionCommandResult = fromPartial({
     contract: 'local-host-v1',
-    response: { hostInstanceId: 'host-1', ...(processId ? { processId } : {}) },
+    response: { operation: 'stop', hostInstanceId: 'host-1', ...(processId ? { processId } : {}) },
   })
   return result
 }
@@ -29,7 +29,9 @@ function sentPurposes() {
   return vi
     .mocked(executeLocalSessionCommand)
     .mock.calls.map(([input]) =>
-      input.payload.contract === 'local-host-v1' ? input.payload.request.purpose : 'other',
+      input.payload.contract === 'local-host-v1' && input.payload.request.operation === 'stop'
+        ? input.payload.request.purpose
+        : 'other',
     )
 }
 

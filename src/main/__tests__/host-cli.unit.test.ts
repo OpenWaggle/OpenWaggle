@@ -197,7 +197,7 @@ describe('openwaggle host stop', () => {
       'error [usage]: --if-idle requires --update; a plain stop never asks about active Runs, it lets them finish.\n',
     )
     expect(await runHostCli(['stop', 'now'], test.value)).toBe(2)
-    expect(await runHostCli(['restart'], test.value)).toBe(2)
+    expect(await runHostCli(['reboot'], test.value)).toBe(2)
     // Only the standalone build's boot entry runs `host run` (ADR 0095).
     expect(await runHostCli(['run'], test.value)).toBe(2)
     expect(stderr).toHaveBeenLastCalledWith(expect.stringContaining('openwaggle host start'))

@@ -69,6 +69,7 @@ function stopperOf(caller: RunStopperCaller, names: Effect.Success<ReturnType<ty
   const stopper: SessionRunStopper = matchBy(caller, 'kind')
     .with('user', () => ({ kind: 'user' as const }))
     .with('app-update', () => ({ kind: 'app-update' as const }))
+    .with('host-restart', () => ({ kind: 'host-restart' as const }))
     .with('session-agent', ({ sessionId }) => {
       if (sessionId === names.queenSessionId) return { kind: 'queen' as const }
       const title = names.titles.get(sessionId)

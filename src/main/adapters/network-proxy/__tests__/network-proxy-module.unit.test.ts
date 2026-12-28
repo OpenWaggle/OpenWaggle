@@ -2,11 +2,8 @@ import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { loadNetworkProxyModule, readNetworkProxyState } from '../network-proxy-module'
-import {
-  NETWORK_PROXY_MODULE_FILE_NAME,
-  NETWORK_PROXY_PEER_SOURCES,
-  type NetworkProxyPeers,
-} from '../network-proxy-module-file'
+import { NETWORK_PROXY_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
+import { NETWORK_PROXY_PEER_SOURCES, type NetworkProxyPeers } from '../network-proxy-module-file'
 import { networkProxyPeer, provideNetworkProxyPeers } from '../network-proxy-module-peers'
 
 const undici = vi.hoisted(() => ({ loads: 0 }))

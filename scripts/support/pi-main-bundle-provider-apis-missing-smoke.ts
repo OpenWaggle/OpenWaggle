@@ -6,7 +6,7 @@
  * request with "stream is not a function" and hide why. Run in a process of its own, with the
  * file gone, by scripts/pi-main-bundle-smoke.ts. Nothing leaves the machine.
  */
-import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../../src/main/adapters/pi/provider-apis/pi-provider-apis-module-file'
+import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 
 const loadPiAi = () => import('@earendil-works/pi-ai/compat')
 const loadPiModels = () => import('@earendil-works/pi-ai/providers/all')

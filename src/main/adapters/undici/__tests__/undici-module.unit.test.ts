@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { loadUndiciModule, type UndiciModuleRuntime } from '../undici-module'
-import { UNDICI_MODULE_FILE_NAME } from '../undici-module-file'
+import { UNDICI_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
 
 const EMITTED_FILE = '/app/out/main/undici-module.js'
 

@@ -1,8 +1,10 @@
 import { existsSync, realpathSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/google-genai/google-genai-module-file'
-import { OPENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/openai/openai-module-file'
+import {
+  GOOGLE_GENAI_MODULE_FILE_NAME,
+  OPENAI_MODULE_FILE_NAME,
+} from '../../src/main/utils/main-lazy-module-file-names'
 
 /**
  * The provider SDKs Pi's APIs build their clients with, as main lazy modules (`MainLazyModule` in

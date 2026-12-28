@@ -2,8 +2,8 @@ import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { describe, expect, it, vi } from 'vitest'
 import { loadWorkspaceHandoff, loadWorkspaceHandoffModule } from '../workspace-handoff-module'
+import { WORKSPACE_HANDOFF_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
 import {
-  WORKSPACE_HANDOFF_MODULE_FILE_NAME,
   WORKSPACE_HANDOFF_PEER_PACKAGES,
   WORKSPACE_HANDOFF_PEER_SOURCES,
   type WorkspaceHandoffPeers,
