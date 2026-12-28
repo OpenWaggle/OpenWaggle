@@ -45,6 +45,24 @@ read-only checks are fine.
 4. Check each finding against the code before you report it. Read the surrounding file, the
    callers and the tests. Drop anything you cannot point to.
 
+## Renderer UI checklist
+
+When the diff touches `src/renderer/src/`:
+
+- **Tailwind token validity:** Confirm every `text-*`, `bg-*`, and `border-*` utility resolves to a
+  token in `src/renderer/src/styles/globals.css` or a Tailwind v4 built-in. Unknown tokens silently
+  compile to nothing.
+- **Canonical primitive reuse:** Check `docs/agents/design.md` (Canonical UI Surface Exemplars) and
+  flag hand-rolled card chrome, segmented toggles, preview modals, or code/payload containers when a
+  shared primitive already exists.
+- **ADR 0021 / ADR 0105 colour roles:** Never repurpose semantic status colours (`text-success`,
+  `text-warning`, `text-error`, `text-info-text`) or brand amber accents (`text-accent`,
+  `bg-accent-fill`) for syntax tokens or passive metadata badges.
+- **Electron QA screenshot evidence:** On visible renderer UI diffs (`features/**/components/**` or
+  `shared/ui/**`, excluding tests), confirm hidden Electron QA (`bun run dev:debug`) and screenshot
+  inspection (or a justified `N/A: <reason>` for non-visual refactors) are documented before the PR
+  leaves draft.
+
 ## Report
 
 Findings first, grouped P0, P1, P2, P3 (definitions in the code-review skill). One finding per

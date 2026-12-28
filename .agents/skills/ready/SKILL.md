@@ -11,6 +11,7 @@ Move a draft PR to ready for review once an independent reviewer has reviewed it
 
 - The reviewer is a fresh Hive Worker Session created from the `reviewer` Agent definition (`.agents/agents/reviewer.md`), with no memory of writing the code. It reviews against `.agents/standards.md`, reports only, and has no edit or write tools. Never review your own work and call it independent.
 - `bun run pr:ready` is the only way to mark ready. It refuses unless `--reviewed-sha` equals local `HEAD` and the PR head, runs `bun run check` and `build`, publishes the blast radius, posts the review evidence, then runs `gh pr ready`.
+- For PRs touching visible renderer UI (`src/renderer/src/features/**/components/**` or `src/renderer/src/shared/ui/**`, excluding tests), hidden Electron QA (`bun run dev:debug`, `.agents/skills/electron-qa/SKILL.md`) and inspecting captured screenshots (Light and Dark when styling changes) are mandatory before `bun run pr:ready`. `bun run pr:ready` enforces an `## Electron QA` section in `--review-file` documenting the QA findings and screenshots, or `N/A: <reason>` for non-visual refactors.
 - Any commit after a review makes it stale. Push, then review the new head. After replaying the branch onto a moved main (a lease push to the same `ow/*` branch, see the git-guardrails skill), the new round reviews only the replay's difference: `git range-diff origin/main <old-head> HEAD`.
 - Hooks always run; never skip them. When a hook or the gate fails, fix the cause. When the cause is outside the branch, stop and report it.
 - Do not merge. The maintainer merges. The one exception is the Session running the `dependency-bump` skill, for the PR it opened from its own `ow/deps-YYYY-MM-DD` branch: it merges under that skill's rules. A Session that only runs `ready` never merges.
@@ -72,7 +73,7 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
 
    Its `reviewed-sha` must equal HEAD, as in step 3. Repeat until a short review finds nothing to fix, or stop as Convergence says.
 
-6. Write the review evidence to a file in the session scratch directory:
+6. Write the review evidence to a file in the session scratch directory. Include `## Electron QA` whenever the PR touches visible renderer UI (`src/renderer/src/features/**/components/**` or `src/renderer/src/shared/ui/**`, excluding tests):
 
    ```markdown
    ## Independent review
@@ -85,6 +86,12 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
    - P3 `src/y.ts:12` naming: accepted, matches the surrounding module
    - P3 `src/v.ts:7` missing null check: wrong, `parseConfig` at `src/v.ts:3` never returns null
    - Also fixed: P3 `docs/w.md:30` broken link next to a changed section, in 2222222
+
+   ## Electron QA
+
+   - Ran hidden Electron QA (`bun run dev:debug`, CDP 9223) and inspected screenshots in Dark and Light (`/tmp/.../screenshot.png`); verified layout and interactions with zero console errors.
+   <!-- Or, for a non-visual refactor with zero rendered change: -->
+   <!-- - N/A: pure TypeScript prop rename with zero rendered change. -->
 
    reviewed-sha: <full sha>
    ```
