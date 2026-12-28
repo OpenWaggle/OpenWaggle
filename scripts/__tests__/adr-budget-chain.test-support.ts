@@ -185,11 +185,12 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // clickable Queen Worker drawer, and merged change-request cleanup (#777, ADR 0093 2026-12-27
   // amendment): deferring non-initial sidebar surfaces (HoverCard + Hover Inspector, Queen Worker
   // drawer, Display popover, merged cleanup banner/auto-archive, row dialogs, project actions menu,
-  // update chip, parallel Waggle and branch rows) into `SidebarDeferredSurfaces` and grouping the
-  // acyclic `react-runtime`, `router-runtime`, and `chat-icons` chunks keeps initial bytes, entry
-  // bytes, chat-surface bytes, and total asset bytes within main's budgets while dropping asset
-  // files (612 -> 588) and chat-ready requests/chunks (117/112 -> 94/89).
+  // update chip, parallel Waggle and branch rows) into the `sidebar-deferred` chunk and grouping
+  // the acyclic `react-runtime`, `router-runtime`, `chat-icons`, `chat-shared-ui`, and
+  // `lazy-shared-ui` chunks keeps initial bytes, entry bytes, chat-surface bytes, and total asset
+  // bytes within main's budgets while dropping asset files (612 -> 588) and chat-ready
+  // requests/chunks (117/112 -> 96/91).
   { name: 'renderer.assets.files', from: 612, to: 588 },
-  { name: 'renderer.chat-ready.requests', from: 117, to: 94 },
-  { name: 'renderer.chat-ready.chunks', from: 112, to: 89 },
+  { name: 'renderer.chat-ready.requests', from: 117, to: 96 },
+  { name: 'renderer.chat-ready.chunks', from: 112, to: 91 },
 ]

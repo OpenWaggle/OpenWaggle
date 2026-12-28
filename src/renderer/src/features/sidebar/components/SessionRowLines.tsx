@@ -16,7 +16,7 @@ import { SessionRowTitle } from './SessionRowParts'
 import { SessionRowTelemetryBar } from './SessionRowTelemetryBar'
 
 const LazySessionQueenWorkersDrawer = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SessionQueenWorkersDrawer').then((module) => ({
     default: module.SessionQueenWorkersDrawer,
   })),
 )

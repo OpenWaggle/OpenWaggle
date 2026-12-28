@@ -123,8 +123,9 @@ const DEFERRED_SHELL_SURFACES = [
   // interaction or when their data arrives (ADR 0093).
   'features/sidebar/components/MoveChatToProjectDialog.tsx',
   'features/sidebar/components/SessionDeleteDialog.tsx',
+  'features/sidebar/components/SessionRowInspectCard.tsx',
+  'features/sidebar/components/SidebarAutoArchiveMergedRunner.tsx',
   'features/sidebar/components/SidebarBranchRows.tsx',
-  'features/sidebar/components/SidebarDeferredSurfaces.tsx',
   'features/sidebar/components/SidebarDisplayPopover.tsx',
   'features/sidebar/components/SidebarParallelWaggleGroup.tsx',
   'features/sidebar/components/SidebarProjectActionsMenu.tsx',

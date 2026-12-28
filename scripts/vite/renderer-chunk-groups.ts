@@ -22,6 +22,7 @@ const FIRST_LOAD_SHARED_MODULES = [
     'domain/running-workers',
     'domain/session-host-unreachable',
     'session-input-limits',
+    'types/action-runs',
     'types/brand',
     'types/project-actions',
     'types/right-panel-surface-id',
@@ -43,12 +44,15 @@ const FIRST_LOAD_SHARED_MODULES = [
   ].map((module) => `src/shared/${module}.ts`),
   ...[
     'features/chat/lib/agent-stream-utils',
+    'features/sessions/lib/chat-folder-copy',
+    'features/sessions/lib/session-deletion-copy',
     'features/settings/lib/right-panel-surface-shortcuts',
     'features/terminal/lib/terminal-event-owner-alias',
     'queries/extensions',
     'queries/failed-read-retry',
     'queries/query-client',
     'queries/query-keys',
+    'queries/session-saved-notes',
     'shared/hooks/hotkey-input-policy',
     'shared/hooks/useClickOutside',
     'shared/hooks/useEscapeHotkey',
@@ -71,6 +75,7 @@ const FIRST_LOAD_SHARED_MODULES = [
     'shared/lib/shortcut-display',
     'shared/lib/syntax/pierre-syntax',
     'shared/lib/window-buttons',
+    'shared/ui/menu-styles',
     'shell/desktop-native-admission-store',
     'shell/useFullscreen',
     'shell/workspace-browser-close',
@@ -111,7 +116,7 @@ const FIRST_LOAD_PACKAGES =
  * of chunk cycles.
  */
 const REACT_RUNTIME_PACKAGES =
-  /node_modules[\\/](?:react[\\/]|react-dom[\\/](?:index\.js|cjs[\\/]react-dom\.production\.js)|lucide-react[\\/]dist[\\/]esm[\\/]createLucideIcon\.js|zustand[\\/]esm[\\/](?:vanilla|react)\.mjs)/
+  /node_modules[\\/](?:react[\\/]|react-dom[\\/](?:index\.js|cjs[\\/]react-dom\.production\.js)|lucide-react[\\/]dist[\\/]esm[\\/](?:createLucideIcon|Icon|context|build[\\/]|shared[\\/])|zustand[\\/]esm[\\/](?:vanilla|react)\.mjs)/
 
 /**
  * TanStack Router's shared hook & core runtime sits strictly between `react-runtime` and
@@ -166,6 +171,24 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
     includeDependenciesRecursively: false,
   },
   /**
+   * Shared non-initial UI primitives already loaded by the chat surface and reused across lazy
+   * modals and pages (`ModalDialog`, `Textarea`, `ToggleSwitch`, `source-control-presentation`).
+   */
+  {
+    name: 'chat-shared-ui',
+    test: /src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]source-control-presentation\.ts$)/,
+    includeDependenciesRecursively: false,
+  },
+  /**
+   * Small non-initial UI primitives and icons shared across secondary pages and dialogs
+   * (Settings, Onboarding, Hive, Pull Requests) without touching the initial or chat bundles.
+   */
+  {
+    name: 'lazy-shared-ui',
+    test: /(?:src[\\/]renderer[\\/]src[\\/]shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|plug-zap|star)\.mjs$)/,
+    includeDependenciesRecursively: false,
+  },
+  /**
    * The sidebar's startup modules in one chunk, with the page frame and the small modules the
    * sidebar shares with the lazy Sidebar pages and the palette: the page list and icons, and the
    * Usage & Cost query and format behind today's spend (ADR 0093), and the Pull requests figure's
@@ -178,6 +201,16 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
     name: 'sidebar',
     test: /src[\\/]renderer[\\/]src[\\/](?:features[\\/]sidebar[\\/]|features[\\/]session-summary[\\/]lib[\\/]load-session-summary-components\.ts|shared[\\/]lib[\\/]sidebar-page|queries[\\/]usage-cost\.ts|features[\\/]usage-cost[\\/](?:lib[\\/]usage-cost-format|hooks[\\/]use-today-spend)\.ts|features[\\/]pull-requests[\\/](?:index\.ts|pull-requests-loaders\.tsx)|routes[\\/]-sidebar-page-route-(?:surface\.tsx|search\.ts)|shell[\\/]SidebarPageFrame\.tsx|shared[\\/]ui[\\/]SidebarPageHeaderSlot\.tsx)/,
     tags: ['$initial'],
+    includeDependenciesRecursively: false,
+  },
+  /**
+   * Non-initial sidebar surfaces (loaded lazily on interaction or when change requests/branches/
+   * updates appear) share one chunk in production so direct per-file `lazy(() => import(...))`
+   * calls stay fast in Vitest without splitting the production build into ten tiny chunks.
+   */
+  {
+    name: 'sidebar-deferred',
+    test: /src[\\/]renderer[\\/]src[\\/]features[\\/]sidebar[\\/](?:components[\\/](?:MoveChatToProjectDialog|RowMenuDialogPortal|SessionDeleteDialog|SessionQueenWorkersDrawer|SessionRowHoverInspector|SessionRowInspectCard|SidebarAutoArchiveMergedRunner|SidebarBranchRows|SidebarDisplayPopover|SidebarParallelWaggleGroup|SidebarProjectActionsMenu|SidebarProjectMergedStrip|SidebarUpdateChip|open-session-hive-panel)\.tsx?$|hooks[\\/](?:sidebar-merged-archive|useAutoArchiveMergedSessions)\.ts$|lib[\\/]sidebar-merged-cleanup\.ts$)/,
     includeDependenciesRecursively: false,
   },
   /**

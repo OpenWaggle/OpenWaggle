@@ -6,7 +6,7 @@ import { useSessionStatusStore } from '@/features/sessions/state'
 import { SessionMenuButton } from './SessionMenuButton'
 
 const LazyMoveChatToProjectDialog = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./MoveChatToProjectDialog').then((module) => ({
     default: module.MoveChatToProjectDialog,
   })),
 )

@@ -7,7 +7,7 @@ import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SidebarIconButton } from './SidebarSectionHead'
 
 const LazySidebarDisplayPopover = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SidebarDisplayPopover').then((module) => ({
     default: module.SidebarDisplayPopover,
   })),
 )

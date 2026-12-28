@@ -17,19 +17,19 @@ import { SidebarDraftRow } from './SidebarDraftRow'
 import { SidebarProjectHeader } from './SidebarProjectHeader'
 
 const LazySidebarBranchRows = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SidebarBranchRows').then((module) => ({
     default: module.SidebarBranchRows,
   })),
 )
 
 const LazySidebarProjectMergedStrip = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SidebarProjectMergedStrip').then((module) => ({
     default: module.SidebarProjectMergedStrip,
   })),
 )
 
 const LazySidebarParallelWaggleGroup = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SidebarParallelWaggleGroup').then((module) => ({
     default: module.SidebarParallelWaggleGroup,
   })),
 )

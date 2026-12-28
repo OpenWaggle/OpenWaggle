@@ -17,7 +17,7 @@ import { SidebarStatusChips } from './SidebarStatusChips'
 import { SidebarTitleBar } from './SidebarTitleBar'
 
 const LazySidebarAutoArchiveMergedRunner = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SidebarAutoArchiveMergedRunner').then((module) => ({
     default: module.SidebarAutoArchiveMergedRunner,
   })),
 )

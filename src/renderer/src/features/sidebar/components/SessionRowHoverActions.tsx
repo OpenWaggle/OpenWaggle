@@ -12,7 +12,7 @@ import { SessionPinButton } from './SessionRowPinControls'
 import { SessionRowPopOutButton } from './SessionRowPopOutButton'
 
 const LazySessionRowInspectCard = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SessionRowInspectCard').then((module) => ({
     default: module.SessionRowInspectCard,
   })),
 )

@@ -14,7 +14,7 @@ import { SidebarSectionHead } from './SidebarSectionHead'
 import { SidebarChatsHeadActions } from './SidebarSectionOptions'
 
 const LazySidebarParallelWaggleGroup = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SidebarParallelWaggleGroup').then((module) => ({
     default: module.SidebarParallelWaggleGroup,
   })),
 )

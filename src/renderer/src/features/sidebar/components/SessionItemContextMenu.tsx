@@ -31,7 +31,7 @@ import { SessionPopOutMenuItem } from './SessionRowPopOutButton'
 import type { SessionDeleteDialogKind } from './SessionDeleteDialog'
 
 const LazySessionDeleteDialog = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SessionDeleteDialog').then((module) => ({
     default: module.SessionDeleteDialog,
   })),
 )

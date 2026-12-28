@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { useUpdateIndicator } from '../hooks/useUpdateIndicator'
 
 const LazySidebarUpdateChip = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SidebarUpdateChip').then((module) => ({
     default: module.SidebarUpdateChip,
   })),
 )

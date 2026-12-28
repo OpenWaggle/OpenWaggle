@@ -9,7 +9,7 @@ import type { SidebarProjectActions } from '../model'
 import { SidebarProjectStatusPips } from './SidebarProjectStatusPips'
 
 const LazyProjectActionsMenu = lazy(() =>
-  import('./SidebarDeferredSurfaces').then((module) => ({
+  import('./SidebarProjectActionsMenu').then((module) => ({
     default: module.ProjectActionsMenu,
   })),
 )
