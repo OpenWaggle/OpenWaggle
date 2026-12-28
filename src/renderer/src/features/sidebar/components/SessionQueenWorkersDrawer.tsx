@@ -97,6 +97,7 @@ export function SessionQueenWorkersDrawer({
     const change = pending.get(String(member.id))
     return change !== 'archive' && change !== 'delete'
   })
+  const total = Math.max(totalWorkers, members.length) - (members.length - shown.length)
   const actionable = selectActionableWorkers(shown, statuses, phases)
 
   function openHivePanel() {
@@ -159,7 +160,7 @@ export function SessionQueenWorkersDrawer({
         }}
         className="mt-0.5 flex w-full items-center justify-between border-t border-border px-1.5 pt-1 text-left text-xs font-medium text-text-tertiary transition-colors hover:text-text-primary"
       >
-        <span>{`Open Hive panel (${String(Math.max(totalWorkers, members.length))} total)`}</span>
+        <span>{`Open Hive panel (${String(total)} total)`}</span>
         <ArrowUpRight aria-hidden="true" className="size-3 shrink-0" />
       </Button>
     </div>

@@ -86,10 +86,6 @@ export function TaskMenuItems({
   )
 }
 
-/**
- * The row's delete question. It starts on Cancel, so Enter never deletes, and Cancel hands focus
- * back to the row's menu button (docs/agents/design.md).
- */
 /** A task's row and its delete question, which leave together at the Delete. */
 export const TASK_ROW_SELECTOR = '[data-scheduled-summary-row]'
 const SECTION_HEADING_SELECTOR = 'button[aria-controls^="session-summary-section-"]'
@@ -109,6 +105,10 @@ function focusPastLastTask(from: Element) {
   next?.focus()
 }
 
+/**
+ * The row's delete question. It starts on Cancel, so Enter never deletes, and Cancel hands focus
+ * back to the row's menu button (docs/agents/design.md).
+ */
 export function DeleteConfirmation({
   task,
   onDone,

@@ -139,6 +139,7 @@ describe('SessionQueenWorkersDrawer', () => {
       end = beginSessionRemoval([WORKER_RUNNING], 'archive')
     })
     expect(screen.queryByText('Active test worker')).toBeNull()
+    expect(screen.getByRole('button', { name: /Open Hive panel \(0 total\)/ })).toBeInTheDocument()
 
     act(() => end())
     expect(screen.getByText('Active test worker')).toBeInTheDocument()
