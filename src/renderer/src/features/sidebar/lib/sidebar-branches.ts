@@ -25,9 +25,21 @@ interface BuildSidebarBranchRowsInput {
   readonly activeBranchId?: SessionBranchId | null
   readonly branchesCollapsed?: boolean
   readonly draftBranch: SidebarDraftBranchInput | null
+  /** The branches to list, when the caller already has them (with changes the Host has not settled). */
+  readonly branches?: readonly SessionBranch[]
+}
+
+/** The Session's branches: the open Session's from its tree, which is read more often. */
+export function sidebarSessionBranches(
+  session: SessionSummary,
+  activeSessionTree: SessionTree | null | undefined,
+) {
+  if (activeSessionTree?.session.id === session.id) return activeSessionTree.branches
+  return session.branches ?? []
 }
 
 function getSessionBranches(input: BuildSidebarBranchRowsInput) {
+  if (input.branches) return input.branches
   if (input.activeSessionTree?.session.id === input.session.id) {
     return input.activeSessionTree.branches
   }

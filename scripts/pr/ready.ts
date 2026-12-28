@@ -13,7 +13,7 @@ import {
 } from './cli'
 import { runReadyGate } from './gate'
 import { viewerLogin, viewPullRequest } from './github'
-import { computeBlastRadius, publishReadyRecord } from './ready-publish'
+import { changedPathsForBase, computeBlastRadius, publishReadyRecord } from './ready-publish'
 import { reviewEvidenceViolations, reviewedShaViolations } from './review-evidence'
 
 const USER_ARGS_START_INDEX = 2
@@ -26,7 +26,7 @@ Marks a draft PR ready after an independent review of the exact HEAD.
 
   pr              PR number, URL or branch; defaults to the current branch's PR
   --reviewed-sha  Full SHA the fresh-context reviewer reviewed; must equal HEAD and the PR head
-  --review-file   Converged review summary (rounds, P0-P3, how each was handled) with a reviewed-sha line
+  --review-file   Converged review summary (rounds, P0-P3, how each was handled, plus ## Electron QA for visible renderer UI changes) with a reviewed-sha line
   --dry-run       Run the checks and the gate, write .tmp/pr/ files, change nothing on GitHub
 
 Runs bun run check and build (no tests: the pre-push hook runs the affected unit tests and CI
@@ -73,9 +73,10 @@ function main() {
   if (pr.state !== 'OPEN') {
     throw new PrScriptError(`PR #${String(pr.number)} is ${pr.state.toLowerCase()}.`)
   }
+  const changedFiles = changedPathsForBase({ base: pr.baseRefName, headSha })
   const violations = [
     ...reviewedShaViolations({ headSha, prHeadSha: pr.headRefOid, reviewedSha }),
-    ...reviewEvidenceViolations(evidence, reviewedSha ?? ''),
+    ...reviewEvidenceViolations(evidence, reviewedSha ?? '', { changedFiles }),
   ]
   if (violations.length > 0) {
     throw new PrScriptError(violations.join('\n'))

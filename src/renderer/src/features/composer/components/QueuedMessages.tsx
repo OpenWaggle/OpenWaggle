@@ -1,6 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import { type ComponentProps, useRef, useState } from 'react'
 import { type SessionFollowUpQueueSnapshot, useSessionFollowUpQueue } from '@/features/chat/hooks'
+import { chatComposerInput } from '@/features/chat/lib'
 import {
   selectPendingSteerFollowUps,
   useBranchSummaryStore,
@@ -9,11 +10,14 @@ import {
 import { useChatSurfaceSize } from '@/shared/hooks/useChatSurfaceSize'
 import { type DockedCardFold, useDockedCardFold } from '@/shared/hooks/useDockedCardFold'
 import { useDockedCardTopInView } from '@/shared/hooks/useDockedCardTopInView'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import { useRoomToPinLine } from '@/shared/hooks/useRoomToPinLine'
 import { DOCKED_ROW_ATTRIBUTE } from '@/shared/lib/dock-room'
 import { focusedByKeyboard, revealInDock } from '@/shared/lib/docked-card-reveal'
+import { QUEUED_MESSAGE_ROW_SELECTOR } from '../lib/queued-message-drag'
 import { useQueueControls } from '../hooks/useQueueControls'
 import { useQueuedMessageArrangement } from '../hooks/useQueuedMessageArrangement'
+import { useQueuedMessageDismiss } from '../hooks/useQueuedMessageDismiss'
 import { useQueuedMessageEdit } from '../hooks/useQueuedMessageEdit'
 import { sendAsMeStartsNow } from '../lib/send-as-me'
 import {
@@ -22,6 +26,11 @@ import {
   useComposerActivityStore,
 } from '../state/composer-activity-store'
 import { useComposerStore } from '../state/composer-store'
+import {
+  selectQueuedMessageChanges,
+  useQueuedMessageChangesStore,
+  withQueuedMessageChanges,
+} from '../state/queued-message-changes-store'
 import { ComposerDock } from './ComposerDock'
 import { QueueHeader } from './QueueHeader'
 import { QueuedMessagesFoldedLine } from './QueueHeaderRow'
@@ -141,18 +150,36 @@ function useQueueInDock(sessionId: SessionId | null, count: number) {
     first: FIRST_ROW,
     startsWhen: 'noneOpenedAbove',
   })
-  return { dockRef, shellRef, fold, narrow, short, bottomLine, pinnedAtBottom }
+  // A dismissed message leaves at the click: its Dismiss hands focus to the next message's, and
+  // the last one, which takes the dock with it, to the composer.
+  const leavingFocus = useLeavingRowFocus<HTMLDivElement>({
+    rows: QUEUED_MESSAGE_ROW_SELECTOR,
+    fallback: () => (count === 0 ? chatComposerInput() : null),
+  })
+  return { dockRef, shellRef, fold, narrow, short, bottomLine, pinnedAtBottom, leavingFocus }
 }
 
 export function QueuedMessages(props: QueuedMessagesProps) {
   const { sessionId, onSteer, isStreaming, onToast } = props
-  const { snapshot, error, refresh, withdraw } = useSessionFollowUpQueue(sessionId)
+  const { snapshot, error, refresh, withdraw, current } = useSessionFollowUpQueue(sessionId)
   const controls = useQueueControls(sessionId, onToast)
   const pendingPromotions = useOptimisticSteerStore(selectPendingSteerFollowUps(sessionId))
+  const pendingChanges = useQueuedMessageChangesStore(selectQueuedMessageChanges(sessionId))
   // Reserved by a pending steering promotion: hidden from the dock and locked in place.
   const pendingIds = new Set(pendingPromotions)
-  const queue = snapshot.items.filter((item) => !pendingIds.has(item.id))
+  // Withdrawals and moves the Host has not settled show at once, on top of its queue.
+  const queue = withQueuedMessageChanges(
+    snapshot.items.filter((item) => !pendingIds.has(item.id)),
+    pendingChanges,
+    snapshot.revision,
+  )
   const queuedEdit = useQueuedMessageEdit(sessionId, onToast)
+  const dismiss = useQueuedMessageDismiss(sessionId, {
+    withdraw,
+    current,
+    endWithdrawnEdit: queuedEdit.endWithdrawnEdit,
+    onToast,
+  })
   // Destructured: reading a ref off the hook's result during render made the compiler skip this.
   const { listRef, listDragHandlers, ...arrangement } = useQueuedMessageArrangement(
     sessionId,
@@ -162,22 +189,11 @@ export function QueuedMessages(props: QueuedMessagesProps) {
   const canBeginEdit = useCanBeginQueuedEdit(sessionId, queuedEdit.edit !== null)
   // One message open at a time, so opening a long prompt cannot stack with another.
   const [expandedId, setExpandedId] = useState<string | null>(null)
-  const { dockRef, shellRef, fold, narrow, short, bottomLine, pinnedAtBottom } = useQueueInDock(
-    sessionId,
-    queue.length,
-  )
-
-  async function dismiss(followUpId: string) {
-    try {
-      await withdraw(followUpId)
-      queuedEdit.endWithdrawnEdit(followUpId)
-    } catch (error) {
-      onToast(error instanceof Error ? error.message : String(error))
-    }
-  }
+  const { dockRef, shellRef, fold, narrow, short, bottomLine, pinnedAtBottom, leavingFocus } =
+    useQueueInDock(sessionId, queue.length)
 
   const rowActions: QueuedMessageRowActions = {
-    onDismiss: (followUpId) => void dismiss(followUpId),
+    onDismiss: dismiss,
     onSteer: (followUpId) => void onSteer(followUpId),
     onAdopt: (followUpId) => void controls.sendAsMe(followUpId),
     onEdit: (followUpId) => {
@@ -238,25 +254,27 @@ export function QueuedMessages(props: QueuedMessagesProps) {
                 }
               }}
             >
-              <FoldingQueue
-                fold={fold}
-                header={{ ...queueState, pauseReason: snapshot.pauseReason }}
-                line={{ ...queueState, queue }}
-                list={{
-                  actions: rowActions,
-                  dragHandlers: listDragHandlers,
-                  listRef,
-                  queue,
-                  rows: {
-                    expandedId,
-                    isStreaming,
-                    adoptingId: controls.adoptingId,
-                    sendsNowIds: sendsNowIdsOf(queue, snapshot, isStreaming),
-                    canBeginEdit,
-                    edit: queuedEdit.edit,
-                  },
-                }}
-              />
+              <div className="contents" {...leavingFocus}>
+                <FoldingQueue
+                  fold={fold}
+                  header={{ ...queueState, pauseReason: snapshot.pauseReason }}
+                  line={{ ...queueState, queue }}
+                  list={{
+                    actions: rowActions,
+                    dragHandlers: listDragHandlers,
+                    listRef,
+                    queue,
+                    rows: {
+                      expandedId,
+                      isStreaming,
+                      adoptingId: controls.adoptingId,
+                      sendsNowIds: sendsNowIdsOf(queue, snapshot, isStreaming),
+                      canBeginEdit,
+                      edit: queuedEdit.edit,
+                    },
+                  }}
+                />
+              </div>
             </div>
           ) : null}
         </ComposerDock>

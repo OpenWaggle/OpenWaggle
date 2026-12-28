@@ -146,7 +146,7 @@ function FoldableUserProse({
             radius="sm"
             aria-expanded={expanded}
             onClick={() => setExpanded((previous) => !previous)}
-            className="px-1.5 py-0.5 text-2xs text-text-tertiary hover:text-text-primary"
+            className="px-1.5 py-0.5 text-xs text-text-tertiary hover:text-text-primary"
           >
             {expanded ? (
               <>

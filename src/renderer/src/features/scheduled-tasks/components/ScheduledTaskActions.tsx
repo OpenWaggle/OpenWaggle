@@ -41,25 +41,24 @@ function DeleteTaskControl({
       </Button>
     )
   }
+  // The task leaves at the click and its detail closes; a refusal brings the row back with a toast.
   return (
     <span className="flex items-center gap-1">
       <span className="text-xs text-text-secondary">Delete this task?</span>
       <Button
         variant="danger"
         size="xs"
-        disabled={remove.isPending}
-        onClick={() => remove.mutate(task.id, { onSuccess: () => onDeleted?.() })}
+        data-focus-kind="delete"
+        onClick={() => {
+          remove(task.id)
+          onDeleted?.()
+        }}
       >
         Delete
       </Button>
       <Button variant="ghost" size="xs" autoFocus onClick={() => setConfirming(false)}>
         Cancel
       </Button>
-      {remove.error ? (
-        <span role="alert" className="text-xs text-error-text">
-          {ipcErrorMessage(remove.error)}
-        </span>
-      ) : null}
     </span>
   )
 }
@@ -94,7 +93,6 @@ export function ScheduledTaskActions({
           // Named for what "on" means, so it reads "Task enabled, on". The list beside this
           // detail names its own switch after the task.
           label="Task enabled"
-          disabled={enabled.pendingTaskId === task.id}
           onCheckedChange={(next) => enabled.setEnabled(task.id, next)}
           className="mr-1"
         />

@@ -16,6 +16,7 @@ const apiMock = vi.hoisted(() => ({
 vi.mock('@/shared/lib/ipc', () => ({ api: apiMock }))
 
 import { useChatStore } from '@/features/chat/state'
+import { useComposerStore } from '@/features/composer/state'
 import { useProviderStore } from '@/features/providers/state'
 import { createSidebarBranchActions } from '../sidebar-branch-actions'
 
@@ -123,23 +124,68 @@ describe('archiving the branch that is open in a Session', () => {
 
   function archiveOpenBranch(onSidebarPage: boolean) {
     const navigate = vi.fn()
+    const showToast = vi.fn()
+    const refreshAfterSessionMutation = vi.fn(async () => undefined)
     const actions = createSidebarBranchActions(
       fromPartial({
         activeBranchId: BRANCH.id,
         activeSessionId: SESSION_ID,
         navigate,
-        refreshAfterSessionMutation: vi.fn(async () => undefined),
+        refreshAfterSessionMutation,
         sessions: [],
-        showToast: vi.fn(),
+        showToast,
         isOnSidebarPage: () => onSidebarPage,
       }),
     )
     actions.archive(String(SESSION_ID), BRANCH)
-    return navigate
+    return { navigate, showToast, refreshAfterSessionMutation }
   }
 
+  function draftsOfBranch() {
+    return Object.keys(useComposerStore.getState().scopedDrafts).filter((key) =>
+      key.includes(String(BRANCH.id)),
+    )
+  }
+
+  it.each([
+    { outcome: 'archives', keepsDrafts: false },
+    { outcome: 'refuses', keepsDrafts: true },
+  ])('leaves it at the click; when the Host $outcome, the reader stays', async (host) => {
+    const answer = Promise.withResolvers<undefined>()
+    apiMock.archiveSessionBranch.mockImplementationOnce(() => answer.promise)
+    const draftKey = `project:/repo:session:${String(SESSION_ID)}:branch:${String(BRANCH.id)}`
+    useComposerStore.setState({
+      scopedDrafts: { [draftKey]: { input: 'unsent', attachments: [] } },
+    })
+    const { navigate, showToast, refreshAfterSessionMutation } = archiveOpenBranch(false)
+
+    // At the click, before the Host answers; the branch's drafts wait for it.
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(draftsOfBranch()).toHaveLength(1)
+
+    if (host.keepsDrafts) answer.reject(new Error('Branch is busy.'))
+    else answer.resolve(undefined)
+    await vi.waitFor(() => expect(refreshAfterSessionMutation).toHaveBeenCalledWith(SESSION_ID))
+
+    expect(navigate).toHaveBeenCalledTimes(1)
+    expect(draftsOfBranch()).toHaveLength(host.keepsDrafts ? 1 : 0)
+    if (host.keepsDrafts) {
+      expect(showToast).toHaveBeenCalledWith('Failed to archive branch: Branch is busy.')
+    }
+  })
+
+  it('does not say the archive failed when only the read after it did', async () => {
+    const { showToast, refreshAfterSessionMutation } = archiveOpenBranch(false)
+    refreshAfterSessionMutation.mockRejectedValue(new Error('No connection.'))
+
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith('Failed to refresh sessions: No connection.'),
+    )
+    expect(showToast).toHaveBeenCalledTimes(1)
+  })
+
   it('returns the reader to the Session on its main branch', async () => {
-    const navigate = archiveOpenBranch(false)
+    const { navigate } = archiveOpenBranch(false)
 
     await vi.waitFor(() =>
       expect(navigate).toHaveBeenCalledWith(
@@ -149,7 +195,7 @@ describe('archiving the branch that is open in a Session', () => {
   })
 
   it('leaves a reader on a Sidebar page where they are (ADR 0093)', async () => {
-    const navigate = archiveOpenBranch(true)
+    const { navigate } = archiveOpenBranch(true)
 
     await vi.waitFor(() => expect(apiMock.archiveSessionBranch).toHaveBeenCalled())
     await new Promise((resolve) => setTimeout(resolve, 20))

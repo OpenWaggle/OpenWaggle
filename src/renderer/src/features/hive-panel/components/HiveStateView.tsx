@@ -1,9 +1,15 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { useId, useRef, useState } from 'react'
+import { useId, useState } from 'react'
 import { HIVE_NEEDS_YOU_LABEL, hiveWaitingGroupLabel } from '@/queries/session-hive-next-actor'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import { Button } from '@/shared/ui/Button'
 import type { HiveTreeModel, HiveTreeRow } from '../lib/hive-tree-model'
-import { HIVE_ROW_GRID_STYLE, HIVE_ROW_ID_ATTRIBUTE, HiveTreeListItem } from './HiveTreeRow'
+import {
+  HIVE_ROW_GRID_STYLE,
+  HIVE_ROW_ID_ATTRIBUTE,
+  HIVE_STATE_ROW_SELECTOR,
+  HiveTreeListItem,
+} from './HiveTreeRow'
 
 /** A count of the Hive's loaded pages; `+` says more Workers are still unread. */
 export function loadedCount(count: number, partial: boolean) {
@@ -58,11 +64,13 @@ export function HiveStateView({
   readonly partial: boolean
   readonly onOpen: (sessionId: string) => void
 }) {
-  const listRef = useRef<HTMLDivElement>(null)
+  // A row deleted or archived from its menu leaves its group at the click: the next row takes focus.
+  const focus = useLeavingRowFocus<HTMLDivElement>({ rows: HIVE_STATE_ROW_SELECTOR })
   const root = model.root
 
   function selectParent(parentId: string) {
-    const rows = listRef.current?.querySelectorAll<HTMLElement>(`[${HIVE_ROW_ID_ATTRIBUTE}]`) ?? []
+    const rows =
+      focus.ref.current?.querySelectorAll<HTMLElement>(`[${HIVE_ROW_ID_ATTRIBUTE}]`) ?? []
     const parentRow = [...rows].find((row) => row.getAttribute(HIVE_ROW_ID_ATTRIBUTE) === parentId)
     // Focusing scrolls the row into view.
     parentRow?.focus()
@@ -70,7 +78,7 @@ export function HiveStateView({
 
   const shared: StateViewRows = { onOpen, onSelectParent: selectParent, currentSessionId, partial }
   return (
-    <div ref={listRef}>
+    <div {...focus}>
       {root !== null && !model.rootNeedsYou ? (
         <HiveTreeListItem
           row={{ session: root, parent: null }}

@@ -17,6 +17,8 @@ import {
 } from '@/queries/mcp-configuration'
 import { api } from '@/shared/lib/ipc'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
+import { createPendingChanges, type PendingChanges } from '@/shared/lib/pending-changes'
+import { useUIStore } from '@/shell/ui-store'
 import { mcpServerRow, sortMcpServersByAttention } from '../lib/mcp-server-model'
 
 /**
@@ -49,21 +51,54 @@ function useStatusesFreshOnFocus(projectPath: string | null) {
   }, [queryClient, projectPath])
 }
 
+/** Server switches the Host has not answered, by project and server name. */
+const serverSwitches = createPendingChanges<boolean>()
+
+function serverSwitchKey(projectPath: string | null, name: string) {
+  return JSON.stringify([projectPath, name])
+}
+
+/** The configuration with each server where the person switched it, before the Host answers. */
+function withPendingSwitches(
+  view: McpConfigurationView | undefined,
+  projectPath: string | null,
+  pending: PendingChanges<boolean>,
+) {
+  if (!view || pending.size === 0) return view
+  return {
+    ...view,
+    servers: view.servers.map((server) => {
+      const enabled = pending.get(serverSwitchKey(projectPath, server.name))?.value
+      return enabled === undefined || enabled === server.enabled ? server : { ...server, enabled }
+    }),
+  }
+}
+
 /** The merged configuration and what is known about each server's state. */
 export function useMcpConfiguration(projectPath: string | null) {
   const configuration = useQuery(mcpConfigurationQueryOptions(projectPath))
   const statuses = useQuery(mcpServerStatusesQueryOptions(projectPath))
+  const pending = serverSwitches.usePendingChanges()
   useStatusesFreshOnFocus(projectPath)
   const checking = useCheckingServers(projectPath)
   const known = new Map((statuses.data ?? []).map((status) => [status.name, status]))
+  const view = withPendingSwitches(configuration.data, projectPath, pending)
+  // A server switched on is "Not checked yet" until the Host answers: its last known state may
+  // say connected, which the Host has not said of it since.
+  const turningOn = (name: string) =>
+    pending.get(serverSwitchKey(projectPath, name))?.value === true
   const rows = sortMcpServersByAttention(
-    (configuration.data?.servers ?? []).map((server) =>
-      mcpServerRow(server, known.get(server.name), checking.has(server.name)),
+    (view?.servers ?? []).map((server) =>
+      mcpServerRow(
+        server,
+        turningOn(server.name) ? undefined : known.get(server.name),
+        checking.has(server.name),
+      ),
     ),
   )
   const failure = configuration.error ?? statuses.error
   return {
-    view: configuration.data ?? null,
+    view: view ?? null,
     rows,
     isLoading: configuration.isPending || statuses.isPending,
     loadError: failure ? ipcErrorMessage(failure) : null,
@@ -104,13 +139,37 @@ export function useMcpConfigurationActions(projectPath: string | null) {
       return false
     }
   }
+  /**
+   * The switch moves at the click; the server's state stays unclaimed until the Host answers. A
+   * refusal puts back only this server, with a toast and the inline error.
+   */
+  const setEnabled = (name: string, enabled: boolean, target: 'server' | 'project' = 'server') => {
+    setError(null)
+    return serverSwitches.change(serverSwitchKey(projectPath, name), enabled, {
+      send: async () => {
+        const view = await api.setMcpServerEnabled({ projectPath, name, enabled, target })
+        queryClient.setQueryData(mcpQueryKeys.configuration(projectPath), view)
+      },
+      reread: () =>
+        Promise.all([
+          queryClient.invalidateQueries({ queryKey: mcpQueryKeys.configuration(projectPath) }),
+          queryClient.invalidateQueries({ queryKey: mcpQueryKeys.statuses(projectPath) }),
+        ]),
+      onFailure: (failure) => {
+        const reason = ipcErrorMessage(failure)
+        setError(reason)
+        useUIStore
+          .getState()
+          .showToast(`Could not turn ${enabled ? 'on' : 'off'} ${name}: ${reason}`, 'error')
+      },
+    })
+  }
 
   return {
     error,
     clearError: () => setError(null),
     pending: change.isPending,
-    setEnabled: (name: string, enabled: boolean, target: 'server' | 'project' = 'server') =>
-      apply({ run: () => api.setMcpServerEnabled({ projectPath, name, enabled, target }) }),
+    setEnabled,
     setExposure: (
       name: string,
       input: {

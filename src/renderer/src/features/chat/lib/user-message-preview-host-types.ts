@@ -1,7 +1,10 @@
-import type { ComponentType, ReactNode } from 'react'
+import type { ComponentType, KeyboardEvent, ReactNode, Ref } from 'react'
 
 export interface UserMessagePreviewHost {
   readonly Button: ComponentType<{
+    readonly ref?: Ref<HTMLButtonElement>
+    readonly type?: 'button' | 'submit' | 'reset'
+    readonly role?: 'radio'
     readonly variant?:
       | 'primary'
       | 'secondary'
@@ -25,8 +28,10 @@ export interface UserMessagePreviewHost {
     readonly radius?: 'none' | 'sm' | 'md' | 'lg' | 'full'
     readonly 'aria-label'?: string
     readonly 'aria-expanded'?: boolean
-    readonly 'aria-pressed'?: boolean
+    readonly 'aria-checked'?: boolean
+    readonly tabIndex?: number
     readonly onClick?: () => void
+    readonly onKeyDown?: (event: KeyboardEvent<HTMLButtonElement>) => void
     readonly className?: string
     readonly children?: ReactNode
   }>
@@ -55,12 +60,12 @@ export interface UserMessagePreviewHost {
     readonly path?: string
     readonly className?: string
     readonly wrap?: boolean
+    readonly showLineNumbers?: boolean
     readonly ariaLabel?: string
   }>
   readonly renderMarkdown: (text: string) => ReactNode
   readonly icons: {
     readonly Check: ComponentType<{ readonly className?: string }>
-    readonly ChevronDown: ComponentType<{ readonly className?: string }>
     readonly ChevronRight: ComponentType<{ readonly className?: string }>
     readonly Copy: ComponentType<{ readonly className?: string }>
     readonly FileText: ComponentType<{ readonly className?: string }>
@@ -70,5 +75,6 @@ export interface UserMessagePreviewHost {
   readonly copyText: (text: string) => void
   readonly languageFromPath: (filePath: string) => string
   readonly isTruncatedAttachmentText: (text: string) => boolean
+  readonly stripAttachmentTruncatedMarker: (text: string) => string
   readonly maxExtractedTextChars: number
 }

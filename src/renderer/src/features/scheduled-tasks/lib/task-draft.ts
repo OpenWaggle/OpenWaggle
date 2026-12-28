@@ -306,12 +306,12 @@ export function taskInputFromDraft(draft: TaskEditorDraft, original?: ScheduledT
 }
 
 /**
- * The update patch for an edited task. A Heartbeat keeps its Session (the target only carries its
- * own model), and its Wake check is sent only when the user changed it.
+ * The update patch for an edited task: a Heartbeat keeps its Session, and its Wake check is sent only
+ * when changed. Never `enabled`: the editor cannot change it, and it undid a pause made meanwhile.
  */
 export function taskPatchFromDraft(draft: TaskEditorDraft, original: ScheduledTask) {
   const input = taskInputFromDraft(draft, original)
   if (!input.ok) return input
-  const result: TaskDraftResult<ScheduledTaskPatch> = { ok: true, value: input.value }
-  return result
+  const { enabled: _enabled, ...value } = input.value
+  return { ok: true, value } satisfies TaskDraftResult<ScheduledTaskPatch>
 }

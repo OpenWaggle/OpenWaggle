@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionFollowUpQueueItem, SessionFollowUpQueueSnapshot } from '@/features/chat/hooks'
 import { useOptimisticSteerStore } from '@/features/chat/state'
 import { queueItem, snapshotOf } from '../../hooks/__tests__/queued-message-edit.test-support'
+import { useQueuedMessageChangesStore } from '../../state/queued-message-changes-store'
 import { QueuedMessages } from '../QueuedMessages'
 import { makeDataTransfer } from './queued-message-drag.test-support'
 
@@ -41,6 +42,7 @@ vi.mock('@/features/chat/hooks/useSessionFollowUpQueue', async (importOriginal) 
         snapshot,
         error: null,
         refresh: () => Promise.resolve(queueMock.snapshot),
+        current: () => queueMock.snapshot,
         reorder: (order: readonly string[]) => {
           const byId = new Map(queueMock.snapshot.items.map((item) => [item.id, item]))
           const items = order.flatMap((id) => byId.get(id) ?? [])
@@ -137,6 +139,7 @@ function announcementNode() {
 
 describe('QueuedMessages reorder focus', () => {
   beforeEach(() => {
+    useQueuedMessageChangesStore.setState({ sessions: new Map() })
     vi.restoreAllMocks()
     queueMock.snapshot = snapshotOf(ITEMS, 4)
     queueMock.publishInstead = null

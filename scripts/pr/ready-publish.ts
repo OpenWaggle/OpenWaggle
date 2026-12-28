@@ -18,9 +18,8 @@ import { renderReviewEvidenceComment } from './review-evidence'
 
 const SHORT_SHA_LENGTH = 12
 
-export function computeBlastRadius(input: { readonly base: string; readonly headSha: string }) {
+export function changedFilesForBase(input: { readonly base: string; readonly headSha: string }) {
   const mergeBase = commandOutput('git', ['merge-base', 'HEAD', `origin/${input.base}`])
-  const range = `${mergeBase.slice(0, SHORT_SHA_LENGTH)}...${input.headSha.slice(0, SHORT_SHA_LENGTH)}`
   const changedFiles = parseNameStatus(
     commandOutput('git', [
       'diff',
@@ -29,6 +28,19 @@ export function computeBlastRadius(input: { readonly base: string; readonly head
       `${mergeBase}...${input.headSha}`,
     ]),
   )
+  return { changedFiles, mergeBase }
+}
+
+export function changedPathsForBase(input: { readonly base: string; readonly headSha: string }) {
+  const { changedFiles } = changedFilesForBase(input)
+  return changedFiles.flatMap((file) =>
+    file.previousPath === undefined ? [file.path] : [file.path, file.previousPath],
+  )
+}
+
+export function computeBlastRadius(input: { readonly base: string; readonly headSha: string }) {
+  const { changedFiles, mergeBase } = changedFilesForBase(input)
+  const range = `${mergeBase.slice(0, SHORT_SHA_LENGTH)}...${input.headSha.slice(0, SHORT_SHA_LENGTH)}`
   const previous = optionalCommandOutput('git', ['show', `${mergeBase}:package.json`])
   const current = optionalCommandOutput('git', ['show', `${input.headSha}:package.json`])
   const result = renderBlastRadius({

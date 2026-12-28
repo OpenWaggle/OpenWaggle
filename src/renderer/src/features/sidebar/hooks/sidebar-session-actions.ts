@@ -9,6 +9,7 @@ import { useComposerStore } from '@/features/composer/state'
 import { savedNotesKeptNotice } from '@/features/sessions/lib'
 import { useSessionStore } from '@/features/sessions/state'
 import { refreshArchivedSessions } from '@/queries/archived-sessions'
+import { queryKeys } from '@/queries/query-keys'
 import { api } from '@/shared/lib/ipc'
 import { sessionOperationFailureMessage } from '@/shared/lib/session-operation-failure'
 import type { ToastData } from '@/shell/ui-store'
@@ -186,8 +187,9 @@ export function createSidebarSessionActions(deps: SidebarSessionActionDeps) {
           })
           await deleteWorkspaceOwner(String(sessionId))
         },
-        // The chat store reloads the catalog itself after a deletion.
-        refresh: () => Promise.resolve(),
+        // The chat store reloads the catalog itself after a deletion. The Hive panel's tree is
+        // read again here, or a Worker deleted from it showed again until the Host's event.
+        refresh: () => deps.queryClient.invalidateQueries({ queryKey: queryKeys.sessionHives }),
       })
     },
     select: (id: SessionId) => {

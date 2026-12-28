@@ -5,6 +5,7 @@
  * @vitest-environment jsdom
  */
 import { SessionId } from '@shared/types/brand'
+import type { PinnedSession } from '@shared/types/session'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { listPinnedSessionsMock, movePinnedSessionMock, pinSessionMock, unpinSessionMock } =
@@ -150,5 +151,101 @@ describe('pinned sessions store', () => {
     const store = await loadStore()
 
     await expect(store.getState().pinSession(SessionId('session-a'))).resolves.toBeUndefined()
+  })
+})
+
+/** Pins as the Host holds them, which its answers and reads follow. */
+function hostPins(...entries: readonly (readonly [string, string])[]) {
+  return entries.map(([id, sortKey]) => ({ sessionId: SessionId(id), pinnedAt: 1, sortKey }))
+}
+
+function shownIds(store: Awaited<ReturnType<typeof loadStore>>) {
+  return store.getState().pins.map((pin) => String(pin.sessionId))
+}
+
+describe('pin changes before the Host answers', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    window.localStorage.clear()
+    vi.resetModules()
+  })
+
+  it('shows a pin, an unpin and a move at the click, and keeps them once the Host has them', async () => {
+    const answer = Promise.withResolvers<void>()
+    pinSessionMock.mockReturnValue(answer.promise)
+    unpinSessionMock.mockReturnValue(answer.promise)
+    movePinnedSessionMock.mockReturnValue(answer.promise)
+    listPinnedSessionsMock.mockResolvedValue(hostPins(['a', 'i'], ['b', 'q']))
+    const store = await loadStore()
+    await store.getState().loadPins()
+
+    const changes = [
+      store.getState().pinSession(SessionId('c')),
+      store.getState().unpinSession(SessionId('a')),
+      store.getState().movePin(SessionId('c'), {
+        afterSessionId: null,
+        beforeSessionId: SessionId('b'),
+      }),
+    ]
+
+    expect(shownIds(store)).toEqual(['c', 'b'])
+    listPinnedSessionsMock.mockResolvedValue(hostPins(['c', 'a'], ['b', 'q']))
+    answer.resolve()
+    await Promise.all(changes)
+    expect(shownIds(store)).toEqual(['c', 'b'])
+    expect(store.getState().pending).toEqual([])
+  })
+
+  it('undoes only the refused change, and says why', async () => {
+    const refusal = Promise.withResolvers<void>()
+    listPinnedSessionsMock.mockResolvedValue(hostPins(['a', 'i']))
+    const store = await loadStore()
+    await store.getState().loadPins()
+    pinSessionMock.mockImplementation((id: SessionId) =>
+      id === SessionId('b') ? refusal.promise : Promise.resolve(),
+    )
+
+    const refused = store.getState().pinSession(SessionId('b'))
+    const kept = store.getState().pinSession(SessionId('c'))
+    expect(shownIds(store)).toEqual(['a', 'b', 'c'])
+
+    listPinnedSessionsMock.mockResolvedValue(hostPins(['a', 'i'], ['c', 'q']))
+    refusal.reject(new Error('Session not found'))
+    await Promise.all([refused, kept])
+
+    expect(shownIds(store)).toEqual(['a', 'c'])
+    // The store's own module: each test loads the store afresh.
+    const { useUIStore } = await import('@/shell/ui-store')
+    expect(useUIStore.getState().toastData?.message).toBe(
+      'Failed to pin session: Session not found',
+    )
+  })
+
+  it('sends rapid clicks in order and does not let a read from before them show the old pins', async () => {
+    listPinnedSessionsMock.mockResolvedValue(hostPins(['a', 'i']))
+    const store = await loadStore()
+    await store.getState().loadPins()
+    const staleRead = Promise.withResolvers<readonly PinnedSession[]>()
+    listPinnedSessionsMock.mockReturnValueOnce(staleRead.promise)
+    const loading = store.getState().loadPins()
+    const order: string[] = []
+    pinSessionMock.mockImplementation(async () => {
+      order.push('pin')
+    })
+    unpinSessionMock.mockImplementation(async () => {
+      order.push('unpin')
+    })
+
+    const first = store.getState().unpinSession(SessionId('a'))
+    const repin = store.getState().pinSession(SessionId('a'))
+    const last = store.getState().unpinSession(SessionId('a'))
+    staleRead.resolve(hostPins(['a', 'i']))
+    await loading
+    expect(shownIds(store)).toEqual([])
+
+    listPinnedSessionsMock.mockResolvedValue([])
+    await Promise.all([first, repin, last])
+    expect(order).toEqual(['unpin', 'pin', 'unpin'])
+    expect(shownIds(store)).toEqual([])
   })
 })

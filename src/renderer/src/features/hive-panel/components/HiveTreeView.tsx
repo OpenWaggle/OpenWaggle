@@ -1,5 +1,6 @@
 import { match } from '@openwaggle/ts-match'
 import { useId, useState } from 'react'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import type { HiveTreeItem } from '../lib/hive-tree-structure'
 import { HiveTreeItemRow } from './HiveTreeItem'
 
@@ -54,6 +55,9 @@ export function HiveTreeView({
 }) {
   const baseId = useId()
   const [focusedId, setFocusedId] = useState<string | null>(null)
+  // A row deleted or archived from its menu leaves at the click: the next row takes focus, and
+  // with it the tab stop.
+  const focus = useLeavingRowFocus<HTMLDivElement>({ rows: '[role="treeitem"]' })
   const domId = (sessionId: string) => `${baseId}-${sessionId}`
   // The focused row stays tabbable; until one is focused, the current Session's row or the Queen.
   const tabbableId =
@@ -88,7 +92,7 @@ export function HiveTreeView({
   }
 
   return (
-    <div role="tree" aria-label="Hive">
+    <div role="tree" aria-label="Hive" {...focus}>
       {items.map((item) => {
         const id = String(item.session.id)
         return (

@@ -57,6 +57,10 @@ describe('task format', () => {
       'Waiting for the Session to be idle',
     )
     expect(nextRunText(heartbeatTask({ nextRunAt: null }), NOW)).toBe('Schedule ended')
+    // A resume the Host has not answered: no next run is invented before it computes one.
+    expect(nextRunText({ ...heartbeatTask({ nextRunAt: null }), resuming: true }, NOW)).toBe(
+      'Resuming',
+    )
     expect(nextRunText(heartbeatTask({ nextRunAt: NOW + 5 * MINUTE }), NOW)).toBe(
       'Next in 5 minutes',
     )

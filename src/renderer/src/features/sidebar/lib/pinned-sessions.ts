@@ -72,8 +72,9 @@ export function buildPinnedSessionRows({ pins, sessions, sortMode }: BuildPinned
 /**
  * The neighbours a dragged row lands between, as session ids.
  *
- * Expressed against what is currently rendered so the main process can resolve the
- * sort keys itself; the renderer never handles keys. `targetIndex` is the position the
+ * Expressed against what is currently rendered so the main process resolves the stored
+ * sort keys itself; the renderer computes the same key only to show the move before the
+ * Host answers (`pinned-sessions-store.ts`). `targetIndex` is the position the
  * row should occupy in the rendered list after the move.
  */
 export function resolvePinnedDropNeighbours(

@@ -4,7 +4,7 @@ import { IDLE_ROW_COLOR_VAR } from '@shared/types/session-status'
 import { Bot, ChessQueen, Pickaxe } from 'lucide-react'
 import { useState } from 'react'
 import { useIsSessionPoppedOut } from '@/features/session-pop-out'
-import { useSessionStore } from '@/features/sessions/state'
+import { beginSessionRestore, useSessionStore } from '@/features/sessions/state'
 import { SessionItemContextMenu } from '@/features/sidebar/components'
 import { usePinnedSessionsStore } from '@/features/sidebar/state'
 import { useUnarchiveSessionMutation } from '@/queries/archived-sessions'
@@ -259,16 +259,21 @@ export function HiveRowMenu({
   if (actions === null) return null
   const { sessionId, session } = view
 
+  /**
+   * The row is restored at the click. It stays shown restored until the Hive was read again after
+   * the Host restored it; if the Host refuses, it is archived again and a toast says why.
+   */
   function unarchiveSession() {
     menu.close()
+    const endRestore = beginSessionRestore([sessionId])
     void unarchive
       .mutateAsync(sessionId)
       .then(() => useSessionStore.getState().loadSessions())
       .catch((error: unknown) => {
-        // The row stays archived and keeps offering Unarchive; say why it did not move.
         const reason = error instanceof Error ? error.message : String(error)
         showToast(`Unable to unarchive ${session.title}: ${reason}`, 'error')
       })
+      .finally(endRestore)
   }
   return (
     <>

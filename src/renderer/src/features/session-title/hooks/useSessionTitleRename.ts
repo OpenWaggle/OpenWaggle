@@ -49,7 +49,12 @@ const PROGRAMMATIC_BLUR_GRACE_MS = 1_000
  * and closed the rename. A blur just after the edit starts, with no pointer or key input since,
  * puts the caret back instead.
  */
-export function useSessionTitleRename(sessionId: SessionId | null, title: string) {
+export function useSessionTitleRename(
+  sessionId: SessionId | null,
+  title: string,
+  /** Saves the rename; a list that does not read titles from the stores shows it too. */
+  saveRename: typeof renameSession = renameSession,
+) {
   const [edit, setEdit] = useState<RenameEdit | null>(null)
   const editingRef = useRef(false)
   const startedAtRef = useRef(0)
@@ -87,7 +92,7 @@ export function useSessionTitleRename(sessionId: SessionId | null, title: string
   function save() {
     if (!editingRef.current || sessionId === null || edit === null) return
     end()
-    void renameSession(sessionId, { baseline: edit.baseline, current: title }, edit.draft)
+    void saveRename(sessionId, { baseline: edit.baseline, current: title }, edit.draft)
   }
 
   function blur() {

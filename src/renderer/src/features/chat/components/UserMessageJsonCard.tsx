@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import {
   formatCompactByteSize,
   type StructuredJsonSummary,
@@ -16,7 +16,21 @@ function entryUnitLabel(summary: StructuredJsonSummary) {
   return summary.entryCount === 1 ? 'key' : 'keys'
 }
 
-function ModeButtons({
+function nextModeForKey(key: string, current: StructuredJsonViewMode) {
+  if (key === 'Home') return 'tree' as const
+  if (key === 'End') return 'source' as const
+  if (key === 'ArrowRight' || key === 'ArrowDown' || key === 'ArrowLeft' || key === 'ArrowUp') {
+    return current === 'tree' ? ('source' as const) : ('tree' as const)
+  }
+  return null
+}
+
+/**
+ * Compact `Tree` / `Source` segmented switch following OpenWaggle's `SegmentedRadioGroup`
+ * WAI-ARIA radio-group pattern and ADR 0105 light-surface step, kept inside the lazy chunk so
+ * `SegmentedRadioGroup` is not split out of settings into the chat-ready graph.
+ */
+export function JsonViewModeSwitch({
   mode,
   host,
   onChange,
@@ -26,31 +40,58 @@ function ModeButtons({
   readonly onChange: (mode: StructuredJsonViewMode) => void
 }) {
   const { Button, cn } = host
+  const treeRef = useRef<HTMLButtonElement>(null)
+  const sourceRef = useRef<HTMLButtonElement>(null)
+
+  function handleKeyDown(event: KeyboardEvent<HTMLButtonElement>, current: StructuredJsonViewMode) {
+    const next = nextModeForKey(event.key, current)
+    if (next === null) return
+    event.preventDefault()
+    if (next === 'tree') treeRef.current?.focus()
+    else sourceRef.current?.focus()
+    onChange(next)
+  }
+
   return (
-    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-bg p-0.5">
+    <div
+      role="radiogroup"
+      data-surface="card"
+      aria-label="JSON view mode"
+      className="flex shrink-0 rounded-md border border-border bg-bg-secondary p-0.5"
+    >
       <Button
-        variant={mode === 'tree' ? 'subtle' : 'ghost'}
+        ref={treeRef}
+        type="button"
+        role="radio"
+        aria-checked={mode === 'tree'}
+        tabIndex={mode === 'tree' ? 0 : -1}
         size="none"
+        variant="ghost"
         radius="sm"
-        aria-pressed={mode === 'tree'}
-        onClick={() => onChange('tree')}
         className={cn(
-          'px-2 py-0.5 text-2xs',
-          mode === 'tree' ? 'text-text-primary' : 'text-text-tertiary',
+          'h-6 px-2 text-xs',
+          mode === 'tree' && 'bg-bg-hover text-text-primary shadow-sm',
         )}
+        onClick={() => onChange('tree')}
+        onKeyDown={(event) => handleKeyDown(event, 'tree')}
       >
         Tree
       </Button>
       <Button
-        variant={mode === 'source' ? 'subtle' : 'ghost'}
+        ref={sourceRef}
+        type="button"
+        role="radio"
+        aria-checked={mode === 'source'}
+        tabIndex={mode === 'source' ? 0 : -1}
         size="none"
+        variant="ghost"
         radius="sm"
-        aria-pressed={mode === 'source'}
-        onClick={() => onChange('source')}
         className={cn(
-          'px-2 py-0.5 text-2xs',
-          mode === 'source' ? 'text-text-primary' : 'text-text-tertiary',
+          'h-6 px-2 text-xs',
+          mode === 'source' && 'bg-bg-hover text-text-primary shadow-sm',
         )}
+        onClick={() => onChange('source')}
+        onKeyDown={(event) => handleKeyDown(event, 'source')}
       >
         Source
       </Button>
@@ -58,62 +99,30 @@ function ModeButtons({
   )
 }
 
-function ExpandToggleButton({
-  isExpanded,
-  host,
-  onToggle,
-}: {
-  readonly isExpanded: boolean
-  readonly host: UserMessagePreviewHost
-  readonly onToggle: () => void
-}) {
-  const { Button, icons } = host
-  const { ChevronDown, ChevronRight } = icons
-  return (
-    <Button
-      variant="secondary"
-      size="none"
-      radius="sm"
-      aria-expanded={isExpanded}
-      onClick={onToggle}
-      className="px-2 py-0.5 text-2xs"
-    >
-      {isExpanded ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
-      <span>{isExpanded ? 'Collapse' : 'Expand'}</span>
-    </Button>
-  )
-}
-
-function JsonCardBody({
-  isExpanded,
+/** Shared JSON Tree / Source body used by both `UserMessageJsonCard` and `AttachmentPreviewModal`. */
+export function UserMessageJsonBody({
   mode,
   value,
   serialized,
-  previewText,
   host,
-  bodyClassName,
+  treeClassName,
+  sourceClassName,
+  ariaLabel = 'Formatted JSON',
 }: {
-  readonly isExpanded: boolean
   readonly mode: StructuredJsonViewMode
   readonly value: object
   readonly serialized: string
-  readonly previewText: string
   readonly host: UserMessagePreviewHost
-  readonly bodyClassName?: string
+  readonly treeClassName?: string
+  readonly sourceClassName?: string
+  readonly ariaLabel?: string
 }) {
-  if (!isExpanded) {
-    return (
-      <div className="truncate border-t border-border bg-bg px-2.5 py-1.5 font-mono text-2xs text-text-muted">
-        {previewText}
-      </div>
-    )
-  }
   if (mode === 'tree') {
     return (
       <UserMessageJsonTree
         value={value}
         host={host}
-        {...(bodyClassName ? { className: bodyClassName } : {})}
+        {...(treeClassName ? { className: treeClassName } : {})}
       />
     )
   }
@@ -122,8 +131,8 @@ function JsonCardBody({
     <StructuredPayload
       value={value}
       serialized={serialized}
-      ariaLabel="Formatted JSON"
-      className={cn('max-h-80 rounded-none border-0', bodyClassName)}
+      ariaLabel={ariaLabel}
+      className={cn('rounded-none border-0', sourceClassName ?? 'max-h-80 bg-transparent')}
     />
   )
 }
@@ -134,24 +143,20 @@ export function UserMessageJsonCard({
   serialized,
   summary,
   host,
-  alwaysExpanded = false,
   className,
-  bodyClassName,
 }: {
   readonly value: object
   readonly serialized: string
   readonly summary: StructuredJsonSummary
   readonly host: UserMessagePreviewHost
-  readonly alwaysExpanded?: boolean
   readonly className?: string
-  readonly bodyClassName?: string
 }) {
-  const [expanded, setExpanded] = useState(alwaysExpanded || summary.defaultExpanded)
+  const [expanded, setExpanded] = useState(summary.defaultExpanded)
   const [mode, setMode] = useState<StructuredJsonViewMode>(summary.defaultMode)
   const [copied, setCopied] = useState(false)
-  const isExpanded = alwaysExpanded || expanded
   const { Button, cn, icons } = host
-  const { Check, Copy } = icons
+  const { Check, ChevronRight, Copy } = icons
+  const summaryText = `${String(summary.entryCount)} ${entryUnitLabel(summary)} · ${formatCompactByteSize(summary.byteSize)}`
 
   useEffect(() => {
     if (!copied) return
@@ -167,56 +172,56 @@ export function UserMessageJsonCard({
   return (
     <div
       data-structured-json-card
+      data-surface="card"
       className={cn(
-        'min-w-0 overflow-hidden rounded-lg border border-border-light bg-bg',
+        'min-w-0 overflow-hidden rounded-lg border border-border bg-bg-secondary/60',
         className,
       )}
     >
       <div
         className={cn(
-          'flex flex-wrap items-center justify-between gap-2 bg-bg-secondary px-2.5 py-1.5',
-          isExpanded && 'border-b border-border',
+          'flex items-center justify-between gap-2 px-3 py-1.5',
+          expanded && 'border-b border-border',
         )}
       >
-        <div className="flex min-w-0 items-center gap-2 text-xs text-text-tertiary">
-          <span className="rounded border border-border-light bg-bg-tertiary px-1.5 py-0.5 font-mono text-2xs font-medium text-text-primary">
-            JSON
-          </span>
-          <span className="truncate">
-            {summary.entryCount} {entryUnitLabel(summary)} ·{' '}
-            {formatCompactByteSize(summary.byteSize)}
-          </span>
-        </div>
-        <div className="flex items-center gap-1.5">
-          {isExpanded ? <ModeButtons mode={mode} host={host} onChange={setMode} /> : null}
+        <Button
+          variant="unstyled"
+          type="button"
+          aria-expanded={expanded}
+          aria-label={`${expanded ? 'Collapse' : 'Expand'} JSON (${summaryText})`}
+          onClick={() => setExpanded((previous) => !previous)}
+          className="flex min-w-0 flex-1 items-center gap-1.5 text-left transition-colors hover:text-text-primary"
+        >
+          <ChevronRight
+            className={cn(
+              'size-3 shrink-0 text-text-muted transition-transform',
+              expanded && 'rotate-90',
+            )}
+          />
+          <span className="shrink-0 font-mono text-xs text-text-secondary">JSON</span>
+          <span className="truncate text-xs text-text-muted">{summaryText}</span>
+        </Button>
+        <div className="flex shrink-0 items-center gap-2.5">
+          {expanded ? <JsonViewModeSwitch mode={mode} host={host} onChange={setMode} /> : null}
           <Button
-            variant="ghost"
-            size="none"
-            radius="sm"
+            variant="unstyled"
+            type="button"
             aria-label="Copy formatted JSON"
             onClick={handleCopy}
-            className="px-1.5 py-0.5 text-2xs text-text-tertiary"
+            className="flex shrink-0 items-center gap-1 text-xs text-text-muted transition-colors hover:text-text-secondary"
           >
-            {copied ? <Check className="size-3 text-success" /> : <Copy className="size-3" />}
+            {copied ? <Check className="size-3" /> : <Copy className="size-3" />}
+            <span>{copied ? 'Copied' : 'Copy'}</span>
           </Button>
-          {alwaysExpanded ? null : (
-            <ExpandToggleButton
-              isExpanded={isExpanded}
-              host={host}
-              onToggle={() => setExpanded((previous) => !previous)}
-            />
-          )}
         </div>
       </div>
-      <JsonCardBody
-        isExpanded={isExpanded}
-        mode={mode}
-        value={value}
-        serialized={serialized}
-        previewText={summary.previewText}
-        host={host}
-        {...(bodyClassName ? { bodyClassName } : {})}
-      />
+      {expanded ? (
+        <UserMessageJsonBody mode={mode} value={value} serialized={serialized} host={host} />
+      ) : (
+        <div className="truncate border-t border-border px-3 py-1.5 font-mono text-xs text-text-muted">
+          {summary.previewText}
+        </div>
+      )}
     </div>
   )
 }

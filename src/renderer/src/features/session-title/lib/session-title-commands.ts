@@ -62,27 +62,36 @@ export function resolveRenamedSessionTitle(previousTitle: string, draft: string)
   return title
 }
 
+/** The titles a rename starts from: see {@link renameSession}. */
+export interface SessionRenameTitles {
+  readonly baseline: string
+  readonly current: string
+}
+
 /**
  * Rename a Session optimistically. The Host marks the title manual so generation never replaces
  * it. `baseline` is the title the edit started from: a draft equal to it is no rename, even when a
  * generated title replaced it meanwhile. If the Host rejects the rename, the title shown when the
- * edit ended comes back, unless something newer already replaced the optimistic one.
+ * edit ended comes back, unless something newer already replaced the optimistic one. Resolves
+ * true once the Host renamed it, false when nothing was renamed.
  */
 export async function renameSession(
   sessionId: SessionId,
-  titles: { readonly baseline: string; readonly current: string },
+  titles: SessionRenameTitles,
   draft: string,
 ) {
   const title = resolveRenamedSessionTitle(titles.baseline, draft)
-  if (title === null) return
+  if (title === null) return false
   applySessionTitleLocally(sessionId, title)
   try {
     await api.updateSessionTitle(sessionId, title)
+    return true
   } catch (error) {
     if (currentSessionTitle(sessionId) === title) {
       applySessionTitleLocally(sessionId, titles.current)
     }
     useUIStore.getState().showToast(`Failed to rename session: ${ipcErrorMessage(error)}`, 'error')
+    return false
   }
 }
 

@@ -20,11 +20,12 @@ describe("lending the transition to a removed Session's Runs", () => {
     })
   }
 
-  function enter(sessionId: string, name: string, order: string[], settlesForRemoval: boolean) {
+  /** Enters the transition as the teardown of `settlingRunId`, or else as an ordinary operation. */
+  function enter(sessionId: string, name: string, order: string[], settlingRunId?: string) {
     return Effect.runPromise(
       withSessionAttachmentTransition({
         sessionId,
-        ...(settlesForRemoval ? { settlesForRemoval } : {}),
+        ...(settlingRunId === undefined ? {} : { settlingRunId }),
         effect: Effect.sync(() => order.push(name)),
       }),
     )
@@ -48,8 +49,8 @@ describe("lending the transition to a removed Session's Runs", () => {
     )
     await lent.promise
 
-    const followUp = enter(sessionId, 'follow-up', order, false)
-    await enter(sessionId, 'teardown', order, true)
+    const followUp = enter(sessionId, 'follow-up', order)
+    await enter(sessionId, 'teardown', order, 'run-waggle')
     expect(order).toEqual(['teardown'])
 
     finish.resolve()
@@ -76,7 +77,7 @@ describe("lending the transition to a removed Session's Runs", () => {
     )
     await failed.promise
 
-    const teardown = enter(sessionId, 'teardown', order, true)
+    const teardown = enter(sessionId, 'teardown', order, 'run-waggle')
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(order).toEqual([])
 
@@ -85,7 +86,7 @@ describe("lending the transition to a removed Session's Runs", () => {
     expect(order).toEqual(['holder', 'teardown'])
   })
 
-  it('does not admit a removal-only teardown under the loan of a replacement', async () => {
+  it("admits under a replacement's loan only the teardown of the Run it waits on", async () => {
     const sessionId = 'session-replacement-loan'
     const order: string[] = []
     const lent = Promise.withResolvers<void>()
@@ -103,12 +104,13 @@ describe("lending the transition to a removed Session's Runs", () => {
     )
     await lent.promise
 
-    const teardown = enter(sessionId, 'waggle-teardown', order, true)
+    const otherTeardown = enter(sessionId, 'other-teardown', order, 'run-other')
+    await enter(sessionId, 'waggle-teardown', order, 'run-waggle')
     await new Promise((resolve) => setTimeout(resolve, 0))
-    expect(order).toEqual([])
+    expect(order).toEqual(['waggle-teardown'])
 
     finish.resolve()
-    await Promise.all([holder, teardown])
-    expect(order).toEqual(['replaced', 'waggle-teardown'])
+    await Promise.all([holder, otherTeardown])
+    expect(order).toEqual(['waggle-teardown', 'replaced', 'other-teardown'])
   })
 })

@@ -5,23 +5,29 @@ import * as Effect from 'effect/Effect'
  * first come, first served, with loans that admit the teardown a holder is waiting on.
  */
 
+/**
+ * The loan that admitted a grant: a holder waiting on one Run (`settling-run`, a replacement) or
+ * a removal of the Session waiting on all of its Runs (`removal`).
+ */
+export type SessionAttachmentTransitionLoan = 'settling-run' | 'removal'
+
+interface SessionAttachmentTransitionGrant {
+  readonly release: () => void
+  /** Set when a holder lent this grant; the holder may be in the middle of its own transition. */
+  readonly lentBy?: SessionAttachmentTransitionLoan
+}
+
 interface SessionAttachmentTransitionWaiter {
-  readonly resume: (effect: Effect.Effect<() => void, Error>) => void
+  readonly resume: (effect: Effect.Effect<SessionAttachmentTransitionGrant, Error>) => void
   readonly signal?: AbortSignal
   readonly onAbort?: () => void
   readonly settlingRunId?: string
-  readonly settlesForRemoval?: boolean
 }
 
 /** Whose teardown a transition is for, so a holder waiting on that work can admit it. */
 export interface SettlingWork {
   /** The Run whose teardown this is. */
   readonly settlingRunId?: string
-  /**
-   * Teardown that a removal of the Session waits on but a replacement must not admit: an explicit
-   * Waggle's also deletes the attachments a replacement has just bound.
-   */
-  readonly settlesForRemoval?: boolean
 }
 
 interface SessionAttachmentTransitionState {
@@ -75,10 +81,12 @@ function grantNextSessionAttachmentTransition(
     state.locked = true
     let released = false
     waiter.resume(
-      Effect.succeed(() => {
-        if (released) return
-        released = true
-        grantNextSessionAttachmentTransition(sessionId, state)
+      Effect.succeed({
+        release: () => {
+          if (released) return
+          released = true
+          grantNextSessionAttachmentTransition(sessionId, state)
+        },
       }),
     )
     return
@@ -90,27 +98,36 @@ function grantNextSessionAttachmentTransition(
 }
 
 function isSettlingWork(work: SettlingWork) {
-  return work.settlingRunId !== undefined || work.settlesForRemoval === true
+  return work.settlingRunId !== undefined
 }
 
-function isSessionAttachmentTransitionLent(sessionId: string, work: SettlingWork) {
-  if (sessionRemovalTransitionLoans.has(sessionId) && isSettlingWork(work)) return true
-  return (
+function borrowedGrant(lentBy: SessionAttachmentTransitionLoan) {
+  return { release: releaseBorrowedSessionAttachmentTransition, lentBy }
+}
+
+/** The open loan that covers `work`, if any. A removal's covers every teardown. */
+function sessionAttachmentTransitionLoanFor(sessionId: string, work: SettlingWork) {
+  if (sessionRemovalTransitionLoans.has(sessionId) && isSettlingWork(work)) return 'removal'
+  if (
     work.settlingRunId !== undefined &&
     sessionAttachmentTransitionLoans.get(sessionId)?.has(work.settlingRunId) === true
-  )
+  ) {
+    return 'settling-run'
+  }
+  return undefined
 }
 
 /** Admits the teardowns already queued behind the lender that its loan covers. */
 function admitWaitersUnderLoan(
   sessionId: string,
+  loan: SessionAttachmentTransitionLoan,
   isCovered: (waiter: SessionAttachmentTransitionWaiter) => boolean,
 ) {
   const state = sessionAttachmentTransitions.get(sessionId)
   if (!state) return
   for (const waiter of state.waiters.filter(isCovered)) {
     if (!removeSessionAttachmentTransitionWaiter(state, waiter)) continue
-    waiter.resume(Effect.succeed(releaseBorrowedSessionAttachmentTransition))
+    waiter.resume(Effect.succeed(borrowedGrant(loan)))
   }
 }
 
@@ -118,7 +135,7 @@ export function openSessionAttachmentTransitionLoan(sessionId: string, runId: st
   const loans = sessionAttachmentTransitionLoans.get(sessionId) ?? new Map<string, number>()
   loans.set(runId, (loans.get(runId) ?? 0) + 1)
   sessionAttachmentTransitionLoans.set(sessionId, loans)
-  admitWaitersUnderLoan(sessionId, (waiter) => waiter.settlingRunId === runId)
+  admitWaitersUnderLoan(sessionId, 'settling-run', (waiter) => waiter.settlingRunId === runId)
 }
 
 export function openSessionRemovalTransitionLoan(sessionId: string) {
@@ -126,7 +143,7 @@ export function openSessionRemovalTransitionLoan(sessionId: string) {
     sessionId,
     (sessionRemovalTransitionLoans.get(sessionId) ?? 0) + 1,
   )
-  admitWaitersUnderLoan(sessionId, isSettlingWork)
+  admitWaitersUnderLoan(sessionId, 'removal', isSettlingWork)
 }
 
 export function closeSessionRemovalTransitionLoan(sessionId: string) {
@@ -149,13 +166,14 @@ export function acquireSessionAttachmentTransition(
   signal?: AbortSignal,
   work: SettlingWork = {},
 ) {
-  return Effect.callback<() => void, Error>((resume) => {
+  return Effect.callback<SessionAttachmentTransitionGrant, Error>((resume) => {
     if (signal?.aborted) {
       resume(Effect.fail(transitionCancellationError()))
       return
     }
-    if (isSessionAttachmentTransitionLent(sessionId, work)) {
-      resume(Effect.succeed(releaseBorrowedSessionAttachmentTransition))
+    const loan = sessionAttachmentTransitionLoanFor(sessionId, work)
+    if (loan) {
+      resume(Effect.succeed(borrowedGrant(loan)))
       return
     }
     const state = sessionAttachmentTransitions.get(sessionId) ?? { locked: false, waiters: [] }

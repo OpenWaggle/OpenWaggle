@@ -98,6 +98,7 @@ export function QueuedMessageRowControls({
         aria-disabled={dismissUnavailable}
         // Named for its message, as Edit is: its tooltip alone was its name.
         aria-label={`Dismiss queued message: ${label}`}
+        data-focus-kind="dismiss"
         className="rounded-md px-1.5 py-1 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 pointer-coarse:flex pointer-coarse:size-touch pointer-coarse:items-center pointer-coarse:justify-center"
         title="Dismiss"
       >

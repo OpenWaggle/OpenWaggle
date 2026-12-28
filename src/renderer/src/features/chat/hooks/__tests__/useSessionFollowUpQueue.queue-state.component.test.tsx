@@ -175,6 +175,31 @@ describe('useSessionFollowUpQueue queue state', () => {
     expect(apiMocks.querySessionControl).toHaveBeenCalledTimes(1)
   })
 
+  // The dock sends withdrawals one after another, from the render they were clicked in.
+  it('marks the Run a withdrawal starts when its message became the head after the click', async () => {
+    const queue = queueResponse()
+    const [first] = queue.outcome.items
+    if (!first) throw new Error('The fixture queues one message.')
+    const head = { ...first, followUpId: 'follow-up-0' }
+    const idle = { ...queue.outcome, queueState: 'running' as const, activeRunId: null }
+    apiMocks.querySessionControl.mockResolvedValue({
+      ...queue,
+      outcome: { ...idle, items: [head, first] },
+    })
+    answer(() => STARTED_RUN)
+    const { result, client } = await renderQueue()
+    const { withdraw } = result.current
+
+    apiMocks.querySessionControl.mockResolvedValue({
+      ...queue,
+      outcome: { ...idle, items: [first] },
+    })
+    await act(() => client.refetchQueries())
+    await act(() => withdraw(first.followUpId))
+
+    expect(useQueuedRunStartStore.getState().runIdBySessionId.get(SESSION_ID)).toBe('run-started')
+  })
+
   it('does not mark a Run when an adoption only queues the message', async () => {
     answer(() => QUEUE_UPDATED)
     const { result } = await renderQueue()
