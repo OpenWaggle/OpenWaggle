@@ -175,6 +175,10 @@ describe('dismissing a queued message', () => {
     await deliverReads()
     expect(shown()).toEqual(['c', 'b'])
 
+    // Nothing has read the queue again: the accepted changes outlast the 2 s of a settled one.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 2_100)))
+    expect(shown()).toEqual(['c', 'b'])
+
     host.land(snapshotOf([C, B], 6))
     await deliverReads()
     expect(shown()).toEqual(['c', 'b'])

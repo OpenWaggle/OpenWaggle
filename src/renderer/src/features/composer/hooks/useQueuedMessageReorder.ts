@@ -11,11 +11,7 @@ import {
   type QueuedMessageAnchor,
   type QueuedMessageMove,
 } from '../lib/queued-message-order'
-import {
-  beginQueuedMessageMove,
-  inQueueChangeOrder,
-  settledQueueRevision,
-} from '../state/queued-message-changes-store'
+import { beginQueuedMessageMove, inQueueChangeOrder } from '../state/queued-message-changes-store'
 
 export const MOVE_NOT_APPLIED_MESSAGE =
   'The queue changed before your move could be applied. Check the order and try again.'
@@ -137,9 +133,9 @@ export function useQueuedMessageReorder(
     const host = { current, refresh, reorder, onToast }
     void inQueueChangeOrder(sessionId, () =>
       sendMove(sessionId, followUpId, anchor, host).then(
-        (acceptedAt) => endMove(settledQueueRevision(current().revision, acceptedAt)),
+        (acceptedAt) => endMove(current().revision, acceptedAt),
         (error: unknown) => {
-          endMove(current().revision)
+          endMove(current().revision, null)
           onToast(errorMessage(error))
         },
       ),

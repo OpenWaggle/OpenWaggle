@@ -4,7 +4,6 @@ import { attempt } from '@/shared/lib/async-outcome'
 import {
   beginQueuedMessageWithdrawal,
   inQueueChangeOrder,
-  settledQueueRevision,
 } from '../state/queued-message-changes-store'
 
 function errorMessage(error: unknown) {
@@ -36,7 +35,7 @@ export function useQueuedMessageDismiss(
     void inQueueChangeOrder(sessionId, async () => {
       const sentOn = current().revision
       const withdrawn = await attempt(() => withdraw(followUpId))
-      endWithdrawal(settledQueueRevision(current().revision, withdrawn.ok ? sentOn : null))
+      endWithdrawal(current().revision, withdrawn.ok ? sentOn : null)
       if (withdrawn.ok) endWithdrawnEdit(followUpId)
       else onToast(errorMessage(withdrawn.error))
     })
