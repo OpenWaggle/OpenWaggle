@@ -128,10 +128,12 @@ export async function captureQueuedFollowUps(context: CaptureContext) {
 /** Tall enough that Projects shows every essentials row with two lines without scrolling. */
 const SIDEBAR_STATES_WINDOW = { width: 1600, height: 1300 } as const
 
-/** Turns a section's Detailed rows on or off, from whatever it was. */
+/** Switches a section's row density between 3-Zone cards (`on = true`) and 1-Line (`on = false`). */
 async function setDetailedRows(page: Page, section: 'projects', on: boolean) {
   const button = sidebar(page).locator(`[data-qa="sidebar-detailed-rows-${section}"]`)
-  if ((await button.getAttribute('aria-pressed')) !== String(on)) await button.click()
+  await button.click()
+  await page.locator(`[data-qa="sidebar-density-${section}-${on ? 'card' : 'oneline'}"]`).click()
+  await page.keyboard.press('Escape')
   await waitForUi(page)
 }
 

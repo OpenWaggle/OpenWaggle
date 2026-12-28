@@ -1,44 +1,151 @@
 import { SessionId } from '@shared/types/brand'
+import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
 import type { SessionSummary } from '@shared/types/session'
+import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import { useState } from 'react'
 import { useSessionPrefetchIntent } from '@/features/chat/hooks'
 import { SessionTitleInput, useSessionTitleRename } from '@/features/session-title'
 import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
+import { useSessionGitBranch } from '../hooks/useSessionGitIndicators'
 import { useSessionRowStatus } from '../hooks/useSessionRowStatus'
 import { sessionRowMenuState } from '../lib/session-row-menu-state'
 import type { SidebarSessionActions } from '../model'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
+import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionItemContextMenu } from './SessionItemContextMenu'
 import { SessionRowGlyph } from './SessionRowParts'
 
 interface SidebarSearchResultRowProps {
   readonly session: SessionSummary
-  /** The option's DOM id, which the Search field names in `aria-activedescendant`. */
   readonly optionId: string
   readonly highlighted: boolean
-  /** The open Session, which keeps `aria-current` as its row in the sections does. */
   readonly current: boolean
-  /** The project's display name, or "Chat" for a Session with no project (ADR 0076). */
   readonly placeLabel: string
   readonly actions: SidebarSessionActions
   readonly onHighlight: () => void
 }
 
-/** A Worker names its parent, so it is never mistaken for an ordinary Session (ADR 0051). */
 function workerParentTitle(session: SessionSummary) {
   if (session.lineage?.role !== 'worker') return null
   return session.lineage.parentTitle ?? null
 }
 
+function searchRowSurfaceClass(input: {
+  readonly current: boolean
+  readonly highlighted: boolean
+  readonly isAttention: boolean
+  readonly showTint: boolean
+}) {
+  if (input.current) return 'border-border-light bg-bg-active'
+  if (input.highlighted) return 'border-border-light bg-bg-hover'
+  return cn(
+    input.isAttention && input.showTint
+      ? 'sidebar-card-needs-me'
+      : 'border-border bg-bg-tertiary/60 hover:border-border-light hover:bg-bg-hover',
+    input.isAttention && !input.showTint ? 'shadow-[inset_2.5px_0_0_var(--row-color)]' : null,
+  )
+}
+
+function changeRequestBadgeStyle(state: LinkedChangeRequestGlyph['state']) {
+  if (state === 'merged') return { Icon: GitMerge, tone: 'text-review', word: 'Merged' }
+  if (state === 'draft') {
+    return { Icon: GitPullRequestDraft, tone: 'text-neutral', word: 'Draft' }
+  }
+  if (state === 'closed') {
+    return { Icon: GitPullRequestClosed, tone: 'text-error-text', word: 'Closed' }
+  }
+  if (state === 'open') return { Icon: GitPullRequest, tone: 'text-success', word: 'Open' }
+  return { Icon: GitPullRequest, tone: 'text-text-tertiary', word: '' }
+}
+
 /**
- * One row of the search list (ADR 0093, decision 11), one line: the state icon, the title, the
- * project or "Chat", and the time.
- *
- * It is an `option` of the list, not a focus stop. A press keeps focus in the Search field, so the
- * person can go on typing, and the arrows reach the row from the field. A right-click opens the
- * same menu a row in the sections has.
+ * Read-only change-request badge for combobox `role="option"` rows: never nests an interactive
+ * `<button>` or `<HoverCard>` inside the option button.
+ */
+function SearchResultChangeRequestBadge({ session }: { readonly session: SessionSummary }) {
+  const row = useSidebarChangeRequestStore((state) => state.rows.get(session.id))
+  if (row === undefined) return null
+  const { main, count } = row
+  const badge = changeRequestBadgeStyle(main.state)
+  const prefix = main.provider === 'gitlab' ? '!' : '#'
+  const num = main.number === null ? '' : `${prefix}${String(main.number)}`
+  const words = [num, badge.word].filter(Boolean).join(' ')
+  return (
+    <span
+      data-qa="sidebar-search-change-request"
+      className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-text-tertiary"
+    >
+      <badge.Icon aria-hidden="true" className={cn('size-3 shrink-0', badge.tone)} />
+      {words !== '' || count > 1 ? (
+        <span>
+          {words}
+          {count > 1 ? `${words === '' ? '' : ' '}+${String(count - 1)}` : ''}
+        </span>
+      ) : null}
+    </span>
+  )
+}
+
+function SearchResultRowContent({
+  session,
+  status,
+  current,
+  place,
+  gitBranch,
+}: {
+  readonly session: SessionSummary
+  readonly status: ReturnType<typeof useSessionRowStatus>
+  readonly current: boolean
+  readonly place: string
+  readonly gitBranch: string | null
+}) {
+  const prefs = useSidebarViewStore((state) => state.rowDisplayPrefs)
+  const emphasize = current || status.isInFlight || status.isAttention
+  return (
+    <>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <SessionRowGlyph
+          StatusIcon={status.StatusIcon}
+          animateClass={status.animateClass}
+          hasInterruptedRun={status.hasInterruptedRun}
+        />
+        <span
+          data-qa="sidebar-search-result-title"
+          className={cn(
+            'min-w-0 flex-1 truncate font-medium text-sm leading-normal',
+            emphasize ? 'text-text-primary' : 'text-text-secondary',
+          )}
+        >
+          {session.title}
+        </span>
+        <span className="flex-none text-xs text-text-muted tabular-nums">
+          {formatCompactRelativeTime(session.updatedAt)}
+        </span>
+      </span>
+      <span className="flex min-w-0 items-center justify-between gap-2 text-xs text-text-tertiary">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden">
+          <span data-qa="sidebar-search-result-place" className="min-w-0 truncate">
+            {place}
+          </span>
+          {prefs.showBranch && gitBranch !== null ? (
+            <span className="min-w-0 truncate font-mono text-text-muted">{gitBranch}</span>
+          ) : null}
+        </span>
+        {prefs.showChangeRequest ? <SearchResultChangeRequestBadge session={session} /> : null}
+      </span>
+      {status.isInFlight && prefs.showTint ? (
+        <span aria-hidden="true" className="sidebar-card-shimmer" />
+      ) : null}
+    </>
+  )
+}
+
+/**
+ * One row of the search list (ADR 0093, decision 11 + 2026-12-27 amendment), rendered in Compact
+ * Card style so cross-project results stay scannable with their project/branch/PR metadata.
  */
 export function SidebarSearchResultRow({
   session,
@@ -51,6 +158,8 @@ export function SidebarSearchResultRow({
 }: SidebarSearchResultRowProps) {
   const sessionId = SessionId(String(session.id))
   const status = useSessionRowStatus(sessionId, session)
+  const gitBranch = useSessionGitBranch(session)
+  const showTint = useSidebarViewStore((state) => state.rowDisplayPrefs.showTint)
   const rename = useSessionTitleRename(sessionId, session.title)
   const { isEditing, returnFocusRef, start: startRename } = rename
   const prefetch = useSessionPrefetchIntent({ sessionId, projectPath: session.projectPath })
@@ -60,7 +169,6 @@ export function SidebarSearchResultRow({
   const [menuPosition, setMenuPosition] = useState<{ x: number; y: number } | null>(null)
   const parentTitle = workerParentTitle(session)
   const place = parentTitle === null ? placeLabel : `Spawned by ${parentTitle} · ${placeLabel}`
-  // The glyph reads its colour from the row, as in the sections.
   const rowStyle: React.CSSProperties & { '--row-color': string } = {
     '--row-color': status.rowColorVar,
   }
@@ -68,7 +176,6 @@ export function SidebarSearchResultRow({
   return (
     <>
       {isEditing ? (
-        // Still the option the field names, so `aria-activedescendant` keeps pointing at a row.
         <div
           id={optionId}
           role="option"
@@ -103,37 +210,22 @@ export function SidebarSearchResultRow({
             setMenuPosition({ x: event.clientX, y: event.clientY })
           }}
           className={cn(
-            'flex h-7 w-full items-center gap-2 rounded-md px-2.5 text-left',
-            current ? 'bg-bg-active' : highlighted ? 'bg-bg-hover' : 'hover:bg-bg-hover',
-            // A row needing a human carries a leading border, so attention is never colour alone.
-            status.isAttention ? 'shadow-[inset_2px_0_0_var(--row-color)]' : null,
+            'relative flex w-full flex-col gap-0.5 overflow-hidden rounded-lg border px-2.5 py-1.5 text-left transition-colors',
+            searchRowSurfaceClass({
+              current,
+              highlighted,
+              isAttention: status.isAttention,
+              showTint,
+            }),
           )}
         >
-          <SessionRowGlyph
-            StatusIcon={status.StatusIcon}
-            animateClass={status.animateClass}
-            hasInterruptedRun={status.hasInterruptedRun}
+          <SearchResultRowContent
+            session={session}
+            status={status}
+            current={current}
+            place={place}
+            gitBranch={gitBranch}
           />
-          <span
-            data-qa="sidebar-search-result-title"
-            className={cn(
-              'min-w-0 flex-1 truncate font-medium text-sm leading-normal',
-              current ? 'text-text-primary' : 'text-text-secondary',
-            )}
-          >
-            {session.title}
-          </span>
-          <span
-            data-qa="sidebar-search-result-place"
-            // The title gives way first: a row that cannot name its project says nothing the
-            // list needs, so the place keeps its width up to two fifths of the row.
-            className="max-w-2/5 flex-none truncate text-xs text-text-tertiary"
-          >
-            {place}
-          </span>
-          <span className="flex-none text-xs text-text-tertiary tabular-nums">
-            {formatCompactRelativeTime(session.updatedAt)}
-          </span>
         </Button>
       )}
       <SessionItemContextMenu

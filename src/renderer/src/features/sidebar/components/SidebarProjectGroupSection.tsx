@@ -1,4 +1,6 @@
 import type { SessionSummary } from '@shared/types/session'
+import { lazy, Suspense } from 'react'
+import type { SidebarRowDensity } from '../constants/sidebar-layout'
 import { buildSidebarBranchRows } from '../lib/sidebar-branches'
 import type { SidebarProjectGroup } from '../lib/sidebar-project-groups'
 import type { SidebarStateCount } from '../lib/sidebar-row-state'
@@ -8,12 +10,29 @@ import type {
   SidebarProjectRenderState,
   SidebarSessionActions,
 } from '../model'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionListItem } from './SessionListItem'
-import { SidebarParallelWaggleGroup } from './SidebarParallelWaggleGroup'
-import { SidebarBranchRows } from './SidebarBranchRows'
 import { SidebarDraftRow } from './SidebarDraftRow'
 import { SidebarProjectHeader } from './SidebarProjectHeader'
+
+const LazySidebarBranchRows = lazy(() =>
+  import('./SidebarBranchRows').then((module) => ({
+    default: module.SidebarBranchRows,
+  })),
+)
+
+const LazySidebarProjectMergedStrip = lazy(() =>
+  import('./SidebarProjectMergedStrip').then((module) => ({
+    default: module.SidebarProjectMergedStrip,
+  })),
+)
+
+const LazySidebarParallelWaggleGroup = lazy(() =>
+  import('./SidebarParallelWaggleGroup').then((module) => ({
+    default: module.SidebarParallelWaggleGroup,
+  })),
+)
 
 interface ProjectGroupSectionProps {
   readonly group: SidebarProjectGroup
@@ -55,8 +74,7 @@ function ProjectSessionRows({
   readonly branchActions: SidebarBranchActions
   readonly onNewSession: (path: string) => void
 }) {
-  // "Detailed rows" in Projects changes its Session rows; a project's own heading stays as it is.
-  const detailed = useSidebarViewStore((state) => state.detailedRows.projects)
+  const density = useSidebarViewStore((state) => state.rowDensity.projects)
   const showDraftSession = state.draftSessionProjectPath === group.projectPath
 
   if (group.sessions.length === 0 && group.parallelWaggleGroups.length === 0 && !showDraftSession) {
@@ -66,28 +84,34 @@ function ProjectSessionRows({
       group.hoistedPinnedCount > 0
         ? `${group.hoistedPinnedCount} session${group.hoistedPinnedCount === 1 ? '' : 's'} pinned above`
         : 'No sessions'
-    return <div className="px-10 py-1.5 text-xs text-text-muted">{label}</div>
+    return <div className="px-4 py-1.5 text-xs text-text-muted">{label}</div>
   }
 
   return (
-    <div className="space-y-0.5">
+    <div className={density === 'oneline' ? 'space-y-0.5' : 'space-y-1'}>
       {showDraftSession ? (
         <SidebarDraftRow
           title="New session"
           label={`Draft session in ${projectLabel}`}
-          detailed={detailed}
+          density={density}
           current={state.draftCurrent}
           onSelect={() => onNewSession(group.projectPath)}
         />
       ) : null}
-      {group.parallelWaggleGroups.map((parallelWaggleGroup) => (
-        <SidebarParallelWaggleGroup
-          key={parallelWaggleGroup.id}
-          group={parallelWaggleGroup}
-          activeSessionId={state.activeSessionId === null ? null : String(state.activeSessionId)}
-          onSelectSession={sessionActions.select}
-        />
-      ))}
+      {group.parallelWaggleGroups.length > 0 ? (
+        <Suspense fallback={null}>
+          {group.parallelWaggleGroups.map((parallelWaggleGroup) => (
+            <LazySidebarParallelWaggleGroup
+              key={parallelWaggleGroup.id}
+              group={parallelWaggleGroup}
+              activeSessionId={
+                state.activeSessionId === null ? null : String(state.activeSessionId)
+              }
+              onSelectSession={sessionActions.select}
+            />
+          ))}
+        </Suspense>
+      ) : null}
       {group.sessions.map((session) => (
         <ProjectSessionRow
           key={String(session.id)}
@@ -95,7 +119,7 @@ function ProjectSessionRows({
           state={state}
           sessionActions={sessionActions}
           branchActions={branchActions}
-          detailed={detailed}
+          density={density}
         />
       ))}
     </div>
@@ -116,13 +140,13 @@ function ProjectSessionRow({
   state,
   sessionActions,
   branchActions,
-  detailed,
+  density,
 }: {
   readonly session: SessionSummary
   readonly state: SidebarProjectRenderState
   readonly sessionActions: SidebarSessionActions
   readonly branchActions: SidebarBranchActions
-  readonly detailed: boolean
+  readonly density: SidebarRowDensity
 }) {
   const disclosure = sessionBranchDisclosure(session, state)
   const branchRows = buildSidebarBranchRows({
@@ -142,7 +166,7 @@ function ProjectSessionRow({
         highlight={projectRowHighlight(session, state)}
         variant="project"
         actions={sessionActions}
-        detailed={detailed}
+        density={density}
         branchDisclosure={{
           visible: disclosure.hasDisclosure,
           collapsed: disclosure.rowsCollapsed,
@@ -150,7 +174,15 @@ function ProjectSessionRow({
         }}
         workerAttention={state.workerAttentionOf(String(session.id))}
       />
-      <SidebarBranchRows sessionId={String(session.id)} rows={branchRows} actions={branchActions} />
+      {branchRows.length > 0 ? (
+        <Suspense fallback={null}>
+          <LazySidebarBranchRows
+            sessionId={String(session.id)}
+            rows={branchRows}
+            actions={branchActions}
+          />
+        </Suspense>
+      ) : null}
     </div>
   )
 }
@@ -166,6 +198,7 @@ export function SidebarProjectGroupSection({
 }: ProjectGroupSectionProps) {
   const projectLabel = displayProjectName(group.projectPath)
   const collapsed = renderState.isProjectCollapsed(group.projectPath)
+  const hasChangeRequests = useSidebarChangeRequestStore((state) => state.rows.size > 0)
 
   return (
     <section className="mb-2">
@@ -178,14 +211,32 @@ export function SidebarProjectGroupSection({
         actions={projectActions}
       />
       {collapsed ? null : (
-        <ProjectSessionRows
-          group={group}
-          projectLabel={projectLabel}
-          state={renderState}
-          sessionActions={sessionActions}
-          branchActions={branchActions}
-          onNewSession={projectActions.newSession}
-        />
+        <>
+          {hasChangeRequests ? (
+            <Suspense fallback={null}>
+              <LazySidebarProjectMergedStrip
+                sessions={group.sessions}
+                activeSessionId={
+                  renderState.activeSessionId === null ? null : String(renderState.activeSessionId)
+                }
+                {...(renderState.isOnSidebarPage === undefined
+                  ? {}
+                  : { isOnSidebarPage: renderState.isOnSidebarPage })}
+                stateOf={renderState.stateOf}
+                workerAttentionOf={renderState.workerAttentionOf}
+                onArchiveSession={sessionActions.archive}
+              />
+            </Suspense>
+          ) : null}
+          <ProjectSessionRows
+            group={group}
+            projectLabel={projectLabel}
+            state={renderState}
+            sessionActions={sessionActions}
+            branchActions={branchActions}
+            onNewSession={projectActions.newSession}
+          />
+        </>
       )}
     </section>
   )

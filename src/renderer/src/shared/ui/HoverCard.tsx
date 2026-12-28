@@ -77,8 +77,8 @@ function closeCard(card: {
  * The card's open state and the handlers that move it. Every ref lives here, so the handlers the
  * trigger and its container get are the only writers.
  */
-function useHoverCard() {
-  const [openedBy, setOpenedBy] = useState<OpenedBy | null>(null)
+function useHoverCard(initialOpenedBy: OpenedBy | null = null) {
+  const [openedBy, setOpenedBy] = useState<OpenedBy | null>(initialOpenedBy)
   const open = openedBy !== null
   // Focus inside the card or on its trigger: Escape is the card's then, however it opened.
   const [focusWithin, setFocusWithin] = useState(false)
@@ -86,7 +86,7 @@ function useHoverCard() {
   const triggerRef = useRef<HTMLButtonElement>(null)
   const timer = useRef<number | null>(null)
   // Opened by a press: leaving with the pointer does not close it.
-  const pinned = useRef(false)
+  const pinned = useRef(initialOpenedBy === 'press')
   const hovered = useRef(false)
   // A press focuses the trigger before its click; that focus must not open the card.
   const pressed = useRef(false)
@@ -198,6 +198,7 @@ export function HoverCard({
   label,
   children,
   className,
+  initialOpenedBy,
 }: {
   /** Renders the trigger, a `Button` spread with these props. */
   readonly trigger: (props: HoverCardTriggerProps) => ReactNode
@@ -206,8 +207,10 @@ export function HoverCard({
   /** The card's content, given the card's close for an action that leaves it. */
   readonly children: (close: () => void) => ReactNode
   readonly className?: string
+  /** Initial open state when the HoverCard itself was lazy-mounted by a user interaction. */
+  readonly initialOpenedBy?: 'pointer' | 'focus' | 'press'
 }) {
-  const card = useHoverCard()
+  const card = useHoverCard(initialOpenedBy ?? null)
   const panelId = useId()
   return (
     // `title=""`: the row around it may have a title, whose tooltip would show over the card.

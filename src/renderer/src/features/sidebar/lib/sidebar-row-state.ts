@@ -60,10 +60,10 @@ const ROW_STATE_META: Record<SidebarRowState, SidebarRowStateMeta> = {
   'awaiting-input': {
     rank: 0,
     tier: 'attention',
-    shortLabel: 'Input',
+    shortLabel: 'Needs you',
     label: 'Needs your input',
-    colorVar: 'var(--color-info)',
-    labelColorVar: 'var(--color-info-text)',
+    colorVar: 'var(--color-warning)',
+    labelColorVar: 'var(--color-warning)',
   },
   interrupted: {
     rank: 1,
@@ -110,8 +110,8 @@ const ROW_STATE_META: Record<SidebarRowState, SidebarRowStateMeta> = {
     tier: 'in-flight',
     shortLabel: 'Waggle',
     label: 'Waggle review running',
-    colorVar: 'var(--color-accent)',
-    labelColorVar: 'var(--color-accent)',
+    colorVar: 'var(--color-review)',
+    labelColorVar: 'var(--color-review)',
   },
   completed: {
     rank: 7,

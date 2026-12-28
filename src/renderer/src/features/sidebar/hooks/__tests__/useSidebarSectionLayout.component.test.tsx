@@ -11,9 +11,9 @@ const ROW_PX = {
 }
 /**
  * Just enough for the five page rows and More, the Chats heading, and the Projects heading with
- * its five rows: 26 + 6 × 28, 26, and 26 + 5 × 30. Six more pixels would be needed for a handle.
+ * its four rows: 26 + 6 × 28, 26, and 26 + 4 × 30. Six more pixels would be needed for a handle.
  */
-const FITS_WITHOUT_A_HANDLE_PX = 396
+const FITS_WITHOUT_A_HANDLE_PX = 366
 
 function Sections({ chats }: { readonly chats: number }) {
   const { ref, layout } = useSidebarSectionLayout({ pinned: 0, chats }, ROW_PX)

@@ -88,4 +88,38 @@ describe('Popover outside clipping ancestors', () => {
       expect(screen.getByRole(role)).toHaveClass('no-drag')
     },
   )
+
+  it('places right-start popovers beside the trigger right edge and flips left when near the viewport edge', () => {
+    let anchor = new DOMRect(100, 120, 40, 28)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return this.getAttribute('role') === 'menu' ? new DOMRect(0, 0, 200, 140) : anchor
+    })
+
+    render(
+      <Popover
+        escapeClipping
+        open
+        placement="right-start"
+        role="menu"
+        onOpenChange={() => undefined}
+        trigger={<Button variant="unstyled">Display</Button>}
+      >
+        <Button variant="unstyled" role="menuitem">
+          Compact
+        </Button>
+      </Popover>,
+    )
+
+    const menu = screen.getByRole('menu')
+    // Trigger right (140) + gap (4) = 144, aligned with trigger top (120).
+    expect(menu).toHaveStyle({ left: '144px', top: '120px' })
+
+    // Move trigger near right viewport edge (jsdom innerWidth defaults to 1024): flips to left.
+    anchor = new DOMRect(900, 120, 40, 28)
+    fireEvent.resize(window)
+    // Trigger left (900) - panel width (200) - gap (4) = 696.
+    expect(menu).toHaveStyle({ left: '696px', top: '120px' })
+  })
 })

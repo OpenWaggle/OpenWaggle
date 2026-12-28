@@ -52,12 +52,12 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
   const sectionOrder = useSidebarViewStore((state) => state.sectionOrder)
   const chatsHeightPx = useSidebarViewStore((state) => state.chatsHeightPx)
   const setChatsHeightPx = useSidebarViewStore((state) => state.setChatsHeightPx)
-  const detailedRows = useSidebarViewStore((state) => state.detailedRows)
-  // Each section's rows at the height that section draws them, one line or two.
+  const rowDensity = useSidebarViewStore((state) => state.rowDensity)
+  // Each section's rows at the height that section draws them (`oneline` | `compact` | `card`).
   const rowPx = {
-    pinned: sidebarSessionRowPx(detailedRows.pinned),
-    chats: sidebarChatRowPx(detailedRows.chats),
-    projects: sidebarSessionRowPx(detailedRows.projects),
+    pinned: sidebarSessionRowPx(rowDensity.pinned),
+    chats: sidebarChatRowPx(rowDensity.chats),
+    projects: sidebarSessionRowPx(rowDensity.projects),
   }
   const projectsFolded = useSidebarViewStore((state) => state.projectsFolded)
   // Folded Projects hides its "Load more sessions" row, so Chats draws one, counted as a row.

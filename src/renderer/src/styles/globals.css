@@ -281,6 +281,64 @@
     background: transparent;
   }
 
+  /*
+   * Sidebar Session Card Signal-vs-Motion treatments (ADR 0021 & ADR 0093, 2026-12-27):
+   * - Needs-me cards get a left-weighted directional tint decaying to card ground so right-edge PR
+   *   chips and diff stats retain full contrast.
+   * - Running cards stay neutral and animate a GPU-composited bottom hairline shimmer.
+   */
+  .sidebar-card-needs-me {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--row-color) 15%, var(--color-bg-tertiary)) 0%,
+      color-mix(in srgb, var(--row-color) 4%, var(--color-bg-tertiary)) 52%,
+      var(--color-bg-tertiary) 100%
+    );
+    border-color: color-mix(in srgb, var(--row-color) 32%, var(--color-border-light));
+    box-shadow: inset 3px 0 0 var(--row-color);
+  }
+  .sidebar-card-needs-me:hover {
+    background: linear-gradient(
+      90deg,
+      color-mix(in srgb, var(--row-color) 18%, var(--color-bg-hover)) 0%,
+      var(--color-bg-hover) 62%
+    );
+  }
+  .sidebar-card-shimmer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1.5px;
+    background: color-mix(in srgb, var(--row-color) 18%, transparent);
+    overflow: hidden;
+    pointer-events: none;
+  }
+  .sidebar-card-shimmer::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    width: 38%;
+    background: linear-gradient(90deg, transparent, var(--row-color), transparent);
+    animation: sidebar-card-shimmer-slide 2.1s linear infinite;
+  }
+  @keyframes sidebar-card-shimmer-slide {
+    from {
+      transform: translateX(-100%);
+    }
+    to {
+      transform: translateX(280%);
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar-card-shimmer::after {
+      animation: none;
+      width: 100%;
+      opacity: 0.45;
+      transform: none;
+    }
+  }
+
   body.right-sidebar-resizing {
     cursor: col-resize;
     user-select: none;

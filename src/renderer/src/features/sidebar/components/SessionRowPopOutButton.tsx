@@ -11,7 +11,7 @@ import { SessionMenuButton } from './SessionMenuButton'
  * decision 3). Returning opens the Session in this window, as a click on its row does, which takes
  * it back from its pop-out.
  */
-function usePopOutRowCommand(sessionId: SessionId, actions: SidebarSessionActions) {
+export function usePopOutRowCommand(sessionId: SessionId, actions: SidebarSessionActions) {
   const poppedOut = useIsSessionPoppedOut(sessionId)
   return {
     poppedOut,
@@ -44,7 +44,7 @@ export function SessionRowPopOutButton({
         event.stopPropagation()
         command.run()
       }}
-      className="flex size-5 shrink-0 items-center justify-center rounded text-text-tertiary opacity-0 transition-[background-color,color,opacity] hover:bg-bg-hover hover:text-text-secondary group-hover:opacity-100 focus:opacity-100"
+      className="flex size-5 shrink-0 items-center justify-center rounded text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
     >
       <command.Icon aria-hidden="true" className="size-3" />
     </Button>

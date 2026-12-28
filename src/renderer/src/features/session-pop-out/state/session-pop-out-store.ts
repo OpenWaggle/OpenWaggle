@@ -67,3 +67,10 @@ export function useIsSessionPoppedOut(sessionId: SessionId | string | null) {
     (state) => sessionId !== null && state.poppedOutSessionId === sessionId,
   )
 }
+
+/** The popped-out Session and whether this window has received its state from main. */
+export function usePoppedOutSessionState() {
+  const poppedOutId = useSessionPopOutStore((state) => state.poppedOutSessionId)
+  const known = useSessionPopOutStore((state) => state.known)
+  return { poppedOutSessionId: poppedOutId, known }
+}

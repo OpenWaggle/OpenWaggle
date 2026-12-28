@@ -52,7 +52,7 @@ export function SessionPinButton({
       title={isPinned ? 'Unpin session' : 'Pin session'}
       onClick={onClick}
       className={cn(
-        'flex size-5 shrink-0 items-center justify-center rounded opacity-0 transition-[background-color,color,opacity] hover:bg-bg-hover group-hover:opacity-100 focus:opacity-100',
+        'flex size-5 shrink-0 items-center justify-center rounded transition-colors hover:bg-bg-hover',
         isPinned ? 'text-accent' : 'text-text-tertiary hover:text-text-secondary',
       )}
     >
@@ -62,30 +62,17 @@ export function SessionPinButton({
 }
 
 /**
- * Fixed-width leading slot for a Pinned row's drag handle.
- *
- * Rendered in every Pinned sort, not only Manual: when the slot appeared and disappeared
- * with draggability, switching sort shifted every row sideways. The handle is visible at rest,
- * as in the prototype, because it is what tells the user a row can be dragged before they
- * touch it. It is absent outside Manual, where a drag would have nothing to write.
+ * Flush hover-revealed drag handle for Pinned rows in Manual sort (ADR 0093 2026-12-27 amendment).
+ * Positioned inside the card's left padding so it takes 0px of horizontal width at rest.
  */
-export function SessionDragGripSlot({
-  draggable,
-  detailed,
-}: {
-  readonly draggable: boolean
-  /** The row has its second line. A one-line row is exactly its title line tall, so no offset. */
-  readonly detailed: boolean
-}) {
+export function SessionDragGripSlot({ draggable }: { readonly draggable: boolean }) {
+  if (!draggable) return null
   return (
     <span
       aria-hidden="true"
-      className={cn(
-        'grid h-4.5 w-3.5 flex-none place-items-center text-text-tertiary',
-        detailed && 'mt-0.5',
-      )}
+      className="pointer-events-none absolute top-1/2 left-0.5 z-10 grid size-3 -translate-y-1/2 place-items-center text-text-muted opacity-0 transition-opacity group-hover:opacity-100"
     >
-      {draggable ? <GripVertical className="size-3" /> : null}
+      <GripVertical className="size-2.5" />
     </span>
   )
 }

@@ -242,7 +242,7 @@ describe('Sidebar project actions', () => {
     render(<Sidebar />)
 
     fireEvent.click(screen.getByRole('button', { name: /open project actions for openwaggle/i }))
-    fireEvent.click(screen.getByRole('button', { name: /open in finder/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /open in finder/i }))
 
     await waitFor(() => {
       expect(apiMock.openPath).toHaveBeenCalledWith(PROJECT_PATH)
@@ -254,7 +254,7 @@ describe('Sidebar project actions', () => {
     render(<Sidebar />)
 
     fireEvent.click(screen.getByRole('button', { name: /open project actions for openwaggle/i }))
-    fireEvent.click(screen.getByRole('button', { name: /archive 1 session/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /archive 1 session/i }))
 
     await waitFor(() => {
       expect(apiMock.showConfirm).toHaveBeenCalledWith(
@@ -303,7 +303,7 @@ describe('Sidebar project actions', () => {
     render(<Sidebar />)
 
     fireEvent.click(screen.getByRole('button', { name: /open project actions for openwaggle/i }))
-    fireEvent.click(screen.getByRole('button', { name: /remove/i }))
+    fireEvent.click(await screen.findByRole('button', { name: /remove/i }))
 
     await waitFor(() => {
       expect(callOrder).toEqual(['cancel:start'])

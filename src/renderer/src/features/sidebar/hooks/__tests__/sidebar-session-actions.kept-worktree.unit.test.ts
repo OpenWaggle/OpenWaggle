@@ -34,6 +34,7 @@ function actionsDeleting(
     projectPath: '/project',
     queryClient: new QueryClient(),
     selectedModel: SupportedModelId('openai/gpt-5'),
+    showActionToast: vi.fn(),
     ...toasts,
     clearTransientDraftContext: vi.fn(),
     deleteSession: async () => result,

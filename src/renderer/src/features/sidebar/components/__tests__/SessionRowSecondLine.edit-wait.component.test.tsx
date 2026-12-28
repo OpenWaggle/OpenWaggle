@@ -2,7 +2,9 @@ import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { SessionRowSecondLine } from '../SessionRowSecondLine'
+import { NO_QUEEN_WORKER_ATTENTION } from '../../lib/worker-attention'
+import { DEFAULT_ROW_DISPLAY_PREFS } from '../../state/sidebar-view-fields'
+import { SessionRowTelemetryBar } from '../SessionRowTelemetryBar'
 
 function session(overrides: Partial<SessionSummary> = {}) {
   return {
@@ -17,13 +19,15 @@ function session(overrides: Partial<SessionSummary> = {}) {
 
 function renderLine(target: SessionSummary) {
   return render(
-    <SessionRowSecondLine
+    <SessionRowTelemetryBar
       session={target}
-      stateLabel="Idle"
-      stateColorVar="var(--color-neutral)"
-      phaseLabel={null}
+      prefs={DEFAULT_ROW_DISPLAY_PREFS}
       projectLabel=""
       shortcutIndex={null}
+      workerAttention={NO_QUEEN_WORKER_ATTENTION}
+      showLineageParent={false}
+      workersExpanded={false}
+      onToggleWorkers={null}
     />,
   )
 }

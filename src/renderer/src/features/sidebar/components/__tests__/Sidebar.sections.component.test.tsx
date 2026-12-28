@@ -206,14 +206,14 @@ describe('the short-window rule, measured', () => {
     await nextFrame()
     expect(qa('sidebar-page-row')).toHaveLength(5)
 
-    // Pages 26 + 3 × 28, Chats 26 + 32 + 6, Projects at its minimum 26 + 5 × 30: 350px, so
-    // 2 rows and More fit in 360px and a third row (378px) does not.
-    await act(async () => resizeObservedTo(360))
+    // Pages 26 + 3 × 28, Chats 26 + 32 + 6, Projects at its minimum 26 + 4 × 30: 320px, so
+    // 2 rows and More fit in 330px and a third row (348px) does not.
+    await act(async () => resizeObservedTo(330))
     expect(pageRowLabels()).toEqual(['Pull requests', 'Scheduled tasks'])
     expect(screen.getByRole('button', { name: 'More pages, 8' })).toBeInTheDocument()
 
-    // More alone needs 294px.
-    await act(async () => resizeObservedTo(280))
+    // More alone needs 264px.
+    await act(async () => resizeObservedTo(250))
     expect(qa('sidebar-page-row')).toHaveLength(0)
     expect(screen.getByRole('button', { name: 'Pages' })).toHaveAttribute('aria-expanded', 'false')
     // The fold was for space: the person's own choice is untouched.

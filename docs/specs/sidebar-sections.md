@@ -3,7 +3,10 @@
 ## Status
 
 Decided with the maintainer on 2026-12-18, recorded in ADR 0093 and built. Decision 24, folding
-Projects and Chats, was added on 2026-12-20. The terms are in
+Projects and Chats, was added on 2026-12-20. On 2026-12-27 the maintainer approved the flush
+three-density card redesign, Signal vs. Motion status colour grammar (ADR 0021 amendment), bounded
+inline Queen Worker drawer (`CONTEXT.md` amendment), lazy hover inspector, worktree-only diff delta,
+and merged change-request cleanup. The terms are in
 `CONTEXT.md` under "Sidebar quick access". The order of Projects and Chats is also the 2026-12-18
 amendment to ADR 0076. "As built" below says where the code is and what it does beyond the
 decisions.
@@ -181,15 +184,30 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   list (it was archived or deleted), the highlight stays at that place on the row that took it, so Enter
   never opens the best match in its stead. Only an arrow scrolls a row into view; the pointer
   highlights without scrolling.
-- **Rows.** A row is one line until its section's "Detailed rows" is on (three view preferences,
-  kept with the sort and the collapsed projects). One line shows the state icon, the title, a
-  Queen's Worker count (the count that need the person, in the attention colour, while some do), a
-  mark while the Session is popped out, and the time; the rest is in the row's accessible
-  description, except a Pinned row's ⌘1–9 badge, which a one-line row does not show (the shortcut
-  still opens the row). A draft row is the height of its section's rows, one line saying "Draft"
-  or two with "Detailed rows", and is not marked current while a page is open. The layout counts each section's rows at the height it draws (`SIDEBAR_ROW_PX`).
-  Pinned is sized in rows and Chats by a dragged height, so a section that turns two-line shows
-  fewer Sessions at the same size. The default Chats height is five one-line rows.
+- **Rows (2026-12-27 flush 3-density card redesign).** Pinned, Projects and Chats each choose one of
+  three flush densities (`oneline` 30px, `compact` 52/54px, `card` 68px) via the per-section
+  Display popover (`SidebarSectionOptions.tsx`), plus shared telemetry and cleanup switches in
+  **Settings › Appearance › Sidebar session rows** (`SidebarRowsAppearanceSettings.tsx`). Fresh
+  installs default Projects to `card` (3-Zone Card) and Pinned/Chats to `compact`; upgraded
+  installs map legacy `detailedRows: true` to `card` and `false` to `oneline` losslessly. Quiet
+  idle cards without a linked change request, Queen Workers, git divergence, worktree diff,
+  terminals, or project label auto-fold to one line by default (`autoFoldQuietIdle: true`).
+  Rows follow the Signal vs. Motion colour grammar (ADR 0021 2026-12-27 amendment): directional
+  left-fade tint + 3px bar (`sidebar-card-needs-me`) is reserved strictly for *Needs Me Now*
+  (`awaiting-input` in `--color-warning`, `error`/`interrupted` in `--color-error`); active runs
+  keep a neutral card surface with a GPU-composited bottom progress shimmer hairline
+  (`sidebar-card-shimmer`, `--color-progress` for standard runs, `--color-review` for Waggle) and
+  ticking elapsed duration (`SessionLiveDuration`); unseen `completed` cards show emerald check +
+  last-turn duration. Telemetry (`SessionRowTelemetryBar.tsx`) shows monospace branch/worktree
+  slug, divergence (`↑↓`), worktree-only line diff delta (`+N -M`, strictly omitted on local
+  checkouts), running terminals, linked change request, and a clickable Queen Worker pill that
+  expands a lazy-loaded bounded drawer (`SessionQueenWorkersDrawer.tsx`) showing only **Needs you**
+  and **Running Workers** plus `Open Hive panel →`. Hover actions add one-click Archive with Undo
+  toast (`api.unarchiveSession`) and a lazy-loaded Row Hover Inspector (`SessionRowHoverInspector.tsx`).
+  Projects also show a merged change-request cleanup strip beneath the project heading
+  (`SidebarProjectMergedStrip.tsx`, on by default) and an opt-in auto-archive guardrail for merged
+  idle unpinned sessions (`useAutoArchiveMergedSessions.ts`, off by default). The layout counts
+  each section's rows at the height it draws (`SIDEBAR_ROW_PX`).
 - **Title bar strip.** 44px, kept in fullscreen and on Windows and Linux. The 80px left inset is
   macOS outside fullscreen only (`windowButtonsInset`). The chat header's Show sidebar had no
   inset before and sat under the window buttons with the sidebar hidden; it has the same inset

@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useGitStore } from '@/features/git'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { useTerminalActivityStore } from '@/features/terminal'
+import { DEFAULT_ROW_DISPLAY_PREFS } from '../../state/sidebar-view-fields'
+import { useSidebarViewStore } from '../../state/sidebar-view-store'
 import { SessionListItem } from '../SessionListItem'
 import {
   actions,
@@ -27,7 +29,7 @@ vi.mock('@/shared/lib/ipc', () => ({
   },
 }))
 
-describe('two-line session row', () => {
+describe('three-zone session card', () => {
   beforeEach(() => {
     useGitStore.setState({ statusByWorkingPath: {} })
     useSessionStatusStore.setState({
@@ -37,25 +39,44 @@ describe('two-line session row', () => {
       phases: new Map(),
     })
     useTerminalActivityStore.getState().reset()
+    useSidebarViewStore.setState({
+      rowDisplayPrefs: { ...DEFAULT_ROW_DISPLAY_PREFS, autoFoldQuietIdle: false },
+    })
   })
 
-  it('renders a title line and a detail line', () => {
+  it('auto-folds a quiet idle card to one compact line when autoFoldQuietIdle is enabled', () => {
+    useSidebarViewStore.setState({
+      rowDisplayPrefs: { ...DEFAULT_ROW_DISPLAY_PREFS, autoFoldQuietIdle: true },
+    })
     renderRow()
 
+    expect(qaOne('sidebar-session-row')).toHaveAttribute('data-density', 'folded')
+    expect(qaOne('sidebar-row-card-top')).toBeNull()
+    expect(qaOne('sidebar-row-line2')).toBeNull()
+  })
+
+  it('renders a top status strip, full-width title, and bottom telemetry bar when telemetry exists', () => {
+    useGitStore.setState({
+      statusByWorkingPath: {
+        [PROJECT]: { status: status({ branch: 'main' }), isLoading: false, error: null },
+      },
+    })
+    renderRow()
+
+    expect(qaOne('sidebar-row-card-top')).not.toBeNull()
     expect(qaOne('sidebar-row-title-line')).not.toBeNull()
     expect(qaOne('sidebar-row-line2')).not.toBeNull()
   })
 
-  it('gives the title the whole of line one', () => {
+  it('gives the title the whole of the title line', () => {
     renderRow()
 
     const title = qaOne('sidebar-row-title')
     expect(title?.textContent).toBe(TITLE)
-    // Nothing else shares the line, so the title is free to use all of it.
     expect(qaOne('sidebar-row-title-line')?.children).toHaveLength(1)
   })
 
-  it('places Hive lineage below the title without taking title width', () => {
+  it('places the clickable Queen Worker pill on the telemetry bar without taking title width', () => {
     useSessionStatusStore.setState({
       statuses: new Map([[SESSION_ID, 'working']]),
       completedAt: new Map(),
@@ -73,27 +94,14 @@ describe('two-line session row', () => {
       }),
     )
 
-    const lineage = screen.getByRole('img', {
-      name: 'Queen Session · Agent: coordinator · 3 direct Workers',
+    const lineage = screen.getByRole('button', {
+      name: /Queen Session · .*3 direct Workers/,
     })
-    const lead = qaOne('sidebar-row-lead')
-    const state = qaOne('sidebar-row-state')
-    if (!lead || !state) throw new Error('Expected the second-line status metadata')
     expect(qaOne('sidebar-row-title-line')?.contains(lineage)).toBe(false)
     expect(qaOne('sidebar-row-title-line')?.children).toHaveLength(1)
     expect(qaOne('sidebar-row-line2')?.contains(lineage)).toBe(true)
-    expect([...lead.children].indexOf(state)).toBeLessThan([...lead.children].indexOf(lineage))
   })
 
-  /**
-   * The timestamp used to hide on hover, which re-flowed the row under the cursor and removed
-   * information at the moment the user was about to act on it.
-   *
-   * Asserted structurally: the timestamp is not inside the container that hover reveals, so no
-   * hover state can take it away. The visual claim, that it does not move or fade, needs real CSS
-   * and is owned by e2e/sidebar-remodel.e2e.test.ts. A jsdom assertion about hover visibility
-   * would be vacuous, because the component config loads no stylesheet.
-   */
   it('keeps the timestamp out of the hover-revealed container', () => {
     renderRow()
 
@@ -104,8 +112,7 @@ describe('two-line session row', () => {
     expect(when?.textContent).toBe('4h')
     expect(hoverContainer).not.toBeNull()
     expect(hoverContainer?.contains(when ?? null)).toBe(false)
-    // Line two owns it, which is what makes it survive every row state.
-    expect(qaOne('sidebar-row-line2')?.contains(when ?? null)).toBe(true)
+    expect(qaOne('sidebar-row-card-top')?.contains(when ?? null)).toBe(true)
   })
 
   it('shows the compact age, not a sentence', () => {
@@ -114,8 +121,8 @@ describe('two-line session row', () => {
     expect(qaOne('sidebar-row-when')?.textContent).toBe('30m')
   })
 
-  describe('provenance', () => {
-    it('shows the branch as an icon whose accessible name carries the name', () => {
+  describe('telemetry and provenance', () => {
+    it('shows the monospace branch slug on the telemetry bar', () => {
       useGitStore.setState({
         statusByWorkingPath: {
           [PROJECT]: {
@@ -128,24 +135,34 @@ describe('two-line session row', () => {
 
       renderRow()
 
-      const indicator = screen.getByRole('img', { name: 'On branch feat/sidebar-remodel' })
-      expect(indicator).toHaveAttribute('title', 'On branch feat/sidebar-remodel')
-      // The name is the widest thing the second line could carry, so it is never text.
-      expect(indicator.textContent).toBe('')
+      const branchEl = qaOne('sidebar-row-branch')
+      expect(branchEl).not.toBeNull()
+      expect(branchEl?.textContent).toBe('feat/sidebar-remodel')
+      expect(branchEl).toHaveAttribute('title', 'Branch: feat/sidebar-remodel')
     })
 
-    it('marks a worktree session', () => {
-      renderRow(session({ workspaceKind: 'worktree', worktreePath: WORKTREE }))
+    it('shows worktree line diff delta on worktree sessions and omits it on local checkouts', () => {
+      useGitStore.setState({
+        statusByWorkingPath: {
+          [WORKTREE]: {
+            status: status({ branch: 'feat/wt', additions: 42, deletions: 9, clean: false }),
+            isLoading: false,
+            error: null,
+          },
+          [PROJECT]: {
+            status: status({ branch: 'main', additions: 42, deletions: 9, clean: false }),
+            isLoading: false,
+            error: null,
+          },
+        },
+      })
 
-      expect(screen.getByRole('img', { name: 'Runs in its own worktree' })).toBeInTheDocument()
-    })
+      const { unmount } = renderRow(session({ workspaceKind: 'worktree', worktreePath: WORKTREE }))
+      expect(qaOne('sidebar-row-worktree-diff')?.textContent).toBe('+42-9')
+      unmount()
 
-    it('does not mark a local-mode session as a worktree', () => {
       renderRow(session({ workspaceKind: 'local', worktreePath: WORKTREE }))
-
-      expect(
-        screen.queryByRole('img', { name: 'Runs in its own worktree' }),
-      ).not.toBeInTheDocument()
+      expect(qaOne('sidebar-row-worktree-diff')).toBeNull()
     })
 
     it('counts conversation branches when there is more than one', () => {
@@ -195,13 +212,9 @@ describe('two-line session row', () => {
 
       renderRow()
 
-      const indicator = screen.getByRole('img', { name: '1 terminal running a subprocess' })
+      const indicator = screen.getByRole('img', { name: '1 running terminal' })
       expect(indicator).toHaveTextContent('1')
       expect(indicator.className).toContain('text-progress')
-      expect(qaOne('sidebar-session-row')).toHaveAttribute(
-        'title',
-        expect.stringContaining('1 terminal running a subprocess'),
-      )
     })
 
     it('shows the persisted fork source', () => {
@@ -246,86 +259,63 @@ describe('two-line session row', () => {
     })
   })
 
-  describe('state', () => {
+  describe('Signal vs. Motion state grammar', () => {
+    const seedStatus = (state: 'working' | 'awaiting-input' | 'error', phase?: 'Refactoring') => {
+      useSessionStatusStore.setState({
+        statuses: new Map([[SESSION_ID, state]]),
+        completedAt: new Map(),
+        lastVisitedAt: new Map(),
+        phases: phase ? new Map([[SESSION_ID, phase]]) : new Map(),
+      })
+    }
+
     it('names the state in words, so colour is never the only cue', () => {
-      useSessionStatusStore.setState({
-        statuses: new Map([[SESSION_ID, 'error']]),
-        completedAt: new Map(),
-        lastVisitedAt: new Map(),
-        phases: new Map(),
-      })
-
+      seedStatus('error')
       renderRow()
-
-      expect(qaOne('sidebar-row-state')?.textContent).toBe('Error')
+      expect(qaOne('sidebar-row-state')?.textContent).toContain('Error')
     })
 
-    it('adds a leading border to a row that needs a human', () => {
-      useSessionStatusStore.setState({
-        statuses: new Map([[SESSION_ID, 'awaiting-input']]),
-        completedAt: new Map(),
-        lastVisitedAt: new Map(),
-        phases: new Map(),
-      })
-
+    it('applies the Needs Me directional tint class only to attention rows', () => {
+      seedStatus('awaiting-input')
       renderRow()
-
-      expect(qaOne('sidebar-session-row')?.className).toContain('shadow-[inset_2px_0_0')
+      expect(qaOne('sidebar-session-row')?.className).toContain('sidebar-card-needs-me')
+      expect(qaOne('sidebar-row-state')?.textContent).toContain('Needs you')
     })
 
-    it('leaves an in-flight row without that border, so it recedes', () => {
-      useSessionStatusStore.setState({
-        statuses: new Map([[SESSION_ID, 'working']]),
-        completedAt: new Map(),
-        lastVisitedAt: new Map(),
-        phases: new Map(),
-      })
-
-      renderRow()
-
-      expect(qaOne('sidebar-session-row')?.className).not.toContain('shadow-[inset_2px_0_0')
+    it('leaves an in-flight row neutral and adds the bottom shimmer hairline', () => {
+      seedStatus('working')
+      const { container } = renderRow()
+      expect(qaOne('sidebar-session-row')?.className).not.toContain('sidebar-card-needs-me')
+      expect(container.querySelector('.sidebar-card-shimmer')).not.toBeNull()
     })
 
-    it('names the agent phase on an in-flight row', () => {
-      useSessionStatusStore.setState({
-        statuses: new Map([[SESSION_ID, 'working']]),
-        completedAt: new Map(),
-        lastVisitedAt: new Map(),
-        phases: new Map([[SESSION_ID, 'Refactoring']]),
-      })
-
+    it('names the agent phase in the top strip of an in-flight card', () => {
+      seedStatus('working', 'Refactoring')
       renderRow()
-
-      expect(qaOne('sidebar-row-lead')?.textContent).toContain('Refactoring')
+      expect(qaOne('sidebar-row-state')?.textContent).toContain('Refactoring')
     })
 
-    /** A phase on a finished run would describe work that is over. */
-    it('hides the phase once the run is no longer in flight', () => {
-      useSessionStatusStore.setState({
-        statuses: new Map([[SESSION_ID, 'awaiting-input']]),
-        completedAt: new Map(),
-        lastVisitedAt: new Map(),
-        phases: new Map([[SESSION_ID, 'Refactoring']]),
-      })
-
+    /** A phase on a finished or paused run would describe work that is not currently running. */
+    it('hides the phase once the run is awaiting input', () => {
+      seedStatus('awaiting-input', 'Refactoring')
       renderRow()
-
-      expect(qaOne('sidebar-row-lead')?.textContent).not.toContain('Refactoring')
+      expect(qaOne('sidebar-row-state')?.textContent).not.toContain('Refactoring')
     })
 
-    it('says nothing for an idle session', () => {
+    it('says nothing as a status pill for an idle session', () => {
       renderRow()
-
       expect(qa('sidebar-row-state')).toHaveLength(0)
     })
   })
 
   describe('keyboard', () => {
-    it('exposes the title and both actions as real buttons', () => {
+    it('exposes the title, inspect, pin, archive, and menu actions as real buttons', () => {
       renderRow()
 
       expect(screen.getByRole('button', { name: TITLE })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Inspect session/ })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Pin session/ })).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Archive session/ })).toBeInTheDocument()
       expect(screen.getByRole('button', { name: /Open session actions/ })).toBeInTheDocument()
     })
 

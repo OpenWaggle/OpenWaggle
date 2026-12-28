@@ -120,6 +120,7 @@ function resetStores(sessions: readonly SessionSummary[] = [PROJECT_SESSION, CHA
   useSidebarViewStore.setState({
     sessionSortMode: 'recent',
     projectExpandedByPath: {},
+    rowDensity: { pinned: 'oneline', projects: 'oneline', chats: 'oneline' },
     detailedRows: DEFAULT_DETAILED_ROWS,
     projectsFolded: false,
     chatsFolded: false,
@@ -261,17 +262,14 @@ describe('A Chat moved to a project, in the sidebar', () => {
       },
     }
     resetStores([PROJECT_SESSION, moved, CHAT_WORKER])
-    // The Queen's waiting Workers are named on the second line.
-    useSidebarViewStore.getState().toggleDetailedRows('projects')
+    useSidebarViewStore.getState().setRowDensity('projects', 'card')
     await renderSidebar()
 
     const chats = screen.getByRole('region', { name: 'Chats' })
     expect(within(chats).queryByText(CHAT.title)).toBeNull()
     expect(within(chats).queryByText(CHAT_WORKER.title)).toBeNull()
     const row = screen.getByText(CHAT.title).closest('li')
-    expect(row?.querySelector('[data-qa="sidebar-row-worker-waiting"]')?.textContent).toBe(
-      `1 waiting for ${CHAT.title}`,
-    )
+    expect(row?.querySelector('[data-qa="sidebar-session-lineage"]')).not.toBeNull()
     expect(row?.closest('section')?.getAttribute('aria-label')).not.toBe('Chats')
   })
 })
