@@ -38,11 +38,11 @@ describe('UserMessageBubble structured JSON and prose folding', () => {
     vi.unstubAllGlobals()
   })
 
-  it('renders small standalone JSON expanded in Source mode and lets users switch to Tree', () => {
+  it('renders small standalone JSON expanded in Source mode and lets users switch to Tree', async () => {
     const message = createUserMessage('u-small', '{"status":429,"provider":"anthropic"}')
     render(<UserMessageBubble message={message} />)
 
-    expect(screen.getByText('JSON')).toBeInTheDocument()
+    expect(await screen.findByText('JSON')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Source' })).toHaveAttribute('aria-pressed', 'true')
     expect(screen.getByText(/429/)).toBeInTheDocument()
 
@@ -51,7 +51,7 @@ describe('UserMessageBubble structured JSON and prose folding', () => {
     expect(screen.getByText('status')).toBeInTheDocument()
   })
 
-  it('renders prose + embedded JSON collapsed by default, expands into Tree, and copies exact raw text', () => {
+  it('renders prose + embedded JSON collapsed by default, expands into Tree, and copies exact raw text', async () => {
     const payload = {
       instructions: 'Read the issue and propose a plan.',
       context: [
@@ -70,7 +70,7 @@ describe('UserMessageBubble structured JSON and prose folding', () => {
     render(<UserMessageBubble message={message} />)
 
     expect(screen.getByText('Source task in a new worktree.')).toBeInTheDocument()
-    const expandButton = screen.getByRole('button', { name: 'Expand' })
+    const expandButton = await screen.findByRole('button', { name: 'Expand' })
     expect(expandButton).toHaveAttribute('aria-expanded', 'false')
 
     fireEvent.click(expandButton)

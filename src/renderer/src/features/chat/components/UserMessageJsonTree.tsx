@@ -1,18 +1,14 @@
-import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import { tryParseEmbeddedJson } from '@/shared/lib/structured-json'
 import {
   buildRootTree,
   createInitialOpenPaths,
   MAX_RENDERED_TREE_NODES,
   type TreeDisplayNode,
-} from '@/shared/lib/structured-json-tree'
-import { Button } from './Button'
+} from '../lib/structured-json-tree'
+import type { UserMessagePreviewHost } from '../lib/user-message-preview-host-types'
 
 const MAX_INLINE_STRING_PREVIEW = 96
-
-function TreeChevron({ open }: { readonly open: boolean }) {
-  return open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />
-}
 
 function TreeKeyLabel({ label }: { readonly label: string }) {
   return (
@@ -45,11 +41,16 @@ function PrimitiveLeafValue({ value }: { readonly value: unknown }) {
 
 function TreeNodeList({
   nodes,
+  host,
   onToggle,
 }: {
   readonly nodes: readonly TreeDisplayNode[]
+  readonly host: UserMessagePreviewHost
   readonly onToggle: (path: string) => void
 }) {
+  const { Button, icons } = host
+  const { ChevronDown, ChevronRight } = icons
+
   return nodes.map((node) => {
     if (node.kind === 'primitive') {
       return (
@@ -77,7 +78,11 @@ function TreeNodeList({
               onClick={() => onToggle(node.path)}
               className="mt-0.5 grid size-4 shrink-0 place-items-center text-text-muted hover:text-text-primary"
             >
-              <TreeChevron open={node.isOpen} />
+              {node.isOpen ? (
+                <ChevronDown className="size-3" />
+              ) : (
+                <ChevronRight className="size-3" />
+              )}
             </Button>
             <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
               <TreeKeyLabel label={node.keyLabel} />
@@ -106,7 +111,7 @@ function TreeNodeList({
             onClick={() => onToggle(node.path)}
             className="mt-0.5 grid size-4 shrink-0 place-items-center text-text-muted hover:text-text-primary"
           >
-            <TreeChevron open={node.isOpen} />
+            {node.isOpen ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
           </Button>
           <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere]">
             <TreeKeyLabel label={node.keyLabel} />
@@ -120,7 +125,7 @@ function TreeNodeList({
         </div>
         {node.isOpen && node.children.length > 0 ? (
           <div className="ml-3 border-l border-border pl-2">
-            <TreeNodeList nodes={node.children} onToggle={onToggle} />
+            <TreeNodeList nodes={node.children} host={host} onToggle={onToggle} />
           </div>
         ) : null}
       </div>
@@ -128,18 +133,19 @@ function TreeNodeList({
   })
 }
 
-/**
- * Compact interactive JSON tree that unwraps JSON-encoded string leaves and renders multiline
- * strings cleanly. Bounded by `MAX_RENDERED_TREE_NODES` so huge payloads never stall the UI.
- */
-export function StructuredJsonTree({
+/** Compact interactive JSON tree with embedded-JSON unwrapping and a bounded node cap. */
+export function UserMessageJsonTree({
   value,
+  host,
   className,
 }: {
   readonly value: object
+  readonly host: UserMessagePreviewHost
   readonly className?: string
 }) {
-  const [openPaths, setOpenPaths] = useState(() => createInitialOpenPaths(value))
+  const [openPaths, setOpenPaths] = useState(() =>
+    createInitialOpenPaths(value, tryParseEmbeddedJson),
+  )
 
   function togglePath(path: string) {
     setOpenPaths((previous) => {
@@ -150,7 +156,7 @@ export function StructuredJsonTree({
     })
   }
 
-  const { nodes, truncated } = buildRootTree(value, openPaths)
+  const { nodes, truncated } = buildRootTree(value, openPaths, tryParseEmbeddedJson)
 
   return (
     <div
@@ -160,7 +166,7 @@ export function StructuredJsonTree({
         'max-h-80 overflow-auto bg-bg p-2 font-mono text-xs leading-5 text-text-secondary'
       }
     >
-      <TreeNodeList nodes={nodes} onToggle={togglePath} />
+      <TreeNodeList nodes={nodes} host={host} onToggle={togglePath} />
       {truncated ? (
         <div className="mt-1 border-t border-border pt-1.5 font-sans text-2xs text-text-muted">
           Tree display capped at {MAX_RENDERED_TREE_NODES} nodes. Switch to Source for the full

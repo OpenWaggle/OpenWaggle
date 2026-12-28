@@ -1,30 +1,14 @@
-import { ATTACHMENT } from '@shared/constants/resource-limits'
 import type { ChatAttachmentPreview } from '@shared/types/chat-ui'
-import { isTruncatedAttachmentText } from '@shared/utils/attachment-text'
-import { Check, Copy, FileText, X } from 'lucide-react'
-import { useId } from 'react'
-import ReactMarkdown from 'react-markdown'
-import { useCopyToClipboard } from '@/shared/hooks/useCopyToClipboard'
-import { NonFetchingMarkdownImage } from '@/shared/lib/markdown-link-components'
-import { safeMarkdownRehypePlugins, safeMarkdownUrlTransform } from '@/shared/lib/markdown-safety'
-import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
+import { useEffect, useId, useState } from 'react'
 import {
   formatCompactByteSize,
   parseStructuredJsonObjectOrArray,
   summarizeStructuredJson,
 } from '@/shared/lib/structured-json'
-import { languageFromPath } from '@/shared/lib/syntax/language-registry'
-import { createSyntaxMarkdownComponents } from '@/shared/lib/syntax/markdown-components'
-import { Button } from '@/shared/ui/Button'
-import { ModalDialog } from '@/shared/ui/ModalDialog'
-import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
-import { StructuredJsonCard } from '@/shared/ui/StructuredJsonCard'
-import { SyntaxBlock } from '@/shared/ui/SyntaxBlock'
+import type { UserMessagePreviewHost } from '../lib/user-message-preview-host-types'
+import { UserMessageJsonCard } from './UserMessageJsonCard'
 
-const MARKDOWN_REMARK_PLUGINS = [remarkGfmParse]
-const MARKDOWN_COMPONENTS = createSyntaxMarkdownComponents({
-  img: NonFetchingMarkdownImage,
-})
+const COPY_FEEDBACK_MS = 1_500
 
 function isJsonAttachment(name: string, mimeType?: string) {
   const lowerName = name.toLowerCase()
@@ -47,20 +31,25 @@ function AttachmentPreviewBody({
   attachment,
   text,
   truncated,
+  host,
 }: {
   readonly attachment: ChatAttachmentPreview
   readonly text: string
   readonly truncated: boolean
+  readonly host: UserMessagePreviewHost
 }) {
+  const { PlainTextBlock, SyntaxBlock } = host
+
   if (isJsonAttachment(attachment.name, attachment.mimeType)) {
     const parsed = truncated ? null : parseStructuredJsonObjectOrArray(text)
     if (parsed) {
       const { serialized, summary } = summarizeStructuredJson(parsed, text)
       return (
-        <StructuredJsonCard
+        <UserMessageJsonCard
           value={parsed}
           serialized={serialized}
           summary={summary}
+          host={host}
           alwaysExpanded
           bodyClassName="max-h-96"
         />
@@ -80,19 +69,12 @@ function AttachmentPreviewBody({
   if (isMarkdownAttachment(attachment.name, attachment.mimeType)) {
     return (
       <div className="prose prose-sm max-h-96 max-w-none overflow-auto rounded-lg border border-border bg-bg p-3 text-text-primary">
-        <ReactMarkdown
-          remarkPlugins={MARKDOWN_REMARK_PLUGINS}
-          rehypePlugins={safeMarkdownRehypePlugins}
-          urlTransform={safeMarkdownUrlTransform}
-          components={MARKDOWN_COMPONENTS}
-        >
-          {text}
-        </ReactMarkdown>
+        {host.renderMarkdown(text)}
       </div>
     )
   }
 
-  if (languageFromPath(attachment.name) !== 'text') {
+  if (host.languageFromPath(attachment.name) !== 'text') {
     return (
       <SyntaxBlock
         source={text}
@@ -128,16 +110,31 @@ function attachmentSubtitle(attachment: ChatAttachmentPreview) {
 /** Modal preview for non-image message attachments backed by persisted `extractedText`. */
 export function AttachmentPreviewModal({
   attachment,
+  host,
   onClose,
 }: {
   readonly attachment: ChatAttachmentPreview
+  readonly host: UserMessagePreviewHost
   readonly onClose: () => void
 }) {
   const headingId = useId()
-  const { copied, copy } = useCopyToClipboard()
+  const [copied, setCopied] = useState(false)
   const text = attachment.extractedText ?? ''
-  const truncated = isTruncatedAttachmentText(text)
+  const truncated = host.isTruncatedAttachmentText(text)
   const subtitle = attachmentSubtitle(attachment)
+  const { Button, ModalDialog, icons } = host
+  const { Check, Copy, FileText, X } = icons
+
+  useEffect(() => {
+    if (!copied) return
+    const timer = globalThis.setTimeout(() => setCopied(false), COPY_FEEDBACK_MS)
+    return () => globalThis.clearTimeout(timer)
+  }, [copied])
+
+  function handleCopy() {
+    host.copyText(text)
+    setCopied(true)
+  }
 
   return (
     <ModalDialog labelledBy={headingId} onClose={onClose} className="max-w-3xl p-0">
@@ -157,7 +154,7 @@ export function AttachmentPreviewModal({
               variant="secondary"
               size="xs"
               aria-label={`Copy ${attachment.name}`}
-              onClick={() => copy(text)}
+              onClick={handleCopy}
             >
               {copied ? <Check className="size-3.5 text-success" /> : <Copy className="size-3.5" />}
               <span>{copied ? 'Copied' : 'Copy'}</span>
@@ -175,11 +172,16 @@ export function AttachmentPreviewModal({
             role="status"
             className="rounded-md border border-border-light bg-bg-tertiary px-3 py-2 text-xs text-text-secondary"
           >
-            Showing the first {ATTACHMENT.MAX_EXTRACTED_TEXT_CHARS.toLocaleString('en-US')}{' '}
-            characters (truncated).
+            Showing the first {host.maxExtractedTextChars.toLocaleString('en-US')} characters
+            (truncated).
           </div>
         ) : null}
-        <AttachmentPreviewBody attachment={attachment} text={text} truncated={truncated} />
+        <AttachmentPreviewBody
+          attachment={attachment}
+          text={text}
+          truncated={truncated}
+          host={host}
+        />
       </div>
     </ModalDialog>
   )

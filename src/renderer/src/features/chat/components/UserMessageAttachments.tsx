@@ -1,11 +1,16 @@
 import type { ChatAttachmentPreview, UIMessage } from '@shared/types/chat-ui'
 import { isVideoFileName } from '@shared/utils/attachment-limits'
 import { FileDown, FileText, Image, Video } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { ATTACHMENT_TEXT_PREFIX } from '@/features/chat/lib/useAgentChat.utils'
+import { USER_MESSAGE_PREVIEW_HOST } from '@/features/chat/lib/user-message-preview-host'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { AttachmentPreviewModal } from './AttachmentPreviewModal'
+import { loadUserMessagePreviewChunk } from './user-message-preview-chunk-loader'
+
+const LazyAttachmentPreviewModal = lazy(() =>
+  loadUserMessagePreviewChunk().then((module) => ({ default: module.AttachmentPreviewModal })),
+)
 
 // The files a user message carries, as text parts the bubble shows as chips rather than prose.
 
@@ -158,10 +163,13 @@ export function UserMessageAttachmentChips({
         ))}
       </div>
       {previewAttachment ? (
-        <AttachmentPreviewModal
-          attachment={previewAttachment}
-          onClose={() => setPreviewAttachment(null)}
-        />
+        <Suspense fallback={null}>
+          <LazyAttachmentPreviewModal
+            attachment={previewAttachment}
+            host={USER_MESSAGE_PREVIEW_HOST}
+            onClose={() => setPreviewAttachment(null)}
+          />
+        </Suspense>
       ) : null}
     </>
   )

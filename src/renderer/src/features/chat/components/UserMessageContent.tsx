@@ -1,21 +1,42 @@
 import type { UIMessage } from '@shared/types/chat-ui'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { Children, cloneElement, isValidElement, type ReactNode, useState } from 'react'
+import {
+  Children,
+  cloneElement,
+  isValidElement,
+  lazy,
+  type ReactNode,
+  Suspense,
+  useState,
+} from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import { useUserMessageProseFold } from '@/features/chat/hooks/useUserMessageProseFold'
 import { remarkSessionLinks } from '@/features/chat/lib/remark-session-links'
+import { USER_MESSAGE_PREVIEW_HOST } from '@/features/chat/lib/user-message-preview-host'
 import { cn } from '@/shared/lib/cn'
 import { NonFetchingMarkdownImage } from '@/shared/lib/markdown-link-components'
 import { safeMarkdownRehypePlugins, safeMarkdownUrlTransform } from '@/shared/lib/markdown-safety'
 import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
-import { splitUserMessageJson } from '@/shared/lib/structured-json'
 import { createSyntaxMarkdownComponents } from '@/shared/lib/syntax/markdown-components'
 import { Button } from '@/shared/ui/Button'
-import { StructuredJsonCard } from '@/shared/ui/StructuredJsonCard'
 import { useChatDisplayTextFormatter } from './ChatDisplayPathContext'
 import { renderTextWithMentions } from './MentionText'
+import { loadUserMessagePreviewChunk } from './user-message-preview-chunk-loader'
+
+const MIN_JSON_CONTAINER_CHARS = 2
+
+const LazyUserMessageJsonPart = lazy(() =>
+  loadUserMessagePreviewChunk().then((module) => ({ default: module.UserMessageJsonPart })),
+)
+
+function mightEndWithJsonContainer(text: string) {
+  const trimmed = text.trim()
+  if (trimmed.length < MIN_JSON_CONTAINER_CHARS) return false
+  const lastChar = trimmed.at(-1)
+  return lastChar === '}' || lastChar === ']'
+}
 
 /**
  * People write prompts as typed text, not strict CommonMark: a single newline they type or paste
@@ -139,28 +160,24 @@ function UserMessagePartContent({
   readonly proseClassName: string
 }) {
   const formatDisplayText = useChatDisplayTextFormatter()
-  const splitJson = splitUserMessageJson(content)
-  if (!splitJson) {
-    return (
-      <FoldableUserProse className={proseClassName}>
-        <UserMarkdownBlock text={formatDisplayText(content)} />
-      </FoldableUserProse>
-    )
+  const renderProse = (text: string) => (
+    <FoldableUserProse className={proseClassName}>
+      <UserMarkdownBlock text={formatDisplayText(text)} />
+    </FoldableUserProse>
+  )
+
+  if (!mightEndWithJsonContainer(content)) {
+    return renderProse(content)
   }
 
   return (
-    <div className="flex min-w-0 flex-col gap-2">
-      {splitJson.preamble ? (
-        <FoldableUserProse className={proseClassName}>
-          <UserMarkdownBlock text={formatDisplayText(splitJson.preamble)} />
-        </FoldableUserProse>
-      ) : null}
-      <StructuredJsonCard
-        value={splitJson.parsed}
-        serialized={splitJson.serialized}
-        summary={splitJson.summary}
+    <Suspense fallback={renderProse(content)}>
+      <LazyUserMessageJsonPart
+        content={content}
+        host={USER_MESSAGE_PREVIEW_HOST}
+        renderProse={renderProse}
       />
-    </div>
+    </Suspense>
   )
 }
 

@@ -45,7 +45,7 @@ it('renders a video icon for video file attachment chips', () => {
   expect(screen.queryByRole('button', { name: 'Preview screen-recording.mp4' })).toBeNull()
 })
 
-it('opens a ModalDialog with Tree + Source view when clicking a JSON attachment chip', () => {
+it('opens a ModalDialog with Tree + Source view when clicking a JSON attachment chip', async () => {
   const jsonText = JSON.stringify({
     instructions: 'Fix rate limit countdown',
     context: [['discussion', JSON.stringify({ number: 767 })]],
@@ -67,7 +67,7 @@ it('opens a ModalDialog with Tree + Source view when clicking a JSON attachment 
 
   fireEvent.click(screen.getByRole('button', { name: 'Preview source-issue-767.json' }))
 
-  expect(screen.getByRole('heading', { name: 'source-issue-767.json' })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { name: 'source-issue-767.json' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Tree' })).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Source' })).toBeInTheDocument()
 
@@ -75,7 +75,7 @@ it('opens a ModalDialog with Tree + Source view when clicking a JSON attachment 
   expect(screen.queryByRole('heading', { name: 'source-issue-767.json' })).toBeNull()
 })
 
-it('shows a truncation notice and JSON source fallback for truncated JSON attachments', () => {
+it('shows a truncation notice and JSON source fallback for truncated JSON attachments', async () => {
   const truncatedJson = `{"instructions":"cut off mid-stream"${ATTACHMENT_TRUNCATED_MARKER}`
   const parts: Extract<UIMessage['parts'][number], { type: 'text' }>[] = [
     {
@@ -93,12 +93,12 @@ it('shows a truncation notice and JSON source fallback for truncated JSON attach
   render(<UserMessageAttachmentChips messageId="u4" parts={parts} />)
   fireEvent.click(screen.getByRole('button', { name: 'Preview huge.json' }))
 
-  expect(screen.getByRole('status')).toHaveTextContent(/12,000 characters/i)
+  expect(await screen.findByRole('status')).toHaveTextContent(/12,000 characters/i)
   expect(screen.queryByRole('button', { name: 'Tree' })).toBeNull()
   expect(screen.getByText(/cut off mid-stream/)).toBeInTheDocument()
 })
 
-it('renders markdown preview for .md attachments and keeps binary chips non-clickable', () => {
+it('renders markdown preview for .md attachments and keeps binary chips non-clickable', async () => {
   const parts: Extract<UIMessage['parts'][number], { type: 'text' }>[] = [
     {
       type: 'text',
@@ -125,6 +125,6 @@ it('renders markdown preview for .md attachments and keeps binary chips non-clic
 
   expect(screen.queryByRole('button', { name: 'Preview archive.zip' })).toBeNull()
   fireEvent.click(screen.getByRole('button', { name: 'Preview brief.md' }))
-  expect(screen.getByText('Issue Brief')).toBeInTheDocument()
+  expect(await screen.findByText('Issue Brief')).toBeInTheDocument()
   expect(screen.getByText('Try again now').tagName).toBe('STRONG')
 })
