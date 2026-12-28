@@ -188,7 +188,7 @@ function ProjectSessionRow({
   })
 
   return (
-    <div {...focus}>
+    <div {...focus} data-sidebar-session-group>
       <SessionListItem
         session={session}
         highlight={projectRowHighlight(session, state)}

@@ -1,11 +1,12 @@
-import { SessionId, SupportedModelId } from '@shared/types/brand'
-import type { SessionSummary } from '@shared/types/session'
+import { SessionBranchId, SessionId, SupportedModelId } from '@shared/types/brand'
+import type { PinnedSession, SessionBranch, SessionSummary } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
-import { useSessionStore } from '@/features/sessions/state'
+import { useSessionRemovalStore, useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { createRendererQueryClient } from '@/queries/query-client'
 import { useUIStore } from '@/shell/ui-store'
@@ -16,6 +17,20 @@ import { useSidebarViewStore } from '../../state/sidebar-view-store'
 import { Sidebar } from '../Sidebar'
 
 const PROJECT = '/repo/openwaggle'
+
+/** A main branch and another, so the Session shows its branch rows. */
+function branchesOf(id: string) {
+  return ['main', 'fix'].map((name) =>
+    fromPartial<SessionBranch>({
+      id: SessionBranchId(`${id}:${name}`),
+      sessionId: SessionId(id),
+      name,
+      isMain: name === 'main',
+      createdAt: 1,
+      updatedAt: 1,
+    }),
+  )
+}
 
 function session(id: string, title: string, updatedAt: number) {
   const made: SessionSummary = {
@@ -34,7 +49,7 @@ const ipc = vi.hoisted(() => ({
   archiveSession: vi.fn<() => Promise<void>>(),
   listSessionCatalogPage: vi.fn(),
   getSessionCatalogSessions: vi.fn(),
-  listPinnedSessions: vi.fn(async () => []),
+  listPinnedSessions: vi.fn<() => Promise<PinnedSession[]>>(),
   getGitStatus: vi.fn(),
 }))
 
@@ -61,6 +76,8 @@ function archive(name: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  ipc.listPinnedSessions.mockResolvedValue([])
+  useSessionRemovalStore.setState({ removals: new Map(), archives: new Map(), restores: new Map() })
   ipc.listSessionCatalogPage.mockImplementation(async (archived: boolean) => ({
     sessions: archived ? [] : SESSIONS,
   }))
@@ -96,6 +113,48 @@ describe('focus when an archived Session leaves the sidebar at the click', () =>
     await act(async () => answer.reject(new Error('Session is busy.')))
     await waitFor(() => expect(title('Second')).toBeInTheDocument())
     expect(document.activeElement).toBe(title('Third'))
+  })
+
+  it('moves to the next Session when its main branch’s menu archived it', async () => {
+    ipc.archiveSession.mockReturnValue(new Promise(() => undefined))
+    const sessions = SESSIONS.map((entry) =>
+      entry.title === 'Second' ? { ...entry, branches: branchesOf('b') } : entry,
+    )
+    ipc.listSessionCatalogPage.mockImplementation(async (archived: boolean) => ({
+      sessions: archived ? [] : sessions,
+    }))
+    useChatStore.setState({ sessions })
+    useSessionStore.setState({ sessions })
+    await renderSidebar()
+
+    const menu = await screen.findByRole('button', { name: 'Open branch actions for main' })
+    menu.focus()
+    fireEvent.click(menu)
+    const item = screen.getByRole('button', { name: 'Archive session' })
+    item.focus()
+    fireEvent.click(item)
+
+    expect(title('Second')).toBeNull()
+    expect(document.activeElement).toBe(title('Third'))
+  })
+
+  it('moves to the next pinned Session in the Pinned section', async () => {
+    ipc.archiveSession.mockReturnValue(new Promise(() => undefined))
+    const pins = SESSIONS.slice(0, 2).map((entry, index) =>
+      fromPartial<PinnedSession>({
+        sessionId: entry.id,
+        sortKey: `a${String(index)}`,
+        pinnedAt: 1,
+      }),
+    )
+    ipc.listPinnedSessions.mockResolvedValue(pins)
+    usePinnedSessionsStore.setState({ pins, hostPins: pins, pinsLoaded: true })
+    await renderSidebar()
+
+    archive('First')
+
+    expect(title('First')).toBeNull()
+    expect(document.activeElement).toBe(title('Second'))
   })
 
   it('leaves focus alone when it was not in the row', async () => {

@@ -28,6 +28,11 @@ function sessionRowTitle(row: Element) {
   return row.querySelector<HTMLElement>('[data-qa="sidebar-row-title-line"] button')
 }
 
+/** The Session row a branch row belongs to: its main branch's menu archives the whole Session. */
+function sessionRowOfBranch(element: Element) {
+  return element.closest('[data-sidebar-session-group]')?.querySelector('[data-session-id]') ?? null
+}
+
 export function Sidebar() {
   const controller = useSidebarController()
   // Each row shows its own working tree, so load status for every listed session's
@@ -66,6 +71,7 @@ export function Sidebar() {
   // An archived or deleted Session leaves its section at the click, with the focus it held.
   const focus = useLeavingRowFocus<HTMLDivElement>({
     rows: '[data-session-id]',
+    rowOf: sessionRowOfBranch,
     controlOf: sessionRowTitle,
     fallback: (list) =>
       list?.querySelector<HTMLElement>('[data-qa="sidebar-sections"] button') ?? null,
