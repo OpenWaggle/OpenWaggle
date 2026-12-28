@@ -19,8 +19,9 @@ function keyOf(url: string) {
  * The Sessions that link each shown row (story 37), archived ones left out: one read for the rows
  * of one group or host page, at most 100 addresses (a host page holds 50 rows), the rows' own
  * copies before their other copies. A joined row's second address counts toward the 100, so past
- * them a row shows only its own copy's Sessions. Until it answers a row shows none. A Session that links either copy
- * of a synced request links its row, once, and watches it when it watches either copy.
+ * them a row shows only its own copy's Sessions. Until it answers a row shows none. A Session that
+ * links either copy of a synced request links its row, once, and watches it when it watches either
+ * copy.
  */
 export function useRowsLinkedSessions(rows: readonly PullRequestRowData[]) {
   const keys = [...new Set(linkedSessionUrls(rows).flatMap((url) => keyOf(url) ?? []))]
