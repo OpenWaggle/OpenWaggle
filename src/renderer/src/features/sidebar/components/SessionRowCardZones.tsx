@@ -12,24 +12,12 @@ import { SessionLiveDuration } from './SessionLiveDuration'
 
 type RowStatus = ReturnType<typeof useSessionRowStatus>
 
-function AttentionTopPill({
-  status,
-  onSelect,
-}: {
-  readonly status: RowStatus
-  readonly onSelect: () => void
-}) {
+function AttentionTopPill({ status }: { readonly status: RowStatus }) {
   const StatusIcon = status.hasInterruptedRun ? AlertTriangle : status.StatusIcon
   return (
-    <Button
-      variant="unstyled"
-      type="button"
+    <span
       data-qa="sidebar-row-state"
-      onClick={(event) => {
-        event.stopPropagation()
-        onSelect()
-      }}
-      className="relative z-10 inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--row-color)_16%,transparent)] px-1.5 py-px font-semibold text-xs leading-tight transition-colors hover:bg-[color-mix(in_srgb,var(--row-color)_26%,transparent)]"
+      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--row-color)_16%,transparent)] px-1.5 py-px font-semibold text-xs leading-tight"
       style={{ color: status.stateColorVar }}
     >
       {StatusIcon === null ? null : <StatusIcon className="size-3 shrink-0" />}
@@ -37,7 +25,7 @@ function AttentionTopPill({
       <span aria-hidden="true" className="opacity-75">
         →
       </span>
-    </Button>
+    </span>
   )
 }
 
@@ -90,14 +78,12 @@ function SessionCardTopLead({
   session,
   status,
   prefs,
-  onSelect,
 }: {
   readonly session: SessionSummary
   readonly status: RowStatus
   readonly prefs: SidebarRowDisplayPrefs
-  readonly onSelect: () => void
 }) {
-  if (status.isAttention) return <AttentionTopPill status={status} onSelect={onSelect} />
+  if (status.isAttention) return <AttentionTopPill status={status} />
   if (status.isInFlight) {
     return <InFlightTopLead status={status} showDuration={prefs.showDuration} />
   }
@@ -122,12 +108,10 @@ export function SessionCardTopStrip({
   session,
   status,
   prefs,
-  onSelect,
 }: {
   readonly session: SessionSummary
   readonly status: RowStatus
   readonly prefs: SidebarRowDisplayPrefs
-  readonly onSelect: () => void
 }) {
   return (
     <div
@@ -135,7 +119,7 @@ export function SessionCardTopStrip({
       className="flex h-4 min-w-0 items-center justify-between gap-1.5"
     >
       <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-        <SessionCardTopLead session={session} status={status} prefs={prefs} onSelect={onSelect} />
+        <SessionCardTopLead session={session} status={status} prefs={prefs} />
       </div>
 
       <span
@@ -153,12 +137,10 @@ export function SessionCompactRightStatus({
   session,
   status,
   prefs,
-  onSelect,
 }: {
   readonly session: SessionSummary
   readonly status: RowStatus
   readonly prefs: SidebarRowDisplayPrefs
-  readonly onSelect: () => void
 }) {
   const StatusIcon = status.hasInterruptedRun ? AlertTriangle : status.StatusIcon
   const doneDuration = prefs.showDuration ? formatSessionDuration(status.lastTurnDurationMs) : ''
@@ -166,20 +148,14 @@ export function SessionCompactRightStatus({
 
   if (status.isAttention) {
     return (
-      <Button
-        variant="unstyled"
-        type="button"
+      <span
         data-qa="sidebar-row-state"
-        onClick={(event) => {
-          event.stopPropagation()
-          onSelect()
-        }}
-        className="relative z-10 inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--row-color)_16%,transparent)] px-1.5 py-px font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0 group-has-[[data-sidebar-hover-bar]:focus-within]:opacity-0"
+        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--row-color)_16%,transparent)] px-1.5 py-px font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0 group-has-[[data-sidebar-hover-bar]:focus-within]:opacity-0"
         style={{ color: status.stateColorVar }}
       >
         {StatusIcon === null ? null : <StatusIcon className="size-2.5 shrink-0" />}
         <span>{status.stateLabel}</span>
-      </Button>
+      </span>
     )
   }
 

@@ -17,6 +17,7 @@ import {
 import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
+import { useSidebarViewStore } from '../state/sidebar-view-store'
 
 interface SidebarParallelWaggleGroupProps {
   readonly group: ParallelWaggleGroupSummary
@@ -96,6 +97,7 @@ export function SidebarParallelWaggleGroup({
   const status = groupStatusLabel(group.status)
 
   const isRunning = group.status === 'running'
+  const showTint = useSidebarViewStore((state) => state.rowDisplayPrefs.showTint)
   const groupStyle: React.CSSProperties & { '--row-color': string } = {
     '--row-color': 'var(--color-review)',
   }
@@ -134,7 +136,9 @@ export function SidebarParallelWaggleGroup({
         </Button>
         <ProviderIconStack providers={groupProviders(group)} />
         <GroupStatusGlyph status={group.status} />
-        {isRunning ? <span aria-hidden="true" className="sidebar-card-shimmer" /> : null}
+        {isRunning && showTint ? (
+          <span aria-hidden="true" className="sidebar-card-shimmer" />
+        ) : null}
       </div>
       {expanded ? (
         <MemberRows

@@ -185,7 +185,6 @@ export function SidebarProjectGroupSection({
             activeSessionId={
               renderState.activeSessionId === null ? null : String(renderState.activeSessionId)
             }
-            activeHiveRootId={renderState.activeHiveRootId}
             {...(renderState.isOnSidebarPage === undefined
               ? {}
               : { isOnSidebarPage: renderState.isOnSidebarPage })}

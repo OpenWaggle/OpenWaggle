@@ -14,6 +14,14 @@ import {
   WORKTREE,
 } from './SessionListItem.two-line.test-utils'
 
+const { isSessionPoppedOutMock } = vi.hoisted(() => ({
+  isSessionPoppedOutMock: vi.fn(() => false),
+}))
+
+vi.mock('@/features/session-pop-out', () => ({
+  useIsSessionPoppedOut: isSessionPoppedOutMock,
+}))
+
 vi.mock('@/shared/lib/ipc', () => ({
   api: {
     getGitStatus: vi.fn(),
@@ -24,6 +32,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 
 describe('SessionListItem auto-fold guards and focus visibility', () => {
   beforeEach(() => {
+    isSessionPoppedOutMock.mockReturnValue(false)
     useGitStore.setState({ statusByWorkingPath: {} })
     useSessionStatusStore.setState({
       statuses: new Map(),
@@ -105,6 +114,31 @@ describe('SessionListItem auto-fold guards and focus visibility', () => {
     })
     renderRow(session({ workspaceKind: 'worktree', worktreePath: WORKTREE }))
     expect(qaOne('sidebar-session-row')).toHaveAttribute('data-density', 'card')
+  })
+
+  it('keeps an idle popped-out card unfolded so the Popped out indicator remains visible', () => {
+    isSessionPoppedOutMock.mockReturnValue(true)
+
+    renderRow(session())
+
+    expect(qaOne('sidebar-session-row')).toHaveAttribute('data-density', 'card')
+    expect(qaOne('sidebar-row-popped-out')).not.toBeNull()
+  })
+
+  it('renders attention pills as non-interactive spans so rows do not duplicate the activation button', () => {
+    useSessionStatusStore.setState({
+      statuses: new Map([[SESSION_ID, 'awaiting-input']]),
+      completedAt: new Map(),
+      lastVisitedAt: new Map(),
+      phases: new Map(),
+    })
+
+    const card = renderRow(session(), { density: 'card' })
+    expect(qaOne('sidebar-row-state')?.tagName).toBe('SPAN')
+    card.unmount()
+
+    renderRow(session(), { density: 'compact' })
+    expect(qaOne('sidebar-row-state')?.tagName).toBe('SPAN')
   })
 
   it('keeps Compact status pills and 3-Zone timestamps visible when the title button is focused', () => {

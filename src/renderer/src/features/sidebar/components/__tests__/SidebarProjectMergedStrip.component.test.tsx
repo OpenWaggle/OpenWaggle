@@ -154,27 +154,33 @@ describe('SidebarProjectMergedStrip and useAutoArchiveMergedSessions', () => {
     expect(screen.queryByRole('button', { name: 'Archive' })).toBeNull()
   })
 
-  it('keeps Host-committed sessions in succeededIds even if workspace cleanup fails, departs an active Hive root, and stays on a Sidebar page', async () => {
+  it('keeps Host-committed sessions in succeededIds even if workspace cleanup fails, departs an unpinned active Worker via activeSessionTree, and stays on a Sidebar page', async () => {
     const WORKER_ID = SessionId('worker-1')
     archiveWorkspaceOwnerMock.mockRejectedValueOnce(new Error('panel cleanup failed'))
+    // Catalog (`chat.sessions` and `sessionStore.sessions`) omits unpinned Workers; only
+    // `activeSessionTree.session` carries the Worker's lineage.
     useChatStore.setState({
       activeSessionId: WORKER_ID,
-      sessions: [
-        fromPartial<SessionSummary>({
+      sessions: [],
+      loadSessions: vi.fn(async () => undefined),
+    })
+    useSessionStore.setState({
+      sessions: [],
+      activeSessionTree: fromPartial({
+        session: fromPartial<SessionSummary>({
           id: WORKER_ID,
-          title: 'Active worker',
+          title: 'Active unpinned worker',
           projectPath: '/repo',
           lineage: fromPartial({ role: 'worker', hiveRootSessionId: S1 }),
         }),
-      ],
+      }),
       loadSessions: vi.fn(async () => undefined),
     })
 
     renderWithQueryClient(
       <SidebarProjectMergedStrip
         sessions={[makeSession(S1), makeSession(S2)]}
-        activeSessionId={String(WORKER_ID)}
-        activeHiveRootId={String(S1)}
+        activeSessionId={null}
         isOnSidebarPage={() => true}
         stateOf={() => 'idle'}
         workerAttentionOf={() => NO_QUEEN_WORKER_ATTENTION}

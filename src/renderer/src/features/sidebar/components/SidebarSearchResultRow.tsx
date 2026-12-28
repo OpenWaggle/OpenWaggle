@@ -1,5 +1,7 @@
 import { SessionId } from '@shared/types/brand'
+import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
 import type { SessionSummary } from '@shared/types/session'
+import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import { useState } from 'react'
 import { useSessionPrefetchIntent } from '@/features/chat/hooks'
 import { SessionTitleInput, useSessionTitleRename } from '@/features/session-title'
@@ -11,9 +13,9 @@ import { useSessionRowStatus } from '../hooks/useSessionRowStatus'
 import { sessionRowMenuState } from '../lib/session-row-menu-state'
 import type { SidebarSessionActions } from '../model'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionItemContextMenu } from './SessionItemContextMenu'
-import { SessionRowChangeRequest } from './SessionRowChangeRequest'
 import { SessionRowGlyph } from './SessionRowParts'
 
 interface SidebarSearchResultRowProps {
@@ -44,6 +46,45 @@ function searchRowSurfaceClass(input: {
       ? 'sidebar-card-needs-me'
       : 'border-border bg-bg-tertiary/60 hover:border-border-light hover:bg-bg-hover',
     input.isAttention && !input.showTint ? 'shadow-[inset_2.5px_0_0_var(--row-color)]' : null,
+  )
+}
+
+function changeRequestBadgeStyle(state: LinkedChangeRequestGlyph['state']) {
+  if (state === 'merged') return { Icon: GitMerge, tone: 'text-review', word: 'Merged' }
+  if (state === 'draft') {
+    return { Icon: GitPullRequestDraft, tone: 'text-text-muted', word: 'Draft' }
+  }
+  if (state === 'closed') {
+    return { Icon: GitPullRequestClosed, tone: 'text-error-text', word: 'Closed' }
+  }
+  if (state === 'open') return { Icon: GitPullRequest, tone: 'text-success', word: 'Open' }
+  return { Icon: GitPullRequest, tone: 'text-text-tertiary', word: '' }
+}
+
+/**
+ * Read-only change-request badge for combobox `role="option"` rows: never nests an interactive
+ * `<button>` or `<HoverCard>` inside the option button.
+ */
+function SearchResultChangeRequestBadge({ session }: { readonly session: SessionSummary }) {
+  const row = useSidebarChangeRequestStore((state) => state.rows.get(session.id))
+  if (row === undefined) return null
+  const { main, count } = row
+  const badge = changeRequestBadgeStyle(main.state)
+  const num = main.number === null ? '' : `#${String(main.number)}`
+  const words = [num, badge.word].filter(Boolean).join(' ')
+  return (
+    <span
+      data-qa="sidebar-search-change-request"
+      className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-text-tertiary"
+    >
+      <badge.Icon aria-hidden="true" className={cn('size-3 shrink-0', badge.tone)} />
+      {words !== '' || count > 1 ? (
+        <span>
+          {words}
+          {count > 1 ? `${words === '' ? '' : ' '}+${String(count - 1)}` : ''}
+        </span>
+      ) : null}
+    </span>
   )
 }
 
@@ -92,7 +133,7 @@ function SearchResultRowContent({
             <span className="min-w-0 truncate font-mono text-text-muted">{gitBranch}</span>
           ) : null}
         </span>
-        {prefs.showChangeRequest ? <SessionRowChangeRequest session={session} detailed /> : null}
+        {prefs.showChangeRequest ? <SearchResultChangeRequestBadge session={session} /> : null}
       </span>
       {status.isInFlight && prefs.showTint ? (
         <span aria-hidden="true" className="sidebar-card-shimmer" />

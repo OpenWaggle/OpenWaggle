@@ -2,6 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useId, useState } from 'react'
 import { useSessionPrefetchIntent } from '@/features/chat/hooks'
+import { useIsSessionPoppedOut } from '@/features/session-pop-out'
 import { useSessionTitleRename } from '@/features/session-title'
 import { useRunningTerminalCount } from '@/features/terminal'
 import { cn } from '@/shared/lib/cn'
@@ -68,6 +69,11 @@ function useRowContextMenu() {
   }
 }
 
+function hasFoldBlockingSessionMeta(session: SessionSummary, projectLabel: string) {
+  const hasQueenWorkers = session.lineage?.role === 'queen' && session.lineage.directWorkerCount > 0
+  return hasQueenWorkers || projectLabel !== '' || session.followUpEditHeldAt !== undefined
+}
+
 function useIsFoldedQuietIdle(input: {
   readonly session: SessionSummary
   readonly isIdle: boolean
@@ -78,6 +84,7 @@ function useIsFoldedQuietIdle(input: {
   readonly showWorkerParent: boolean
 }) {
   const autoFold = useSidebarViewStore((state) => state.rowDisplayPrefs.autoFoldQuietIdle)
+  const isPoppedOut = useIsSessionPoppedOut(input.session.id)
   const gitIndicator = useSessionGitIndicator(input.session)
   const worktreeDiff = useSessionWorktreeDiff(input.session)
   const terminalCount = useRunningTerminalCount(String(input.session.id))
@@ -89,21 +96,18 @@ function useIsFoldedQuietIdle(input: {
     !autoFold ||
     !input.isIdle ||
     input.isActive ||
+    isPoppedOut ||
     input.hasPinnedShortcut ||
     input.showWorkerParent
   ) {
     return false
   }
-  const hasQueenWorkers =
-    input.session.lineage?.role === 'queen' && input.session.lineage.directWorkerCount > 0
   return (
     !hasChangeRequest &&
-    !hasQueenWorkers &&
     gitIndicator.label === '' &&
     worktreeDiff === null &&
     terminalCount === 0 &&
-    input.projectLabel === '' &&
-    input.session.followUpEditHeldAt === undefined
+    !hasFoldBlockingSessionMeta(input.session, input.projectLabel)
   )
 }
 

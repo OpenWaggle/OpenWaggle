@@ -192,7 +192,7 @@ export function SessionRowHoverInspector({
   return (
     <div
       data-qa="sidebar-row-hover-inspector"
-      className="flex w-75 flex-col gap-2.5 p-3 text-xs text-text-secondary"
+      className="flex w-full flex-col gap-2.5 p-3 text-xs text-text-secondary"
     >
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold text-xs uppercase tracking-wider text-text-muted">

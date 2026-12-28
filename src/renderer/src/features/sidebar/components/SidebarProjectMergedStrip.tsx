@@ -5,12 +5,13 @@ import { useNavigate } from '@tanstack/react-router'
 import { Sparkles } from 'lucide-react'
 import { useState } from 'react'
 import { useChatStore } from '@/features/chat/state'
+import { useSessionStore } from '@/features/sessions/state'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
 import { archiveMergedSessionsWithUndo } from '../hooks/sidebar-action-utils'
 import { eligibleMergedCleanupSessions } from '../lib/sidebar-merged-cleanup'
 import type { SidebarRowState } from '../lib/sidebar-row-state'
-import type { QueenWorkerAttention } from '../lib/worker-attention'
+import { hiveHomeQueenId, type QueenWorkerAttention } from '../lib/worker-attention'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
@@ -23,7 +24,6 @@ import { useSidebarViewStore } from '../state/sidebar-view-store'
 export function SidebarProjectMergedStrip({
   sessions,
   activeSessionId,
-  activeHiveRootId = null,
   isOnSidebarPage,
   stateOf,
   workerAttentionOf,
@@ -31,7 +31,6 @@ export function SidebarProjectMergedStrip({
 }: {
   readonly sessions: readonly SessionSummary[]
   readonly activeSessionId: string | null
-  readonly activeHiveRootId?: string | null
   readonly isOnSidebarPage?: () => boolean
   readonly stateOf: (session: SessionSummary) => SidebarRowState
   readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention
@@ -84,18 +83,25 @@ export function SidebarProjectMergedStrip({
       onArchivedIds: (succeededIds) => {
         const chat = useChatStore.getState()
         const liveActive = chat.activeSessionId
+        const sessionsState = useSessionStore.getState()
+        const activeTreeSession =
+          sessionsState.activeSessionTree?.session.id === liveActive
+            ? sessionsState.activeSessionTree.session
+            : undefined
         const activeSession =
           liveActive === null
             ? undefined
-            : chat.sessions.find((item) => String(item.id) === String(liveActive))
-        const liveActiveRootId =
-          activeSession?.lineage?.role === 'worker'
-            ? String(activeSession.lineage.hiveRootSessionId)
-            : activeHiveRootId
+            : (chat.sessions.find((item) => String(item.id) === String(liveActive)) ??
+              sessionsState.sessions.find((item) => String(item.id) === String(liveActive)) ??
+              activeTreeSession)
+        const liveActiveRootId = hiveHomeQueenId(activeSession)
         const departedActive =
           (liveActive !== null && succeededIds.some((id) => String(id) === String(liveActive))) ||
           (liveActiveRootId !== null && succeededIds.some((id) => String(id) === liveActiveRootId))
         if (departedActive) {
+          if (sessionsState.draftBranch) {
+            sessionsState.clearDraftBranchForSession(sessionsState.draftBranch.sessionId)
+          }
           useChatStore.getState().setActiveSession(null)
           if (!isOnSidebarPage?.()) {
             void navigate({ to: '/' })

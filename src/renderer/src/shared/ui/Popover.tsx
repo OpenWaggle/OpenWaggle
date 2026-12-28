@@ -28,8 +28,11 @@ const placementClasses: Record<PopoverPlacement, string> = {
   'right-start': 'top-0 left-full ml-2',
 }
 
-function resolvePlacementClass(placement: PopoverPlacement | PanelPlacer) {
-  return typeof placement === 'function' ? null : placementClasses[placement]
+function resolvePlacementClass(placement: PopoverPlacement | PanelPlacer, escapeClipping: boolean) {
+  if (typeof placement === 'function') {
+    return escapeClipping ? null : placementClasses['bottom-start']
+  }
+  return placementClasses[placement]
 }
 
 interface PopoverProps {
@@ -44,7 +47,7 @@ interface PopoverProps {
   /**
    * Dropdown placement relative to the trigger. A panel that would draw past the window's edge, or
    * past an ancestor that clips it, moves to the trigger's other edge or side instead
-   * (`useKeepPanelInsideWindow`).
+   * (`useKeepPanelInsideWindow`). Custom `PanelPlacer` functions require `escapeClipping`.
    */
   placement?: PopoverPlacement | PanelPlacer
   /** Keep menus usable inside clipped or scrolling panels through the native top layer. */
@@ -242,7 +245,7 @@ export function Popover({
    */
   const panelClass = cn(
     'no-drag absolute z-50 cursor-default rounded-lg border border-border-light bg-bg-secondary shadow-lg',
-    resolvePlacementClass(placement),
+    resolvePlacementClass(placement, escapeClipping),
     className,
   )
 

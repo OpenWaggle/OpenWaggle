@@ -97,7 +97,7 @@ export function SessionRowLines({
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
       {layout.density === 'card' ? (
-        <SessionCardTopStrip session={session} status={status} prefs={prefs} onSelect={onSelect} />
+        <SessionCardTopStrip session={session} status={status} prefs={prefs} />
       ) : null}
 
       <SessionRowTitle
@@ -109,12 +109,7 @@ export function SessionRowLines({
         {...(layout.density === 'compact'
           ? {
               trailing: (
-                <SessionCompactRightStatus
-                  session={session}
-                  status={status}
-                  prefs={prefs}
-                  onSelect={onSelect}
-                />
+                <SessionCompactRightStatus session={session} status={status} prefs={prefs} />
               ),
             }
           : {})}
