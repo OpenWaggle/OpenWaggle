@@ -21,7 +21,6 @@ interface ArchivedItemRowProps {
   readonly selected: boolean
   /** The selection is full: this row can be deselected but not added. */
   readonly selectionFull: boolean
-  readonly pending: boolean
   readonly actions: ArchivedItemRowActions
 }
 
@@ -58,7 +57,6 @@ export function ArchivedItemRow({
   searchedText,
   selected,
   selectionFull,
-  pending,
   actions,
 }: ArchivedItemRowProps) {
   const isBranch = item.ref.kind === 'branch'
@@ -110,7 +108,6 @@ export function ArchivedItemRow({
           type="button"
           variant="secondary"
           size="xs"
-          disabled={pending}
           leftIcon={<RotateCcw aria-hidden="true" className="size-3.5" />}
           onClick={() => actions.restore(item)}
           aria-label={`Restore ${item.title}`}
@@ -132,7 +129,6 @@ export function ArchivedItemRow({
             type="button"
             variant="ghost"
             size="icon-sm"
-            disabled={pending}
             onClick={() => actions.remove(item)}
             aria-label={`Delete ${item.title} permanently`}
             title="Delete permanently"

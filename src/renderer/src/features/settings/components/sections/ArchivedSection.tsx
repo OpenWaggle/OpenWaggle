@@ -6,7 +6,10 @@ import {
 import { Button } from '@/shared/ui/Button'
 import { useArchivedItemActions } from '../../hooks/useArchivedItemActions'
 import { type ArchivedItemsList, useArchivedItemsList } from '../../hooks/useArchivedItemsList'
-import { useArchivedItemsSelection } from '../../hooks/useArchivedItemsSelection'
+import {
+  type ArchivedItemsSelection,
+  useArchivedItemsSelection,
+} from '../../hooks/useArchivedItemsSelection'
 import { hasArchivedFacetFilter, isSearching } from '../../lib/archived-items-view'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { ArchivedEmptyState } from './ArchivedEmptyState'
@@ -19,12 +22,6 @@ import { ArchivedToolbar } from './archived/ArchivedToolbar'
 function describeQueryError(error: Error | null) {
   if (!error) return null
   return error.message.trim() || 'Failed to load archived items.'
-}
-
-/** Titles of the loaded items, for naming what a restore brought back. */
-function titled(refs: readonly ArchivedItemRef[], items: readonly ArchivedItem[]) {
-  const titles = new Map(items.map((item) => [archivedItemKey(item.ref), item.title] as const))
-  return refs.map((ref) => ({ ref, title: titles.get(archivedItemKey(ref)) ?? '' }))
 }
 
 /** Whether the one session among `refs` is a loaded Chat: a session with no project (ADR 0076). */
@@ -50,9 +47,15 @@ function NoMatches({ list }: { readonly list: ArchivedItemsList }) {
 }
 
 /** The toolbar, the results (or why there are none), and the selection bar. */
-function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
-  const selection = useArchivedItemsSelection(list.items, JSON.stringify([list.filter, list.sort]))
-  const actions = useArchivedItemActions(selection.forget)
+function ArchivedBrowser({
+  list,
+  selection,
+  actions,
+}: {
+  readonly list: ArchivedItemsList
+  readonly selection: ArchivedItemsSelection
+  readonly actions: ReturnType<typeof useArchivedItemActions>
+}) {
   const queryError = describeQueryError(list.error)
   const showLoading = list.isPending && !queryError
   const showNoMatches = !list.isPending && !queryError && list.items.length === 0
@@ -72,21 +75,18 @@ function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
         <ArchivedResults
           list={list}
           selection={selection}
-          pending={actions.pending}
           actions={{
             toggle: selection.toggle,
-            restore: (item) => actions.restore([item]),
+            restore: (item) => actions.restore([item.ref]),
             open: (item) => actions.open(item.ref),
             remove: (item) =>
               void actions.remove([item.ref], onlySessionIsChat([item.ref], list.items)),
           }}
         />
       ) : null}
-      {actions.pendingDelete ? <ArchivedDeleteDialog pending={actions.pendingDelete} /> : null}
       <ArchivedSelectionBar
         selection={selection}
-        pending={actions.pending}
-        onRestore={() => actions.restore(titled(selection.selected, list.items))}
+        onRestore={() => actions.restore(selection.selected)}
         onDelete={() =>
           void actions.remove(selection.selected, onlySessionIsChat(selection.selected, list.items))
         }
@@ -101,6 +101,10 @@ function ArchivedBrowser({ list }: { readonly list: ArchivedItemsList }) {
  */
 export function ArchivedSection() {
   const list = useArchivedItemsList()
+  // Held here, not in the browser: restoring or deleting the last items shows the empty state at
+  // the click, and the reason for any the Host kept, with their selection, must outlive it.
+  const selection = useArchivedItemsSelection(list.items, list.scope)
+  const actions = useArchivedItemActions(list, selection)
   const filtered = isSearching(list.view) || hasArchivedFacetFilter(list.view)
   const archiveIsEmpty =
     !list.isPending && !list.error && list.total === 0 && !filtered && !list.isPlaceholderData
@@ -113,7 +117,15 @@ export function ArchivedSection() {
           Sessions and branches removed from normal navigation. Restore them to bring them back.
         </p>
       </div>
-      {archiveIsEmpty ? <ArchivedEmptyState /> : <ArchivedBrowser list={list} />}
+      {archiveIsEmpty ? (
+        <>
+          {actions.actionError ? <ArchivedErrorAlert message={actions.actionError} /> : null}
+          <ArchivedEmptyState />
+        </>
+      ) : (
+        <ArchivedBrowser list={list} selection={selection} actions={actions} />
+      )}
+      {actions.pendingDelete ? <ArchivedDeleteDialog pending={actions.pendingDelete} /> : null}
     </SettingsSectionContainer>
   )
 }
