@@ -99,7 +99,7 @@ describe('promptRailKeys', () => {
     const optimisticRow: ChatRow = {
       type: 'message',
       message: {
-        id: 'user-optimistic-3',
+        id: 'optimistic-user-3',
         role: 'user',
         parts: [{ type: 'text', content: 'third prompt' }],
         metadata: { sessionNodeId: 'u3' },
@@ -113,7 +113,7 @@ describe('promptRailKeys', () => {
     expect(promptRailKeys(earlier, loadedRows, chatRowKeys(loadedRows), PROMPT_RAIL_HOST)).toEqual([
       'message:u1',
       'message:u2',
-      'message:user-optimistic-3',
+      'message:optimistic-user-3',
       'message:u4',
     ])
   })

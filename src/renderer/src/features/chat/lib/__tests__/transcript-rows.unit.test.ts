@@ -1,10 +1,10 @@
 import type { UIMessage } from '@shared/types/chat-ui'
 import { describe, expect, it } from 'vitest'
 import { chatRowKeys } from '../transcript-row-keys'
-import { turnHasWork } from '../transcript-rows'
+import { resolveTranscriptRowKey, turnHasWork } from '../transcript-rows'
 import type { ChatRow } from '../types-chat-row'
 
-function message(id: string, role: UIMessage['role'], toolCall = false) {
+function message(id: string, role: UIMessage['role'], toolCall = false, sessionNodeId?: string) {
   const row: ChatRow = {
     type: 'message',
     message: {
@@ -13,6 +13,7 @@ function message(id: string, role: UIMessage['role'], toolCall = false) {
       parts: toolCall
         ? [{ type: 'tool-call', id: `${id}-tool`, name: 'read', arguments: '{}', state: 'done' }]
         : [{ type: 'text', content: id }],
+      ...(sessionNodeId ? { metadata: { sessionNodeId } } : {}),
     },
     isStreaming: false,
     isRunActive: true,
@@ -57,5 +58,27 @@ describe('turnHasWork', () => {
 
   it('is false when the sent row is not in the list', () => {
     expect(hasWork([message('a1', 'assistant', true)], 'u1')).toBe(false)
+  })
+})
+
+describe('resolveTranscriptRowKey', () => {
+  it('returns the target key directly when it is already present', () => {
+    const rows = [message('u1', 'user'), message('a1', 'assistant')]
+    const keys = chatRowKeys(rows)
+    expect(resolveTranscriptRowKey('message:u1', rows, keys)).toBe('message:u1')
+  })
+
+  it('resolves a persisted node key to the reconciled optimistic row key', () => {
+    const rows = [message('optimistic-user-1', 'user', false, 'node-1'), message('a1', 'assistant')]
+    const keys = chatRowKeys(rows)
+    expect(resolveTranscriptRowKey('message:node-1', rows, keys)).toBe('message:optimistic-user-1')
+  })
+
+  it('leaves non-message keys, empty message prefixes, and unmatched keys unchanged', () => {
+    const rows = [message('optimistic-user-1', 'user', false, 'node-1')]
+    const keys = chatRowKeys(rows)
+    expect(resolveTranscriptRowKey('waggle:w1', rows, keys)).toBe('waggle:w1')
+    expect(resolveTranscriptRowKey('message:', rows, keys)).toBe('message:')
+    expect(resolveTranscriptRowKey('message:missing', rows, keys)).toBe('message:missing')
   })
 })

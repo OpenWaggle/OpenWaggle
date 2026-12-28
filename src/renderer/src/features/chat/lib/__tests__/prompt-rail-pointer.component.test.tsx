@@ -298,10 +298,10 @@ describe('PromptRail input', () => {
       const world = railWorld({ prompts: 12, unmounted: 12 })
       world.rail.handlers.onClick({ detail: 0, target: world.marker(2) })
       world.transcript.resolveKey.mockImplementation((key) =>
-        key === 'message:u2' ? 'message:user-optimistic-2' : key,
+        key === 'message:u2' ? 'message:optimistic-user-2' : key,
       )
       const row = document.createElement('div')
-      row.setAttribute('data-transcript-row-key', 'message:user-optimistic-2')
+      row.setAttribute('data-transcript-row-key', 'message:optimistic-user-2')
       const bubble = document.createElement('div')
       bubble.setAttribute('data-user-message-bubble', '')
       bubble.animate = vi.fn()

@@ -7,6 +7,7 @@ import { rowKeyNodeId, type TranscriptRemoteHistory } from '../lib/transcript-re
  */
 function useRemoteAnchorLoad(
   anchorKey: string | null,
+  attempt: number,
   keys: readonly string[],
   remoteHistory: TranscriptRemoteHistory | null | undefined,
 ) {
@@ -20,10 +21,11 @@ function useRemoteAnchorLoad(
       requested.current = null
       return
     }
-    if (requested.current === nodeId) return
-    requested.current = nodeId
+    const requestKey = `${String(attempt)}:${nodeId}`
+    if (requested.current === requestKey) return
+    requested.current = requestKey
     loadThrough(nodeId)
-  }, [nodeId, loadThrough])
+  }, [attempt, nodeId, loadThrough])
 }
 
 /**
@@ -32,12 +34,13 @@ function useRemoteAnchorLoad(
  */
 export function useTranscriptRemoteHistory(
   anchorKey: string | null,
+  attempt: number,
   keys: readonly string[],
   input: { readonly remoteHistory?: TranscriptRemoteHistory | null },
   transcriptWindow: { readonly hasEarlier: boolean; readonly loadEarlier: () => void },
 ) {
   const remoteHistory = input.remoteHistory ?? null
-  useRemoteAnchorLoad(anchorKey, keys, remoteHistory)
+  useRemoteAnchorLoad(anchorKey, attempt, keys, remoteHistory)
   const hasEarlier = transcriptWindow.hasEarlier || remoteHistory?.hasEarlier === true
   const loadEarlier = () => {
     if (transcriptWindow.hasEarlier) transcriptWindow.loadEarlier()

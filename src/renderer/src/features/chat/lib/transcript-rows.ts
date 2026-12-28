@@ -9,8 +9,8 @@ const MESSAGE_ROW_KEY_PREFIX = 'message:'
  *
  * Prompts above the loaded window and saved reading positions name rows by persisted Session node
  * id (`message:<nodeId>`), while a message sent earlier in the same window can still keep its
- * reconciled optimistic id (`message:user-...`) with `metadata.sessionNodeId` pointing at that
- * node. Returning the row's live key lets the window, restore and bubble flash find it.
+ * reconciled optimistic id (`message:optimistic-user-...`) with `metadata.sessionNodeId` pointing
+ * at that node. Returning the row's live key lets the window, restore and bubble flash find it.
  */
 export function resolveTranscriptRowKey(
   targetKey: string,

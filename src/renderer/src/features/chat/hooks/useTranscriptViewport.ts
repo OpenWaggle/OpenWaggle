@@ -1,5 +1,9 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
-import { savedReadingPosition, TranscriptViewportSession } from '../lib/transcript-viewport-session'
+import {
+  type PendingRestoreRequest,
+  savedReadingPosition,
+  TranscriptViewportSession,
+} from '../lib/transcript-viewport-session'
 
 /**
  * Connects one transcript viewport to React (ADR 0036).
@@ -11,15 +15,16 @@ export function useTranscriptViewport(positionKey: string, hasRows: boolean) {
   const [showScrollToBottom, setShowScrollToBottom] = useState(false)
   const [showScrollbar, setShowScrollbar] = useState(false)
   const [boundsLikeFollower, setBoundsLikeFollower] = useState(true)
-  const [pendingRestoreKey, setPendingRestoreKey] = useState(
-    () => savedReadingPosition(positionKey)?.key ?? null,
-  )
+  const [pendingRestore, setPendingRestore] = useState<PendingRestoreRequest | null>(() => {
+    const key = savedReadingPosition(positionKey)?.key
+    return key ? { key, attempt: 0 } : null
+  })
   const [session] = useState(
     () =>
       new TranscriptViewportSession(positionKey, {
         setShowScrollToBottom,
         setShowScrollbar,
-        setPendingRestoreKey,
+        setPendingRestore,
         setBoundsLikeFollower,
       }),
   )
@@ -45,5 +50,5 @@ export function useTranscriptViewport(positionKey: string, hasRows: boolean) {
 
   useEffect(() => () => session.dispose(), [session])
 
-  return { session, showScrollToBottom, showScrollbar, pendingRestoreKey, boundsLikeFollower }
+  return { session, showScrollToBottom, showScrollbar, pendingRestore, boundsLikeFollower }
 }

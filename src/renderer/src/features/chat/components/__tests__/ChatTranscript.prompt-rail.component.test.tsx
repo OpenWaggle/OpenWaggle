@@ -15,6 +15,7 @@ import {
   windowedWorkspace,
 } from '../../lib/__tests__/prompt-rail.fixtures'
 import { stubMotionPreference } from '../../lib/__tests__/prompt-rail-dom.fixtures'
+import { readingPositionKey, storeReadingPosition } from '../../lib/transcript-reading-positions'
 import { remoteTranscriptHistory } from '../../lib/transcript-remote-history'
 import type { ChatTranscriptSectionState } from '../../model'
 import { ChatTranscript } from '../ChatTranscript'
@@ -212,7 +213,7 @@ describe('ChatTranscript prompt rail', () => {
     expect(loadThrough).toHaveBeenCalledWith(RAIL_SESSION_ID, 'old-1')
 
     const reconciledEarlier: UIMessage = {
-      id: 'user-optimistic-1',
+      id: 'optimistic-user-1',
       role: 'user',
       parts: [{ type: 'text', content: 'earlier prompt' }],
       metadata: { sessionNodeId: 'old-1' },
@@ -238,13 +239,13 @@ describe('ChatTranscript prompt rail', () => {
     )
     act(() => layout.flushScroll())
 
-    expect(layout.rowTop('message:user-optimistic-1')).toBe(24)
-    expect(layout.mode()).toBe('anchored:message:user-optimistic-1')
+    expect(layout.rowTop('message:optimistic-user-1')).toBe(24)
+    expect(layout.mode()).toBe('anchored:message:optimistic-user-1')
   })
 
-  it('retries loading an earlier prompt after an interrupted jump', async () => {
-    // Regression: useRemoteAnchorLoad never cleared its requested ref when the restore settled,
-    // so clicking the same remote marker again never called loadThrough.
+  it('retries loading an earlier prompt when re-clicked on an idle Session or after interruption', async () => {
+    // Regression: useRemoteAnchorLoad retained requested.current across a settled restore or a
+    // repeated click on an idle Session, so clicking the same remote marker again never retried.
     const path: PathNode[] = [
       ['old-1', 'user_message', 'the first prompt'],
       ['old-a1', 'assistant_message', 'the first answer'],
@@ -262,12 +263,36 @@ describe('ChatTranscript prompt rail', () => {
     fireEvent.click(markers()[0] ?? document.body, { detail: 0 })
     expect(loadThrough).toHaveBeenCalledTimes(1)
 
-    // Reader scrolls away before the load lands, cancelling the pending restore.
+    // Re-clicking the same marker on an idle Session without scrolling away retries loadThrough.
+    fireEvent.click(markers()[0] ?? document.body, { detail: 0 })
+    expect(loadThrough).toHaveBeenCalledTimes(2)
+
+    // Reader scrolls away before the load lands, cancelling the pending restore, then clicks again.
     act(() => layout.wheelScroll(-40))
     fireEvent.click(markers()[0] ?? document.body, { detail: 0 })
 
-    expect(loadThrough).toHaveBeenCalledTimes(2)
+    expect(loadThrough).toHaveBeenCalledTimes(3)
     expect(loadThrough).toHaveBeenLastCalledWith(RAIL_SESSION_ID, 'old-1')
+  })
+
+  it('restores a saved reading position onto a reconciled optimistic user row', async () => {
+    const messages = turns(12).map((message) =>
+      message.id === 'u3'
+        ? { ...message, id: 'optimistic-user-3', metadata: { sessionNodeId: 'u3' } }
+        : message,
+    )
+    const initial = section(messages)
+    if (initial.activeSessionId === null) throw new Error('expected activeSessionId')
+    storeReadingPosition(
+      readingPositionKey(initial.activeSessionId, initial.activeBranchId ?? null),
+      { key: 'message:u3', top: 40 },
+    )
+
+    await renderTranscript(initial)
+    act(() => layout.flushScroll())
+
+    expect(layout.rowTop('message:optimistic-user-3')).toBe(40)
+    expect(layout.mode()).toBe('anchored:message:optimistic-user-3')
   })
 
   it('previews a prompt the Host still holds, sent as a file alone, by the file’s name (issue 590)', async () => {

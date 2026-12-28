@@ -55,10 +55,10 @@ export function TranscriptViewport({
 }: TranscriptViewportProps) {
   const { rows, isLoading, lastUserMessageId, pendingSend, onPendingSendConsumed } = input
   const keys = chatRowKeys(rows)
-  const { session, showScrollToBottom, showScrollbar, pendingRestoreKey, boundsLikeFollower } =
+  const { session, showScrollToBottom, showScrollbar, pendingRestore, boundsLikeFollower } =
     useTranscriptViewport(positionKey, keys.length > 0)
   const anchorKey =
-    pendingRestoreKey === null ? null : resolveTranscriptRowKey(pendingRestoreKey, rows, keys)
+    pendingRestore === null ? null : resolveTranscriptRowKey(pendingRestore.key, rows, keys)
   const transcriptWindow = useTranscriptWindowRange({
     rows,
     keys,
@@ -66,7 +66,13 @@ export function TranscriptViewport({
     isFollowing: () => session.controller.isFollowing,
     boundsLikeFollower,
   })
-  const edge = useTranscriptRemoteHistory(anchorKey, keys, input, transcriptWindow)
+  const edge = useTranscriptRemoteHistory(
+    anchorKey,
+    pendingRestore?.attempt ?? 0,
+    keys,
+    input,
+    transcriptWindow,
+  )
   const { exiting, clearExiting } = useTurnSettlePresentation({
     rows,
     keys,

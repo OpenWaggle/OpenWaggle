@@ -30,15 +30,17 @@ interface TouchPositionEvent {
 /** Saved reading position for a Session branch, read from storage before mount. */
 export const savedReadingPosition = storedReadingPosition
 
+export interface PendingRestoreRequest {
+  readonly key: string
+  readonly attempt: number
+}
+
 export interface TranscriptViewportView {
   readonly setShowScrollToBottom: (visible: boolean) => void
   readonly setShowScrollbar: (visible: boolean) => void
   /** The row a pending restore is waiting for, so the window can be built around it. */
-  readonly setPendingRestoreKey: (key: string | null) => void
-  /**
-   * Whether the window is bounded like a follower's, during render: the reader follows the live
-   * end, or a held sent turn is receiving its reply (which must mount under it, not be capped).
-   */
+  readonly setPendingRestore: (request: PendingRestoreRequest | null) => void
+  /** Whether the window is bounded like a follower's (following, or a held sent turn). */
   readonly setBoundsLikeFollower: (boundsLikeFollower: boolean) => void
 }
 
@@ -66,13 +68,11 @@ export class TranscriptViewportSession {
     navigated?: true
   } | null = null
   private restoreArmed = false
+  private restoreAttempt = 0
   private readonly glide = new TranscriptGlide()
   private skipNextLayout = false
   private resolveRowKey: (key: string) => string = (key) => key
-  /*
-   * The position to save, captured while the DOM is live. Reading it at unmount measured a
-   * detached scroller as resting at the end and saved every position as "following".
-   */
+  /** The position to save, captured while the DOM is live (detached unmounts read as following). */
   private lastPosition: SavedReadingPosition = null
   private lastTouchY: number | null = null
   private readonly timers = new Map<'hold' | 'save' | 'scrollbar', Timer>()
@@ -127,15 +127,11 @@ export class TranscriptViewportSession {
     if (this.restoreArmed) return
     this.restoreArmed = true
     this.pendingRestore = { position: this.savedPosition, deadline: Date.now() + RESTORE_GRACE_MS }
-    this.view.setPendingRestoreKey(this.savedPosition?.key ?? null)
+    const key = this.savedPosition?.key
+    this.view.setPendingRestore(key ? { key, attempt: this.restoreAttempt } : null)
   }
 
-  /**
-   * Skips re-applying the mode for the current commit, which is about to be replaced before paint.
-   *
-   * A turn the reader is inside settles folded for one unpainted commit before it is re-expanded;
-   * applying that commit would hand the anchor to whichever row the fold left under the viewport.
-   */
+  /** Skips re-applying the mode for a commit about to be replaced before paint. */
   skipLayoutForThisCommit() {
     this.skipNextLayout = true
   }
@@ -240,7 +236,10 @@ export class TranscriptViewportSession {
       this.glide,
     )
     // An unmounted row is shown once the window built around it mounts it.
-    if (this.pendingRestore) this.view.setPendingRestoreKey(targetKey)
+    if (this.pendingRestore) {
+      this.restoreAttempt += 1
+      this.view.setPendingRestore({ key: targetKey, attempt: this.restoreAttempt })
+    }
     this.syncButton()
   }
 
@@ -276,7 +275,7 @@ export class TranscriptViewportSession {
   private settleRestore() {
     if (this.pendingRestore === null) return
     this.pendingRestore = null
-    this.view.setPendingRestoreKey(null)
+    this.view.setPendingRestore(null)
   }
 
   private tryRestore() {
