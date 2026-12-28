@@ -1,5 +1,6 @@
 import type {
   ChangeRequestCheckStatus,
+  ChangeRequestCheckWaitingOn,
   ChangeRequestMergeability,
   ChangeRequestMergeMethod,
   ChangeRequestReviewDecision,
@@ -161,9 +162,7 @@ export interface ChangeRequestCheck {
    * No Local Session revision carries it: no client decodes a check exactly, so a revision-41
    * window ignores it and a window reading an older Host finds it absent, as for `hasLog`.
    */
-  readonly waitingOn?:
-    | { readonly kind: 'workflow-approval'; readonly author: string | null }
-    | { readonly kind: 'environment-review'; readonly environment: string | null }
+  readonly waitingOn?: ChangeRequestCheckWaitingOn
   /**
    * Set by the window, never by the Host: the row of a check re-run whose new run the host does
    * not list yet. It keeps the old run's id, so its log would be the old run's.

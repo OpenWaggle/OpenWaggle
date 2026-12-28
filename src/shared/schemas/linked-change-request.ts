@@ -57,6 +57,8 @@ export const linkedChangeRequestChecksSchema = Schema.Struct({
   passed: count,
   failed: count,
   pending: count,
+  /** Counted in `pending` too: the pending checks that wait on a person (`waitingOn`). */
+  waiting: Schema.optionalKey(count),
   failedNames: Schema.Array(Schema.String),
 })
 
