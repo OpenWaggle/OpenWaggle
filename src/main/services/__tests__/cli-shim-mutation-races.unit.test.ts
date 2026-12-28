@@ -12,7 +12,9 @@ import {
 } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { installFileSystemOverrides } from '../../test-support/platform-file-system'
 import { createCliShimService } from '../cli-shim-service'
 
 const POSIX_TEST_PLATFORM: NodeJS.Platform = process.platform === 'darwin' ? 'darwin' : 'linux'
@@ -89,6 +91,57 @@ describe('CLI shim mutation races', () => {
     if (!hostilePendingPath) throw new Error('The test did not capture the hostile pending path.')
     expect((await lstat(hostilePendingPath)).isSymbolicLink()).toBe(true)
   })
+
+  // Guards the CI 60 s timeout in "does not follow or clean up a hostile pending-name symlink":
+  // when the helper exits before validateCommandDirectory finishes, waiting for `ready` hung until
+  // timeout and leaked the open directory/source handles and temporary working directory.
+  itPosix(
+    'refuses a hostile pending-name symlink when the helper exits before directory validation settles',
+    async () => {
+      const commandDirectory = path.join(homeDirectory, '.local', 'bin')
+      const protectedPath = path.join(homeDirectory, 'protected-user-file')
+      await writeFile(protectedPath, 'user-owned')
+      let spawned = false
+      let delayedStatIntercepted = false
+      let hostilePendingPath: string | undefined
+      const { restore } = installFileSystemOverrides((node) => ({
+        stat: (candidate) => {
+          if (spawned && candidate === commandDirectory) {
+            delayedStatIntercepted = true
+            return Effect.sleep('500 millis').pipe(Effect.andThen(node.stat(candidate)))
+          }
+          return node.stat(candidate)
+        },
+      }))
+      try {
+        const current = createCliShimService({
+          platform: POSIX_TEST_PLATFORM,
+          homeDirectory,
+          executablePath: '/Applications/OpenWaggle.app/Contents/MacOS/OpenWaggle',
+          environmentPath: commandDirectory,
+          beforeManagedSpawn: async ({ directory, pendingName }) => {
+            hostilePendingPath = path.join(directory, pendingName)
+            await symlink(protectedPath, hostilePendingPath)
+            spawned = true
+          },
+        })
+
+        await expect(current.install()).resolves.toMatchObject({
+          ok: false,
+          error: expect.stringContaining('CLI shim mutation helper exited before ready (74).'),
+          status: { state: 'not-installed' },
+        })
+        expect(delayedStatIntercepted).toBe(true)
+        await expect(readFile(protectedPath, 'utf8')).resolves.toBe('user-owned')
+        if (!hostilePendingPath) {
+          throw new Error('The test did not capture the hostile pending path.')
+        }
+        expect((await lstat(hostilePendingPath)).isSymbolicLink()).toBe(true)
+      } finally {
+        restore()
+      }
+    },
+  )
 
   itPosix('does not overwrite a user file that replaces an outdated shim', async () => {
     await service('/Applications/OpenWaggle-old.app/Contents/MacOS/OpenWaggle').install()
