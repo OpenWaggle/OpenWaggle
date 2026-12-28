@@ -70,6 +70,7 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'utils/default-model-resolution',
     'utils/logger-methods',
     'utils/object-shape',
+    'utils/pinned-sessions-sort-key',
     'utils/project-action-shortcut-when',
     'utils/project-action-shortcuts',
     'utils/provider-restriction',
