@@ -14,7 +14,7 @@ import * as SqlClient from 'effect/sql/SqlClient'
 import { SessionId } from '@shared/types/brand'
 import type { PinnedSessionMove } from '@shared/types/session'
 import * as Effect from 'effect/Effect'
-import { keyBetween } from './pinned-sessions-sort-key'
+import { keyBetween } from '@shared/utils/pinned-sessions-sort-key'
 import { runStoreEffect } from './store-runtime'
 
 interface PinnedSessionRow {

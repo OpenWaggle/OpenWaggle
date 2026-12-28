@@ -118,13 +118,29 @@ async function reloadAfterFailedRemoval(
  * read by id. The drop comes with it because a newer read by id, such as the one the Host's own
  * event starts, supersedes this one, and the row showed again until that one landed.
  */
-async function forgetRemovedSessions(sessionIds: readonly SessionId[]) {
+export async function forgetRemovedSessions(sessionIds: readonly SessionId[]) {
   const removed = new Set(sessionIds.map(String))
   const read = useSessionStore.getState().refreshCatalogSessions(sessionIds)
   useSessionStore.setState((state) => ({
     sessions: state.sessions.filter((session) => !removed.has(String(session.id))),
   }))
   await read
+}
+
+/**
+ * The Sessions with the Workers under them that the catalog holds, which a removal takes along.
+ * The catalog page lists no Worker, so a reload keeps a pinned one's entry until it is read.
+ */
+export function withCatalogWorkers(sessionIds: readonly SessionId[]) {
+  const catalog = useSessionStore.getState().sessions
+  const removing = new Map(sessionIds.map((id) => [String(id), 1]))
+  const kept = new Set(withoutRemovedSessions(catalog, removing))
+  return [
+    ...sessionIds,
+    ...catalog
+      .filter((session) => !kept.has(session) && !removing.has(String(session.id)))
+      .map((session) => session.id),
+  ]
 }
 
 interface SessionRemoval<A> {
@@ -145,14 +161,8 @@ interface SessionRemoval<A> {
  */
 export async function removeSession<A>(deps: SessionRemovalDeps, removal: SessionRemoval<A>) {
   const { sessionId } = removal
-  const catalog = useSessionStore.getState().sessions
-  const kept = new Set(withoutRemovedSessions(catalog, new Map([[String(sessionId), 1]])))
-  // The catalog page lists no Worker, so a reload keeps a pinned one's entry until it is read.
-  const removedIds = [
-    sessionId,
-    ...catalog.filter((session) => !kept.has(session)).map((session) => session.id),
-  ]
-  const endRemoval = beginSessionRemoval(removedIds)
+  const removedIds = withCatalogWorkers([sessionId])
+  const endRemoval = beginSessionRemoval(removedIds, removal.verb)
   const fail = (error: unknown) => {
     deps.showToast(`Failed to ${removal.verb} session: ${errorMessage(error)}`)
   }
