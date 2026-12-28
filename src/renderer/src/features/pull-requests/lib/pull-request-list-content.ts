@@ -7,6 +7,7 @@ import {
   type PullRequestListView,
   splitSharedFailures,
 } from './pull-request-list-model'
+import { NO_SYNCED_COPIES, rowUrls, type SyncedCopiesByUrl } from './pull-request-synced-rows'
 
 /** One view's read, as `useChangeRequestList` answers it. */
 export interface ViewRead {
@@ -43,12 +44,16 @@ function tabViews(tab: PullRequestListTab) {
   return views
 }
 
-function groupsOf(reads: readonly (readonly [PullRequestListView, ChangeRequestPageList])[]) {
+function groupsOf(
+  reads: readonly (readonly [PullRequestListView, ChangeRequestPageList])[],
+  copies: SyncedCopiesByUrl,
+) {
   const shown = new Set<string>()
   return reads.map(([view, list]) => {
-    // A request shows once, in the first group that holds it.
-    const group = groupOf(view, list, shown)
-    for (const row of group.rows) shown.add(row.url)
+    // A request shows once, in the first group that holds it. A synced row stands for both
+    // copies, so both addresses are shown (a later page's lone copy is then left out too).
+    const group = groupOf(view, list, shown, copies)
+    for (const url of group.rows.flatMap(rowUrls)) shown.add(url)
     return group
   })
 }
@@ -58,6 +63,7 @@ export function pullRequestListContent(
   tab: PullRequestListTab,
   reads: Readonly<Record<PullRequestListView, ViewRead>>,
   filtered: boolean,
+  copies: SyncedCopiesByUrl = NO_SYNCED_COPIES,
 ) {
   let content: PullRequestListContent = { kind: 'loading' }
   const views = tabViews(tab)
@@ -72,7 +78,7 @@ export function pullRequestListContent(
     content = filtered ? { kind: 'empty', filtered, shared: [] } : { kind: 'no-host' }
     return content
   }
-  const { shared, groups } = splitSharedFailures(groupsOf(lists))
+  const { shared, groups } = splitSharedFailures(groupsOf(lists, copies))
   const nothing = groups.every((group) => group.rows.length === 0 && group.failures.length === 0)
   content = nothing ? { kind: 'empty', filtered, shared } : { kind: 'groups', shared, groups }
   return content

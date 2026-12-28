@@ -4,7 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
-import type { PullRequestRowData } from '../lib/pull-request-list-model'
+import type { PullRequestRowData } from '../lib/pull-request-synced-rows'
 import {
   providerMark,
   requestNoun,
@@ -13,6 +13,7 @@ import {
   rowState,
   rowUpdatedAt,
 } from '../lib/pull-request-row-presentation'
+import { OTHER_COPY_ANCHOR_SCOPE, OtherCopyControl, OtherCopyPlace } from './PullRequestOtherCopy'
 import { PullRequestRowSessions } from './PullRequestRowSessions'
 
 /** Labels a row shows when the list has room; the rest are counted. */
@@ -104,6 +105,7 @@ function RowPlace({ row }: { readonly row: PullRequestRowData }) {
       <span className="flex min-w-0 flex-1 gap-1" title={`${repository}${number}`}>
         <span className="min-w-0 truncate">{repository}</span>{' '}
         <span className="shrink-0 tabular-nums">{number}</span>
+        <OtherCopyPlace other={row.otherCopy} />
       </span>
       {row.projectPath === null ? <NotAProjectMark /> : null}
       {updated === null ? null : (
@@ -134,12 +136,15 @@ function RowFacts({ row }: { readonly row: PullRequestRowData }) {
 /**
  * One request in the list (story 37): its state glyph and title, then the repository and number,
  * author, checks, review, labels when the list has room, and when it last changed. The title takes
- * up to two lines. A request whose repository is no project here says so with a glyph (story 45). The Sessions that link it sit on a last line
- * of their own controls; the row's button covers the rest of the row.
+ * up to two lines. A request whose repository is no project here says so with a glyph (story 45).
+ * A request synced between GitHub and TanStack Source shows the copy it opens, and a control
+ * after its number opens the other (ADR 0109). The Sessions that link it sit on a last line of
+ * their own controls; the row's button covers the rest of the row.
  */
 export function PullRequestRow({
   row,
   selected,
+  otherOpen,
   tabbable,
   linked,
   onOpen,
@@ -147,6 +152,8 @@ export function PullRequestRow({
 }: {
   readonly row: PullRequestRowData
   readonly selected: boolean
+  /** The detail shows the row's other copy, which its control opens. */
+  readonly otherOpen: boolean
   /** The one row Tab reaches; the arrow keys move between rows. */
   readonly tabbable: boolean
   readonly linked: readonly ChangeRequestLinkedSession[]
@@ -158,6 +165,7 @@ export function PullRequestRow({
     <div
       className={cn(
         'relative rounded-md transition-colors',
+        OTHER_COPY_ANCHOR_SCOPE,
         selected ? 'bg-bg-active' : 'hover:bg-bg-hover',
       )}
     >
@@ -165,7 +173,9 @@ export function PullRequestRow({
         variant="unstyled"
         data-pr-row=""
         data-url={row.url}
-        aria-current={selected ? 'true' : undefined}
+        data-other-url={row.otherCopy?.url}
+        // While the other copy is open, its control is the current one, not this button.
+        aria-current={selected && !otherOpen ? 'true' : undefined}
         tabIndex={tabbable ? 0 : -1}
         onClick={() => onOpen(row.url)}
         onFocus={() => onFocus(row.url)}
@@ -185,6 +195,13 @@ export function PullRequestRow({
           <RowFacts row={row} />
         </span>
       </Button>
+      <OtherCopyControl
+        other={row.otherCopy}
+        open={otherOpen}
+        tabbable={tabbable}
+        onOpen={onOpen}
+        onFocus={() => onFocus(row.url)}
+      />
       {linked.length === 0 ? null : (
         <div className="-mt-1.5 flex min-w-0 pr-2.5 pb-1.5 pl-7.5">
           <PullRequestRowSessions linked={linked} tabbable={tabbable} />

@@ -16,6 +16,7 @@ import type {
   ChangeRequestListInput,
 } from '../../ports/change-request-driver'
 import type { ForkChangeRequestHead } from '../../ports/source-control-provider'
+import { CHANGE_REQUEST_LIST_LIMIT } from './change-request-list-limit'
 import type { ChangeRequestReadOptions } from './change-request-service-cache'
 import {
   type ChangeRequestServiceCore,
@@ -36,9 +37,6 @@ import {
  * The service's reads of a repository or a whole host: the viewer, lists, the default branch and
  * fork lookups. Lists are dropped by a write to any request in them.
  */
-
-/** The most rows one list read asks a host for. */
-export const CHANGE_REQUEST_LIST_LIMIT = 100
 
 interface RepositorySectionSpec<T> {
   readonly section: string
