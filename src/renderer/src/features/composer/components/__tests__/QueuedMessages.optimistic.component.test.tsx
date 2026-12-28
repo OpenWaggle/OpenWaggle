@@ -122,6 +122,7 @@ function answerLater(mock: typeof host.withdraw | typeof host.reorder) {
 }
 
 afterEach(async () => {
+  vi.useRealTimers()
   for (const answer of unanswered.splice(0)) answer.resolve()
   await settleMicrotasks()
 })
@@ -161,6 +162,7 @@ describe('dismissing a queued message', () => {
 
   // A refetch that fails resolves with the queue from before, at the old revision.
   it('keeps accepted changes shown when the queue read after them fails', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
     host.withdraw.mockResolvedValue(undefined)
     host.reorder.mockResolvedValue(undefined)
     renderDock()
@@ -176,12 +178,15 @@ describe('dismissing a queued message', () => {
     expect(shown()).toEqual(['c', 'b'])
 
     // Nothing has read the queue again: the accepted changes outlast the 2 s of a settled one.
-    await act(() => new Promise((resolve) => setTimeout(resolve, 2_100)))
+    await act(() => vi.advanceTimersByTimeAsync(3_000))
     expect(shown()).toEqual(['c', 'b'])
 
     host.land(snapshotOf([C, B], 6))
     await deliverReads()
     expect(shown()).toEqual(['c', 'b'])
+    // Nor are they kept for good.
+    await act(() => vi.advanceTimersByTimeAsync(60_000))
+    expect(useQueuedMessageChangesStore.getState().sessions.size).toBe(0)
   })
 
   it('brings back only the refused message, with the reason, while another stays away', async () => {

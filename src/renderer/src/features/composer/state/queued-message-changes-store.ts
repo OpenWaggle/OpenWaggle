@@ -33,6 +33,12 @@ const NO_CHANGES: QueuedMessageChanges = []
 const SETTLED_CHANGE_KEPT_MS = 2_000
 
 /**
+ * How long an accepted change is kept when the read after it failed. The next queue event or read
+ * draws it long before; this bounds one that never comes, so no entry stays for the window's life.
+ */
+const UNREAD_CHANGE_KEPT_MS = 60_000
+
+/**
  * Withdrawals and moves made in the queue dock that the Host has not settled. The dock applies
  * them where it draws the rows, on top of the Host's queue, never into the query cache: a queue
  * read that lands meanwhile cannot bring a withdrawn message back or undo a move, and a refused
@@ -64,8 +70,8 @@ function changeSession(
  * then goes once the dock draws that queue.
  *
  * A read that fails after the Host accepted the change leaves the queue from before it in the
- * cache, and ending there showed the old queue again. The change then stays, however long it
- * takes, until a queue past `acceptedAt` is drawn.
+ * cache, and ending there showed the old queue again. The change then stays until a queue past
+ * `acceptedAt` is drawn (`UNREAD_CHANGE_KEPT_MS`).
  */
 function beginChange(
   sessionId: SessionId,
@@ -85,10 +91,12 @@ function beginChange(
     changeSession(sessionId, (current) =>
       current.map((entry) => (entry.id === id ? { ...entry, settledRevision } : entry)),
     )
-    if (readFailed) return
-    setTimeout(() => {
-      changeSession(sessionId, (current) => current.filter((entry) => entry.id !== id))
-    }, SETTLED_CHANGE_KEPT_MS)
+    setTimeout(
+      () => {
+        changeSession(sessionId, (current) => current.filter((entry) => entry.id !== id))
+      },
+      readFailed ? UNREAD_CHANGE_KEPT_MS : SETTLED_CHANGE_KEPT_MS,
+    )
   }
 }
 
