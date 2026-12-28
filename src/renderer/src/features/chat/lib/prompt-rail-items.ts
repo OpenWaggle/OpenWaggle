@@ -62,12 +62,17 @@ export function promptRailKeys(
   host: PromptRailHost,
 ) {
   const loaded: string[] = []
+  const held = earlier.length > 0 ? new Set<string>() : null
   for (const [index, row] of rows.entries()) {
     const key = keys[index]
-    if (key !== undefined && host.isPromptRow(row)) loaded.push(key)
+    if (key === undefined || !host.isPromptRow(row)) continue
+    loaded.push(key)
+    if (!held) continue
+    held.add(key)
+    const nodeId = row.message.metadata?.sessionNodeId
+    if (nodeId) held.add(`message:${nodeId}`)
   }
-  if (earlier.length === 0) return loaded
-  const held = new Set(loaded)
+  if (!held) return loaded
   return [...earlier.flatMap((prompt) => (held.has(prompt.key) ? [] : [prompt.key])), ...loaded]
 }
 

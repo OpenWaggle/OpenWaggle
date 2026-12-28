@@ -1,8 +1,6 @@
 # MEMORY.md
 
-Durable OpenWaggle project memory. Keep it technical, with no personal agent preferences.
-
-Load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
+Durable OpenWaggle project memory (technical only). Load only matching `.agents/memory/<topic>.md` files.
 
 ## Topics
 
@@ -26,7 +24,8 @@ Load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
 - [`licensing`](.agents/memory/licensing.md): before changing license fields, publishing or adding a package, accepting code PRs, or editing `main`'s ruleset and `CODEOWNERS` (ADR 0067).
 - [`access-and-authorization`](.agents/memory/access-and-authorization.md): touching authorization modes, grants, approvals, caller ceilings or catalog-wide reach.
 - [`cli`](.agents/memory/cli.md): touching the `openwaggle` CLI, CLI profiles and credentials, or CLI exit and error kinds.
-- [`renderer-transcript`](.agents/memory/renderer-transcript.md): touching `features/chat` transcript rows, scrolling, streaming render or edit/fork points.
+- [`renderer-transcript`](.agents/memory/renderer-transcript.md): `features/chat` rows, scrolling, streaming render, edit/fork points.
+- [`renderer-prompt-rail`](.agents/memory/renderer-prompt-rail.md): prompt rail (ADR 0075), chunk isolation, navigation.
 - [`renderer`](.agents/memory/renderer.md): touching `src/renderer/src/` outside the transcript: sidebar, Summary, focus, shortcuts, React Compiler.
 - [`session-tree`](.agents/memory/session-tree.md): touching `features/session-tree`.
 - [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands, the Follow-up queue dock, attachments or voice input.
@@ -61,7 +60,7 @@ Load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
 
 ## Adding memory
 
-- Add findings to the matching topic under a heading, never to this index.
-- Add a topic only when none fits: create `.agents/memory/<topic>.md` with a title and 3-6 line summary, and add one line here.
-- Move entries for removed code to `archive.md` instead of deleting them.
-- `bun run check:repository-standards` caps this index at 2,000 o200k tokens and each topic at 12,000; split instead of trimming facts.
+- Add findings under a heading in the matching topic, never here.
+- New topic: add `.agents/memory/<topic>.md` and one index line.
+- Move removed-code notes to `archive.md`.
+- Caps: 2,000 o200k tokens here, 12,000 per topic; split instead of trimming facts.

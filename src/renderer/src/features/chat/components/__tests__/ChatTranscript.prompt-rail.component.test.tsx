@@ -15,6 +15,7 @@ import {
   windowedWorkspace,
 } from '../../lib/__tests__/prompt-rail.fixtures'
 import { stubMotionPreference } from '../../lib/__tests__/prompt-rail-dom.fixtures'
+import { readingPositionKey, storeReadingPosition } from '../../lib/transcript-reading-positions'
 import { remoteTranscriptHistory } from '../../lib/transcript-remote-history'
 import type { ChatTranscriptSectionState } from '../../model'
 import { ChatTranscript } from '../ChatTranscript'
@@ -184,6 +185,114 @@ describe('ChatTranscript prompt rail', () => {
 
     fireEvent.click(markers()[0] ?? document.body, { detail: 0 })
     expect(loadThrough).toHaveBeenCalledWith(RAIL_SESSION_ID, 'old-1')
+  })
+
+  it('lands on an earlier prompt whose loaded row carries a reconciled optimistic id', async () => {
+    // Regression: a Session visited earlier in the window keeps optimistic user ids in
+    // useAgentChat; loading an earlier prompt by persisted node id left pendingRestoreKey
+    // unmatched and never scrolled.
+    const recent = turns(25)
+    const path: PathNode[] = [
+      ['old-0', 'user_message', 'first prompt'],
+      ['old-a0', 'assistant_message', 'first answer'],
+      ['old-1', 'user_message', 'earlier prompt'],
+      ['old-a1', 'assistant_message', 'earlier answer'],
+      ...recent.map(pathNode),
+    ]
+    const loadThrough = vi.fn(() => Promise.resolve())
+    const remoteHistory = remoteTranscriptHistory({
+      workspace: windowedWorkspace(path, 4),
+      sessionId: RAIL_SESSION_ID,
+      loadEarlier: () => Promise.resolve(),
+      loadThrough,
+    })
+    const initial = section(recent, { remoteHistory })
+    const view = await renderTranscript(initial)
+
+    fireEvent.click(markers()[1] ?? document.body, { detail: 0 })
+    expect(loadThrough).toHaveBeenCalledWith(RAIL_SESSION_ID, 'old-1')
+
+    const reconciledEarlier: UIMessage = {
+      id: 'optimistic-user-1',
+      role: 'user',
+      parts: [{ type: 'text', content: 'earlier prompt' }],
+      metadata: { sessionNodeId: 'old-1' },
+    }
+    const loadedMessages = [
+      {
+        id: 'old-0',
+        role: 'user' as const,
+        parts: [{ type: 'text' as const, content: 'first prompt' }],
+      },
+      assistantMessage('old-a0', false),
+      reconciledEarlier,
+      assistantMessage('old-a1', false),
+      ...recent,
+    ]
+    view.rerender(
+      <ChatTranscript
+        section={section(loadedMessages, {
+          activeSessionId: initial.activeSessionId,
+          remoteHistory: null,
+        })}
+      />,
+    )
+    act(() => layout.flushScroll())
+
+    expect(layout.rowTop('message:optimistic-user-1')).toBe(24)
+    expect(layout.mode()).toBe('anchored:message:optimistic-user-1')
+  })
+
+  it('retries loading an earlier prompt when re-clicked on an idle Session or after interruption', async () => {
+    // Regression: useRemoteAnchorLoad retained requested.current across a settled restore or a
+    // repeated click on an idle Session, so clicking the same remote marker again never retried.
+    const path: PathNode[] = [
+      ['old-1', 'user_message', 'the first prompt'],
+      ['old-a1', 'assistant_message', 'the first answer'],
+      ...turns(5).map(pathNode),
+    ]
+    const loadThrough = vi.fn(() => Promise.resolve())
+    const remoteHistory = remoteTranscriptHistory({
+      workspace: windowedWorkspace(path, 2),
+      sessionId: RAIL_SESSION_ID,
+      loadEarlier: () => Promise.resolve(),
+      loadThrough,
+    })
+    await renderTranscript(section(turns(5), { remoteHistory }))
+
+    fireEvent.click(markers()[0] ?? document.body, { detail: 0 })
+    expect(loadThrough).toHaveBeenCalledTimes(1)
+
+    // Re-clicking the same marker on an idle Session without scrolling away retries loadThrough.
+    fireEvent.click(markers()[0] ?? document.body, { detail: 0 })
+    expect(loadThrough).toHaveBeenCalledTimes(2)
+
+    // Reader scrolls away before the load lands, cancelling the pending restore, then clicks again.
+    act(() => layout.wheelScroll(-40))
+    fireEvent.click(markers()[0] ?? document.body, { detail: 0 })
+
+    expect(loadThrough).toHaveBeenCalledTimes(3)
+    expect(loadThrough).toHaveBeenLastCalledWith(RAIL_SESSION_ID, 'old-1')
+  })
+
+  it('restores a saved reading position onto a reconciled optimistic user row', async () => {
+    const messages = turns(25).map((message) =>
+      message.id === 'u3'
+        ? { ...message, id: 'optimistic-user-3', metadata: { sessionNodeId: 'u3' } }
+        : message,
+    )
+    const initial = section(messages)
+    if (initial.activeSessionId === null) throw new Error('expected activeSessionId')
+    storeReadingPosition(
+      readingPositionKey(initial.activeSessionId, initial.activeBranchId ?? null),
+      { key: 'message:u3', top: 40 },
+    )
+
+    await renderTranscript(initial)
+    act(() => layout.flushScroll())
+
+    expect(layout.rowTop('message:optimistic-user-3')).toBe(40)
+    expect(layout.mode()).toBe('anchored:message:optimistic-user-3')
   })
 
   it('previews a prompt the Host still holds, sent as a file alone, by the file’s name (issue 590)', async () => {
