@@ -174,6 +174,16 @@ describe('archiving the branch that is open in a Session', () => {
     }
   })
 
+  it('does not say the archive failed when only the read after it did', async () => {
+    const { showToast, refreshAfterSessionMutation } = archiveOpenBranch(false)
+    refreshAfterSessionMutation.mockRejectedValue(new Error('No connection.'))
+
+    await vi.waitFor(() =>
+      expect(showToast).toHaveBeenCalledWith('Failed to refresh sessions: No connection.'),
+    )
+    expect(showToast).toHaveBeenCalledTimes(1)
+  })
+
   it('returns the reader to the Session on its main branch', async () => {
     const { navigate } = archiveOpenBranch(false)
 

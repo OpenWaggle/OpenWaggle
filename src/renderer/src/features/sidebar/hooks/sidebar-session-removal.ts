@@ -165,10 +165,15 @@ export async function removeSession<A>(deps: SessionRemovalDeps, removal: Sessio
       await reloadAfterFailedRemoval(deps, removedIds)
       return
     }
-    await refreshAfterCommittedSessionMutation(
-      () => removal.cleanUp(outcome.removed),
-      () => Promise.all([removal.refresh(), forgetRemovedSessions(removedIds)]),
-    )
+    try {
+      await refreshAfterCommittedSessionMutation(
+        () => removal.cleanUp(outcome.removed),
+        () => Promise.all([removal.refresh(), forgetRemovedSessions(removedIds)]),
+      )
+    } catch (error) {
+      const done = removal.verb === 'archive' ? 'Archived' : 'Deleted'
+      deps.showToast(`${done}, but could not finish cleaning up: ${errorMessage(error)}`)
+    }
     // A reader who reopened it meanwhile, as with Back, leaves it too now that it is gone.
     leaveRemovedActiveSession(deps, sessionId, removedIds)
   } catch (error) {

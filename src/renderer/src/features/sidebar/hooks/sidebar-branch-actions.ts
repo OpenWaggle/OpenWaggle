@@ -177,7 +177,8 @@ async function settleBranchChange(
         () => deps.refreshAfterSessionMutation(change.sessionId),
       )
     } catch (error) {
-      deps.showToast(`${change.failure}: ${errorMessage(error)}`)
+      // The Host made the change; only what follows it here failed.
+      deps.showToast(`Failed to refresh sessions: ${errorMessage(error)}`)
     }
   } else {
     deps.showToast(`${change.failure}: ${errorMessage(sent.error)}`)
