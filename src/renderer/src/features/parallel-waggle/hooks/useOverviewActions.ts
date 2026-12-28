@@ -21,14 +21,21 @@ import { useParallelWaggleCommands } from './useParallelWaggleCommands'
 import { useParallelWaggleNavigation } from './useParallelWaggleNavigation'
 
 /**
- * Reads again what an archive changed: the groups, the Sessions archived (read by id, as the
- * sidebar does after its own archive) and the archived lists.
+ * Reads again what an archive changed: the groups, the Sessions (read by id, as the sidebar does
+ * after its own archive) and the archived lists. Refused ones keep their rows while they are read:
+ * dropped, a failed read would leave them missing.
  */
-async function reloadAfterArchive(queryClient: QueryClient, sessionIds: readonly SessionId[]) {
+async function reloadAfterArchive(
+  queryClient: QueryClient,
+  sessionIds: readonly SessionId[],
+  refused: boolean,
+) {
   try {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.parallelWaggleGroups }),
-      forgetRemovedSessions(sessionIds),
+      refused
+        ? useSessionStore.getState().refreshCatalogSessions(sessionIds)
+        : forgetRemovedSessions(sessionIds),
       refreshArchivedSessions(queryClient),
     ])
   } catch (error) {
@@ -61,7 +68,7 @@ async function archiveGroup(
       () => null,
       (cause: unknown) => ipcFailureMessage(cause, 'Could not archive the group.'),
     )
-    await reloadAfterArchive(queryClient, sessionIds)
+    await reloadAfterArchive(queryClient, sessionIds, refusal !== null)
     if (refusal !== null) {
       showError(refusal)
       return
@@ -89,7 +96,7 @@ async function archiveMember(sessionId: SessionId, queryClient: QueryClient) {
       () => null,
       (cause: unknown) => ipcFailureMessage(cause, 'Could not archive it.'),
     )
-    await reloadAfterArchive(queryClient, [sessionId])
+    await reloadAfterArchive(queryClient, [sessionId], refusal !== null)
     if (refusal !== null) showError(refusal)
   } finally {
     endRemoval()

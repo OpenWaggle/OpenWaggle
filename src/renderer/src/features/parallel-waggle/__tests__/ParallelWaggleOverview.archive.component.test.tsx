@@ -2,7 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { useSessionRemovalStore } from '@/features/sessions/state'
+import { useSessionRemovalStore, useSessionStore } from '@/features/sessions/state'
 import { useUIStore } from '@/shell/ui-store'
 import { useArchivingGroupsStore } from '../state/archiving-groups-store'
 import { attempt, createGroup, GEMINI, OPUS } from './parallel-waggle-groups.test-support'
@@ -92,6 +92,19 @@ describe('archiving from the Overview before the Host answers', () => {
       message: 'The group is no longer active.',
       variant: 'error',
     })
+  })
+
+  it('keeps a refused member listed when reading it again fails', async () => {
+    apiMocks.archiveSession.mockRejectedValue(new Error('Session is busy'))
+    apiMocks.listSessionsByIds.mockRejectedValue(new Error('The Session Host is not running.'))
+    await renderHostGroup()
+    const listed = { id: SessionId('session-a3'), title: 'Gemini 3', projectPath: null }
+    useSessionStore.setState({ sessions: [{ ...listed, createdAt: 1, updatedAt: 1 }] })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive Gemini 3' }))
+
+    await settled()
+    expect(useSessionStore.getState().sessions.map((session) => session.id)).toEqual([listed.id])
   })
 
   it('takes a member away at the click and brings back only the one the Host refuses', async () => {
