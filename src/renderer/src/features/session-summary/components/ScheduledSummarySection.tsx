@@ -10,18 +10,21 @@ import {
   launchScheduleForSession,
   nextRunAbsoluteText,
   nextRunText,
+  type ShownScheduledTask,
   useOpenScheduledTask,
   useShowScheduledTasks,
+  useShownScheduledTasks,
 } from '@/features/scheduled-tasks'
 import { scheduledTasksListQueryOptions } from '@/queries/scheduled-tasks'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
-import { DeleteConfirmation, TaskMenuItems } from './ScheduledSummaryTaskMenu'
+import { DeleteConfirmation, TASK_ROW_SELECTOR, TaskMenuItems } from './ScheduledSummaryTaskMenu'
 import { SessionSummarySection } from './SessionSummaryPrimitives'
 
 const MENU_POPOVER_CLASS = 'w-56 overflow-hidden p-1.5'
 
-function nextRunTooltip(task: ScheduledTask) {
+function nextRunTooltip(task: ShownScheduledTask) {
   const check = lastCheckText(task, Date.now())
   if (check) return check
   const next = nextRunAbsoluteText(task)
@@ -40,7 +43,7 @@ function TaskRow({
   onDelete,
   onDeleteDone,
 }: {
-  readonly task: ScheduledTask
+  readonly task: ShownScheduledTask
   readonly label: string
   readonly value: string
   readonly icon: ReactNode
@@ -53,7 +56,7 @@ function TaskRow({
   const [menuOpen, setMenuOpen] = useState(false)
   const menuButton = useRef<HTMLButtonElement>(null)
   return (
-    <>
+    <div data-scheduled-summary-row className="space-y-1">
       <div className="group flex min-h-8 items-center rounded-md transition-colors hover:bg-bg-hover">
         <Button
           variant="unstyled"
@@ -93,6 +96,7 @@ function TaskRow({
               variant="ghost"
               size="icon-sm"
               aria-label={`${task.name} actions`}
+              data-focus-kind="actions"
               aria-haspopup="menu"
               aria-expanded={isOpen}
               className="mr-1 opacity-0 group-hover:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100"
@@ -115,7 +119,7 @@ function TaskRow({
           }}
         />
       ) : null}
-    </>
+    </div>
   )
 }
 
@@ -132,7 +136,8 @@ export function ScheduledSummarySection({
   readonly sessionId: string
   readonly chat?: boolean
 }) {
-  const { data: tasks } = useQuery(scheduledTasksListQueryOptions())
+  const { data: hostTasks } = useQuery(scheduledTasksListQueryOptions())
+  const tasks = useShownScheduledTasks(hostTasks)
   if (!tasks) return null
   const heartbeats = heartbeatsForSession(tasks, sessionId)
   const launchedBy = launchScheduleForSession(tasks, sessionId)
@@ -162,6 +167,9 @@ function ScheduledRows({
   const show = useShowScheduledTasks()
   const [expanded, setExpanded] = useState(true)
   const [deletingId, setDeletingId] = useState<string | null>(null)
+  // A deleted task leaves at its Delete: focus goes to the next task's actions button. The last
+  // one takes the whole section with it, so its Delete moves focus itself (`DeleteConfirmation`).
+  const focus = useLeavingRowFocus<HTMLDivElement>({ rows: TASK_ROW_SELECTOR })
 
   return (
     <SessionSummarySection
@@ -187,29 +195,31 @@ function ScheduledRows({
         </Button>
       }
     >
-      {heartbeats.map((task) => (
-        <TaskRow
-          key={task.id}
-          task={task}
-          label={task.name}
-          value={heartbeatSummaryText(task) ?? describeSchedule(task.schedule)}
-          icon={<HeartPulse className="size-4" />}
-          deleting={deletingId === task.id}
-          onDelete={(next) => setDeletingId(next.id)}
-          onDeleteDone={() => setDeletingId(null)}
-        />
-      ))}
-      {launchedBy ? (
-        <TaskRow
-          task={launchedBy}
-          label={`Started by ${launchedBy.name}`}
-          value={describeSchedule(launchedBy.schedule)}
-          icon={<CalendarClock className="size-4" />}
-          deleting={deletingId === launchedBy.id}
-          onDelete={(next) => setDeletingId(next.id)}
-          onDeleteDone={() => setDeletingId(null)}
-        />
-      ) : null}
+      <div className="space-y-1" {...focus}>
+        {heartbeats.map((task) => (
+          <TaskRow
+            key={task.id}
+            task={task}
+            label={task.name}
+            value={heartbeatSummaryText(task) ?? describeSchedule(task.schedule)}
+            icon={<HeartPulse className="size-4" />}
+            deleting={deletingId === task.id}
+            onDelete={(next) => setDeletingId(next.id)}
+            onDeleteDone={() => setDeletingId(null)}
+          />
+        ))}
+        {launchedBy ? (
+          <TaskRow
+            task={launchedBy}
+            label={`Started by ${launchedBy.name}`}
+            value={describeSchedule(launchedBy.schedule)}
+            icon={<CalendarClock className="size-4" />}
+            deleting={deletingId === launchedBy.id}
+            onDelete={(next) => setDeletingId(next.id)}
+            onDeleteDone={() => setDeletingId(null)}
+          />
+        ) : null}
+      </div>
     </SessionSummarySection>
   )
 }

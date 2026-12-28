@@ -1,4 +1,5 @@
 import { shownScheduledTasksView } from '../lib/scheduled-tasks-view'
+import { useShownScheduledTaskPlaces } from '../state/scheduled-task-changes'
 import { useScheduledTaskIndexStore } from '../state/scheduled-task-index-store'
 import {
   showScheduledTasksView,
@@ -24,7 +25,10 @@ export function useScheduledTasksPanelTitle(scope: {
 }) {
   const storedView = useScheduledTasksNavigationStore((state) => state.panel)
   const names = useScheduledTaskIndexStore((state) => state.names)
-  const places = useScheduledTaskIndexStore((state) => state.places)
+  const places = useShownScheduledTaskPlaces(
+    storedView,
+    useScheduledTaskIndexStore((state) => state.places),
+  )
   const view = shownScheduledTasksView(storedView, places, scope)
   const nameOf = (taskId: string) => names[taskId] ?? 'Scheduled task'
   const toList = () => showScheduledTasksView('panel', { kind: 'list' })

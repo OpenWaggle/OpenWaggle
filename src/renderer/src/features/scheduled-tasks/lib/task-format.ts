@@ -245,12 +245,21 @@ export function heartbeatSummaryText(task: ScheduledTask) {
   return null
 }
 
+/**
+ * A task as the lists draw it, with the person's pause, resume or delete shown before the Host
+ * answers. A resume has no next run yet: the Host computes it, so `resuming` says so instead.
+ */
+export interface ShownScheduledTask extends ScheduledTask {
+  readonly resuming?: true
+}
+
 /** What the row says about the next firing. */
-export function nextRunText(task: ScheduledTask, now: number) {
+export function nextRunText(task: ShownScheduledTask, now: number) {
   if (task.heartbeat?.autoPause && !task.enabled) return task.heartbeat.autoPause.message
   if (!task.enabled) return 'Paused'
   if (wakeCheckPending(task)) return WAKE_CHECK_APPROVAL_TEXT
   if (task.waitingSince !== null) return 'Waiting for the Session to be idle'
+  if (task.resuming) return 'Resuming'
   if (task.nextRunAt === null) return 'Schedule ended'
   return `Next ${formatRelativeTime(task.nextRunAt, now)}`
 }

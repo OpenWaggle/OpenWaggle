@@ -8,6 +8,7 @@ import {
   useDeleteScheduledTask,
   useOpenScheduledTask,
   useSetScheduledTaskEnabled,
+  useShownScheduledTasks,
 } from '@/features/scheduled-tasks'
 import { scheduledTasksListQueryOptions, scheduledTasksQueryKeys } from '@/queries/scheduled-tasks'
 import { Button } from '@/shared/ui/Button'
@@ -26,9 +27,11 @@ interface ScheduledTaskToolCallBlockProps {
 
 /** The task as the Host knows it now, from the shared task list; null when it no longer exists. */
 function useLiveScheduledTask(taskId: string | null) {
-  const tasks = useQuery({ ...scheduledTasksListQueryOptions(), enabled: taskId !== null })
-  if (taskId === null || tasks.data === undefined) return { loaded: false, task: null } as const
-  return { loaded: true, task: tasks.data.find((task) => task.id === taskId) ?? null } as const
+  const query = useQuery({ ...scheduledTasksListQueryOptions(), enabled: taskId !== null })
+  // Paused, resumed or deleted as clicked, before the Host answers.
+  const tasks = useShownScheduledTasks(query.data)
+  if (taskId === null || tasks === undefined) return { loaded: false, task: null } as const
+  return { loaded: true, task: tasks.find((task) => task.id === taskId) ?? null } as const
 }
 
 /**
@@ -124,7 +127,6 @@ function ScheduledTaskRowControls({ task }: { readonly task: ScheduledTask }) {
           )
         }
         aria-label={`${toggle} scheduled task: ${task.name}`}
-        disabled={enabled.pendingTaskId === task.id}
         onClick={() => enabled.setEnabled(task.id, !task.enabled)}
       >
         {toggle}
@@ -161,22 +163,13 @@ function DeleteScheduledTaskControl({ task }: { readonly task: ScheduledTask }) 
   return (
     <span className="flex shrink-0 items-center gap-1">
       <span className="text-xs text-text-secondary">Delete this task?</span>
-      <Button
-        variant="danger"
-        size="xs"
-        disabled={remove.isPending}
-        onClick={() => remove.mutate(task.id)}
-      >
+      {/* The row says "deleted" at the click; a refusal brings the controls back with a toast. */}
+      <Button variant="danger" size="xs" onClick={() => remove(task.id)}>
         Delete
       </Button>
       <Button variant="ghost" size="xs" autoFocus onClick={() => setConfirming(false)}>
         Cancel
       </Button>
-      {remove.error ? (
-        <span role="alert" className="text-xs text-error-text">
-          {ipcErrorMessage(remove.error)}
-        </span>
-      ) : null}
     </span>
   )
 }

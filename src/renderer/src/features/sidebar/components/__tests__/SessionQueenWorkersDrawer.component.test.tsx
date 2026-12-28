@@ -1,9 +1,9 @@
 import { SessionId } from '@shared/types/brand'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
-import { useSessionStatusStore } from '@/features/sessions/state'
+import { beginSessionRemoval, useSessionStatusStore } from '@/features/sessions/state'
 import type { HiveSession } from '@/queries/session-hive-contract'
 import { navigationKeepsRequestedPanel } from '@/shared/lib/session-switch-panel'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
@@ -120,6 +120,28 @@ describe('SessionQueenWorkersDrawer', () => {
         params: { sessionId: 'queen-1' },
       }),
     )
+  })
+
+  it('drops a Worker at the click that archives it, and shows it again when that ends', async () => {
+    useSessionStatusStore.setState({ statuses: new Map([[WORKER_RUNNING, 'working']]) })
+    listHiveTreeMock.mockResolvedValue({
+      root: member(QUEEN_ID, 'Queen'),
+      members: [member(WORKER_RUNNING, 'Active test worker')],
+      needsYouCount: 0,
+    })
+    renderWithQueryClient(
+      <SessionQueenWorkersDrawer queenId={QUEEN_ID} totalWorkers={1} onSelectSession={vi.fn()} />,
+    )
+    expect(await screen.findByText('Active test worker')).toBeInTheDocument()
+
+    let end = () => {}
+    act(() => {
+      end = beginSessionRemoval([WORKER_RUNNING], 'archive')
+    })
+    expect(screen.queryByText('Active test worker')).toBeNull()
+
+    act(() => end())
+    expect(screen.getByText('Active test worker')).toBeInTheDocument()
   })
 
   it('prefers live terminal status over stale active latestRun and treats stopping fallback as running', async () => {

@@ -102,6 +102,7 @@ function BranchActionsPopover({
           variant="unstyled"
           type="button"
           aria-label={`Open branch actions for ${branch.name}`}
+          data-focus-kind="branch-actions"
           aria-expanded={triggerOpen}
           onClick={(event) => {
             event.stopPropagation()
@@ -127,6 +128,7 @@ function BranchActionsPopover({
       <Button
         variant="unstyled"
         type="button"
+        data-focus-kind="branch-actions"
         onClick={onArchive}
         className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-xs text-text-secondary transition-colors hover:bg-bg-hover"
       >
@@ -155,6 +157,7 @@ function SidebarBranchItem({
 
   return (
     <div
+      data-sidebar-branch-row
       className={cn(
         'group mx-2 flex h-7 items-center gap-2 rounded-md pr-1.5 pl-5 text-left transition-colors',
         row.isActive

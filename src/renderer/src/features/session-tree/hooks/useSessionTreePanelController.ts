@@ -2,7 +2,11 @@ import type { SessionTreeNode, SessionWorkspace } from '@shared/types/session'
 import { useDeferredValue, useReducer, useRef, useState } from 'react'
 import { useChatStore } from '@/features/chat/state'
 import { useSessionProjectPath } from '@/features/sessions/hooks'
-import { useSessionStore } from '@/features/sessions/state'
+import {
+  treeWithPendingBranchChanges,
+  useSessionBranchChangesStore,
+  useSessionStore,
+} from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { formatDisplayPathsInText } from '@/shared/lib/display-path'
 import { api } from '@/shared/lib/ipc'
@@ -83,6 +87,8 @@ export function useSessionTreePanelController(
   const fallbackModel = usePreferencesStore((s) => s.settings.selectedModel)
   const showToast = useUIStore((state) => state.showToast)
   const tree = activeWorkspace?.tree ?? null
+  // Branch archives and renames the Host has not settled show on the rows' badges from the click.
+  const branchChanges = useSessionBranchChangesStore()
   const treeSessionModel =
     tree && activeSession?.id === tree.session.id
       ? (activeSession.executionModel ?? fallbackModel)
@@ -181,7 +187,7 @@ export function useSessionTreePanelController(
             clampedFocusIndex: rows.clampedFocusIndex,
             draftBranch,
             rowExpandedNodeIds: rows.rowExpandedNodeIds,
-            tree,
+            tree: treeWithPendingBranchChanges(tree, branchChanges),
             visibleRows: rows.visibleRows,
           }
         : null,

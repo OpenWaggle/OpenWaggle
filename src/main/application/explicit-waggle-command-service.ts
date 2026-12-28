@@ -32,6 +32,7 @@ import {
 } from './pre-admission-waggle-attempts'
 import {
   preserveOutcomeAfterAttachmentCleanup,
+  unreferencedAttachmentCleanupForRun,
   withSessionAttachmentTransition,
 } from './session-attachment-cleanup'
 
@@ -206,7 +207,8 @@ function runExplicitWaggleCommand(input: {
     const runId = RunId(waggleRunId())
     const releasePreAdmission = registerPreAdmissionWaggleAttempt(sessionId, abortController)
     let preAdmissionReleased = false
-    return yield* Effect.gen(function* () {
+    const attachmentCleanup = unreferencedAttachmentCleanupForRun({ sessionId, runId })
+    const command = Effect.gen(function* () {
       const journal = yield* ExplicitWaggleOperationJournal
       const operation = { callerId: input.caller.callerId, request }
       const claim = yield* journal.claim(operation)
@@ -240,13 +242,7 @@ function runExplicitWaggleCommand(input: {
       }).pipe(reportRefusedExplicitWaggle)
       const report = yield* preserveOutcomeAfterAttachmentCleanup({
         effect,
-        cleanup: withSessionAttachmentTransition({
-          sessionId,
-          settlesForRemoval: true,
-          effect: SessionControlAttachmentService.pipe(
-            Effect.flatMap((service) => service.cleanupUnreferenced({ sessionId })),
-          ),
-        }),
+        cleanup: attachmentCleanup.asRunSettles,
         operation: 'run',
         sessionId,
       }).pipe(
@@ -282,6 +278,14 @@ function runExplicitWaggleCommand(input: {
         }),
       ),
     )
+    // A replacement that admitted the teardown left the pass until after it. The outcome is
+    // recorded before the pass waits for the replacement to finish.
+    return yield* preserveOutcomeAfterAttachmentCleanup({
+      effect: command,
+      cleanup: attachmentCleanup.afterRunSettled,
+      operation: 'run',
+      sessionId,
+    })
   })
 }
 

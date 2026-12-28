@@ -9,6 +9,7 @@ import {
 import { useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
+import { useArchivedItemsLeavingStore } from '../state/archived-items-leaving-store'
 
 type Selection = ReadonlyMap<string, ArchivedItemRef>
 
@@ -112,7 +113,10 @@ export function useArchivedItemsSelection(items: readonly ArchivedItem[], scope:
         sort,
         limit: ARCHIVED_ITEMS_SELECTION_LIMIT,
       })
-      update(() => ({ items: withRefs(EMPTY_SELECTION, page.refs, true) }))
+      // The Host still lists items a restore or delete it has not finished is taking away.
+      const { leaving } = useArchivedItemsLeavingStore.getState()
+      const refs = page.refs.filter((ref) => !leaving.has(archivedItemKey(ref)))
+      update(() => ({ items: withRefs(EMPTY_SELECTION, refs, true) }))
     } catch (error) {
       update(() => ({ selectAllError: describeError(error) }))
     } finally {
@@ -131,9 +135,12 @@ export function useArchivedItemsSelection(items: readonly ArchivedItem[], scope:
     toggle,
     selectAll,
     clear: () => update(() => ({ items: EMPTY_SELECTION, anchorKey: null })),
-    /** Drops items a restore or delete took out of the archive. */
+    /** Drops items a restore or delete takes out of the archive. */
     forget: (refs: readonly ArchivedItemRef[]) =>
       update((base) => ({ items: withRefs(base.items, refs, false) })),
+    /** Selects again items a restore or delete could not take out, in the list they left. */
+    reselect: (refs: readonly ArchivedItemRef[]) =>
+      update((base) => ({ items: withRefs(base.items, refs, true) })),
   }
 }
 

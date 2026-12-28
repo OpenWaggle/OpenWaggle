@@ -87,7 +87,9 @@ function verificationFor(files: readonly string[]) {
   const checks = [...GATE_COMMANDS]
   const touches = (prefix: string) => files.some((file) => file.startsWith(prefix))
   if (touches('src/renderer/')) {
-    checks.push('React Doctor, and desktop QA with the `electron-qa` skill when practical')
+    checks.push(
+      'React Doctor, and hidden Electron QA (`bun run dev:debug`, `electron-qa` skill) for visible renderer UI changes',
+    )
   }
   if (touches('src/preload/') || touches('src/main/ipc/')) {
     checks.push('Desktop QA of the changed IPC path')

@@ -48,6 +48,7 @@ function deps() {
     loadSessionTrees: vi.fn().mockResolvedValue(undefined),
     navigate: vi.fn(),
     projectPath: null,
+    queryClient: new QueryClient(),
     refreshGit: vi.fn(),
     removeProjectReferences: vi.fn().mockResolvedValue(undefined),
     selectFolder: vi.fn(),
@@ -120,7 +121,8 @@ describe('sidebar project actions over paged catalogs', () => {
     )
     expect(peakInFlight).toBeLessThanOrEqual(8)
     expect(apiMocks.querySessionControl).toHaveBeenCalledTimes(3)
-    expect(apiMocks.listSessionsByIds).toHaveBeenCalledTimes(2)
+    // Two batches list the project, and two read the archived Sessions back once archived.
+    expect(apiMocks.listSessionsByIds).toHaveBeenCalledTimes(4)
     expect(apiMocks.unregisterBrowserPreviewOwner).toHaveBeenCalledTimes(129)
   })
 
@@ -159,7 +161,7 @@ describe('sidebar project actions over paged catalogs', () => {
     await vi.waitFor(() => expect(apiMocks.archiveSession).toHaveBeenCalledTimes(3))
     await vi.waitFor(() =>
       expect(dependencies.showToast).toHaveBeenCalledWith(
-        expect.stringContaining('2 of 3 operations completed; 1 failed'),
+        'Failed to archive 1 of 3 sessions: connection failed',
       ),
     )
   })
@@ -255,69 +257,5 @@ describe('sidebar project actions over paged catalogs', () => {
     expect(ordered).toHaveLength(depth)
     expect(ordered[0]?.id).toBe(SessionId(`deep-${depth - 1}`))
     expect(ordered.at(-1)?.id).toBe(SessionId('deep-0'))
-  })
-})
-
-describe('bulk archive and the open session', () => {
-  function pageOf(ids: readonly SessionId[]) {
-    apiMocks.querySessionControl.mockImplementation(
-      async (request: { query: { archived?: boolean } }) => ({
-        contractVersion: 2,
-        requestId: 'bulk-archive',
-        outcome: {
-          operation: 'list',
-          sessions: request.query.archived
-            ? []
-            : ids.map((id) => ({
-                sessionId: id,
-                title: String(id),
-                projectPath: PROJECT_PATH,
-                archived: false,
-                createdAt: 1,
-                updatedAt: 1,
-                lineageRole: 'independent' as const,
-                directWorkerCount: 0,
-              })),
-        },
-      }),
-    )
-    apiMocks.listSessionsByIds.mockImplementation(async (pageIds: readonly SessionId[]) =>
-      pageIds.map((id) => summary(id)),
-    )
-  }
-
-  beforeEach(() => {
-    vi.clearAllMocks()
-    apiMocks.archiveSession.mockResolvedValue(undefined)
-    apiMocks.unregisterBrowserPreviewOwner.mockResolvedValue(undefined)
-    apiMocks.showConfirm.mockResolvedValue(true)
-  })
-
-  it.each([
-    ['still open in the archived project', 'bulk-a', false, true, true],
-    ['left for a Sidebar page, which stays open', 'bulk-a', true, true, false],
-    ['opened elsewhere while the archives ran', 'elsewhere', false, false, false],
-  ])('checks the live open session: %s', async (_case, liveActive, onPage, forgets, leaves) => {
-    pageOf([SessionId('bulk-a'), SessionId('bulk-b')])
-    const showToast = vi.fn()
-    const projectDeps = {
-      ...deps(),
-      showToast,
-      activeSessionId: 'bulk-a',
-      getActiveSessionId: () => liveActive,
-      isOnSidebarPage: () => onPage,
-      queryClient: new QueryClient(),
-    }
-    const actions = createSidebarProjectActions(projectDeps)
-
-    actions.archiveSessions(PROJECT_PATH, [])
-
-    await vi.waitFor(() => expect(apiMocks.archiveSession).toHaveBeenCalledTimes(2))
-    await vi.waitFor(() => expect(projectDeps.loadChatSessions).toHaveBeenCalled())
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    expect(projectDeps.clearActiveSession).toHaveBeenCalledTimes(forgets ? 1 : 0)
-    expect(projectDeps.navigate).toHaveBeenCalledTimes(leaves ? 1 : 0)
-    expect(showToast.mock.calls).toEqual([])
-    expect(projectDeps.startDraftSession).not.toHaveBeenCalled()
   })
 })

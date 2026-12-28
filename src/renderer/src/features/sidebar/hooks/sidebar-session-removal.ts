@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query'
 import type { useNavigate } from '@tanstack/react-router'
 import {
   beginSessionRemoval,
+  forgetRemovedSessions,
   useSessionStore,
   withoutRemovedSessions,
 } from '@/features/sessions/state'
@@ -113,18 +114,19 @@ async function reloadAfterFailedRemoval(
 }
 
 /**
- * Drops the Sessions the Host removed from the catalog's active list and reads them by id, which
- * lists an archived one as archived. A catalog read that began before the removal cannot undo a
- * read by id. The drop comes with it because a newer read by id, such as the one the Host's own
- * event starts, supersedes this one, and the row showed again until that one landed.
+ * The Sessions with the Workers under them that the catalog holds, which a removal takes along.
+ * The catalog page lists no Worker, so a reload keeps a pinned one's entry until it is read.
  */
-async function forgetRemovedSessions(sessionIds: readonly SessionId[]) {
-  const removed = new Set(sessionIds.map(String))
-  const read = useSessionStore.getState().refreshCatalogSessions(sessionIds)
-  useSessionStore.setState((state) => ({
-    sessions: state.sessions.filter((session) => !removed.has(String(session.id))),
-  }))
-  await read
+export function withCatalogWorkers(sessionIds: readonly SessionId[]) {
+  const catalog = useSessionStore.getState().sessions
+  const removing = new Map(sessionIds.map((id) => [String(id), 1]))
+  const kept = new Set(withoutRemovedSessions(catalog, removing))
+  return [
+    ...sessionIds,
+    ...catalog
+      .filter((session) => !kept.has(session) && !removing.has(String(session.id)))
+      .map((session) => session.id),
+  ]
 }
 
 interface SessionRemoval<A> {
@@ -145,14 +147,8 @@ interface SessionRemoval<A> {
  */
 export async function removeSession<A>(deps: SessionRemovalDeps, removal: SessionRemoval<A>) {
   const { sessionId } = removal
-  const catalog = useSessionStore.getState().sessions
-  const kept = new Set(withoutRemovedSessions(catalog, new Map([[String(sessionId), 1]])))
-  // The catalog page lists no Worker, so a reload keeps a pinned one's entry until it is read.
-  const removedIds = [
-    sessionId,
-    ...catalog.filter((session) => !kept.has(session)).map((session) => session.id),
-  ]
-  const endRemoval = beginSessionRemoval(removedIds)
+  const removedIds = withCatalogWorkers([sessionId])
+  const endRemoval = beginSessionRemoval(removedIds, removal.verb)
   const fail = (error: unknown) => {
     deps.showToast(`Failed to ${removal.verb} session: ${errorMessage(error)}`)
   }
@@ -169,10 +165,15 @@ export async function removeSession<A>(deps: SessionRemovalDeps, removal: Sessio
       await reloadAfterFailedRemoval(deps, removedIds)
       return
     }
-    await refreshAfterCommittedSessionMutation(
-      () => removal.cleanUp(outcome.removed),
-      () => Promise.all([removal.refresh(), forgetRemovedSessions(removedIds)]),
-    )
+    try {
+      await refreshAfterCommittedSessionMutation(
+        () => removal.cleanUp(outcome.removed),
+        () => Promise.all([removal.refresh(), forgetRemovedSessions(removedIds)]),
+      )
+    } catch (error) {
+      const done = removal.verb === 'archive' ? 'Archived' : 'Deleted'
+      deps.showToast(`${done}, but could not finish cleaning up: ${errorMessage(error)}`)
+    }
     // A reader who reopened it meanwhile, as with Back, leaves it too now that it is gone.
     leaveRemovedActiveSession(deps, sessionId, removedIds)
   } catch (error) {

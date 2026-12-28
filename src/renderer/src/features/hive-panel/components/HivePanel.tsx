@@ -2,7 +2,11 @@ import { SessionId } from '@shared/types/brand'
 import type { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ChessQueen, X } from 'lucide-react'
-import { useSessionStatusStore } from '@/features/sessions/state'
+import {
+  pendingSessionChanges,
+  useSessionRemovalStore,
+  useSessionStatusStore,
+} from '@/features/sessions/state'
 import {
   type HiveTreePage,
   hiveTreeMembers,
@@ -19,7 +23,9 @@ import {
   isLiveSessionRunning,
   selectHiveRunningWorkers,
 } from '../lib/hive-running-filter'
+import { withPendingHiveChanges } from '../lib/hive-pending-changes'
 import { buildHiveTreeModel, type HiveStatusOf } from '../lib/hive-tree-model'
+import { useHivePendingTitlesStore } from '../state/hive-pending-titles-store'
 import { useHiveRunningOnlyFor } from '../state/hive-panel-view-store'
 import { HivePanelRows } from './HivePanelRows'
 import { HivePanelToolbar } from './HivePanelToolbar'
@@ -50,8 +56,10 @@ type HiveTreeQuery = UseInfiniteQueryResult<InfiniteData<HiveTreePage>>
  */
 export function HivePanel({ sessionId, sessionInHive, onClose }: HivePanelProps) {
   const query = useSessionHiveTreeQuery(sessionId, sessionInHive === true)
-  const root = hiveTreeRoot(query.data?.pages)
-  const members = hiveTreeMembers(query.data?.pages)
+  const { root, members } = usePendingHiveChanges(
+    hiveTreeRoot(query.data?.pages),
+    hiveTreeMembers(query.data?.pages),
+  )
   // Live statuses keep a parked request and a starting Run current between Hive reads.
   const statuses = useSessionStatusStore((state) => state.statuses)
   const statusOf = (id: string) => statuses.get(SessionId(id))
@@ -121,6 +129,17 @@ export function HivePanel({ sessionId, sessionInHive, onClose }: HivePanelProps)
       ) : null}
     </section>
   )
+}
+
+/**
+ * The Hive with the archives, deletions, restores and renames the person made, from this panel or
+ * any other list, shown before the Host answers them (`useSessionRemovalStore`).
+ */
+function usePendingHiveChanges(root: HiveSession | null, members: readonly HiveSession[]) {
+  const removals = useSessionRemovalStore((state) => state)
+  const titles = useHivePendingTitlesStore((state) => state.titles)
+  const sessions = root === null ? members : [root, ...members]
+  return withPendingHiveChanges(root, members, pendingSessionChanges(sessions, removals), titles)
 }
 
 function isCurrentHiveMemberRunning(

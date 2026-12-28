@@ -1,4 +1,3 @@
-import type { ScheduledTask } from '@shared/types/scheduled-task'
 import { AlertTriangle } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -9,6 +8,7 @@ import { describeSchedule } from '../lib/schedule-presets'
 import {
   lastCheckText,
   nextRunText,
+  type ShownScheduledTask,
   WAKE_CHECK_APPROVAL_TEXT,
   wakeCheckPending,
 } from '../lib/task-format'
@@ -18,12 +18,12 @@ export interface ScheduledTaskRowGroup {
   readonly id: string
   readonly label: string
   readonly title?: string
-  readonly tasks: readonly ScheduledTask[]
+  readonly tasks: readonly ShownScheduledTask[]
   /** Shown instead of rows when the group has none. */
   readonly emptyText?: string
 }
 
-function rowDetail(task: ScheduledTask, now: number) {
+function rowDetail(task: ShownScheduledTask, now: number) {
   if (task.attention) return task.attention.message
   if (task.enabled && wakeCheckPending(task)) return WAKE_CHECK_APPROVAL_TEXT
   const check = task.enabled ? lastCheckText(task, now) : null
@@ -36,7 +36,7 @@ function TaskRow({
   selected,
   onSelect,
 }: {
-  readonly task: ScheduledTask
+  readonly task: ShownScheduledTask
   readonly now: number
   readonly selected: boolean
   readonly onSelect: (taskId: string) => void
@@ -53,6 +53,7 @@ function TaskRow({
       <Button
         variant="unstyled"
         aria-current={selected ? 'true' : undefined}
+        data-focus-kind="open"
         className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-2 text-left"
         onClick={() => onSelect(task.id)}
       >
@@ -76,7 +77,6 @@ function TaskRow({
           size="compact"
           checked={task.enabled}
           label={`${task.name} enabled`}
-          disabled={enabled.pendingTaskId === task.id}
           onCheckedChange={(next) => enabled.setEnabled(task.id, next)}
         />
       )}

@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SessionFollowUpQueueSnapshot } from '@/features/chat/hooks'
 import { useOptimisticSteerStore } from '@/features/chat/state'
 import { queueItem, snapshotOf } from '../../hooks/__tests__/queued-message-edit.test-support'
+import { useQueuedMessageChangesStore } from '../../state/queued-message-changes-store'
 import { QueuedMessages } from '../QueuedMessages'
 import { fireDrag, makeDataTransfer, placeElement } from './queued-message-drag.test-support'
 
@@ -26,6 +27,7 @@ vi.mock('@/features/chat/hooks/useSessionFollowUpQueue', async (importOriginal) 
     error: null,
     refresh: queueMock.refresh,
     reorder: queueMock.reorder,
+    current: () => queueMock.snapshot,
   }),
 }))
 
@@ -71,6 +73,7 @@ function dragImageOf(dataTransfer: ReturnType<typeof makeDataTransfer>) {
 
 describe('QueuedMessages drag feedback', () => {
   beforeEach(() => {
+    useQueuedMessageChangesStore.setState({ sessions: new Map() })
     queueMock.snapshot = snapshotOf(
       [
         queueItem({ id: 'a', text: 'first' }),

@@ -10,7 +10,6 @@ import {
 } from '@/features/scheduled-tasks'
 import { Button } from '@/shared/ui/Button'
 import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
-import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 function MenuItem({
   icon,
@@ -87,6 +86,25 @@ export function TaskMenuItems({
   )
 }
 
+/** A task's row and its delete question, which leave together at the Delete. */
+export const TASK_ROW_SELECTOR = '[data-scheduled-summary-row]'
+const SECTION_HEADING_SELECTOR = 'button[aria-controls^="session-summary-section-"]'
+
+/**
+ * Deleting the section's only task takes the whole section with it, so nothing inside is left to
+ * hold focus: it moves to the next Summary section's heading, else the previous one's.
+ */
+function focusPastLastTask(from: Element) {
+  const section = from.closest('section')
+  if (section === null || section.querySelectorAll(TASK_ROW_SELECTOR).length > 1) return
+  const headings = [
+    ...(from.closest('aside')?.querySelectorAll<HTMLElement>(SECTION_HEADING_SELECTOR) ?? []),
+  ]
+  const own = headings.findIndex((heading) => section.contains(heading))
+  const next = headings[own + 1] ?? headings[own - 1]
+  next?.focus()
+}
+
 /**
  * The row's delete question. It starts on Cancel, so Enter never deletes, and Cancel hands focus
  * back to the row's menu button (docs/agents/design.md).
@@ -102,7 +120,11 @@ export function DeleteConfirmation({
 }) {
   const remove = useDeleteScheduledTask()
   return (
-    <div role="alert" className="flex items-center gap-2 px-2 py-1 text-xs text-text-secondary">
+    <div
+      role="alert"
+      data-focus-kind="actions"
+      className="flex items-center gap-2 px-2 py-1 text-xs text-text-secondary"
+    >
       <span className="min-w-0 flex-1 truncate">Delete {task.name}?</span>
       <Button variant="ghost" size="xs" autoFocus onClick={onCancel}>
         Cancel
@@ -110,16 +132,14 @@ export function DeleteConfirmation({
       <Button
         variant="danger"
         size="xs"
-        disabled={remove.isPending}
-        onClick={() => remove.mutate(task.id, { onSuccess: onDone })}
+        onClick={(event) => {
+          focusPastLastTask(event.currentTarget)
+          remove(task.id)
+          onDone()
+        }}
       >
         Delete
       </Button>
-      {remove.error ? (
-        <span className="min-w-0 truncate text-error-text" title={ipcErrorMessage(remove.error)}>
-          {ipcErrorMessage(remove.error)}
-        </span>
-      ) : null}
     </div>
   )
 }
