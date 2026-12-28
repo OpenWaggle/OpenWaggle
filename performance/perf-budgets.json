@@ -82,7 +82,7 @@
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
-      "value": 872448,
+      "value": 917504,
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {
@@ -102,15 +102,15 @@
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 21495808,
+      "value": 21561344,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
-      "value": 81,
+      "value": 82,
       "quantum": 1
     },
     "renderer.chat-ready.chunks": {
-      "value": 76,
+      "value": 77,
       "quantum": 1
     },
     "host.startup.windows-powershell.first-launch": {
