@@ -38,14 +38,12 @@ function placePanel(panel: HTMLElement, trigger: HTMLElement, placement: Popover
     window.innerWidth - bounds.width - VIEWPORT_INSET_PX,
   )
   if (placement === 'right-start') {
-    const sidebar = trigger.closest('nav[aria-label="Sidebar"]')
-    const rightEdge = sidebar ? sidebar.getBoundingClientRect().right : anchor.right
-    const rightLeft = rightEdge + gap + TRIGGER_GAP_PX
+    const rightLeft = anchor.right + gap
     const left =
       rightLeft + bounds.width <= window.innerWidth - VIEWPORT_INSET_PX
         ? rightLeft
         : anchor.left - bounds.width - gap
-    const top = Math.max(VIEWPORT_INSET_PX, Math.min(anchor.top - TRIGGER_GAP_PX, maximumTop))
+    const top = Math.max(VIEWPORT_INSET_PX, Math.min(anchor.top, maximumTop))
     panel.style.top = `${String(top)}px`
     panel.style.left = `${String(Math.max(VIEWPORT_INSET_PX, Math.min(left, maximumLeft)))}px`
     return

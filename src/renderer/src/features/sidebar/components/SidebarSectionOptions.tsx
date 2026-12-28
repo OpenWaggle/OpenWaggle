@@ -9,6 +9,7 @@ import {
   SlidersHorizontal,
 } from 'lucide-react'
 import { useState } from 'react'
+import type { PanelPlacer } from '@/shared/hooks/useTopLayerPopover'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
@@ -76,10 +77,45 @@ function DisplayToggleRow({
   )
 }
 
+const VIEWPORT_INSET_PX = 8
+const SIDEBAR_POPOVER_GAP_PX = 8
+const TRIGGER_ALIGN_OFFSET_PX = 4
+
+/**
+ * Places a sidebar Display popover immediately outside the sidebar's right edge so sidebar rows
+ * stay unobstructed while previewing density and display changes live. Falls back to the
+ * trigger's left side when the window is too narrow.
+ */
+const placeBesideSidebar: PanelPlacer = (panel, trigger) => {
+  const anchor = trigger.getBoundingClientRect()
+  const bounds = panel.getBoundingClientRect()
+  const sidebar = trigger.closest('nav[aria-label="Sidebar"]')
+  const rightEdge = sidebar ? sidebar.getBoundingClientRect().right : anchor.right
+  const rightLeft = rightEdge + SIDEBAR_POPOVER_GAP_PX
+  const maximumTop = Math.max(
+    VIEWPORT_INSET_PX,
+    window.innerHeight - bounds.height - VIEWPORT_INSET_PX,
+  )
+  const maximumLeft = Math.max(
+    VIEWPORT_INSET_PX,
+    window.innerWidth - bounds.width - VIEWPORT_INSET_PX,
+  )
+  const left =
+    rightLeft + bounds.width <= window.innerWidth - VIEWPORT_INSET_PX
+      ? rightLeft
+      : anchor.left - bounds.width - SIDEBAR_POPOVER_GAP_PX
+  const top = Math.max(
+    VIEWPORT_INSET_PX,
+    Math.min(anchor.top - TRIGGER_ALIGN_OFFSET_PX, maximumTop),
+  )
+  panel.style.top = `${String(top)}px`
+  panel.style.left = `${String(Math.max(VIEWPORT_INSET_PX, Math.min(left, maximumLeft)))}px`
+}
+
 /**
  * Per-section Display popover on the heading of Pinned, Projects, and Chats (ADR 0093, 2026-12-27
- * amendment). Opens to the right of the sidebar (`right-start` + `escapeClipping`) so rows stay
- * unobstructed while previewing density and display changes live.
+ * amendment). Opens to the right of the sidebar (`placeBesideSidebar` + `escapeClipping`) so rows
+ * stay unobstructed while previewing density and display changes live.
  */
 export function SidebarDetailedRowsButton({
   section,
@@ -98,7 +134,7 @@ export function SidebarDetailedRowsButton({
     <Popover
       open={open}
       onOpenChange={setOpen}
-      placement="right-start"
+      placement={placeBesideSidebar}
       escapeClipping
       role="dialog"
       className="w-56 py-1 normal-case tracking-normal"

@@ -38,11 +38,13 @@ export function SessionRowHoverActions({
 }) {
   return (
     <span
+      data-qa="sidebar-row-hover-actions"
+      data-sidebar-hover-bar=""
       className={cn(
         'pointer-events-none absolute top-1 right-1.5 z-10 flex gap-px pl-3.5 transition-opacity *:pointer-events-auto',
         // A one-line row that ends in its change request glyph keeps the glyph in view and reachable.
         'group-has-data-one-line-glyph:right-7.5',
-        'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
+        'opacity-0 group-hover:opacity-100 focus-within:opacity-100',
         menuOpen ? 'opacity-100' : null,
         onActiveBackground
           ? '[background:linear-gradient(90deg,transparent,var(--color-bg-active)_24%)]'

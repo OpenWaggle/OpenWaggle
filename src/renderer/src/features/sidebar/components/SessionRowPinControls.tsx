@@ -52,7 +52,7 @@ export function SessionPinButton({
       title={isPinned ? 'Unpin session' : 'Pin session'}
       onClick={onClick}
       className={cn(
-        'flex size-5 shrink-0 items-center justify-center rounded opacity-0 transition-[background-color,color,opacity] hover:bg-bg-hover group-hover:opacity-100 focus:opacity-100',
+        'flex size-5 shrink-0 items-center justify-center rounded transition-colors hover:bg-bg-hover',
         isPinned ? 'text-accent' : 'text-text-tertiary hover:text-text-secondary',
       )}
     >
@@ -65,12 +65,7 @@ export function SessionPinButton({
  * Flush hover-revealed drag handle for Pinned rows in Manual sort (ADR 0093 2026-12-27 amendment).
  * Positioned inside the card's left padding so it takes 0px of horizontal width at rest.
  */
-export function SessionDragGripSlot({
-  draggable,
-}: {
-  readonly draggable: boolean
-  readonly detailed?: boolean
-}) {
+export function SessionDragGripSlot({ draggable }: { readonly draggable: boolean }) {
   if (!draggable) return null
   return (
     <span

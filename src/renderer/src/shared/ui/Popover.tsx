@@ -13,7 +13,11 @@ import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { useKeepPanelInsideWindow } from '@/shared/hooks/useKeepPanelInsideWindow'
 import { useMenuKeyboard } from '@/shared/hooks/useMenuKeyboard'
 import { usePopover } from '@/shared/hooks/usePopover'
-import { type PopoverPlacement, useTopLayerPopover } from '@/shared/hooks/useTopLayerPopover'
+import {
+  type PanelPlacer,
+  type PopoverPlacement,
+  useTopLayerPopover,
+} from '@/shared/hooks/useTopLayerPopover'
 import { cn } from '@/shared/lib/cn'
 
 const placementClasses: Record<PopoverPlacement, string> = {
@@ -22,6 +26,10 @@ const placementClasses: Record<PopoverPlacement, string> = {
   'bottom-start': 'top-full left-0 mt-1',
   'bottom-end': 'top-full right-0 mt-1',
   'right-start': 'top-0 left-full ml-2',
+}
+
+function resolvePlacementClass(placement: PopoverPlacement | PanelPlacer) {
+  return typeof placement === 'function' ? null : placementClasses[placement]
 }
 
 interface PopoverProps {
@@ -38,7 +46,7 @@ interface PopoverProps {
    * past an ancestor that clips it, moves to the trigger's other edge or side instead
    * (`useKeepPanelInsideWindow`).
    */
-  placement?: PopoverPlacement
+  placement?: PopoverPlacement | PanelPlacer
   /** Keep menus usable inside clipped or scrolling panels through the native top layer. */
   escapeClipping?: boolean
   /** Additional classes for the dropdown panel. */
@@ -125,7 +133,7 @@ function usePopoverPanelPlacement(input: {
   readonly escapeClipping: boolean
   readonly containerRef: RefObject<HTMLDivElement | null>
   readonly panelRef: RefObject<HTMLElement | null>
-  readonly placement: PopoverPlacement
+  readonly placement: PopoverPlacement | PanelPlacer
 }) {
   const { open, escapeClipping, containerRef, panelRef, placement } = input
   useTopLayerPopover({ enabled: escapeClipping && open, containerRef, panelRef, placement })
@@ -234,7 +242,7 @@ export function Popover({
    */
   const panelClass = cn(
     'no-drag absolute z-50 cursor-default rounded-lg border border-border-light bg-bg-secondary shadow-lg',
-    placementClasses[placement],
+    resolvePlacementClass(placement),
     className,
   )
 

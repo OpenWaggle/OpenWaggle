@@ -286,4 +286,39 @@ describe('Sidebar section headings (ADR 0093, decisions 14 to 23)', () => {
     render(<Sidebar />)
     expect(pinnedList()).toHaveStyle({ maxHeight: '68px' })
   })
+
+  it('toggles quick row display preferences and navigates to Settings › Appearance from the Display popover', async () => {
+    render(<Sidebar />)
+
+    await userEvent.click(button('Row display options in Projects'))
+    const autoFoldSwitch = screen.getByRole('switch', { name: 'Auto-fold quiet idle' })
+    expect(autoFoldSwitch).toHaveAttribute('aria-checked', 'true')
+
+    await userEvent.click(autoFoldSwitch)
+    expect(useSidebarViewStore.getState().rowDisplayPrefs.autoFoldQuietIdle).toBe(false)
+
+    await userEvent.click(screen.getByRole('button', { name: 'All options in Settings' }))
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: '/settings/$tab',
+      params: { tab: 'appearance' },
+    })
+  })
+
+  it('labels a pinned projectless Chat as "Chat" when Pinned spans projects and chats', () => {
+    usePinnedSessionsStore.setState({
+      pins: [
+        { sessionId: SessionId('s-2'), pinnedAt: 1, sortKey: 'i' },
+        { sessionId: SessionId('c-1'), pinnedAt: 2, sortKey: 'j' },
+      ],
+      pinsLoaded: true,
+      sortMode: 'manual',
+    })
+    useSidebarViewStore.getState().setRowDensity('pinned', 'card')
+    useSidebarViewStore.getState().setRowDisplayPref('autoFoldQuietIdle', false)
+
+    render(<Sidebar />)
+
+    expect(within(region('Pinned sessions')).getByText('alpha')).toBeInTheDocument()
+    expect(within(region('Pinned sessions')).getAllByText('Chat').length).toBeGreaterThanOrEqual(2)
+  })
 })
