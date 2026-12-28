@@ -44,9 +44,9 @@ function Toast() {
         /*
          * Opaque on purpose. The tints were 8% alpha with no blur, so the panel header under the
          * toast read through it. Each tint now mixes into an opaque ground. Its width is capped in
-         * globals.css (`[data-toast]`): 28rem, and inside a narrow window.
+         * globals.css (`[data-toast]`): 28rem, and inside a narrow window. `FloatingNotices` places it.
          */
-        'pointer-events-auto fixed right-5 top-16 z-[9999] flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-sm text-text-secondary shadow-xl',
+        'pointer-events-auto flex items-center gap-2 rounded-lg border px-3.5 py-2.5 text-sm text-text-secondary shadow-xl',
         isSuccess &&
           'border-success/40 bg-[color-mix(in_oklab,var(--color-bg-tertiary)_90%,var(--color-success)_10%)]',
         isError &&

@@ -18,6 +18,7 @@ import type { IpcPinnedSessionInvokeChannelMap } from './ipc-invoke-pins'
 import type { IpcProjectActionInvokeChannelMap } from './ipc-invoke-project-actions'
 import type { IpcProviderUsageInvokeChannelMap } from './ipc-invoke-provider-usage'
 import type { IpcScheduledTasksInvokeChannelMap } from './ipc-invoke-scheduled-tasks'
+import type { IpcSessionHostRestartInvokeChannelMap } from './ipc-invoke-session-host-restart'
 import type { IpcSessionPopOutInvokeChannelMap } from './ipc-invoke-session-pop-out'
 import type { IpcWebSearchInvokeChannelMap } from './ipc-invoke-web-search'
 import type { IpcWorktreesInvokeChannelMap } from './ipc-invoke-worktrees'
@@ -39,6 +40,7 @@ export type IpcInvokeChannelMap = IpcCoreInvokeChannelMap &
   IpcDesktopNotificationsInvokeChannelMap &
   IpcWebSearchInvokeChannelMap &
   IpcSessionPopOutInvokeChannelMap &
+  IpcSessionHostRestartInvokeChannelMap &
   IpcConfigInvokeChannelMap &
   IpcHostSecretsInvokeChannelMap &
   IpcDesktopRelayInvokeChannelMap &

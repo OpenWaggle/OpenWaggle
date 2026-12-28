@@ -502,8 +502,8 @@
     max-width: min(28rem, calc(100vw - 2.5rem));
   }
 
-  /* GitHub star prompt card: 22.5rem (360px) wide at most, clearing the right panel rail. */
-  [data-github-star-prompt] {
+  /* The star prompt's and the stale Session Host's cards: 22.5rem wide at most, clearing the rail. */
+  :is([data-github-star-prompt], [data-stale-session-host]) {
     max-width: min(22.5rem, calc(100vw - 4.75rem));
   }
 

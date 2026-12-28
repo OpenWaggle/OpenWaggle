@@ -5,8 +5,8 @@ import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 
 const { updateSettingsMock } = vi.hoisted(() => ({ updateSettingsMock: vi.fn() }))
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     getAppVersion: vi.fn(async () => '0.2.0'),
     getUpdateStatus: vi.fn(async () => ({ type: 'idle' })),
     onUpdateStatus: vi.fn(() => () => {}),
@@ -22,7 +22,7 @@ vi.mock('@/shared/lib/ipc', () => ({
       onPath: true,
     })),
     showConfirm: vi.fn(async () => true),
-  },
+  }),
 }))
 
 vi.mock('../sections/AgentAccessSection', () => ({ AgentAccessSection: () => null }))

@@ -13,6 +13,7 @@ import { AgentToolsSettings } from './AgentToolsSettings'
 import { ChatInstructionsSetting } from './ChatInstructionsSetting'
 import { CliAvailabilityNotice } from './CliAvailabilityNotice'
 import { PiSessionContinuationSetting } from './PiSessionContinuationSetting'
+import { SessionHostRestartSetting } from './SessionHostRestartSetting'
 import { UpdateChannelSetting } from './UpdateChannelSetting'
 import { UsageLimitResumeSetting } from './UsageLimitResumeSetting'
 import { UsageStatisticsSetting } from './UsageStatisticsSetting'
@@ -229,6 +230,8 @@ export function GeneralSection() {
           </div>
         </div>
       </div>
+
+      <SessionHostRestartSetting />
     </SettingsSectionContainer>
   )
 }

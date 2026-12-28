@@ -71,7 +71,7 @@ The transcript names who stopped a run, under the turn it stopped:
 | --- | --- |
 | You, in the app or from your own CLI | **Stopped by you** |
 | **Restart now** on an update | **Stopped by the app update** |
-| `openwaggle host restart` | **Stopped by the Session Host restart** |
+| **Restart Session Host** in the app, or `openwaggle host restart` | **Stopped by the Session Host restart** |
 | The Hive's Queen | **Interrupted by the Queen** |
 | Another session's agent | **Interrupted by** and that session's title |
 | An access profile or an MCP client | **Interrupted by** and the profile's name, or **Interrupted by a CLI or MCP client** |

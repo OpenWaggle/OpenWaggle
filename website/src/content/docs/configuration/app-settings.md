@@ -97,6 +97,10 @@ The `openwaggle` command comes with the app. On macOS and Linux, opening the pac
 
 **General** shows a warning if the command is missing, out of date, blocked by another file, or not on `PATH`. There are no install buttons. OpenWaggle never replaces an unrelated file at the command's path, so you have to move that file yourself. An older macOS link straight to the app still works, but run the installer again if you move the app. When you run OpenWaggle from source, use `bun run cli:dev -- <command>`.
 
+## Restart the Session Host
+
+**General > Session Host**, the last group in **General**, has **Restart Session Host**. **Restart** ends the Session Host that runs your sessions on this computer and starts a new one from your current login. With agent runs active, it asks first. The row says when the Session Host is stale, while it restarts, and why a restart failed. Use it when git, GitHub and your accounts stop working on macOS, or when the Session Host stops responding. On Windows and Linux this row is the only place for it in the app. [Restart the Session Host](/docs/configuration/session-recovery#restart-the-session-host) says what a restart stops and what it leaves.
+
 ## Change how OpenWaggle looks
 
 **Appearance** changes how things read without touching your code. **Light and dark** at the top sets one Appearance for every OpenWaggle window, pop-outs included. **System** follows your computer and switches when your computer does. The line under the setting says whether that is light or dark right now. **Light** and **Dark** stay the same whatever your computer is set to. A new install starts on **System**. If you used OpenWaggle before this setting existed, it stays on **Dark** until you choose otherwise.
