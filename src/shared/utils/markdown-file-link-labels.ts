@@ -5,15 +5,13 @@
 import {
   isWindowsAbsolutePath,
   type ParsedFileLink,
-  parseMarkdownFileLink,
   splitFilePathPosition,
 } from './markdown-file-links'
 
 const MIN_DISAMBIGUATION_SEGMENTS = 2
 const MIN_COLLIDING_PATHS = 2
-const SECOND_CAPTURE_INDEX = 2
 
-const MARKDOWN_INLINE_LINK_PATTERN = /!?\[[^\]]*\]\(\s*(?:<([^>\n]+)>|([^\s)\n]+))/gu
+export { extractMarkdownFileLinkPaths } from './markdown-file-link-extractor'
 
 export function fileBasenameOf(pathValue: string) {
   const normalized = pathValue.replaceAll('\\', '/').replace(/\/+$/u, '')
@@ -153,18 +151,4 @@ export function formatFileLinkTooltip(file: ParsedFileLink, displayPath: string)
   if (file.endLine) return `${displayPath}:${String(file.line)}-${String(file.endLine)}`
   if (file.column) return `${displayPath}:${String(file.line)}:${String(file.column)}`
   return `${displayPath}:${String(file.line)}`
-}
-
-/** Extracts file-link paths from Markdown `[label](dest)` links for basename disambiguation. */
-export function extractMarkdownFileLinkPaths(markdown: string) {
-  const paths: string[] = []
-  if (!markdown.includes('](')) return paths
-  for (const match of markdown.matchAll(MARKDOWN_INLINE_LINK_PATTERN)) {
-    if (match[0].startsWith('!')) continue
-    const rawHref = match[1] ?? match[SECOND_CAPTURE_INDEX]
-    if (!rawHref) continue
-    const parsed = parseMarkdownFileLink(rawHref)
-    if (parsed) paths.push(parsed.path)
-  }
-  return paths
 }

@@ -1,6 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { safeMarkdownSanitizeSchema } from '@/shared/lib/markdown-safety'
 import { resetFailedFaviconHostsForTests } from '@/shared/ui/icons/WebsiteFavicon'
+import { chatMarkdownSanitizeSchema } from '../../lib/chat-markdown-safety'
 import { ChatDisplayPathProvider } from '../ChatDisplayPathContext'
 import { StreamingText } from '../StreamingText'
 
@@ -148,4 +150,33 @@ describe('StreamingText conversation link and file icons', () => {
       expect(screen.queryByRole('link', { name: 'bad' })).toBeNull()
     },
   )
+
+  it('disambiguates reference-style file links while ignoring fenced code examples', () => {
+    render(
+      <ChatDisplayPathProvider projectPath="/repo" worktreePath={null} workingPath="/repo">
+        <StreamingText
+          text={[
+            'Compare [SKILL.md][ready-skill] and [SKILL.md][pr-skill], plus [ready.ts](scripts/pr/ready.ts).',
+            '',
+            '```md',
+            '[ready.ts](other/dir/ready.ts)',
+            '```',
+            '',
+            '[ready-skill]: .agents/skills/ready/SKILL.md',
+            '[pr-skill]: .agents/skills/pr/SKILL.md',
+          ].join('\n')}
+        />
+      </ChatDisplayPathProvider>,
+    )
+
+    expect(screen.getByRole('link', { name: 'SKILL.md · skills/ready' })).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'SKILL.md · skills/pr' })).toBeInTheDocument()
+    // Fenced code example `other/dir/ready.ts` must not trigger spurious disambiguation.
+    expect(screen.getByRole('link', { name: 'ready.ts' })).toBeInTheDocument()
+  })
+
+  it('keeps file: protocol isolated to conversation markdown and blocked in shared safe schema', () => {
+    expect(chatMarkdownSanitizeSchema.protocols?.href).toContain('file')
+    expect(safeMarkdownSanitizeSchema.protocols?.href).not.toContain('file')
+  })
 })

@@ -126,4 +126,31 @@ describe('file link disambiguation and labeling', () => {
       'OpenWaggle/ready/SKILL.md',
     ])
   })
+
+  it('extracts reference-style file links (full, collapsed, shortcut) and ignores code examples', () => {
+    const markdown = [
+      'Compare [SKILL.md][ready-skill], [SKILL.md][pr skill], [ready.ts][], and [AGENTS.md].',
+      'Ignore ![img][ready-skill], inline `[SKILL.md](ignored/inline/SKILL.md)`, and fenced examples:',
+      '```md',
+      '[SKILL.md](ignored/fenced/SKILL.md)',
+      '[fenced-ref]: ignored/fenced-ref/SKILL.md',
+      '```',
+      '~~~markdown',
+      '[SKILL.md](ignored/tilde/SKILL.md)',
+      '~~~',
+      '',
+      '[READY-SKILL]: .agents/skills/ready/SKILL.md "Ready skill"',
+      '[pr   skill]: <.agents/skills/pr/SKILL.md>',
+      '[ready.ts]: scripts/pr/ready.ts#L42',
+      '[agents.md]: AGENTS.md',
+      '[unused-ref]: ignored/unused/SKILL.md',
+    ].join('\n')
+
+    expect(extractMarkdownFileLinkPaths(markdown)).toEqual([
+      '.agents/skills/ready/SKILL.md',
+      '.agents/skills/pr/SKILL.md',
+      'scripts/pr/ready.ts',
+      'AGENTS.md',
+    ])
+  })
 })
