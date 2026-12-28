@@ -120,6 +120,8 @@ describe('task editor draft', () => {
       maxRuns: 3,
       target: { kind: 'heartbeat', sessionId: 'session-1' },
     })
+    // The editor cannot change it, and what it read at opening would undo a pause made meanwhile.
+    expect(patch.ok && patch.value).not.toHaveProperty('enabled')
   })
 
   it('echoes a Heartbeat’s stored work unchanged when only its name changes', () => {
