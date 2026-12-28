@@ -45,6 +45,8 @@ const WatchStateSchema = Schema.Struct({
    * and so reported nothing about checks. A state stored before the count existed has none.
    */
   headWaits: Schema.optionalKey(Schema.Number),
+  /** Checks named on `headCommit` as waiting on a person, by name. Absent in older states. */
+  reportedWaits: Schema.optionalKey(Schema.Array(Schema.String)),
 })
 export type WatchState = typeof WatchStateSchema.Type
 
@@ -70,6 +72,26 @@ const ChecksPassedSchema = Schema.Struct({
 const NoChecksSchema = Schema.Struct({
   kind: Schema.Literal('no-checks'),
   headCommit: nullableString,
+})
+
+/** A check that waits on a person, as the message names it (`ChangeRequestCheck.waitingOn`). */
+const WaitingCheckSchema = Schema.Struct({
+  name: Schema.String,
+  url: nullableString,
+  waitingFor: Schema.Union([
+    Schema.Literal('environment-review'),
+    Schema.Literal('workflow-approval'),
+  ]),
+  environment: nullableString,
+  author: nullableString,
+})
+export type WaitingCheckEntry = typeof WaitingCheckSchema.Type
+
+/** Checks of `headCommit` that wait on a person, not on a runner. */
+const ChecksWaitingSchema = Schema.Struct({
+  kind: Schema.Literal('checks-waiting'),
+  headCommit: nullableString,
+  checks: Schema.Array(WaitingCheckSchema),
 })
 
 const CommentSchema = Schema.Struct({
@@ -108,6 +130,7 @@ const WatchChangeSchema = Schema.Union([
   CheckFailedSchema,
   ChecksPassedSchema,
   NoChecksSchema,
+  ChecksWaitingSchema,
   CommentSchema,
   EventSchema,
   ReadsFailedSchema,

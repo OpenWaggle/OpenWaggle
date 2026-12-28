@@ -14,15 +14,20 @@ const STATUS_PREFIX = 'status:'
 const ACTIONS_APP = 'github-actions'
 
 /**
- * `isRequired` is asked for on github.com and `*.ghe.com` only: an Enterprise Server that lacks
- * it would refuse the whole query. The query must declare `$number`.
+ * `isRequired` and `pendingDeploymentRequest` are asked for on github.com and `*.ghe.com` only:
+ * an Enterprise Server that lacks one would refuse the whole query. The query must declare
+ * `$number`.
  */
 export function checkContextSelection(cloud: boolean) {
   const required = cloud ? 'isRequired(pullRequestNumber: $number)' : ''
+  const deployment = cloud
+    ? 'pendingDeploymentRequest { environment { name } reviewers { totalCount } }'
+    : ''
   return `
     __typename
     ... on CheckRun {
       databaseId name status conclusion detailsUrl startedAt completedAt title ${required}
+      ${deployment}
       checkSuite { app { slug } workflowRun { databaseId workflow { name } } }
     }
     ... on StatusContext { context state targetUrl description createdAt ${required} }`
@@ -41,6 +46,14 @@ export const CheckContextSchema = Schema.Struct({
   completedAt: nullableString,
   title: nullableString,
   isRequired: Schema.optionalKey(Schema.Boolean),
+  pendingDeploymentRequest: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.Struct({
+        environment: Schema.NullOr(Schema.Struct({ name: Schema.String })),
+        reviewers: Schema.NullOr(Schema.Struct({ totalCount: Schema.Number })),
+      }),
+    ),
+  ),
   checkSuite: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -102,6 +115,22 @@ function checkRunStatus(context: GithubCheckContext) {
   return status
 }
 
+/**
+ * A job GitHub holds for a reviewer of its deployment environment: `WAITING` with reviewers. A
+ * `WAITING` job with none waits on the environment's timer, which ends on its own, so it runs.
+ */
+function environmentReview(context: GithubCheckContext) {
+  const request = context.pendingDeploymentRequest ?? null
+  if (context.status !== 'WAITING' || request === null) return {}
+  if ((request.reviewers?.totalCount ?? 0) === 0) return {}
+  return {
+    waitingOn: {
+      kind: 'environment-review' as const,
+      environment: request.environment?.name ?? null,
+    },
+  }
+}
+
 function optionalText(key: string, value: string | null | undefined) {
   return value === null || value === undefined || value === '' ? {} : { [key]: value }
 }
@@ -132,6 +161,7 @@ function fromCheckRun(context: GithubCheckContext) {
     ...optionalText('description', context.title),
     ...optionalText('startedAt', context.startedAt),
     ...optionalText('completedAt', context.completedAt),
+    ...environmentReview(context),
     hasLog: actions,
     rerunnable: actions && workflowRunId !== null,
   }

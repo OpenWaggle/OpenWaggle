@@ -5,7 +5,7 @@ import type {
   ChangeRequestOutcome,
   ChangeRequestTarget,
 } from '@shared/types/change-request-driver'
-import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import type { ChangeRequestCheck, ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestWatchUntil } from '@shared/types/change-request-watch'
 import { redactSourceControlText } from '../../../adapters/pi/source-control-tool-redaction'
 import { prepareWatchWake } from '../watch-message'
@@ -25,7 +25,13 @@ export interface FakeRequest {
   checksHeadCommit: string | null
   mergeability: ChangeRequestSummary['mergeability']
   updatedAt: string
-  checks: { id: string; name: string; status: ChangeRequestCheckStatus; required?: boolean }[]
+  checks: {
+    id: string
+    name: string
+    status: ChangeRequestCheckStatus
+    required?: boolean
+    waitingOn?: NonNullable<ChangeRequestCheck['waitingOn']>
+  }[]
   comments: ChangeRequestComment[]
   threads: { path: string; line: number; comments: ChangeRequestComment[] }[]
   logs: Record<string, string>

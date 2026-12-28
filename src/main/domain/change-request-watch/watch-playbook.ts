@@ -45,6 +45,11 @@ export function watchPlaybook(changes: readonly WatchChange[]) {
       '- Answer each review comment: change the code, or reply with the reason you did not.',
     )
   }
+  if (has('checks-waiting')) {
+    lines.push(
+      '- A check waits for a person to approve it on the host. Tell the person in one line which one and who must approve it; do not push or re-run checks to get past it.',
+    )
+  }
   if (has('checks-passed') && !work) {
     lines.push('- The checks passed. Tell the person in one line.')
   }

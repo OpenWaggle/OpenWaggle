@@ -50,6 +50,7 @@ OpenWaggle reads the request every 2 minutes. It sends the session a message whe
 
 - a check failed,
 - every required check passed,
+- a check waits for a person to approve it, such as a GitHub deployment waiting for a reviewer of its environment,
 - someone other than the session's account commented or reviewed,
 - the request now conflicts with its base branch,
 - the request merged or closed.
@@ -67,7 +68,7 @@ In the transcript the message has a **Watch** line above it with the request's n
 A watch stops by itself:
 
 - after its message about the merge or close,
-- once the checks finish, if it was watching the checks,
+- once the checks finish, if it was watching the checks. A check that waits for a person does not keep the watch going, and the last message names it,
 - after 4 reads in a row of the same head commit find no checks, if it was watching the checks. The second read comes 30 seconds after the first and the others 2 minutes apart, so a new commit gets about 4 and a half minutes to start its checks. Its last message says no checks ran on that commit,
 - when you archive or delete the session,
 - after 10 messages in a row that held only comments,
