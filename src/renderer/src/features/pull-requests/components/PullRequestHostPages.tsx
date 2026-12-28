@@ -9,6 +9,7 @@ import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
 import { Button } from '@/shared/ui/Button'
 import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
 import { groupOf } from '../lib/pull-request-list-model'
+import { rowKeys, rowUrls, type SyncedCopiesByUrl } from '../lib/pull-request-synced-rows'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
 import { PullRequestRowSkeletons } from './PullRequestsListStates'
 import { PULL_REQUEST_ROW_SELECTOR, PullRequestRow } from './PullRequestRow'
@@ -32,6 +33,17 @@ export function hostPageId(query: ChangeRequestListQuery, host: string, cursor: 
 /** Rows a page of one host shows while it is read. */
 const PAGE_SKELETON_ROWS = 3
 
+/**
+ * What the list shows above a later page: the addresses of every group's first page and this
+ * group's earlier pages, and the synced requests the first pages hold. A request shows once, so a
+ * row the host moved between pages, or one another group shows, is left out, and a later page's
+ * copy of a synced request joins its row.
+ */
+export interface ShownAbove {
+  readonly urls: ReadonlySet<string>
+  readonly copies: SyncedCopiesByUrl
+}
+
 interface HostPagesInput {
   readonly query: ChangeRequestListQuery
   readonly host: string
@@ -40,12 +52,7 @@ interface HostPagesInput {
   readonly named: boolean
   readonly focus: PullRequestRowsFocus
   readonly pages: OpenedHostPages
-  /**
-   * The addresses the list shows above this page: every group's first page and this group's
-   * earlier pages. A request shows once, so a row the host moved between pages, or one another
-   * group shows, is left out.
-   */
-  readonly hide: ReadonlySet<string>
+  readonly above: ShownAbove
 }
 
 /**
@@ -114,17 +121,21 @@ function HostPageRows({
   onRetry,
   ...input
 }: HostPagesInput & { readonly list: ChangeRequestPageList; readonly onRetry: () => void }) {
-  const { query, host, named, focus, pages, hide } = input
-  const group = groupOf(query.view, list, hide)
-  const linkedOf = useRowsLinkedSessions(group.rows.map((row) => row.url))
+  const { query, host, named, focus, pages, above } = input
+  const group = groupOf(query.view, list, above.urls, above.copies)
+  const linkedOf = useRowsLinkedSessions(group.rows)
+  const keys = rowKeys(group.rows)
   const next = group.more[0]
-  const shown = new Set([...hide, ...group.rows.map((row) => row.url)])
+  const shown: ShownAbove = {
+    urls: new Set([...above.urls, ...group.rows.flatMap(rowUrls)]),
+    copies: above.copies,
+  }
   return (
     <>
       <ul>
-        {group.rows.map((row) => (
-          <li key={row.url}>
-            <PullRequestRow row={row} {...focus.rowProps(row.url)} linked={linkedOf(row.url)} />
+        {group.rows.map((row, index) => (
+          <li key={keys[index] ?? row.url}>
+            <PullRequestRow row={row} {...focus.rowProps(rowUrls(row))} linked={linkedOf(row)} />
           </li>
         ))}
       </ul>
@@ -139,7 +150,7 @@ function HostPageRows({
           named={named}
           focus={focus}
           pages={pages}
-          hide={shown}
+          above={shown}
         />
       )}
     </>

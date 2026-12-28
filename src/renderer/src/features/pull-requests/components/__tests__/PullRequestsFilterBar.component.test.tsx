@@ -5,6 +5,7 @@ import { NO_FILTERS } from '../../lib/pull-request-filters'
 import { hostRows, pageList, pageRow } from '../../lib/__tests__/pull-requests.test-utils'
 import { usePullRequestsViewStore } from '../../state/pull-requests-view-store'
 import { PullRequestsFilterBar } from '../PullRequestsFilterBar'
+import { NO_SYNCED_COPIES } from '../../lib/pull-request-synced-rows'
 
 vi.mock('../../hooks/useProjects', () => ({
   useProjects: (rows: readonly string[]) => ({
@@ -25,6 +26,7 @@ const LISTS: PullRequestLists = {
   review: read,
   mine: read,
   involved: read,
+  copies: NO_SYNCED_COPIES,
   choice: NO_FILTERS,
   filters: {},
   refreshing: false,

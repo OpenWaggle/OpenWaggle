@@ -17,8 +17,12 @@ export function linkedSessionsLabel(linked: readonly ChangeRequestLinkedSession[
   return `${sessions(linked.length)}, ${String(watching)} watching`
 }
 
+/**
+ * Positioned and after the row's button, so it paints over the button's cover; no z-index, so the
+ * sticky group heading (`z-10`) covers it when the rows scroll beneath.
+ */
 const CONTROL_CLASS =
-  'relative z-10 flex h-6 max-w-full items-center gap-1 rounded px-1 text-xs text-accent hover:bg-bg-hover'
+  'relative flex h-6 max-w-full items-center gap-1 rounded px-1 text-xs text-accent hover:bg-bg-hover'
 
 /**
  * The Sessions working on a row's request (story 37), on the row's last line: one opens at once,

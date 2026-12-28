@@ -23,6 +23,7 @@ import {
   keepsRow,
   listThroughProjects,
 } from './change-request-page-project-list'
+import { type HostRows, syncedHeads, withSyncedHead } from './change-request-page-synced-heads'
 import type { ChangeRequestService } from './change-request-service'
 import { failure } from './change-request-url-target'
 
@@ -157,14 +158,38 @@ function withProjects(
   return annotated
 }
 
-/** The hosts a read covers: the filter's, and only the paged one for a next page. */
-function hostsToRead(query: ChangeRequestListQuery, hosts: readonly ChangeRequestPageHost[]) {
+function hostRows(part: ChangeRequestHostList) {
+  const rows: HostRows = {
+    provider: part.provider,
+    rows: part.outcome.ok ? part.outcome.value.items : [],
+  }
+  return rows
+}
+
+/** A part whose TanStack Source rows have the heads the synced-request rule needs (ADR 0109). */
+function withHeads(part: ChangeRequestHostList, heads: ReadonlyMap<string, string>) {
+  if (!part.outcome.ok || heads.size === 0) return part
+  const { value } = part.outcome
+  const items = value.items.map((row) => withSyncedHead(row, heads))
+  const filled: ChangeRequestHostList = {
+    ...part,
+    outcome: { ok: true, value: { ...value, items } },
+  }
+  return filled
+}
+
+/** The hosts the query's filter keeps, for every page of it. */
+function filteredHosts(query: ChangeRequestListQuery, hosts: readonly ChangeRequestPageHost[]) {
   const named = query.filters.hosts === undefined ? null : new Set(query.filters.hosts)
-  const page = query.page
-  return hosts.filter(
-    (host) =>
-      (named === null || named.has(host.host)) && (page === undefined || page.host === host.host),
-  )
+  return hosts.filter((host) => named === null || named.has(host.host))
+}
+
+/** The hosts a read covers: the filter's, and only the paged one for a next page. */
+function hostsToRead(
+  hosts: readonly ChangeRequestPageHost[],
+  page: ChangeRequestListQuery['page'],
+) {
+  return hosts.filter((host) => page === undefined || page.host === host.host)
 }
 
 const NO_HOSTS: ChangeRequestPageList = { hosts: [] }
@@ -175,17 +200,22 @@ export async function listChangeRequestsForWindow(
   backend: ChangeRequestPageBackend,
   fresh = false,
 ) {
-  const hosts = hostsToRead(query, await backend.hosts().catch(() => []))
+  const filtered = filteredHosts(query, await backend.hosts().catch(() => []))
+  const hosts = hostsToRead(filtered, query.page)
+  // A Source row's GitHub copy may be in another view or page of this filter, so any GitHub host
+  // the filter keeps gives the row's head a reason to be read (ADR 0109).
+  const githubConnected = filtered.some((host) => host.provider === 'github')
   // Nothing connected reads nothing: no driver loads and no host is asked.
   if (hosts.length === 0) return NO_HOSTS
   const parts = await backend.service().use(async (service) => {
     if (fresh) for (const host of hosts) service.forgetHostLists(host.provider, host.host)
     // Every row names its project here, so the projects are always read (offline).
     const projects = await backend.projects().catch(() => [])
-    const listed = await Promise.all(
-      hosts.map((host) => listHost({ service, host, query, projects })),
-    )
-    return { ok: true as const, value: listed.flatMap((part) => (part === null ? [] : [part])) }
+    const listed = (
+      await Promise.all(hosts.map((host) => listHost({ service, host, query, projects })))
+    ).flatMap((part) => (part === null ? [] : [part]))
+    const heads = await syncedHeads(service, { parts: listed.map(hostRows), githubConnected })
+    return { ok: true as const, value: listed.map((part) => withHeads(part, heads)) }
   })
   const result: ChangeRequestPageList = {
     hosts: parts.ok

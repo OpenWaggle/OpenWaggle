@@ -6,6 +6,7 @@ import { NO_FILTERS } from '../../lib/pull-request-filters'
 import { hostRows, pageList, pageRow } from '../../lib/__tests__/pull-requests.test-utils'
 import { usePullRequestsViewStore } from '../../state/pull-requests-view-store'
 import { PullRequestsFilterBar } from '../PullRequestsFilterBar'
+import { NO_SYNCED_COPIES } from '../../lib/pull-request-synced-rows'
 
 /* "+ Filter" offers what the hosts on the page can answer, by their flags (#702, pull request 5). */
 
@@ -45,6 +46,7 @@ function listsOf(...hosts: readonly string[]) {
     review: read,
     mine: read,
     involved: read,
+    copies: NO_SYNCED_COPIES,
     choice: NO_FILTERS,
     filters: {},
     refreshing: false,

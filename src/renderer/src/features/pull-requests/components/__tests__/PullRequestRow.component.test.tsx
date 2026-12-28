@@ -34,6 +34,7 @@ function renderRow(
     <PullRequestRow
       row={row}
       selected={false}
+      otherOpen={false}
       tabbable
       linked={linked}
       onOpen={onOpen}
@@ -203,6 +204,7 @@ describe('the Sessions that link a row (story 37)', () => {
       <PullRequestRow
         row={pageRow(7)}
         selected={false}
+        otherOpen={false}
         tabbable={false}
         linked={[session('a')]}
         onOpen={vi.fn()}

@@ -75,6 +75,14 @@ export function providerMark(provider: SourceControlProviderId) {
   return MARKS[provider]
 }
 
+/**
+ * The mark and name of a synced request's copy (ADR 0109). GitHub has no mark on a row, its common
+ * case, but the control that opens a GitHub copy names it all the same.
+ */
+export function copyMark(provider: SourceControlProviderId) {
+  return provider === 'github' ? { mark: 'GH', name: 'GitHub' } : providerMark(provider)
+}
+
 const FULL_TIME = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
 /** The row's update time: epoch milliseconds and the full time for its title; null when unknown. */

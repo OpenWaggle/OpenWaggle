@@ -38,7 +38,8 @@ function moveBetweenTabs(event: KeyboardEvent<HTMLButtonElement>, index: number)
 function tabGroup(tab: PullRequestListTab, lists: PullRequestLists) {
   if (tab === 'all') return null
   const read = tab === 'mine' ? lists.mine : lists.review
-  return read.result === null ? null : groupOf(tab, read.result)
+  // A synced request counts once.
+  return read.result === null ? null : groupOf(tab, read.result, new Set(), lists.copies)
 }
 
 /**
