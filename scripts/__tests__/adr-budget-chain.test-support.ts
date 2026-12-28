@@ -164,7 +164,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // The 2026-12-28 dependency batch: Pi 1.12.0, Electron 45.8.2, TanStack Query and React Hotkeys,
   // Bun 1.5.0 and the transitive refresh. Several budgets fall (the renderer's first load and
   // chat surface, the main bundle's workers and boot files). The lazy web access and AWS SDK
-  // modules grow, and shiki 4.7.0's 14 new grammars add 20 lazy renderer assets.
+  // modules grow, and shiki 4.7.0's 17 new languages add 20 lazy renderer assets.
   { name: 'main.lazy-modules.bytes', from: 11_927_552, to: 11_993_088 },
   { name: 'main.boot.bytes', from: 26_880, to: 26_624 },
   { name: 'main.workers.bytes', from: 152_576, to: 151_552 },
