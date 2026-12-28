@@ -19,12 +19,10 @@ import { scheduledTasksListQueryOptions } from '@/queries/scheduled-tasks'
 import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
-import { DeleteConfirmation, TaskMenuItems } from './ScheduledSummaryTaskMenu'
+import { DeleteConfirmation, TASK_ROW_SELECTOR, TaskMenuItems } from './ScheduledSummaryTaskMenu'
 import { SessionSummarySection } from './SessionSummaryPrimitives'
 
 const MENU_POPOVER_CLASS = 'w-56 overflow-hidden p-1.5'
-/** A task's row and its delete question, which leave together at the Delete. */
-const TASK_ROW_SELECTOR = '[data-scheduled-summary-row]'
 
 function nextRunTooltip(task: ShownScheduledTask) {
   const check = lastCheckText(task, Date.now())
@@ -170,7 +168,7 @@ function ScheduledRows({
   const [expanded, setExpanded] = useState(true)
   const [deletingId, setDeletingId] = useState<string | null>(null)
   // A deleted task leaves at its Delete: focus goes to the next task's actions button. The last
-  // one takes the whole section with it (`ScheduledSummarySection`), so there is no heading left.
+  // one takes the whole section with it, so its Delete moves focus itself (`DeleteConfirmation`).
   const focus = useLeavingRowFocus<HTMLDivElement>({ rows: TASK_ROW_SELECTOR })
 
   return (

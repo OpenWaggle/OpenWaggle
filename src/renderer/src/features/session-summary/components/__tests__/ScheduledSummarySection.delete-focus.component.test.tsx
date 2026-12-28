@@ -33,6 +33,7 @@ vi.mock('@/features/scheduled-tasks', async (importOriginal) => ({
 
 import { heartbeatTask } from '@/test-utils/scheduled-task-fixtures'
 import { ScheduledSummarySection } from '../ScheduledSummarySection'
+import { SessionSummarySection } from '../SessionSummaryPrimitives'
 
 const actionsOf = (name: string) => screen.getByRole('button', { name: `${name} actions` })
 
@@ -66,6 +67,23 @@ describe('Session Summary › Scheduled focus when a deleted task leaves', () =>
     expect(document.activeElement).toBe(actionsOf('Review comments'))
     expect(await screen.findByRole('button', { name: 'Open CI watch' })).toBeInTheDocument()
     expect(document.activeElement).toBe(actionsOf('Review comments'))
+  })
+
+  it('moves to the next section’s heading when the only task takes the section with it', async () => {
+    mocks.tasks.splice(1)
+    renderWithQueryClient(
+      <aside>
+        <ScheduledSummarySection sessionId="session-1" />
+        <SessionSummarySection id="usage" title="Usage" expanded onExpandedChange={vi.fn()}>
+          Tokens
+        </SessionSummarySection>
+      </aside>,
+    )
+
+    await deleteFromMenu('CI watch')
+
+    expect(screen.queryByRole('button', { name: 'Open CI watch' })).toBeNull()
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Usage' }))
   })
 
   it('moves from the last task to the previous one’s actions button', async () => {
