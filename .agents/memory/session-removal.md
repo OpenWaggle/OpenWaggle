@@ -74,8 +74,10 @@ switches that no longer grey out would otherwise have two calls in flight that c
   `pinned-sessions-store`, Archived items `useArchivedItemsLeavingStore`, and Parallel Waggle groups
   `useArchivingGroupsStore`.
 - An accepted change whose next read fails must not end at the old data: `invalidateQueries` and
-  `refetch` resolve with it. `createPendingChanges` needs a `reread` that rejects (`throwOnError`) and
-  tries it again; the Follow-up queue keeps the change until a newer revision is drawn.
+  `refetch` resolve with it. `createPendingChanges` needs a `reread` that rejects (`throwOnError`),
+  unless `send` wrote the Host's answer to the cache as the MCP switches do. It tries the read twice
+  more (after 1 s and 5 s), then shows what the cache has. The Follow-up queue keeps the change until
+  a newer revision is drawn, a minute at most.
 - Merged Sessions archived together or automatically go through `archiveMergedSessionsWithUndo`.
 - A row that leaves takes keyboard focus with it: `useLeavingRowFocus` moves it to the next row.
 - Undo in an archive's or a restore's toast still waits for the Host: the catalog dropped the row, so

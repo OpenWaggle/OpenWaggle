@@ -166,6 +166,41 @@ describe('createPendingChanges', () => {
     }
   })
 
+  it('gives up after two more failed reads, and stops trying once a newer click is made', async () => {
+    vi.useFakeTimers()
+    try {
+      const { changes, view } = setup()
+      const failing = vi.fn(() => Promise.reject(new Error('The Session Host is not running.')))
+      const request = { send: () => Promise.resolve(), onFailure: () => undefined }
+      act(() => void changes.change('task', true, { ...request, reread: failing }))
+      await act(() => vi.advanceTimersByTimeAsync(5_900))
+      expect(view.result.current).toBe(true)
+      await act(() => vi.advanceTimersByTimeAsync(200))
+      expect(failing).toHaveBeenCalledTimes(3)
+      expect(view.result.current).toBeUndefined()
+
+      failing.mockClear()
+      act(() => void changes.change('task', true, { ...request, reread: failing }))
+      await act(() => vi.advanceTimersByTimeAsync(500))
+      const later = deferred()
+      act(() => {
+        void changes.change('task', false, {
+          ...request,
+          send: () => later.promise,
+          reread: () => Promise.resolve(),
+        })
+      })
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(failing).toHaveBeenCalledOnce()
+      expect(view.result.current).toBe(false)
+      later.resolve()
+      await act(() => vi.advanceTimersByTimeAsync(10))
+      expect(view.result.current).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('stops showing a change even when explaining it and reading again both fail', async () => {
     const { changes, view } = setup()
     let outcome: Promise<boolean> = Promise.resolve(true)
