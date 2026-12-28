@@ -875,6 +875,71 @@
     text-decoration: underline;
   }
 
+  /* Conversation link icons and file-type badges (T3 Code parity) */
+  .markdown-link-icon {
+    display: inline-block;
+    width: 0.875rem;
+    height: 0.875rem;
+    vertical-align: -0.15em;
+    flex-shrink: 0;
+  }
+  .markdown-link-icon-web {
+    margin-inline-start: 0.15em;
+    margin-inline-end: 0.22em;
+  }
+  .markdown-link-icon-file {
+    margin-inline-end: 0.22em;
+  }
+  .prose a.chat-file-code-link {
+    color: inherit;
+    text-decoration: none;
+  }
+  .prose a.chat-file-code-link:hover {
+    text-decoration: none;
+  }
+  .prose a.chat-file-code-link:hover > code {
+    border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border-light));
+    color: var(--color-text-primary);
+  }
+  .prose code.chat-inline-file-code {
+    display: inline;
+  }
+
+  /* File-type icon palette (dark defaults; light overrides below) */
+  :root {
+    --file-icon-blue: #69b1ff;
+    --file-icon-coral: #ff8c5b;
+    --file-icon-cyan: #68cdf2;
+    --file-icon-green: #5ecc71;
+    --file-icon-magenta: #d568ea;
+    --file-icon-muted: #adadb1;
+    --file-icon-orange: #ffa359;
+    --file-icon-pink: #ff678d;
+    --file-icon-purple: #9d6afb;
+    --file-icon-red: #ff6762;
+    --file-icon-teal: #64d1db;
+    --file-icon-yellow: #ffd452;
+    --brand-gitlab-dark: #e24329;
+    --brand-gitlab-mid: #fc6d26;
+    --brand-gitlab-light: #fca326;
+  }
+
+  .file-icon-blue { color: var(--file-icon-blue); }
+  .file-icon-coral { color: var(--file-icon-coral); }
+  .file-icon-cyan { color: var(--file-icon-cyan); }
+  .file-icon-green { color: var(--file-icon-green); }
+  .file-icon-magenta { color: var(--file-icon-magenta); }
+  .file-icon-muted { color: var(--file-icon-muted); }
+  .file-icon-orange { color: var(--file-icon-orange); }
+  .file-icon-pink { color: var(--file-icon-pink); }
+  .file-icon-purple { color: var(--file-icon-purple); }
+  .file-icon-red { color: var(--file-icon-red); }
+  .file-icon-teal { color: var(--file-icon-teal); }
+  .file-icon-yellow { color: var(--file-icon-yellow); }
+  .brand-gitlab-dark { fill: var(--brand-gitlab-dark); }
+  .brand-gitlab-mid { fill: var(--brand-gitlab-mid); }
+  .brand-gitlab-light { fill: var(--brand-gitlab-light); }
+
   /* Headings */
   .prose h1,
   .prose h2,
@@ -1727,6 +1792,22 @@
 :root[data-theme="light"] :is(.bg-bg-card, [data-surface="card"]) {
   --color-bg-hover: #e4e7ec;
   --color-bg-tertiary: #e9ebef;
+}
+
+/* File-type icon palette in Light Appearance (ADR 0105). */
+:root[data-theme="light"] {
+  --file-icon-blue: #1a85d4;
+  --file-icon-coral: #d5512f;
+  --file-icon-cyan: #1ca1c7;
+  --file-icon-green: #199f43;
+  --file-icon-magenta: #a631be;
+  --file-icon-muted: #84848a;
+  --file-icon-orange: #d47628;
+  --file-icon-pink: #d32a61;
+  --file-icon-purple: #693acf;
+  --file-icon-red: #d52c36;
+  --file-icon-teal: #17a5af;
+  --file-icon-yellow: #c4980a;
 }
 
 /*

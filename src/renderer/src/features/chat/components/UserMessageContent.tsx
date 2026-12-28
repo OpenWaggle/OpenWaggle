@@ -13,15 +13,21 @@ import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
 import { useUserMessageProseFold } from '@/features/chat/hooks/useUserMessageProseFold'
+import {
+  chatMarkdownRehypePlugins,
+  chatMarkdownUrlTransform,
+  remarkChatFileLinks,
+} from '@/features/chat/lib/chat-markdown-safety'
 import { remarkSessionLinks } from '@/features/chat/lib/remark-session-links'
 import { USER_MESSAGE_PREVIEW_HOST } from '@/features/chat/lib/user-message-preview-host'
 import { cn } from '@/shared/lib/cn'
 import { NonFetchingMarkdownImage } from '@/shared/lib/markdown-link-components'
-import { safeMarkdownRehypePlugins, safeMarkdownUrlTransform } from '@/shared/lib/markdown-safety'
 import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 import { createSyntaxMarkdownComponents } from '@/shared/lib/syntax/markdown-components'
 import { Button } from '@/shared/ui/Button'
 import { useChatDisplayTextFormatter } from './ChatDisplayPathContext'
+import { ChatMarkdownCode } from './ChatMarkdownCode'
+import { ChatFileLinkDisambiguationProvider, ChatMarkdownLink } from './ChatMarkdownLink'
 import { renderTextWithMentions } from './MentionText'
 import { loadUserMessagePreviewChunk } from './user-message-preview-chunk-loader'
 
@@ -43,7 +49,7 @@ function mightEndWithJsonContainer(text: string) {
  * is meant as a line break. `remark-breaks` keeps those lines instead of folding them into one
  * paragraph, while Markdown (lists, headings, fences, tables) still renders.
  */
-const USER_REMARK_PLUGINS = [remarkGfmParse, remarkBreaks, remarkSessionLinks]
+const USER_REMARK_PLUGINS = [remarkGfmParse, remarkBreaks, remarkSessionLinks, remarkChatFileLinks]
 
 /**
  * Recursively walks ReactNode children, replacing string nodes with
@@ -63,7 +69,11 @@ function processChildrenForComposerReferences(children: ReactNode): ReactNode {
 
     if (isValidElement<{ children?: ReactNode }>(child) && child.props.children !== undefined) {
       // Don't recurse into links or code — @mentions there should stay plain
-      if (typeof child.type === 'string' && (child.type === 'a' || child.type === 'code')) {
+      if (
+        (typeof child.type === 'string' && (child.type === 'a' || child.type === 'code')) ||
+        child.type === ChatMarkdownLink ||
+        child.type === ChatMarkdownCode
+      ) {
         return child
       }
       return cloneElement(child, {}, processChildrenForComposerReferences(child.props.children))
@@ -82,6 +92,8 @@ function UserMarkdownListItem({ children }: { readonly children?: ReactNode }) {
 }
 
 const userMarkdownComponents: Components = createSyntaxMarkdownComponents({
+  a: ChatMarkdownLink,
+  code: ChatMarkdownCode,
   p: UserMarkdownParagraph,
   li: UserMarkdownListItem,
   img: NonFetchingMarkdownImage,
@@ -89,14 +101,16 @@ const userMarkdownComponents: Components = createSyntaxMarkdownComponents({
 
 function UserMarkdownBlock({ text }: { readonly text: string }) {
   return (
-    <ReactMarkdown
-      remarkPlugins={USER_REMARK_PLUGINS}
-      rehypePlugins={safeMarkdownRehypePlugins}
-      urlTransform={safeMarkdownUrlTransform}
-      components={userMarkdownComponents}
-    >
-      {text}
-    </ReactMarkdown>
+    <ChatFileLinkDisambiguationProvider text={text}>
+      <ReactMarkdown
+        remarkPlugins={USER_REMARK_PLUGINS}
+        rehypePlugins={chatMarkdownRehypePlugins}
+        urlTransform={chatMarkdownUrlTransform}
+        components={userMarkdownComponents}
+      >
+        {text}
+      </ReactMarkdown>
+    </ChatFileLinkDisambiguationProvider>
   )
 }
 

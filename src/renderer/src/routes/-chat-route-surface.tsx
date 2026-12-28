@@ -208,6 +208,7 @@ export function ChatRouteSurface({
     handleExtensionSidePanelOpenChange,
     handleResourcesTargetChange,
     handleSessionTreeOpenChange,
+    handleWorkspaceFileOpenChange,
   } = handlers
   const renderedRightSidebarPanel = resolveChatRightSidebarPanel(
     rightSidebar,
@@ -285,6 +286,12 @@ export function ChatRouteSurface({
             onOpenResources={(target) => handleResourcesTargetChange(target)}
             onOpenSessionTree={() => handleSessionTreeOpenChange(true)}
             onOpenExtensionSidePanel={(target) => handleExtensionSidePanelOpenChange(true, target)}
+            onOpenWorkspaceFile={(path, line) =>
+              handleWorkspaceFileOpenChange(true, {
+                path,
+                ...(line === undefined ? {} : { line }),
+              })
+            }
           />
         </RightSidebarLayout>
       </PanelErrorBoundary>

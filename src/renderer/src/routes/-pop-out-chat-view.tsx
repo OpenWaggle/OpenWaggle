@@ -58,6 +58,12 @@ export function PopOutChatView({ sessionId }: { readonly sessionId: SessionId })
           onOpenExtensionSidePanel={(target) =>
             actions.onExtensionSidePanelOpenChange(true, target)
           }
+          onOpenWorkspaceFile={(path, line) =>
+            actions.onWorkspaceFileOpenChange(true, {
+              path,
+              ...(line === undefined ? {} : { line }),
+            })
+          }
         />
       </PanelErrorBoundary>
     </div>
