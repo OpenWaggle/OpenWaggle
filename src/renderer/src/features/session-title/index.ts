@@ -4,4 +4,9 @@ export {
   type SessionTitleRenameController,
   useSessionTitleRename,
 } from './hooks/useSessionTitleRename'
-export { SessionTitleMessages } from './lib/session-title-commands'
+export {
+  renameSession,
+  resolveRenamedSessionTitle,
+  type SessionRenameTitles,
+  SessionTitleMessages,
+} from './lib/session-title-commands'

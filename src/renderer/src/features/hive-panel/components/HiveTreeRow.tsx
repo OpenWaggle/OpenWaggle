@@ -1,5 +1,5 @@
 import { useSessionPrefetchIntent } from '@/features/chat/hooks'
-import { SessionTitleInput, useSessionTitleRename } from '@/features/session-title'
+import { SessionTitleInput } from '@/features/session-title'
 import { Button } from '@/shared/ui/Button'
 import type { HiveRowParent, HiveTreeRow } from '../lib/hive-tree-model'
 import {
@@ -17,6 +17,7 @@ import {
   useRowMenu,
 } from './HiveRowParts'
 import { HiveStuckWorkerCard } from './HiveStuckWorkerCard'
+import { useHiveRowRename } from '../hooks/useHiveRowRename'
 
 export { HIVE_ROW_GRID_STYLE } from './HiveRowParts'
 
@@ -51,7 +52,7 @@ export function HiveTreeListItem({
 }) {
   const view = useHiveRowView(row.session, isRoot)
   const menu = useRowMenu()
-  const rename = useSessionTitleRename(view.sessionId, view.session.title)
+  const rename = useHiveRowRename(view.sessionId, view.session.title)
   const { isEditing, returnFocusRef } = rename
   // Resting on or focusing the row reads the Session ahead, so its first open paints at once. A
   // member can work in another project; its own project keys the branch and extension reads.

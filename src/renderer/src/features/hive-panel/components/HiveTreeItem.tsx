@@ -1,6 +1,6 @@
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useSessionPrefetchIntent } from '@/features/chat/hooks'
-import { SessionTitleInput, useSessionTitleRename } from '@/features/session-title'
+import { SessionTitleInput } from '@/features/session-title'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import type { HiveTreeItem, HiveTreeRollUp } from '../lib/hive-tree-structure'
@@ -18,6 +18,7 @@ import {
   useRowMenu,
 } from './HiveRowParts'
 import { HiveStuckWorkerCard, isFromStuckWorkerCard } from './HiveStuckWorkerCard'
+import { useHiveRowRename } from '../hooks/useHiveRowRename'
 
 /** One indentation step of the tree, in pixels (inline for the same reason as the grid). */
 const INDENT_STEP_PX = 14
@@ -106,7 +107,7 @@ export function HiveTreeItemRow({
   const { onOpen, onOpenSession, onToggle, onFocusItem, onKeyDown } = actions
   const view = useHiveRowView(item.session, item.isRoot)
   const menu = useRowMenu()
-  const rename = useSessionTitleRename(view.sessionId, view.session.title)
+  const rename = useHiveRowRename(view.sessionId, view.session.title)
   const meta = rowMeta(item)
   // Resting on or focusing the row reads the Session ahead, so its first open paints at once. A
   // member can work in another project; its own project keys the branch and extension reads.
