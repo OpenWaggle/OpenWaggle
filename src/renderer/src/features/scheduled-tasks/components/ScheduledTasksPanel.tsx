@@ -2,6 +2,7 @@ import type { ScheduledTask } from '@shared/types/scheduled-task'
 import { useQuery } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { scheduledTasksListQueryOptions } from '@/queries/scheduled-tasks'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { useOpenScheduledTasksPage } from '../hooks/useShowScheduledTasks'
@@ -105,7 +106,11 @@ function PanelList({
       : panelGroups(tasks, { sessionId, projectPath })
     : null
   return (
-    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
+    <div
+      data-scheduled-tasks-list
+      tabIndex={-1}
+      className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3"
+    >
       <div className="flex items-center justify-between gap-2 px-1">
         <p className="min-w-0 truncate text-xs text-text-tertiary" title={projectPath ?? undefined}>
           {projectPath === null ? 'Tasks in this chat' : `Tasks in ${projectName(projectPath)}`}
@@ -163,9 +168,21 @@ export function ScheduledTasksPanel({
   const { data: tasks } = useQuery(scheduledTasksListQueryOptions())
   const places = useShownScheduledTaskPlaces(storedView, tasks && scheduledTaskPlaces(tasks))
   const view = shownScheduledTasksView(storedView, places, { projectPath, sessionId })
+  // A task deleted from its detail goes back to the list, which has no row for it any more.
+  const focus = useLeavingRowFocus<HTMLDivElement>({
+    fallback: (container) =>
+      container?.querySelector<HTMLElement>('[data-scheduled-tasks-list]') ?? null,
+  })
   if (projectPath === null && !chat) {
     return <p className="p-4 text-xs text-text-tertiary">Open a project to see its tasks.</p>
   }
-  if (view.kind === 'list') return <PanelList sessionId={sessionId} projectPath={projectPath} />
-  return <ScheduledTasksViewBody container="panel" view={view} layout="narrow" />
+  return (
+    <div className="contents" {...focus}>
+      {view.kind === 'list' ? (
+        <PanelList sessionId={sessionId} projectPath={projectPath} />
+      ) : (
+        <ScheduledTasksViewBody container="panel" view={view} layout="narrow" />
+      )}
+    </div>
+  )
 }

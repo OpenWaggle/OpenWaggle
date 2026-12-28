@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { SettingsSectionContainer } from '@/features/settings'
 import { usePreferencesStore } from '@/features/settings/state'
 import { scheduledTasksListQueryOptions } from '@/queries/scheduled-tasks'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
 import { scheduledTaskPlaces, shownScheduledTasksView } from '../lib/scheduled-tasks-view'
@@ -38,6 +39,14 @@ function newTaskDefaults(project: string, openProjectPath: string | null) {
   return projectPath ? { projectPath } : {}
 }
 
+const TASK_ROW_SELECTOR = '[data-qa="scheduled-task-row"]'
+
+/** The open task's detail stands for its row in the list, which leaves with it on a delete. */
+function detailRow(element: Element, container: HTMLElement) {
+  if (element.closest('[data-scheduled-task-detail]') === null) return null
+  return container.querySelector('[aria-current="true"]')?.closest(TASK_ROW_SELECTOR) ?? null
+}
+
 function show(view: ScheduledTasksView) {
   showScheduledTasksView('page', view)
 }
@@ -60,7 +69,13 @@ function Header({
   return (
     <div className="flex shrink-0 items-center gap-3 border-b border-border px-5 py-3">
       <div className="min-w-0 flex-1">
-        <h2 className="text-sm font-semibold text-text-primary">Scheduled tasks</h2>
+        <h2
+          data-scheduled-tasks-heading
+          tabIndex={-1}
+          className="text-sm font-semibold text-text-primary"
+        >
+          Scheduled tasks
+        </h2>
         <p className="text-xs text-text-tertiary">
           Prompts the Session Host sends on a schedule, in every project and chat. In a project
           Session, the Scheduled panel shows that project’s tasks; in a chat, its Heartbeats and the
@@ -128,12 +143,20 @@ export function ScheduledTasksPage() {
     ...(group.projectPath === null ? {} : { title: group.projectPath }),
     tasks: group.tasks,
   }))
+  // A task deleted from its detail leaves the list at the click: focus goes to the next task.
+  const focus = useLeavingRowFocus<HTMLDivElement>({
+    rows: TASK_ROW_SELECTOR,
+    rowOf: detailRow,
+    fallback: (container) =>
+      container?.parentElement?.querySelector<HTMLElement>('[data-scheduled-tasks-heading]') ??
+      null,
+  })
 
   return (
     <SettingsSectionContainer layout="fill">
       <Header tasks={tasks} project={project} onProjectChange={setProject} />
       <BackgroundStartSetting />
-      <div className="flex min-h-0 flex-1">
+      <div className="flex min-h-0 flex-1" {...focus}>
         <div className="w-72 shrink-0 overflow-y-auto border-r border-border p-2">
           {tasksQuery.isError ? (
             <p role="alert" className="px-2 text-xs text-error-text">

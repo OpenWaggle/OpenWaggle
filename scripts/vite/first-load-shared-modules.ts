@@ -122,6 +122,7 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'shared/hooks/useClickOutside',
     'shared/hooks/useEscapeHotkey',
     'shared/hooks/useKeepPanelInsideWindow',
+    'shared/hooks/useLeavingRowFocus',
     'shared/hooks/useMenuKeyboard',
     'shared/hooks/useNow',
     'shared/hooks/usePopover',

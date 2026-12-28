@@ -53,6 +53,7 @@ function TaskRow({
       <Button
         variant="unstyled"
         aria-current={selected ? 'true' : undefined}
+        data-focus-kind="open"
         className="flex min-w-0 flex-1 items-center gap-2.5 px-2 py-2 text-left"
         onClick={() => onSelect(task.id)}
       >

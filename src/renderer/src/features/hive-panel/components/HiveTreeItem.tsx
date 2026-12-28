@@ -130,6 +130,7 @@ export function HiveTreeItemRow({
         ...(item.context ? [HIVE_PATH_CONTEXT_LABEL] : []),
       ])}
       tabIndex={tabbable ? 0 : -1}
+      data-focus-kind="row"
       data-dimmed={item.dimmed ? 'true' : undefined}
       data-path-context={item.context ? 'true' : undefined}
       // A row opens its Session on click, like the sidebar's row buttons; as a plain `div` it

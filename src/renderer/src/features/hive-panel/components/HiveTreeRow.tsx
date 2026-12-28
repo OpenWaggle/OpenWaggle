@@ -23,6 +23,8 @@ export { HIVE_ROW_GRID_STYLE } from './HiveRowParts'
 
 /** The attribute the By state view finds a row by, to select a row's parent (#377). */
 export const HIVE_ROW_ID_ATTRIBUTE = 'data-hive-row'
+/** One row with its stuck card, which leave together when the row is deleted or archived. */
+export const HIVE_STATE_ROW_SELECTOR = '[data-hive-state-row]'
 /**
  * One row of the Hive panel's By state view: state, Workspace placement, and the sidebar's own ⋯
  * menu (ADR 0051). A row below the first level names its parent as a link that selects the
@@ -67,7 +69,7 @@ export function HiveTreeListItem({
 
   return (
     // The stuck card sits below the row's own box, so the ⋯ button stays centred on the row.
-    <div>
+    <div data-hive-state-row data-focus-kind="row">
       <div className="group relative">
         {isEditing ? (
           // An input cannot live inside the row's button, so the editing row is a plain grid.

@@ -48,6 +48,7 @@ function DeleteTaskControl({
       <Button
         variant="danger"
         size="xs"
+        data-focus-kind="delete"
         onClick={() => {
           remove(task.id)
           onDeleted?.()

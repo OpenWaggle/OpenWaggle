@@ -111,6 +111,7 @@ export function ArchivedItemRow({
           leftIcon={<RotateCcw aria-hidden="true" className="size-3.5" />}
           onClick={() => actions.restore(item)}
           aria-label={`Restore ${item.title}`}
+          data-focus-kind="restore"
         >
           Restore
         </Button>
@@ -131,6 +132,7 @@ export function ArchivedItemRow({
             size="icon-sm"
             onClick={() => actions.remove(item)}
             aria-label={`Delete ${item.title} permanently`}
+            data-focus-kind="delete"
             title="Delete permanently"
             className="hover:text-error"
           >

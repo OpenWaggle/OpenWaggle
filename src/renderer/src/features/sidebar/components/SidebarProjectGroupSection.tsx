@@ -5,7 +5,8 @@ import {
   useSessionBranchChangesStore,
   withPendingBranchChanges,
 } from '@/features/sessions/state'
-import type { SidebarRowDensity } from '../constants/sidebar-layout'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
+import { SIDEBAR_BRANCH_ROW_SELECTOR, type SidebarRowDensity } from '../constants/sidebar-layout'
 import { buildSidebarBranchRows, sidebarSessionBranches } from '../lib/sidebar-branches'
 import type { SidebarProjectGroup } from '../lib/sidebar-project-groups'
 import type { SidebarStateCount } from '../lib/sidebar-row-state'
@@ -151,6 +152,11 @@ function projectRowHighlight(session: SessionSummary, state: SidebarProjectRende
   return 'none' as const
 }
 
+/** The Session's own row button, where focus goes when its last branch row leaves. */
+function sessionRowButton(container: HTMLDivElement | null) {
+  return container?.querySelector<HTMLElement>('[data-qa="sidebar-row-title-line"] button') ?? null
+}
+
 function ProjectSessionRow({
   session,
   state,
@@ -175,9 +181,14 @@ function ProjectSessionRow({
     branchesCollapsed: disclosure.rowsCollapsed,
     draftBranch: state.draftBranch,
   })
+  // An archived branch leaves at the click: its row's actions hand focus to the next branch's.
+  const focus = useLeavingRowFocus<HTMLDivElement>({
+    rows: SIDEBAR_BRANCH_ROW_SELECTOR,
+    fallback: sessionRowButton,
+  })
 
   return (
-    <div>
+    <div {...focus}>
       <SessionListItem
         session={session}
         highlight={projectRowHighlight(session, state)}

@@ -3,6 +3,7 @@ import {
   type ArchivedItemRef,
   archivedItemKey,
 } from '@shared/types/archived-items'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import { Button } from '@/shared/ui/Button'
 import { useArchivedItemActions } from '../../hooks/useArchivedItemActions'
 import { type ArchivedItemsList, useArchivedItemsList } from '../../hooks/useArchivedItemsList'
@@ -18,6 +19,9 @@ import { ArchivedDeleteDialog } from './archived/ArchivedDeleteDialog'
 import { ArchivedResults } from './archived/ArchivedResults'
 import { ArchivedSelectionBar } from './archived/ArchivedSelectionBar'
 import { ArchivedToolbar } from './archived/ArchivedToolbar'
+
+/** The page's heading, where focus goes when the last row, or the selection bar, leaves. */
+const HEADING_SELECTOR = '[data-archived-heading]'
 
 function describeQueryError(error: Error | null) {
   if (!error) return null
@@ -108,24 +112,37 @@ export function ArchivedSection() {
   const filtered = isSearching(list.view) || hasArchivedFacetFilter(list.view)
   const archiveIsEmpty =
     !list.isPending && !list.error && list.total === 0 && !filtered && !list.isPlaceholderData
+  // A restore or delete takes its rows off the page at the click, and the focused control with them.
+  const focus = useLeavingRowFocus<HTMLDivElement>({
+    rows: '[data-qa="archived-item-row"]',
+    fallback: (container) => container?.querySelector<HTMLElement>(HEADING_SELECTOR) ?? null,
+  })
 
   return (
-    <SettingsSectionContainer className="space-y-4">
-      <div>
-        <h2 className="text-base font-medium text-text-primary">Archived sessions and branches</h2>
-        <p className="mt-1 text-xs text-text-tertiary">
-          Sessions and branches removed from normal navigation. Restore them to bring them back.
-        </p>
+    <SettingsSectionContainer>
+      <div className="space-y-4" {...focus}>
+        <div>
+          <h2
+            data-archived-heading
+            tabIndex={-1}
+            className="text-base font-medium text-text-primary"
+          >
+            Archived sessions and branches
+          </h2>
+          <p className="mt-1 text-xs text-text-tertiary">
+            Sessions and branches removed from normal navigation. Restore them to bring them back.
+          </p>
+        </div>
+        {archiveIsEmpty ? (
+          <>
+            {actions.actionError ? <ArchivedErrorAlert message={actions.actionError} /> : null}
+            <ArchivedEmptyState />
+          </>
+        ) : (
+          <ArchivedBrowser list={list} selection={selection} actions={actions} />
+        )}
+        {actions.pendingDelete ? <ArchivedDeleteDialog pending={actions.pendingDelete} /> : null}
       </div>
-      {archiveIsEmpty ? (
-        <>
-          {actions.actionError ? <ArchivedErrorAlert message={actions.actionError} /> : null}
-          <ArchivedEmptyState />
-        </>
-      ) : (
-        <ArchivedBrowser list={list} selection={selection} actions={actions} />
-      )}
-      {actions.pendingDelete ? <ArchivedDeleteDialog pending={actions.pendingDelete} /> : null}
     </SettingsSectionContainer>
   )
 }

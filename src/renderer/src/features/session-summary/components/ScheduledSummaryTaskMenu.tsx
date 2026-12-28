@@ -101,7 +101,11 @@ export function DeleteConfirmation({
 }) {
   const remove = useDeleteScheduledTask()
   return (
-    <div role="alert" className="flex items-center gap-2 px-2 py-1 text-xs text-text-secondary">
+    <div
+      role="alert"
+      data-focus-kind="actions"
+      className="flex items-center gap-2 px-2 py-1 text-xs text-text-secondary"
+    >
       <span className="min-w-0 flex-1 truncate">Delete {task.name}?</span>
       <Button variant="ghost" size="xs" autoFocus onClick={onCancel}>
         Cancel
