@@ -1,6 +1,7 @@
 import type { SkillCatalogResult } from '@shared/types/standards'
 import { act, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useUIStore } from '@/shell/ui-store'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
 import { useSkills } from '../useSkills'
 
@@ -27,6 +28,17 @@ function createCatalog(skills: SkillCatalogResult['skills']) {
     skills,
   }
 }
+
+const SKILL_ONE = {
+  id: 'skill-one',
+  name: 'Skill One',
+  description: 'First skill',
+  folderPath: '/tmp/project/.openwaggle/skills/skill-one',
+  skillPath: '/tmp/project/.openwaggle/skills/skill-one/SKILL.md',
+  hasScripts: false,
+  enabled: true,
+  loadStatus: 'ok',
+} satisfies SkillCatalogResult['skills'][number]
 
 function skillAt(catalog: SkillCatalogResult, index: number) {
   const skill = catalog.skills[index]
@@ -75,6 +87,67 @@ describe('useSkills', () => {
     rerender({ projectPath: '/tmp/beta' })
     await waitFor(() => expect(listSkillsMock).toHaveBeenCalledWith('/tmp/beta'))
     await waitFor(() => expect(result.current.error).toBeNull())
+  })
+
+  it('moves the switch at the click and keeps it there while the Host answers', async () => {
+    getStandardsStatusMock.mockResolvedValue({ agents: 'missing', agentsPath: null })
+    listSkillsMock.mockResolvedValue(createCatalog([SKILL_ONE]))
+    getSkillPreviewMock.mockResolvedValue({ markdown: '# Skill One' })
+    let answer: () => void = () => undefined
+    setSkillEnabledMock.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          answer = resolve
+        }),
+    )
+    const { result } = renderHookWithQueryClient(() => useSkills('/tmp/project'))
+    await waitFor(() => expect(result.current.catalog?.skills[0]?.enabled).toBe(true))
+
+    let toggled: Promise<void> = Promise.resolve()
+    act(() => {
+      toggled = result.current.toggleSkill('skill-one', false)
+    })
+    expect(result.current.catalog?.skills[0]?.enabled).toBe(false)
+
+    listSkillsMock.mockResolvedValue(createCatalog([{ ...SKILL_ONE, enabled: false }]))
+    await act(async () => {
+      answer()
+      await toggled
+    })
+    expect(result.current.catalog?.skills[0]?.enabled).toBe(false)
+    expect(listSkillsMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('puts a refused switch back, with the reason inline and in a toast', async () => {
+    getStandardsStatusMock.mockResolvedValue({ agents: 'missing', agentsPath: null })
+    listSkillsMock.mockResolvedValue(createCatalog([SKILL_ONE]))
+    getSkillPreviewMock.mockResolvedValue({ markdown: '# Skill One' })
+    let refuse: () => void = () => undefined
+    setSkillEnabledMock.mockImplementation(
+      () =>
+        new Promise<void>((_resolve, reject) => {
+          refuse = () => reject(new Error('Settings file is read-only'))
+        }),
+    )
+    const { result } = renderHookWithQueryClient(() => useSkills('/tmp/project'))
+    await waitFor(() => expect(result.current.catalog?.skills[0]?.enabled).toBe(true))
+
+    let toggled: Promise<void> = Promise.resolve()
+    act(() => {
+      toggled = result.current.toggleSkill('skill-one', false)
+    })
+    expect(result.current.catalog?.skills[0]?.enabled).toBe(false)
+
+    await act(async () => {
+      refuse()
+      await toggled
+    })
+    expect(result.current.catalog?.skills[0]?.enabled).toBe(true)
+    expect(result.current.error).toBe('Settings file is read-only')
+    expect(useUIStore.getState().toastData).toEqual({
+      message: 'Could not disable the skill: Settings file is read-only',
+      variant: 'error',
+    })
   })
 
   it('loads skills resources and preview for the selected skill', async () => {

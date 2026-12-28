@@ -60,10 +60,15 @@ export function restoreFocusBeforeRequest() {
   focusComposerInput()
 }
 
+/** The chat's composer input, where focus goes when nothing nearer is left to take it. */
+export function chatComposerInput() {
+  const composer = document.querySelector(COMPOSER_INPUT_SELECTOR)
+  return composer instanceof HTMLElement ? composer : null
+}
+
 /** Puts the caret in the composer's input, where the user can keep typing. */
 export function focusComposerInput() {
-  const composer = document.querySelector(COMPOSER_INPUT_SELECTOR)
-  if (composer instanceof HTMLElement) composer.focus()
+  chatComposerInput()?.focus()
 }
 
 /** Clears the remembered caret position, for tests. */

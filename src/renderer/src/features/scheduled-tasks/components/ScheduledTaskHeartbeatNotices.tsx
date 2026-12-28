@@ -94,7 +94,7 @@ function AutoPauseNotice({ task }: { readonly task: ScheduledTask }) {
         <Button
           variant="secondary"
           size="xs"
-          disabled={enabled.pendingTaskId === task.id}
+          data-focus-kind="resume"
           onClick={() => enabled.setEnabled(task.id, true)}
         >
           Resume

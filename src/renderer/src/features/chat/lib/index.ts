@@ -12,7 +12,7 @@ export {
   sendFailureText,
   wasMessageDelivered,
 } from './message-delivery'
-export { focusPendingRequest } from './pending-request-focus'
+export { chatComposerInput, focusPendingRequest } from './pending-request-focus'
 export { isScrollContainerNearBottom, scrollElementToBottom } from './scroll-to-bottom'
 export { isSessionModelActionable, sessionModelActionableAfterReload } from './session-answered-by'
 export { launchStoppedAtSetup } from './launch-stopped-at-setup'

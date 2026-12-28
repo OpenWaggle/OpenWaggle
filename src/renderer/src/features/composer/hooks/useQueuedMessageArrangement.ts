@@ -64,7 +64,7 @@ export function useQueuedMessageArrangement(
   visible: readonly SessionFollowUpQueueItem[],
   onToast: (message: string) => void,
 ) {
-  const { move } = useQueuedMessageReorder(sessionId, onToast)
+  const { move } = useQueuedMessageReorder(sessionId, visible, onToast)
   const draggedIdRef = useRef<string | null>(null)
   const dropRef = useRef<QueuedMessageAnchor | null>(null)
   const listRef = useRef<HTMLUListElement>(null)
@@ -105,12 +105,13 @@ export function useQueuedMessageArrangement(
     [],
   )
 
-  async function moveAndFocus(followUpId: string, anchor: QueuedMessageAnchor) {
-    const moved = await move(followUpId, anchor)
+  function moveAndFocus(followUpId: string, anchor: QueuedMessageAnchor) {
+    // The dock shows the move at once; the Host gets it after (`useQueuedMessageReorder`).
+    const moved = move(followUpId, anchor)
     if (!moved) return
     const pending = { followUpId, index: moved.position - 1 }
-    // Focus follows only if it is still with the dock. The new order may already be on screen;
-    // otherwise the layout effect focuses on the commit that shows it.
+    // Focus follows only if it is still with the dock. The layout effect focuses on the commit
+    // that shows the new order.
     if (focusStillInDock(listRef.current)) {
       pendingFocusRef.current = focusWhenPlaced(listRef.current, pending) ? null : pending
     }
@@ -142,8 +143,7 @@ export function useQueuedMessageArrangement(
   return {
     listRef,
     announcement,
-    onMove: (followUpId: string, anchor: QueuedMessageAnchor) =>
-      void moveAndFocus(followUpId, anchor),
+    onMove: (followUpId: string, anchor: QueuedMessageAnchor) => moveAndFocus(followUpId, anchor),
     onDragStart: (followUpId: string, event: DragEvent<HTMLElement>) => {
       draggedIdRef.current = followUpId
       dropRef.current = null
@@ -174,7 +174,7 @@ export function useQueuedMessageArrangement(
         if (!draggedId || !anchor) return
         event.preventDefault()
         endDrag()
-        void moveAndFocus(draggedId, anchor)
+        moveAndFocus(draggedId, anchor)
       },
     },
   }

@@ -1,9 +1,9 @@
 import { SessionBranchId, SessionId, SessionNodeId } from '@shared/types/brand'
-import type { SessionWorkspace } from '@shared/types/session'
+import type { SessionBranch, SessionWorkspace } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useSessionStore } from '@/features/sessions/state'
+import { beginBranchArchive, beginBranchRename, useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { node, treeUiState } from '../../lib/__tests__/session-tree-test-fixtures'
 
@@ -155,5 +155,49 @@ describe('SessionTreePanel with the Session store (issue 547)', () => {
 
     expect(screen.queryByRole('alert')).toBeNull()
     expect(treeRows()).not.toBeNull()
+  })
+})
+
+describe('SessionTreePanel and branch changes the Host has not settled', () => {
+  const SIDE = SessionBranchId('side')
+
+  function withSideBranch() {
+    const shown = workspace(SESSION_B)
+    const side: SessionBranch = {
+      id: SIDE,
+      sessionId: SessionId(SESSION_B),
+      sourceNodeId: null,
+      headNodeId: ROOT_NODE.id,
+      name: 'Side',
+      isMain: false,
+      createdAt: 1,
+      updatedAt: 2,
+    }
+    const tree = { ...shown.tree, branches: [...shown.tree.branches, side] }
+    return { ...shown, tree } satisfies SessionWorkspace
+  }
+
+  it('names a branch and marks it archived from the click, and stops once they settle', () => {
+    useSessionStore.setState({ activeWorkspace: withSideBranch() })
+    render(<SessionTreePanel sessionId={SESSION_B} onClose={vi.fn()} />)
+    expect(screen.getByText('Side')).toBeInTheDocument()
+    expect(screen.queryByText('Archived')).toBeNull()
+
+    let endRename = () => {}
+    let endArchive = () => {}
+    act(() => {
+      endRename = beginBranchRename(SessionId(SESSION_B), SIDE, 'Renamed')
+      endArchive = beginBranchArchive(SessionId(SESSION_B), SIDE)
+    })
+    expect(screen.getByText('Renamed')).toBeInTheDocument()
+    expect(screen.getByText('Archived')).toBeInTheDocument()
+
+    // Refused: the lists show what the Host kept.
+    act(() => {
+      endRename()
+      endArchive()
+    })
+    expect(screen.getByText('Side')).toBeInTheDocument()
+    expect(screen.queryByText('Archived')).toBeNull()
   })
 })

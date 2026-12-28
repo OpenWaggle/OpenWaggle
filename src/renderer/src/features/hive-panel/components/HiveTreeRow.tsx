@@ -1,5 +1,5 @@
 import { useSessionPrefetchIntent } from '@/features/chat/hooks'
-import { SessionTitleInput, useSessionTitleRename } from '@/features/session-title'
+import { SessionTitleInput } from '@/features/session-title'
 import { Button } from '@/shared/ui/Button'
 import type { HiveRowParent, HiveTreeRow } from '../lib/hive-tree-model'
 import {
@@ -17,11 +17,14 @@ import {
   useRowMenu,
 } from './HiveRowParts'
 import { HiveStuckWorkerCard } from './HiveStuckWorkerCard'
+import { useHiveRowRename } from '../hooks/useHiveRowRename'
 
 export { HIVE_ROW_GRID_STYLE } from './HiveRowParts'
 
 /** The attribute the By state view finds a row by, to select a row's parent (#377). */
 export const HIVE_ROW_ID_ATTRIBUTE = 'data-hive-row'
+/** One row with its stuck card, which leave together when the row is deleted or archived. */
+export const HIVE_STATE_ROW_SELECTOR = '[data-hive-state-row]'
 /**
  * One row of the Hive panel's By state view: state, Workspace placement, and the sidebar's own ⋯
  * menu (ADR 0051). A row below the first level names its parent as a link that selects the
@@ -51,7 +54,7 @@ export function HiveTreeListItem({
 }) {
   const view = useHiveRowView(row.session, isRoot)
   const menu = useRowMenu()
-  const rename = useSessionTitleRename(view.sessionId, view.session.title)
+  const rename = useHiveRowRename(view.sessionId, view.session.title)
   const { isEditing, returnFocusRef } = rename
   // Resting on or focusing the row reads the Session ahead, so its first open paints at once. A
   // member can work in another project; its own project keys the branch and extension reads.
@@ -66,7 +69,7 @@ export function HiveTreeListItem({
 
   return (
     // The stuck card sits below the row's own box, so the ⋯ button stays centred on the row.
-    <div>
+    <div data-hive-state-row data-focus-kind="row">
       <div className="group relative">
         {isEditing ? (
           // An input cannot live inside the row's button, so the editing row is a plain grid.

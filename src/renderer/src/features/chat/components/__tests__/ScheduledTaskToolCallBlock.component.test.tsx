@@ -22,15 +22,11 @@ vi.mock('@/shared/lib/ipc', () => ({
     copyToClipboard: vi.fn(),
   },
 }))
-vi.mock('@/features/scheduled-tasks', () => ({
+vi.mock('@/features/scheduled-tasks', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/features/scheduled-tasks')>()),
   useOpenScheduledTask: () => openTask,
-  useSetScheduledTaskEnabled: () => ({
-    setEnabled,
-    isPending: false,
-    pendingTaskId: null,
-    error: null,
-  }),
-  useDeleteScheduledTask: () => ({ mutate: deleteTask, isPending: false, error: null }),
+  useSetScheduledTaskEnabled: () => ({ setEnabled, error: null }),
+  useDeleteScheduledTask: () => deleteTask,
 }))
 
 import { ToolCallRouter } from '../ToolCallRouter'

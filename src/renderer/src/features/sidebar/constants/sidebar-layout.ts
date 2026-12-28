@@ -2,6 +2,9 @@ import { match } from '@openwaggle/ts-match'
 
 export type SidebarRowDensity = 'oneline' | 'compact' | 'card'
 
+/** A branch's row, whose actions keep focus on the next branch when it is archived. */
+export const SIDEBAR_BRANCH_ROW_SELECTOR = '[data-sidebar-branch-row]'
+
 export const SIDEBAR_LAYOUT = {
   /**
    * 316px, up from 272px.

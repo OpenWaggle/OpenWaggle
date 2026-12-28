@@ -7,10 +7,10 @@ import { searchForgetsSentence } from '@/features/sessions/lib'
 import { refreshArchivedSessions } from '@/queries/archived-sessions'
 import { api } from '@/shared/lib/ipc'
 import type { ToastData } from '@/shell/ui-store'
-import { archiveWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { openProjectInDraft } from './open-project-in-draft'
 import { clearComposerDraftsForSessions, errorMessage } from './sidebar-action-utils'
 import { announceDeletionAftermath } from './sidebar-kept-chat-folders'
+import { archiveProjectSessions } from './sidebar-project-archive'
 import {
   listProjectRemovalSessions,
   listProjectSessionSummaries,
@@ -19,33 +19,9 @@ import {
   deleteProjectSessionsChildrenFirst,
   deleteRemovedProjectSession,
 } from './sidebar-project-session-deletion'
+import { runWithConcurrency } from './session-mutation-concurrency'
 
 type Navigate = ReturnType<typeof useNavigate>
-const SESSION_MUTATION_CONCURRENCY = 8
-
-async function runWithConcurrency<T>(
-  items: readonly T[],
-  operation: (item: T) => Promise<unknown>,
-) {
-  let completed = 0
-  const failures: unknown[] = []
-  for (let offset = 0; offset < items.length; offset += SESSION_MUTATION_CONCURRENCY) {
-    const results = await Promise.allSettled(
-      items.slice(offset, offset + SESSION_MUTATION_CONCURRENCY).map(operation),
-    )
-    for (const result of results) {
-      if (result.status === 'fulfilled') completed += 1
-      else failures.push(result.reason)
-    }
-  }
-  if (failures.length > 0) {
-    throw new Error(
-      `${completed} of ${items.length} operations completed; ${failures.length} failed. Retry to finish the remaining work.`,
-      { cause: failures[0] },
-    )
-  }
-}
-
 export interface SidebarProjectActionDeps {
   readonly activeSessionId: string | null
   readonly displayProjectName: (path: string) => string
@@ -66,7 +42,7 @@ export interface SidebarProjectActionDeps {
   readonly startDraftSession: (projectPath: string | null) => void
   /** Leave every session without creating a new draft session. */
   readonly clearActiveSession: () => void
-  /** The live active session, read after the confirmation and the archives settle. */
+  /** The live active session, read at the confirmation and once the archives settle. */
   readonly getActiveSessionId: () => string | null
   /** A Sidebar page is open (ADR 0093), read when a removal settles: the reader stays on it. */
   readonly isOnSidebarPage: () => boolean
@@ -122,42 +98,6 @@ export function sessionsInDeletionOrder(sessions: readonly SessionSummary[]) {
 
 function selectProjectPath(deps: SidebarProjectActionDeps, path: string) {
   return openProjectInDraft(deps, path)
-}
-
-async function archiveProjectSessions(deps: SidebarProjectActionDeps, path: string) {
-  const projectSessions = await listProjectSessionSummaries(path)
-  const sessionCount = projectSessions.length
-  if (sessionCount === 0) return
-
-  const confirmed = await api.showConfirm(
-    `Archive ${sessionCount} session${sessionCount === 1 ? '' : 's'} in ${deps.displayProjectName(path)}?`,
-    `Project: ${deps.displayProjectName(path)}`,
-  )
-  if (!confirmed) return
-
-  await runWithConcurrency(projectSessions, async (session) => {
-    await api.archiveSession(session.id)
-    await archiveWorkspaceOwner(String(session.id))
-  })
-  clearComposerDraftsForSessions(projectSessions)
-  await Promise.all([
-    deps.loadChatSessions(),
-    deps.loadSessionTrees(),
-    refreshArchivedSessions(deps.queryClient),
-  ])
-
-  // Read live: the user may have opened another session while the archives ran.
-  const activeSessionId = deps.getActiveSessionId()
-  const archivedActiveSession =
-    activeSessionId !== null &&
-    projectSessions.some((session) => String(session.id) === activeSessionId)
-  // Archiving is not a request for a new session: return to the empty home without a draft. A
-  // reader on a Sidebar page was not viewing the Session, so only the Session is forgotten.
-  if (archivedActiveSession) {
-    deps.clearTransientDraftContext()
-    deps.clearActiveSession()
-    if (!deps.isOnSidebarPage()) void deps.navigate({ to: '/' })
-  }
 }
 
 /** What the removal's deletions leave to do once it is over, whether it finished or not. */

@@ -4,13 +4,16 @@ import type { ReactNode } from 'react'
 import { scheduledTaskDetailQueryOptions } from '@/queries/scheduled-tasks'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import { useNow } from '@/shared/hooks/useNow'
 import { useOpenScheduledSession } from '../hooks/useOpenScheduledSession'
 import {
   differingTimeZone,
   NOTIFICATION_POLICY_LABELS,
   SCHEDULED_TASK_KIND_LABELS,
+  type ShownScheduledTask,
 } from '../lib/task-format'
+import { useShownScheduledTask } from '../state/scheduled-task-changes'
 import type { ScheduledTaskEditorLayout } from './EditorTargetFields'
 import { ScheduledTaskActions } from './ScheduledTaskActions'
 import { ScheduledTaskHeartbeatNotices } from './ScheduledTaskHeartbeatNotices'
@@ -76,7 +79,7 @@ function TaskSettings({
   task,
   layout,
 }: {
-  readonly task: ScheduledTask
+  readonly task: ShownScheduledTask
   readonly layout: ScheduledTaskEditorLayout
 }) {
   const now = useNow()
@@ -125,7 +128,13 @@ export function ScheduledTaskDetail({
   readonly onDeleted: () => void
 }) {
   const taskQuery = useQuery(scheduledTaskDetailQueryOptions(taskId))
-  const task = taskQuery.data
+  // Paused or resumed as clicked, and gone from the click on when deleted.
+  const task = useShownScheduledTask(taskQuery.data)
+  // An auto-paused task's Resume leaves with its notice at the click: focus goes to the switch
+  // that now shows the task on.
+  const focus = useLeavingRowFocus<HTMLDivElement>({
+    fallback: (container) => container?.querySelector<HTMLElement>('[role="switch"]') ?? null,
+  })
   if (taskQuery.isError) {
     return (
       <p role="alert" className="p-4 text-sm text-error-text">
@@ -135,7 +144,7 @@ export function ScheduledTaskDetail({
   }
   if (!task) return null
   return (
-    <div className="space-y-4 p-4">
+    <div className="space-y-4 p-4" data-scheduled-task-detail {...focus}>
       <div className="flex items-start gap-2">
         <div className="pt-0.5">
           <ScheduledTaskKindIcon task={task} />

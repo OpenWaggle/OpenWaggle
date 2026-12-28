@@ -95,7 +95,7 @@ it('refreshes a committed archive after cleanup fails and preserves that error i
 
   await vi.waitFor(() =>
     expect(showToast).toHaveBeenCalledWith(
-      'Failed to archive session: Local workspace cleanup failed',
+      'Archived, but could not finish cleaning up: Local workspace cleanup failed',
     ),
   )
   expect(mocks.archiveSession).toHaveBeenCalledWith(id)

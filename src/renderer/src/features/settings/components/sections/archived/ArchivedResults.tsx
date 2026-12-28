@@ -62,12 +62,10 @@ export function ArchivedResults({
   list,
   selection,
   actions,
-  pending,
 }: {
   readonly list: ArchivedItemsList
   readonly selection: ArchivedItemsSelection
   readonly actions: ArchivedItemRowActions
-  readonly pending: boolean
 }) {
   const now = useNow()
   const groups = resultGroups(list.items, list.sort === 'match', now)
@@ -88,7 +86,6 @@ export function ArchivedResults({
               searchedText={list.searchedText}
               selected={selection.isSelected(item.ref)}
               selectionFull={selection.atLimit}
-              pending={pending}
               actions={actions}
             />
           ))}

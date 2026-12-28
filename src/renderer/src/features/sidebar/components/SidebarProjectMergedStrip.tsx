@@ -81,7 +81,7 @@ export function SidebarProjectMergedStrip({
       queryClient,
       showToast,
       showActionToast,
-      onArchivedIds: (succeededIds) => {
+      leaveSessions: (leavingIds) => {
         const chat = useChatStore.getState()
         const liveActive = chat.activeSessionId
         const sessionsState = useSessionStore.getState()
@@ -97,8 +97,8 @@ export function SidebarProjectMergedStrip({
         )
         const liveActiveRootId = hiveHomeQueenId(activeSession)
         const departedActive =
-          (liveActive !== null && succeededIds.some((id) => String(id) === String(liveActive))) ||
-          (liveActiveRootId !== null && succeededIds.some((id) => String(id) === liveActiveRootId))
+          (liveActive !== null && leavingIds.some((id) => String(id) === String(liveActive))) ||
+          (liveActiveRootId !== null && leavingIds.some((id) => String(id) === liveActiveRootId))
         if (departedActive) {
           if (sessionsState.draftBranch) {
             sessionsState.clearDraftBranchForSession(sessionsState.draftBranch.sessionId)

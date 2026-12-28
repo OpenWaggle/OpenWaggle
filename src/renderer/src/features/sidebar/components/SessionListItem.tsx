@@ -219,6 +219,7 @@ export function SessionListItem({
       {...rowProps}
       {...(rename.isEditing ? { draggable: false } : {})}
       data-session-id={sessionId}
+      data-focus-kind="session"
       style={rowStyle}
       className={cn(
         'group relative flex items-start gap-1.5 overflow-hidden transition-colors',

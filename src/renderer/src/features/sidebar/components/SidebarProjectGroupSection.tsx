@@ -1,7 +1,13 @@
 import type { SessionSummary } from '@shared/types/session'
 import { lazy, Suspense } from 'react'
-import type { SidebarRowDensity } from '../constants/sidebar-layout'
-import { buildSidebarBranchRows } from '../lib/sidebar-branches'
+import {
+  pendingBranchesCollapsed,
+  useSessionBranchChangesStore,
+  withPendingBranchChanges,
+} from '@/features/sessions/state'
+import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
+import { SIDEBAR_BRANCH_ROW_SELECTOR, type SidebarRowDensity } from '../constants/sidebar-layout'
+import { buildSidebarBranchRows, sidebarSessionBranches } from '../lib/sidebar-branches'
 import type { SidebarProjectGroup } from '../lib/sidebar-project-groups'
 import type { SidebarStateCount } from '../lib/sidebar-row-state'
 import type {
@@ -44,16 +50,27 @@ interface ProjectGroupSectionProps {
   readonly branchActions: SidebarBranchActions
 }
 
-function sessionBranchDisclosure(session: SessionSummary, state: SidebarProjectRenderState) {
-  const sourceBranches =
-    state.activeSessionTree?.session.id === session.id
-      ? state.activeSessionTree.branches
-      : (session.branches ?? [])
-  const visibleBranchCount = sourceBranches.filter((branch) => branch.archived !== true).length
+/**
+ * A Session's branch rows and their disclosure, with the archives, renames and collapses the Host
+ * has not settled applied: they show from the click (`sidebar-branch-actions`).
+ */
+function useSessionBranchDisclosure(session: SessionSummary, state: SidebarProjectRenderState) {
+  const changes = useSessionBranchChangesStore()
+  const branches = withPendingBranchChanges(
+    session.id,
+    sidebarSessionBranches(session, state.activeSessionTree),
+    changes,
+  )
+  const visibleBranchCount = branches.filter((branch) => branch.archived !== true).length
   const hasDraftBranch = state.draftBranch?.sessionId === session.id
-  const branchesCollapsed = session.treeUiState?.branchesSidebarCollapsed === true
+  const branchesCollapsed = pendingBranchesCollapsed(
+    session.id,
+    session.treeUiState?.branchesSidebarCollapsed === true,
+    changes,
+  )
 
   return {
+    branches,
     hasDisclosure: visibleBranchCount > 1 && !hasDraftBranch,
     rowsCollapsed: branchesCollapsed && !hasDraftBranch,
   }
@@ -135,6 +152,11 @@ function projectRowHighlight(session: SessionSummary, state: SidebarProjectRende
   return 'none' as const
 }
 
+/** The Session's own row button, where focus goes when its last branch row leaves. */
+function sessionRowButton(container: HTMLDivElement | null) {
+  return container?.querySelector<HTMLElement>('[data-qa="sidebar-row-title-line"] button') ?? null
+}
+
 function ProjectSessionRow({
   session,
   state,
@@ -148,9 +170,10 @@ function ProjectSessionRow({
   readonly branchActions: SidebarBranchActions
   readonly density: SidebarRowDensity
 }) {
-  const disclosure = sessionBranchDisclosure(session, state)
+  const disclosure = useSessionBranchDisclosure(session, state)
   const branchRows = buildSidebarBranchRows({
     session,
+    branches: disclosure.branches,
     activeSessionTree: state.activeSessionTree,
     activeBranchId:
       (session.id === state.activeSessionId ? state.activeBranchId : session.lastActiveBranchId) ??
@@ -158,9 +181,14 @@ function ProjectSessionRow({
     branchesCollapsed: disclosure.rowsCollapsed,
     draftBranch: state.draftBranch,
   })
+  // An archived branch leaves at the click: its row's actions hand focus to the next branch's.
+  const focus = useLeavingRowFocus<HTMLDivElement>({
+    rows: SIDEBAR_BRANCH_ROW_SELECTOR,
+    fallback: sessionRowButton,
+  })
 
   return (
-    <div>
+    <div {...focus} data-sidebar-session-group>
       <SessionListItem
         session={session}
         highlight={projectRowHighlight(session, state)}

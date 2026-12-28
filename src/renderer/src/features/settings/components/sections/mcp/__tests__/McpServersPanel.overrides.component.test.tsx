@@ -1,7 +1,9 @@
-import { fireEvent, screen, waitFor } from '@testing-library/react'
+import type { McpConfigurationView } from '@shared/types/mcp-configuration'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
-import { mcpServer, mcpView, PROJECT } from './mcp-section.test-fixtures'
+import { useUIStore } from '@/shell/ui-store'
+import { lastChecked, mcpServer, mcpView, PROJECT } from './mcp-section.test-fixtures'
 
 const api = vi.hoisted(() => ({
   getMcpConfiguration: vi.fn(),
@@ -46,7 +48,10 @@ describe('The MCP page switches and overrides', () => {
       ]),
     )
     // The Host takes the switch out of the project file, so the server is plain again.
-    api.setMcpServerEnabled.mockResolvedValue(mcpView([mcpServer('fs')]))
+    api.setMcpServerEnabled.mockImplementation(async () => {
+      api.getMcpConfiguration.mockResolvedValue(mcpView([mcpServer('fs')]))
+      return mcpView([mcpServer('fs')])
+    })
     renderWithQueryClient(<McpServersPanel projectPath={PROJECT} />)
     fireEvent.click(await screen.findByRole('button', { name: /Open fs/ }))
 
@@ -59,6 +64,60 @@ describe('The MCP page switches and overrides', () => {
     )
     await waitFor(() => expect(screen.queryByText('Overridden in')).not.toBeInTheDocument())
     expect(screen.getByRole('switch', { name: 'Turn off fs' })).toBeChecked()
+  })
+
+  it('moves the switch at the click and claims no connection before the Host answers', async () => {
+    api.getMcpConfiguration.mockResolvedValue(mcpView([mcpServer('fs', { enabled: false })]))
+    // The last check, made before the server was turned off, found it connected.
+    api.getMcpServerStatuses.mockResolvedValue(
+      lastChecked([{ name: 'fs', state: 'connected', tools: [] }]),
+    )
+    let answer: () => void = () => undefined
+    api.setMcpServerEnabled.mockImplementation(
+      () =>
+        new Promise<McpConfigurationView>((resolve) => {
+          answer = () => {
+            api.getMcpConfiguration.mockResolvedValue(mcpView([mcpServer('fs')]))
+            resolve(mcpView([mcpServer('fs')]))
+          }
+        }),
+    )
+    renderWithQueryClient(<McpServersPanel projectPath={PROJECT} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Open fs/ }))
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Turn on fs' }))
+    expect(screen.getByRole('switch', { name: 'Turn off fs' })).toBeChecked()
+    expect(screen.getByText('Not checked yet')).toBeInTheDocument()
+    expect(screen.queryByText('Connected')).not.toBeInTheDocument()
+
+    act(() => answer())
+    // The Host's own state, read again after it answered.
+    expect(await screen.findByText('Connected')).toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Turn off fs' })).toBeChecked()
+  })
+
+  it('puts a refused switch back, with the reason inline and in a toast', async () => {
+    api.getMcpConfiguration.mockResolvedValue(mcpView([mcpServer('fs')]))
+    let refuse: () => void = () => undefined
+    api.setMcpServerEnabled.mockImplementation(
+      () =>
+        new Promise<McpConfigurationView>((_resolve, reject) => {
+          refuse = () => reject(new Error('mcp.json is not writable'))
+        }),
+    )
+    renderWithQueryClient(<McpServersPanel projectPath={PROJECT} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Open fs/ }))
+
+    fireEvent.click(await screen.findByRole('switch', { name: 'Turn off fs' }))
+    expect(screen.getByRole('switch', { name: 'Turn on fs' })).not.toBeChecked()
+
+    act(() => refuse())
+    expect(await screen.findByRole('switch', { name: 'Turn off fs' })).toBeChecked()
+    expect(screen.getByRole('alert')).toHaveTextContent('mcp.json is not writable')
+    expect(useUIStore.getState().toastData).toEqual({
+      message: 'Could not turn off fs: mcp.json is not writable',
+      variant: 'error',
+    })
   })
 
   it('removes an orphaned override from the warning that reports it', async () => {

@@ -5,12 +5,10 @@ import type { ArchivedItemsSelection } from '../../../hooks/useArchivedItemsSele
 /** Bulk actions on the selection; delete applies to its sessions, as branches can only be restored. */
 export function ArchivedSelectionBar({
   selection,
-  pending,
   onRestore,
   onDelete,
 }: {
   readonly selection: ArchivedItemsSelection
-  readonly pending: boolean
   readonly onRestore: () => void
   readonly onDelete: () => void
 }) {
@@ -26,7 +24,6 @@ export function ArchivedSelectionBar({
       {selection.count === 0 ? null : (
         <SelectionToolbar
           selection={selection}
-          pending={pending}
           sessionCount={sessionCount}
           onRestore={onRestore}
           onDelete={onDelete}
@@ -38,13 +35,11 @@ export function ArchivedSelectionBar({
 
 function SelectionToolbar({
   selection,
-  pending,
   sessionCount,
   onRestore,
   onDelete,
 }: {
   readonly selection: ArchivedItemsSelection
-  readonly pending: boolean
   readonly sessionCount: number
   readonly onRestore: () => void
   readonly onDelete: () => void
@@ -53,6 +48,7 @@ function SelectionToolbar({
     <div className="sticky bottom-0 z-10 flex justify-center pt-2 pb-1">
       <fieldset
         aria-label="Selected archived items"
+        data-focus-kind="selection"
         className="m-0 flex min-w-0 items-center gap-2 rounded-lg border border-border-light bg-bg-secondary py-1.5 pr-1.5 pl-3 text-xs text-text-secondary shadow-lg"
       >
         <span className="tabular-nums">
@@ -64,7 +60,6 @@ function SelectionToolbar({
           variant="primary"
           size="xs"
           radius="md"
-          disabled={pending}
           leftIcon={<RotateCcw aria-hidden="true" className="size-3.5" />}
           onClick={onRestore}
         >
@@ -76,7 +71,6 @@ function SelectionToolbar({
             variant="secondary"
             size="xs"
             radius="md"
-            disabled={pending}
             leftIcon={<Trash2 aria-hidden="true" className="size-3.5" />}
             onClick={onDelete}
           >

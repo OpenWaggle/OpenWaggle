@@ -12,6 +12,7 @@ import {
   RUN_TRIGGER_LABELS,
   runOutcomeText,
   runReasonText,
+  type ShownScheduledTask,
 } from '../lib/task-format'
 
 export function ScheduledTaskKindIcon({ task }: { readonly task: Pick<ScheduledTask, 'kind'> }) {
@@ -24,7 +25,7 @@ export function ScheduledTaskScheduleLine({
   task,
   now,
 }: {
-  readonly task: ScheduledTask
+  readonly task: ShownScheduledTask
   readonly now: number
 }) {
   const zone = differingTimeZone(task)

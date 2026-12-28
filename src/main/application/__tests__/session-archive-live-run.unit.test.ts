@@ -8,6 +8,7 @@ import {
   SessionOrganizationRepository,
   type SessionOrganizationRepositoryShape,
 } from '../../ports/session-organization-repository'
+import { SessionControlAttachmentService } from '../../ports/session-control-attachment-service'
 import { SessionWorkspaceResourceRepository } from '../../ports/session-workspace-resource-repository'
 import {
   activeWaggleRuns,
@@ -15,7 +16,7 @@ import {
   reserveWaggleSessionWriter,
 } from '../active-session-runs'
 import { dispatchAdmittedSessionControlCommand } from '../local-session-command-dispatcher'
-import { withSessionAttachmentTransition } from '../session-attachment-cleanup'
+import { unreferencedAttachmentCleanupForRun } from '../session-attachment-cleanup'
 import {
   controlPayload,
   localUser,
@@ -57,16 +58,16 @@ function waggleRun(sessionId: SessionId, cleanup: () => void) {
     run.release()
     activeWaggleRuns.deleteIfCurrent(sessionId, controller)
   }
+  const attachmentCleanup = unreferencedAttachmentCleanupForRun({ sessionId, runId: RUN })
   const settled = Effect.runPromise(
     untilAborted(controller.signal).pipe(
-      Effect.ensuring(
-        withSessionAttachmentTransition({
-          sessionId,
-          settlesForRemoval: true,
-          effect: Effect.sync(cleanup),
-        }).pipe(Effect.orDie),
-      ),
+      Effect.ensuring(attachmentCleanup.asRunSettles.pipe(Effect.orDie)),
       Effect.ensuring(Effect.sync(release)),
+      Effect.ensuring(attachmentCleanup.afterRunSettled.pipe(Effect.orDie)),
+      Effect.provideService(
+        SessionControlAttachmentService,
+        fromPartial({ cleanupUnreferenced: () => Effect.sync(cleanup) }),
+      ),
     ),
   )
   return { settled, release }
