@@ -214,6 +214,44 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
+## [1.0.0-beta.59] - 2026-12-28
+
+### Features
+
+- **chat:** add file-type icons and website favicons in conversations ([#787](https://github.com/OpenWaggle/OpenWaggle/pull/787))
+- **tooling:** enforce renderer Tailwind token validity and Electron QA gate before pr:ready ([#785](https://github.com/OpenWaggle/OpenWaggle/pull/785))
+- **renderer:** show list changes and switches at the click, and fix a replaced Waggle that hung ([#778](https://github.com/OpenWaggle/OpenWaggle/pull/778))
+- **chat:** render structured JSON cards, fold tall prose, and preview attachment chips ([#780](https://github.com/OpenWaggle/OpenWaggle/pull/780))
+- **sidebar:** redesign session rows with flush three-density cards ([#777](https://github.com/OpenWaggle/OpenWaggle/pull/777))
+- **shell:** float the app's notices so none moves the layout ([#764](https://github.com/OpenWaggle/OpenWaggle/pull/764))
+- **pull-requests:** show a request synced between GitHub and TanStack Source as one row ([#775](https://github.com/OpenWaggle/OpenWaggle/pull/775))
+- **session-host:** restart a stale Session Host from the app ([#763](https://github.com/OpenWaggle/OpenWaggle/pull/763))
+- **session-host:** name a stale Session Host after a macOS login ends, and restart it from the CLI ([#759](https://github.com/OpenWaggle/OpenWaggle/pull/759))
+- **chat:** run single-line shell code blocks from replies in the terminal ([#774](https://github.com/OpenWaggle/OpenWaggle/pull/774))
+- **sidebar:** archive and delete sessions at the click, and fix archives that stalled or failed ([#770](https://github.com/OpenWaggle/OpenWaggle/pull/770))
+- **renderer:** show tooltips almost instantly, redesigned, with explanations ([#772](https://github.com/OpenWaggle/OpenWaggle/pull/772))
+- **source-control:** add TanStack Source and GitLab to pull requests ([#766](https://github.com/OpenWaggle/OpenWaggle/pull/766))
+- **extension-sdk:** let a Memory provider refuse a change with a reason people and the agent read ([#765](https://github.com/OpenWaggle/OpenWaggle/pull/765))
+- **providers:** pause a Run on long provider waits, with Try again now and an automatic resume at the reset ([#758](https://github.com/OpenWaggle/OpenWaggle/pull/758))
+- **source-control:** add the Pull requests page, with review, merge and Work on this ([#743](https://github.com/OpenWaggle/OpenWaggle/pull/743))
+- **sidebar:** restore the State strip over listed rows only ([#745](https://github.com/OpenWaggle/OpenWaggle/pull/745))
+
+### Fixes
+
+- **cli-shim:** track mutation helper markers and exit from spawn ([#788](https://github.com/OpenWaggle/OpenWaggle/pull/788))
+- **chat:** align user-message JSON card and attachment preview modal with design system ([#786](https://github.com/OpenWaggle/OpenWaggle/pull/786))
+- **chat:** resolve persisted prompt-rail keys and retry remote jumps ([#782](https://github.com/OpenWaggle/OpenWaggle/pull/782))
+- **source-control:** prevent non-GitHub host misdetection and add inline provider switch ([#781](https://github.com/OpenWaggle/OpenWaggle/pull/781))
+- **deps:** weekly dependency updates 2026-12-28 ([#776](https://github.com/OpenWaggle/OpenWaggle/pull/776))
+- **qa:** start bun run dev:debug on Windows ([#756](https://github.com/OpenWaggle/OpenWaggle/pull/756))
+- **memory:** load a pinned vault page with its text, not only its title ([#755](https://github.com/OpenWaggle/OpenWaggle/pull/755))
+- **release:** read the PR title of a squash commit with a generated merge subject ([#769](https://github.com/OpenWaggle/OpenWaggle/pull/769))
+- **source-control:** require session revision 41 for the Pull requests page and put it first on existing installs ([#757](https://github.com/OpenWaggle/OpenWaggle/pull/757))
+- **error-reporting:** name process exits in error reports and send their exit code ([#753](https://github.com/OpenWaggle/OpenWaggle/pull/753))
+- **session-tree:** open the Session Tree of a long session, and stop one failed sidebar panel from blocking the others ([#752](https://github.com/OpenWaggle/OpenWaggle/pull/752))
+- **git:** read a broken .git the same way under Git 2.53 and 2.56 ([#747](https://github.com/OpenWaggle/OpenWaggle/pull/747))
+- **extensions:** stop an extension database migration from setting back a newer version another process applied ([#748](https://github.com/OpenWaggle/OpenWaggle/pull/748))
+
 ## [1.0.0-beta.58] - 2026-12-24
 
 ### Features
