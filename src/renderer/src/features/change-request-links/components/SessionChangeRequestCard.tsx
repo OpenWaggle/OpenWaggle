@@ -1,6 +1,6 @@
 import type { SessionId } from '@shared/types/brand'
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
-import { Archive, ExternalLink } from 'lucide-react'
+import { Archive, ExternalLink, Link } from 'lucide-react'
 import { Fragment, type MouseEvent } from 'react'
 import type {
   LinkedChangeRequestView,
@@ -34,6 +34,7 @@ interface CardOpeners extends CardPlaceOpeners {
   readonly openAtDestination: (url: string) => void
   /** The number: the provider's own page, wherever web links open. */
   readonly openOnSite: (url: string) => void
+  readonly copyLink: (url: string) => void
 }
 
 function useCardOpeners(sessionId: SessionId, projectPath: string | null, onClose: () => void) {
@@ -60,6 +61,7 @@ function useCardOpeners(sessionId: SessionId, projectPath: string | null, onClos
     },
     openCheckLog: (url, checkName) => openInInspector(url, { kind: 'check-log', checkName }),
     openUnresolvedThread: (url) => openInInspector(url, { kind: 'unresolved-thread' }),
+    copyLink: (url) => host?.copyLink(url),
   }
   return openers
 }
@@ -166,23 +168,36 @@ function ChangeRequestCardItem({
         >
           {plainLink ? <BreaksAfterSlashes address={address} /> : title}
         </Button>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-tertiary">
+        <div className="flex min-w-0 items-start gap-1">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-tertiary">
+            <Button
+              variant="unstyled"
+              title={`Open on ${site}`}
+              aria-label={`${reference === '' || plainLink ? 'Open' : reference} on ${site}`}
+              onClick={() => openers.openOnSite(request.url)}
+              className="inline-flex min-h-5 min-w-0 items-center gap-1 text-accent underline-offset-2 hover:underline"
+            >
+              <span className="truncate">
+                {plainLink ? `Opens on ${site}` : reference === '' ? site : reference}
+              </span>
+              <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+            </Button>
+            {state.word === '' ? null : (
+              <span className={cn('shrink-0', state.tone)}>{state.word}</span>
+            )}
+            <ReviewWord decision={request.reviewDecision} />
+          </div>
+          {/* Its own column, so a full row of words never wraps it onto a line of its own. */}
           <Button
-            variant="unstyled"
-            title={`Open on ${site}`}
-            aria-label={`${reference === '' || plainLink ? 'Open' : reference} on ${site}`}
-            onClick={() => openers.openOnSite(request.url)}
-            className="inline-flex min-h-5 min-w-0 items-center gap-1 text-accent underline-offset-2 hover:underline"
+            variant="ghost"
+            size="icon-xs"
+            aria-label="Copy link"
+            title="Copy link"
+            onClick={() => openers.copyLink(request.url)}
+            className="shrink-0 text-text-tertiary"
           >
-            <span className="truncate">
-              {plainLink ? `Opens on ${site}` : reference === '' ? site : reference}
-            </span>
-            <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+            <Link aria-hidden="true" className="size-3" />
           </Button>
-          {state.word === '' ? null : (
-            <span className={cn('shrink-0', state.tone)}>{state.word}</span>
-          )}
-          <ReviewWord decision={request.reviewDecision} />
         </div>
         <ChangeRequestCardDetails
           request={request}

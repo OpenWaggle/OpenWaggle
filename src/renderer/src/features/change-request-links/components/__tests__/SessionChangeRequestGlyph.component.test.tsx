@@ -86,7 +86,7 @@ function view(request: LinkedChangeRequestGlyph, overrides: Partial<LinkedChange
   return result
 }
 
-const host = { openInApp: vi.fn(async () => undefined), showError: vi.fn() }
+const host = { openInApp: vi.fn(async () => undefined), copyLink: vi.fn(), showError: vi.fn() }
 
 function renderGlyph(row: SessionChangeRequestRow, detailed = false) {
   useSidebarChangeRequestStore.getState().setRows(new Map([[SESSION, row]]), host)

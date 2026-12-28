@@ -1,6 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useInspectorFocusStore } from '@/features/change-request-inspector/model'
 import type {
@@ -100,8 +100,9 @@ function openCard() {
 }
 
 /*
- * The card's links into the inspector (issue 702, story 12). Before, a failed check's name and
- * the comment count were text (`ChangeRequestCardDetails`).
+ * The card's links into the inspector and its copy (issue 702, stories 12 and 17). Before, a failed
+ * check's name and the comment count were text (`ChangeRequestCardDetails`) and the card had no
+ * Copy link.
  */
 const MAIN = glyph({ failedChecks: 2 })
 const OTHER = glyph({
@@ -130,7 +131,7 @@ function renderLoadedCard() {
 
 const cardClosed = () => screen.queryByRole('group', { name: 'Linked to this session' }) === null
 
-describe('the card opens the inspector at a place', () => {
+describe('the card opens the inspector at a place, and copies a link', () => {
   beforeEach(() => {
     linked.requests = []
     linked.error = null
@@ -164,5 +165,39 @@ describe('the card opens the inspector at a place', () => {
     })
     expect(host.openInApp).toHaveBeenCalledWith(SESSION, MAIN.url)
     expect(cardClosed()).toBe(true)
+  })
+
+  it("copies each request's own link and keeps the card open", () => {
+    renderLoadedCard()
+    const [, older] = screen.getAllByRole('button', { name: 'Copy link' })
+    if (older === undefined) throw new Error('Expected a Copy link for each request')
+    fireEvent.click(older)
+
+    expect(host.copyLink).toHaveBeenCalledWith(OTHER.url)
+    expect(cardClosed()).toBe(false)
+  })
+
+  it('puts every link and Copy link in Tab order, and Escape gives focus back to the glyph', () => {
+    const card = renderLoadedCard()
+    const order = within(card)
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label') ?? button.textContent)
+    expect(order).toEqual([
+      'Sidebar glyph and hover card',
+      'OpenWaggle/OpenWaggle #10482 on GitHub',
+      'Copy link',
+      'lint',
+      'unit',
+      '3 unresolved comments',
+      'Older request',
+      '#10400 on GitHub',
+      'Copy link',
+    ])
+
+    within(card).getByRole('button', { name: 'unit' }).focus()
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' })
+
+    expect(cardClosed()).toBe(true)
+    expect(screen.getByRole('button', { name: /^Pull request/u })).toHaveFocus()
   })
 })

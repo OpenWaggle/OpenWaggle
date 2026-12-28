@@ -56,7 +56,7 @@ const OPEN_REQUEST: LinkedChangeRequestGlyph = {
   watch: null,
 }
 
-const host = { openInApp: vi.fn(async () => undefined), showError: vi.fn() }
+const host = { openInApp: vi.fn(async () => undefined), copyLink: vi.fn(), showError: vi.fn() }
 
 function renderGlyph(main: LinkedChangeRequestGlyph, detailed: boolean) {
   const row: SessionChangeRequestRow = {
