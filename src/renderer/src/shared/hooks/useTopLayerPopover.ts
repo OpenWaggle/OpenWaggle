@@ -1,6 +1,11 @@
 import { type RefObject, useLayoutEffect } from 'react'
 
-export type PopoverPlacement = 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end'
+export type PopoverPlacement =
+  | 'top-start'
+  | 'top-end'
+  | 'bottom-start'
+  | 'bottom-end'
+  | 'right-start'
 
 /** Places a shown panel beside its trigger itself, for a panel no `PopoverPlacement` describes. */
 export type PanelPlacer = (panel: HTMLElement, trigger: HTMLElement) => void
@@ -24,12 +29,29 @@ function placePanel(panel: HTMLElement, trigger: HTMLElement, placement: Popover
   const anchor = trigger.getBoundingClientRect()
   const bounds = panel.getBoundingClientRect()
   const gap = triggerGap()
-  const below = anchor.bottom + gap
-  const above = anchor.top - bounds.height - gap
   const maximumTop = Math.max(
     VIEWPORT_INSET_PX,
     window.innerHeight - bounds.height - VIEWPORT_INSET_PX,
   )
+  const maximumLeft = Math.max(
+    VIEWPORT_INSET_PX,
+    window.innerWidth - bounds.width - VIEWPORT_INSET_PX,
+  )
+  if (placement === 'right-start') {
+    const sidebar = trigger.closest('aside, nav[aria-label="Sidebar"]')
+    const rightEdge = sidebar ? sidebar.getBoundingClientRect().right : anchor.right
+    const rightLeft = rightEdge + gap + TRIGGER_GAP_PX
+    const left =
+      rightLeft + bounds.width <= window.innerWidth - VIEWPORT_INSET_PX
+        ? rightLeft
+        : anchor.left - bounds.width - gap
+    const top = Math.max(VIEWPORT_INSET_PX, Math.min(anchor.top - TRIGGER_GAP_PX, maximumTop))
+    panel.style.top = `${String(top)}px`
+    panel.style.left = `${String(Math.max(VIEWPORT_INSET_PX, Math.min(left, maximumLeft)))}px`
+    return
+  }
+  const below = anchor.bottom + gap
+  const above = anchor.top - bounds.height - gap
   const preferAbove = placement.startsWith('top')
   const preferredTop = preferAbove ? above : below
   const alternateTop = preferAbove ? below : above
@@ -37,7 +59,7 @@ function placePanel(panel: HTMLElement, trigger: HTMLElement, placement: Popover
     preferredTop >= VIEWPORT_INSET_PX && preferredTop <= maximumTop ? preferredTop : alternateTop
   const left = placement.endsWith('end') ? anchor.right - bounds.width : anchor.left
   panel.style.top = `${String(Math.max(VIEWPORT_INSET_PX, Math.min(top, maximumTop)))}px`
-  panel.style.left = `${String(Math.max(VIEWPORT_INSET_PX, Math.min(left, window.innerWidth - bounds.width - VIEWPORT_INSET_PX)))}px`
+  panel.style.left = `${String(Math.max(VIEWPORT_INSET_PX, Math.min(left, maximumLeft)))}px`
 }
 
 /**

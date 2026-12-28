@@ -21,6 +21,7 @@ const placementClasses: Record<PopoverPlacement, string> = {
   'top-end': 'bottom-full right-0 mb-1',
   'bottom-start': 'top-full left-0 mt-1',
   'bottom-end': 'top-full right-0 mt-1',
+  'right-start': 'top-0 left-full ml-2',
 }
 
 interface PopoverProps {
