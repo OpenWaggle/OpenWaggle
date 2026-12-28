@@ -13,11 +13,17 @@ export function nextRunDurationMaps(input: {
   readonly nextStatus: SessionStatus
   readonly runStartedAt: Map<SessionId, number>
   readonly lastTurnDurationMs: Map<SessionId, number>
+  readonly sourceUpdatedAt?: number
 }) {
   const isInFlight = IN_FLIGHT_STATUSES.has(input.nextStatus)
   if (isInFlight && !input.runStartedAt.has(input.id)) {
     const runStartedAt = new Map(input.runStartedAt)
-    runStartedAt.set(input.id, Date.now())
+    const now = Date.now()
+    const startedAt =
+      input.sourceUpdatedAt !== undefined && input.sourceUpdatedAt > 0
+        ? Math.min(input.sourceUpdatedAt, now)
+        : now
+    runStartedAt.set(input.id, startedAt)
     if (input.lastTurnDurationMs.has(input.id)) {
       const lastTurnDurationMs = new Map(input.lastTurnDurationMs)
       lastTurnDurationMs.delete(input.id)
@@ -56,5 +62,12 @@ export function syncHydratedRunStart(
     runStartedAt.set(sessionId, fallbackStartedAt)
     return true
   }
-  return runStartedAt.delete(sessionId)
+  const started = runStartedAt.get(sessionId)
+  if (started === undefined) return false
+  runStartedAt.delete(sessionId)
+  if (TERMINAL_STATUSES.has(status)) {
+    const endAt = fallbackStartedAt >= started ? fallbackStartedAt : Date.now()
+    lastTurnDurationMs.set(sessionId, Math.max(0, endAt - started))
+  }
+  return true
 }

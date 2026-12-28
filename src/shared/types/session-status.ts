@@ -95,8 +95,8 @@ const STATUS_PILL_MAP: Record<Exclude<SessionStatus, 'idle'>, SessionStatusPill>
  * A run that stopped partway and can be resumed. Not a `SessionStatus`: it is recorded per
  * conversation branch, so a session can carry it alongside any status.
  *
- * An interruption is a warning rather than a failure, which is why it takes the warning
- * role instead of the error one.
+ * Under Signal vs. Motion (ADR 0021, 2026-12-27 amendment), an interrupted run requires human
+ * intervention to resume or discard, so it takes the error attention role.
  */
 export const INTERRUPTED_RUN_PILL = {
   shortLabel: 'Interrupted',

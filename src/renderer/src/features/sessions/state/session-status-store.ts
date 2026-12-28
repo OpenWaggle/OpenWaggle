@@ -73,6 +73,7 @@ function updateStatusState(
       nextStatus: status,
       runStartedAt: state.runStartedAt,
       lastTurnDurationMs: state.lastTurnDurationMs,
+      sourceUpdatedAt,
     }),
   )
   if (isTerminal) {

@@ -23,6 +23,12 @@ export interface MergedCleanupEligibilityInput {
    * Archiving closes the pop-out as discarded and drops unsent drafts, so auto-archive excludes it.
    */
   readonly isPoppedOutSession?: boolean
+  /**
+   * Fail-closed guard for automatic archiving: true when a popped-out or active Session's lineage
+   * is not yet loaded in the renderer catalogs (e.g. an unpinned Worker), so any Queen with
+   * Workers is excluded until lineage resolves.
+   */
+  readonly excludeQueensWithWorkers?: boolean
   /** Automatic archiving additionally excludes the currently open Session (ADR 0093). */
   readonly forAutoArchive: boolean
 }
@@ -36,25 +42,32 @@ export interface MergedCleanupEligibilityInput {
  * 4. Session has no running Workers and no Workers that need you.
  * 5. For automatic archiving, Session is not the currently open Session.
  */
+function isExcludedByAutoArchiveGuards(input: MergedCleanupEligibilityInput) {
+  if (!input.forAutoArchive) return false
+  if (
+    input.isActiveSession ||
+    input.isActiveHiveRoot === true ||
+    input.isPoppedOutSession === true
+  ) {
+    return true
+  }
+  return (
+    input.excludeQueensWithWorkers === true &&
+    input.session.lineage?.role === 'queen' &&
+    input.session.lineage.directWorkerCount > 0
+  )
+}
+
 export function isSessionEligibleForMergedCleanup(input: MergedCleanupEligibilityInput) {
   const { session, rowState, changeRequestRow, isPinned, workerAttention } = input
-  if (session.archived === true) return false
-  if (isPinned) return false
-  if (rowState !== 'idle') return false
-  if (
-    input.forAutoArchive &&
-    (input.isActiveSession || input.isActiveHiveRoot === true || input.isPoppedOutSession === true)
-  ) {
-    return false
-  }
+  if (session.archived === true || isPinned || rowState !== 'idle') return false
+  if (isExcludedByAutoArchiveGuards(input)) return false
   if (workerAttention.needYou > 0) return false
   if (session.lineage !== undefined && runningWorkerCount(session.lineage) > 0) return false
-  if (changeRequestRow === undefined) return false
-  if (changeRequestRow.main.state !== 'merged') return false
-  const hasOpenOrDraft = changeRequestRow.requests.some(
+  if (changeRequestRow?.main.state !== 'merged') return false
+  return !changeRequestRow.requests.some(
     (request) => request.state === 'open' || request.state === 'draft',
   )
-  return !hasOpenOrDraft
 }
 
 export function eligibleMergedCleanupSessions(input: {
@@ -67,6 +80,7 @@ export function eligibleMergedCleanupSessions(input: {
   readonly activeHiveRootId?: string | null
   readonly poppedOutSessionId?: string | null
   readonly poppedOutHiveRootId?: string | null
+  readonly excludeQueensWithWorkers?: boolean
   readonly forAutoArchive: boolean
 }) {
   return input.sessions.filter((session) => {
@@ -90,6 +104,7 @@ export function eligibleMergedCleanupSessions(input: {
         input.activeHiveRootId !== null &&
         input.activeHiveRootId === id,
       isPoppedOutSession: isPoppedOut,
+      excludeQueensWithWorkers: input.excludeQueensWithWorkers === true,
       forAutoArchive: input.forAutoArchive,
     })
   })

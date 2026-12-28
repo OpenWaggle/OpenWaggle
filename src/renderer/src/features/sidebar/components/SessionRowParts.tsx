@@ -103,7 +103,7 @@ export function SessionRowTitle({
   descriptionId,
 }: {
   readonly isActive: boolean
-  /** In-flight rows recede, so prominence stays with rows that need a human. */
+  /** Active, in-flight, attention, or unseen-done rows use primary text for scannability. */
   readonly isInFlight: boolean
   readonly session: SessionSummary
   readonly rename: SessionTitleRenameController

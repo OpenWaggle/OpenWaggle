@@ -217,7 +217,31 @@ describe('SidebarProjectMergedStrip and useAutoArchiveMergedSessions', () => {
     second.unmount()
 
     useSessionPopOutStore.setState({ poppedOutSessionId: S1, known: true })
-    renderWithQueryClient(<AutoArchiveHarness sessions={[makeSession(S1)]} />)
+    const third = renderWithQueryClient(<AutoArchiveHarness sessions={[makeSession(S1)]} />)
+    await Promise.resolve()
+    expect(archiveSessionMock).not.toHaveBeenCalled()
+    third.unmount()
+
+    // Unpinned popped-out Worker absent from local catalogs fails closed for any Queen with Workers.
+    const QUEEN_ID = SessionId('queen-unpinned-popout')
+    const UNPINNED_WORKER = SessionId('worker-popped-out-unlisted')
+    useSidebarChangeRequestStore.setState({
+      rows: new Map([[QUEEN_ID, mergedRow(QUEEN_ID)]]),
+      host: null,
+      linked: null,
+    })
+    useChatStore.setState({ sessions: [], sessionById: new Map(), activeSessionId: null })
+    useSessionStore.setState({ sessions: [], activeSessionTree: null, activeWorkspace: null })
+    useSessionPopOutStore.setState({ poppedOutSessionId: UNPINNED_WORKER, known: true })
+    const queenSession = fromPartial<SessionSummary>({
+      id: QUEEN_ID,
+      title: 'Queen with popped-out unpinned worker',
+      projectPath: '/repo',
+      createdAt: 1,
+      updatedAt: 2,
+      lineage: fromPartial({ role: 'queen', directWorkerCount: 1, activeDirectWorkerCount: 0 }),
+    })
+    renderWithQueryClient(<AutoArchiveHarness sessions={[queenSession]} />)
     await Promise.resolve()
     expect(archiveSessionMock).not.toHaveBeenCalled()
   })

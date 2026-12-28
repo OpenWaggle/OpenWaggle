@@ -186,4 +186,28 @@ describe('sidebar-merged-cleanup', () => {
     })
     expect(manualResult).toHaveLength(2)
   })
+
+  it('fails closed for Queens with Workers when excludeQueensWithWorkers is true during auto-archive', () => {
+    const queen = makeSession({
+      id: SessionId('queen-fail-closed'),
+      lineage: fromPartial({ role: 'queen', directWorkerCount: 2, activeDirectWorkerCount: 0 }),
+    })
+    const solo = makeSession({ id: SessionId('solo-1') })
+    const rows = new Map([
+      [queen.id, makeChangeRequest(queen.id, 'merged')],
+      [solo.id, makeChangeRequest(solo.id, 'merged')],
+    ])
+
+    const result = eligibleMergedCleanupSessions({
+      sessions: [queen, solo],
+      stateOf: () => 'idle',
+      changeRequestRows: rows,
+      pinnedSessionIds: new Set(),
+      workerAttentionOf: () => NO_QUEEN_WORKER_ATTENTION,
+      activeSessionId: null,
+      excludeQueensWithWorkers: true,
+      forAutoArchive: true,
+    })
+    expect(result.map((item) => item.id)).toEqual([solo.id])
+  })
 })

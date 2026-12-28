@@ -70,4 +70,34 @@ describe('session-status-duration', () => {
     expect(runStartedAt.get(SESSION_ID)).toBe(8_000)
     expect(lastTurnDurationMs.has(SESSION_ID)).toBe(false)
   })
+
+  it('seeds runStartedAt from sourceUpdatedAt when hydrating an already-running session', () => {
+    const result = nextRunDurationMaps({
+      id: SESSION_ID,
+      previousStatus: 'idle',
+      nextStatus: 'working',
+      runStartedAt: new Map(),
+      lastTurnDurationMs: new Map(),
+      sourceUpdatedAt: 6_500,
+    })
+
+    expect(result.runStartedAt?.get(SESSION_ID)).toBe(6_500)
+  })
+
+  it('records lastTurnDurationMs when syncHydratedRunStart observes a terminal status', () => {
+    const runStartedAt = new Map<SessionId, number>([[SESSION_ID, 4_000]])
+    const lastTurnDurationMs = new Map<SessionId, number>()
+
+    const changed = syncHydratedRunStart(
+      runStartedAt,
+      lastTurnDurationMs,
+      SESSION_ID,
+      'completed',
+      9_500,
+    )
+
+    expect(changed).toBe(true)
+    expect(runStartedAt.has(SESSION_ID)).toBe(false)
+    expect(lastTurnDurationMs.get(SESSION_ID)).toBe(5_500)
+  })
 })

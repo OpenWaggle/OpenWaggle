@@ -138,9 +138,16 @@ export function createSidebarSessionActions(deps: SidebarSessionActionDeps) {
   return {
     archive: (sessionId: SessionId) => {
       // Archiving is reversible from the archived list and via Undo toast, so it does not ask first.
+      const chatState = useChatStore.getState()
+      const sessionState = useSessionStore.getState()
       const sessionTitle =
-        useChatStore.getState().sessions.find((item) => String(item.id) === String(sessionId))
-          ?.title ?? 'Session'
+        chatState.sessions.find((item) => String(item.id) === String(sessionId))?.title ??
+        chatState.sessionById.get(sessionId)?.title ??
+        sessionState.sessions.find((item) => String(item.id) === String(sessionId))?.title ??
+        (sessionState.activeSessionTree?.session.id === sessionId
+          ? sessionState.activeSessionTree.session.title
+          : undefined) ??
+        'Session'
       void removeSession(deps, {
         verb: 'archive',
         sessionId,
