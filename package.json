@@ -257,7 +257,7 @@
     "react-markdown": "10.1.0",
     "react-voice-visualizer": "2.1.0",
     "rehype-sanitize": "6.0.0",
-    "release-please": "17.6.1",
+    "release-please": "17.13.1",
     "remark-breaks": "4.0.0",
     "remark-rehype": "11.1.2",
     "shiki": "4.7.0",

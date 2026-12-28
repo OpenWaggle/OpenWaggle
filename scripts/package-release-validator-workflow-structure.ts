@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto'
 import { isAlias, isMap, isScalar, isSeq, parseDocument } from 'yaml'
 
 const EMPTY_COUNT = 0
-const CI_WORKFLOW_AST_CONTRACT = 'e95730ca2f72e62d5864aa0e61a7fe9b3175cfdda7040bfada14030d3413ad20'
+const CI_WORKFLOW_AST_CONTRACT = '6485faa4df1e621f43b0bb132053577cceaa679ffcae5ac7b8641cc022685980'
 const SESSION_PERFORMANCE_WORKFLOW_AST_CONTRACT =
-  'c9309bd637262376cd1b56e6e16f484e85754874206da8498dc6c3dce84f1001'
+  'ab6bed8c02c523e3dab908181d4b3ef8d3bf963ada014eaaf7b6e0c58df22eb8'
 
 export interface WorkflowActionUse {
   readonly ref?: string

@@ -2,7 +2,7 @@
  * The exact Node.js setup and Node.js runtime steps of the CI test jobs, which the release CI
  * policy compares byte-for-byte with `.github/workflows/ci.yml` (see release-ci-policy-steps.ts).
  */
-export const ACTION_SETUP_NODE = 'actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6'
+export const ACTION_SETUP_NODE = 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7'
 
 /*
  * Node still runs Electron's tooling and the test tiers; Bun's own cache replaces setup-node's.

@@ -15,7 +15,7 @@ import { validateCiWorkflow } from './package-release-validator-ci'
 
 const WORKFLOW_PATH = '.github/workflows/package-release.yml'
 const PACKAGE_RELEASE_WORKFLOW_AST_CONTRACT =
-  '7e11462c9ad43a274c365b782992030276c2ff145b4141d13328cf5d5449c55c'
+  '50739abc3b9d48882c546e8443319752d57347b4b7399aaceddffbd66c5e2889'
 
 const EXPECTED_PACKAGE_PATHS = [
   'packages/extension-sdk',

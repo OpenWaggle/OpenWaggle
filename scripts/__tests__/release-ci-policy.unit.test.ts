@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { validateReleaseCiPolicy } from '../release-ci-policy'
 
-const ACTION_CHECKOUT = 'actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6'
-const ACTION_SETUP_NODE = 'actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6'
+const ACTION_CHECKOUT = 'actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6'
+const ACTION_SETUP_NODE = 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7'
 const ACTION_SETUP_BUN = 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2'
 
 const dispatchIdentityGuard = `      - name: Verify dispatched commit identity
@@ -73,7 +73,7 @@ describe('release CI policy', () => {
       .replace('permissions:\n  contents: read\n', '')
       .replaceAll(ACTION_CHECKOUT, 'actions/checkout@v6')
       .replaceAll(ACTION_SETUP_BUN, 'oven-sh/setup-bun@v2')
-      .replaceAll(ACTION_SETUP_NODE, 'actions/setup-node@v6')
+      .replaceAll(ACTION_SETUP_NODE, 'actions/setup-node@v7')
 
     expect(validateReleaseCiPolicy(weakenedWorkflow)).toEqual(
       expect.arrayContaining([

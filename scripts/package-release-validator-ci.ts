@@ -229,7 +229,7 @@ export function validateCiWorkflow(ciWorkflowText: string, violations: string[])
         `${CI_WORKFLOW_PATH} must smoke the exact canonical tarballs before attestation.`,
       ],
       [
-        'actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a',
+        'actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f',
         `${CI_WORKFLOW_PATH} must attest package tarballs and their manifest.`,
       ],
       [

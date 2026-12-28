@@ -62,7 +62,7 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
@@ -71,7 +71,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -121,7 +121,7 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
@@ -130,7 +130,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -181,7 +181,7 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
 
@@ -189,7 +189,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -203,7 +203,7 @@ jobs:
         run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Session Host test browser
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: node_modules/.cache/openwaggle/host-browser-test
           key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
@@ -219,7 +219,7 @@ jobs:
       - name: Session Host's Node entry on Electron as Node.js
         run: bun scripts/host-node-smoke.ts --electron-as-node
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 26.15.1
           package-manager-cache: false
@@ -267,7 +267,7 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
 
@@ -275,7 +275,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -304,7 +304,7 @@ jobs:
         run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Session Host test browser
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: node_modules/.cache/openwaggle/host-browser-test
           key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
@@ -328,7 +328,7 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
 
@@ -336,7 +336,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -365,7 +365,7 @@ jobs:
         run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Session Host test browser
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: node_modules/.cache/openwaggle/host-browser-test
           key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
@@ -389,7 +389,7 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
 
@@ -397,7 +397,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -424,7 +424,7 @@ jobs:
         run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Session Host test browser
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: node_modules/.cache/openwaggle/host-browser-test
           key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
@@ -448,7 +448,7 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
 
@@ -456,7 +456,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -483,7 +483,7 @@ jobs:
         run: echo "playwright-core=$(jq --raw-output .version node_modules/playwright-core/package.json)" >> "$GITHUB_OUTPUT"
 
       - name: Cache the Session Host test browser
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: node_modules/.cache/openwaggle/host-browser-test
           key: host-browser-test-${{ runner.os }}-${{ runner.arch }}-playwright-core-${{ steps.host-browser-test.outputs.playwright-core }}
@@ -506,7 +506,7 @@ jobs:
           [[ "$EXPECTED_SHA" =~ ^[0-9a-f]{40}$ ]]
           test "$DISPATCHED_SHA" = "$EXPECTED_SHA"
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
 
@@ -514,7 +514,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -534,7 +534,7 @@ jobs:
       package: ${{ steps.filter.outputs.package }}
       website-docs: ${{ steps.filter.outputs.website-docs }}
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
@@ -579,12 +579,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
 
       - name: Checkout immutable package consumer tooling
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.workflow_sha }}
           path: .release-tooling
@@ -594,11 +594,11 @@ jobs:
           sparse-checkout-cone-mode: false
 
       # pnpm only for the pnpm consumer of the packed packages; the repository installs with Bun.
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 11.15.1
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22.19.0
           package-manager-cache: false
@@ -616,7 +616,7 @@ jobs:
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON .release-tooling/scripts/package-consumer-tools.ts verify --tool-root "$RUNNER_TEMP/package-managers"
 
       - name: Cache Playwright browsers
-        uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25 # v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ~/.cache/ms-playwright
           key: ms-playwright-${{ runner.os }}-${{ hashFiles('bun.lock') }}
@@ -642,7 +642,7 @@ jobs:
     env:
       YARN_ENABLE_IMMUTABLE_INSTALLS: 'false'
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
 
@@ -650,7 +650,7 @@ jobs:
         with:
           bun-version-file: package.json
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -706,18 +706,18 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           fetch-depth: 0
           ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || inputs.head_sha }}
 
       # pnpm only for the pnpm consumer of the packed packages; the repository installs with Bun.
-      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
         with:
           version: 11.15.1
 
       - name: Checkout immutable package consumer tooling
-        uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.workflow_sha }}
           path: .release-tooling
@@ -726,7 +726,7 @@ jobs:
             scripts/support/direct-invocation.ts
           sparse-checkout-cone-mode: false
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -778,12 +778,12 @@ jobs:
         run: bun run package:smoke --tarball-dir "$RUNNER_TEMP/package-release-artifacts"
 
       - name: Attest package tarballs and release manifest
-        uses: actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a # v3
+        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3
         with:
           subject-path: ${{ runner.temp }}/package-release-artifacts/*
 
       - name: Upload immutable package release artifacts
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: ${{ steps.plan.outputs.artifact_name }}
           path: ${{ runner.temp }}/package-release-artifacts
@@ -800,11 +800,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
@@ -840,11 +840,11 @@ jobs:
           SESSION_PERFORMANCE_RESULT: ${{ needs.session-performance.result }}
         run: test "$SESSION_PERFORMANCE_RESULT" = success
 
-      - uses: actions/checkout@df4cb1c069e1874edd31b4311f1884172cec0e10 # v6
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ github.event_name == 'workflow_dispatch' && inputs.head_sha || github.sha }}
 
-      - uses: actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 24.24.0
           package-manager-cache: false
