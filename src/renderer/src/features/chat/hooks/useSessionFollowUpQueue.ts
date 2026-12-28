@@ -43,14 +43,15 @@ export function useSessionFollowUpQueue(sessionId: SessionId | null) {
     return result.data
   }
 
-  /** The latest cached snapshot, not this render's: what a refresh that just ended read. */
-  function current() {
+  /** The latest cached snapshot, not this render's; undefined before the first read. */
+  function cached() {
     const options = sessionFollowUpQueueOptions(sessionId)
-    return (
-      queryClient.getQueryData<SessionFollowUpQueueSnapshot>(options.queryKey) ??
-      query.data ??
-      EMPTY_SNAPSHOT
-    )
+    return queryClient.getQueryData<SessionFollowUpQueueSnapshot>(options.queryKey) ?? query.data
+  }
+
+  /** What a refresh that just ended read. */
+  function current() {
+    return cached() ?? EMPTY_SNAPSHOT
   }
 
   /** The caller's revision guard, else the loaded snapshot's. */
@@ -83,15 +84,16 @@ export function useSessionFollowUpQueue(sessionId: SessionId | null) {
 
   /**
    * Withdrawing the head of a running queue (which only waits when it is held or needs attention)
-   * can start the next Follow-up; anything else only changes the queue.
+   * can start the next Follow-up; anything else only changes the queue. The dock sends withdrawals
+   * one after another, so the head is read when this one goes, not at the click.
    */
   async function withdraw(followUpId: string) {
     if (!sessionId) return
     const command = { operation: 'queue-withdraw', sessionId, followUpIds: [followUpId] } as const
-    const current = query.data
-    const withdrawsHead = current?.state === 'running' && current.items[0]?.id === followUpId
+    const queue = cached()
+    const withdrawsHead = queue?.state === 'running' && queue.items[0]?.id === followUpId
     await withFinally(async () => {
-      if (current === undefined || withdrawsHead) await mutateMayStartRun(sessionId, command)
+      if (queue === undefined || withdrawsHead) await mutateMayStartRun(sessionId, command)
       else await mutate(command)
     }, refresh)
   }
