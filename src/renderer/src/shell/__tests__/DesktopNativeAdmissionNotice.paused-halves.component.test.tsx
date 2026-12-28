@@ -49,7 +49,7 @@ describe('the paused desktop tools notice for each paused half', () => {
     ],
   ])('shows one notice when %s are paused', async (_name, paused, names) => {
     getIssue.mockResolvedValue(desktopToolsPausedNotice(paused))
-    render(<DesktopNativeAdmissionNotice placement="top" />)
+    render(<DesktopNativeAdmissionNotice />)
     act(() => useDesktopNativeAdmissionStore.getState().load())
 
     const status = await screen.findByRole('region', { name: 'Desktop tools status' })
