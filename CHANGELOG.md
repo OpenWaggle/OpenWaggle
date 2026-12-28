@@ -218,6 +218,8 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **tooling:** enforce renderer Tailwind token validity and Electron QA gate before pr:ready ([#785](https://github.com/OpenWaggle/OpenWaggle/pull/785))
+- **renderer:** show list changes and switches at the click, and fix a replaced Waggle that hung ([#778](https://github.com/OpenWaggle/OpenWaggle/pull/778))
 - **chat:** render structured JSON cards, fold tall prose, and preview attachment chips ([#780](https://github.com/OpenWaggle/OpenWaggle/pull/780))
 - **sidebar:** redesign session rows with flush three-density cards ([#777](https://github.com/OpenWaggle/OpenWaggle/pull/777))
 - **shell:** float the app's notices so none moves the layout ([#764](https://github.com/OpenWaggle/OpenWaggle/pull/764))
