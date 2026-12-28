@@ -164,7 +164,7 @@ describe('Sidebar catalog pagination', () => {
     await userEvent.click(
       within(chats).getByRole('button', { name: 'Row display options in Chats' }),
     )
-    await userEvent.click(screen.getByRole('button', { name: '1-Line' }))
+    await userEvent.click(await screen.findByRole('button', { name: '1-Line' }))
     expect(within(chats).getByRole('button', { name: 'Load more sessions' })).toHaveClass('h-7.5')
   })
 })
