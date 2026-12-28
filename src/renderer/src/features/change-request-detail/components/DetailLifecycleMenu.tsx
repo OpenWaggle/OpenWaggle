@@ -62,6 +62,37 @@ export function hasLifecycleItems(page: ChangeRequestPageDetail) {
 }
 
 /**
+ * The lifecycle writes as menu items, for the page's ⋯ menu and the inspector's "More actions"
+ * menu alike. A chosen item closes its menu before it writes; while a write runs, every item is
+ * off. Close and Delete branch are confirmed by the desktop app, starting on Cancel.
+ */
+export function LifecycleItems({
+  page,
+  write,
+  onClose,
+}: {
+  readonly page: ChangeRequestPageDetail
+  readonly write: DetailWrite
+  readonly onClose: () => void
+}) {
+  return lifecycleItems(page).map((item) => (
+    <Button
+      key={item.label}
+      variant="unstyled"
+      role="menuitem"
+      aria-disabled={write.running !== null}
+      className={cn(DENSE_MENU_ITEM_CLASS, item.danger === true && 'text-error-text')}
+      onClick={() => {
+        onClose()
+        void write.run(item.write)
+      }}
+    >
+      {item.label}
+    </Button>
+  ))
+}
+
+/**
  * The request's lifecycle (story 31): ready or draft, update branch, close or reopen, delete the
  * branch. Each item shows only where the host and the person's permissions allow it; closing and
  * deleting the branch are confirmed by the desktop app, starting on Cancel. On a narrow row the
@@ -80,7 +111,6 @@ export function DetailLifecycleMenu({
   readonly folded: (close: () => void) => ReactNode
 }) {
   const [open, setOpen] = useState(false)
-  const items = lifecycleItems(page)
   const label = `More actions for this ${requestNoun(page.detail.repository.provider)}`
   const close = () => setOpen(false)
   if (!fold.hasMenu) return null
@@ -111,21 +141,7 @@ export function DetailLifecycleMenu({
       {folded(close)}
       {/* As the app's other menus divide their groups. */}
       {fold.movesToMenu ? <hr className={cn('my-1 border-border-light', fold.separator)} /> : null}
-      {items.map((item) => (
-        <Button
-          key={item.label}
-          variant="unstyled"
-          role="menuitem"
-          aria-disabled={write.running !== null}
-          className={cn(DENSE_MENU_ITEM_CLASS, item.danger === true && 'text-error-text')}
-          onClick={() => {
-            close()
-            void write.run(item.write)
-          }}
-        >
-          {item.label}
-        </Button>
-      ))}
+      <LifecycleItems page={page} write={write} onClose={close} />
     </Popover>
   )
 }
