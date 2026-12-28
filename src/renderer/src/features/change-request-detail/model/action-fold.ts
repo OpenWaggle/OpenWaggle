@@ -34,7 +34,7 @@ export interface ActionRow {
   readonly merge: readonly string[]
   /** The host's name on its button, GitHub or GitLab. */
   readonly host: string
-  /** The ⋯ menu has items of its own (ready, draft, close, delete the branch). */
+  /** The ⋯ menu has items of its own (link to a Session, ready, draft, close, delete the branch). */
   readonly menu: boolean
 }
 

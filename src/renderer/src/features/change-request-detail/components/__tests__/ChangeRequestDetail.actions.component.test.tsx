@@ -141,7 +141,8 @@ describe('ChangeRequestDetail merge', () => {
   })
 
   it('offers no merge, lifecycle menu or watch where the host can do none of them', async () => {
-    answerWith(pageWith({ capabilities: NO_CHANGE_REQUEST_CAPABILITIES }))
+    // Outside every project: a project's request offers "Link to session…" in the menu.
+    answerWith(pageWith({ capabilities: NO_CHANGE_REQUEST_CAPABILITIES, projectPath: null }))
     await renderDetail()
 
     expect(screen.queryByRole('button', { name: 'Merge options' })).not.toBeInTheDocument()
@@ -177,6 +178,7 @@ describe('ChangeRequestDetail merge', () => {
     // The first item stands in for the host's button where a narrow row moves it into the menu.
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       `Open pull request ${NUMBER} on GitHub`,
+      'Link to session…',
       'Close pull request',
     ])
   })
@@ -195,6 +197,7 @@ describe('ChangeRequestDetail lifecycle', () => {
     await user.click(screen.getByRole('button', { name: 'More actions for this pull request' }))
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       `Open pull request ${NUMBER} on GitHub`,
+      'Link to session…',
       'Convert to draft',
       'Close pull request',
     ])
@@ -235,6 +238,7 @@ describe('ChangeRequestDetail confirmed writes', () => {
     expect(screen.queryByRole('button', { name: 'Merge options' })).toBeNull()
     await user.click(screen.getByRole('button', { name: 'More actions for this pull request' }))
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Link to session…',
       'Delete branch',
     ])
     await user.click(screen.getByRole('menuitem', { name: 'Delete branch' }))

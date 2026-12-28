@@ -10,6 +10,7 @@ import { DENSE_MENU_ITEM_CLASS } from '@/shared/ui/menu-styles'
 import type { DetailWrite } from '../hooks/use-detail-write'
 import { ACTION_HEIGHT_CLASS, type ActionFold } from '../model/action-fold'
 import { allowsAction } from '../model/detail-actions'
+import { offersSessionLink, SessionLinkPicker } from './SessionLinkPicker'
 
 interface LifecycleItem {
   readonly label: string
@@ -56,9 +57,29 @@ function lifecycleItems(page: ChangeRequestPageDetail) {
   return items
 }
 
-/** Whether the ⋯ menu has items of its own, so its button shows at every width. */
+/** Whether the request has lifecycle writes to offer now. */
 export function hasLifecycleItems(page: ChangeRequestPageDetail) {
   return lifecycleItems(page).length > 0
+}
+
+/** Whether the ⋯ menu has items of its own, so its button shows at every width. */
+export function hasMenuItems(page: ChangeRequestPageDetail) {
+  return hasLifecycleItems(page) || offersSessionLink(page.projectPath)
+}
+
+/** "Link to session…", which opens the picker of the project's Sessions as the menu closes. */
+function LinkToSessionItem({ onChoose }: { readonly onChoose: () => void }) {
+  return (
+    <Button
+      variant="unstyled"
+      role="menuitem"
+      aria-haspopup="dialog"
+      className={DENSE_MENU_ITEM_CLASS}
+      onClick={onChoose}
+    >
+      Link to session…
+    </Button>
+  )
 }
 
 /**
@@ -95,7 +116,9 @@ export function LifecycleItems({
 /**
  * The request's lifecycle (story 31): ready or draft, update branch, close or reopen, delete the
  * branch. Each item shows only where the host and the person's permissions allow it; closing and
- * deleting the branch are confirmed by the desktop app, starting on Cancel. On a narrow row the
+ * deleting the branch are confirmed by the desktop app, starting on Cancel. Before them, where the
+ * repository is a project here, "Link to session…" (story 21) opens the picker of the project's
+ * Sessions from the menu's button. On a narrow row the
  * buttons that gave way come first (`folded`), each shown only while its button is not, and the
  * menu's button shows once one of them is there (`fold`).
  */
@@ -111,10 +134,13 @@ export function DetailLifecycleMenu({
   readonly folded: (close: () => void) => ReactNode
 }) {
   const [open, setOpen] = useState(false)
+  const [picking, setPicking] = useState(false)
   const label = `More actions for this ${requestNoun(page.detail.repository.provider)}`
   const close = () => setOpen(false)
+  const projectPath = page.projectPath
+  const lifecycle = hasLifecycleItems(page)
   if (!fold.hasMenu) return null
-  return (
+  const menu = (
     <Popover
       open={open}
       onOpenChange={setOpen}
@@ -141,7 +167,27 @@ export function DetailLifecycleMenu({
       {folded(close)}
       {/* As the app's other menus divide their groups. */}
       {fold.movesToMenu ? <hr className={cn('my-1 border-border-light', fold.separator)} /> : null}
+      {projectPath === null ? null : (
+        <LinkToSessionItem
+          onChoose={() => {
+            close()
+            setPicking(true)
+          }}
+        />
+      )}
+      {projectPath !== null && lifecycle ? <hr className="my-1 border-border-light" /> : null}
       <LifecycleItems page={page} write={write} onClose={close} />
     </Popover>
+  )
+  if (projectPath === null) return menu
+  return (
+    <SessionLinkPicker
+      url={page.detail.url}
+      projectPath={projectPath}
+      open={picking}
+      onOpenChange={setPicking}
+    >
+      {menu}
+    </SessionLinkPicker>
   )
 }
