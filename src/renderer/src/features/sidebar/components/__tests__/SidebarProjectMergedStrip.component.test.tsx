@@ -5,7 +5,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
-import { useSessionStore } from '@/features/sessions/state'
+import { useSessionRemovalStore, useSessionStore } from '@/features/sessions/state'
 import type { SessionChangeRequestRow } from '@/queries/linked-change-request-view'
 import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
@@ -107,7 +107,9 @@ describe('SidebarProjectMergedStrip', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
 
     await waitFor(() => {
-      expect(useUIStore.getState().toastData?.message).toBe('Archived 1 merged session (1 failed)')
+      expect(useUIStore.getState().toastData?.message).toBe(
+        'Archived 1 merged session (1 failed: busy)',
+      )
     })
     expect(useChatStore.getState().activeSessionId).toBeNull()
     expect(navigateMock).toHaveBeenCalledWith({ to: '/' })
@@ -115,6 +117,39 @@ describe('SidebarProjectMergedStrip', () => {
 
     useUIStore.getState().toastData?.action?.onClick?.()
     await waitFor(() => expect(unarchiveSessionMock).toHaveBeenCalledWith(S1))
+  })
+
+  it('hides the rows and leaves the open one at the click, and brings back what the Host refused', async () => {
+    let refuse = (_error: Error) => {}
+    archiveSessionMock.mockImplementation(
+      () =>
+        new Promise((_resolve, reject) => {
+          refuse = reject
+        }),
+    )
+    useSidebarChangeRequestStore.setState({ rows: new Map([[S1, mergedRow(S1)]]) })
+    const refreshCatalogSessions = vi.fn(async () => undefined)
+    useSessionStore.setState({ refreshCatalogSessions })
+    renderWithQueryClient(
+      <SidebarProjectMergedStrip
+        sessions={[makeSession(S1)]}
+        activeSessionId={String(S1)}
+        stateOf={() => 'idle'}
+        workerAttentionOf={() => NO_QUEEN_WORKER_ATTENTION}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
+
+    expect(useSessionRemovalStore.getState().archives.has(String(S1))).toBe(true)
+    expect(useChatStore.getState().activeSessionId).toBeNull()
+
+    refuse(new Error('busy'))
+    await waitFor(() =>
+      expect(useSessionRemovalStore.getState().archives.has(String(S1))).toBe(false),
+    )
+    expect(refreshCatalogSessions).toHaveBeenCalledWith([S1])
+    expect(useUIStore.getState().toastMessage).toBe('Failed to archive merged sessions: busy')
   })
 
   it('never renders the cleanup banner before pinsLoaded is true', () => {

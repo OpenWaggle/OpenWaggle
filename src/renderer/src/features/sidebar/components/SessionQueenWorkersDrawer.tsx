@@ -3,7 +3,11 @@ import type { SessionStatus } from '@shared/types/session-status'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
-import { useSessionStatusStore } from '@/features/sessions/state'
+import {
+  pendingSessionChanges,
+  useSessionRemovalStore,
+  useSessionStatusStore,
+} from '@/features/sessions/state'
 import type { HiveSession } from '@/queries/session-hive-contract'
 import { hiveMemberNextActor, hiveNextActorGroup } from '@/queries/session-hive-next-actor'
 import { sessionHiveTreeQueryOptions } from '@/queries/session-hive-tree'
@@ -87,7 +91,13 @@ export function SessionQueenWorkersDrawer({
   const navigate = useNavigate()
   const treeQuery = useInfiniteQuery(sessionHiveTreeQueryOptions(queenId))
   const members = treeQuery.data?.pages.flatMap((page) => page.members) ?? []
-  const actionable = selectActionableWorkers(members, statuses, phases)
+  // A Worker being archived or deleted leaves at the click, before the Host answers.
+  const pending = pendingSessionChanges(members, useSessionRemovalStore())
+  const shown = members.filter((member) => {
+    const change = pending.get(String(member.id))
+    return change !== 'archive' && change !== 'delete'
+  })
+  const actionable = selectActionableWorkers(shown, statuses, phases)
 
   function openHivePanel() {
     openSessionHivePanel(navigate, queenId)
