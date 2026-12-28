@@ -195,6 +195,28 @@ describe('Scheduled tasks change at the click', () => {
     expect(screen.queryByRole('switch', { name: 'Morning triage enabled' })).toBeNull()
   })
 
+  it('deletes a task only once the pause before it was answered', async () => {
+    renderWithQueryClient(<ScheduledTasksPage />)
+    fireEvent.click(await screen.findByRole('button', { name: /Morning triage/ }))
+    const paused = deferred<string | null>()
+    host.writeGate = () => paused.promise
+    execute.mockClear()
+    const sent = () =>
+      execute.mock.calls.map(([command]) => command.operation).filter((name) => name !== 'list')
+
+    const remove = await screen.findByRole('button', { name: 'Delete Morning triage' })
+    fireEvent.click(taskSwitch('Morning triage'))
+    fireEvent.click(remove)
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }))
+    await act(async () => Promise.resolve())
+    expect(sent()).toContain('update')
+    expect(sent()).not.toContain('delete')
+
+    paused.resolve(null)
+    await vi.waitFor(() => expect(host.tasks).toEqual([REVIEW]))
+    expect(useUIStore.getState().toastData).toBeNull()
+  })
+
   it('brings a refused delete back with a toast, and the reader stays on the list', async () => {
     renderWithQueryClient(<ScheduledTasksPage />)
     fireEvent.click(await screen.findByRole('button', { name: /Morning triage/ }))

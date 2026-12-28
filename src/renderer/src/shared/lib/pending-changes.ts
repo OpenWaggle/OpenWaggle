@@ -28,24 +28,11 @@ function observersTold() {
   })
 }
 
-/**
- * Values the person changed that the Host has not confirmed yet, such as a switch's position or a
- * deleted row, kept apart from the data the Host answered. A surface shows the pending value over
- * the Host's from the click on, so a read that began before the click cannot bring the old value
- * back. The value stays until every change of its key has settled and the data was read again
- * after the last one: repeated clicks and a refusal both end at what the Host has, and a refusal
- * puts back only its own key. One key's changes go to the Host one at a time, in click order, so
- * the Host ends at the last click.
- */
-export function createPendingChanges<Value>() {
-  const usePendingStore = create<{ readonly changes: PendingChanges<Value> }>(() => ({
-    changes: new Map(),
-  }))
-
+/** Sends each key's changes one at a time, in click order. */
+export function createSendOrder() {
   /** Each key's last change sent or waiting to be. */
   const lastSends = new Map<string, Promise<unknown>>()
-
-  async function sendInOrder(key: string, send: () => Promise<unknown>) {
+  return async (key: string, send: () => Promise<unknown>) => {
     const earlier = lastSends.get(key)
     const sent = earlier ? earlier.then(send, send) : send()
     lastSends.set(key, sent)
@@ -55,6 +42,22 @@ export function createPendingChanges<Value>() {
       if (lastSends.get(key) === sent) lastSends.delete(key)
     }
   }
+}
+
+/**
+ * Values the person changed that the Host has not confirmed yet, such as a switch's position or a
+ * deleted row, kept apart from the data the Host answered. A surface shows the pending value over
+ * the Host's from the click on, so a read that began before the click cannot bring the old value
+ * back. The value stays until every change of its key has settled and the data was read again
+ * after the last one: repeated clicks and a refusal both end at what the Host has, and a refusal
+ * puts back only its own key. One key's changes go to the Host one at a time, in click order, so
+ * the Host ends at the last click. Two kinds of change to the same things, such as a pause and a
+ * delete, share a `sendInOrder` for that.
+ */
+export function createPendingChanges<Value>(sendInOrder = createSendOrder()) {
+  const usePendingStore = create<{ readonly changes: PendingChanges<Value> }>(() => ({
+    changes: new Map(),
+  }))
 
   function update(
     key: string,

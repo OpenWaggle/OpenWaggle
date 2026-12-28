@@ -1,14 +1,21 @@
 import type { ScheduledTask } from '@shared/types/scheduled-task'
-import { createPendingChanges, type PendingChanges } from '@/shared/lib/pending-changes'
+import {
+  createPendingChanges,
+  createSendOrder,
+  type PendingChanges,
+} from '@/shared/lib/pending-changes'
 import type { ScheduledTaskPlaces } from '../lib/scheduled-tasks-view'
 import type { ShownScheduledTask } from '../lib/task-format'
 import type { ScheduledTasksView } from './scheduled-tasks-navigation-store'
 
+/** One order for both kinds: a delete that overtook a pause made the pause fail on no task. */
+const sendInOrder = createSendOrder()
+
 /** Pause and resume the Host has not answered, by task id. */
-export const scheduledTaskEnabledChanges = createPendingChanges<boolean>()
+export const scheduledTaskEnabledChanges = createPendingChanges<boolean>(sendInOrder)
 
 /** Deletes the Host has not answered, by task id. */
-export const scheduledTaskDeletions = createPendingChanges<true>()
+export const scheduledTaskDeletions = createPendingChanges<true>(sendInOrder)
 
 function withEnabled(task: ScheduledTask, enabled: boolean | undefined) {
   let shown: ShownScheduledTask = task
