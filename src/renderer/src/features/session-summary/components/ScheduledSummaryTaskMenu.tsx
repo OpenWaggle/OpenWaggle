@@ -10,7 +10,6 @@ import {
 } from '@/features/scheduled-tasks'
 import { Button } from '@/shared/ui/Button'
 import { DENSE_MENU_ITEM_CLASS, MENU_SECTION_LABEL_CLASS } from '@/shared/ui/menu-styles'
-import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 function MenuItem({
   icon,
@@ -110,16 +109,13 @@ export function DeleteConfirmation({
       <Button
         variant="danger"
         size="xs"
-        disabled={remove.isPending}
-        onClick={() => remove.mutate(task.id, { onSuccess: onDone })}
+        onClick={() => {
+          remove(task.id)
+          onDone()
+        }}
       >
         Delete
       </Button>
-      {remove.error ? (
-        <span className="min-w-0 truncate text-error-text" title={ipcErrorMessage(remove.error)}>
-          {ipcErrorMessage(remove.error)}
-        </span>
-      ) : null}
     </div>
   )
 }

@@ -1,0 +1,83 @@
+import { create } from 'zustand'
+
+/** One key's change the Host has not answered: the value last asked for, and how many run. */
+interface PendingChange<Value> {
+  readonly value: Value
+  readonly running: number
+  /** The click that asked for `value`; a later click on the same key replaces it. */
+  readonly click: number
+}
+
+export type PendingChanges<Value> = ReadonlyMap<string, PendingChange<Value>>
+
+export interface PendingChangeRequest {
+  /** Sends the change to the Host; rejects when the Host refuses it or fails. */
+  readonly send: () => Promise<unknown>
+  /** Reads again what the change touched; it must not reject (`invalidateQueries` does not). */
+  readonly reread: () => Promise<unknown>
+  /** Explains a refused or failed change, with a toast and any inline error. */
+  readonly onFailure: (error: unknown) => void
+}
+
+let clicks = 0
+
+/**
+ * Values the person changed that the Host has not confirmed yet, such as a switch's position or a
+ * deleted row, kept apart from the data the Host answered. A surface shows the pending value over
+ * the Host's from the click on, so a read that began before the click cannot bring the old value
+ * back. The value stays until every change of its key has settled and the data was read again
+ * after the last one: repeated clicks and a refusal both end at what the Host has, and a refusal
+ * puts back only its own key.
+ */
+export function createPendingChanges<Value>() {
+  const usePendingStore = create<{ readonly changes: PendingChanges<Value> }>(() => ({
+    changes: new Map(),
+  }))
+
+  function update(
+    key: string,
+    next: (current: PendingChange<Value> | undefined) => PendingChange<Value> | undefined,
+  ) {
+    usePendingStore.setState(({ changes }) => {
+      const updated = new Map(changes)
+      const value = next(updated.get(key))
+      if (value) updated.set(key, value)
+      else updated.delete(key)
+      return { changes: updated }
+    })
+  }
+
+  /** Shows `value` for `key` at once, then asks the Host. Resolves true when the Host accepted. */
+  async function change(key: string, value: Value, request: PendingChangeRequest) {
+    clicks += 1
+    const click = clicks
+    update(key, (current) => ({ value, running: (current?.running ?? 0) + 1, click }))
+    let accepted = true
+    try {
+      await request.send()
+    } catch (error) {
+      accepted = false
+      request.onFailure(error)
+    }
+    update(key, (current) => current && { ...current, running: current.running - 1 })
+    const settled = usePendingStore.getState().changes.get(key)
+    // A later click on the same key is still on its way: the last one to settle reads again.
+    if (!settled || settled.running > 0) return accepted
+    try {
+      await request.reread()
+    } finally {
+      update(key, (current) =>
+        current?.click === settled.click && current.running === 0 ? undefined : current,
+      )
+    }
+    return accepted
+  }
+
+  return {
+    change,
+    /** Every pending change, for a list that shows them over the Host's rows. */
+    usePendingChanges: () => usePendingStore((state) => state.changes),
+    /** The value a change of `key` asks for, or undefined when none is pending. */
+    usePendingValue: (key: string) => usePendingStore((state) => state.changes.get(key)?.value),
+  }
+}

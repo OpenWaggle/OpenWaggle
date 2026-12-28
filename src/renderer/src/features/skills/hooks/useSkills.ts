@@ -1,5 +1,5 @@
 import type { SkillCatalogResult } from '@shared/types/standards'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import { queryKeys } from '@/queries/query-keys'
 import {
@@ -9,6 +9,8 @@ import {
   skillResourcesQueryOptions,
 } from '@/queries/skills'
 import { api } from '@/shared/lib/ipc'
+import { createPendingChanges, type PendingChanges } from '@/shared/lib/pending-changes'
+import { useUIStore } from '@/shell/ui-store'
 
 interface UseSkillsResult {
   standardsStatus: StandardsStatus | null
@@ -45,33 +47,45 @@ function describeSkillsError(error: unknown, fallback: string) {
   return error instanceof Error && error.message.trim() ? error.message : fallback
 }
 
+/** Skill switches the Host has not answered, by project and skill. */
+const skillSwitches = createPendingChanges<boolean>()
+
+function skillSwitchKey(projectPath: string, skillId: string) {
+  return JSON.stringify([projectPath, skillId])
+}
+
+/** The catalog with each switch where the person put it, before the Host answers. */
+function withPendingSwitches(
+  catalog: SkillCatalogResult | null,
+  projectPath: string | null,
+  pending: PendingChanges<boolean>,
+) {
+  if (!catalog || projectPath === null || pending.size === 0) return catalog
+  return {
+    ...catalog,
+    skills: catalog.skills.map((skill) => {
+      const enabled = pending.get(skillSwitchKey(projectPath, skill.id))?.value
+      return enabled === undefined || enabled === skill.enabled ? skill : { ...skill, enabled }
+    }),
+  }
+}
+
 export function useSkills(projectPath: string | null) {
   const queryClient = useQueryClient()
   const [explicitSkillId, setExplicitSkillId] = useState<string | null>(null)
   const skillResourcesQuery = useQuery(skillResourcesQueryOptions(projectPath))
 
-  const toggleSkillMutation = useMutation({
-    mutationFn: ({
-      nextProjectPath,
-      skillId,
-      enabled,
-    }: {
-      readonly nextProjectPath: string
-      readonly skillId: string
-      readonly enabled: boolean
-    }) => api.setSkillEnabled(nextProjectPath, skillId, enabled),
-    // Invalidate on the mutation itself so every caller refreshes the catalog,
-    // not just the toggleSkill wrapper. mutateAsync awaits onSuccess, so callers
-    // still observe fresh data immediately after awaiting
-    // (react-doctor/query-mutation-missing-invalidation).
-    onSuccess: (_result, variables) =>
-      queryClient.invalidateQueries({
-        queryKey: queryKeys.skills(variables.nextProjectPath),
-        exact: true,
-      }),
-  })
+  const pendingSwitches = skillSwitches.usePendingChanges()
+  const [toggleFailure, setToggleFailure] = useState<{
+    readonly projectPath: string
+    readonly error: unknown
+  } | null>(null)
 
-  const catalog = skillResourcesQuery.data?.catalog ?? null
+  const catalog = withPendingSwitches(
+    skillResourcesQuery.data?.catalog ?? null,
+    projectPath,
+    pendingSwitches,
+  )
   const standardsStatus = skillResourcesQuery.data?.standardsStatus ?? null
   const selectedSkillId = resolveSelectedSkillId(
     projectPath,
@@ -89,16 +103,33 @@ export function useSkills(projectPath: string | null) {
     skillPreviewQueryOptions(projectPath, selectedSkillId, isPreviewEnabled),
   )
 
+  /**
+   * The switch moves at the click. A refusal puts back only this skill, with a toast and the
+   * inline error; the catalog is read again once the last click on the skill has settled.
+   */
   async function toggleSkill(skillId: string, enabled: boolean) {
     if (!projectPath) return
-    toggleSkillMutation.reset()
-    try {
-      await toggleSkillMutation.mutateAsync({ nextProjectPath: projectPath, skillId, enabled })
-    } catch {
-      return
-    }
+    const nextProjectPath = projectPath
+    setToggleFailure(null)
+    const accepted = await skillSwitches.change(skillSwitchKey(nextProjectPath, skillId), enabled, {
+      send: () => api.setSkillEnabled(nextProjectPath, skillId, enabled),
+      reread: () =>
+        queryClient.invalidateQueries({
+          queryKey: queryKeys.skills(nextProjectPath),
+          exact: true,
+        }),
+      onFailure: (error) => {
+        setToggleFailure({ projectPath: nextProjectPath, error })
+        useUIStore
+          .getState()
+          .showToast(
+            `Could not ${enabled ? 'enable' : 'disable'} the skill: ${describeSkillsError(error, 'Failed to update skill state.')}`,
+            'error',
+          )
+      },
+    })
+    if (!accepted) return
 
-    // The mutation's onSuccess already invalidated the catalog.
     const refreshedResources = queryClient.getQueryData<SkillResourcesResult>(
       queryKeys.skills(projectPath),
     )
@@ -134,11 +165,8 @@ export function useSkills(projectPath: string | null) {
     if (previewQuery.error) {
       return describeSkillsError(previewQuery.error, 'Failed to load skill preview.')
     }
-    if (
-      toggleSkillMutation.variables?.nextProjectPath === projectPath &&
-      toggleSkillMutation.error
-    ) {
-      return describeSkillsError(toggleSkillMutation.error, 'Failed to update skill state.')
+    if (toggleFailure?.projectPath === projectPath) {
+      return describeSkillsError(toggleFailure.error, 'Failed to update skill state.')
     }
     return null
   }

@@ -34,7 +34,7 @@ vi.mock('@/features/scheduled-tasks', async (importOriginal) => {
     useOpenScheduledTask: () => mocks.openTask,
     useShowScheduledTasks: () => mocks.show,
     useRunScheduledTaskNow: () => ({ mutate: mocks.runNow }),
-    useSetScheduledTaskEnabled: () => ({ setEnabled: mocks.setEnabled, pendingTaskId: null }),
+    useSetScheduledTaskEnabled: () => ({ setEnabled: mocks.setEnabled, error: null }),
   }
 })
 
@@ -44,6 +44,7 @@ import {
   scheduledTask,
   scheduledTaskRun,
 } from '@/test-utils/scheduled-task-fixtures'
+import { useUIStore } from '@/shell/ui-store'
 import { ScheduledSummarySection } from '../ScheduledSummarySection'
 
 describe('Session Summary › Scheduled', () => {
@@ -136,7 +137,7 @@ describe('Session Summary › Scheduled', () => {
     })
   })
 
-  it('confirms a delete under its row and keeps it open with the reason when it fails', async () => {
+  it('confirms a delete under its row, hides the row at once, and brings it back with a toast when refused', async () => {
     mocks.deleteOutcome.mockReturnValue({
       effect: 'rejected',
       code: 'scheduler_unavailable',
@@ -155,14 +156,14 @@ describe('Session Summary › Scheduled', () => {
     ).toBe(confirmation)
 
     fireEvent.click(within(confirmation).getByRole('button', { name: 'Delete' }))
-    expect(
-      await within(confirmation).findByText('The Session Host is not running.'),
-    ).toBeInTheDocument()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Open Review comments' })).toBeNull()
     expect(mocks.deleteOutcome).toHaveBeenCalledWith('heartbeat-2')
 
-    mocks.deleteOutcome.mockReturnValue({ effect: 'deleted', taskId: 'heartbeat-2' })
-    fireEvent.click(within(confirmation).getByRole('button', { name: 'Delete' }))
-    await vi.waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
+    expect(await screen.findByRole('button', { name: 'Open Review comments' })).toBeInTheDocument()
+    expect(useUIStore.getState().toastData?.message).toBe(
+      'Could not delete the task: The Session Host is not running.',
+    )
   })
 
   it('starts the delete question on Cancel, which hands focus back to the row menu', async () => {

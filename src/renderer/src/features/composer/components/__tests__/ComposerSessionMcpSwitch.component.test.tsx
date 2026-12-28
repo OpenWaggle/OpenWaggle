@@ -1,10 +1,11 @@
 import { SessionId } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { fromPartial } from '@total-typescript/shoehorn'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { api } from '@/shared/lib/ipc'
+import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { ComposerAttachButton } from '../ComposerAttachButton'
 
@@ -40,7 +41,11 @@ describe("the composer's per-Session MCP switch", () => {
 
   it('turns a migrated MCP-off Session back on', async () => {
     getSessionMcpEnabled.mockResolvedValue(false)
-    setSessionMcpEnabled.mockResolvedValue(true)
+    // The Host keeps the switch: the read after the change answers what was set.
+    setSessionMcpEnabled.mockImplementation(async ({ enabled }) => {
+      getSessionMcpEnabled.mockResolvedValue(enabled)
+      return enabled
+    })
     openMenu()
 
     const toggle = await screen.findByRole('menuitemcheckbox', { name: /Use MCP servers/ })
@@ -87,6 +92,11 @@ describe("the composer's per-Session MCP switch", () => {
     await waitFor(() => expect(toggle).toHaveTextContent('Turning it off stops them at once.'))
     await waitFor(() => expect(toggle).toBeEnabled())
     fireEvent.click(toggle)
+    // Off at the click, before the Host answers.
+    expect(screen.getByRole('menuitemcheckbox', { name: /Use MCP servers/ })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
 
     await waitFor(() =>
       expect(setSessionMcpEnabled).toHaveBeenCalledWith({
@@ -94,6 +104,36 @@ describe("the composer's per-Session MCP switch", () => {
         enabled: false,
       }),
     )
+  })
+
+  it('puts a refused switch back with a toast', async () => {
+    getSessionMcpEnabled.mockResolvedValue(true)
+    let refuse: () => void = () => undefined
+    setSessionMcpEnabled.mockImplementation(
+      () =>
+        new Promise<boolean>((_resolve, reject) => {
+          refuse = () => reject(new Error('The Session was archived.'))
+        }),
+    )
+    openMenu()
+    const toggle = await screen.findByRole('menuitemcheckbox', { name: /Use MCP servers/ })
+    await waitFor(() => expect(toggle).toBeEnabled())
+
+    fireEvent.click(toggle)
+    const moved = screen.getByRole('menuitemcheckbox', { name: /Use MCP servers/ })
+    expect(moved).toHaveAttribute('aria-checked', 'false')
+
+    act(() => refuse())
+    await waitFor(() =>
+      expect(screen.getByRole('menuitemcheckbox', { name: /Use MCP servers/ })).toHaveAttribute(
+        'aria-checked',
+        'true',
+      ),
+    )
+    expect(useUIStore.getState().toastData).toEqual({
+      message: 'Could not change MCP for this Session: The Session was archived.',
+      variant: 'error',
+    })
   })
 
   it("names the project's servers in a project Session, and the user's own in a Chat", async () => {

@@ -24,5 +24,7 @@ export {
   lastCheckText,
   nextRunAbsoluteText,
   nextRunText,
+  type ShownScheduledTask,
 } from './lib/task-format'
 export { heartbeatsForSession, launchScheduleForSession } from './lib/task-groups'
+export { useShownScheduledTasks } from './state/scheduled-task-changes'

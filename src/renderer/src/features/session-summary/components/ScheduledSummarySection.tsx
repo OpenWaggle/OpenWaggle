@@ -10,8 +10,10 @@ import {
   launchScheduleForSession,
   nextRunAbsoluteText,
   nextRunText,
+  type ShownScheduledTask,
   useOpenScheduledTask,
   useShowScheduledTasks,
+  useShownScheduledTasks,
 } from '@/features/scheduled-tasks'
 import { scheduledTasksListQueryOptions } from '@/queries/scheduled-tasks'
 import { Button } from '@/shared/ui/Button'
@@ -21,7 +23,7 @@ import { SessionSummarySection } from './SessionSummaryPrimitives'
 
 const MENU_POPOVER_CLASS = 'w-56 overflow-hidden p-1.5'
 
-function nextRunTooltip(task: ScheduledTask) {
+function nextRunTooltip(task: ShownScheduledTask) {
   const check = lastCheckText(task, Date.now())
   if (check) return check
   const next = nextRunAbsoluteText(task)
@@ -40,7 +42,7 @@ function TaskRow({
   onDelete,
   onDeleteDone,
 }: {
-  readonly task: ScheduledTask
+  readonly task: ShownScheduledTask
   readonly label: string
   readonly value: string
   readonly icon: ReactNode
@@ -132,7 +134,8 @@ export function ScheduledSummarySection({
   readonly sessionId: string
   readonly chat?: boolean
 }) {
-  const { data: tasks } = useQuery(scheduledTasksListQueryOptions())
+  const { data: hostTasks } = useQuery(scheduledTasksListQueryOptions())
+  const tasks = useShownScheduledTasks(hostTasks)
   if (!tasks) return null
   const heartbeats = heartbeatsForSession(tasks, sessionId)
   const launchedBy = launchScheduleForSession(tasks, sessionId)

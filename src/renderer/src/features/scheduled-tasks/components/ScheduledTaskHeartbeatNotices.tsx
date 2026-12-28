@@ -91,12 +91,7 @@ function AutoPauseNotice({ task }: { readonly task: ScheduledTask }) {
       icon={<CirclePause className="size-3.5" />}
       label="Auto-paused"
       action={
-        <Button
-          variant="secondary"
-          size="xs"
-          disabled={enabled.pendingTaskId === task.id}
-          onClick={() => enabled.setEnabled(task.id, true)}
-        >
+        <Button variant="secondary" size="xs" onClick={() => enabled.setEnabled(task.id, true)}>
           Resume
         </Button>
       }

@@ -7,6 +7,10 @@ import { Button } from '@/shared/ui/Button'
 import { useOpenScheduledTasksPage } from '../hooks/useShowScheduledTasks'
 import { scheduledTaskPlaces, shownScheduledTasksView } from '../lib/scheduled-tasks-view'
 import {
+  useShownScheduledTaskPlaces,
+  useShownScheduledTasks,
+} from '../state/scheduled-task-changes'
+import {
   showScheduledTasksView,
   useScheduledTasksNavigationStore,
 } from '../state/scheduled-tasks-navigation-store'
@@ -85,6 +89,7 @@ function PanelList({
   readonly projectPath: string | null
 }) {
   const tasksQuery = useQuery(scheduledTasksListQueryOptions())
+  const tasks = useShownScheduledTasks(tasksQuery.data)
   const openPage = useOpenScheduledTasksPage()
   const chat = projectPath === null
   const create = () =>
@@ -94,10 +99,10 @@ function PanelList({
         ? { kind: 'heartbeat', sessionId, ...(chat ? { chat } : {}) }
         : { kind: 'launch', ...(projectPath === null ? { chat: true } : { projectPath }) },
     })
-  const groups = tasksQuery.data
+  const groups = tasks
     ? projectPath === null
-      ? chatPanelGroups(tasksQuery.data, sessionId)
-      : panelGroups(tasksQuery.data, { sessionId, projectPath })
+      ? chatPanelGroups(tasks, sessionId)
+      : panelGroups(tasks, { sessionId, projectPath })
     : null
   return (
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3">
@@ -156,10 +161,8 @@ export function ScheduledTasksPanel({
 }) {
   const storedView = useScheduledTasksNavigationStore((state) => state.panel)
   const { data: tasks } = useQuery(scheduledTasksListQueryOptions())
-  const view = shownScheduledTasksView(storedView, tasks && scheduledTaskPlaces(tasks), {
-    projectPath,
-    sessionId,
-  })
+  const places = useShownScheduledTaskPlaces(storedView, tasks && scheduledTaskPlaces(tasks))
+  const view = shownScheduledTasksView(storedView, places, { projectPath, sessionId })
   if (projectPath === null && !chat) {
     return <p className="p-4 text-xs text-text-tertiary">Open a project to see its tasks.</p>
   }

@@ -10,6 +10,10 @@ import { Select } from '@/shared/ui/Select'
 import { scheduledTaskPlaces, shownScheduledTasksView } from '../lib/scheduled-tasks-view'
 import { groupTasksByProject } from '../lib/task-groups'
 import {
+  useShownScheduledTaskPlaces,
+  useShownScheduledTasks,
+} from '../state/scheduled-task-changes'
+import {
   type ScheduledTasksView,
   showScheduledTasksView,
   useScheduledTasksNavigationStore,
@@ -105,14 +109,15 @@ function EmptyDetail({ hasTasks }: { readonly hasTasks: boolean }) {
 /** The Scheduled tasks page: every task in every project, as a list and one task’s detail. */
 export function ScheduledTasksPage() {
   const tasksQuery = useQuery(scheduledTasksListQueryOptions())
+  const shownTasks = useShownScheduledTasks(tasksQuery.data)
   const storedView = useScheduledTasksNavigationStore((state) => state.page)
   const [project, setProject] = useState(ALL_PROJECTS)
-  const tasks = tasksQuery.data ?? []
-  const view = shownScheduledTasksView(
+  const tasks = shownTasks ?? []
+  const places = useShownScheduledTaskPlaces(
     storedView,
     tasksQuery.data && scheduledTaskPlaces(tasksQuery.data),
-    null,
   )
+  const view = shownScheduledTasksView(storedView, places, null)
   const visible =
     project === ALL_PROJECTS
       ? tasks

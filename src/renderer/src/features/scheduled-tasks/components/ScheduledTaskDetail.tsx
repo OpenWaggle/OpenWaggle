@@ -10,7 +10,9 @@ import {
   differingTimeZone,
   NOTIFICATION_POLICY_LABELS,
   SCHEDULED_TASK_KIND_LABELS,
+  type ShownScheduledTask,
 } from '../lib/task-format'
+import { useShownScheduledTask } from '../state/scheduled-task-changes'
 import type { ScheduledTaskEditorLayout } from './EditorTargetFields'
 import { ScheduledTaskActions } from './ScheduledTaskActions'
 import { ScheduledTaskHeartbeatNotices } from './ScheduledTaskHeartbeatNotices'
@@ -76,7 +78,7 @@ function TaskSettings({
   task,
   layout,
 }: {
-  readonly task: ScheduledTask
+  readonly task: ShownScheduledTask
   readonly layout: ScheduledTaskEditorLayout
 }) {
   const now = useNow()
@@ -125,7 +127,8 @@ export function ScheduledTaskDetail({
   readonly onDeleted: () => void
 }) {
   const taskQuery = useQuery(scheduledTaskDetailQueryOptions(taskId))
-  const task = taskQuery.data
+  // Paused or resumed as clicked, and gone from the click on when deleted.
+  const task = useShownScheduledTask(taskQuery.data)
   if (taskQuery.isError) {
     return (
       <p role="alert" className="p-4 text-sm text-error-text">
