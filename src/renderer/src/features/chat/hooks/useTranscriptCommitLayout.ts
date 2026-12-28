@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { transcriptRowIndex } from '../lib/transcript-rows'
+import { resolveTranscriptRowKey, transcriptRowIndex } from '../lib/transcript-rows'
 import type { TranscriptViewportSession } from '../lib/transcript-viewport-session'
 import type { ChatRow } from '../lib/types-chat-row'
 
@@ -45,7 +45,9 @@ export function useTranscriptCommitLayout(input: UseTranscriptCommitLayoutInput)
       session.anchorNewTurn(sentKey, input.keys[input.keys.indexOf(sentKey) - 1] ?? null)
       if (input.canConsumePendingSend) input.onPendingSendConsumed()
     }
-    session.syncRows(transcriptRowIndex(input.rows, input.keys))
+    session.syncRows(transcriptRowIndex(input.rows, input.keys), (key) =>
+      resolveTranscriptRowKey(key, input.rows, input.keys),
+    )
     session.layout()
   })
 }

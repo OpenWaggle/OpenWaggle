@@ -9,7 +9,7 @@ import { useTurnSettlePresentation } from '../hooks/useTurnSettlePresentation'
 import { pendingSentRowKey } from '../lib/optimistic-user-message'
 import type { TranscriptRemoteHistory } from '../lib/transcript-remote-history'
 import { chatRowKeys } from '../lib/transcript-row-keys'
-import { visibleMessageNodeIds } from '../lib/transcript-rows'
+import { resolveTranscriptRowKey, visibleMessageNodeIds } from '../lib/transcript-rows'
 import type { TranscriptViewportSession } from '../lib/transcript-viewport-session'
 import type { ChatRow } from '../lib/types-chat-row'
 import type { PendingSend } from '../model'
@@ -55,16 +55,24 @@ export function TranscriptViewport({
 }: TranscriptViewportProps) {
   const { rows, isLoading, lastUserMessageId, pendingSend, onPendingSendConsumed } = input
   const keys = chatRowKeys(rows)
-  const { session, showScrollToBottom, showScrollbar, pendingRestoreKey, boundsLikeFollower } =
+  const { session, showScrollToBottom, showScrollbar, pendingRestore, boundsLikeFollower } =
     useTranscriptViewport(positionKey, keys.length > 0)
+  const anchorKey =
+    pendingRestore === null ? null : resolveTranscriptRowKey(pendingRestore.key, rows, keys)
   const transcriptWindow = useTranscriptWindowRange({
     rows,
     keys,
-    anchorKey: pendingRestoreKey,
+    anchorKey,
     isFollowing: () => session.controller.isFollowing,
     boundsLikeFollower,
   })
-  const edge = useTranscriptRemoteHistory(pendingRestoreKey, keys, input, transcriptWindow)
+  const edge = useTranscriptRemoteHistory(
+    anchorKey,
+    pendingRestore?.attempt ?? 0,
+    keys,
+    input,
+    transcriptWindow,
+  )
   const { exiting, clearExiting } = useTurnSettlePresentation({
     rows,
     keys,

@@ -2,6 +2,34 @@ import { isShownToolCallPart } from './sessions-tool-visibility'
 import type { TranscriptRowIndex } from './transcript-sent-turn'
 import type { ChatRow, MessageChatRow } from './types-chat-row'
 
+const MESSAGE_ROW_KEY_PREFIX = 'message:'
+
+/**
+ * Resolves a target row key against the loaded rows.
+ *
+ * Prompts above the loaded window and saved reading positions name rows by persisted Session node
+ * id (`message:<nodeId>`), while a message sent earlier in the same window can still keep its
+ * reconciled optimistic id (`message:optimistic-user-...`) with `metadata.sessionNodeId` pointing
+ * at that node. Returning the row's live key lets the window, restore and bubble flash find it.
+ */
+export function resolveTranscriptRowKey(
+  targetKey: string,
+  rows: readonly ChatRow[],
+  keys: readonly string[],
+) {
+  if (keys.includes(targetKey)) return targetKey
+  if (!targetKey.startsWith(MESSAGE_ROW_KEY_PREFIX)) return targetKey
+  const nodeId = targetKey.slice(MESSAGE_ROW_KEY_PREFIX.length)
+  if (nodeId.length === 0) return targetKey
+  for (let index = 0; index < rows.length; index += 1) {
+    const row = rows[index]
+    if (row?.type === 'message' && row.message.metadata?.sessionNodeId === nodeId) {
+      return keys[index] ?? targetKey
+    }
+  }
+  return targetKey
+}
+
 /** Whether the turn from the sent row with this key on is doing work: tool calls or a Waggle turn. */
 export function turnHasWork(rows: readonly ChatRow[], keys: readonly string[], sentKey: string) {
   const start = keys.indexOf(sentKey)
