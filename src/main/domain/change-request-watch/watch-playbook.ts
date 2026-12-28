@@ -47,7 +47,7 @@ export function watchPlaybook(changes: readonly WatchChange[]) {
   }
   if (has('checks-waiting')) {
     lines.push(
-      '- A check waits for a person to approve it on the host. Tell the person in one line which one and who must approve it; do not push or re-run checks to get past it.',
+      '- A check waits for a person to approve it on the host. Tell the person in one line which one and who must approve it. Do not approve it yourself, push, or re-run checks to get past it.',
     )
   }
   if (has('no-checks')) {

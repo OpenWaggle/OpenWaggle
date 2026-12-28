@@ -29,7 +29,9 @@ describe('a check that waits on a person', () => {
     expect(wake?.text).toContain(
       '- Deploy / production (https://ci.example/deploy) waits for a reviewer of the "production" environment to approve the deployment.',
     )
-    expect(wake?.text).toContain('do not push or re-run checks to get past it')
+    expect(wake?.text).toContain(
+      'Do not approve it yourself, push, or re-run checks to get past it',
+    )
     expect(wake?.ends).toBe(false)
     expect(decodeWatchState(wake?.stateJson ?? null)?.failedCheckWakes ?? 0).toBe(0)
 
