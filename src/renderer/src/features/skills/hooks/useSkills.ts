@@ -114,10 +114,10 @@ export function useSkills(projectPath: string | null) {
     const accepted = await skillSwitches.change(skillSwitchKey(nextProjectPath, skillId), enabled, {
       send: () => api.setSkillEnabled(nextProjectPath, skillId, enabled),
       reread: () =>
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.skills(nextProjectPath),
-          exact: true,
-        }),
+        queryClient.invalidateQueries(
+          { queryKey: queryKeys.skills(nextProjectPath), exact: true },
+          { throwOnError: true },
+        ),
       onFailure: (error) => {
         setToggleFailure({ projectPath: nextProjectPath, error })
         useUIStore

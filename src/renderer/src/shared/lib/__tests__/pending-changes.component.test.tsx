@@ -140,6 +140,32 @@ describe('createPendingChanges', () => {
     await vi.waitFor(() => expect(view.result.current).toBeUndefined())
   })
 
+  it('keeps an accepted change while reading it again fails, and tries that read again', async () => {
+    vi.useFakeTimers()
+    try {
+      const { changes, view } = setup()
+      const reread = vi
+        .fn(() => Promise.resolve())
+        .mockRejectedValueOnce(new Error('The Session Host is not running.'))
+      act(() => {
+        void changes.change('task', true, {
+          send: () => Promise.resolve(),
+          reread,
+          onFailure: () => undefined,
+        })
+      })
+      await act(() => vi.advanceTimersByTimeAsync(900))
+      expect(reread).toHaveBeenCalledOnce()
+      expect(view.result.current).toBe(true)
+
+      await act(() => vi.advanceTimersByTimeAsync(200))
+      expect(reread).toHaveBeenCalledTimes(2)
+      expect(view.result.current).toBeUndefined()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it('stops showing a change even when explaining it and reading again both fail', async () => {
     const { changes, view } = setup()
     let outcome: Promise<boolean> = Promise.resolve(true)

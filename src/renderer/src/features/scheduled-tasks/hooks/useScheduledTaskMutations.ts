@@ -14,6 +14,13 @@ function useInvalidateScheduledTasks() {
   return () => queryClient.invalidateQueries({ queryKey: scheduledTasksQueryKeys.all })
 }
 
+/** Rejects when the tasks could not be read, so a pending change waits for a read that works. */
+function useRereadScheduledTasks() {
+  const queryClient = useQueryClient()
+  return () =>
+    queryClient.invalidateQueries({ queryKey: scheduledTasksQueryKeys.all }, { throwOnError: true })
+}
+
 function showFailure(action: string, error: unknown) {
   useUIStore.getState().showToast(`Could not ${action}: ${ipcErrorMessage(error)}`, 'error')
 }
@@ -54,11 +61,11 @@ export function useUpdateScheduledTask() {
  * what showed it. A refusal brings the row back with a toast, and the reader stays where they are.
  */
 export function useDeleteScheduledTask() {
-  const invalidate = useInvalidateScheduledTasks()
+  const reread = useRereadScheduledTasks()
   return (taskId: string) => {
     void scheduledTaskDeletions.change(taskId, true, {
       send: () => executeScheduledTasksCommand({ operation: 'delete', taskId }),
-      reread: invalidate,
+      reread,
       onFailure: (error) => showFailure('delete the task', error),
     })
   }
@@ -93,14 +100,14 @@ async function sendEnabled(taskId: string, enabled: boolean) {
  * that task, with a toast and this caller's inline error.
  */
 export function useSetScheduledTaskEnabled() {
-  const invalidate = useInvalidateScheduledTasks()
+  const reread = useRereadScheduledTasks()
   const [error, setError] = useState<unknown>(null)
   return {
     setEnabled: (taskId: string, enabled: boolean) => {
       setError(null)
       void scheduledTaskEnabledChanges.change(taskId, enabled, {
         send: () => sendEnabled(taskId, enabled),
-        reread: invalidate,
+        reread,
         onFailure: (failure) => {
           setError(failure)
           showFailure(enabled ? 'resume the task' : 'pause the task', failure)

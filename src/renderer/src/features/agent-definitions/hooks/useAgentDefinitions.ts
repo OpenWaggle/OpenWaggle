@@ -61,10 +61,10 @@ export function useAgentDefinitions(projectPath: string | null) {
     void agentSwitches.change(agentSwitchKey(clickedProjectPath, name), enabled, {
       send: () => api.setAgentDefinitionEnabled(clickedProjectPath, name, enabled),
       reread: () =>
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.agentDefinitions(clickedProjectPath),
-          exact: true,
-        }),
+        queryClient.invalidateQueries(
+          { queryKey: queryKeys.agentDefinitions(clickedProjectPath), exact: true },
+          { throwOnError: true },
+        ),
       onFailure: (failure) => {
         const reason = ipcErrorMessage(failure)
         setToggleFailure({ projectPath: clickedProjectPath, error: new Error(reason) })

@@ -16,7 +16,10 @@ export type PendingChanges<Value> = ReadonlyMap<string, PendingChange<Value>>
 export interface PendingChangeRequest {
   /** Sends the change to the Host; rejects when the Host refuses it or fails. */
   readonly send: () => Promise<unknown>
-  /** Reads again what the change touched; a failed read is only logged. */
+  /**
+   * Reads again what the change touched, and rejects when it could not (`throwOnError`): a query
+   * otherwise resolves with the data from before the change.
+   */
   readonly reread: () => Promise<unknown>
   /** Explains a refused or failed change, with a toast and any inline error. */
   readonly onFailure: (error: unknown) => void
@@ -31,6 +34,9 @@ function observersTold() {
   })
 }
 
+/** The waits before each new try of a read that failed after the Host accepted a change. */
+const REREAD_RETRY_MS = [1_000, 5_000]
+
 /** Sends each key's changes one at a time, in click order. */
 export function createSendOrder() {
   /** Each key's last change sent or waiting to be. */
@@ -44,6 +50,30 @@ export function createSendOrder() {
     } finally {
       if (lastSends.get(key) === sent) lastSends.delete(key)
     }
+  }
+}
+
+/**
+ * Reads again, once more after each wait in `retries` while it fails and `wanted` holds. After an
+ * accepted change the data from before it is wrong, so the change is shown while this goes on; a
+ * refused one is over whatever the read says.
+ */
+async function readAgain(
+  reread: () => Promise<unknown>,
+  retries: readonly number[],
+  wanted: () => boolean,
+) {
+  const [wait, ...later] = retries
+  try {
+    await reread()
+    await observersTold()
+  } catch (cause) {
+    logger.warn('Could not read again after a change', { cause: String(cause) })
+    if (wait === undefined) return
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, wait)
+    })
+    if (wanted()) await readAgain(reread, later, wanted)
   }
 }
 
@@ -95,11 +125,9 @@ export function createPendingChanges<Value>(sendInOrder = createSendOrder()) {
     const settled = usePendingStore.getState().changes.get(key)
     // A later click on the same key is still on its way: the last one to settle reads again.
     if (!settled || settled.running > 0) return accepted
+    const newest = () => usePendingStore.getState().changes.get(key)?.click === settled.click
     try {
-      await request.reread()
-      await observersTold()
-    } catch (cause) {
-      logger.warn('Could not read again after a change', { cause: String(cause) })
+      await readAgain(request.reread, accepted ? REREAD_RETRY_MS : [], newest)
     } finally {
       update(key, (current) =>
         current?.click === settled.click && current.running === 0 ? undefined : current,
