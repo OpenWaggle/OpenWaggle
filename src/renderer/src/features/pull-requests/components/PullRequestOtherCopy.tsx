@@ -60,8 +60,10 @@ export function OtherCopyControl({
       onClick={() => onOpen(other.url)}
       className={cn(
         SHAPE,
-        // Over its twin; the wider ::before makes it easier to hit than its 16px line.
-        'absolute z-10 [position-anchor:--pr-other-copy] [position-area:center]',
+        // Over its twin; the wider ::before makes it easier to hit than its 16px line. No z-index:
+        // after the row's button in the document, it paints over the button's cover, and under the
+        // sticky group heading (`z-10`) the rows scroll beneath.
+        'absolute [position-anchor:--pr-other-copy] [position-area:center]',
         "before:absolute before:-inset-x-1.25 before:-inset-y-1.75 before:content-['']",
         'border-text-tertiary transition-colors hover:bg-bg hover:text-text-primary',
         open ? 'bg-bg text-text-primary' : 'text-text-secondary',
