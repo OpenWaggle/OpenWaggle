@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.6](https://github.com/OpenWaggle/OpenWaggle/compare/extension-react-v0.2.5...extension-react-v0.2.6) (2026-12-28)
+
+
+### Dependencies
+
+* The following workspace dependencies were updated
+  * dependencies
+    * @openwaggle/extension-sdk bumped to 0.5.0
+
 ## [0.2.5](https://github.com/OpenWaggle/OpenWaggle/compare/extension-react-v0.2.4...extension-react-v0.2.5) (2026-12-23)
 
 
