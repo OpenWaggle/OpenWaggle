@@ -143,6 +143,15 @@ function deletionProblem(result: ArchivedSessionsDeletion) {
   return parts.length === 0 ? null : parts.join(' ')
 }
 
+/** The restore's one toast: what came back, with Undo, and why the rest did not. */
+function showRestored(message: string, problem: string | null, undo: () => void) {
+  useUIStore.getState().showActionToast({
+    message: problem === null ? message : `${message}. ${problem}`,
+    variant: problem === null ? 'success' : 'error',
+    action: { label: 'Undo', onClick: undo },
+  })
+}
+
 /** What the actions change in the page's selection. */
 interface ArchivedSelectionChanges {
   /** Items a restore or delete takes out of the archive leave the selection at the click. */
@@ -168,6 +177,12 @@ export function useArchivedItemActions(
   const setArchived = useSetArchivedItemsMutation()
   const deleteSessions = useArchivedDeleteSessionsMutation()
   const [actionError, setActionError] = useState<string | null>(null)
+
+  /** A refusal is a toast, as everywhere, and stays on the page, where a long one can be read. */
+  function fail(problem: string) {
+    setActionError(problem)
+    useUIStore.getState().showToast(problem, 'error')
+  }
 
   /** Takes the items off the page; the returned function ends that once the list was read again. */
   function leave(refs: readonly ArchivedItemRef[]) {
@@ -197,10 +212,10 @@ export function useArchivedItemActions(
       .then((result) => {
         void loadSessions()
         if (result.failed.length > 0) {
-          setActionError(`Could not archive ${itemsLabel(result.failed.length)} again.`)
+          fail(`Could not archive ${itemsLabel(result.failed.length)} again.`)
         }
       })
-      .catch((error: unknown) => setActionError(describeError(error, 'Undo failed.')))
+      .catch((error: unknown) => fail(describeError(error, 'Undo failed.')))
   }
 
   const restore = (refs: readonly ArchivedItemRef[]) => {
@@ -213,25 +228,24 @@ export function useArchivedItemActions(
       .then((result) => {
         void loadSessions()
         const changedRefs = result.changed.map((entry) => entry.ref)
-        if (changedRefs.length > 0) {
-          useUIStore.getState().showActionToast({
-            message: restoredMessage(changedRefs, titles),
-            variant: 'success',
-            action: { label: 'Undo', onClick: () => undoRestore(result.changed) },
-          })
-        }
         // Skipped items left the archive elsewhere, so they stay off the page.
         const [firstFailure] = result.failed
-        if (firstFailure) {
-          selection.reselect(result.failed.map((failure) => failure.ref))
-          setActionError(
-            `Could not restore ${itemsLabel(result.failed.length)}: ${firstFailure.message}`,
+        const problem = firstFailure
+          ? `Could not restore ${itemsLabel(result.failed.length)}: ${firstFailure.message}`
+          : null
+        selection.reselect(result.failed.map((failure) => failure.ref))
+        if (changedRefs.length > 0) {
+          setActionError(problem)
+          showRestored(restoredMessage(changedRefs, titles), problem, () =>
+            undoRestore(result.changed),
           )
+        } else if (problem !== null) {
+          fail(problem)
         }
       })
       .catch((error: unknown) => {
         selection.reselect(refs)
-        setActionError(describeError(error, 'Restore failed.'))
+        fail(describeError(error, 'Restore failed.'))
       })
       .finally(endLeaving)
   }
@@ -250,10 +264,11 @@ export function useArchivedItemActions(
       selection.reselect(
         result.failed.map((failure) => ({ kind: 'session', sessionId: failure.sessionId })),
       )
-      setActionError(deletionProblem(result))
+      const problem = deletionProblem(result)
+      if (problem !== null) fail(problem)
     } catch (error) {
       selection.reselect(sessionRefs)
-      setActionError(describeError(error, 'Failed to permanently delete archived sessions.'))
+      fail(describeError(error, 'Failed to permanently delete archived sessions.'))
     } finally {
       endLeaving()
       void loadSessions()

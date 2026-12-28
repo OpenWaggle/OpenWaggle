@@ -186,7 +186,11 @@ describe('Archived items before the Host answers', () => {
     )
     await waitFor(() => expect(rowTitles()).toEqual(['Fix MCP OAuth refresh flake']))
     expect(screen.getByRole('group', SELECTION)).toHaveTextContent('1 selected')
-    expect(useUIStore.getState().toastData?.message).toBe('Restored 2 items')
+    expect(useUIStore.getState().toastData).toMatchObject({
+      message: 'Restored 2 items. Could not restore 1 item: Session is busy',
+      variant: 'error',
+      action: { label: 'Undo' },
+    })
   })
 
   it('keeps each change off the page until its own answer, whichever answers first', async () => {
@@ -228,6 +232,9 @@ describe('Archived items before the Host answers', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Could not delete 1 session: Session is busy',
     )
+    expect(useUIStore.getState().toastData?.message).toBe(
+      'Could not delete 1 session: Session is busy',
+    )
     await waitFor(() => expect(rowTitles()).toHaveLength(3))
   })
 
@@ -241,6 +248,9 @@ describe('Archived items before the Host answers', () => {
     expect(screen.getByText('No archived sessions or branches')).toBeInTheDocument()
     await answer(String(sessionItem.ref.sessionId))
     expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not restore 1 item: Session is busy',
+    )
+    expect(useUIStore.getState().toastData?.message).toBe(
       'Could not restore 1 item: Session is busy',
     )
     expect(await screen.findByText('Migrate settings to Effect Schema')).toBeInTheDocument()
