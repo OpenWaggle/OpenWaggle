@@ -222,16 +222,27 @@ describe('SidebarProjectMergedStrip and useAutoArchiveMergedSessions', () => {
     expect(archiveSessionMock).not.toHaveBeenCalled()
     third.unmount()
 
-    // Unpinned popped-out Worker absent from local catalogs fails closed for any Queen with Workers.
+    // Unpinned popped-out Worker cached without lineage in `useChatStore` (`sessions` / `sessionById`)
+    // still fails closed for any Queen with Workers.
     const QUEEN_ID = SessionId('queen-unpinned-popout')
     const UNPINNED_WORKER = SessionId('worker-popped-out-unlisted')
+    const lineageStrippedWorker = makeSession(UNPINNED_WORKER)
     useSidebarChangeRequestStore.setState({
       rows: new Map([[QUEEN_ID, mergedRow(QUEEN_ID)]]),
       host: null,
       linked: null,
     })
-    useChatStore.setState({ sessions: [], sessionById: new Map(), activeSessionId: null })
-    useSessionStore.setState({ sessions: [], activeSessionTree: null, activeWorkspace: null })
+    useChatStore.setState({
+      sessions: [lineageStrippedWorker],
+      sessionById: new Map([[UNPINNED_WORKER, fromPartial({ id: UNPINNED_WORKER })]]),
+      activeSessionId: null,
+    })
+    useSessionStore.setState({
+      sessions: [],
+      hiveSessions: [],
+      activeSessionTree: null,
+      activeWorkspace: null,
+    })
     useSessionPopOutStore.setState({ poppedOutSessionId: UNPINNED_WORKER, known: true })
     const queenSession = fromPartial<SessionSummary>({
       id: QUEEN_ID,

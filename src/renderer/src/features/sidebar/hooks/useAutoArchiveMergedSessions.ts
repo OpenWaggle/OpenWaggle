@@ -1,4 +1,3 @@
-import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary, SessionTree, SessionWorkspace } from '@shared/types/session'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef } from 'react'
@@ -14,41 +13,39 @@ import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-st
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { archiveMergedSessionsWithUndo } from './sidebar-action-utils'
 
-function resolvePoppedOutSession(input: {
-  readonly poppedOutSessionId: SessionId | null
-  readonly chatSessions: readonly SessionSummary[]
-  readonly chatSessionById: ReadonlyMap<SessionId, SessionSummary>
+interface LineageSessionSources {
   readonly catalogSessions: readonly SessionSummary[]
+  readonly hiveSessions: readonly SessionSummary[]
+  readonly chatSessions: readonly SessionSummary[]
   readonly activeSessionTree: SessionTree | null
   readonly activeWorkspace: SessionWorkspace | null
-}) {
-  const { poppedOutSessionId } = input
-  if (poppedOutSessionId === null) return undefined
-  const key = String(poppedOutSessionId)
-  const fromCatalog =
-    input.chatSessions.find((session) => String(session.id) === key) ??
-    input.catalogSessions.find((session) => String(session.id) === key) ??
-    input.chatSessionById.get(poppedOutSessionId)
-  if (fromCatalog !== undefined) return fromCatalog
-  if (input.activeSessionTree !== null && String(input.activeSessionTree.session.id) === key) {
-    return input.activeSessionTree.session
-  }
-  if (input.activeWorkspace !== null && String(input.activeWorkspace.tree.session.id) === key) {
-    return input.activeWorkspace.tree.session
-  }
-  return undefined
 }
 
-function isActiveSessionKnown(input: {
-  readonly activeSessionId: string | null
-  readonly activeHiveRootId: string | null
-  readonly chatSessions: readonly SessionSummary[]
-  readonly catalogSessions: readonly SessionSummary[]
-}) {
-  if (input.activeSessionId === null || input.activeHiveRootId !== null) return true
-  return (
-    input.chatSessions.some((session) => String(session.id) === input.activeSessionId) ||
-    input.catalogSessions.some((session) => String(session.id) === input.activeSessionId)
+/**
+ * Resolves a Session summary only from lineage-bearing sources so a lineage-stripped `SessionDetail`
+ * or `upsertSession` entry in `useChatStore` can never masquerade as a non-Worker and bypass the
+ * fail-closed Queen guard.
+ */
+function resolveLineageSession(sessionKey: string | null, sources: LineageSessionSources) {
+  if (sessionKey === null) return undefined
+  const fromCatalog =
+    sources.catalogSessions.find((session) => String(session.id) === sessionKey) ??
+    sources.hiveSessions.find((session) => String(session.id) === sessionKey)
+  if (fromCatalog !== undefined) return fromCatalog
+  if (
+    sources.activeSessionTree !== null &&
+    String(sources.activeSessionTree.session.id) === sessionKey
+  ) {
+    return sources.activeSessionTree.session
+  }
+  if (
+    sources.activeWorkspace !== null &&
+    String(sources.activeWorkspace.tree.session.id) === sessionKey
+  ) {
+    return sources.activeWorkspace.tree.session
+  }
+  return sources.chatSessions.find(
+    (session) => String(session.id) === sessionKey && session.lineage !== undefined,
   )
 }
 
@@ -71,8 +68,8 @@ export function useAutoArchiveMergedSessions(input: {
   const pinsLoaded = usePinnedSessionsStore((s) => s.pinsLoaded)
   const { poppedOutSessionId, known: popOutKnown } = usePoppedOutSessionState()
   const chatSessions = useChatStore((s) => s.sessions)
-  const chatSessionById = useChatStore((s) => s.sessionById)
   const catalogSessions = useSessionStore((s) => s.sessions)
+  const hiveSessions = useSessionStore((s) => s.hiveSessions)
   const activeSessionTree = useSessionStore((s) => s.activeSessionTree)
   const activeWorkspace = useSessionStore((s) => s.activeWorkspace)
   const queryClient = useQueryClient()
@@ -81,24 +78,22 @@ export function useAutoArchiveMergedSessions(input: {
   const attemptedRef = useRef<Set<string>>(new Set())
 
   const pinnedSessionIds = new Set(pins.map((pin) => String(pin.sessionId)))
-  const poppedOutKey = poppedOutSessionId === null ? null : String(poppedOutSessionId)
-  const poppedOutSession = resolvePoppedOutSession({
-    poppedOutSessionId,
-    chatSessions,
-    chatSessionById,
+  const sources: LineageSessionSources = {
     catalogSessions,
+    hiveSessions,
+    chatSessions,
     activeSessionTree,
     activeWorkspace,
-  })
+  }
+  const poppedOutKey = poppedOutSessionId === null ? null : String(poppedOutSessionId)
+  const poppedOutSession = resolveLineageSession(poppedOutKey, sources)
   const poppedOutHiveRootId = hiveHomeQueenId(poppedOutSession)
   const activeHiveRootId = input.activeHiveRootId ?? null
-  const activeSessionKnown = isActiveSessionKnown({
-    activeSessionId: input.activeSessionId,
-    activeHiveRootId,
-    chatSessions,
-    catalogSessions,
-  })
-  // Fail closed: if a popped-out or active Session is absent from loaded catalogs (e.g. an
+  const activeSessionKnown =
+    input.activeSessionId === null ||
+    activeHiveRootId !== null ||
+    resolveLineageSession(input.activeSessionId, sources) !== undefined
+  // Fail closed: if a popped-out or active Session is absent from lineage-bearing stores (e.g. an
   // unpinned Worker), exclude Queens with Workers until its lineage is resolved.
   const excludeQueensWithWorkers =
     (poppedOutKey !== null && poppedOutSession === undefined) || !activeSessionKnown

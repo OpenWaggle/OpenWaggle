@@ -342,4 +342,17 @@ describe('session-status-store', () => {
       expect(useSessionStatusStore.getState().getPhase(ID_A)).toBeNull()
     })
   })
+
+  describe('waggle run duration seeding', () => {
+    it('starts markWaggleRunning timing from now rather than the previous run’s stale statusUpdatedAt', () => {
+      const nowSpy = vi.spyOn(Date, 'now')
+      nowSpy.mockReturnValue(1_000)
+      useSessionStatusStore.getState().setStatus(ID_A, 'completed', 1_000)
+
+      nowSpy.mockReturnValue(60_000)
+      useSessionStatusStore.getState().markWaggleRunning(ID_A)
+
+      expect(useSessionStatusStore.getState().runStartedAt.get(ID_A)).toBe(60_000)
+    })
+  })
 })

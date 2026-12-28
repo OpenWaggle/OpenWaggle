@@ -1,6 +1,7 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import { QueryClient } from '@tanstack/react-query'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useChatStore } from '@/features/chat/state'
 import { useSessionRemovalStore } from '@/features/sessions/state'
 import { createSidebarSessionActions } from '../sidebar-session-actions'
 
@@ -37,6 +38,7 @@ function actionsWith(place: { onSidebarPage: boolean }) {
   const clearActiveSession = vi.fn(() => {
     active = null
   })
+  const showActionToast = vi.fn()
   const actions = createSidebarSessionActions({
     activeSessionId: B,
     removalNavigation: {
@@ -55,7 +57,7 @@ function actionsWith(place: { onSidebarPage: boolean }) {
     selectedModel: SupportedModelId('openai/gpt-5'),
     showToast: vi.fn(),
     showPersistentToast: vi.fn(),
-    showActionToast: vi.fn(),
+    showActionToast,
     clearTransientDraftContext: vi.fn(),
     deleteSession: async () => ({ keptChatFolders: [] }),
     loadChatSessions: async () => {},
@@ -66,7 +68,7 @@ function actionsWith(place: { onSidebarPage: boolean }) {
   const reopen = () => {
     active = B
   }
-  return { actions, navigate, selectSession, clearActiveSession, reopen }
+  return { actions, navigate, selectSession, clearActiveSession, showActionToast, reopen }
 }
 
 describe('removing the Session the reader left for a Sidebar page (ADR 0093)', () => {
@@ -126,5 +128,34 @@ describe('removing the Session the reader left for a Sidebar page (ADR 0093)', (
     reopen()
 
     await vi.waitFor(() => expect(selectSession).toHaveBeenCalledWith(C))
+  })
+
+  it('resolves the Undo toast title from sessionById when chat.sessions omits an unpinned Worker', async () => {
+    const workerId = SessionId('unpinned-worker')
+    useChatStore.setState({
+      sessions: [],
+      sessionById: new Map([
+        [
+          workerId,
+          {
+            id: workerId,
+            title: 'Background research worker',
+            projectPath: '/repo',
+            createdAt: 1,
+            updatedAt: 2,
+            messages: [],
+          },
+        ],
+      ]),
+    })
+    const { actions, showActionToast } = actionsWith({ onSidebarPage: false })
+
+    actions.archive(workerId)
+
+    await vi.waitFor(() =>
+      expect(showActionToast).toHaveBeenCalledWith(
+        expect.objectContaining({ message: 'Archived “Background research worker”' }),
+      ),
+    )
   })
 })

@@ -54,19 +54,19 @@ export function syncHydratedRunStart(
   lastTurnDurationMs: Map<SessionId, number>,
   sessionId: SessionId,
   status: SessionStatus,
-  fallbackStartedAt: number,
+  sourceUpdatedAt: number,
 ) {
   if (IN_FLIGHT_STATUSES.has(status)) {
     const clearedDuration = lastTurnDurationMs.delete(sessionId)
     if (runStartedAt.has(sessionId)) return clearedDuration
-    runStartedAt.set(sessionId, fallbackStartedAt)
+    runStartedAt.set(sessionId, sourceUpdatedAt)
     return true
   }
   const started = runStartedAt.get(sessionId)
   if (started === undefined) return false
   runStartedAt.delete(sessionId)
   if (TERMINAL_STATUSES.has(status)) {
-    const endAt = fallbackStartedAt >= started ? fallbackStartedAt : Date.now()
+    const endAt = sourceUpdatedAt >= started ? sourceUpdatedAt : Date.now()
     lastTurnDurationMs.set(sessionId, Math.max(0, endAt - started))
   }
   return true

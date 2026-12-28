@@ -47,6 +47,7 @@ function updateStatusState(
   status: SessionStatus,
   updatedAt: number,
   sourceUpdatedAt = updatedAt,
+  seedRunStartedAt?: number,
 ) {
   const previousUpdatedAt = state.statusUpdatedAt.get(id)
   if (previousUpdatedAt !== undefined && previousUpdatedAt > sourceUpdatedAt) return state
@@ -73,7 +74,7 @@ function updateStatusState(
       nextStatus: status,
       runStartedAt: state.runStartedAt,
       lastTurnDurationMs: state.lastTurnDurationMs,
-      sourceUpdatedAt,
+      ...(seedRunStartedAt === undefined ? {} : { sourceUpdatedAt: seedRunStartedAt }),
     }),
   )
   if (isTerminal) {
@@ -268,9 +269,13 @@ const createSessionStatusState: StateCreator<SessionStatusState> = (set, get) =>
     phases: new Map<SessionId, AgentPhaseLabel>(),
 
     setStatus(id: SessionId, status: SessionStatus, sourceUpdatedAt: number) {
-      set((state) => updateStatusState(state, id, status, sourceUpdatedAt))
+      set((state) =>
+        updateStatusState(state, id, status, sourceUpdatedAt, sourceUpdatedAt, sourceUpdatedAt),
+      )
     },
     markWaggleRunning(id: SessionId) {
+      // Omit `seedRunStartedAt` so Waggle runs always start timing from `Date.now()`, never from
+      // the previous run's stale `statusUpdatedAt`.
       set((state) =>
         updateStatusState(state, id, 'waggle-running', state.statusUpdatedAt.get(id) ?? 0),
       )

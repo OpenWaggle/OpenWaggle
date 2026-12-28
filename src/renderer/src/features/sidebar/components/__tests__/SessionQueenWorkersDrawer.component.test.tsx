@@ -156,12 +156,13 @@ describe('SessionQueenWorkersDrawer', () => {
     )
 
     renderWithQueryClient(
-      <SessionQueenWorkersDrawer queenId={QUEEN_ID} totalWorkers={2} onSelectSession={vi.fn()} />,
+      <SessionQueenWorkersDrawer queenId={QUEEN_ID} totalWorkers={1} onSelectSession={vi.fn()} />,
     )
 
     expect(await screen.findByText('Stopping worker')).toBeInTheDocument()
     expect(screen.queryByText('Recently finished worker')).toBeNull()
 
+    // `members.length` (2) exceeds `totalWorkers` (1) for nested Hives, so footer reports 2 total.
     fireEvent.click(screen.getByRole('button', { name: /Open Hive panel \(2 total\)/ }))
     expect(closeWorkspaceRightPanelMock).toHaveBeenCalledWith(String(QUEEN_ID))
     expect(keptPanel).toBe(true)
