@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **chat:** render structured JSON cards, fold tall prose, and preview attachment chips ([#780](https://github.com/OpenWaggle/OpenWaggle/pull/780))
 - **sidebar:** redesign session rows with flush three-density cards ([#777](https://github.com/OpenWaggle/OpenWaggle/pull/777))
 - **shell:** float the app's notices so none moves the layout ([#764](https://github.com/OpenWaggle/OpenWaggle/pull/764))
 - **pull-requests:** show a request synced between GitHub and TanStack Source as one row ([#775](https://github.com/OpenWaggle/OpenWaggle/pull/775))
