@@ -95,6 +95,9 @@ export function RightSidebarSheet({
     }
     document.addEventListener('keydown', handleKeyDown)
     queueMicrotask(() => {
+      // A panel that opened at one place (the Change request inspector at a check's log) already
+      // moved focus there: its first control must not take it back.
+      if (aside.contains(document.activeElement)) return
       const target = aside.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
       ;(target ?? aside).focus({ preventScroll: true })
     })

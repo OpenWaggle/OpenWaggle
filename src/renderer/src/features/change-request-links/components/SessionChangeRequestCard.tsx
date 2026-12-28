@@ -17,15 +17,19 @@ import {
   changeRequestSiteName,
   isPlainChangeRequestLink,
 } from '../lib/change-request-glyph'
+import {
+  askInspectorFocus,
+  type InspectorFocusTarget,
+} from '@/features/change-request-inspector/model'
 import { sidebarSessionActions } from '@/features/sidebar/lib'
 import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
-import { ChangeRequestCardDetails } from './SessionChangeRequestCardDetails'
+import { type CardPlaceOpeners, ChangeRequestCardDetails } from './SessionChangeRequestCardDetails'
 import {
   openSessionChangeRequest,
   openSessionChangeRequestOnSite,
 } from '../lib/session-change-request-destination'
 
-interface CardOpeners {
+interface CardOpeners extends CardPlaceOpeners {
   /** The title: the person's Change request open destination, the inspector by default. */
   readonly openAtDestination: (url: string) => void
   /** The number: the provider's own page, wherever web links open. */
@@ -37,6 +41,14 @@ function useCardOpeners(sessionId: SessionId, projectPath: string | null, onClos
   function failed(cause: unknown) {
     host?.showError(ipcFailureMessage(cause, 'Could not open this request.'))
   }
+  // A failed check's name and the comment count open the inspector at that place, whatever the
+  // open destination says: the provider's page has no single place to land on.
+  function openInInspector(url: string, target: InspectorFocusTarget) {
+    onClose()
+    if (host === null) return
+    askInspectorFocus({ sessionId: String(sessionId), url, target })
+    host.openInApp(sessionId, url).catch(failed)
+  }
   const openers: CardOpeners = {
     openAtDestination: (url) => {
       onClose()
@@ -46,6 +58,8 @@ function useCardOpeners(sessionId: SessionId, projectPath: string | null, onClos
       onClose()
       openSessionChangeRequestOnSite({ sessionId, projectPath, url }).catch(failed)
     },
+    openCheckLog: (url, checkName) => openInInspector(url, { kind: 'check-log', checkName }),
+    openUnresolvedThread: (url) => openInInspector(url, { kind: 'unresolved-thread' }),
   }
   return openers
 }
@@ -170,7 +184,11 @@ function ChangeRequestCardItem({
           )}
           <ReviewWord decision={request.reviewDecision} />
         </div>
-        <ChangeRequestCardDetails request={request} view={view} />
+        <ChangeRequestCardDetails
+          request={request}
+          view={view}
+          openers={plainLink ? null : openers}
+        />
       </div>
     </li>
   )

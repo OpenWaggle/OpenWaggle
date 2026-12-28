@@ -177,7 +177,7 @@ describe('SessionChangeRequestGlyph', () => {
     ).toBeVisible()
     expect(first.getByText('Changes requested')).toBeVisible()
     expect(first.getByText('1 of 5 checks failed')).toBeVisible()
-    expect(first.getByText(': lint')).toBeVisible()
+    expect(first.getByRole('button', { name: 'lint' })).toBeVisible()
     expect(first.getByText('3 unresolved comments')).toBeVisible()
 
     const second = within(secondItem)

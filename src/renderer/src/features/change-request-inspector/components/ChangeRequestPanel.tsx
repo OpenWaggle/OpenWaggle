@@ -15,9 +15,16 @@ import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
 import { Button } from '@/shared/ui/Button'
 import { RightPanelMaximizeButton } from '@/shared/ui/RightPanelMaximizeButton'
 import { retryTime } from '../model/change-request-time'
+import {
+  type InspectorFocusRequest,
+  inspectorFocusTab,
+  settleInspectorFocus,
+  useInspectorFocusStore,
+} from '../model/inspector-focus'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestPanelContent } from './ChangeRequestPanelContent'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
+import { InspectorFocusContext } from './inspector-focus-landing'
 import { openOnLabel, providerName, providerOfUrl, requestNoun } from './inspector-links'
 import { type InspectorMarkdown, InspectorMarkdownContext } from './inspector-markdown'
 import { type InspectorUnlink, useInspectorUnlink } from './use-inspector-unlink'
@@ -285,25 +292,50 @@ function BoundChangeRequestPanel({ onClose, titleFocus, ...props }: BoundPanelPr
   )
 }
 
+/** A place the inspector was asked to open at, while it shows that request for that Session. */
+function usePendingFocus(sessionId: string | null, requestUrl: string | null) {
+  const request = useInspectorFocusStore((state) => state.request)
+  if (request === null || request.sessionId !== sessionId || request.url !== requestUrl) return null
+  return request
+}
+
 /**
  * The Change request inspector. The tab chosen for each request in each Session is kept while the
  * panel stays mounted, so switching requests and back returns to it, and another Session that
- * links the same request keeps its own.
+ * links the same request keeps its own. Asked to open at a check's log or an unresolved thread
+ * (`askInspectorFocus`), it shows that tab until the tab body reaches the place.
  */
 export function ChangeRequestPanel(props: ChangeRequestPanelProps) {
   const [tabs, setTabs] = useState<ReadonlyMap<string, InspectorTab>>(() => new Map())
   const identity = JSON.stringify([props.sessionId, props.workingPath, props.requestUrl])
   const tabKey = JSON.stringify([props.sessionId, props.requestUrl])
   const titleFocus = usePendingTitleFocus()
+  const pending = usePendingFocus(props.sessionId, props.requestUrl)
+  const chooseTab = (tab: InspectorTab, spent: InspectorFocusRequest | null) => {
+    setTabs(new Map([...tabs, [tabKey, tab]]))
+    if (spent !== null) settleInspectorFocus(spent)
+  }
+  const focus =
+    pending === null
+      ? null
+      : {
+          request: pending,
+          target: pending.target,
+          settle: () => chooseTab(inspectorFocusTab(pending.target), pending),
+        }
   return (
     <InspectorMarkdownContext value={props.markdown}>
-      <BoundChangeRequestPanel
-        key={identity}
-        {...props}
-        titleFocus={titleFocus}
-        tab={tabs.get(tabKey) ?? 'overview'}
-        onTabChange={(tab) => setTabs(new Map([...tabs, [tabKey, tab]]))}
-      />
+      <InspectorFocusContext value={focus}>
+        <BoundChangeRequestPanel
+          key={identity}
+          {...props}
+          titleFocus={titleFocus}
+          tab={
+            pending === null ? (tabs.get(tabKey) ?? 'overview') : inspectorFocusTab(pending.target)
+          }
+          onTabChange={(tab) => chooseTab(tab, pending)}
+        />
+      </InspectorFocusContext>
     </InspectorMarkdownContext>
   )
 }
