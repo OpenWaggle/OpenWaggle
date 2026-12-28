@@ -37,7 +37,10 @@ describe('createPendingChanges', () => {
     // A read that began before the click lands now: the switch still shows the click.
     expect(view.result.current).toBe(false)
 
-    await act(async () => reread.resolve())
+    await act(async () => {
+      reread.resolve()
+      await outcome
+    })
     await expect(outcome).resolves.toBe(true)
     expect(view.result.current).toBeUndefined()
   })
@@ -82,8 +85,31 @@ describe('createPendingChanges', () => {
     expect(view.result.current).toBe(true)
 
     await act(async () => second.resolve())
+    await vi.waitFor(() => expect(view.result.current).toBeUndefined())
     expect(reread).toHaveBeenCalledOnce()
-    expect(view.result.current).toBeUndefined()
+  })
+
+  // Two calls in flight could reach the Host out of order and leave it at the first click.
+  it('sends the changes of one key one at a time, and those of another at once', async () => {
+    const { changes } = setup()
+    const first = deferred()
+    const request = { reread: () => Promise.resolve(), onFailure: () => undefined }
+    const second = vi.fn(() => Promise.resolve())
+    const other = vi.fn(() => Promise.resolve())
+    let outcome: Promise<boolean> = Promise.resolve(false)
+    act(() => {
+      void changes.change('task', false, { ...request, send: () => first.promise })
+      outcome = changes.change('task', true, { ...request, send: second })
+      void changes.change('other', true, { ...request, send: other })
+    })
+    expect(other).toHaveBeenCalledOnce()
+    await act(async () => Promise.resolve())
+    expect(second).not.toHaveBeenCalled()
+
+    await act(async () => first.reject(new Error('busy')))
+    await act(async () => outcome)
+    expect(second).toHaveBeenCalledOnce()
+    await expect(outcome).resolves.toBe(true)
   })
 
   it('keeps a click made while the previous change reads again', async () => {
@@ -111,6 +137,6 @@ describe('createPendingChanges', () => {
     expect(view.result.current).toBe(true)
 
     await act(async () => later.resolve())
-    expect(view.result.current).toBeUndefined()
+    await vi.waitFor(() => expect(view.result.current).toBeUndefined())
   })
 })

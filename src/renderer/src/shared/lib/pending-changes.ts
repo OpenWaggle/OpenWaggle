@@ -21,18 +21,40 @@ export interface PendingChangeRequest {
 
 let clicks = 0
 
+/** Query tells its observers on a later task than the one its read resolves in. */
+function observersTold() {
+  return new Promise<void>((resolve) => {
+    setTimeout(resolve, 0)
+  })
+}
+
 /**
  * Values the person changed that the Host has not confirmed yet, such as a switch's position or a
  * deleted row, kept apart from the data the Host answered. A surface shows the pending value over
  * the Host's from the click on, so a read that began before the click cannot bring the old value
  * back. The value stays until every change of its key has settled and the data was read again
  * after the last one: repeated clicks and a refusal both end at what the Host has, and a refusal
- * puts back only its own key.
+ * puts back only its own key. One key's changes go to the Host one at a time, in click order, so
+ * the Host ends at the last click.
  */
 export function createPendingChanges<Value>() {
   const usePendingStore = create<{ readonly changes: PendingChanges<Value> }>(() => ({
     changes: new Map(),
   }))
+
+  /** Each key's last change sent or waiting to be. */
+  const lastSends = new Map<string, Promise<unknown>>()
+
+  async function sendInOrder(key: string, send: () => Promise<unknown>) {
+    const earlier = lastSends.get(key)
+    const sent = earlier ? earlier.then(send, send) : send()
+    lastSends.set(key, sent)
+    try {
+      await sent
+    } finally {
+      if (lastSends.get(key) === sent) lastSends.delete(key)
+    }
+  }
 
   function update(
     key: string,
@@ -54,7 +76,7 @@ export function createPendingChanges<Value>() {
     update(key, (current) => ({ value, running: (current?.running ?? 0) + 1, click }))
     let accepted = true
     try {
-      await request.send()
+      await sendInOrder(key, request.send)
     } catch (error) {
       accepted = false
       request.onFailure(error)
@@ -65,6 +87,7 @@ export function createPendingChanges<Value>() {
     if (!settled || settled.running > 0) return accepted
     try {
       await request.reread()
+      await observersTold()
     } finally {
       update(key, (current) =>
         current?.click === settled.click && current.running === 0 ? undefined : current,
