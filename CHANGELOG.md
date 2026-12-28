@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **session-host:** name a stale Session Host after a macOS login ends, and restart it from the CLI ([#759](https://github.com/OpenWaggle/OpenWaggle/pull/759))
 - **chat:** run single-line shell code blocks from replies in the terminal ([#774](https://github.com/OpenWaggle/OpenWaggle/pull/774))
 - **sidebar:** archive and delete sessions at the click, and fix archives that stalled or failed ([#770](https://github.com/OpenWaggle/OpenWaggle/pull/770))
 - **renderer:** show tooltips almost instantly, redesigned, with explanations ([#772](https://github.com/OpenWaggle/OpenWaggle/pull/772))
