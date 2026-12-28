@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **pull-requests:** show a request synced between GitHub and TanStack Source as one row ([#775](https://github.com/OpenWaggle/OpenWaggle/pull/775))
 - **session-host:** restart a stale Session Host from the app ([#763](https://github.com/OpenWaggle/OpenWaggle/pull/763))
 - **session-host:** name a stale Session Host after a macOS login ends, and restart it from the CLI ([#759](https://github.com/OpenWaggle/OpenWaggle/pull/759))
 - **chat:** run single-line shell code blocks from replies in the terminal ([#774](https://github.com/OpenWaggle/OpenWaggle/pull/774))
