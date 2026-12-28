@@ -4,7 +4,7 @@ import {
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
 import { GitPullRequest, RefreshCw, X } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useRef } from 'react'
 import {
   ChangeRequestWatchToggle,
   SourceControlAttentionNotice,
@@ -15,12 +15,6 @@ import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
 import { Button } from '@/shared/ui/Button'
 import { RightPanelMaximizeButton } from '@/shared/ui/RightPanelMaximizeButton'
 import { retryTime } from '../model/change-request-time'
-import {
-  type InspectorFocusRequest,
-  inspectorFocusTab,
-  settleInspectorFocus,
-  useInspectorFocusStore,
-} from '../model/inspector-focus'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestPanelContent } from './ChangeRequestPanelContent'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
@@ -33,6 +27,7 @@ import {
   usePendingTitleFocus,
   useTitleFocusOnArrival,
 } from './use-pending-title-focus'
+import { useInspectorTab } from './use-inspector-tab'
 import { useReadRateLimit } from './use-read-rate-limit'
 import {
   type ChangeRequestPanelController,
@@ -292,37 +287,14 @@ function BoundChangeRequestPanel({ onClose, titleFocus, ...props }: BoundPanelPr
   )
 }
 
-/** A place the inspector was asked to open at, while it shows that request for that Session. */
-function usePendingFocus(sessionId: string | null, requestUrl: string | null) {
-  const request = useInspectorFocusStore((state) => state.request)
-  if (request === null || request.sessionId !== sessionId || request.url !== requestUrl) return null
-  return request
-}
-
 /**
- * The Change request inspector. The tab chosen for each request in each Session is kept while the
- * panel stays mounted, so switching requests and back returns to it, and another Session that
- * links the same request keeps its own. Asked to open at a check's log or an unresolved thread
- * (`askInspectorFocus`), it shows that tab until the tab body reaches the place.
+ * The Change request inspector. Its tab per request and Session, and a place it was asked to open
+ * at, live in `useInspectorTab`.
  */
 export function ChangeRequestPanel(props: ChangeRequestPanelProps) {
-  const [tabs, setTabs] = useState<ReadonlyMap<string, InspectorTab>>(() => new Map())
   const identity = JSON.stringify([props.sessionId, props.workingPath, props.requestUrl])
-  const tabKey = JSON.stringify([props.sessionId, props.requestUrl])
   const titleFocus = usePendingTitleFocus()
-  const pending = usePendingFocus(props.sessionId, props.requestUrl)
-  const chooseTab = (tab: InspectorTab, spent: InspectorFocusRequest | null) => {
-    setTabs(new Map([...tabs, [tabKey, tab]]))
-    if (spent !== null) settleInspectorFocus(spent)
-  }
-  const focus =
-    pending === null
-      ? null
-      : {
-          request: pending,
-          target: pending.target,
-          settle: () => chooseTab(inspectorFocusTab(pending.target), pending),
-        }
+  const { focus, tab, onTabChange } = useInspectorTab(props.sessionId, props.requestUrl)
   return (
     <InspectorMarkdownContext value={props.markdown}>
       <InspectorFocusContext value={focus}>
@@ -330,10 +302,8 @@ export function ChangeRequestPanel(props: ChangeRequestPanelProps) {
           key={identity}
           {...props}
           titleFocus={titleFocus}
-          tab={
-            pending === null ? (tabs.get(tabKey) ?? 'overview') : inspectorFocusTab(pending.target)
-          }
-          onTabChange={(tab) => chooseTab(tab, pending)}
+          tab={tab}
+          onTabChange={onTabChange}
         />
       </InspectorFocusContext>
     </InspectorMarkdownContext>
