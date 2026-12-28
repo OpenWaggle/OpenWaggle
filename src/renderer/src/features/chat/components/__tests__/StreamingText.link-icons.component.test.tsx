@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePreferencesStore } from '@/features/settings/state'
 import { safeMarkdownSanitizeSchema } from '@/shared/lib/markdown-safety'
 import { resetFailedFaviconHostsForTests } from '@/shared/ui/icons/WebsiteFavicon'
 import { chatMarkdownSanitizeSchema } from '../../lib/chat-markdown-safety'
@@ -16,6 +17,16 @@ const syntaxMocks = vi.hoisted(() => ({
   })),
 }))
 
+const ipcMocks = vi.hoisted(() => ({
+  fetchFavicon: vi.fn<(origin: string) => Promise<string | null>>(async () => null),
+}))
+
+vi.mock('@/shared/lib/ipc', () => ({
+  api: {
+    fetchFavicon: ipcMocks.fetchFavicon,
+  },
+}))
+
 vi.mock('@/shared/lib/syntax/syntax-service', () => ({
   syntaxService: { highlight: syntaxMocks.highlight },
 }))
@@ -23,7 +34,19 @@ vi.mock('@/shared/lib/syntax/syntax-service', () => ({
 describe('StreamingText conversation link and file icons', () => {
   beforeEach(() => {
     syntaxMocks.highlight.mockClear()
+    ipcMocks.fetchFavicon.mockReset()
+    ipcMocks.fetchFavicon.mockResolvedValue(null)
     resetFailedFaviconHostsForTests()
+  })
+
+  afterEach(() => {
+    usePreferencesStore.setState((state) => ({
+      settings: {
+        ...state.settings,
+        sourceControlHostProviders: {},
+        sourceControlDetectedHostProviders: {},
+      },
+    }))
   })
 
   it('renders brand SVGs for known source-control hosts and preserves change-request markers', () => {
@@ -178,5 +201,66 @@ describe('StreamingText conversation link and file icons', () => {
   it('keeps file: protocol isolated to conversation markdown and blocked in shared safe schema', () => {
     expect(chatMarkdownSanitizeSchema.protocols?.href).toContain('file')
     expect(safeMarkdownSanitizeSchema.protocols?.href).not.toContain('file')
+  })
+
+  it('renders brand SVGs for Jira, Confluence, self-hosted GitLab, configured hosts, and dev tools', () => {
+    usePreferencesStore.setState((state) => ({
+      settings: {
+        ...state.settings,
+        sourceControlHostProviders: { 'code.acme.internal': 'gitlab' },
+      },
+    }))
+
+    const { container } = render(
+      <StreamingText
+        text={[
+          '[!413](https://git.corp.internal/team/app/-/merge_requests/413)',
+          '[MR 9](https://code.acme.internal/team/app/pulls/9)',
+          '[VOY-1747](https://acme.atlassian.net/browse/VOY-1747)',
+          '[Runbook](https://acme.atlassian.net/wiki/spaces/ENG/pages/42)',
+          '[OW-7](https://linear.app/openwaggle/issue/OW-7)',
+          '[Design](https://www.figma.com/design/abc/Spec)',
+          '[Thread](https://acme.slack.com/archives/C1/p1)',
+        ].join(' ')}
+      />,
+    )
+
+    expect(container.querySelectorAll('[data-brand-icon="gitlab"]')).toHaveLength(2)
+    expect(container.querySelector('[data-brand-icon="jira"]')).not.toBeNull()
+    expect(container.querySelector('[data-brand-icon="confluence"]')).not.toBeNull()
+    expect(container.querySelector('[data-brand-icon="linear"]')).not.toBeNull()
+    expect(container.querySelector('[data-brand-icon="figma"]')).not.toBeNull()
+    expect(container.querySelector('[data-brand-icon="slack"]')).not.toBeNull()
+    expect(container.querySelectorAll('img')).toHaveLength(0)
+  })
+
+  it('fetches direct favicons via main-process IPC for private hosts and public faviconV2 misses', async () => {
+    const pngDataUrl = 'data:image/png;base64,iVBORw0KGgo='
+    ipcMocks.fetchFavicon.mockImplementation(async (origin: string) =>
+      origin === 'http://localhost:5173' || origin === 'https://unindexed.dev' ? pngDataUrl : null,
+    )
+
+    const { container } = render(
+      <StreamingText text="[Local](http://localhost:5173/app) [Docs](https://unindexed.dev/guide)" />,
+    )
+
+    await waitFor(() => {
+      const localImg = container.querySelector('img[data-direct-favicon="http://localhost:5173"]')
+      expect(localImg?.getAttribute('src')).toBe(pngDataUrl)
+    })
+
+    const publicImg = container.querySelector('img[data-website-favicon="unindexed.dev"]')
+    expect(publicImg).not.toBeNull()
+    if (publicImg) fireEvent.error(publicImg)
+
+    await waitFor(() => {
+      const fallbackImg = container.querySelector(
+        'img[data-direct-favicon="https://unindexed.dev"]',
+      )
+      expect(fallbackImg?.getAttribute('src')).toBe(pngDataUrl)
+    })
+
+    expect(ipcMocks.fetchFavicon).toHaveBeenCalledWith('http://localhost:5173')
+    expect(ipcMocks.fetchFavicon).toHaveBeenCalledWith('https://unindexed.dev')
   })
 })
