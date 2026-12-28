@@ -10,6 +10,7 @@ import { refreshNamedProfileCaller } from '../application/local-session-derived-
 import { authenticateLocalSessionProfile } from '../application/local-session-profile-authentication'
 import {
   interruptAllSessionRuns,
+  interruptAllSessionRunsForRestart,
   interruptAllSessionRunsForUpdate,
 } from '../application/session-run-interruption'
 import { registerUpdateRunInterruption } from '../application/session-run-interruption-command'
@@ -31,9 +32,11 @@ import type { LocalSessionServerDependencies } from './local-session-server'
 import { createLocalSessionServerAuthenticator } from './local-session-server-authentication'
 import { ensureLocalUserCredential } from './local-user-credential'
 import { SESSION_HOST_SERVICE_SWITCH } from '../host-main-file'
-import type { SessionHostOwnership } from './session-host-ownership'
+import type { AcquiredSessionHostOwnership } from './session-host-ownership'
 import { recoverHostState } from './session-host-state-recovery'
+import { recordSessionHostProcess } from './session-host-process-record'
 import { readSessionHostUpgradeBlockers } from './session-host-upgrade-blockers'
+import { lookUpHostUser } from './session-host-user-lookup'
 
 type AppEffectRunner = <A, E>(effect: Effect.Effect<A, E, AppServices>) => Promise<A>
 
@@ -68,6 +71,24 @@ function hostRunInterruptions(runEffect: AppEffectRunner) {
   return () => runEffect(interruptAllSessionRuns())
 }
 
+/** The Host's own `local-host-v1` commands: stop and status (ADR 0039, ADR 0047, ADR 0110). */
+function dispatchHostCommand(
+  runEffect: AppEffectRunner,
+  input: Pick<
+    Parameters<typeof dispatchLocalHostCommand>[0],
+    'caller' | 'payload' | 'requestHostStop' | 'readHostState'
+  >,
+) {
+  return dispatchLocalHostCommand({
+    ...input,
+    countBlockingRuns: async () =>
+      (await runEffect(readSessionHostUpgradeBlockers)).blockingRuns.length,
+    lookUpHostUser: () => lookUpHostUser(),
+    interruptRunsForRestart: () => runEffect(interruptAllSessionRunsForRestart()),
+    processId: process.pid,
+  })
+}
+
 /**
  * How long the Host stays up with nothing to do: the idle grace in Settings, which it re-reads, or
  * for good when a service manager runs it (`openwaggle host run`, ADR 0095), since systemd
@@ -89,7 +110,7 @@ function idleLifetime(runEffect: AppEffectRunner, idleGracePeriodMs: number) {
 
 export async function startAppSessionHost(input: {
   readonly paths: LocalSessionHostPaths
-  readonly externalOwnership?: SessionHostOwnership
+  readonly externalOwnership?: AcquiredSessionHostOwnership
   readonly runEffect: AppEffectRunner
   readonly startOwnedServices: () => Promise<void>
   /** Started once the Host serves clients, not awaited. */
@@ -168,19 +189,18 @@ export async function startAppSessionHost(input: {
       resolveEventCursor,
       exposeEventCursor,
       requestHostStop,
+      readHostState,
     }) => {
       const decodedPayload = decodeLocalSessionCommandPayloadForRevision(
         payload,
         negotiatedRevision,
       )
       if (decodedPayload.contract === 'local-host-v1') {
-        return dispatchLocalHostCommand({
+        return dispatchHostCommand(input.runEffect, {
           caller,
           payload: decodedPayload,
-          countBlockingRuns: async () =>
-            (await input.runEffect(readSessionHostUpgradeBlockers)).blockingRuns.length,
           requestHostStop,
-          processId: process.pid,
+          readHostState,
         })
       }
       const result = await input.runEffect(
@@ -199,5 +219,12 @@ export async function startAppSessionHost(input: {
     },
   })
   mark('host-listening')
+  // So a restart can prove which process to kill (ADR 0110). It goes only as the profile is released:
+  // a Host that hangs while it stops still owns the profile and must stay provable.
+  const processRecord = recordSessionHostProcess({
+    databasePath: input.paths.databasePath,
+    hostInstanceId: host.eventHub.hostInstanceId,
+  })
+  input.externalOwnership?.beforeRelease(processRecord.remove)
   return host
 }

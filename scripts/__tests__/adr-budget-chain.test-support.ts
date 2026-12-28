@@ -173,6 +173,14 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'renderer.initial.entry.bytes', from: 232_448, to: 231_424 },
   { name: 'renderer.initial.bytes', from: 2_039_808, to: 2_015_232 },
   { name: 'renderer.chat-surface.bytes', from: 888_832, to: 868_352 },
+  // The Session Host restart and the stale Host check (#707, ADR 0110) add about 18 KB to the
+  // commands. They fit, and the steps of #735 and #702 go back, because no main bundle holds a copy
+  // of Pi's model catalog for the usage statistics any more (41 KB each), the commands' bundle holds
+  // no service only a Host starts, and neither it nor the Host's holds the window's relay to a Host.
+  // cli-main.js measures 9,447,907 bytes, host-main.js 9,725,970 and index.js 10,271,070. One list of
+  // the lazy modules' file names takes 20 modules off startup: 5,382, inside main's 5,392.
+  { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_502_720 },
+  { name: 'main.startup.host-node.bytes', from: 9_830_400, to: 9_764_864 },
   // Flush three-density sidebar session cards, right-side Display popover, Hover Inspector,
   // clickable Queen Worker drawer, and merged change-request cleanup (#777, ADR 0093 2026-12-27
   // amendment): the new sidebar card zones, merged cleanup controls, HoverCard first-load share,

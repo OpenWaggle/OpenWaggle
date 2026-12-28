@@ -1,7 +1,7 @@
 import path from 'node:path'
+import { HOST_BROWSER_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
   HOST_BROWSER_EXTERNAL_PACKAGES,
-  HOST_BROWSER_MODULE_FILE_NAME,
   HOST_BROWSER_PEER_PACKAGES,
   HOST_BROWSER_PEER_SOURCES,
 } from '../../src/main/adapters/host-browser/host-browser-module-file'

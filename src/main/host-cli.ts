@@ -6,14 +6,16 @@ import { env } from './env'
 import { runsOnElectron } from './host-shell/child-runtime'
 import {
   refuseAccessProfile,
-  HOST_RUN_HELP,
-  HOST_RUN_USAGE,
-  HOST_STOP_DESKTOP_HELP,
-  HOST_UPDATE_STOP_DESKTOP_HELP,
   refuseIfIdleWithoutUpdate,
   unsupportedHostCommand,
   waitTimeout,
 } from './host-cli-stop-options'
+import { hostCliUsage } from './host-cli-usage'
+import {
+  defaultHostRestartCliDependencies,
+  type HostRestartCliDependencies,
+  runHostRestart,
+} from './host-restart-cli'
 import { runHostStart } from './host-start-cli'
 import {
   cancelUpdateOnInterrupt,
@@ -36,40 +38,6 @@ import {
   type StatusCliDependencies,
 } from './status-cli'
 
-/** The help of `openwaggle host`; `host run` is listed by the build that runs it. */
-export function hostCliUsage(standalone: boolean) {
-  return `OpenWaggle Session Host
-
-The Session Host is the background process that owns Sessions and agent Runs. It starts
-on demand and exits on its own a few minutes after its last work ends.
-
-Usage:
-  openwaggle host status [--json]
-  openwaggle host start [--json]   Start the Host with no window (used by Background start)
-  openwaggle host stop [--wait [--timeout-ms <ms>]] [--json]
-  openwaggle host stop --update [--if-idle] [--json]${standalone ? HOST_RUN_USAGE : ''}
-
-'host status' is the same as 'openwaggle status'.
-
-'host stop' refuses new requests at once and lets active Runs, including the Follow-ups
-already queued behind them, finish before the Host exits.
-With --wait it returns only once the Host has exited (default timeout: 2 minutes).${standalone ? '' : HOST_STOP_DESKTOP_HELP}
-
-'host stop --update' is the stop that installing an update uses. If agent Runs are active it
-asks whether to wait for them, stop them now, or cancel. Then the Host gets 10 seconds to finish
-its work, interrupts any Run still active, and exits; the command returns once its process is
-gone.${standalone ? '' : HOST_UPDATE_STOP_DESKTOP_HELP}
-
-'host stop --update --if-idle' never asks. It never stops a Host that has active agent Runs, and
-exits with status 6 when it finds one, as a cancel does. It is for scripts and package managers
-that cannot answer.
-
-${standalone ? HOST_RUN_HELP : ''}Only the local user can stop the Host; access profiles cannot.
-
-Options:
-  -h, --help`
-}
-
 const STOP_OPTIONS = ['wait', 'timeout-ms', 'json', 'update', 'if-idle'] as const
 const BOOLEAN_OPTIONS = new Set(['wait', 'json', 'update', 'if-idle'])
 
@@ -88,6 +56,7 @@ export interface HostCliDependencies {
   readonly now: () => number
   readonly wait: (milliseconds: number) => Promise<void>
   readonly writeStdout: (text: string) => Promise<void>
+  readonly restart?: HostRestartCliDependencies
 }
 
 const defaultDependencies: HostCliDependencies = {
@@ -101,6 +70,7 @@ const defaultDependencies: HostCliDependencies = {
   now: Date.now,
   wait: (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds)),
   writeStdout: writeCliStdout,
+  restart: defaultHostRestartCliDependencies,
 }
 
 export type HostStopReport =
@@ -131,7 +101,7 @@ async function requestStop(input: ClientInput, dependencies: HostCliDependencies
       request: { contractVersion: LOCAL_HOST_CONTRACT_VERSION, operation: 'stop' },
     },
   })
-  if (result.contract !== 'local-host-v1') {
+  if (result.contract !== 'local-host-v1' || result.response.operation !== 'stop') {
     throw new Error('The Session Host returned an unexpected response to stop.')
   }
   return result.response
@@ -320,6 +290,7 @@ export async function runHostCli(
   }
   if (command === 'stop') return runHostStop(rest, dependencies)
   if (command === 'start') return runHostStart(rest, dependencies)
+  if (command === 'restart') return runHostRestart(rest, dependencies.restart)
   return sessionCliExitCodeForError(
     writeSessionsCliError(new CommandCliUsageError(unsupportedHostCommand(command, rest)), false),
   )

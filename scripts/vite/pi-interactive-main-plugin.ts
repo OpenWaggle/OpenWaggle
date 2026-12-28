@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { parseSync, type Plugin } from 'vite'
+import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import {
-  PI_INTERACTIVE_MODULE_FILE_NAME,
   PI_INTERACTIVE_PEER_PACKAGES,
   piInteractivePeerFile,
 } from '../../src/main/adapters/pi/interactive/pi-interactive-module-file'

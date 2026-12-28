@@ -81,6 +81,7 @@ describe('Local Session server', () => {
       eventCursor: { hostInstanceId: 'host-current', sequence: 0 },
       exposeEventCursor: expect.any(Function),
       payload: { operation: 'status', sessionId: 'session-target' },
+      readHostState: expect.any(Function),
       releaseAdmissionReader: expect.any(Function),
       requestHostStop: expect.any(Function),
       resolveEventCursor: expect.any(Function),

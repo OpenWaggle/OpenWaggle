@@ -16,12 +16,10 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
+import { TANSTACK_SOURCE_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
 import { sha256 } from '../../platform/hashing'
 import type * as TanstackSourceApiModule from '../tanstack-source-driver/tanstack-source-change-requests'
-import {
-  TANSTACK_SOURCE_MODULE_FILE_NAME,
-  type TanstackSourcePeers,
-} from './tanstack-source-module-file'
+import type { TanstackSourcePeers } from './tanstack-source-module-file'
 
 declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
 

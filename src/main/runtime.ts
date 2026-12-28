@@ -82,7 +82,7 @@ import { AppLogger } from './services/logger-service'
 import { SettingsService } from './services/settings-service'
 import { configureSourceControlSettingsAccess } from './services/source-control/source-control-runtime'
 import { PlatformServicesLive } from './platform/platform-services'
-import { installEffectRunners, WaggleServicesLive } from './runtime-wiring'
+import { installEffectRunners, STANDALONE_COMMANDS, WaggleServicesLive } from './runtime-wiring'
 
 const SqliteSessionRepositoryLive = SqliteSessionRepositoryWithoutRepairLive.pipe(
   Layer.provide(PiSessionTranscriptRepairLive),
@@ -292,13 +292,13 @@ export async function disposeAppRuntime() {
 
 /** Once the Host serves clients; Host start does not wait for it. */
 export async function startSessionHostServicesAfterListening() {
-  const listening = hostListening
-  if (listening) await getAppRuntime().runPromise(Deferred.succeed(listening, undefined))
+  if (STANDALONE_COMMANDS) return
+  if (hostListening) await getAppRuntime().runPromise(Deferred.succeed(hostListening, undefined))
   await startHostServicesAfterListening()
 }
 
 export async function startSessionHostOwnedServices(options: HostServiceOptions<AppServices> = {}) {
-  if (stopHostOwnedServices) return
+  if (STANDALONE_COMMANDS || stopHostOwnedServices) return
   // Host-only: the desktop app's MCP channels are all Host-backed (ADR 0051).
   startMcpHostServices({ runEffect: runAppEffect })
   // Background work waits for a client; without one the Host slims down (A-F9, decision 4).

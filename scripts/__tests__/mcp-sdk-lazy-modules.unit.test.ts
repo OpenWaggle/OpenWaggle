@@ -1,8 +1,10 @@
 import { readFileSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { MCP_CLIENT_SDK_MODULE_FILE_NAME } from '../../src/main/adapters/mcp/sdk/mcp-client-sdk-module-file'
-import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../../src/main/mcp-server-sdk/mcp-server-sdk-module-file'
+import {
+  MCP_CLIENT_SDK_MODULE_FILE_NAME,
+  MCP_SERVER_SDK_MODULE_FILE_NAME,
+} from '../../src/main/utils/main-lazy-module-file-names'
 import { MAIN_LAZY_MODULES } from '../vite/main-lazy-modules'
 import { MCP_CLIENT_SDK_LAZY_MODULE, MCP_SDK_LAZY_MODULES } from '../vite/mcp-sdk-lazy-modules'
 

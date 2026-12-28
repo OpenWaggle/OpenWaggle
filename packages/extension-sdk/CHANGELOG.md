@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.5.0](https://github.com/OpenWaggle/OpenWaggle/compare/extension-sdk-v0.4.0...extension-sdk-v0.5.0) (2026-12-28)
+
+
+### Features
+
+* **extension-sdk:** let a Memory provider refuse a change with a reason people and the agent read ([#765](https://github.com/OpenWaggle/OpenWaggle/issues/765)) ([d02357e](https://github.com/OpenWaggle/OpenWaggle/commit/d02357ecabeed6170cb81a90af9290c0fae7da5d))
+
+
+### Bug Fixes
+
+* **deps:** weekly dependency updates 2026-12-28 ([#776](https://github.com/OpenWaggle/OpenWaggle/issues/776)) ([e3e5407](https://github.com/OpenWaggle/OpenWaggle/commit/e3e540759abf90d44bd776693cec38157d8ece68))
+
 ## [0.4.0](https://github.com/OpenWaggle/OpenWaggle/compare/extension-sdk-v0.3.3...extension-sdk-v0.4.0) (2026-12-23)
 
 

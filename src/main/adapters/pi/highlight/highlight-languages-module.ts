@@ -5,7 +5,7 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
-import { HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME } from './highlight-languages-module-file'
+import { HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
 
 /**
  * The subset of highlight.js's core API that Pi's `syntax-highlight.js` uses. highlight.js comes

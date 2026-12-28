@@ -1,9 +1,9 @@
 import path from 'node:path'
-import { ANTHROPIC_MODULE_FILE_NAME } from '../../src/main/adapters/pi/anthropic/anthropic-module-file'
 import {
-  AWS_SDK_IMPORTS,
+  ANTHROPIC_MODULE_FILE_NAME,
   AWS_SDK_MODULE_FILE_NAME,
-} from '../../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
+} from '../../src/main/utils/main-lazy-module-file-names'
+import { AWS_SDK_IMPORTS } from '../../src/main/adapters/pi/aws-sdk/aws-sdk-module-file'
 import type { MainLazyModule } from './main-lazy-modules'
 import { piAiDependencyDirectory } from './provider-sdk-lazy-modules'
 

@@ -5,7 +5,8 @@ import {
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
 import { providerSdkModuleShape } from '../provider-sdk-module'
-import { GOOGLE_GENAI_MODULE_FILE_NAME, GOOGLE_GENAI_SDK_IMPORTS } from './google-genai-module-file'
+import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
+import { GOOGLE_GENAI_SDK_IMPORTS } from './google-genai-module-file'
 
 const isGoogleGenAiModule = providerSdkModuleShape(GOOGLE_GENAI_SDK_IMPORTS)
 

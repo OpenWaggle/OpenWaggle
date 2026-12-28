@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { MainLazyModuleFileRuntime } from '../../../../utils/main-lazy-module-file'
 import { loadPiInteractiveModule } from '../pi-interactive-module'
 import type { PiInteractivePeers } from '../pi-interactive-module-contract'
-import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../pi-interactive-module-file'
+import { PI_INTERACTIVE_MODULE_FILE_NAME } from '../../../../utils/main-lazy-module-file-names'
 import { piInteractivePeer, providePiInteractivePeers } from '../pi-interactive-module-peers'
 
 const EMITTED_FILE = '/app/out/main/pi-interactive-module.js'

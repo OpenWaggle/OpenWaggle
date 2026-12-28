@@ -3,22 +3,22 @@
  * provider and model only when they are Pi built-in catalog identifiers, built-in skill names,
  * curated MCP catalog server names, feature flags and token counts. Everything else becomes `custom` or is not recorded.
  *
- * Catalog identifiers come from src/shared/usage-statistics/catalog.generated.ts, the same file
- * the statistics endpoint enforces, so the app and the endpoint cannot disagree on what is
- * `custom`. That file is generated from Pi's built-in catalog and the shared built-in skill list,
- * and `bun run check:usage-statistics-catalog` fails while it is out of date.
+ * Skill names come from src/shared/usage-statistics/catalog.generated.ts, the file the statistics
+ * endpoint enforces. Providers and models are read from Pi's built-in catalog, which that file is
+ * generated from: the app holds Pi's catalog anyway, and the copy cost each main bundle 41 KB. The
+ * app and the endpoint cannot disagree on what is `custom`: `bun run
+ * check:usage-statistics-catalog` fails while the file is out of date, and a test compares the two.
  */
+import { getBuiltinModels, getBuiltinProviders } from '@earendil-works/pi-ai/providers/all'
 import { Schema } from '@shared/schema'
 import { lenientOptional } from '@shared/schemas/lenient'
 import { Option } from 'effect'
 import { match } from '@openwaggle/ts-match'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import { DEFAULT_THINKING_LEVEL, THINKING_LEVELS, type ThinkingLevel } from '@shared/types/settings'
-import {
-  USAGE_STATISTICS_CATALOG_PROVIDER_MODELS,
-  USAGE_STATISTICS_CATALOG_SKILLS,
-} from '@shared/usage-statistics/catalog.generated'
+import { USAGE_STATISTICS_CATALOG_SKILLS } from '@shared/usage-statistics/catalog.generated'
 import { USAGE_STATISTICS_CUSTOM_IDENTIFIER } from '@shared/usage-statistics/contract'
+import { usageStatisticsFieldError } from '@shared/usage-statistics/validation'
 import { containsInlineVisualizationReference } from '@shared/utils/inline-visualization'
 import { isObjectValue } from '@shared/utils/object-shape'
 import { SKILL_COMMAND_PREFIX } from '@shared/utils/skill-id'
@@ -48,12 +48,23 @@ const READ_TOOL_NAME = 'read'
 let catalog: ReadonlyMap<string, ReadonlySet<string>> | null = null
 const catalogSkills: ReadonlySet<string> = new Set(USAGE_STATISTICS_CATALOG_SKILLS)
 
+/** An identifier the wire contract cannot carry is `custom`, as in the generated file. */
+function isPublishable(identifier: string) {
+  return usageStatisticsFieldError({ kind: 'identifier' }, identifier) === undefined
+}
+
 function catalogProviderModels() {
   catalog ??= new Map(
-    Object.entries(USAGE_STATISTICS_CATALOG_PROVIDER_MODELS).map(([provider, models]) => [
-      provider,
-      new Set(models),
-    ]),
+    getBuiltinProviders()
+      .filter(isPublishable)
+      .map((provider) => [
+        provider,
+        new Set(
+          getBuiltinModels(provider)
+            .map((model) => model.id)
+            .filter(isPublishable),
+        ),
+      ]),
   )
   return catalog
 }

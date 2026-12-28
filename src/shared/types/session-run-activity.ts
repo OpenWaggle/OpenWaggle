@@ -38,12 +38,14 @@ export interface SessionRunStarter {
 /**
  * Who stopped an interrupted Run, as its transcript names it (#667). The Host resolves the caller
  * it stored on the Run: the person (the desktop app or their own CLI), the app's update (Restart
- * now), the Hive's Queen or another Session's agent by title, or an access profile or MCP client.
+ * now), a Session Host restart, the Hive's Queen or another Session's agent by title, or an access profile or MCP client.
  * A Run the Host stopped as it shut down or lost has none.
  */
 export type SessionRunStopper =
   | { readonly kind: 'user' }
   | { readonly kind: 'app-update' }
+  /** A Session Host restart the person asked for (ADR 0110). */
+  | { readonly kind: 'host-restart' }
   | { readonly kind: 'queen' }
   /** Another Session's agent; no title when that Session is gone. */
   | { readonly kind: 'session'; readonly title?: string }

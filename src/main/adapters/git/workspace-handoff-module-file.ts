@@ -11,7 +11,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const WORKSPACE_HANDOFF_MODULE_FILE_NAME = 'workspace-handoff-module.js'
 
 /**
  * The main bundle's source modules the handoff and the worktree actions import, by their path from

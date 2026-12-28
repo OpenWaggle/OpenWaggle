@@ -18,6 +18,12 @@ export interface SessionHostOwnership {
   readonly release: () => Promise<void>
 }
 
+/** The ownership `acquireSessionHostOwnership` took. */
+export interface AcquiredSessionHostOwnership extends SessionHostOwnership {
+  /** Runs `task` as the profile is released, while this process still owns it. */
+  readonly beforeRelease: (task: () => Promise<void>) => void
+}
+
 /** Whether `error` is acquireSessionHostOwnership finding the profile owned by another Host. */
 export function isSessionHostOwnershipHeld(error: unknown) {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 'ELOCKED'
@@ -78,14 +84,49 @@ export async function acquireSessionHostOwnership(
       return database
     }),
   )
+  const releaseTasks: (() => Promise<void>)[] = []
   let releasePromise: Promise<void> | null = null
-  return {
+  const acquired: AcquiredSessionHostOwnership = {
     targetPath,
+    beforeRelease: (task) => {
+      releaseTasks.push(task)
+    },
     release: () => {
-      releasePromise ??= Promise.resolve().then(() => {
+      releasePromise ??= Promise.allSettled(releaseTasks.map((task) => task())).then(() => {
         ownedDatabase.close()
       })
       return releasePromise
     },
+  }
+  return acquired
+}
+
+/**
+ * Whether a process holds the profile's ownership lock now, without taking it: a read needs
+ * SQLite's shared lock, which the owner's exclusive lock refuses at once. With no owner the read
+ * holds a shared lock for that one statement, and closing releases it, so a Host starting
+ * meanwhile retries its acquisition as it would for a handoff. A file that does not exist has no
+ * owner. A Session Host restart kills a Host only while this is true (ADR 0110).
+ */
+export function isSessionHostOwnershipLockHeld(targetPath: string) {
+  let database: Database.Database
+  try {
+    database = new Database(`${targetPath}.ownership.sqlite`, {
+      readonly: true,
+      fileMustExist: true,
+      timeout: NO_BUSY_TIMEOUT_MS,
+    })
+  } catch (cause) {
+    if (cause instanceof Database.SqliteError && cause.code === 'SQLITE_CANTOPEN') return false
+    throw cause
+  }
+  try {
+    database.prepare('SELECT count(*) FROM sqlite_master').get()
+    return false
+  } catch (cause) {
+    if (cause instanceof Database.SqliteError && cause.code === 'SQLITE_BUSY') return true
+    throw cause
+  } finally {
+    database.close()
   }
 }

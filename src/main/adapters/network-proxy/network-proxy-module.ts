@@ -26,7 +26,8 @@ import {
 import { loadUndici } from '../undici/undici'
 import type { ShellProxyShape } from '../../ports/desktop-shell/shell-proxy'
 import type * as NetworkProxyApiModule from './network-proxy-api'
-import { NETWORK_PROXY_MODULE_FILE_NAME, type NetworkProxyPeers } from './network-proxy-module-file'
+import { NETWORK_PROXY_MODULE_FILE_NAME } from '../../utils/main-lazy-module-file-names'
+import { type NetworkProxyPeers } from './network-proxy-module-file'
 
 /**
  * The Host's proxy as every process's startup holds it (ADR 0107): whether one is set, and the

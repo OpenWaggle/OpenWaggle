@@ -9,7 +9,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const HOST_BROWSER_MODULE_FILE_NAME = 'host-browser-module.js'
 
 /**
  * The main bundle's source modules the browser module imports, by their path from the checkout.

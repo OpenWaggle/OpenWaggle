@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import type { MainLazyModuleFileRuntime } from '../../../../utils/main-lazy-module-file'
 import { loadPiProviderApi, piProviderApiExports } from '../pi-provider-apis-module'
 import type { PiProviderApisPeers } from '../pi-provider-apis-module-contract'
-import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../pi-provider-apis-module-file'
+import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../../../../utils/main-lazy-module-file-names'
 import { piProviderApisPeer, providePiProviderApisPeers } from '../pi-provider-apis-module-peers'
 
 const EMITTED_FILE = '/app/out/main/pi-provider-apis-module.js'

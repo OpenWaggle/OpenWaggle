@@ -254,6 +254,7 @@ Active runs: 1
 - When scheduled tasks are enabled, `status` also lists each one and when it fires next. An enabled task keeps the Session Host running, so look here when the Session Host stays up with no window open.
 - If the running Session Host is an older version, `status` says that it hands over to this version once its active runs end. Any command, `status` included, asks an older Session Host to hand over.
 - A detail `status` could not read, such as a session title, shows as unavailable. `status` never guesses it.
+- On macOS, `status` also checks that the Session Host is not stale. A stale Session Host still runs from a macOS login that has ended, for example after you logged out and back in. It can no longer look up your user, so git, GitHub and stored accounts fail in its runs. `status` then shows `Session Host: running, but stale`, tells you to run `openwaggle host restart`, and exits with status 8. With `--json`, the report's `host.stale` is `true`. When the Session Host's answer cannot be read, `status` names nothing.
 - `openwaggle host status` is the same command. Checking the status counts as activity, so an idle Session Host waits another 5 minutes, by default, before it exits.
 - An agent running inside OpenWaggle must pass an access profile with `--profile`, as with `openwaggle hive`. It should normally use its `hive` tool instead.
 
@@ -264,6 +265,8 @@ openwaggle host start
 ```
 
 `host start` starts the Session Host with no window if it is not running, then returns. With no scheduled task enabled, the Session Host exits again 5 minutes later by default. To start it at login, so scheduled tasks keep firing after a restart, see [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks#keep-tasks-running-after-a-restart).
+
+If the running Session Host is stale, `host start` replaces it when it has no active run or running action. With active work, it leaves the Session Host running, says so, and exits with status 8. Run `openwaggle host restart` when you can stop that work.
 
 ## host stop
 
@@ -331,6 +334,51 @@ With `--if-idle`, the command never asks. It never stops a Session Host that has
 | `6` | | You cancelled, agent runs were active with `--if-idle`, the desktop app is open, or another OpenWaggle process, such as `openwaggle mcp serve`, keeps starting a new Session Host |
 | `7` | With `--wait`, its work outlasted `--timeout-ms` | The Session Host had not exited after 20 seconds |
 | `130` | | Ctrl-C while it waits |
+
+## host restart
+
+```sh
+openwaggle host restart
+```
+
+`host restart` ends the running Session Host and starts a new one from your current login. Use it when `openwaggle status` says the Session Host is stale, or when it does not answer.
+
+1. If agent runs are active, it asks whether to stop them. Only `y` restarts. Any other answer, Ctrl-C or the end of input cancels. When the Session Host does not answer, its runs cannot be counted, so it asks too.
+2. The Session Host stops its active runs at once. Their transcripts say **Stopped by the Session Host restart**. Then it gets 10 seconds to finish its other work, and exits. Running actions, such as a dev server, end with it, and `host restart` does not ask about them.
+3. If the process is still there 20 seconds after it was asked to stop, `host restart` ends it with `SIGKILL`. It does that only when the Session Host's process record names that process, the process started at the recorded time, and the process still holds the Session Host's lock. Otherwise it says why it did not end the process.
+4. It starts a new Session Host, or uses the one another OpenWaggle process started first, and checks that it is a new one.
+
+On Linux, when a systemd user service runs the Session Host, `host restart` asks systemd to restart the service instead of ending the process. With no Session Host running, `host restart` starts one. It leaves a Session Host running when that one refuses the stop, or comes from a version of OpenWaggle this command cannot talk to, and says so.
+
+Without a terminal, `host restart` cannot ask, so it refuses to stop active runs unless you add `--yes`:
+
+```sh
+openwaggle host restart --yes
+```
+
+Only you can restart the Session Host. Named access profiles and agents cannot.
+
+| Option | What it does | Default |
+| --- | --- | --- |
+| `--yes` | Restarts without asking, even when agent runs are active | Off |
+| `--json` | Prints the result as JSON | Off |
+
+| Status | Meaning |
+| --- | --- |
+| `0` | A new Session Host runs |
+| `2` | A misused option |
+| `4` | `OPENWAGGLE_PROFILE` names an access profile |
+| `6` | You cancelled, agent runs were active without a terminal or `--yes`, the old Session Host was not ended, or the Session Host that answers afterwards is the old one |
+| `7` | The old Session Host was ended but its process is still there |
+| `8` | The terminal belongs to a login that has ended, the new Session Host did not start, or the running one comes from a version of OpenWaggle this command cannot talk to |
+
+A Session Host that refuses the stop keeps running, and `host restart` exits with the status of its reason, such as `3` for a refused credential.
+
+### In a terminal of an ended login
+
+A terminal you opened before you logged out and back in on macOS still belongs to the old login. A program started there cannot look up your user either, and a Session Host it started would be stale from its first second. In that terminal, `status`, `host status`, `host start` and `host restart` say so, ask you to open a new terminal, and exit with status 8. `host stop` still works there.
+
+The `openwaggle` command runs `openwaggle status` and the `openwaggle host` commands without starting Electron, which cannot start in such a terminal. Every other command fails there, so open a new terminal.
 
 ## browser setup
 

@@ -12,8 +12,9 @@ import {
   NODE_MAIN_LAZY_MODULE_FILE_RUNTIME,
   requireMainLazyModuleFile,
 } from '../../../utils/main-lazy-module-file'
+import { GITLAB_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
 import type * as GitlabApiModule from '../gitlab-driver/gitlab-change-request-driver'
-import { GITLAB_MODULE_FILE_NAME, type GitlabPeers } from './gitlab-module-file'
+import type { GitlabPeers } from './gitlab-module-file'
 
 declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
 

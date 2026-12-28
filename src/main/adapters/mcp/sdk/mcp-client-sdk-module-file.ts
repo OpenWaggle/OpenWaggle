@@ -11,7 +11,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const MCP_CLIENT_SDK_MODULE_FILE_NAME = 'mcp-client-sdk-module.js'
 
 /**
  * The SDK marks this export deprecated and OpenWaggle keeps it on purpose, so it is looked up by

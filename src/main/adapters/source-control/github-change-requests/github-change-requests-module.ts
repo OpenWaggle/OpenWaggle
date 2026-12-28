@@ -39,10 +39,8 @@ import {
   repositoryBoundChangeRequestReference,
 } from '../repository-context'
 import type * as GithubChangeRequestsApiModule from './github-change-requests-api'
-import {
-  GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME,
-  type GithubChangeRequestsPeers,
-} from './github-change-requests-module-file'
+import { GITHUB_CHANGE_REQUESTS_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
+import { type GithubChangeRequestsPeers } from './github-change-requests-module-file'
 
 declare const __OW_MAIN_LAZY_MODULES__: boolean | undefined
 

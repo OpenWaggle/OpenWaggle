@@ -5,10 +5,8 @@ import {
   requireMainLazyModuleFile,
 } from '../utils/main-lazy-module-file'
 import type * as McpServerSdkEntry from './mcp-server-sdk-module-entry'
-import {
-  MCP_SERVER_SDK_EXPORTS,
-  MCP_SERVER_SDK_MODULE_FILE_NAME,
-} from './mcp-server-sdk-module-file'
+import { MCP_SERVER_SDK_MODULE_FILE_NAME } from '../utils/main-lazy-module-file-names'
+import { MCP_SERVER_SDK_EXPORTS } from './mcp-server-sdk-module-file'
 import { platformPath } from '../platform/platform-services'
 
 /** What the emitted file exports: the SDK functions and classes the server code reads. */

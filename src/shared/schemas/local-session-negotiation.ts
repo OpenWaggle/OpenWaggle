@@ -79,6 +79,7 @@ const [
   parallelWaggleOperationsCapability,
   pullRequestsPageCapability,
   usageLimitResumeCapability,
+  hostRestartCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
 const supportedRevisionListSchema = Schema.Array(
@@ -143,6 +144,7 @@ const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(parallelWaggleOperationsCapability),
   Schema.Literal(pullRequestsPageCapability),
   Schema.Literal(usageLimitResumeCapability),
+  Schema.Literal(hostRestartCapability),
 ])
 
 export const localSessionNegotiationResultSchema = Schema.Union([
