@@ -235,6 +235,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **chat:** resolve persisted prompt-rail keys and retry remote jumps ([#782](https://github.com/OpenWaggle/OpenWaggle/pull/782))
 - **source-control:** prevent non-GitHub host misdetection and add inline provider switch ([#781](https://github.com/OpenWaggle/OpenWaggle/pull/781))
 - **deps:** weekly dependency updates 2026-12-28 ([#776](https://github.com/OpenWaggle/OpenWaggle/pull/776))
 - **qa:** start bun run dev:debug on Windows ([#756](https://github.com/OpenWaggle/OpenWaggle/pull/756))
