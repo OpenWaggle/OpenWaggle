@@ -33,6 +33,8 @@ interface StreamingTextProps {
   visualizationInteractionSessionId?: SessionId | null
   /** Makes the text quotable: a selection in it can become a Transcript quote. */
   quote?: TranscriptQuotablePart
+  /** Lets closed shell code fences in settled Markdown run in the Session terminal. */
+  runnableShellCommands?: boolean
 }
 
 type StreamingContentSegment =
@@ -121,6 +123,7 @@ export function StreamingText({
   visualizationSessionId,
   visualizationInteractionSessionId,
   quote,
+  runnableShellCommands = false,
 }: StreamingTextProps) {
   if (!text) return null
 
@@ -151,6 +154,7 @@ export function StreamingText({
           {...(quote === undefined
             ? {}
             : { sourceLine: countLines(text.slice(0, segment.sourceOffset)) })}
+          {...(runnableShellCommands ? { runnableShellCommands: true } : {})}
         />
       </div>
     )

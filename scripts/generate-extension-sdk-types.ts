@@ -13,8 +13,8 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs/promises'
 import path from 'node:path'
-import type { Checker, Project, Type } from 'typescript/unstable/async'
-import { API, SymbolFlags } from 'typescript/unstable/async'
+import type { Checker, Project, Type } from 'typescript/async'
+import { API, SymbolFlags } from 'typescript/async'
 import { createTypePrinter, type NamedType } from './extension-sdk-types-printer'
 import { isInvokedDirectly } from './support/direct-invocation'
 
@@ -197,8 +197,8 @@ export async function renderExtensionSdkTypes(root: string) {
   const api = new API({ cwd: root })
   try {
     const config = path.join(root, PROJECT_CONFIG)
-    const snapshot = await api.updateSnapshot({ openProjects: [config] })
-    const project = snapshot.getProject(config)
+    const snapshot = await api.createSnapshot({ openProjects: [config] })
+    const project = snapshot.getConfiguredProject(config)
     if (project === undefined) throw new Error(`Could not open ${PROJECT_CONFIG}.`)
     const { checker } = project
     const sources = await readSources(checker, project, root)

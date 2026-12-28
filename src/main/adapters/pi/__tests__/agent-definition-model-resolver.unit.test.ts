@@ -7,7 +7,7 @@ import { mapImportedModel } from '../../../agents/agent-definition-import-model'
 import { loadPiUserAgentDefinitionModels } from '../agent-definition-model-resolver'
 
 /**
- * A contract test against the Pi build in the lockfile (1.11.0): another tool's model names
+ * A contract test against the Pi build in the lockfile (1.12.0): another tool's model names
  * resolve through Pi's own model matching, so a Pi upgrade that changes the answers fails here.
  */
 let signedOut: Awaited<ReturnType<typeof loadPiUserAgentDefinitionModels>>

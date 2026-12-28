@@ -29,6 +29,7 @@ import { AgentNotificationStack } from './AgentNotificationStack'
 import { ArchivedSessionNotice } from './ArchivedSessionNotice'
 import { ChatComposerStack } from './ChatComposerStack'
 import { ChatDisplayPathProvider } from './ChatDisplayPathContext'
+import { SessionChatShellCommandProvider } from './ChatShellCommandContext'
 import { ChatTranscript } from './ChatTranscript'
 import { DeletedPiSessionFileNotice } from './DeletedPiSessionFileNotice'
 
@@ -223,55 +224,60 @@ export function ChatPanelContent({
             worktreePath={sections.transcript.worktreePath}
             workingPath={sections.transcript.workingPath}
           >
-            {/* A lazy surface's chunk can fail to load (an update swapped the hashed renderer
+            <SessionChatShellCommandProvider
+              session={sections.composer.session}
+              projectPath={sections.transcript.projectPath}
+            >
+              {/* A lazy surface's chunk can fail to load (an update swapped the hashed renderer
             chunks): its own boundary keeps the transcript and composer mounted. */}
-            <PanelErrorBoundary name="Session Summary">
-              <Suspense fallback={null}>
-                <LazySessionSummaryHub
-                  key={activeSessionId ?? 'no-session-summary'}
-                  input={{
-                    session: sections.composer.session,
-                    activeBranchId: sections.transcript.activeBranchId ?? null,
-                    activePathNodeIds,
-                    messageCount: summaryMessageCount,
-                    hiveAvailable,
-                    autoHidden: summaryNeedsTransientOverlay(hasSpace, floatingPreviewVisible),
-                    rightSidebarOpen,
-                    extensionRegistry: sections.extensionRegistry,
-                    extensionProjectPaths: sections.extensionProjectPaths,
-                    onOpenDiff,
-                    onOpenChangeRequest,
-                    onOpenResources,
-                    onOpenExtensionSidePanel,
-                  }}
-                />
-              </Suspense>
-            </PanelErrorBoundary>
-            <PanelErrorBoundary name="Resource viewer">
-              <Suspense fallback={null}>
-                <LazySessionResourceViewer
-                  activeSessionId={activeSessionId}
-                  activeBranchId={sections.transcript.activeBranchId ?? null}
-                  activePathNodeIds={activePathNodeIds}
-                />
-              </Suspense>
-            </PanelErrorBoundary>
+              <PanelErrorBoundary name="Session Summary">
+                <Suspense fallback={null}>
+                  <LazySessionSummaryHub
+                    key={activeSessionId ?? 'no-session-summary'}
+                    input={{
+                      session: sections.composer.session,
+                      activeBranchId: sections.transcript.activeBranchId ?? null,
+                      activePathNodeIds,
+                      messageCount: summaryMessageCount,
+                      hiveAvailable,
+                      autoHidden: summaryNeedsTransientOverlay(hasSpace, floatingPreviewVisible),
+                      rightSidebarOpen,
+                      extensionRegistry: sections.extensionRegistry,
+                      extensionProjectPaths: sections.extensionProjectPaths,
+                      onOpenDiff,
+                      onOpenChangeRequest,
+                      onOpenResources,
+                      onOpenExtensionSidePanel,
+                    }}
+                  />
+                </Suspense>
+              </PanelErrorBoundary>
+              <PanelErrorBoundary name="Resource viewer">
+                <Suspense fallback={null}>
+                  <LazySessionResourceViewer
+                    activeSessionId={activeSessionId}
+                    activeBranchId={sections.transcript.activeBranchId ?? null}
+                    activePathNodeIds={activePathNodeIds}
+                  />
+                </Suspense>
+              </PanelErrorBoundary>
 
-            <ChatTranscriptArea sections={sections} openInInspector={onOpenChangeRequest} />
-            {sections.askOtherModels ? <AskOtherModelsHost {...sections.askOtherModels} /> : null}
+              <ChatTranscriptArea sections={sections} openInInspector={onOpenChangeRequest} />
+              {sections.askOtherModels ? <AskOtherModelsHost {...sections.askOtherModels} /> : null}
 
-            <ArchivedSessionNotice />
-            <DeletedPiSessionFileNotice />
-            <PanelErrorBoundary name="Composer">
-              <ChatComposerStack
-                agentInteractions={sections.agentInteractions}
-                extensionProjectPaths={sections.extensionProjectPaths}
-                extensionRegistry={sections.extensionRegistry}
-                onRespondAgentInteraction={sections.onRespondAgentInteraction}
-                section={sections.composer}
-                {...sessionTree}
-              />
-            </PanelErrorBoundary>
+              <ArchivedSessionNotice />
+              <DeletedPiSessionFileNotice />
+              <PanelErrorBoundary name="Composer">
+                <ChatComposerStack
+                  agentInteractions={sections.agentInteractions}
+                  extensionProjectPaths={sections.extensionProjectPaths}
+                  extensionRegistry={sections.extensionRegistry}
+                  onRespondAgentInteraction={sections.onRespondAgentInteraction}
+                  section={sections.composer}
+                  {...sessionTree}
+                />
+              </PanelErrorBoundary>
+            </SessionChatShellCommandProvider>
           </ChatDisplayPathProvider>
         </ChatFileDropArea>
       </div>

@@ -45,8 +45,8 @@ export function validateCiWorkflow(ciWorkflowText: string, violations: string[])
         `${CI_WORKFLOW_PATH} must rehearse the exact Node 22.19.0 runtime for package consumers.`,
       ],
       [
-        'node-version: 24.23.0',
-        `${CI_WORKFLOW_PATH} must rehearse the exact Node 24.23.0 runtime for docs and website gates.`,
+        'node-version: 24.24.0',
+        `${CI_WORKFLOW_PATH} must rehearse the exact Node 24.24.0 runtime for docs and website gates.`,
       ],
       [
         'bun run package-release:validate',
@@ -137,8 +137,8 @@ export function validateCiWorkflow(ciWorkflowText: string, violations: string[])
     websiteRehearsal,
     [
       [
-        'name: Website & Docs Rehearsal (Node 24.23.0)',
-        `${CI_WORKFLOW_PATH} must expose the website and docs rehearsal on the exact Node 24.23.0 runtime.`,
+        'name: Website & Docs Rehearsal (Node 24.24.0)',
+        `${CI_WORKFLOW_PATH} must expose the website and docs rehearsal on the exact Node 24.24.0 runtime.`,
       ],
       [
         'bun run website:build',
@@ -229,7 +229,7 @@ export function validateCiWorkflow(ciWorkflowText: string, violations: string[])
         `${CI_WORKFLOW_PATH} must smoke the exact canonical tarballs before attestation.`,
       ],
       [
-        'actions/attest-build-provenance@977bb373ede98d70efdf65b84cb5f73e068dcc2a',
+        'actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f',
         `${CI_WORKFLOW_PATH} must attest package tarballs and their manifest.`,
       ],
       [

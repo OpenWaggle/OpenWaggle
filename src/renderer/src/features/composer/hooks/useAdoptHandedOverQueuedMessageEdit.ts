@@ -29,9 +29,7 @@ export function useAdoptHandedOverQueuedMessageEdit(sessionId: SessionId | null)
     await queue.refresh().catch(() => undefined)
     const resumed = queue.resumeEdit(followUpId)
     const adopted =
-      resumed !== null &&
-      resumed.holdId === holdId &&
-      (await queue.adoptEdit(resumed).catch(() => false))
+      resumed?.holdId === holdId && (await queue.adoptEdit(resumed).catch(() => false))
     const pending = storedEdit(sessionId)
     if (pending?.phase !== 'beginning' || pending.adoptHoldId !== holdId) return
     if (adopted && resumed !== null) {

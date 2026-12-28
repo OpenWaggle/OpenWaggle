@@ -1,7 +1,7 @@
 /**
  * Staging helpers for `scripts/build-standalone-host.ts`: copying filtered trees, Pi's bundled
  * package assets, and compiling `better-sqlite3` and `node-pty` from source against the bundled
- * Node 26.15.0 headers inside staging.
+ * Node 26.15.1 headers inside staging.
  */
 import { spawn } from 'node:child_process'
 import fs from 'node:fs/promises'
