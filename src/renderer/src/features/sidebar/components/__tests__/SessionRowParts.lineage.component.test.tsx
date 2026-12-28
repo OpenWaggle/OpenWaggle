@@ -2,7 +2,9 @@ import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { SessionLineageIndicator } from '../SessionRowSecondLine'
+import { NO_QUEEN_WORKER_ATTENTION } from '../../lib/worker-attention'
+import { DEFAULT_ROW_DISPLAY_PREFS } from '../../state/sidebar-view-fields'
+import { SessionRowTelemetryBar } from '../SessionRowTelemetryBar'
 
 function session(lineage: SessionSummary['lineage']) {
   return {
@@ -15,13 +17,24 @@ function session(lineage: SessionSummary['lineage']) {
   } satisfies SessionSummary
 }
 
-function renderIndicator(target: SessionSummary) {
-  return render(<SessionLineageIndicator session={target} />)
+function renderBar(target: SessionSummary, showLineageParent = false) {
+  return render(
+    <SessionRowTelemetryBar
+      session={target}
+      prefs={DEFAULT_ROW_DISPLAY_PREFS}
+      projectLabel=""
+      shortcutIndex={null}
+      workerAttention={NO_QUEEN_WORKER_ATTENTION}
+      showLineageParent={showLineageParent}
+      workersExpanded={false}
+      onToggleWorkers={null}
+    />,
+  )
 }
 
 describe('Session row lineage glyphs', () => {
   it('names a Queen and includes its direct Worker count', () => {
-    renderIndicator(session({ role: 'queen', directWorkerCount: 2, activeDirectWorkerCount: 1 }))
+    renderBar(session({ role: 'queen', directWorkerCount: 2, activeDirectWorkerCount: 1 }))
 
     expect(screen.getByRole('img', { name: 'Queen Session · 2 direct Workers' })).toHaveAttribute(
       'title',
@@ -30,7 +43,7 @@ describe('Session row lineage glyphs', () => {
   })
 
   it('names a Worker and its parent Queen', () => {
-    renderIndicator(
+    renderBar(
       session({
         role: 'worker',
         parentSessionId: SessionId('session-queen'),
@@ -46,7 +59,7 @@ describe('Session row lineage glyphs', () => {
   })
 
   it('keeps a recursive Worker role and shows its direct Worker count', () => {
-    renderIndicator(
+    renderBar(
       session({
         role: 'worker',
         parentSessionId: SessionId('session-queen'),
@@ -64,17 +77,15 @@ describe('Session row lineage glyphs', () => {
   })
 
   it('names the parent of a pinned Worker in the Hive panel’s words', () => {
-    render(
-      <SessionLineageIndicator
-        session={session({
-          role: 'worker',
-          parentSessionId: SessionId('session-queen'),
-          parentTitle: 'Release Queen',
-          directWorkerCount: 0,
-          activeDirectWorkerCount: 0,
-        })}
-        showParent
-      />,
+    renderBar(
+      session({
+        role: 'worker',
+        parentSessionId: SessionId('session-queen'),
+        parentTitle: 'Release Queen',
+        directWorkerCount: 0,
+        activeDirectWorkerCount: 0,
+      }),
+      true,
     )
 
     expect(screen.getByText('Spawned by Release Queen')).toBeInTheDocument()

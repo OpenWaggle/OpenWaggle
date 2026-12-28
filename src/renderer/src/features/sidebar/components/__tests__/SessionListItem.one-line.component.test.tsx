@@ -124,14 +124,14 @@ describe('one-line session row (ADR 0093, decision 13)', () => {
     expect(sessionActions.select).toHaveBeenCalledWith(SESSION_ID)
   })
 
-  it('with Detailed rows draws today’s two-line row and no extra description', () => {
+  it('with Detailed rows draws a 3-Zone Card with the live phase in its top strip and no extra description', () => {
     setWorkingAndRefactoring()
     renderRow(session(), { detailed: true })
 
-    expect(qaOne('sidebar-row-line2')).not.toBeNull()
-    expect(qaOne('sidebar-row-state')).toHaveTextContent('Working')
+    expect(qaOne('sidebar-row-card-top')).not.toBeNull()
+    expect(qaOne('sidebar-row-state')).toHaveTextContent('Refactoring')
     expect(qaOne('sidebar-row-one-line-tail')).toBeNull()
     expect(titleButton()).not.toHaveAttribute('aria-describedby')
-    expect(qaOne('sidebar-session-row')).toHaveClass('min-h-11')
+    expect(qaOne('sidebar-session-row')).toHaveAttribute('data-density', 'card')
   })
 })

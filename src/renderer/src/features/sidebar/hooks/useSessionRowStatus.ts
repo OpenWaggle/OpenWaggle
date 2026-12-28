@@ -61,6 +61,8 @@ export function useSessionRowStatus(sessionId: SessionId, session: SessionSummar
   )
   const visibleStatus = useVisibleStatus(sessionId, session)
   const phase = useSessionStatusStore((s) => s.phases.get(sessionId) ?? null)
+  const runStartedAt = useSessionStatusStore((s) => s.runStartedAt.get(sessionId))
+  const lastTurnDurationMs = useSessionStatusStore((s) => s.lastTurnDurationMs.get(sessionId))
   const lostWithHost = useHostLostRunStore((s) => s.runs.get(sessionId))
   const hasInterruptedRun = sessionHasInterruptedRun(session, lostWithHost)
   const state = resolveSidebarRowState({ status: visibleStatus, hasInterruptedRun, checksRunning })
@@ -68,16 +70,27 @@ export function useSessionRowStatus(sessionId: SessionId, session: SessionSummar
     state === 'interrupted' ? visibleStatus : sidebarRowStatus(state),
   )
   const meta = sidebarRowStateMeta(state)
+  const attentionLabel =
+    state === 'awaiting-input'
+      ? session.pendingInteractionKind === 'approval'
+        ? 'Needs approval'
+        : session.pendingInteractionKind === 'question'
+          ? 'Needs answer'
+          : meta.shortLabel
+      : meta.shortLabel
 
   return {
+    state,
     phase,
+    runStartedAt,
+    lastTurnDurationMs,
     hasInterruptedRun,
     animateClass: pill?.animateClass ?? null,
     StatusIcon: pill ? (SESSION_STATUS_ICON[pill.icon] ?? null) : null,
     isAttention: isAttentionState(state),
     isInFlight: isInFlightState(state),
     rowColorVar: meta.colorVar,
-    stateLabel: meta.shortLabel,
+    stateLabel: attentionLabel,
     stateColorVar: meta.labelColorVar,
   }
 }

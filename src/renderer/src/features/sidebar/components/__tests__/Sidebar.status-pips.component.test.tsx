@@ -11,7 +11,7 @@ import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
-import { DEFAULT_DETAILED_ROWS } from '../../state/sidebar-view-fields'
+import { DEFAULT_DETAILED_ROWS, DEFAULT_ROW_DENSITY } from '../../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
 import { Sidebar } from '../Sidebar'
 
@@ -124,6 +124,7 @@ function resetStores() {
   useSidebarViewStore.setState({
     sessionSortMode: 'recent',
     projectExpandedByPath: {},
+    rowDensity: DEFAULT_ROW_DENSITY,
     detailedRows: DEFAULT_DETAILED_ROWS,
   })
 }
@@ -257,13 +258,15 @@ describe('Sidebar project pips', () => {
 
   it('names the state in words next to its colour', () => {
     seedStatuses()
-    // The state's word is on the second line, which "Detailed rows" draws.
-    useSidebarViewStore.setState({ detailedRows: { pinned: true, projects: true, chats: true } })
+    useSidebarViewStore.setState({
+      rowDensity: { pinned: 'card', projects: 'card', chats: 'card' },
+      detailedRows: { pinned: true, projects: true, chats: true },
+    })
     render(<Sidebar />)
 
-    const labels = qa('sidebar-row-state').map((el) => el.textContent)
-    expect(labels).toContain('Working')
-    expect(labels).toContain('Error')
-    expect(labels).toContain('Input')
+    const labels = qa('sidebar-row-state').map((el) => el.textContent ?? '')
+    expect(labels.some((text) => text.includes('Refactoring'))).toBe(true)
+    expect(labels.some((text) => text.includes('Error'))).toBe(true)
+    expect(labels.some((text) => text.includes('Needs you'))).toBe(true)
   })
 })

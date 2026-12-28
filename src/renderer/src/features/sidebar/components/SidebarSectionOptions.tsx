@@ -1,8 +1,23 @@
-import { ArrowDownToLine, ArrowUpToLine, Ellipsis, Plus, Rows2 } from 'lucide-react'
+import { useNavigate } from '@tanstack/react-router'
+import {
+  ArrowDownToLine,
+  ArrowUpRight,
+  ArrowUpToLine,
+  Check,
+  Ellipsis,
+  Plus,
+  SlidersHorizontal,
+} from 'lucide-react'
 import { useState } from 'react'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
-import type { SidebarDetailedRowsSection, SidebarSectionOrder } from '../state/sidebar-view-fields'
+import type { SidebarRowDensity } from '../constants/sidebar-layout'
+import type {
+  SidebarDetailedRowsSection,
+  SidebarRowDisplayPrefs,
+  SidebarSectionOrder,
+} from '../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SidebarIconButton } from './SidebarSectionHead'
 
@@ -12,29 +27,157 @@ const SECTION_LABEL: Readonly<Record<SidebarDetailedRowsSection, string>> = {
   chats: 'Chats',
 }
 
+const DENSITY_OPTIONS: readonly {
+  readonly value: SidebarRowDensity
+  readonly label: string
+}[] = [
+  { value: 'oneline', label: '1-Line' },
+  { value: 'compact', label: 'Compact' },
+  { value: 'card', label: '3-Zone' },
+]
+
+const QUICK_TOGGLES: readonly {
+  readonly key: keyof SidebarRowDisplayPrefs
+  readonly label: string
+}[] = [
+  { key: 'autoFoldQuietIdle', label: 'Auto-fold quiet idle' },
+  { key: 'showWorktreeDiff', label: 'Worktree diff (+/−)' },
+  { key: 'showTint', label: 'Status tint & shimmer' },
+]
+
+function DisplayToggleRow({
+  label,
+  checked,
+  onToggle,
+}: {
+  readonly label: string
+  readonly checked: boolean
+  readonly onToggle: () => void
+}) {
+  return (
+    <Button
+      variant="row"
+      size="xs"
+      radius="none"
+      role="switch"
+      aria-checked={checked}
+      onClick={onToggle}
+      className={cn('gap-2 px-3 text-xs', checked ? 'text-text-primary' : 'text-text-secondary')}
+    >
+      <span className="flex-1 text-left">{label}</span>
+      <Check
+        aria-hidden="true"
+        className={cn(
+          'size-3 shrink-0 transition-opacity',
+          checked ? 'text-accent opacity-100' : 'opacity-0',
+        )}
+      />
+    </Button>
+  )
+}
+
 /**
- * "Detailed rows" on a section heading (ADR 0093, decision 19): gives that section's Session rows
- * their second line, and only that section's. A toggle, so it says whether it is on, and its name
- * says which section it changes, since all three headings have one.
+ * Per-section Display popover on the heading of Pinned, Projects, and Chats (ADR 0093, 2026-12-27
+ * amendment). Opens to the right of the sidebar (`right-start` + `escapeClipping`) so rows stay
+ * unobstructed while previewing density and display changes live.
  */
 export function SidebarDetailedRowsButton({
   section,
 }: {
   readonly section: SidebarDetailedRowsSection
 }) {
-  const on = useSidebarViewStore((state) => state.detailedRows[section])
-  const toggle = useSidebarViewStore((state) => state.toggleDetailedRows)
+  const [open, setOpen] = useState(false)
+  const density = useSidebarViewStore((state) => state.rowDensity[section])
+  const setRowDensity = useSidebarViewStore((state) => state.setRowDensity)
+  const prefs = useSidebarViewStore((state) => state.rowDisplayPrefs)
+  const setRowDisplayPref = useSidebarViewStore((state) => state.setRowDisplayPref)
+  const navigate = useNavigate()
+  const sectionName = SECTION_LABEL[section]
+
   return (
-    <SidebarIconButton
-      label={`Detailed rows in ${SECTION_LABEL[section]}`}
-      title="Detailed rows"
-      aria-pressed={on}
-      isActive={on}
-      data-qa={`sidebar-detailed-rows-${section}`}
-      onClick={() => toggle(section)}
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      placement="right-start"
+      escapeClipping
+      className="w-56 py-1 normal-case tracking-normal"
+      ariaLabel={`Row display options in ${sectionName}`}
+      trigger={
+        <SidebarIconButton
+          label={`Row display options in ${sectionName}`}
+          title="Row display options"
+          aria-expanded={open}
+          isActive={open || density !== 'oneline'}
+          data-qa={`sidebar-detailed-rows-${section}`}
+          onClick={() => setOpen(!open)}
+        >
+          <SlidersHorizontal aria-hidden="true" className="size-3.5" />
+        </SidebarIconButton>
+      }
     >
-      <Rows2 aria-hidden="true" className="size-3.5" />
-    </SidebarIconButton>
+      <div className="px-3 pt-1.5 pb-1 font-medium text-xs text-text-muted">
+        {`${sectionName} layout`}
+      </div>
+
+      <div className="px-2.5 pb-1.5">
+        <div
+          role="group"
+          aria-label={`${sectionName} row density`}
+          className="grid grid-cols-3 gap-0.5 rounded-md border border-border bg-bg/70 p-0.5"
+        >
+          {DENSITY_OPTIONS.map((option) => {
+            const selected = density === option.value
+            return (
+              <Button
+                key={option.value}
+                variant="unstyled"
+                type="button"
+                aria-pressed={selected}
+                data-qa={`sidebar-density-${section}-${option.value}`}
+                onClick={() => setRowDensity(section, option.value)}
+                className={cn(
+                  'rounded px-2 py-1 text-center text-xs transition-colors',
+                  selected
+                    ? 'bg-bg-active font-medium text-text-primary shadow-xs'
+                    : 'text-text-tertiary hover:text-text-primary',
+                )}
+              >
+                {option.label}
+              </Button>
+            )
+          })}
+        </div>
+      </div>
+
+      <hr className="my-1 border-border-light" />
+
+      <div className="px-3 pt-1 pb-0.5 font-medium text-xs text-text-muted">Display</div>
+      {QUICK_TOGGLES.map((item) => (
+        <DisplayToggleRow
+          key={item.key}
+          label={item.label}
+          checked={prefs[item.key]}
+          onToggle={() => setRowDisplayPref(item.key, !prefs[item.key])}
+        />
+      ))}
+
+      <hr className="my-1 border-border-light" />
+
+      <Button
+        variant="row"
+        size="xs"
+        radius="none"
+        onClick={() => {
+          setOpen(false)
+          void navigate({ to: '/settings/$tab', params: { tab: 'appearance' } })
+        }}
+        className="gap-2 px-3 text-xs text-text-secondary hover:text-text-primary"
+      >
+        <SlidersHorizontal aria-hidden="true" className="size-3 shrink-0" />
+        <span className="flex-1 text-left">All options in Settings</span>
+        <ArrowUpRight aria-hidden="true" className="size-3 shrink-0 text-text-muted" />
+      </Button>
+    </Popover>
   )
 }
 
@@ -45,7 +188,6 @@ export function SidebarSectionOptionsMenu({
   onSetOpen,
   children,
 }: {
-  /** "Projects options": the trigger's name and the menu's. */
   readonly label: string
   readonly open: boolean
   readonly onSetOpen: (open: boolean) => void
@@ -70,7 +212,6 @@ export function SidebarSectionOptionsMenu({
   )
 }
 
-/** The order the item leads to, and what it says, from the side of the section it sits in. */
 function sectionOrderMove(section: 'projects' | 'chats', order: SidebarSectionOrder) {
   const first = (section === 'projects') === (order === 'projects-first')
   const other = section === 'projects' ? 'Chats' : 'Projects'
@@ -78,17 +219,11 @@ function sectionOrderMove(section: 'projects' | 'chats', order: SidebarSectionOr
   return { label: first ? `Move below ${other}` : `Move above ${other}`, next, downward: first }
 }
 
-/**
- * The Section order item in the Projects and Chats menus (ADR 0093, decision 14). It says where
- * the section goes, so the result shows as it is chosen. Picking it closes the menu and swaps the
- * two; the menu gives focus back to its trigger, which moved with its section.
- */
 export function SidebarSectionOrderItem({
   section,
   onDone,
 }: {
   readonly section: 'projects' | 'chats'
-  /** Closes the menu. */
   readonly onDone: () => void
 }) {
   const order = useSidebarViewStore((state) => state.sectionOrder)
@@ -114,10 +249,6 @@ export function SidebarSectionOrderItem({
   )
 }
 
-/**
- * The Chats heading's controls (ADR 0093, decisions 15 and 19): "Detailed rows", "New chat", and a
- * menu holding the Section order item. Chats has no sort of its own; the Projects sort orders it.
- */
 export function SidebarChatsHeadActions({ onNewChat }: { readonly onNewChat: () => void }) {
   const [menuOpen, setMenuOpen] = useState(false)
   return (

@@ -45,10 +45,8 @@ export function SessionBranchDisclosureButton({
 }
 
 /**
- * The row's status glyph, in a fixed slot so titles align whether or not a session has one.
- *
- * Interruption wins the slot when a run stopped partway, because a run needing a human
- * outranks background liveness. The status still shows its word on line two.
+ * The row's status glyph. Renders only when the session has a non-idle state so idle rows
+ * reclaim full horizontal width instead of sitting behind an empty gutter (ADR 0093 2026-12-27).
  */
 export function SessionRowGlyph({
   StatusIcon,
@@ -60,6 +58,7 @@ export function SessionRowGlyph({
   readonly hasInterruptedRun: boolean
 }) {
   const Icon = hasInterruptedRun ? AlertTriangle : StatusIcon
+  if (Icon === null) return null
 
   return (
     <span
@@ -67,22 +66,17 @@ export function SessionRowGlyph({
       title={hasInterruptedRun ? 'A run was interrupted in this session' : undefined}
       className="grid h-4.5 w-3.5 flex-none place-items-center text-(--row-color)"
     >
-      {Icon === null ? null : (
-        /*
-         * The animation runs on an HTML box around the icon, not on the SVG: Chromium cannot run
-         * an SVG element's animation on the compositor, so a pulsing working icon restyled and
-         * repainted the window on every frame of a Run.
-         */
-        <span
-          data-qa="sidebar-row-glyph-motion"
-          className={cn(
-            'grid size-3.5 place-items-center',
-            hasInterruptedRun ? null : animateClass,
-          )}
-        >
-          <Icon className="size-3.5" />
-        </span>
-      )}
+      {/*
+       * The animation runs on an HTML box around the icon, not on the SVG: Chromium cannot run
+       * an SVG element's animation on the compositor, so a pulsing working icon restyled and
+       * repainted the window on every frame of a Run.
+       */}
+      <span
+        data-qa="sidebar-row-glyph-motion"
+        className={cn('grid size-3.5 place-items-center', hasInterruptedRun ? null : animateClass)}
+      >
+        <Icon className="size-3.5" />
+      </span>
     </span>
   )
 }
@@ -170,11 +164,7 @@ export function SessionRowTitle({
           data-qa={TITLE_TEXT_QA}
           className={cn(
             'relative z-10 block w-fit max-w-full truncate font-medium text-sm leading-normal',
-            isActive
-              ? 'text-text-primary'
-              : isInFlight
-                ? 'text-text-tertiary'
-                : 'text-text-secondary',
+            isActive || isInFlight ? 'text-text-primary' : 'text-text-secondary',
           )}
         >
           {session.title}

@@ -82,6 +82,7 @@ export function resetSidebarStores() {
     pagesFolded: false,
     projectsFolded: false,
     chatsFolded: false,
+    rowDensity: { pinned: 'oneline', projects: 'oneline', chats: 'oneline' },
     detailedRows: DEFAULT_DETAILED_ROWS,
   })
 }

@@ -186,6 +186,7 @@ export function useSidebarState() {
     displayProjectName,
     listedSessions,
     projectRollUp: rowStates.rollUpFor,
+    stateOf: rowStates.stateOf,
     search,
     git,
     isFullscreen,

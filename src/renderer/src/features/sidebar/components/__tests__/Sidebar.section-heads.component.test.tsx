@@ -110,6 +110,7 @@ function resetStores() {
     pagesFolded: false,
     projectsFolded: false,
     chatsFolded: false,
+    rowDensity: { pinned: 'oneline', projects: 'oneline', chats: 'oneline' },
     detailedRows: DEFAULT_DETAILED_ROWS,
   })
   navigateMock.mockReset()
@@ -148,45 +149,47 @@ describe('Sidebar section headings (ADR 0093, decisions 14 to 23)', () => {
         .slice(0, 3)
         .map((control) => control.getAttribute('aria-label'))
     expect(controls('Projects')).toEqual([
-      'Detailed rows in Projects',
+      'Row display options in Projects',
       'Open project folder',
       'Projects options',
     ])
-    expect(controls('Chats')).toEqual(['Detailed rows in Chats', 'New chat', 'Chats options'])
+    expect(controls('Chats')).toEqual(['Row display options in Chats', 'New chat', 'Chats options'])
     expect(controls('Pinned sessions').slice(0, 2)).toEqual([
-      'Detailed rows in Pinned',
+      'Row display options in Pinned',
       'Pinned options',
     ])
   })
 
-  it('turns Detailed rows on for its own section only, and remembers it', async () => {
+  it('changes row density for its own section only via the Display popover, and remembers it', async () => {
     render(<Sidebar />)
     expect([twoLineRows('Pinned sessions'), twoLineRows('Projects'), twoLineRows('Chats')]).toEqual(
       [0, 0, 0],
     )
 
-    const projects = button('Detailed rows in Projects')
-    expect(projects).toHaveAttribute('aria-pressed', 'false')
-    fireEvent.click(projects)
+    await userEvent.click(button('Row display options in Projects'))
+    await userEvent.click(screen.getByRole('button', { name: '3-Zone' }))
+    await userEvent.keyboard('{Escape}')
+    expect(useSidebarViewStore.getState().rowDensity).toEqual({
+      pinned: 'oneline',
+      projects: 'card',
+      chats: 'oneline',
+    })
 
-    expect(projects).toHaveAttribute('aria-pressed', 'true')
-    expect([twoLineRows('Pinned sessions'), twoLineRows('Projects'), twoLineRows('Chats')]).toEqual(
-      [0, 1, 0],
-    )
-    fireEvent.click(button('Detailed rows in Chats'))
-    fireEvent.click(button('Detailed rows in Pinned'))
-    expect([twoLineRows('Pinned sessions'), twoLineRows('Projects'), twoLineRows('Chats')]).toEqual(
-      [1, 1, 1],
-    )
-    fireEvent.click(button('Detailed rows in Projects'))
-    expect(twoLineRows('Projects')).toBe(0)
+    await userEvent.click(button('Row display options in Chats'))
+    await userEvent.click(screen.getByRole('button', { name: 'Compact' }))
+    await userEvent.keyboard('{Escape}')
+    await userEvent.click(button('Row display options in Pinned'))
+    await userEvent.click(screen.getByRole('button', { name: '3-Zone' }))
+    await userEvent.keyboard('{Escape}')
 
     await waitFor(() => {
       const stored: unknown = JSON.parse(
         window.localStorage.getItem('openwaggle:sidebar-view:v1') ?? '{}',
       )
       expect(stored).toMatchObject({
-        state: { detailedRows: { pinned: true, projects: false, chats: true } },
+        state: {
+          rowDensity: { pinned: 'card', projects: 'card', chats: 'compact' },
+        },
       })
     })
   })
@@ -274,8 +277,13 @@ describe('Sidebar section headings (ADR 0093, decisions 14 to 23)', () => {
     expect(pinnedList()).toHaveStyle({ maxHeight: '30px' })
     unmount()
 
-    useSidebarViewStore.getState().toggleDetailedRows('pinned')
+    useSidebarViewStore.getState().setRowDensity('pinned', 'compact')
+    const { unmount: unmountCompact } = render(<Sidebar />)
+    expect(pinnedList()).toHaveStyle({ maxHeight: '52px' })
+    unmountCompact()
+
+    useSidebarViewStore.getState().setRowDensity('pinned', 'card')
     render(<Sidebar />)
-    expect(pinnedList()).toHaveStyle({ maxHeight: '48px' })
+    expect(pinnedList()).toHaveStyle({ maxHeight: '68px' })
   })
 })

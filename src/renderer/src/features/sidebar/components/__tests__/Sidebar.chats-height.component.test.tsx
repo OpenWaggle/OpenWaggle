@@ -56,13 +56,22 @@ describe('the Chats resize handle', () => {
     expect(useSidebarViewStore.getState().chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX - 32)
   })
 
-  it('steps by a two-line row while Chats has Detailed rows', () => {
-    useSidebarViewStore.getState().toggleDetailedRows('chats')
+  it('steps by a compact row (54px) or 3-Zone card row (68px) according to Chats density', () => {
+    useSidebarViewStore.getState().setRowDensity('chats', 'compact')
+    const { unmount } = render(<Sidebar />)
+
+    fireEvent.keyDown(resizeHandle(), { key: 'ArrowUp' })
+    expect(useSidebarViewStore.getState().chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX + 54)
+    expect(resizeHandle()).toHaveAttribute('aria-valuemin', '108')
+    unmount()
+
+    useSidebarViewStore.getState().setChatsHeightPx(DEFAULT_CHATS_HEIGHT_PX)
+    useSidebarViewStore.getState().setRowDensity('chats', 'card')
     render(<Sidebar />)
 
     fireEvent.keyDown(resizeHandle(), { key: 'ArrowUp' })
-    expect(useSidebarViewStore.getState().chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX + 50)
-    expect(resizeHandle()).toHaveAttribute('aria-valuemin', '100')
+    expect(useSidebarViewStore.getState().chatsHeightPx).toBe(DEFAULT_CHATS_HEIGHT_PX + 68)
+    expect(resizeHandle()).toHaveAttribute('aria-valuemin', '136')
   })
 
   it('below Chats, ArrowDown makes Chats taller', () => {
@@ -93,9 +102,9 @@ describe('the Chats resize handle', () => {
     expect(list().parentElement).toHaveStyle({ maxHeight: '32px' })
     unmount()
 
-    // With Detailed rows it is a two-line row, 50px.
-    useSidebarViewStore.getState().toggleDetailedRows('chats')
+    // In Compact density it is a 54px row.
+    useSidebarViewStore.getState().setRowDensity('chats', 'compact')
     render(<Sidebar />)
-    expect(list().parentElement).toHaveStyle({ maxHeight: '50px' })
+    expect(list().parentElement).toHaveStyle({ maxHeight: '54px' })
   })
 })

@@ -34,7 +34,7 @@ function MemberRows({ group, activeSessionId, onSelectSession }: SidebarParallel
         const label = labels.get(member.id) ?? ''
         const active = String(member.sessionId) === activeSessionId
         return (
-          <li key={member.id}>
+          <li key={member.id} className="px-2">
             <Button
               variant="unstyled"
               type="button"
@@ -42,7 +42,7 @@ function MemberRows({ group, activeSessionId, onSelectSession }: SidebarParallel
               data-qa="sidebar-parallel-waggle-member"
               onClick={() => onSelectSession(member.sessionId)}
               className={cn(
-                'flex w-full items-center gap-2 py-1.5 pr-2 pl-12 text-left transition-colors',
+                'flex w-full items-center gap-2 rounded-md py-1 pr-2 pl-5 text-left transition-colors',
                 active ? 'bg-bg-active' : 'hover:bg-bg-hover',
               )}
             >
@@ -95,12 +95,20 @@ export function SidebarParallelWaggleGroup({
   const Disclosure = expanded ? ChevronDown : ChevronRight
   const status = groupStatusLabel(group.status)
 
+  const isRunning = group.status === 'running'
+  const groupStyle: React.CSSProperties & { '--row-color': string } = {
+    '--row-color': 'var(--color-review)',
+  }
+
   return (
     <li data-qa="sidebar-parallel-waggle-group" data-status={group.status}>
       <div
+        style={groupStyle}
         className={cn(
-          'relative flex items-center gap-1.5 py-1.5 pr-2 pl-1.5 transition-colors',
-          onOverview ? 'bg-bg-active' : 'hover:bg-bg-hover',
+          'relative mx-1.5 flex items-center gap-1.5 overflow-hidden rounded-lg border px-2 py-1.5 transition-colors',
+          onOverview
+            ? 'border-border-light bg-bg-active'
+            : 'border-border bg-bg-tertiary/60 hover:border-border-light hover:bg-bg-hover',
         )}
       >
         <Button
@@ -109,23 +117,24 @@ export function SidebarParallelWaggleGroup({
           aria-expanded={expanded}
           aria-label={`${expanded ? 'Collapse' : 'Expand'} ${group.title}`}
           onClick={() => setChoice(!expanded)}
-          className="relative z-10 -mr-1 flex size-4 flex-none items-center justify-center rounded text-text-tertiary hover:bg-bg-hover hover:text-text-secondary"
+          className="relative z-10 -mr-0.5 flex size-4 flex-none items-center justify-center rounded text-text-tertiary hover:bg-bg-hover hover:text-text-secondary"
         >
           <Disclosure aria-hidden="true" className="size-3" />
         </Button>
-        <GitMerge aria-hidden="true" className="size-3.5 flex-none text-text-tertiary" />
+        <GitMerge aria-hidden="true" className="size-3.5 flex-none text-review" />
         <Button
           variant="unstyled"
           type="button"
           aria-current={onOverview ? 'page' : undefined}
           aria-label={`${group.title}, Parallel Waggle, ${status}`}
           onClick={() => void navigation.openOverview(group.id)}
-          className="min-w-0 flex-1 truncate text-left text-sm leading-normal font-medium text-text-secondary after:absolute after:inset-0 after:content-['']"
+          className="min-w-0 flex-1 truncate text-left text-sm leading-normal font-medium text-text-primary after:absolute after:inset-0 after:content-['']"
         >
           {group.title}
         </Button>
         <ProviderIconStack providers={groupProviders(group)} />
         <GroupStatusGlyph status={group.status} />
+        {isRunning ? <span aria-hidden="true" className="sidebar-card-shimmer" /> : null}
       </div>
       {expanded ? (
         <MemberRows

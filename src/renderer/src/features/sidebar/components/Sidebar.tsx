@@ -3,6 +3,7 @@ import { Suspense, useId } from 'react'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_LAYOUT } from '../constants/sidebar-layout'
+import { useAutoArchiveMergedSessions } from '../hooks/useAutoArchiveMergedSessions'
 import { useSessionGitIndicators } from '../hooks/useSessionGitIndicators'
 import { useSidebarController } from '../hooks/useSidebarController'
 import { useSidebarSearchNavigation } from '../hooks/useSidebarSearchNavigation'
@@ -19,6 +20,14 @@ export function Sidebar() {
   // Each row shows its own working tree, so load status for every listed session's
   // working path (de-duplicated: local-mode sessions in one project share a tree).
   useSessionGitIndicators(controller.listedSessions)
+  useAutoArchiveMergedSessions({
+    listedSessions: controller.listedSessions,
+    stateOf: controller.stateOf,
+    workerAttentionOf: (queenId: string) =>
+      queenWorkerAttention(controller.workerAttentionByQueen, queenId),
+    activeSessionId:
+      controller.activeSessionId === null ? null : String(controller.activeSessionId),
+  })
   const markUnread = useSessionStatusStore((state) => state.markUnread)
   const sidebarHidden = !controller.sidebarOpen || controller.activeView === 'settings'
   // A Sidebar page fills the main area, so its row is the current one and no Session row is.

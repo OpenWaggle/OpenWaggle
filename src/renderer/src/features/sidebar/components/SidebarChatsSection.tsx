@@ -3,6 +3,7 @@ import type { SessionSummary } from '@shared/types/session'
 import { useId } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import type { SidebarRowDensity } from '../constants/sidebar-layout'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
@@ -70,7 +71,7 @@ export function SidebarChatsSection({
   sessionActions,
   scroll,
 }: SidebarChatsSectionProps) {
-  const detailed = useSidebarViewStore((state) => state.detailedRows.chats)
+  const density = useSidebarViewStore((state) => state.rowDensity.chats)
   const folded = useSidebarViewStore((state) => state.chatsFolded)
   const setFolded = useSidebarViewStore((state) => state.setChatsFolded)
   const listId = useId()
@@ -100,13 +101,13 @@ export function SidebarChatsSection({
       </SidebarSectionHead>
       {listShown ? (
         <SidebarScroller maxHeightPx={scroll.maxHeightPx} onNearEnd={scroll.onNearEnd}>
-          <ul id={listId} className="space-y-0.5">
+          <ul id={listId} className={density === 'oneline' ? 'space-y-0.5' : 'space-y-1'}>
             {draftChat.open ? (
               <li>
                 <SidebarDraftRow
                   title="New chat"
                   label="Draft chat"
-                  detailed={detailed}
+                  density={density}
                   current={draftChat.current}
                   onSelect={draftChat.onSelect}
                 />
@@ -127,12 +128,12 @@ export function SidebarChatsSection({
                 highlight={chatHighlight(chat, active)}
                 variant="project"
                 actions={sessionActions}
-                detailed={detailed}
+                density={density}
                 workerAttention={workerAttentionOf(String(chat.id))}
               />
             ))}
             {scroll.loadMore === null ? null : (
-              <ChatsLoadMoreRow loadMore={scroll.loadMore} detailed={detailed} />
+              <ChatsLoadMoreRow loadMore={scroll.loadMore} density={density} />
             )}
           </ul>
         </SidebarScroller>
@@ -142,16 +143,14 @@ export function SidebarChatsSection({
 }
 
 /**
- * "Load more sessions" as the last Chats row, as tall as a Chat row with the list's 2px gap under
- * it (`sidebarChatRowPx`): 30px one-line, 48px with "Detailed rows", since the layout counts it as
- * one row.
+ * "Load more sessions" as the last Chats row, sized to match a Chat row's height.
  */
 function ChatsLoadMoreRow({
   loadMore,
-  detailed,
+  density,
 }: {
   readonly loadMore: () => void
-  readonly detailed: boolean
+  readonly density: SidebarRowDensity
 }) {
   return (
     <li className="px-2">
@@ -161,7 +160,7 @@ function ChatsLoadMoreRow({
         onClick={() => loadMore()}
         className={cn(
           'w-full rounded-md px-2 text-left text-xs font-medium text-accent hover:bg-bg-hover',
-          detailed ? 'h-12' : 'h-7.5',
+          density === 'oneline' ? 'h-7.5' : 'h-12',
         )}
       >
         Load more sessions

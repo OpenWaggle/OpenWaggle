@@ -3,137 +3,46 @@ import type { SessionSummary } from '@shared/types/session'
 import { useId, useState } from 'react'
 import { useSessionPrefetchIntent } from '@/features/chat/hooks'
 import { useSessionTitleRename } from '@/features/session-title'
+import { useRunningTerminalCount } from '@/features/terminal'
 import { cn } from '@/shared/lib/cn'
+import type { SidebarRowDensity } from '../constants/sidebar-layout'
+import { useSessionGitIndicator, useSessionWorktreeDiff } from '../hooks/useSessionGitIndicators'
 import { useSessionRowDescription } from '../hooks/useSessionRowDescription'
 import { useSessionRowStatus } from '../hooks/useSessionRowStatus'
 import { sessionRowMenuState } from '../lib/session-row-menu-state'
 import { NO_QUEEN_WORKER_ATTENTION, type QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
+import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionItemContextMenu } from './SessionItemContextMenu'
+import { resolvePinnedMeta, resolveSessionRowPresentation } from './session-row-presentation'
+import { SessionListItemHoverBar } from './SessionRowHoverActions'
+import { SessionRowLines } from './SessionRowLines'
 import {
   type SessionBranchDisclosure,
   SessionBranchDisclosureButton,
   SessionRowGlyph,
-  SessionRowMenuTrigger,
 } from './SessionRowParts'
-import { SessionRowLines } from './SessionRowLines'
-import { SessionRowPopOutButton } from './SessionRowPopOutButton'
-import {
-  SessionDragGripSlot,
-  SessionPinButton,
-  type SessionPinnedRowState,
-} from './SessionRowPinControls'
-import { SessionRowHoverActions } from './SessionRowHoverActions'
-
-/**
- * Left inset per variant, from the prototype: 24px under a project heading, 10px for a Pinned
- * row that has no heading to sit under.
- */
-const ITEM_VARIANT_CLASS = {
-  project: 'pl-6 pr-2',
-  root: 'pl-2.5 pr-2',
-}
+import { SessionDragGripSlot, type SessionPinnedRowState } from './SessionRowPinControls'
 
 type SessionListItemVariant = 'project' | 'root'
 
 /** How a sidebar row is emphasized (ADR 0051). */
 export type SessionRowHighlight = 'active' | 'hive-home' | 'none'
 
-const HIVE_HOME_ROW_CLASS = 'bg-bg-active ring-1 ring-accent/40 ring-inset'
-const HIVE_HOME_TITLE = 'A Worker of this Queen’s Hive is open'
-
-/**
- * The row element's presentation for a highlight: background and height classes, hover title and
- * QA hook. The open row keeps `aria-current`; the Hive home does not, because it is not the open
- * Session. A two-line row keeps the 44px minimum it always had.
- */
-function sessionRowPresentation(
-  highlight: SessionRowHighlight,
-  rowDescription: string,
-  detailed: boolean,
-) {
-  const heightClass = detailed ? 'min-h-11' : null
-  if (highlight === 'hive-home') {
-    return {
-      className: cn(HIVE_HOME_ROW_CLASS, heightClass),
-      title: rowDescription === '' ? HIVE_HOME_TITLE : `${rowDescription} — ${HIVE_HOME_TITLE}`,
-      testId: 'sidebar-session-row-hive-home',
-    }
-  }
-  return {
-    className: cn(highlight === 'active' ? 'bg-bg-active' : 'hover:bg-bg-hover', heightClass),
-    title: rowDescription,
-    testId: 'sidebar-session-row',
-  }
-}
-
 interface SessionListItemProps {
   readonly session: SessionSummary
-  /**
-   * How the row is highlighted: the open Session ('active'), the Queen whose Hive the open
-   * Worker belongs to ('hive-home', a secondary highlight so the Hive's context stays visible
-   * without being mistaken for the open row, ADR 0051), or neither.
-   */
   readonly highlight?: SessionRowHighlight
   readonly variant?: SessionListItemVariant
   readonly actions: SidebarSessionActions
   readonly branchDisclosure?: SessionBranchDisclosure
   readonly isPinned?: boolean
   readonly pinnedRow?: SessionPinnedRowState
-  /** How many of this Queen's hidden Workers need the user (ADR 0051); Queen rows only. */
   readonly workerAttention?: QueenWorkerAttention
-  /** Name the Worker's parent on line two: which Pinned rows do, since Pinned lists a Worker without its Queen. */
   readonly showLineageParent?: boolean
-  /** The section's "Detailed rows" is on: draw the second line (ADR 0093, decision 19). */
+  readonly density?: SidebarRowDensity
   readonly detailed?: boolean
-  /**
-   * Extra props for the row element itself, so a caller can make the row a drag source
-   * without wrapping it in another element. A wrapper would be invalid inside the list and
-   * would put the drag handlers on a non-semantic node. `data-*` keys are allowed so a drag
-   * source can expose its position for tests and QA selectors.
-   */
   readonly rowProps?: React.LiHTMLAttributes<HTMLLIElement> & Record<`data-${string}`, unknown>
-}
-
-/**
- * The Hive metadata a row's second line carries (ADR 0051).
- *
- * A Pinned Worker row names its parent, so a Worker listed without its Queen is never mistaken
- * for an ordinary session.
- */
-function resolveHiveRowMeta(input: {
-  readonly session: SessionSummary
-  readonly isPinnedRow: boolean
-  readonly workerAttention: QueenWorkerAttention
-  readonly showLineageParent: boolean
-}) {
-  return {
-    workerAttention: input.workerAttention,
-    showParent:
-      input.showLineageParent || (input.isPinnedRow && input.session.lineage?.role === 'worker'),
-  }
-}
-
-/** What a Pinned row adds to the second line, defaulted for rows inside a project group. */
-function resolvePinnedMeta(pinnedRow: SessionPinnedRowState | undefined) {
-  if (pinnedRow === undefined) {
-    return {
-      isPinnedRow: false,
-      projectLabel: '',
-      shortcutIndex: null,
-      draggable: false,
-      onMoveUp: null,
-      onMoveDown: null,
-    }
-  }
-  return {
-    isPinnedRow: true,
-    projectLabel: pinnedRow.projectLabel,
-    shortcutIndex: pinnedRow.shortcutIndex,
-    draggable: pinnedRow.draggable,
-    onMoveUp: pinnedRow.onMoveUp,
-    onMoveDown: pinnedRow.onMoveDown,
-  }
 }
 
 function useRowContextMenu() {
@@ -158,77 +67,139 @@ function useRowContextMenu() {
   }
 }
 
+function useIsFoldedQuietIdle(input: {
+  readonly session: SessionSummary
+  readonly isIdle: boolean
+  readonly isActive: boolean
+  readonly density: SidebarRowDensity
+  readonly projectLabel: string
+}) {
+  const autoFold = useSidebarViewStore((state) => state.rowDisplayPrefs.autoFoldQuietIdle)
+  const gitIndicator = useSessionGitIndicator(input.session)
+  const worktreeDiff = useSessionWorktreeDiff(input.session)
+  const terminalCount = useRunningTerminalCount(String(input.session.id))
+  const hasChangeRequest = useSidebarChangeRequestStore(
+    (state) => state.rows.has(input.session.id) || state.linked?.has(input.session.id) === true,
+  )
+  if (input.density === 'oneline' || !autoFold || !input.isIdle || input.isActive) return false
+  const hasQueenWorkers =
+    input.session.lineage?.role === 'queen' && input.session.lineage.directWorkerCount > 0
+  return (
+    !hasChangeRequest &&
+    !hasQueenWorkers &&
+    gitIndicator.label === '' &&
+    worktreeDiff === null &&
+    terminalCount === 0 &&
+    input.projectLabel === '' &&
+    input.session.followUpEditHeldAt === undefined
+  )
+}
+
+function useSessionListItemViewModel(input: {
+  readonly session: SessionSummary
+  readonly sessionId: SessionId
+  readonly highlight: SessionRowHighlight
+  readonly pinnedRow: SessionPinnedRowState | undefined
+  readonly workerAttention: QueenWorkerAttention
+  readonly showLineageParent: boolean
+  readonly explicitDensity: SidebarRowDensity | undefined
+  readonly detailed: boolean
+}) {
+  const density: SidebarRowDensity = input.explicitDensity ?? (input.detailed ? 'card' : 'oneline')
+  const showTint = useSidebarViewStore((state) => state.rowDisplayPrefs.showTint)
+  const status = useSessionRowStatus(input.sessionId, input.session)
+  const pinned = resolvePinnedMeta(input.pinnedRow)
+  const isActive = input.highlight === 'active'
+  const foldedIdle = useIsFoldedQuietIdle({
+    session: input.session,
+    isIdle: status.state === 'idle',
+    isActive,
+    density,
+    projectLabel: pinned.projectLabel,
+  })
+  const isOneLine = density === 'oneline' || foldedIdle
+  const rowDescription = useSessionRowDescription({
+    session: input.session,
+    projectLabel: pinned.projectLabel,
+    status,
+    lineTwo: isOneLine ? { workerAttention: input.workerAttention } : null,
+  })
+  const presentation = resolveSessionRowPresentation({
+    highlight: input.highlight,
+    rowDescription: rowDescription ?? '',
+    density,
+    foldedIdle,
+    isAttention: status.isAttention,
+    showTint,
+  })
+  const lineage = input.session.lineage
+  return {
+    density,
+    showTint,
+    status,
+    pinned,
+    isActive,
+    foldedIdle,
+    isOneLine,
+    rowDescription,
+    presentation,
+    isQueenWithWorkers: lineage?.role === 'queen' && lineage.directWorkerCount > 0,
+    showWorkerParent: input.showLineageParent || (pinned.isPinnedRow && lineage?.role === 'worker'),
+    showShimmer: status.isInFlight && showTint && !isOneLine,
+  }
+}
+
 /**
- * A session row: status glyph, then the title line, and the detail line when its section's
- * "Detailed rows" is on (ADR 0093, decisions 13 and 19).
- *
- * One line by default: the glyph, the title, a Queen's Worker count and the time. What the second
- * line says is then the title control's accessible description, so a screen reader loses nothing.
- * Two lines give the title the line to itself, with state, phase, branch and provenance below it.
+ * Flush three-density Session row (`oneline`, `compact`, `card`) following the Signal vs. Motion
+ * colour grammar (ADR 0021 & ADR 0093, 2026-12-27 amendments).
  */
 export function SessionListItem({
   session,
   highlight = 'none',
-  variant = 'root',
   actions,
   branchDisclosure,
   isPinned = false,
   pinnedRow,
   workerAttention = NO_QUEEN_WORKER_ATTENTION,
   showLineageParent = false,
+  density: explicitDensity,
   detailed = false,
   rowProps,
 }: SessionListItemProps) {
   const descriptionId = useId()
   const sessionId = SessionId(String(session.id))
-  const status = useSessionRowStatus(sessionId, session)
   const menu = useRowContextMenu()
   const rename = useSessionTitleRename(sessionId, session.title)
-  // Resting on or focusing the row reads the Session ahead, so its first open paints at once.
   const prefetch = useSessionPrefetchIntent({ sessionId, projectPath: session.projectPath })
-  const pinned = resolvePinnedMeta(pinnedRow)
-  const hiveMeta = resolveHiveRowMeta({
+  const [workersExpanded, setWorkersExpanded] = useState(false)
+
+  const vm = useSessionListItemViewModel({
     session,
-    isPinnedRow: pinned.isPinnedRow,
+    sessionId,
+    highlight,
+    pinnedRow,
     workerAttention,
     showLineageParent,
+    explicitDensity,
+    detailed,
   })
-  const rowDescription = useSessionRowDescription({
-    session,
-    projectLabel: pinned.projectLabel,
-    status,
-    lineTwo: detailed ? null : { workerAttention },
-  })
-
-  // A type annotation rather than an assertion: React's CSSProperties does not model custom
-  // properties, and the row sets one so its glyph, label and border read the same value.
   const rowStyle: React.CSSProperties & { '--row-color': string } = {
-    '--row-color': status.rowColorVar,
+    '--row-color': vm.status.rowColorVar,
   }
-  const presentation = sessionRowPresentation(highlight, rowDescription ?? '', detailed)
-  const isActive = highlight === 'active'
 
   return (
     <li
-      aria-current={isActive ? 'true' : undefined}
-      /*
-       * The row carries the hover description for everything inside it. The stretched click target
-       * is hit-tested as part of the title control, so a title on an inner span is unreachable;
-       * a title here is found by walking ancestors.
-       */
-      title={presentation.title}
-      data-qa={presentation.testId}
+      aria-current={vm.isActive ? 'true' : undefined}
+      title={vm.presentation.title}
+      data-qa={vm.presentation.testId}
+      data-density={vm.foldedIdle ? 'folded' : vm.density}
       {...rowProps}
-      // Selecting or dragging text inside the rename field must not start a pinned-row drag.
       {...(rename.isEditing ? { draggable: false } : {})}
       data-session-id={sessionId}
       style={rowStyle}
       className={cn(
-        'group relative flex w-full items-start gap-2 py-1.5',
-        ITEM_VARIANT_CLASS[variant],
-        presentation.className,
-        // A row needing a human carries a leading border, so attention is never colour alone.
-        status.isAttention ? 'shadow-[inset_2px_0_0_var(--row-color)]' : null,
+        'group relative flex items-start gap-1.5 overflow-hidden transition-colors',
+        vm.presentation.className,
         rowProps?.className,
       )}
       onContextMenu={menu.openAtPointer}
@@ -238,45 +209,51 @@ export function SessionListItem({
       onBlur={prefetch.onBlur}
     >
       <SessionBranchDisclosureButton disclosure={branchDisclosure} />
-      {pinned.isPinnedRow ? (
-        <SessionDragGripSlot draggable={pinned.draggable} detailed={detailed} />
+      {vm.pinned.isPinnedRow ? <SessionDragGripSlot draggable={vm.pinned.draggable} /> : null}
+      {vm.isOneLine ? (
+        <SessionRowGlyph
+          StatusIcon={vm.status.StatusIcon}
+          animateClass={vm.status.animateClass}
+          hasInterruptedRun={vm.status.hasInterruptedRun}
+        />
       ) : null}
-      <SessionRowGlyph
-        StatusIcon={status.StatusIcon}
-        animateClass={status.animateClass}
-        hasInterruptedRun={status.hasInterruptedRun}
-      />
 
       <SessionRowLines
-        detailed={detailed}
         session={session}
-        status={status}
-        isActive={isActive}
+        status={vm.status}
+        layout={{ density: vm.density, foldedIdle: vm.foldedIdle, isActive: vm.isActive }}
         rename={rename}
-        onSelect={() => actions.select(sessionId)}
-        lineTwo={{
-          projectLabel: pinned.projectLabel,
-          shortcutIndex: pinned.shortcutIndex,
-          workerAttention: hiveMeta.workerAttention,
-          showLineageParent: hiveMeta.showParent,
+        onSelectSession={actions.select}
+        meta={{
+          projectLabel: vm.pinned.projectLabel,
+          shortcutIndex: vm.pinned.shortcutIndex,
+          workerAttention,
+          showLineageParent: vm.showWorkerParent,
+          descriptionId,
+          descriptionText: vm.rowDescription,
         }}
-        description={{ id: descriptionId, text: rowDescription }}
+        workers={{
+          expanded: workersExpanded,
+          onToggle: vm.isQueenWithWorkers ? () => setWorkersExpanded((prev) => !prev) : null,
+        }}
       />
 
-      {/* The rename field spans the title line; its actions would sit under its text. */}
+      {vm.showShimmer ? <span aria-hidden="true" className="sidebar-card-shimmer" /> : null}
+
       {rename.isEditing ? null : (
-        <SessionRowHoverActions onActiveBackground={highlight !== 'none'} menuOpen={menu.menuOpen}>
-          <SessionPinButton
-            isPinned={isPinned}
-            session={session}
-            onClick={(event) => {
-              event.stopPropagation()
-              actions.togglePin(sessionId)
-            }}
-          />
-          <SessionRowPopOutButton session={session} actions={actions} />
-          <SessionRowMenuTrigger session={session} onClick={menu.openUnderButton} />
-        </SessionRowHoverActions>
+        <SessionListItemHoverBar
+          session={session}
+          sessionId={sessionId}
+          status={vm.status}
+          workerAttention={workerAttention}
+          actions={actions}
+          controls={{
+            isPinned,
+            onActiveBackground: highlight !== 'none',
+            menuOpen: menu.menuOpen,
+            onOpenMenu: menu.openUnderButton,
+          }}
+        />
       )}
 
       <SessionItemContextMenu
@@ -285,7 +262,11 @@ export function SessionListItem({
         sessionId={sessionId}
         state={sessionRowMenuState(session, isPinned)}
         actions={actions}
-        commands={{ rename: rename.start, moveUp: pinned.onMoveUp, moveDown: pinned.onMoveDown }}
+        commands={{
+          rename: rename.start,
+          moveUp: vm.pinned.onMoveUp,
+          moveDown: vm.pinned.onMoveDown,
+        }}
         onClose={menu.close}
       />
     </li>
