@@ -198,6 +198,9 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // previews (#780): the JSON card, tree, parser, and attachment modal live in one lazy chunk
   // behind `USER_MESSAGE_PREVIEW_HOST` (+0 chat-ready chunks/requests; initial bytes unchanged);
   // the eager fold hook, attachment metadata preservation, and lazy slot cross one 4 KiB
-  // chat-surface quantum (871,519 bytes vs 868,352).
+  // chat-surface quantum (870,311 bytes vs 868,352), and the lazy chunk + source map cross one
+  // asset-files quantum (565 vs 564) and one asset-bytes quantum (21,455,683 vs 21,430,272).
   { name: 'renderer.chat-surface.bytes', from: 868_352, to: 872_448 },
+  { name: 'renderer.assets.files', from: 564, to: 568 },
+  { name: 'renderer.assets.bytes', from: 21_430_272, to: 21_495_808 },
 ]
