@@ -82,7 +82,10 @@ describe('StaleSessionHostNotice', () => {
     const user = userEvent.setup()
     render(<StaleSessionHostNotice />)
     publish(STALE)
-    await user.click(await screen.findByRole('button', { name: 'Dismiss notification' }))
+    const close = await screen.findByRole('button', { name: 'Dismiss notification' })
+    // The app's tooltip is drawn from the title.
+    expect(close).toHaveAttribute('title', 'Dismiss notification')
+    await user.click(close)
     publish({ stale: true, restart: { state: 'restarting' } })
     expect(screen.queryByRole('region', CARD)).not.toBeInTheDocument()
 

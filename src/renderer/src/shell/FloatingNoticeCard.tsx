@@ -117,6 +117,7 @@ export function FloatingNoticeCard({
             variant="unstyled"
             type="button"
             aria-label={close.label ?? 'Dismiss notification'}
+            title={close.label ?? 'Dismiss notification'}
             onClick={close.onClose}
             className="inline-flex size-6 cursor-pointer items-center justify-center rounded-full border border-border-light bg-bg-tertiary text-text-tertiary shadow-sm transition-colors hover:bg-bg-hover hover:text-text-primary"
           >
