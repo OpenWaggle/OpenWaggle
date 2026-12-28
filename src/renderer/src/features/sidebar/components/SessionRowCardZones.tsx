@@ -174,7 +174,7 @@ export function SessionCompactRightStatus({
           event.stopPropagation()
           onSelect()
         }}
-        className="relative z-10 inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--row-color)_16%,transparent)] px-1.5 py-px font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0"
+        className="relative z-10 inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--row-color)_16%,transparent)] px-1.5 py-px font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
         style={{ color: status.stateColorVar }}
       >
         {StatusIcon === null ? null : <StatusIcon className="size-2.5 shrink-0" />}
@@ -187,7 +187,7 @@ export function SessionCompactRightStatus({
     return (
       <span
         data-qa="sidebar-row-state"
-        className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0"
+        className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
         style={{ color: status.stateColorVar }}
       >
         <span>{liveLabel}</span>
@@ -200,7 +200,7 @@ export function SessionCompactRightStatus({
     return (
       <span
         data-qa="sidebar-row-state"
-        className="inline-flex shrink-0 items-center gap-1 font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0"
+        className="inline-flex shrink-0 items-center gap-1 font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
         style={{ color: status.stateColorVar }}
       >
         <CircleCheck aria-hidden="true" className="size-3 shrink-0" />
@@ -212,7 +212,7 @@ export function SessionCompactRightStatus({
   return (
     <span
       data-qa="sidebar-row-when"
-      className="flex-none text-xs text-text-muted tabular-nums transition-opacity group-hover:opacity-0"
+      className="flex-none text-xs text-text-muted tabular-nums transition-opacity group-hover:opacity-0 group-focus-within:opacity-0"
     >
       {formatCompactRelativeTime(session.updatedAt)}
     </span>

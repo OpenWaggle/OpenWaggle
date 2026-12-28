@@ -20,8 +20,12 @@ export function Sidebar() {
   // Each row shows its own working tree, so load status for every listed session's
   // working path (de-duplicated: local-mode sessions in one project share a tree).
   useSessionGitIndicators(controller.listedSessions)
+  const standaloneSessions = [
+    ...controller.sessionGroups.projects.flatMap((group) => group.sessions),
+    ...controller.sessionGroups.chats,
+  ]
   useAutoArchiveMergedSessions({
-    listedSessions: controller.listedSessions,
+    listedSessions: standaloneSessions,
     stateOf: controller.stateOf,
     workerAttentionOf: (queenId: string) =>
       queenWorkerAttention(controller.workerAttentionByQueen, queenId),
@@ -44,6 +48,7 @@ export function Sidebar() {
     projectPath: controller.projectPath,
     workerAttentionOf: (queenId: string) =>
       queenWorkerAttention(controller.workerAttentionByQueen, queenId),
+    stateOf: controller.stateOf,
   }
   const actions = buildSidebarActions(controller, markUnread)
   const search = useSidebarSearchList(controller)

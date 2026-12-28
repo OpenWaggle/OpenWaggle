@@ -38,7 +38,7 @@ function placePanel(panel: HTMLElement, trigger: HTMLElement, placement: Popover
     window.innerWidth - bounds.width - VIEWPORT_INSET_PX,
   )
   if (placement === 'right-start') {
-    const sidebar = trigger.closest('aside, nav[aria-label="Sidebar"]')
+    const sidebar = trigger.closest('nav[aria-label="Sidebar"]')
     const rightEdge = sidebar ? sidebar.getBoundingClientRect().right : anchor.right
     const rightLeft = rightEdge + gap + TRIGGER_GAP_PX
     const left =

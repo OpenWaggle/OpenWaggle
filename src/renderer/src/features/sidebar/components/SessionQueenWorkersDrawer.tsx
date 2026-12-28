@@ -1,12 +1,15 @@
 import type { SessionId } from '@shared/types/brand'
+import type { SessionStatus } from '@shared/types/session-status'
 import { useInfiniteQuery } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
+import { useChatStore } from '@/features/chat/state'
+import { showWholeHive } from '@/features/hive-panel'
 import { useSessionStatusStore } from '@/features/sessions/state'
-import { hiveMemberNextActor, hiveNextActorGroup } from '@/queries/session-hive-next-actor'
 import type { HiveSession } from '@/queries/session-hive-contract'
+import { hiveMemberNextActor, hiveNextActorGroup } from '@/queries/session-hive-next-actor'
 import { sessionHiveTreeQueryOptions } from '@/queries/session-hive-tree'
 import { cn } from '@/shared/lib/cn'
-import { showRightPanelSurface } from '@/shared/lib/right-panel-surfaces'
 import { Button } from '@/shared/ui/Button'
 
 const MAX_INLINE_WORKERS = 5
@@ -17,7 +20,7 @@ interface ActionableWorkerItem {
   readonly statusLabel: string
 }
 
-function isRunningWorker(session: HiveSession, liveStatus: string | undefined) {
+function isRunningWorker(session: HiveSession, liveStatus: SessionStatus | undefined) {
   if (liveStatus === 'working' || liveStatus === 'connecting' || liveStatus === 'waggle-running') {
     return true
   }
@@ -31,7 +34,7 @@ function isRunningWorker(session: HiveSession, liveStatus: string | undefined) {
  */
 function selectActionableWorkers(
   members: readonly HiveSession[],
-  statuses: ReadonlyMap<SessionId, string>,
+  statuses: ReadonlyMap<SessionId, SessionStatus>,
   phases: ReadonlyMap<SessionId, string>,
 ) {
   const needsYou: ActionableWorkerItem[] = []
@@ -40,7 +43,7 @@ function selectActionableWorkers(
   for (const member of members) {
     if (member.archived === true) continue
     const liveStatus = statuses.get(member.id)
-    const next = hiveMemberNextActor(member)
+    const next = hiveMemberNextActor(member, liveStatus)
     const group = hiveNextActorGroup(next)
     if (group === 'needs-you') {
       const label =
@@ -76,9 +79,20 @@ export function SessionQueenWorkersDrawer({
 }) {
   const statuses = useSessionStatusStore((state) => state.statuses)
   const phases = useSessionStatusStore((state) => state.phases)
+  const navigate = useNavigate()
   const treeQuery = useInfiniteQuery(sessionHiveTreeQueryOptions(queenId))
   const members = treeQuery.data?.pages.flatMap((page) => page.members) ?? []
   const actionable = selectActionableWorkers(members, statuses, phases)
+
+  function openHivePanel() {
+    showWholeHive()
+    useChatStore.getState().setActiveSession(queenId)
+    void navigate({
+      to: '/sessions/$sessionId',
+      params: { sessionId: String(queenId) },
+      search: (previous) => ({ ...previous, panel: 'hive' as const }),
+    })
+  }
 
   return (
     <div
@@ -90,6 +104,8 @@ export function SessionQueenWorkersDrawer({
           <Loader2 aria-hidden="true" className="size-3 animate-spin" />
           <span>Loading active Workers…</span>
         </div>
+      ) : treeQuery.isError ? (
+        <div className="px-1 py-0.5 text-xs text-error-text">Could not load Workers</div>
       ) : actionable.length === 0 ? (
         <div className="px-1 py-0.5 text-xs text-text-muted">No Workers running or needing you</div>
       ) : (
@@ -130,8 +146,7 @@ export function SessionQueenWorkersDrawer({
         data-qa="sidebar-queen-open-hive"
         onClick={(event) => {
           event.stopPropagation()
-          onSelectSession(queenId)
-          showRightPanelSurface('hive')
+          openHivePanel()
         }}
         className="mt-0.5 flex w-full items-center justify-between border-t border-border px-1.5 pt-1 text-left text-xs font-medium text-text-tertiary transition-colors hover:text-text-primary"
       >

@@ -24,6 +24,7 @@ const logger = createRendererLogger('pinned-sessions')
  */
 interface PinnedSessionsState {
   readonly pins: readonly PinnedSession[]
+  readonly pinsLoaded: boolean
   readonly sortMode: PinnedSortMode
   readonly loadPins: () => Promise<void>
   readonly setSortMode: (sortMode: PinnedSortMode) => void
@@ -67,11 +68,12 @@ export const usePinnedSessionsStore = create<PinnedSessionsState>()(
 
       return {
         pins: [],
+        pinsLoaded: false,
         sortMode: DEFAULT_PINNED_SORT_MODE,
 
         loadPins: async () => {
           try {
-            set({ pins: await readPinnedSessions() })
+            set({ pins: await readPinnedSessions(), pinsLoaded: true })
           } catch (error) {
             logger.warn('Failed to load pinned sessions', { error: String(error) })
           }

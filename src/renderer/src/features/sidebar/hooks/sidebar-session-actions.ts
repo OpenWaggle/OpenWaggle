@@ -25,6 +25,8 @@ interface SidebarSessionActionDeps extends SessionRemovalDeps {
   readonly selectedModel: SupportedModelId | undefined
   /** A toast that stays until dismissed, with one action. */
   readonly showPersistentToast: (data: ToastData) => void
+  /** A toast with one button that dismisses itself after 8 s. */
+  readonly showActionToast: (data: ToastData) => void
   readonly deleteSession: (
     sessionId: SessionId,
     options?: { readonly deleteSavedNotes: boolean },

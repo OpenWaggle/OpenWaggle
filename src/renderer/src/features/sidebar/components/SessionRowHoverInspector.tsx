@@ -1,4 +1,5 @@
 import type { SessionSummary } from '@shared/types/session'
+import { useNavigate } from '@tanstack/react-router'
 import {
   Archive,
   ArrowUpRight,
@@ -9,9 +10,10 @@ import {
   Split,
   Terminal,
 } from 'lucide-react'
+import { useChatStore } from '@/features/chat/state'
+import { showWholeHive } from '@/features/hive-panel'
 import { useRunningTerminalCount } from '@/features/terminal'
 import { api } from '@/shared/lib/ipc'
-import { showRightPanelSurface } from '@/shared/lib/right-panel-surfaces'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
 import {
@@ -183,6 +185,7 @@ export function SessionRowHoverInspector({
   const terminalCount = useRunningTerminalCount(String(session.id))
   const changeRequest = useSidebarChangeRequestStore((state) => state.rows.get(session.id))
   const showToast = useUIStore((state) => state.showToast)
+  const navigate = useNavigate()
 
   function copyBranch() {
     if (gitBranch === null) return
@@ -251,8 +254,13 @@ export function SessionRowHoverInspector({
           workerAttention={workerAttention}
           onOpenHive={() => {
             onClose()
-            actions.select(session.id)
-            showRightPanelSurface('hive')
+            showWholeHive()
+            useChatStore.getState().setActiveSession(session.id)
+            void navigate({
+              to: '/sessions/$sessionId',
+              params: { sessionId: String(session.id) },
+              search: (previous) => ({ ...previous, panel: 'hive' as const }),
+            })
           }}
         />
       </dl>

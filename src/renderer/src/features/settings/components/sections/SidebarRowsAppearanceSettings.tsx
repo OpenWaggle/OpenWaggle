@@ -150,9 +150,7 @@ export function SidebarRowsAppearanceSettings() {
 
       <div className="grid grid-cols-3 gap-2">
         {DENSITY_CARDS.map((card) => {
-          const active =
-            sharedDensity === card.value ||
-            (sharedDensity === null && rowDensity.projects === card.value)
+          const active = sharedDensity === card.value
           return (
             <Button
               key={card.value}
@@ -175,6 +173,13 @@ export function SidebarRowsAppearanceSettings() {
           )
         })}
       </div>
+
+      {sharedDensity === null ? (
+        <p className="text-xs text-text-muted">
+          Sections currently use per-section densities (Projects, Pinned, and Chats). Selecting a
+          preset above applies it to all three.
+        </p>
+      ) : null}
 
       <SwitchCardGroup items={TELEMETRY_SWITCHES} prefs={prefs} onToggle={setRowDisplayPref} />
       <SwitchCardGroup items={BEHAVIOUR_SWITCHES} prefs={prefs} onToggle={setRowDisplayPref} />

@@ -47,10 +47,14 @@ function TelemetryLeadMarks({
 }) {
   const visibleBranches = (session.branches ?? []).filter((b) => b.archived !== true).length
   const showScheduled = scheduledTaskName !== null && scheduledTaskName.trim() !== ''
+  const derivation = session.derivation
+  const derivationVerb = derivation?.position === 'before' ? 'Forked' : 'Cloned'
+  const derivationSource =
+    derivation === undefined ? null : (derivation.sourceTitle ?? String(derivation.sourceSessionId))
   const cloneLabel =
-    session.derivation?.sourceTitle === undefined
-      ? 'Cloned session'
-      : `Cloned from ${session.derivation.sourceTitle}`
+    derivationSource === null
+      ? `${derivationVerb} session`
+      : `${derivationVerb} from ${derivationSource}`
   return (
     <>
       <WorkerLineageMark session={session} showLineageParent={showLineageParent} />

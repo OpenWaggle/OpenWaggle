@@ -9,6 +9,7 @@ import type { SidebarRowDensity } from '../constants/sidebar-layout'
 import { useSessionGitIndicator, useSessionWorktreeDiff } from '../hooks/useSessionGitIndicators'
 import { useSessionRowDescription } from '../hooks/useSessionRowDescription'
 import { useSessionRowStatus } from '../hooks/useSessionRowStatus'
+import { PINNED_SHORTCUT_LIMIT } from '../lib/pinned-sessions'
 import { sessionRowMenuState } from '../lib/session-row-menu-state'
 import { NO_QUEEN_WORKER_ATTENTION, type QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
@@ -73,6 +74,8 @@ function useIsFoldedQuietIdle(input: {
   readonly isActive: boolean
   readonly density: SidebarRowDensity
   readonly projectLabel: string
+  readonly hasPinnedShortcut: boolean
+  readonly showWorkerParent: boolean
 }) {
   const autoFold = useSidebarViewStore((state) => state.rowDisplayPrefs.autoFoldQuietIdle)
   const gitIndicator = useSessionGitIndicator(input.session)
@@ -81,7 +84,16 @@ function useIsFoldedQuietIdle(input: {
   const hasChangeRequest = useSidebarChangeRequestStore(
     (state) => state.rows.has(input.session.id) || state.linked?.has(input.session.id) === true,
   )
-  if (input.density === 'oneline' || !autoFold || !input.isIdle || input.isActive) return false
+  if (
+    input.density === 'oneline' ||
+    !autoFold ||
+    !input.isIdle ||
+    input.isActive ||
+    input.hasPinnedShortcut ||
+    input.showWorkerParent
+  ) {
+    return false
+  }
   const hasQueenWorkers =
     input.session.lineage?.role === 'queen' && input.session.lineage.directWorkerCount > 0
   return (
@@ -110,12 +122,19 @@ function useSessionListItemViewModel(input: {
   const status = useSessionRowStatus(input.sessionId, input.session)
   const pinned = resolvePinnedMeta(input.pinnedRow)
   const isActive = input.highlight === 'active'
+  const lineage = input.session.lineage
+  const showWorkerParent =
+    input.showLineageParent || (pinned.isPinnedRow && lineage?.role === 'worker')
+  const hasPinnedShortcut =
+    pinned.shortcutIndex !== null && pinned.shortcutIndex < PINNED_SHORTCUT_LIMIT
   const foldedIdle = useIsFoldedQuietIdle({
     session: input.session,
     isIdle: status.state === 'idle',
     isActive,
     density,
     projectLabel: pinned.projectLabel,
+    hasPinnedShortcut,
+    showWorkerParent,
   })
   const isOneLine = density === 'oneline' || foldedIdle
   const rowDescription = useSessionRowDescription({
@@ -132,7 +151,6 @@ function useSessionListItemViewModel(input: {
     isAttention: status.isAttention,
     showTint,
   })
-  const lineage = input.session.lineage
   return {
     density,
     showTint,
@@ -144,7 +162,7 @@ function useSessionListItemViewModel(input: {
     rowDescription,
     presentation,
     isQueenWithWorkers: lineage?.role === 'queen' && lineage.directWorkerCount > 0,
-    showWorkerParent: input.showLineageParent || (pinned.isPinnedRow && lineage?.role === 'worker'),
+    showWorkerParent,
     showShimmer: status.isInFlight && showTint && !isOneLine,
   }
 }

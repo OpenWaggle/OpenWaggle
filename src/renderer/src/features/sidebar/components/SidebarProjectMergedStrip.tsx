@@ -1,15 +1,15 @@
+import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useQueryClient } from '@tanstack/react-query'
+import { useNavigate } from '@tanstack/react-router'
 import { Sparkles } from 'lucide-react'
+import { useState } from 'react'
 import { useChatStore } from '@/features/chat/state'
-import { useSessionStore } from '@/features/sessions/state'
-import { refreshArchivedSessions } from '@/queries/archived-sessions'
-import { api } from '@/shared/lib/ipc'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
-import { archiveWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
-import { useSidebarRowStates } from '../hooks/useSidebarRowStates'
+import { archiveMergedSessionsWithUndo } from '../hooks/sidebar-action-utils'
 import { eligibleMergedCleanupSessions } from '../lib/sidebar-merged-cleanup'
+import type { SidebarRowState } from '../lib/sidebar-row-state'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
@@ -17,26 +17,31 @@ import { useSidebarViewStore } from '../state/sidebar-view-store'
 
 /**
  * Non-intrusive inline cleanup banner under a project heading when idle unpinned Sessions have
- * merged Linked change requests (ADR 0093, 2026-12-27 amendment). One click archives them with an
- * Undo toast.
+ * merged Linked change requests (ADR 0093, 2026-12-27 amendment). One click archives them with a
+ * dismissible Undo toast.
  */
 export function SidebarProjectMergedStrip({
   sessions,
   activeSessionId,
+  stateOf,
   workerAttentionOf,
+  onArchiveSession,
 }: {
   readonly sessions: readonly SessionSummary[]
   readonly activeSessionId: string | null
+  readonly stateOf: (session: SessionSummary) => SidebarRowState
   readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention
+  readonly onArchiveSession?: (sessionId: SessionId) => void
 }) {
+  const [archiving, setArchiving] = useState(false)
   const showBanner = useSidebarViewStore((s) => s.rowDisplayPrefs.showMergedCleanupBanner)
   const autoArchive = useSidebarViewStore((s) => s.rowDisplayPrefs.autoArchiveMerged)
   const changeRequestRows = useSidebarChangeRequestStore((s) => s.rows)
   const pins = usePinnedSessionsStore((s) => s.pins)
-  const { stateOf } = useSidebarRowStates(sessions)
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
   const showToast = useUIStore((s) => s.showToast)
-  const showPersistentToast = useUIStore((s) => s.showPersistentToast)
+  const showActionToast = useUIStore((s) => s.showActionToast)
 
   if (!showBanner || autoArchive || sessions.length === 0) return null
 
@@ -59,45 +64,26 @@ export function SidebarProjectMergedStrip({
       : `${String(count)} merged change requests ready to archive`
 
   function handleArchiveAll() {
-    const ids = eligible.map((session) => session.id)
-    void Promise.all(
-      ids.map(async (sessionId) => {
-        await api.archiveSession(sessionId)
-        await archiveWorkspaceOwner(String(sessionId))
-      }),
-    )
-      .then(() =>
-        Promise.all([
-          useChatStore.getState().loadSessions(),
-          useSessionStore.getState().loadSessions(),
-          refreshArchivedSessions(queryClient),
-        ]),
-      )
-      .then(() => {
-        showPersistentToast({
-          message: `Archived ${String(ids.length)} merged session${ids.length === 1 ? '' : 's'}`,
-          dismissible: true,
-          action: {
-            label: 'Undo',
-            onClick: () => {
-              void Promise.all(ids.map((id) => api.unarchiveSession(id)))
-                .then(() =>
-                  Promise.all([
-                    useChatStore.getState().loadSessions(),
-                    useSessionStore.getState().loadSessions(),
-                    refreshArchivedSessions(queryClient),
-                  ]),
-                )
-                .catch(() => {
-                  showToast('Failed to restore archived sessions.', 'error')
-                })
-            },
-          },
-        })
-      })
-      .catch(() => {
-        showToast('Failed to archive merged sessions.', 'error')
-      })
+    if (archiving) return
+    if (eligible.length === 1 && eligible[0] !== undefined && onArchiveSession !== undefined) {
+      onArchiveSession(eligible[0].id)
+      return
+    }
+    setArchiving(true)
+    void archiveMergedSessionsWithUndo({
+      sessions: eligible,
+      verb: 'Archived',
+      queryClient,
+      showToast,
+      showActionToast,
+      onArchivedIds: (succeededIds) => {
+        const liveActive = useChatStore.getState().activeSessionId
+        if (liveActive !== null && succeededIds.some((id) => String(id) === String(liveActive))) {
+          useChatStore.getState().setActiveSession(null)
+          void navigate({ to: '/' })
+        }
+      },
+    }).finally(() => setArchiving(false))
   }
 
   return (
@@ -112,11 +98,12 @@ export function SidebarProjectMergedStrip({
       <Button
         variant="unstyled"
         type="button"
+        disabled={archiving}
         data-qa="sidebar-project-merged-archive"
         onClick={handleArchiveAll}
         className="shrink-0 rounded bg-[color-mix(in_srgb,var(--color-review)_22%,transparent)] px-1.5 py-0.5 font-semibold text-xs text-review transition-colors hover:bg-[color-mix(in_srgb,var(--color-review)_34%,transparent)]"
       >
-        Archive
+        {archiving ? 'Archiving…' : 'Archive'}
       </Button>
     </div>
   )

@@ -79,6 +79,7 @@ export function useSidebarState() {
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
   const showToast = useUIStore((s) => s.showToast)
   const showPersistentToast = useUIStore((s) => s.showPersistentToast)
+  const showActionToast = useUIStore((s) => s.showActionToast)
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   // An archive or a delete settles after the reader may have gone to a page or come back from
@@ -215,6 +216,7 @@ export function useSidebarState() {
     setSortMode,
     showToast,
     showPersistentToast,
+    showActionToast,
     sidebarOpen,
     sortMenuOpen,
     sortMode,

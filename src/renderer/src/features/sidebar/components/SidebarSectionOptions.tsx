@@ -100,6 +100,7 @@ export function SidebarDetailedRowsButton({
       onOpenChange={setOpen}
       placement="right-start"
       escapeClipping
+      role="dialog"
       className="w-56 py-1 normal-case tracking-normal"
       ariaLabel={`Row display options in ${sectionName}`}
       trigger={

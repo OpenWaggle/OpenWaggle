@@ -18,6 +18,11 @@ export function nextRunDurationMaps(input: {
   if (isInFlight && !input.runStartedAt.has(input.id)) {
     const runStartedAt = new Map(input.runStartedAt)
     runStartedAt.set(input.id, Date.now())
+    if (input.lastTurnDurationMs.has(input.id)) {
+      const lastTurnDurationMs = new Map(input.lastTurnDurationMs)
+      lastTurnDurationMs.delete(input.id)
+      return { runStartedAt, lastTurnDurationMs }
+    }
     return { runStartedAt }
   }
   if (isInFlight || !input.runStartedAt.has(input.id)) return {}
@@ -40,12 +45,14 @@ export function nextRunDurationMaps(input: {
 
 export function syncHydratedRunStart(
   runStartedAt: Map<SessionId, number>,
+  lastTurnDurationMs: Map<SessionId, number>,
   sessionId: SessionId,
   status: SessionStatus,
   fallbackStartedAt: number,
 ) {
   if (IN_FLIGHT_STATUSES.has(status)) {
-    if (runStartedAt.has(sessionId)) return false
+    const clearedDuration = lastTurnDurationMs.delete(sessionId)
+    if (runStartedAt.has(sessionId)) return clearedDuration
     runStartedAt.set(sessionId, fallbackStartedAt)
     return true
   }

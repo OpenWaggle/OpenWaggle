@@ -177,12 +177,14 @@ function hydratePersistedSession(maps: HydrationMaps, session: SessionSummary) {
     return changed
   }
   const status = statusForPersistedSession(session)
+  const runStart = session.latestRun?.updatedAt ?? Date.now()
   changed =
     syncHydratedRunStart(
       maps.runStartedAt,
+      maps.lastTurnDurationMs,
       session.id,
       status,
-      session.latestRun?.updatedAt ?? Date.now(),
+      runStart,
     ) || changed
   changed = updateProjectedStatus(maps, session, status, projectedAt) || changed
   return updateProjectedCompletion(maps, session.id, status, projectedAt) || changed
@@ -203,37 +205,30 @@ function hydratePersistedState(state: SessionStatusState, sessions: readonly Ses
   return changed ? { ...state, ...maps } : state
 }
 
+function withoutKey<V>(map: Map<SessionId, V>, id: SessionId) {
+  const copy = new Map(map)
+  copy.delete(id)
+  return copy
+}
+
 function clearStatusState(state: SessionStatusState, id: SessionId) {
-  if (
-    !state.statuses.has(id) &&
-    !state.completedAt.has(id) &&
-    !state.runStartedAt.has(id) &&
-    !state.lastTurnDurationMs.has(id) &&
-    !state.statusUpdatedAt.has(id) &&
-    !state.phases.has(id)
-  ) {
-    return state
-  }
-  const statuses = new Map(state.statuses)
-  const completedAt = new Map(state.completedAt)
-  const runStartedAt = new Map(state.runStartedAt)
-  const lastTurnDurationMs = new Map(state.lastTurnDurationMs)
-  const statusUpdatedAt = new Map(state.statusUpdatedAt)
-  const phases = new Map(state.phases)
-  statuses.delete(id)
-  completedAt.delete(id)
-  runStartedAt.delete(id)
-  lastTurnDurationMs.delete(id)
-  statusUpdatedAt.delete(id)
-  phases.delete(id)
+  const present = [
+    state.statuses,
+    state.completedAt,
+    state.runStartedAt,
+    state.lastTurnDurationMs,
+    state.statusUpdatedAt,
+    state.phases,
+  ].some((map) => map.has(id))
+  if (!present) return state
   return {
     ...state,
-    statuses,
-    completedAt,
-    runStartedAt,
-    lastTurnDurationMs,
-    statusUpdatedAt,
-    phases,
+    statuses: withoutKey(state.statuses, id),
+    completedAt: withoutKey(state.completedAt, id),
+    runStartedAt: withoutKey(state.runStartedAt, id),
+    lastTurnDurationMs: withoutKey(state.lastTurnDurationMs, id),
+    statusUpdatedAt: withoutKey(state.statusUpdatedAt, id),
+    phases: withoutKey(state.phases, id),
   }
 }
 

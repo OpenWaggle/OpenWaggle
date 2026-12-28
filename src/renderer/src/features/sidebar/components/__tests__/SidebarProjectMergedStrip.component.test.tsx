@@ -1,0 +1,139 @@
+import { SessionId } from '@shared/types/brand'
+import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
+import type { SessionSummary } from '@shared/types/session'
+import { fromPartial } from '@total-typescript/shoehorn'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useChatStore } from '@/features/chat/state'
+import { useSessionStore } from '@/features/sessions/state'
+import type { SessionChangeRequestRow } from '@/queries/linked-change-request-view'
+import { useUIStore } from '@/shell/ui-store'
+import { renderWithQueryClient } from '@/test-utils/query-test-utils'
+import { useAutoArchiveMergedSessions } from '../../hooks/useAutoArchiveMergedSessions'
+import { NO_QUEEN_WORKER_ATTENTION } from '../../lib/worker-attention'
+import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
+import { useSidebarChangeRequestStore } from '../../state/sidebar-change-request-store'
+import { DEFAULT_ROW_DISPLAY_PREFS } from '../../state/sidebar-view-fields'
+import { useSidebarViewStore } from '../../state/sidebar-view-store'
+import { SidebarProjectMergedStrip } from '../SidebarProjectMergedStrip'
+
+const { archiveSessionMock, unarchiveSessionMock, navigateMock } = vi.hoisted(() => ({
+  archiveSessionMock: vi.fn(),
+  unarchiveSessionMock: vi.fn(),
+  navigateMock: vi.fn(),
+}))
+
+vi.mock('@tanstack/react-router', () => ({
+  useNavigate: () => navigateMock,
+}))
+
+vi.mock('@/shell/workspace-panel-cleanup', () => ({
+  archiveWorkspaceOwner: vi.fn(async () => undefined),
+}))
+
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    archiveSession: archiveSessionMock,
+    unarchiveSession: unarchiveSessionMock,
+  }),
+}))
+
+const S1 = SessionId('merged-1')
+const S2 = SessionId('merged-2')
+
+function makeSession(id: SessionId) {
+  return fromPartial<SessionSummary>({
+    id,
+    title: `Session ${String(id)}`,
+    projectPath: '/repo',
+    createdAt: 1,
+    updatedAt: 2,
+  })
+}
+
+function mergedRow(sessionId: SessionId) {
+  const main = fromPartial<LinkedChangeRequestGlyph>({
+    url: `https://github.com/o/r/pull/${String(sessionId)}`,
+    number: 10,
+    state: 'merged',
+  })
+  const row: SessionChangeRequestRow = {
+    sessionId,
+    main,
+    count: 1,
+    workingWhileChecksRun: false,
+    requests: [main],
+  }
+  return row
+}
+
+function AutoArchiveHarness({ sessions }: { readonly sessions: readonly SessionSummary[] }) {
+  useAutoArchiveMergedSessions({
+    listedSessions: sessions,
+    stateOf: () => 'idle',
+    workerAttentionOf: () => NO_QUEEN_WORKER_ATTENTION,
+    activeSessionId: null,
+  })
+  return null
+}
+
+describe('SidebarProjectMergedStrip and useAutoArchiveMergedSessions', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    archiveSessionMock.mockResolvedValue(undefined)
+    unarchiveSessionMock.mockResolvedValue(undefined)
+    usePinnedSessionsStore.setState({ pins: [], pinsLoaded: true, sortMode: 'manual' })
+    useSidebarViewStore.setState({ rowDisplayPrefs: DEFAULT_ROW_DISPLAY_PREFS })
+    useSidebarChangeRequestStore.setState({
+      rows: new Map([
+        [S1, mergedRow(S1)],
+        [S2, mergedRow(S2)],
+      ]),
+      host: null,
+      linked: null,
+    })
+    useChatStore.setState({ activeSessionId: S1, loadSessions: vi.fn(async () => undefined) })
+    useSessionStore.setState({ loadSessions: vi.fn(async () => undefined) })
+    useUIStore.setState({ toastData: null, toastMessage: null })
+  })
+
+  it('archives eligible merged sessions with partial-failure resilience, leaves active session, and offers Undo', async () => {
+    archiveSessionMock.mockImplementation(async (id: SessionId) => {
+      if (id === S2) throw new Error('busy')
+    })
+
+    renderWithQueryClient(
+      <SidebarProjectMergedStrip
+        sessions={[makeSession(S1), makeSession(S2)]}
+        activeSessionId={String(S1)}
+        stateOf={() => 'idle'}
+        workerAttentionOf={() => NO_QUEEN_WORKER_ATTENTION}
+      />,
+    )
+
+    expect(screen.getByText('2 merged change requests ready to archive')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
+
+    await waitFor(() => {
+      expect(useUIStore.getState().toastData?.message).toBe('Archived 1 merged session (1 failed)')
+    })
+    expect(useChatStore.getState().activeSessionId).toBeNull()
+    expect(navigateMock).toHaveBeenCalledWith({ to: '/' })
+    expect(useUIStore.getState().toastData?.persistent).toBeUndefined()
+
+    useUIStore.getState().toastData?.action?.onClick?.()
+    await waitFor(() => expect(unarchiveSessionMock).toHaveBeenCalledWith(S1))
+  })
+
+  it('never runs auto-archive before pinsLoaded is true', async () => {
+    usePinnedSessionsStore.setState({ pins: [], pinsLoaded: false, sortMode: 'manual' })
+    useSidebarViewStore.setState({
+      rowDisplayPrefs: { ...DEFAULT_ROW_DISPLAY_PREFS, autoArchiveMerged: true },
+    })
+
+    renderWithQueryClient(<AutoArchiveHarness sessions={[makeSession(S1)]} />)
+    await Promise.resolve()
+
+    expect(archiveSessionMock).not.toHaveBeenCalled()
+  })
+})
