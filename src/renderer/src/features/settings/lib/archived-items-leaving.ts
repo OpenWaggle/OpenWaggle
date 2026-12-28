@@ -62,7 +62,8 @@ function facetsWithout(
 /**
  * The page's rows and counts without the items a restore or delete is taking out of the archive.
  * An item counts as gone from the totals when the page still lists it, or when it was chosen in
- * this same list and is not loaded: a Select all reaches rows no page has read yet.
+ * this same list without being loaded: a Select all reaches rows no page has read yet. One that was
+ * loaded and is not listed any more is out of the Host's own totals already.
  */
 export function withoutLeavingItems(
   shown: ShownArchivedItems,
@@ -79,7 +80,7 @@ export function withoutLeavingItems(
       gone.push({ ref: entry.ref, item: listed })
       continue
     }
-    if (entry.scope === scope) gone.push({ ref: entry.ref, item: entry.item })
+    if (entry.scope === scope && entry.item === null) gone.push({ ref: entry.ref, item: null })
   }
   if (gone.length === 0) return shown
   return {
