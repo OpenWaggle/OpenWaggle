@@ -85,12 +85,23 @@ describe('fetchFaviconForOrigin', () => {
     'http://169.254.169.254',
     'http://169.254.170.2',
     'http://[::ffff:169.254.169.254]',
+    'http://[64:ff9b::a9fe:a9fe]',
+    'http://[64:ff9b:1::a9fe:a9fe]',
+    'http://[2002:a9fe:a9fe::1]',
+    'http://[::a9fe:a9fe]',
+    'http://[2001::1]',
     'http://[fd00:ec2::254]',
     'http://[fe80::1]',
     'http://metadata.google.internal',
     'http://0.0.0.0:8080',
   ])('blocks unsafe or cloud-metadata origin %s', (rawOrigin) => {
     expect(normalizeFetchableFaviconOrigin(rawOrigin)).toBeNull()
+  })
+
+  it('allows loopback ::1 and non-metadata NAT64/6to4 intranet addresses', () => {
+    expect(isBlockedFaviconAddress('::1')).toBe(false)
+    expect(isBlockedFaviconAddress('64:ff9b::0a00:0105')).toBe(false)
+    expect(isBlockedFaviconAddress('2002:0a00:0105::1')).toBe(false)
   })
 
   it('fetches /favicon.ico with pinned DNS target, caches the data URL, and deduplicates callers', async () => {

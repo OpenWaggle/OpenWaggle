@@ -23,6 +23,23 @@ const IPV4_LINK_LOCAL_FIRST = 169
 const IPV4_LINK_LOCAL_SECOND = 254
 const IPV6_LINK_LOCAL_MASK = 0xffc0
 const IPV6_LINK_LOCAL_PREFIX = 0xfe80
+const IPV6_MULTICAST_MASK = 0xff00
+const IPV6_MULTICAST_PREFIX = 0xff00
+const IPV6_NAT64_FIRST = 0x0064
+const IPV6_NAT64_SECOND = 0xff9b
+const IPV6_6TO4_FIRST = 0x2002
+const IPV6_TEREDO_FIRST = 0x2001
+const IPV6_MAPPED_MARKER = 0xffff
+const IPV6_6TO4_HIGH_INDEX = 1
+const IPV6_6TO4_LOW_INDEX = 2
+const IPV6_TAIL_HIGH_INDEX = 6
+const IPV6_TAIL_LOW_INDEX = 7
+const IPV6_PREFIX_INDEX_2 = 2
+const IPV6_PREFIX_INDEX_4 = 4
+const IPV6_PREFIX_INDEX_5 = 5
+const IPV6_PREFIX_INDEX_6 = 6
+const BYTE_SHIFT = 8
+const BYTE_MASK = 0xff
 const AWS_EC2_IPV6_METADATA_HEXTETS = [0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254] as const
 const ALIBABA_METADATA_IPV4 = [100, 100, 100, 200] as const
 
@@ -58,23 +75,69 @@ function isSameAddress(left: readonly number[], right: readonly number[]) {
   return left.length === right.length && left.every((part, index) => part === right[index])
 }
 
+function isBlockedIpv4Parts(parts: readonly number[]) {
+  if (parts[0] === 0) return true
+  if (parts[0] === IPV4_LINK_LOCAL_FIRST && parts[1] === IPV4_LINK_LOCAL_SECOND) return true
+  return isSameAddress(parts, ALIBABA_METADATA_IPV4)
+}
+
+function extractEmbeddedIpv4(ipv6: readonly number[], highIndex: number, lowIndex: number) {
+  const high = ipv6[highIndex] ?? 0
+  const low = ipv6[lowIndex] ?? 0
+  return [
+    (high >>> BYTE_SHIFT) & BYTE_MASK,
+    high & BYTE_MASK,
+    (low >>> BYTE_SHIFT) & BYTE_MASK,
+    low & BYTE_MASK,
+  ]
+}
+
+function isIpv4TailEmbeddedPrefix(ipv6: readonly number[]) {
+  const isWellKnownNat64 =
+    ipv6[0] === IPV6_NAT64_FIRST &&
+    ipv6[1] === IPV6_NAT64_SECOND &&
+    ipv6.slice(IPV6_PREFIX_INDEX_2, IPV6_PREFIX_INDEX_6).every((hextet) => hextet === 0)
+  const isLocalNat64 =
+    ipv6[0] === IPV6_NAT64_FIRST && ipv6[1] === IPV6_NAT64_SECOND && ipv6[IPV6_PREFIX_INDEX_2] === 1
+  const isMapped =
+    ipv6.slice(0, IPV6_PREFIX_INDEX_5).every((hextet) => hextet === 0) &&
+    ipv6[IPV6_PREFIX_INDEX_5] === IPV6_MAPPED_MARKER
+  const isTranslated =
+    ipv6.slice(0, IPV6_PREFIX_INDEX_4).every((hextet) => hextet === 0) &&
+    ipv6[IPV6_PREFIX_INDEX_4] === IPV6_MAPPED_MARKER &&
+    ipv6[IPV6_PREFIX_INDEX_5] === 0
+  const isCompatible =
+    ipv6.slice(0, IPV6_PREFIX_INDEX_6).every((hextet) => hextet === 0) &&
+    !(ipv6[IPV6_TAIL_HIGH_INDEX] === 0 && ipv6[IPV6_TAIL_LOW_INDEX] === 1)
+  return isWellKnownNat64 || isLocalNat64 || isMapped || isTranslated || isCompatible
+}
+
+function isBlockedIpv6Hextets(ipv6: readonly number[]) {
+  if (ipv6.every((hextet) => hextet === 0)) return true
+  const first = ipv6[0] ?? 0
+  if ((first & IPV6_LINK_LOCAL_MASK) === IPV6_LINK_LOCAL_PREFIX) return true
+  if ((first & IPV6_MULTICAST_MASK) === IPV6_MULTICAST_PREFIX) return true
+  if (isSameAddress(ipv6, AWS_EC2_IPV6_METADATA_HEXTETS)) return true
+  if (first === IPV6_TEREDO_FIRST && ipv6[1] === 0) return true
+  if (first === IPV6_6TO4_FIRST) {
+    return isBlockedIpv4Parts(extractEmbeddedIpv4(ipv6, IPV6_6TO4_HIGH_INDEX, IPV6_6TO4_LOW_INDEX))
+  }
+  if (isIpv4TailEmbeddedPrefix(ipv6)) {
+    return isBlockedIpv4Parts(extractEmbeddedIpv4(ipv6, IPV6_TAIL_HIGH_INDEX, IPV6_TAIL_LOW_INDEX))
+  }
+  return false
+}
+
 export function isBlockedFaviconAddress(address: string) {
   const normalized = normalizeHostname(address)
   if (!normalized || BLOCKED_METADATA_HOSTS.has(normalized)) return true
 
   const ipv4 = parseIpv4Address(normalized) ?? parseIpv4MappedIpv6Address(normalized)
-  if (ipv4) {
-    if (ipv4[0] === 0) return true
-    if (ipv4[0] === IPV4_LINK_LOCAL_FIRST && ipv4[1] === IPV4_LINK_LOCAL_SECOND) return true
-    if (isSameAddress(ipv4, ALIBABA_METADATA_IPV4)) return true
-    return false
-  }
+  if (ipv4) return isBlockedIpv4Parts(ipv4)
 
   const ipv6 = parseIpv6Address(normalized)
   if (!ipv6) return false
-  if (ipv6.every((hextet) => hextet === 0)) return true
-  if (((ipv6[0] ?? 0) & IPV6_LINK_LOCAL_MASK) === IPV6_LINK_LOCAL_PREFIX) return true
-  return isSameAddress(ipv6, AWS_EC2_IPV6_METADATA_HEXTETS)
+  return isBlockedIpv6Hextets(ipv6)
 }
 
 function parseSafeFetchUrl(rawUrl: string) {
