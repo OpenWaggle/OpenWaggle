@@ -97,9 +97,18 @@ function classifyExpressionStep(current: ESTree.Node, parent: ESTree.Node) {
   return 'continue' as const
 }
 
+function isClassPassthroughCall(node: ESTree.CallExpression) {
+  return (
+    node.callee.type === 'MemberExpression' &&
+    !node.callee.computed &&
+    node.callee.property.type === 'Identifier' &&
+    node.callee.property.name === 'concat'
+  )
+}
+
 function classifyCallOrPropertyStep(current: ESTree.Node, parent: ESTree.Node) {
   if (parent.type === 'CallExpression') {
-    if (parent.callee === current) return 'continue' as const
+    if (parent.callee === current || isClassPassthroughCall(parent)) return 'continue' as const
     return isClassHelperCall(parent) ? ('class' as const) : ('non-class' as const)
   }
   if (parent.type === 'Property') {

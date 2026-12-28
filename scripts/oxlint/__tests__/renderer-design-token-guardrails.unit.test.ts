@@ -98,10 +98,12 @@ describe('renderer design-token guardrails', () => {
         `const badge = cn('rounded', active && 'text-3xs')`,
         `const labelClass = 'font-mono text-xxs'`,
         `const pill = 'shrink-0 rounded-sm border px-1 text-2xs'`,
+        `const joined = <div className={['text-2xs', 'flex'].filter(Boolean).join(' ')} />`,
+        `const concatted = <div className={['flex'].concat('text-2xs').join(' ')} />`,
       ].join('\n'),
     )
 
-    expect(messages).toHaveLength(4)
+    expect(messages).toHaveLength(6)
     expect(
       messages.every((message) => message.message.includes('Undefined Tailwind utility')),
     ).toBe(true)
@@ -151,6 +153,7 @@ describe('renderer design-token guardrails', () => {
         `const conditional = cn(mode === 'text-only' && 'text-xs', mode === 'bg-surface' ? 'bg-bg' : 'bg-bg-secondary')`,
         `element.style.boxSizing = 'border-box'`,
         `const streamId = \`bg-stream-\${Date.now()}\``,
+        `const modes = ['rich'].concat('text-only')`,
       ].join('\n'),
     )
 
