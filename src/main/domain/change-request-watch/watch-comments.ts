@@ -1,10 +1,12 @@
+import { isBotNotice } from './watch-bot-notices'
 import type { CommentChange, WatchState } from './watch-model'
 import type { WatchComment } from './watch-observation'
 import { oneLineOrNull, oneLineUrl } from './watch-text'
 
 /*
  * Which comments and reviews a watch reports (glossary: Change request watch): those by anyone but
- * the account the Session acts as, written since the watch last read them, that say something.
+ * the account the Session acts as, written since the watch last read them, that say something
+ * and are not a bot's notice that asks for nothing (`watch-bot-notices.ts`).
  */
 
 /** The most comment ids remembered at the newest comment time. */
@@ -39,7 +41,7 @@ export function commentFindings(
       ? []
       : sorted
           .filter((comment) => isNew(comment) && comment.author?.toLowerCase() !== self)
-          .filter(speaks)
+          .filter((comment) => speaks(comment) && !isBotNotice(comment))
           .map((comment) => ({
             kind: 'comment',
             id: comment.id,

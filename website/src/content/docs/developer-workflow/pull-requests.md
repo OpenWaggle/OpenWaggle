@@ -56,6 +56,8 @@ OpenWaggle reads the request every 2 minutes. It sends the session a message whe
 
 Your own comments and pushes, checks that are still running and changes it already reported send nothing.
 
+A bot's notice that asks for nothing sends nothing either: a CodeRabbit summary, its note that a review started, or its note that it reached its review limit, and a Vercel table where every deployment is ready, building or skipped. A CodeRabbit summary that lists a failed pre-merge check, a failed Vercel deployment, and any bot's review or comment on a line still send a message.
+
 After a push, GitHub can take a few seconds to show the new commit on the request. Until it does, the watch says nothing about checks and reads the request again about every 30 seconds, for at most 5 minutes. While it waits, it does not report the checks of the commit your push replaced. After 5 minutes it reports what GitHub shows.
 
 The message names each failed check with the last lines of its log, and quotes each comment and review with its author, file and line. It ends with what the agent should do: fix what the branch broke and answer the review comments. A message is never permission to merge, force push or dismiss a review, and the project's own rules come first. A message stays under 16 KB. When there is more, it says what it left out.
