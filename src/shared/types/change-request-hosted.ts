@@ -153,6 +153,18 @@ export interface ChangeRequestCheck {
   readonly hasLog?: boolean
   readonly rerunnable?: boolean
   /**
+   * What a `pending` check waits for when it waits on a person, not on a runner: a maintainer to
+   * approve its workflow run (a fork's or a first-time contributor's, `author` being who pushed),
+   * or a reviewer of the deployment environment its job targets. Its status stays `pending`, so a
+   * window that ignores the field shows it waiting, never failed. A watch does not count it as
+   * running and names it once per head (`watch-progress.ts`). Absent for every other check.
+   * No Local Session revision carries it: no client decodes a check exactly, so a revision-41
+   * window ignores it and a window reading an older Host finds it absent, as for `hasLog`.
+   */
+  readonly waitingOn?:
+    | { readonly kind: 'workflow-approval'; readonly author: string | null }
+    | { readonly kind: 'environment-review'; readonly environment: string | null }
+  /**
    * Set by the window, never by the Host: the row of a check re-run whose new run the host does
    * not list yet. It keeps the old run's id, so its log would be the old run's.
    */
