@@ -205,6 +205,8 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'renderer.assets.bytes', from: 21_430_272, to: 21_495_808 },
   // Every list and switch shows a change at the click, before the Host answers (after #770), on top
   // of #777: the sidebar's project archive, pins and conversation branches, and the focus that moves
-  // on when a row leaves, load with the window.
+  // on when a row leaves, load with the window, and the Follow-up queue's pending changes with the
+  // chat surface.
   { name: 'renderer.initial.bytes', from: 2_015_232, to: 2_031_616 },
+  { name: 'renderer.chat-surface.bytes', from: 872_448, to: 876_544 },
 ]
