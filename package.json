@@ -345,7 +345,7 @@
     "@earendil-works/pi-ai": {
       "@smithy/node-http-handler": "4.14.2"
     },
-    "@aws-sdk/credential-provider-node": "3.972.101"
+    "@aws-sdk/credential-provider-node": "3.973.2"
   },
   "patchedDependencies": {
     "babel-plugin-react-compiler@1.0.0": "patches/babel-plugin-react-compiler@1.0.0.patch",
