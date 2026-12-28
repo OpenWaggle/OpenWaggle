@@ -32,6 +32,14 @@ export type TreeDisplayNode =
       readonly value: unknown
     }
 
+function countOwnKeys(target: object) {
+  let count = 0
+  for (const key in target) {
+    if (Object.hasOwn(target, key)) count += 1
+  }
+  return count
+}
+
 function collectInitialOpenPaths(
   value: unknown,
   path: string,
@@ -61,11 +69,11 @@ function collectInitialOpenPaths(
     }
     return
   }
-  const keys = Object.keys(target)
-  const limit = Math.min(keys.length, MAX_INITIAL_OPEN_SCAN)
-  for (let index = 0; index < limit; index += 1) {
-    const key = keys[index]
-    if (key === undefined) continue
+  let seen = 0
+  for (const key in target) {
+    if (!Object.hasOwn(target, key)) continue
+    if (seen >= MAX_INITIAL_OPEN_SCAN || budget.remaining <= 0) break
+    seen += 1
     collectInitialOpenPaths(
       Reflect.get(target, key),
       `${path}.${key}`,
@@ -122,7 +130,7 @@ function buildSingleTreeNode(
   const container = embedded ?? (value !== null && typeof value === 'object' ? value : null)
   if (container && depth < MAX_TREE_DEPTH) {
     const isArray = Array.isArray(container)
-    const length = isArray ? container.length : Object.keys(container).length
+    const length = isArray ? container.length : countOwnKeys(container)
     const isOpen = openPaths.has(path)
     const unit = isArray ? (length === 1 ? 'item' : 'items') : length === 1 ? 'key' : 'keys'
     const summaryLabel = isArray ? `[${String(length)} ${unit}]` : `{${String(length)} ${unit}}`
@@ -180,7 +188,8 @@ function buildContainerChildren(
     return nodes
   }
 
-  for (const keyLabel of Object.keys(container)) {
+  for (const keyLabel in container) {
+    if (!Object.hasOwn(container, keyLabel)) continue
     if (counter.count >= MAX_RENDERED_TREE_NODES) {
       counter.truncated = true
       break

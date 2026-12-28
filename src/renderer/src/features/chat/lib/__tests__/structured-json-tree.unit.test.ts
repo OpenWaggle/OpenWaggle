@@ -16,4 +16,16 @@ describe('structured-json-tree', () => {
     expect(nodes).toHaveLength(MAX_RENDERED_TREE_NODES)
     expect(nodes[0]).toMatchObject({ kind: 'primitive', keyLabel: '[0]', value: 0 })
   })
+
+  it('caps rendered nodes for large objects without materializing every key', () => {
+    const largeObject = Object.fromEntries(
+      Array.from({ length: 1_000 }, (_, index) => [`key_${String(index)}`, index]),
+    )
+    const openPaths = createInitialOpenPaths(largeObject, tryParseEmbeddedJson)
+    const { nodes, truncated } = buildRootTree(largeObject, openPaths, tryParseEmbeddedJson)
+
+    expect(truncated).toBe(true)
+    expect(nodes).toHaveLength(MAX_RENDERED_TREE_NODES)
+    expect(nodes[0]).toMatchObject({ kind: 'primitive', keyLabel: 'key_0', value: 0 })
+  })
 })
