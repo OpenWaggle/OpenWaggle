@@ -2,14 +2,18 @@ import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import type { QueryClient } from '@tanstack/react-query'
 import type { useNavigate } from '@tanstack/react-router'
-import { beginSessionRemoval, useSessionStore } from '@/features/sessions/state'
+import {
+  beginSessionRemoval,
+  forgetRemovedSessions,
+  useSessionStore,
+} from '@/features/sessions/state'
 import { refreshArchivedSessions } from '@/queries/archived-sessions'
 import { api } from '@/shared/lib/ipc'
 import { archiveWorkspaceOwner } from '@/shell/workspace-panel-cleanup'
 import { rejections, settleWithConcurrency } from './session-mutation-concurrency'
 import { clearComposerDraftForSession, errorMessage } from './sidebar-action-utils'
 import { listProjectSessionSummaries } from './sidebar-project-removal-sessions'
-import { forgetRemovedSessions, withCatalogWorkers } from './sidebar-session-removal'
+import { withCatalogWorkers } from './sidebar-session-removal'
 
 /** What archiving a project's Sessions reads and moves (see `SidebarProjectActionDeps`). */
 interface ProjectArchiveDeps {
