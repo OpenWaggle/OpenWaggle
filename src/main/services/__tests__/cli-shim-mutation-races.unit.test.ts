@@ -102,12 +102,16 @@ describe('CLI shim mutation races', () => {
       const protectedPath = path.join(homeDirectory, 'protected-user-file')
       await writeFile(protectedPath, 'user-owned')
       let spawned = false
+      let delayedStatIntercepted = false
       let hostilePendingPath: string | undefined
       const { restore } = installFileSystemOverrides((node) => ({
-        stat: (candidate) =>
-          spawned && candidate === commandDirectory
-            ? Effect.sleep('500 millis').pipe(Effect.andThen(node.stat(candidate)))
-            : node.stat(candidate),
+        stat: (candidate) => {
+          if (spawned && candidate === commandDirectory) {
+            delayedStatIntercepted = true
+            return Effect.sleep('500 millis').pipe(Effect.andThen(node.stat(candidate)))
+          }
+          return node.stat(candidate)
+        },
       }))
       try {
         const current = createCliShimService({
@@ -124,8 +128,10 @@ describe('CLI shim mutation races', () => {
 
         await expect(current.install()).resolves.toMatchObject({
           ok: false,
+          error: expect.stringContaining('CLI shim mutation helper exited before ready (74).'),
           status: { state: 'not-installed' },
         })
+        expect(delayedStatIntercepted).toBe(true)
         await expect(readFile(protectedPath, 'utf8')).resolves.toBe('user-owned')
         if (!hostilePendingPath) {
           throw new Error('The test did not capture the hostile pending path.')
