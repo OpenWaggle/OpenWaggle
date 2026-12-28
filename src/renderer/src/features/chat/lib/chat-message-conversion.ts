@@ -49,10 +49,24 @@ export function messagePartToUIParts(part: MessagePart) {
       return message
     })
     .with('attachment', (value) => {
+      const { id, kind, name, mimeType, sizeBytes, origin, extractedText } = value.attachment
+      const hasPreviewableText = kind !== 'image' && extractedText.trim().length > 0
       const message: UIMessage['parts'] = [
         {
           type: 'text',
           content: formatAttachmentPreview(value.attachment),
+          ...(hasPreviewableText
+            ? {
+                attachment: {
+                  id,
+                  name,
+                  mimeType,
+                  sizeBytes,
+                  ...(origin === undefined ? {} : { origin }),
+                  extractedText,
+                },
+              }
+            : {}),
         },
       ]
       return message

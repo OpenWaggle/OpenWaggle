@@ -1,4 +1,4 @@
-import type { MessageScheduledTaskOrigin } from './agent'
+import type { AttachmentOrigin, MessageScheduledTaskOrigin } from './agent'
 import type { MessageChangeRequestWatchOrigin } from './change-request-watch'
 import type { SessionId } from './brand'
 import type { MemoryTranscriptMarker } from './memory'
@@ -7,9 +7,19 @@ import type { WaggleInvocationMetadata } from './waggle'
 
 export type ChatMessageRole = 'system' | 'user' | 'assistant'
 
+export interface ChatAttachmentPreview {
+  readonly id?: string
+  readonly name: string
+  readonly mimeType?: string
+  readonly sizeBytes?: number
+  readonly origin?: AttachmentOrigin
+  readonly extractedText?: string
+}
+
 export interface ChatTextPart {
   readonly type: 'text'
   readonly content: string
+  readonly attachment?: ChatAttachmentPreview
 }
 
 export interface ChatThinkingPart {
