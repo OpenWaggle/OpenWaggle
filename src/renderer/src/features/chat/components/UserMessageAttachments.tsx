@@ -1,8 +1,11 @@
-import type { UIMessage } from '@shared/types/chat-ui'
+import type { ChatAttachmentPreview, UIMessage } from '@shared/types/chat-ui'
 import { isVideoFileName } from '@shared/utils/attachment-limits'
 import { FileDown, FileText, Image, Video } from 'lucide-react'
+import { useState } from 'react'
 import { ATTACHMENT_TEXT_PREFIX } from '@/features/chat/lib/useAgentChat.utils'
 import { cn } from '@/shared/lib/cn'
+import { Button } from '@/shared/ui/Button'
+import { AttachmentPreviewModal } from './AttachmentPreviewModal'
 
 // The files a user message carries, as text parts the bubble shows as chips rather than prose.
 
@@ -56,16 +59,37 @@ function AttachmentIcon({ name }: { readonly name: string }) {
   return <FileText className="size-3.5 shrink-0 text-text-tertiary" />
 }
 
-function AttachmentChip({ name }: { readonly name: string }) {
+function AttachmentChip({
+  name,
+  onPreview,
+}: {
+  readonly name: string
+  readonly onPreview?: () => void
+}) {
+  const chipClass = cn(
+    'inline-flex items-center gap-1.5 rounded-md border border-border',
+    'bg-bg-tertiary px-2 py-1 text-xs text-text-secondary',
+  )
+  if (onPreview) {
+    return (
+      <Button
+        variant="unstyled"
+        aria-label={`Preview ${name}`}
+        onClick={onPreview}
+        className={cn(
+          chipClass,
+          'cursor-pointer transition-colors hover:border-border-light hover:bg-bg-hover hover:text-text-primary',
+        )}
+      >
+        <AttachmentIcon name={name} />
+        <span className="max-w-50 truncate">{name}</span>
+      </Button>
+    )
+  }
   return (
-    <div
-      className={cn(
-        'inline-flex items-center gap-1.5 rounded-md border border-border',
-        'bg-bg-tertiary px-2 py-1 text-xs text-text-secondary',
-      )}
-    >
+    <div className={chipClass}>
       <AttachmentIcon name={name} />
-      <span className="truncate max-w-50">{name}</span>
+      <span className="max-w-50 truncate">{name}</span>
     </div>
   )
 }
@@ -104,19 +128,41 @@ export function UserMessageAttachmentChips({
   readonly messageId: string
   readonly parts: readonly Extract<UIMessage['parts'][number], { type: 'text' }>[]
 }) {
+  const [previewAttachment, setPreviewAttachment] = useState<ChatAttachmentPreview | null>(null)
+
   if (parts.length === 0) return null
   // A message can attach the same file twice: each chip's key counts the copies before it.
   const copies = new Map<string, number>()
   const chips = parts.map((part) => {
     const copy = (copies.get(part.content) ?? 0) + 1
     copies.set(part.content, copy)
-    return { key: `${messageId}-attachment-${part.content}-${String(copy)}`, content: part.content }
+    const name = part.attachment?.name ?? parseAttachmentName(part.content)
+    const previewable = part.attachment?.extractedText?.trim() ? part.attachment : undefined
+    return {
+      key: `${messageId}-attachment-${part.content}-${String(copy)}`,
+      name,
+      previewable,
+    }
   })
   return (
-    <div className="mt-2 flex flex-wrap gap-1.5 first:mt-0">
-      {chips.map((chip) => (
-        <AttachmentChip key={chip.key} name={parseAttachmentName(chip.content)} />
-      ))}
-    </div>
+    <>
+      <div className="mt-2 flex flex-wrap gap-1.5 first:mt-0">
+        {chips.map((chip) => (
+          <AttachmentChip
+            key={chip.key}
+            name={chip.name}
+            {...(chip.previewable
+              ? { onPreview: () => setPreviewAttachment(chip.previewable ?? null) }
+              : {})}
+          />
+        ))}
+      </div>
+      {previewAttachment ? (
+        <AttachmentPreviewModal
+          attachment={previewAttachment}
+          onClose={() => setPreviewAttachment(null)}
+        />
+      ) : null}
+    </>
   )
 }

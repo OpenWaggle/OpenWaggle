@@ -26,7 +26,8 @@ The “Audited gap” column records the pre-implementation baseline found durin
 | --- | --- | --- | --- |
 | Chat | `StreamingText` / `IncrementalMarkdown` assistant Markdown | Shiki exists, but uses a renderer singleton, fixed theme, and mixed completed-prefix/tail paths | Markdown adapter that freezes completed prefixes and sends only the bounded active tail through the cancellable worker with the active theme |
 | Chat | Branch and compaction summaries | Reuse `StreamingText` and inherit its limitations | Same Markdown adapter and scheduling rules as assistant messages |
-| Chat | `UserMessageBubble` Markdown | Safe Markdown but fenced code is not grammar-highlighted | Same Markdown adapter; preserve composer-reference handling and Markdown safety |
+| Chat | `UserMessageBubble` Markdown & inline JSON | Safe Markdown but fenced code is not grammar-highlighted | Same Markdown adapter; preserve composer-reference handling and Markdown safety. Narrow user-message exception: standalone or trailing unfenced JSON objects/arrays render as a collapsible `StructuredJsonCard` (Tree + `StructuredPayload` Source, with Tree unwrapping JSON-encoded string values), while tall prose folds by height without mutating the underlying prompt |
+| Chat | `AttachmentPreviewModal` (non-image attachment chips) | Non-image attachment chips were static labels with no inline inspection | Clicking a chip with persisted `extractedText` opens a `ModalDialog` resolved by filename/media type (`StructuredJsonCard` for `.json`, Markdown for `.md`, `SyntaxBlock` for known code extensions, `PlainTextBlock` otherwise, with a truncation notice past 12,000 characters) |
 | Chat tools | Bash command arguments | Styled monospace only | Syntax block with explicit Shell/Bash identity; command output remains plain/ANSI |
 | Chat tools | File-content arguments and `read` results | Ad hoc fence construction and local size cutoff | Source view using path association, shared tier policy, and visible Plain Text fallback |
 | Chat tools | Generic object/array arguments and results | Repeated `JSON.stringify` plus raw `<pre>` | Structured payload adapter with JSON source; strings remain plain unless metadata identifies a language/media type |
@@ -74,7 +75,7 @@ Adapters resolve language in this order:
 6. typed serializer identity such as JSON;
 7. visible Plain Text fallback.
 
-Arbitrary string content is never sniffed into JSON, source code, or a semantic language merely because parsing happens to succeed. User overrides and project associations follow ADR 0027.
+Arbitrary string content in logs, errors, and tool output is never sniffed into JSON, source code, or a semantic language merely because parsing happens to succeed. The one deliberate exception is `UserMessageBubble`, which presents standalone or trailing unfenced JSON objects/arrays in user prompts through `StructuredJsonCard` (presentation-only; the underlying message text sent to Pi, copied, edited, or forked stays untouched). User overrides and project associations follow ADR 0027.
 
 ## Enforcement And Acceptance
 
