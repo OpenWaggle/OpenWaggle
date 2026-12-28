@@ -2,7 +2,7 @@ import remarkParse from 'remark-parse'
 import { unified } from 'unified'
 
 /**
- * The entry the main build emits markdown-parser-module.js from (markdown-parser-module-file.ts).
+ * The entry the main build emits markdown-parser-module.js from (main-lazy-module-file-names.ts).
  * It does nothing when loaded: the parser is made on the first parse, so the main build can drop
  * this module from the main bundle (markdown-parser.ts imports it only for code that runs unbuilt).
  */

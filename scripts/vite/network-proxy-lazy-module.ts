@@ -1,8 +1,6 @@
 import path from 'node:path'
-import {
-  NETWORK_PROXY_MODULE_FILE_NAME,
-  NETWORK_PROXY_PEER_SOURCES,
-} from '../../src/main/adapters/network-proxy/network-proxy-module-file'
+import { NETWORK_PROXY_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
+import { NETWORK_PROXY_PEER_SOURCES } from '../../src/main/adapters/network-proxy/network-proxy-module-file'
 import type { MainLazyModule } from './main-lazy-modules'
 
 /**

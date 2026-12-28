@@ -31,10 +31,21 @@ export const HOST_SHUTDOWN_CALLER_ID = 'local-user:host-shutdown'
  */
 export const APP_UPDATE_CALLER_ID = 'local-user:app-update'
 
-/** Who may stop a Run in-process: the desktop user, the app's update, or the Host shutting down. */
+/**
+ * The Host stopping Runs for a Session Host restart the person asked for (ADR 0110). It acts with
+ * the person's authority (`local-user:`), and the transcript names the restart as what stopped
+ * the Run.
+ */
+export const HOST_RESTART_CALLER_ID = 'local-user:host-restart'
+
+/**
+ * Who may stop a Run in-process: the desktop user, the app's update, a Session Host restart, or
+ * the Host shutting down.
+ */
 export type InProcessInterruptCallerId =
   | 'gui:local-user'
   | typeof APP_UPDATE_CALLER_ID
+  | typeof HOST_RESTART_CALLER_ID
   | typeof HOST_SHUTDOWN_CALLER_ID
 
 export function isProfileCallerId(callerId: string) {
@@ -159,6 +170,7 @@ export function runStarterOf(intent: {
 export type RunStopperCaller =
   | { readonly kind: 'user' }
   | { readonly kind: 'app-update' }
+  | { readonly kind: 'host-restart' }
   | { readonly kind: 'session-agent'; readonly sessionId: string }
   | { readonly kind: 'profile'; readonly profileId: string }
   | { readonly kind: 'mcp-client' }
@@ -173,14 +185,16 @@ export function runStopperCallerOf(callerId: string) {
   const caller: RunStopperCaller | undefined =
     callerId === APP_UPDATE_CALLER_ID
       ? { kind: 'app-update' }
-      : isLocalUserCallerId(callerId)
-        ? { kind: 'user' }
-        : agent
-          ? { kind: 'session-agent', sessionId: agent.sessionId }
-          : profileId !== undefined
-            ? { kind: 'profile', profileId }
-            : isTransientMcpCallerId(callerId)
-              ? { kind: 'mcp-client' }
-              : undefined
+      : callerId === HOST_RESTART_CALLER_ID
+        ? { kind: 'host-restart' }
+        : isLocalUserCallerId(callerId)
+          ? { kind: 'user' }
+          : agent
+            ? { kind: 'session-agent', sessionId: agent.sessionId }
+            : profileId !== undefined
+              ? { kind: 'profile', profileId }
+              : isTransientMcpCallerId(callerId)
+                ? { kind: 'mcp-client' }
+                : undefined
   return caller
 }

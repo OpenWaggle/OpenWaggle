@@ -15,7 +15,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const HTTP_SERVER_MODULE_FILE_NAME = 'http-server-module.js'
 
 /** Packages loaded lazily and handed to the file instead of bundling them twice. */
 export const HTTP_SERVER_PEER_PACKAGES = ['ws'] as const

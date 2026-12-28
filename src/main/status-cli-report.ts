@@ -43,6 +43,12 @@ export type StatusReport =
         readonly state: 'running'
         readonly hostInstanceId: string
         readonly protocolRevision: number
+        /**
+         * The Host can no longer look up your user while this terminal can: it outlived the macOS
+         * login it started in (ADR 0110). Absent when it was not checked: with an access
+         * profile, or when the Host did not answer its status.
+         */
+        readonly stale?: boolean
       }
       readonly activeRuns: readonly StatusActiveRun[]
       /**
@@ -95,6 +101,10 @@ function scheduledTaskLines(tasks: readonly ScheduledTaskStatusSummary[] | null 
   ]
 }
 
+/** What `status` says about a stale Host (ADR 0110). */
+export const STALE_HOST_TEXT =
+  '  It still runs from a macOS login that has ended, so it can no longer look up your user: git, GitHub and stored accounts fail in its Runs. Run openwaggle host restart.'
+
 export function formatStatusReport(report: StatusReport, now: number) {
   const lines = [`OpenWaggle ${report.version}`]
   if (report.host.state === 'not-running') {
@@ -108,7 +118,11 @@ export function formatStatusReport(report: StatusReport, now: number) {
     )
     return lines.join('\n')
   }
-  lines.push('Session Host: running')
+  lines.push(
+    report.host.stale === true
+      ? `Session Host: running, but stale\n${STALE_HOST_TEXT}`
+      : 'Session Host: running',
+  )
   const activeRuns = 'activeRuns' in report ? report.activeRuns : []
   lines.push(...scheduledTaskLines('scheduledTasks' in report ? report.scheduledTasks : undefined))
   if (activeRuns.length === 0) {

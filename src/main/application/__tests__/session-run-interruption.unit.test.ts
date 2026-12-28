@@ -28,10 +28,12 @@ vi.mock('../../logger', () => ({
 
 import {
   APP_UPDATE_CALLER_ID,
+  HOST_RESTART_CALLER_ID,
   HOST_SHUTDOWN_CALLER_ID,
 } from '../../domain/session-control/root-session-project-reach'
 import {
   interruptAllSessionRuns,
+  interruptAllSessionRunsForRestart,
   interruptAllSessionRunsForUpdate,
 } from '../session-run-interruption'
 
@@ -135,6 +137,28 @@ describe('interrupting every Run at a drain deadline', () => {
       .filter((input) => contract(input.payload) === 'session-control-v2')
       .map((input) => input.caller)
     expect(callers).toEqual([{ callerId: APP_UPDATE_CALLER_ID }])
+  })
+
+  // ADR 0110: the transcript says the Session Host restart stopped the Run, not the person.
+  it('stops every Run as the Session Host restart, even when one cannot be stopped', async () => {
+    mocks.activities.mockReturnValue([{ sessionId: 'session-a' }, { sessionId: 'session-b' }])
+    mocks.dispatch.mockImplementation(({ payload }) => {
+      if (contract(payload) === 'session-query-v2') {
+        if (sessionOf(payload) === 'session-a') throw new Error('Session store is busy')
+        return statusResponse('run-b')
+      }
+      return { contract: 'session-control-v2', response: {} }
+    })
+
+    await expect(
+      runWithoutRequirements(interruptAllSessionRunsForRestart()),
+    ).resolves.toBeUndefined()
+
+    const callers = mocks.dispatch.mock.calls
+      .map(([input]) => input)
+      .filter((input) => contract(input.payload) === 'session-control-v2')
+      .map((input) => input.caller)
+    expect(callers).toEqual([{ callerId: HOST_RESTART_CALLER_ID }])
   })
 
   // Review of #670: Restart now refused to install over a Run it could not stop, and still does.

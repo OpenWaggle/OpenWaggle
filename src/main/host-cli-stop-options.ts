@@ -6,12 +6,15 @@ import { positiveInteger } from './sessions-cli-arguments'
 /** How long `host stop --wait` waits by default. */
 export const HOST_STOP_DEFAULT_TIMEOUT_MS = 120_000
 
-/** `host stop` needs the local user's authority, which an access profile never has. */
-export function refuseAccessProfile(profile: string | undefined) {
+/** `host stop` and `host restart` need the local user's authority, which a profile never has. */
+export function refuseAccessProfile(
+  profile: string | undefined,
+  command: 'host stop' | 'host restart' = 'host stop',
+) {
   if (!profile) return
   throw new CliError(
     'authorization',
-    "'host stop' requires the local user's authorization and cannot use an access profile. Unset OPENWAGGLE_PROFILE and try again.",
+    `'${command}' requires the local user's authorization and cannot use an access profile. Unset OPENWAGGLE_PROFILE and try again.`,
   )
 }
 
@@ -42,7 +45,7 @@ export function waitTimeout(parsed: ParsedArguments) {
  */
 export function unsupportedHostCommand(command: string, rest: readonly string[]) {
   if (command !== 'run') {
-    return `Unsupported OpenWaggle host command: ${command}. Expected status, start, stop or run.`
+    return `Unsupported OpenWaggle host command: ${command}. Expected status, start, stop, restart or run.`
   }
   if (rest.length > 0) return `openwaggle host run takes no options; got ${rest.join(' ')}.`
   return 'openwaggle host run is for the standalone Session Host for Linux servers; this OpenWaggle starts its Host on demand. Use openwaggle host start to start it now.'

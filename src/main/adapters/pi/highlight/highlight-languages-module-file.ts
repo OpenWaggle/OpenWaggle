@@ -8,7 +8,6 @@
  *
  * The build scripts import this module, so it imports nothing.
  */
-export const HIGHLIGHT_LANGUAGES_MODULE_FILE_NAME = 'highlight-languages-module.js'
 
 /**
  * How the file's entry (highlight-languages-module-entry.ts) names highlight.js's core and the

@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { loadFastGlobModule } from '../../src/main/adapters/fast-glob/fast-glob'
-import { FAST_GLOB_MODULE_FILE_NAME } from '../../src/main/adapters/fast-glob/fast-glob-module-file'
+import { FAST_GLOB_MODULE_FILE_NAME } from '../../src/main/utils/main-lazy-module-file-names'
 import { FAST_GLOB_LAZY_MODULE, isFastGlobSyncFile } from '../vite/fast-glob-lazy-module'
 import { buildMainLazyModules, MAIN_LAZY_MODULES } from '../vite/main-lazy-modules'
 

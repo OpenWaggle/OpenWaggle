@@ -17,9 +17,11 @@ import type { AddressInfo } from 'node:net'
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { GOOGLE_GENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/google-genai/google-genai-module-file'
-import { OPENAI_MODULE_FILE_NAME } from '../../src/main/adapters/pi/openai/openai-module-file'
-import { PI_PROVIDER_APIS_MODULE_FILE_NAME } from '../../src/main/adapters/pi/provider-apis/pi-provider-apis-module-file'
+import {
+  GOOGLE_GENAI_MODULE_FILE_NAME,
+  OPENAI_MODULE_FILE_NAME,
+  PI_PROVIDER_APIS_MODULE_FILE_NAME,
+} from '../../src/main/utils/main-lazy-module-file-names'
 import { ANTHROPIC_CASE, ANTHROPIC_STRICT_TOOLS_CASE } from './pi-main-bundle-anthropic-smoke'
 
 const loadPi = () => import('@earendil-works/pi-coding-agent')

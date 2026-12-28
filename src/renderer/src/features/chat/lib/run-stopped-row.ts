@@ -9,6 +9,7 @@ export function runStoppedLabel(stopper: SessionRunStopper) {
   return matchBy(stopper, 'kind')
     .with('user', () => 'Stopped by you')
     .with('app-update', () => 'Stopped by the app update')
+    .with('host-restart', () => 'Stopped by the Session Host restart')
     .with('queen', () => 'Interrupted by the Queen')
     .with('session', ({ title }) =>
       title?.trim() ? `Interrupted by ${title.trim()}` : 'Interrupted by another session',

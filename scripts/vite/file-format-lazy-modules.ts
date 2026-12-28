@@ -1,10 +1,12 @@
 import path from 'node:path'
 import type { Plugin } from 'vite'
-import { JSZIP_MODULE_FILE_NAME } from '../../src/main/adapters/jszip/jszip-module-file'
-import { MARKDOWN_PARSER_MODULE_FILE_NAME } from '../../src/main/adapters/markdown-parser/markdown-parser-module-file'
-import { PLIST_MODULE_FILE_NAME } from '../../src/main/adapters/plist/plist-module-file'
-import { TOML_MODULE_FILE_NAME } from '../../src/main/adapters/toml/toml-module-file'
-import { YAUZL_MODULE_FILE_NAME } from '../../src/main/adapters/yauzl/yauzl-module-file'
+import {
+  JSZIP_MODULE_FILE_NAME,
+  MARKDOWN_PARSER_MODULE_FILE_NAME,
+  PLIST_MODULE_FILE_NAME,
+  TOML_MODULE_FILE_NAME,
+  YAUZL_MODULE_FILE_NAME,
+} from '../../src/main/utils/main-lazy-module-file-names'
 import type { MainLazyModule } from './main-lazy-modules'
 
 const PLIST_XMLBUILDER_STAND_IN_ID = '\0openwaggle-plist-xmlbuilder-stand-in'
@@ -46,7 +48,7 @@ function plistXmlBuilderStandInPlugin() {
  * requires the file in a built app and uses the package anywhere else (`__OW_MAIN_LAZY_MODULES__`).
  */
 
-/** The plist parser (src/main/adapters/plist/plist-module-file.ts) with the XML parser it brings. */
+/** The plist parser (src/main/utils/main-lazy-module-file-names.ts) with the XML parser it brings. */
 export const PLIST_LAZY_MODULE: MainLazyModule = {
   entry: path.resolve('src/main/adapters/plist/plist-module-entry.ts'),
   fileName: PLIST_MODULE_FILE_NAME,
@@ -55,7 +57,7 @@ export const PLIST_LAZY_MODULE: MainLazyModule = {
   plugins: [plistXmlBuilderStandInPlugin()],
 }
 
-/** JSZip (src/main/adapters/jszip/jszip-module-file.ts) with the deflate and promise packages only it brings. */
+/** JSZip (src/main/utils/main-lazy-module-file-names.ts) with the deflate and promise packages only it brings. */
 export const JSZIP_LAZY_MODULE: MainLazyModule = {
   entry: path.resolve('src/main/adapters/jszip/jszip-module-entry.ts'),
   fileName: JSZIP_MODULE_FILE_NAME,
@@ -64,7 +66,7 @@ export const JSZIP_LAZY_MODULE: MainLazyModule = {
 }
 
 /**
- * remark's Markdown parser (src/main/adapters/markdown-parser/markdown-parser-module-file.ts) with
+ * remark's Markdown parser (src/main/utils/main-lazy-module-file-names.ts) with
  * the micromark and mdast packages it brings. The renderer bundles its own copy.
  */
 export const MARKDOWN_PARSER_LAZY_MODULE: MainLazyModule = {
@@ -81,7 +83,7 @@ export const MARKDOWN_PARSER_LAZY_MODULE: MainLazyModule = {
   ],
 }
 
-/** yauzl (src/main/adapters/yauzl/yauzl-module-file.ts), for Office attachments and MCP bundles. */
+/** yauzl (src/main/utils/main-lazy-module-file-names.ts), for Office attachments and MCP bundles. */
 export const YAUZL_LAZY_MODULE: MainLazyModule = {
   entry: path.resolve('src/main/adapters/yauzl/yauzl-module-entry.ts'),
   fileName: YAUZL_MODULE_FILE_NAME,
@@ -89,7 +91,7 @@ export const YAUZL_LAZY_MODULE: MainLazyModule = {
   owns: ['yauzl', 'pend'],
 }
 
-/** smol-toml (src/main/adapters/toml/toml-module-file.ts), for Cargo, Hatch and Codex config files. */
+/** smol-toml (src/main/utils/main-lazy-module-file-names.ts), for Cargo, Hatch and Codex config files. */
 export const TOML_LAZY_MODULE: MainLazyModule = {
   entry: path.resolve('src/main/adapters/toml/toml-module-entry.ts'),
   fileName: TOML_MODULE_FILE_NAME,

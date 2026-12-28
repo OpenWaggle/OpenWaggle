@@ -136,6 +136,7 @@ ADRs live in `docs/adr/`. They explain why major architectural decisions were ma
 - `docs/adr/0107-one-host-wide-proxy-from-pis-httpproxy-setting-or-the-shells-proxy-variables.md`
 - `docs/adr/0108-the-pull-requests-page-writes-through-one-channel-pinned-to-the-head-and-the-host-fetches-its-images.md`
 - `docs/adr/0109-tanstack-source-and-gitlab-run-on-the-provider-contract.md`
+- `docs/adr/0110-a-stale-session-host-is-found-by-its-user-lookup-and-a-restart-may-kill-it.md`
 
 ## Testing
 
