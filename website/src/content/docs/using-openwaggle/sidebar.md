@@ -142,7 +142,7 @@ Rows that need your action, in the **Needs you**, **Interrupted** or **Error** s
 
 Each of **Pinned**, **Projects** and **Chats** has a **Row display options** button on its heading. Clicking it opens a panel beside the sidebar so you can watch rows update as you pick **1-Line**, **Compact** or **3-Zone**, toggle **Auto-fold quiet idle**, **Worktree diff (+/−)** and **Status tint & shimmer**, or jump to **Settings > Appearance > Sidebar session rows** for every display and merged-request cleanup option.
 
-![The jotter project with Detailed rows on and outlined, its sessions showing Error, Working, Input, Done and Interrupted with their branches](/screenshots/sidebar-states.png)
+![The jotter project showing 3-Zone session cards for Error, Working, Needs you, Done and Interrupted with their branches](/screenshots/sidebar-states.png)
 
 | State | Meaning |
 |-------|---------|

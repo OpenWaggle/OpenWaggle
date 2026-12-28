@@ -210,7 +210,12 @@ export function QueenSummaryPill({
   readonly onToggle: (() => void) | null
 }) {
   const needYou = attention.needYou
-  const label = needYou > 0 ? `${lineageTitle} · ${String(needYou)} need you` : lineageTitle
+  const waiting = attention.waiting
+  const details = [
+    needYou > 0 ? `${String(needYou)} need you` : null,
+    waiting > 0 ? `${String(waiting)} waiting` : null,
+  ].filter(Boolean)
+  const label = details.length > 0 ? `${lineageTitle} · ${details.join(', ')}` : lineageTitle
   const pillClass = cn(
     'relative z-10 inline-flex h-4.5 shrink-0 items-center gap-1 rounded border px-1 text-xs tabular-nums transition-colors',
     needYou > 0

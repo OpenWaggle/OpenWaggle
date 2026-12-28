@@ -6,6 +6,7 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
+import { useSessionPopOutStore } from '@/features/session-pop-out/state'
 import { useSessionStore } from '@/features/sessions/state'
 import type { SessionChangeRequestRow } from '@/queries/linked-change-request-view'
 import { createRendererQueryClient } from '@/queries/query-client'
@@ -97,6 +98,7 @@ describe('SidebarProjectMergedStrip and useAutoArchiveMergedSessions', () => {
     unarchiveSessionMock.mockResolvedValue(undefined)
     archiveWorkspaceOwnerMock.mockResolvedValue(undefined)
     usePinnedSessionsStore.setState({ pins: [], pinsLoaded: true, sortMode: 'manual' })
+    useSessionPopOutStore.setState({ poppedOutSessionId: null, known: true })
     useSidebarViewStore.setState({ rowDisplayPrefs: DEFAULT_ROW_DISPLAY_PREFS })
     useSidebarChangeRequestStore.setState({
       rows: new Map([
@@ -196,15 +198,27 @@ describe('SidebarProjectMergedStrip and useAutoArchiveMergedSessions', () => {
     expect(navigateMock).not.toHaveBeenCalled()
   })
 
-  it('never runs auto-archive before pinsLoaded is true', async () => {
+  it('never runs auto-archive before pinsLoaded is true or pop-out state is known, and skips popped-out sessions', async () => {
     usePinnedSessionsStore.setState({ pins: [], pinsLoaded: false, sortMode: 'manual' })
     useSidebarViewStore.setState({
       rowDisplayPrefs: { ...DEFAULT_ROW_DISPLAY_PREFS, autoArchiveMerged: true },
     })
 
+    const first = renderWithQueryClient(<AutoArchiveHarness sessions={[makeSession(S1)]} />)
+    await Promise.resolve()
+    expect(archiveSessionMock).not.toHaveBeenCalled()
+    first.unmount()
+
+    usePinnedSessionsStore.setState({ pins: [], pinsLoaded: true, sortMode: 'manual' })
+    useSessionPopOutStore.setState({ poppedOutSessionId: null, known: false })
+    const second = renderWithQueryClient(<AutoArchiveHarness sessions={[makeSession(S1)]} />)
+    await Promise.resolve()
+    expect(archiveSessionMock).not.toHaveBeenCalled()
+    second.unmount()
+
+    useSessionPopOutStore.setState({ poppedOutSessionId: S1, known: true })
     renderWithQueryClient(<AutoArchiveHarness sessions={[makeSession(S1)]} />)
     await Promise.resolve()
-
     expect(archiveSessionMock).not.toHaveBeenCalled()
   })
 

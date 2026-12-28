@@ -1,10 +1,13 @@
 import type { SessionSummary } from '@shared/types/session'
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useEffectEvent, useRef } from 'react'
+import { useChatStore } from '@/features/chat/state'
+import { usePoppedOutSessionState } from '@/features/session-pop-out'
+import { useSessionStore } from '@/features/sessions/state'
 import { useUIStore } from '@/shell/ui-store'
 import { eligibleMergedCleanupSessions } from '../lib/sidebar-merged-cleanup'
 import type { SidebarRowState } from '../lib/sidebar-row-state'
-import type { QueenWorkerAttention } from '../lib/worker-attention'
+import { hiveHomeQueenId, type QueenWorkerAttention } from '../lib/worker-attention'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
@@ -26,13 +29,23 @@ export function useAutoArchiveMergedSessions(input: {
   const changeRequestRows = useSidebarChangeRequestStore((s) => s.rows)
   const pins = usePinnedSessionsStore((s) => s.pins)
   const pinsLoaded = usePinnedSessionsStore((s) => s.pinsLoaded)
+  const { poppedOutSessionId, known: popOutKnown } = usePoppedOutSessionState()
+  const chatSessions = useChatStore((s) => s.sessions)
+  const catalogSessions = useSessionStore((s) => s.sessions)
   const queryClient = useQueryClient()
   const showToast = useUIStore((s) => s.showToast)
   const showActionToast = useUIStore((s) => s.showActionToast)
   const attemptedRef = useRef<Set<string>>(new Set())
 
   const pinnedSessionIds = new Set(pins.map((pin) => String(pin.sessionId)))
-  const ready = enabled && pinsLoaded
+  const poppedOutKey = poppedOutSessionId === null ? null : String(poppedOutSessionId)
+  const poppedOutSession =
+    poppedOutKey === null
+      ? undefined
+      : (chatSessions.find((session) => String(session.id) === poppedOutKey) ??
+        catalogSessions.find((session) => String(session.id) === poppedOutKey))
+  const poppedOutHiveRootId = hiveHomeQueenId(poppedOutSession)
+  const ready = enabled && pinsLoaded && popOutKnown
   const eligible = ready
     ? eligibleMergedCleanupSessions({
         sessions: input.listedSessions,
@@ -42,6 +55,8 @@ export function useAutoArchiveMergedSessions(input: {
         workerAttentionOf: input.workerAttentionOf,
         activeSessionId: input.activeSessionId,
         activeHiveRootId: input.activeHiveRootId ?? null,
+        poppedOutSessionId: poppedOutKey,
+        poppedOutHiveRootId,
         forAutoArchive: true,
       })
     : []

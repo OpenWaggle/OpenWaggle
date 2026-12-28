@@ -2,6 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useId, useState } from 'react'
 import { useSessionPrefetchIntent } from '@/features/chat/hooks'
+import { useSessionNotificationMute } from '@/features/desktop-notifications'
 import { useIsSessionPoppedOut } from '@/features/session-pop-out'
 import { useSessionTitleRename } from '@/features/session-title'
 import { useRunningTerminalCount } from '@/features/terminal'
@@ -85,23 +86,23 @@ function useIsFoldedQuietIdle(input: {
 }) {
   const autoFold = useSidebarViewStore((state) => state.rowDisplayPrefs.autoFoldQuietIdle)
   const isPoppedOut = useIsSessionPoppedOut(input.session.id)
+  const { muted } = useSessionNotificationMute(String(input.session.id))
   const gitIndicator = useSessionGitIndicator(input.session)
   const worktreeDiff = useSessionWorktreeDiff(input.session)
   const terminalCount = useRunningTerminalCount(String(input.session.id))
   const hasChangeRequest = useSidebarChangeRequestStore(
     (state) => state.rows.has(input.session.id) || state.linked?.has(input.session.id) === true,
   )
-  if (
+  const keepExpanded =
     input.density === 'oneline' ||
     !autoFold ||
     !input.isIdle ||
     input.isActive ||
     isPoppedOut ||
+    muted ||
     input.hasPinnedShortcut ||
     input.showWorkerParent
-  ) {
-    return false
-  }
+  if (keepExpanded) return false
   return (
     !hasChangeRequest &&
     gitIndicator.label === '' &&

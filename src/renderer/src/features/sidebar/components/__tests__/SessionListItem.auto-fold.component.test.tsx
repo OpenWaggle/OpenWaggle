@@ -1,6 +1,9 @@
 import { SessionId } from '@shared/types/brand'
+import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { NOTIFICATION_MUTED_LABEL } from '@/features/desktop-notifications/components'
 import { useGitStore } from '@/features/git'
+import { usePreferencesStore } from '@/features/settings/state'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { useTerminalActivityStore } from '@/features/terminal'
 import { DEFAULT_ROW_DISPLAY_PREFS } from '../../state/sidebar-view-fields'
@@ -33,6 +36,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 describe('SessionListItem auto-fold guards and focus visibility', () => {
   beforeEach(() => {
     isSessionPoppedOutMock.mockReturnValue(false)
+    usePreferencesStore.setState(usePreferencesStore.getInitialState())
     useGitStore.setState({ statusByWorkingPath: {} })
     useSessionStatusStore.setState({
       statuses: new Map(),
@@ -123,6 +127,26 @@ describe('SessionListItem auto-fold guards and focus visibility', () => {
 
     expect(qaOne('sidebar-session-row')).toHaveAttribute('data-density', 'card')
     expect(qaOne('sidebar-row-popped-out')).not.toBeNull()
+  })
+
+  it('keeps a muted Chat unfolded and renders its muted notification indicator', () => {
+    const initial = usePreferencesStore.getInitialState()
+    usePreferencesStore.setState({
+      ...initial,
+      settings: {
+        ...initial.settings,
+        desktopNotifications: {
+          ...initial.settings.desktopNotifications,
+          mutedSessionIds: [String(SESSION_ID)],
+        },
+      },
+    })
+
+    renderRow(session({ projectPath: null }), { density: 'compact' })
+
+    expect(qaOne('sidebar-session-row')).toHaveAttribute('data-density', 'compact')
+    expect(qaOne('sidebar-row-line2')).not.toBeNull()
+    expect(screen.getByRole('img', { name: NOTIFICATION_MUTED_LABEL })).toBeInTheDocument()
   })
 
   it('renders attention pills as non-interactive spans so rows do not duplicate the activation button', () => {

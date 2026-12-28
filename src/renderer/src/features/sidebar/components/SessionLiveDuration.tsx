@@ -27,7 +27,7 @@ function syncTimer() {
     return
   }
   if (timer === null) {
-    currentNow = Date.now()
+    emitTick()
     timer = setInterval(emitTick, TICK_INTERVAL_MS)
   }
 }
@@ -49,6 +49,23 @@ function getNowSnapshot() {
   return currentNow
 }
 
+function TickingSessionDuration({
+  startedAt,
+  prefix,
+}: {
+  readonly startedAt: number
+  readonly prefix: string
+}) {
+  const now = useSyncExternalStore(subscribeSecondTick, getNowSnapshot, getNowSnapshot)
+  const label = formatSessionDuration(now - startedAt)
+  if (label === '') return null
+  return (
+    <span data-qa="sidebar-row-duration" className="tabular-nums">
+      {`${prefix}${label}`}
+    </span>
+  )
+}
+
 /** Leaf span that ticks elapsed time for an active Run without re-rendering its parent card. */
 export function SessionLiveDuration({
   startedAt,
@@ -57,13 +74,6 @@ export function SessionLiveDuration({
   readonly startedAt: number | undefined
   readonly prefix?: string
 }) {
-  const now = useSyncExternalStore(subscribeSecondTick, getNowSnapshot, getNowSnapshot)
   if (startedAt === undefined) return null
-  const label = formatSessionDuration(now - startedAt)
-  if (label === '') return null
-  return (
-    <span data-qa="sidebar-row-duration" className="tabular-nums">
-      {`${prefix}${label}`}
-    </span>
-  )
+  return <TickingSessionDuration startedAt={startedAt} prefix={prefix} />
 }

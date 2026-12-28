@@ -151,4 +151,39 @@ describe('sidebar-merged-cleanup', () => {
     })
     expect(manualResult).toHaveLength(1)
   })
+
+  it('excludes popped-out sessions and popped-out Worker Queens during auto-archive', () => {
+    const popped = makeSession({ id: SessionId('popped-1') })
+    const queen = makeSession({ id: SessionId('queen-popped') })
+    const rows = new Map([
+      [popped.id, makeChangeRequest(popped.id, 'merged')],
+      [queen.id, makeChangeRequest(queen.id, 'merged')],
+    ])
+
+    const autoResult = eligibleMergedCleanupSessions({
+      sessions: [popped, queen],
+      stateOf: () => 'idle',
+      changeRequestRows: rows,
+      pinnedSessionIds: new Set(),
+      workerAttentionOf: () => NO_QUEEN_WORKER_ATTENTION,
+      activeSessionId: null,
+      poppedOutSessionId: String(popped.id),
+      poppedOutHiveRootId: String(queen.id),
+      forAutoArchive: true,
+    })
+    expect(autoResult).toHaveLength(0)
+
+    const manualResult = eligibleMergedCleanupSessions({
+      sessions: [popped, queen],
+      stateOf: () => 'idle',
+      changeRequestRows: rows,
+      pinnedSessionIds: new Set(),
+      workerAttentionOf: () => NO_QUEEN_WORKER_ATTENTION,
+      activeSessionId: null,
+      poppedOutSessionId: String(popped.id),
+      poppedOutHiveRootId: String(queen.id),
+      forAutoArchive: false,
+    })
+    expect(manualResult).toHaveLength(2)
+  })
 })

@@ -120,7 +120,7 @@ describe('SessionListItem', () => {
     )
   })
 
-  it('reports hidden Workers that need you, and a muted count waiting for the Queen (issue 380)', () => {
+  it('reports hidden Workers that need you on the Queen pill and names waiting Workers in its label (issue 380)', () => {
     const queen = makeSession({
       title: 'Queen',
       lineage: { role: 'queen', directWorkerCount: 3, activeDirectWorkerCount: 2 },
@@ -137,6 +137,7 @@ describe('SessionListItem', () => {
     const needYou = document.querySelector('[data-qa="sidebar-row-worker-attention"]')
     expect(pill).toHaveClass('text-warning')
     expect(pill?.getAttribute('aria-label')).toContain('2 need you')
+    expect(pill?.getAttribute('aria-label')).toContain('1 waiting')
     expect(needYou?.textContent).toBe('· ● 2')
 
     rerender(

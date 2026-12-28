@@ -2,6 +2,7 @@ import type { SessionSummary } from '@shared/types/session'
 import { useNavigate } from '@tanstack/react-router'
 import { Archive, ArrowUpRight, ChessQueen, Copy, GitBranch, Split, Terminal } from 'lucide-react'
 import { useRunningTerminalCount } from '@/features/terminal'
+import type { SessionChangeRequestRow } from '@/queries/linked-change-request-view'
 import { api } from '@/shared/lib/ipc'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
@@ -77,7 +78,9 @@ function InspectorWorkspaceRow({
         ) : (
           <GitBranch aria-hidden="true" className="size-3 shrink-0 text-text-tertiary" />
         )}
-        <span className="min-w-0 truncate font-mono">{gitBranch ?? 'Local checkout'}</span>
+        <span className="min-w-0 truncate font-mono">
+          {gitBranch ?? (isWorktree ? 'Worktree' : 'Local checkout')}
+        </span>
         <span className="shrink-0 text-text-muted">{isWorktree ? '(worktree)' : '(local)'}</span>
       </dd>
     </>
@@ -163,6 +166,15 @@ function InspectorActionFooter({
   )
 }
 
+function formatInspectorChangeRequest(changeRequest: SessionChangeRequestRow) {
+  const prefix = changeRequest.main.provider === 'gitlab' ? '!' : '#'
+  const base =
+    changeRequest.main.number !== null
+      ? `${prefix}${String(changeRequest.main.number)} · ${changeRequest.main.state ?? 'linked'}`
+      : changeRequest.main.url
+  return changeRequest.count > 1 ? `${base} (+${String(changeRequest.count - 1)} more)` : base
+}
+
 /**
  * Rich contextual Hover Inspector Card for a sidebar Session row (lazy-loaded on hover/press so
  * it adds zero bytes to the sidebar's first-load chunk).
@@ -237,10 +249,7 @@ export function SessionRowHoverInspector({
           <>
             <dt className="text-text-muted">Linked</dt>
             <dd className="min-w-0 truncate text-text-primary">
-              {changeRequest.main.number !== null
-                ? `#${String(changeRequest.main.number)} · ${changeRequest.main.state ?? 'linked'}`
-                : changeRequest.main.url}
-              {changeRequest.count > 1 ? ` (+${String(changeRequest.count - 1)} more)` : ''}
+              {formatInspectorChangeRequest(changeRequest)}
             </dd>
           </>
         ) : null}

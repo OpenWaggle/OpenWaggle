@@ -8,6 +8,7 @@ import {
   Split,
   Terminal,
 } from 'lucide-react'
+import { useSessionNotificationMute } from '@/features/desktop-notifications'
 import { NotificationMutedIndicator } from '@/features/desktop-notifications/components'
 import { useScheduledTaskLaunchedBy } from '@/features/scheduled-tasks'
 import { useIsSessionPoppedOut } from '@/features/session-pop-out'
@@ -158,6 +159,7 @@ function hasTelemetryContent(input: {
   readonly hasChangeRequest: boolean
   readonly terminalCount: number
   readonly poppedOut: boolean
+  readonly muted: boolean
   readonly projectLabel: string
   readonly showShortcut: boolean
   readonly scheduledTaskName: string | null
@@ -171,6 +173,7 @@ function hasTelemetryContent(input: {
     prefs.showChangeRequest && input.hasChangeRequest,
     input.terminalCount > 0,
     input.poppedOut,
+    input.muted,
     input.projectLabel !== '',
     input.showShortcut,
     session.followUpEditHeldAt !== undefined,
@@ -202,6 +205,7 @@ export function SessionRowTelemetryBar({
   const terminalCount = useRunningTerminalCount(String(session.id))
   const scheduledTaskName = useScheduledTaskLaunchedBy(String(session.id))
   const poppedOut = useIsSessionPoppedOut(session.id)
+  const { muted } = useSessionNotificationMute(String(session.id))
   const hasChangeRequest = useSidebarChangeRequestStore(
     (state) => state.rows.has(session.id) || state.linked?.has(session.id) === true,
   )
@@ -217,6 +221,7 @@ export function SessionRowTelemetryBar({
     hasChangeRequest,
     terminalCount,
     poppedOut,
+    muted,
     projectLabel,
     showShortcut,
     scheduledTaskName,

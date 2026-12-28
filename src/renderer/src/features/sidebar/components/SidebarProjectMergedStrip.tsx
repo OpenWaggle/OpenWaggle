@@ -87,7 +87,9 @@ export function SidebarProjectMergedStrip({
         const activeTreeSession =
           sessionsState.activeSessionTree?.session.id === liveActive
             ? sessionsState.activeSessionTree.session
-            : undefined
+            : sessionsState.activeWorkspace?.tree.session.id === liveActive
+              ? sessionsState.activeWorkspace.tree.session
+              : undefined
         const activeSession =
           liveActive === null
             ? undefined

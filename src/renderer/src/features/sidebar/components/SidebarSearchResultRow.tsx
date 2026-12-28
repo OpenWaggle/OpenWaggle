@@ -52,7 +52,7 @@ function searchRowSurfaceClass(input: {
 function changeRequestBadgeStyle(state: LinkedChangeRequestGlyph['state']) {
   if (state === 'merged') return { Icon: GitMerge, tone: 'text-review', word: 'Merged' }
   if (state === 'draft') {
-    return { Icon: GitPullRequestDraft, tone: 'text-text-muted', word: 'Draft' }
+    return { Icon: GitPullRequestDraft, tone: 'text-neutral', word: 'Draft' }
   }
   if (state === 'closed') {
     return { Icon: GitPullRequestClosed, tone: 'text-error-text', word: 'Closed' }
@@ -70,7 +70,8 @@ function SearchResultChangeRequestBadge({ session }: { readonly session: Session
   if (row === undefined) return null
   const { main, count } = row
   const badge = changeRequestBadgeStyle(main.state)
-  const num = main.number === null ? '' : `#${String(main.number)}`
+  const prefix = main.provider === 'gitlab' ? '!' : '#'
+  const num = main.number === null ? '' : `${prefix}${String(main.number)}`
   const words = [num, badge.word].filter(Boolean).join(' ')
   return (
     <span
