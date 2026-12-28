@@ -193,6 +193,8 @@ Choosing a skill or pair replaces only the slash word and keeps the rest of your
 
 Press `Cmd+K` on macOS or `Ctrl+K` on Windows and Linux to find any app action: new sessions, switching project, recent sessions, settings, view controls, file and content search, panels, and actions from extensions. Skills and Waggle pairs are in the message box's `/` menu instead.
 
+Type a pull or merge request's number, such as `#212` or `!212`, or words from its title, to list the sessions that link it under **Sessions**, including sessions too old for **Recent sessions**. Each shows the request it matched. The palette reads the requests the sidebar shows and matches them as [sidebar search](/docs/using-openwaggle/sidebar#search) does.
+
 ![The command palette open, with its search field and commands for new sessions, projects and the open session](/screenshots/command-palette.png)
 
 The **Panels** section lists every panel the right panel can show: All panels, Changes, Project Actions, Scheduled, Browser, Files, Session Tree, Resources, Hive, and each extension side panel that can run, with its extension's name. A chat has no Changes or Project Actions. Each entry shows its shortcut if it has one. Choosing a panel shows it in the right panel and never closes the right panel, even when that panel is already showing. To give a panel a shortcut, see [Panel shortcuts](/docs/getting-started/keyboard-shortcuts#panel-shortcuts).
