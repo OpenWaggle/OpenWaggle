@@ -65,7 +65,7 @@ export const ALLOWED_JOB_CONDITIONS: ReadonlyMap<string, readonly string[]> = ne
     ],
   ],
   [
-    'Website & Docs Rehearsal (Node 24.23.0)',
+    'Website & Docs Rehearsal (Node 24.24.0)',
     [
       '    if: >-\n',
       "      (github.event_name == 'pull_request' || github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.ci_tier == 'full')) &&\n",

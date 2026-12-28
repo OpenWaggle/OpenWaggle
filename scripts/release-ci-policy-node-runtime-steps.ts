@@ -6,7 +6,7 @@ export const ACTION_SETUP_NODE = 'actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7
 
 /*
  * Node still runs Electron's tooling and the test tiers; Bun's own cache replaces setup-node's.
- * Jobs run on Node.js 24.23.0, the Node of Electron 45.7.0, which runs the desktop app and the
+ * Jobs run on Node.js 24.24.0, the Node of Electron 45.8.2, which runs the desktop app and the
  * Session Host it starts. Until the app moves to Electron 46, whose Node is 26, only the Host's
  * own tests and its smoke run on Node.js 26 as well, in Unit Tests (ADR 0090).
  */
@@ -14,8 +14,8 @@ const nodeSetupStep = (version: string) => `      - uses: ${ACTION_SETUP_NODE}
         with:
           node-version: ${version}
           package-manager-cache: false`
-export const NODE_SETUP_STEP = nodeSetupStep('24.23.0')
-export const NODE_26_SETUP_STEP = nodeSetupStep('26.15.0')
+export const NODE_SETUP_STEP = nodeSetupStep('24.24.0')
+export const NODE_26_SETUP_STEP = nodeSetupStep('26.15.1')
 
 /*
  * Every tier runs on Bun (ADR 0064), but the main process, shared code and packages ship on
@@ -51,7 +51,7 @@ const NODE_26_HOST_NODE_SMOKE_STEP = `      - name: Session Host's Node entry on
 const NODE_26_STANDALONE_CLI_SMOKE_STEP = `      - name: Standalone openwaggle on Node.js 26
         run: bun scripts/standalone-cli-smoke.ts "$(command -v node)"`
 /*
- * The standalone Linux x64 Host tarball (ADR 0095): built against bundled Node 26.15.0 on
+ * The standalone Linux x64 Host tarball (ADR 0095): built against bundled Node 26.15.1 on
  * Ubuntu 22.04, verified against the glibc 2.35 native platform floor, and smoked in an isolated
  * PATH with no system Node or Electron. CI builds a dev bundle (no OPENWAGGLE_RELEASE_CHANNEL), so
  * the smoke expects the dev Build channel's state root; release.yml and nightly.yml expect theirs.
