@@ -11,15 +11,19 @@ import type { ChangeRequestPageRow } from '@shared/types/change-request-page'
 
 type SyncedCopy = Pick<ChangeRequestSummary, 'repository' | 'number' | 'headCommit'>
 
-/** The providers whose hosts hold synced copies of one request. */
-const SYNCED_PROVIDERS: ReadonlySet<string> = new Set(['github', 'tanstack-source'])
+/** The providers whose hosts hold synced copies of one request, named once for every check. */
+const SYNCED = { github: 'github', source: 'tanstack-source' } as const
+
+const SYNCED_PROVIDERS: ReadonlySet<string> = new Set(Object.values(SYNCED))
 
 /**
  * What two copies of one synced request share: the repository's path and the number, with the
  * names' case folded, since GitHub and TanStack Source both compare names case-insensitively
  * (`foldsNameCase` in `change-request-url.ts`). The number is assumed equal on both hosts:
- * Source's `githubNumber` is not read. Null for a host that holds no synced copies (GitLab). The key names no host, so two GitHub hosts, or two Source hosts, with the same path,
- * number and head compete for one copy, and the first row wins (`syncedPairs`).
+ * Source's `githubNumber` is not read. Null for a host that holds no synced copies (GitLab).
+ *
+ * The key names no host, so two GitHub hosts, or two Source hosts, with the same path, number and
+ * head compete for one copy, and the first row wins (`syncedPairs`).
  */
 export function syncedRequestKey(row: Pick<ChangeRequestSummary, 'repository' | 'number'>) {
   const { provider, owner, repository } = row.repository
@@ -40,8 +44,8 @@ function sameHead(left: string | null, right: string | null) {
  */
 export function areSyncedCopies(github: SyncedCopy, source: SyncedCopy) {
   return (
-    github.repository.provider === 'github' &&
-    source.repository.provider === 'tanstack-source' &&
+    github.repository.provider === SYNCED.github &&
+    source.repository.provider === SYNCED.source &&
     sameHead(github.headCommit, source.headCommit) &&
     syncedRequestKey(github) === syncedRequestKey(source)
   )
@@ -52,7 +56,7 @@ export function syncedPairs<T extends SyncedCopy>(rows: readonly T[]) {
   const sources = new Map<string, T[]>()
   for (const row of rows) {
     const key = syncedRequestKey(row)
-    if (key === null || row.repository.provider !== 'tanstack-source') continue
+    if (key === null || row.repository.provider !== SYNCED.source) continue
     sources.set(key, [...(sources.get(key) ?? []), row])
   }
   const pairs: { readonly github: T; readonly source: T }[] = []

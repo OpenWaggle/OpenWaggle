@@ -1,10 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { readReviewFigure } from '../change-request-page-figure'
+import { SYNCED_HEADS_WAIT_MS } from '../change-request-page-synced-heads'
 import { pageBackend, row } from './change-request-page-fixtures'
 import { ok } from './change-request-service-fixtures'
 import {
+  GITHUB,
   GITHUB_HOST,
   HOSTS,
+  LONE,
   SOURCE,
   githubDriver,
   openList,
@@ -12,6 +15,10 @@ import {
 } from './change-request-page-synced-fixtures'
 
 /* The Sidebar's figure counts a request synced between GitHub and TanStack Source once (ADR 0109). */
+
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe("the Sidebar's figure of a synced request", () => {
   // Failed against change-request-page-figure.ts, which summed each host's count as it read it.
@@ -80,5 +87,31 @@ describe("the Sidebar's figure of a synced request", () => {
 
     expect(figure.count).toBe(2)
     expect(figure.hosts[1]?.outcome).toEqual({ ok: true, value: { count: 1, capped: false } })
+  })
+
+  // Failed against change-request-page-figure.ts awaiting every head read: a Source repository
+  // slower than the wait held the Sidebar's number back with it.
+  it('answers after the wait with the heads read by then, folding only those pairs', async () => {
+    vi.useFakeTimers()
+    const github = githubDriver([
+      row(1, GITHUB, { headCommit: 'aaa111' }),
+      row(3, { ...GITHUB, repository: LONE.repository }, { headCommit: 'ccc333' }),
+    ])
+    const source = sourceDriver(async (input) => {
+      const late = input.target.repository.repository === LONE.repository
+      await new Promise((resolve) => setTimeout(resolve, late ? SYNCED_HEADS_WAIT_MS + 500 : 10))
+      return openList(input)
+    })
+    const { backend } = pageBackend([github, source], { hosts: HOSTS })
+
+    const figure = readReviewFigure(backend)
+    await vi.advanceTimersByTimeAsync(SYNCED_HEADS_WAIT_MS)
+
+    // GitHub #1 and #3, and Source #2 and acme/gadgets#3: only acme/widgets#1's head came in time.
+    expect((await figure).hosts.map((host) => host.outcome)).toEqual([
+      { ok: true, value: { count: 2, capped: false } },
+      { ok: true, value: { count: 2, capped: false } },
+    ])
+    expect(source.list).toHaveBeenCalledTimes(2)
   })
 })

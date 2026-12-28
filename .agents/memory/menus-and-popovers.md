@@ -1,9 +1,10 @@
 # Menus and popovers
 
 How the renderer's menus, popovers and tooltips open, take presses and keys, and stay inside the
-window.
+window, and how a box anchored to a list row draws and keeps focus.
 Load when touching `shared/ui/Popover.tsx`, `useClickOutside`, `useMenuKeyboard`,
-`useTopLayerPopover`, `useKeepPanelInsideWindow`, `TooltipHost`, or a component that opens a menu or has a `title`.
+`useTopLayerPopover`, `useKeepPanelInsideWindow`, `TooltipHost`, a component that opens a menu or has a `title`,
+or an anchored row (`PullRequestOtherCopy.tsx`, `useRowFocusKept.ts`).
 
 ## The menu role and its keyboard model are one decision
 

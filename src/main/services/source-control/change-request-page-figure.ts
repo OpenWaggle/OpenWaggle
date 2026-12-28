@@ -55,7 +55,6 @@ async function hostCount(service: ChangeRequestService, host: ChangeRequestPageH
   return read
 }
 
-/** Each host's figure, with the Source copies of GitHub rows it also counted taken off. */
 /**
  * The rows whose heads can make a pair here: the figure pairs only the rows its own reads gave, so
  * a Source row is read for only when a GitHub row of the figure has its path and number. The
@@ -76,6 +75,7 @@ function pairableParts(reads: readonly HostRead[]) {
   }))
 }
 
+/** Each host's figure, with the Source copies of GitHub rows it also counted taken off. */
 async function foldedFigures(service: ChangeRequestService, reads: readonly HostRead[]) {
   // Every Source row left already has a GitHub row of the figure with its path and number.
   const heads = await syncedHeads(service, { parts: pairableParts(reads), githubConnected: true })

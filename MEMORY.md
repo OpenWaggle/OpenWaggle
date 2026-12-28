@@ -30,7 +30,7 @@ Load only the `.agents/memory/<topic>.md` files whose trigger matches the task.
 - [`renderer`](.agents/memory/renderer.md): touching `src/renderer/src/` outside the transcript: sidebar, Summary, focus, shortcuts, React Compiler.
 - [`session-tree`](.agents/memory/session-tree.md): touching `features/session-tree`.
 - [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands, the Follow-up queue dock, attachments or voice input.
-- [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): touching a menu, popover or tooltip (`title`): `Popover`, `useClickOutside` or top-layer panels.
+- [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): menu, popover, tooltip, anchored row: `Popover`, `useClickOutside`, `useRowFocusKept`.
 - [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
 - [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host.
 - [`parallel-waggle-renderer`](.agents/memory/parallel-waggle-renderer.md): Parallel Waggle Overview.
