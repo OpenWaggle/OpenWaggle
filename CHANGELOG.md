@@ -238,6 +238,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **cli-shim:** track mutation helper markers and exit from spawn ([#788](https://github.com/OpenWaggle/OpenWaggle/pull/788))
 - **chat:** align user-message JSON card and attachment preview modal with design system ([#786](https://github.com/OpenWaggle/OpenWaggle/pull/786))
 - **chat:** resolve persisted prompt-rail keys and retry remote jumps ([#782](https://github.com/OpenWaggle/OpenWaggle/pull/782))
 - **source-control:** prevent non-GitHub host misdetection and add inline provider switch ([#781](https://github.com/OpenWaggle/OpenWaggle/pull/781))
