@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
 import { DesktopNativeAdmissionNotice } from '../DesktopNativeAdmissionNotice'
 import { useDesktopNativeAdmissionStore } from '../desktop-native-admission-store'
+import { FloatingNotices } from '../FloatingNotices'
 import { ToastOverlay } from '../ToastOverlay'
 import { useUIStore } from '../ui-store'
 
@@ -26,8 +27,8 @@ vi.mock('@/shared/lib/ipc', () => ({
 const ISSUE = 'Desktop tools are paused. If nothing you started is still running, recover them.'
 const RECOVER = { name: 'Recover desktop tools' }
 
-function renderNotice(placement: 'top' | 'bottom' = 'top') {
-  const view = render(<DesktopNativeAdmissionNotice placement={placement} />)
+function renderNotice() {
+  const view = render(<DesktopNativeAdmissionNotice />)
   act(() => useDesktopNativeAdmissionStore.getState().load())
   return view
 }
@@ -101,6 +102,7 @@ describe('desktop native admission notice', () => {
     renderNotice()
     render(<Button variant="unstyled">Next control</Button>)
     const button = await screen.findByRole('button', RECOVER)
+    screen.getByRole('button', { name: 'Next control' }).focus()
     button.focus()
     fireEvent.click(button)
     const busy = screen.getByRole('button', { name: 'Recovering…' })
@@ -109,14 +111,14 @@ describe('desktop native admission notice', () => {
     fireEvent.click(busy)
     expect(mocks.recover).toHaveBeenCalledOnce()
     await act(async () => result.resolve({ outcome: 'recovered' }))
-    // Confirmed in the existing live region, with focus kept on its Dismiss button.
-    expect(screen.getByText(/Desktop tools recovered/)).toHaveAttribute('aria-live', 'polite')
+    // Confirmed in the same card, with focus kept on its Dismiss button.
+    expect(screen.getByText(/Desktop tools recovered/)).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Recover/ })).not.toBeInTheDocument()
     const dismiss = screen.getByRole('button', { name: 'Dismiss desktop tools notice' })
     expect(dismiss).toHaveFocus()
     fireEvent.click(dismiss)
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
-    // Focus moves on to the content after the notice rather than falling to the document.
+    // Focus goes back to where it was before the card, rather than falling to the document.
     expect(screen.getByRole('button', { name: 'Next control' })).toHaveFocus()
   })
 
@@ -175,7 +177,7 @@ describe('desktop native admission notice', () => {
         recovering: false,
       },
     })
-    render(<DesktopNativeAdmissionNotice placement="bottom" />)
+    render(<DesktopNativeAdmissionNotice />)
     expect(screen.getByRole('region', { name: 'Desktop tools status' })).not.toHaveFocus()
   })
 
@@ -200,7 +202,7 @@ describe('desktop native admission notice', () => {
 
   it('reports an unreadable status safely and lets it be dismissed', async () => {
     mocks.getIssue.mockRejectedValue(new Error('credential=do-not-display'))
-    renderNotice('bottom')
+    renderNotice()
     expect(await screen.findByText(/Could not read desktop ownership status/)).toBeInTheDocument()
     expect(screen.queryByText(/credential/)).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Recover/ })).not.toBeInTheDocument()
@@ -208,26 +210,16 @@ describe('desktop native admission notice', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument()
   })
 
-  it('leaves focus alone when the notice is dismissed with a pointer', async () => {
-    mocks.getIssue.mockRejectedValue(new Error('unreadable'))
-    render(<Button variant="unstyled">Previous control</Button>)
-    renderNotice('bottom')
-    const dismiss = await screen.findByRole('button', { name: 'Dismiss desktop tools notice' })
-    dismiss.focus()
-    fireEvent.click(dismiss, { detail: 1 })
-    expect(screen.queryByRole('region')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Previous control' })).not.toHaveFocus()
-  })
-
-  it('prefers a control in its own column over a toast that follows it', async () => {
+  it('gives focus back to where it came from, not to a toast in its column', async () => {
     mocks.getIssue.mockRejectedValue(new Error('unreadable'))
     render(
       <>
-        <div>
-          <Button variant="unstyled">Settings control</Button>
-          <DesktopNativeAdmissionNotice placement="bottom" />
-        </div>
-        <ToastOverlay />
+        <Button variant="unstyled">Page control</Button>
+        <Button variant="unstyled">Last control</Button>
+        <FloatingNotices>
+          <ToastOverlay />
+          <DesktopNativeAdmissionNotice />
+        </FloatingNotices>
       </>,
     )
     act(() => useDesktopNativeAdmissionStore.getState().load())
@@ -238,26 +230,10 @@ describe('desktop native admission notice', () => {
       }),
     )
     const dismiss = await screen.findByRole('button', { name: 'Dismiss desktop tools notice' })
+    const page = screen.getByRole('button', { name: 'Page control' })
+    page.focus()
     dismiss.focus()
     fireEvent.click(dismiss)
-    expect(screen.getByRole('button', { name: 'Settings control' })).toHaveFocus()
-  })
-
-  it('hands focus back to the nearest usable control when nothing follows it, as in Settings', async () => {
-    mocks.getIssue.mockRejectedValue(new Error('unreadable'))
-    // Rendered first, so both precede the notice; the inert one stands in for the Settings sidebar.
-    render(
-      <>
-        <div inert>
-          <Button variant="unstyled">Inert sidebar control</Button>
-        </div>
-        <Button variant="unstyled">Previous control</Button>
-      </>,
-    )
-    renderNotice('bottom')
-    const dismiss = await screen.findByRole('button', { name: 'Dismiss desktop tools notice' })
-    dismiss.focus()
-    fireEvent.click(dismiss)
-    expect(screen.getByRole('button', { name: 'Previous control' })).toHaveFocus()
+    expect(page).toHaveFocus()
   })
 })

@@ -136,15 +136,15 @@ The built-in terminal runs your commands. The agent's `bash` tool runs commands 
 
 Interactive terminals run in the Session Host, which also runs agent runs and project actions and keeps working after you close the window. See [Check on work after closing the app](/docs/configuration/session-recovery#check-on-work-after-closing-the-app). Terminals and browser previews still need the desktop app, and the command line does not open a hidden terminal in its place.
 
-Quit the app normally when you can, so its terminals and previews close. If the Session Host stopped without closing its terminals, for example because its process was killed, the next launch shows a banner that starts with **Desktop tools are paused**. The same happens once after an update when the previous version of the app did not quit normally. It sits below the header, or at the bottom of the window in Settings and on a sidebar page. New terminals work. Archiving or deleting the sessions those terminals belonged to, and removing the worktrees they ran in, stay blocked. If the banner also says browser previews are unavailable, archiving or deleting any session and removing any worktree stay blocked too. Restarting the app does not clear the banner, and OpenWaggle does not kill old processes for you.
+Quit the app normally when you can, so its terminals and previews close. If the Session Host stopped without closing its terminals, for example because its process was killed, the next launch shows a card at the top right of the window that starts with **Desktop tools are paused**. The same happens once after an update when the previous version of the app did not quit normally. New terminals work. Archiving or deleting the sessions those terminals belonged to, and removing the worktrees they ran in, stay blocked. If the card also says browser previews are unavailable, archiving or deleting any session and removing any worktree stay blocked too. Restarting the app does not clear the card, and OpenWaggle does not kill old processes for you.
 
 1. Check that nothing you started from the old terminals is still running, such as a development server, a file watcher or a background job.
 2. Check that no Git command was cut off halfway.
-3. Choose **Recover desktop tools** on the banner.
+3. Choose **Recover desktop tools** on the card.
 
-OpenWaggle then treats the old terminals and window as closed. Previews, archiving and worktree removal work again. If something from the old terminals is still running, OpenWaggle cannot stop it, and archiving or deleting its worktree can remove files it is using. The banner stays until you recover, because that is the only way to clear it.
+OpenWaggle then treats the old terminals and window as closed. Previews, archiving and worktree removal work again. If something from the old terminals is still running, OpenWaggle cannot stop it, and archiving or deleting its worktree can remove files it is using. The card stays until you recover, because that is the only way to clear it.
 
-If recovery fails, the banner says why. If it says the previous window has not timed out yet, its connection to the Session Host has not expired. Try again after a few seconds. If recovery keeps failing, quit OpenWaggle, run this command, and reopen the app:
+If recovery fails, the card says why. If it says the previous window has not timed out yet, its connection to the Session Host has not expired. Try again after a few seconds. If recovery keeps failing, quit OpenWaggle, run this command, and reopen the app:
 
 ```bash
 openwaggle host stop --wait

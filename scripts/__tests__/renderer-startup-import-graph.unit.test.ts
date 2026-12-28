@@ -125,6 +125,7 @@ const DEFERRED_SHELL_SURFACES = [
   'features/sidebar/components/MoveChatToProjectDialog.tsx',
   'shell/lazy-notice-cards.ts',
   'shell/DesktopNativeAdmissionNotice.tsx',
+  'shell/FloatingNoticeCard.tsx',
   'shell/StaleSessionHostCard.tsx',
 ] as const
 

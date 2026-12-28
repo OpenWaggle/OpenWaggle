@@ -104,7 +104,7 @@ terminal command (see "Terminals in the Session Host" above).
 Native fences and exact GUI/Host closure receipts are durable. A released token remains until its
 GUI native hold is acknowledged; lease expiry or PID absence never establishes process settlement.
 Unclean GUI ownership and orphan active Host mutation fences remain in doubt, not auto-released.
-The quarantine notice (a banner, not a toast: the archive failure it causes is a toast) offers
+The quarantine notice (a floating card, not a toast: the archive failure it causes is a toast) offers
 **Recover desktop tools** (ADR 0049). `recoverOwner` replaces the bridge's first `register` and is
 answered like it; in one admission the Host releases active fences of dead Hosts, replaces the
 exact stale owner in one SQLite transaction (`replaceStale`), and registers. Any failure before

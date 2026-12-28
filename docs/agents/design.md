@@ -28,6 +28,7 @@ Important surfaces:
 
 - Preserve existing visual language unless the task explicitly asks for redesign.
 - Keep agent/tool/runtime state truthful and inspectable.
+- A notice of the whole app never moves the layout (maintainer's decision, December 2026). It is a `FloatingNoticeCard` in the shell's `FloatingNotices` column at the top right, which stacks with toasts, and never a bar above or below the content. A message about one page, such as an archived session or a setting's warning, stays in that page.
 - Apply syntax highlighting by grammar, not presentation element: highlight syntax-rendered content, while keeping raw logs, errors, and terminal output plain or ANSI unless explicit language metadata is available.
 - Treat typed structured payloads from MCP, tools, extensions, configuration, and resources as syntax-rendered content. Prefer a compact tree or table when it communicates structure better, but provide a highlighted source representation and do not infer structure from arbitrary log or error strings.
 - A filled accent is `bg-accent-fill text-on-accent`. `text-accent` and `border-accent` are for text, links and outlines. In the light Appearance the two ambers differ, and `bg-accent text-bg` is readable only in dark (ADR 0105).

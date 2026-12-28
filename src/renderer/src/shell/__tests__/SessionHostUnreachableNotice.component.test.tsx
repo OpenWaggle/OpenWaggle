@@ -1,6 +1,7 @@
 import type { SessionHostConnectionState } from '@shared/types/session-host-connection'
-import { act, render, screen } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 import {
   SESSION_HOST_UNREACHABLE_MESSAGE,
   SESSION_HOST_UNREACHABLE_NOTICE_DELAY_MS,
@@ -34,6 +35,11 @@ function publish(state: SessionHostConnectionState) {
   })
 }
 
+// The card loads on first use; here its import is settled before the fake clock starts.
+beforeAll(async () => {
+  await import('../lazy-notice-cards')
+}, COLD_IMPORT_TIMEOUT_MS)
+
 async function advance(milliseconds: number) {
   await act(async () => {
     await vi.advanceTimersByTimeAsync(milliseconds)
@@ -44,7 +50,7 @@ const notice = () => screen.queryByRole('region', { name: 'Session Host connecti
 
 /*
  * QA round 5 of #599: with the ownership lock held for two minutes, the window showed no sign that
- * its Session Host was gone. The banner says so after 5 s, and a quick Host restart shows nothing.
+ * its Session Host was gone. The card says so after 5 s, and a quick Host restart shows nothing.
  */
 describe('SessionHostUnreachableNotice', () => {
   beforeEach(() => {
@@ -55,7 +61,7 @@ describe('SessionHostUnreachableNotice', () => {
   afterEach(() => vi.useRealTimers())
 
   it('says the Host is unreachable only once that has lasted 5 s, and goes when it answers', async () => {
-    render(<SessionHostUnreachableNotice placement="top" />)
+    render(<SessionHostUnreachableNotice />)
     await advance(0)
     expect(notice()).not.toBeInTheDocument()
 
@@ -65,14 +71,13 @@ describe('SessionHostUnreachableNotice', () => {
     await advance(1)
     expect(notice()).toHaveTextContent(SESSION_HOST_UNREACHABLE_MESSAGE)
     expect(screen.getByRole('status')).toHaveTextContent(SESSION_HOST_UNREACHABLE_MESSAGE)
-    expect(screen.queryByRole('button')).not.toBeInTheDocument()
 
     publish({ status: 'connected' })
     expect(notice()).not.toBeInTheDocument()
   })
 
   it('shows nothing for a Host that restarts within the delay', async () => {
-    render(<SessionHostUnreachableNotice placement="top" />)
+    render(<SessionHostUnreachableNotice />)
     publish({ status: 'unreachable', since: Date.now() })
     await advance(800)
     publish({ status: 'connected' })
@@ -85,11 +90,24 @@ describe('SessionHostUnreachableNotice', () => {
       status: 'unreachable',
       since: NOW - SESSION_HOST_UNREACHABLE_NOTICE_DELAY_MS - 1_000,
     }
-    render(<SessionHostUnreachableNotice placement="bottom" />)
+    render(<SessionHostUnreachableNotice />)
     // The read settles, then the notice's timer, already due, fires.
     await advance(0)
     await advance(0)
     expect(notice()).toHaveTextContent(SESSION_HOST_UNREACHABLE_MESSAGE)
-    expect(notice()).toHaveClass('border-t')
+  })
+
+  it('stays closed for the outage it was closed in, and comes back for the next', async () => {
+    render(<SessionHostUnreachableNotice />)
+    publish({ status: 'unreachable', since: Date.now() })
+    await advance(SESSION_HOST_UNREACHABLE_NOTICE_DELAY_MS)
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }))
+    await advance(SESSION_HOST_UNREACHABLE_NOTICE_DELAY_MS)
+    expect(notice()).not.toBeInTheDocument()
+
+    publish({ status: 'connected' })
+    publish({ status: 'unreachable', since: Date.now() })
+    await advance(SESSION_HOST_UNREACHABLE_NOTICE_DELAY_MS)
+    expect(notice()).toBeInTheDocument()
   })
 })

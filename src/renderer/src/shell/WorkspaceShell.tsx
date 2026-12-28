@@ -19,7 +19,7 @@ import { usePoppedOutSessionBrowserOwner } from './usePoppedOutSessionBrowserOwn
 import { useRestoredBrowserPreviewOwners } from './useRestoredBrowserPreviewOwners'
 import { useDesktopNativeAdmissionStore } from './desktop-native-admission-store'
 import { RightSidebarClaimProvider } from './RightSidebarClaim'
-import { FloatingNotices } from './FloatingNotices'
+import { FloatingNoticeRegion, FloatingNotices } from './FloatingNotices'
 import { SessionHostUnreachableNotice } from './SessionHostUnreachableNotice'
 import { StaleSessionHostNotice } from './StaleSessionHostNotice'
 import { RightPanelCommandPalette } from './right-panel/RightPanelCommandPalette'
@@ -75,13 +75,16 @@ const LazyGitHubStarPromptCard = lazy(() =>
  */
 const FULL_PAGE_PATH = /^\/(?:settings|pages|parallel-waggle)(?:\/|$)/
 
-function AdmissionNotice({ placement }: { readonly placement: 'top' | 'bottom' }) {
+function AdmissionNotice() {
   const shown = useDesktopNativeAdmissionStore((state) => state.notice.kind !== 'hidden')
-  if (!shown) return null
   return (
-    <Suspense fallback={null}>
-      <LazyDesktopNativeAdmissionNotice placement={placement} />
-    </Suspense>
+    <FloatingNoticeRegion>
+      {shown ? (
+        <Suspense fallback={null}>
+          <LazyDesktopNativeAdmissionNotice />
+        </Suspense>
+      ) : null}
+    </FloatingNoticeRegion>
   )
 }
 
@@ -124,13 +127,21 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   return (
     <RightSidebarClaimProvider>
       <div className="flex size-full overflow-hidden bg-bg">
+        {/* First in the page, so a keyboard reaches a notice's action without crossing the app. */}
+        <FloatingNotices>
+          <ToastOverlay />
+          <AdmissionNotice />
+          <SessionHostUnreachableNotice />
+          <StaleSessionHostNotice />
+          <Suspense fallback={null}>
+            {githubStarPromptVisible && <LazyGitHubStarPromptCard />}
+          </Suspense>
+        </FloatingNotices>
         <Sidebar />
 
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           {!fullPageOpen && <Header />}
           {!fullPageOpen && <ActiveParallelWaggleStrip />}
-          {!fullPageOpen && <SessionHostUnreachableNotice placement="top" />}
-          {!fullPageOpen && <AdmissionNotice placement="top" />}
           <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
             <ActionPanelLayout>
               <WorkspaceRightPanel hidden={fullPageOpen}>
@@ -146,17 +157,8 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
             {chatRoute ? <RightPanelHost /> : null}
             <RightPanelMaximizePublisher />
           </div>
-          {fullPageOpen && <SessionHostUnreachableNotice placement="bottom" />}
-          {fullPageOpen && <AdmissionNotice placement="bottom" />}
         </div>
 
-        <FloatingNotices>
-          <ToastOverlay />
-          <StaleSessionHostNotice />
-          <Suspense fallback={null}>
-            {githubStarPromptVisible && <LazyGitHubStarPromptCard />}
-          </Suspense>
-        </FloatingNotices>
         <Suspense fallback={null}>
           {feedbackModalOpen && <LazyFeedbackModal />}
           {memorySetupPending && <LazyMemorySetupDialog />}
