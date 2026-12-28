@@ -162,11 +162,11 @@
     "ignore": "7.0.18",
     "jsonc-parser": "3.3.1",
     "jszip": "3.10.2",
-    "lucide": "1.92.0",
+    "lucide": "1.94.0",
     "mammoth": "1.13.1",
     "ms": "2.1.3",
     "node-pty": "1.1.0",
-    "playwright-core": "1.66.0",
+    "playwright-core": "1.66.1",
     "plist": "5.2.2",
     "proper-lockfile": "4.1.2",
     "quickjs-wasi": "3.6.2",
@@ -178,14 +178,14 @@
     "undici": "8.12.4",
     "unified": "11.0.5",
     "unpdf": "3.1.0",
-    "ws": "8.23.2",
+    "ws": "8.23.4",
     "yauzl": "3.4.0"
   },
   "devDependencies": {
     "@babel/core": "8.1.9",
     "@effect/platform-node": "4.2.1",
-    "@floating-ui/core": "1.8.0",
-    "@floating-ui/dom": "1.8.0",
+    "@floating-ui/core": "1.8.1",
+    "@floating-ui/dom": "1.8.1",
     "@headless-tree/core": "1.8.1",
     "@headless-tree/react": "1.8.1",
     "@lexical/react": "0.54.0",
@@ -195,7 +195,7 @@
     "@modelcontextprotocol/sdk": "1.32.3",
     "@oxlint/plugins": "1.98.0",
     "@pierre/diffs": "1.7.2",
-    "@playwright/test": "1.66.0",
+    "@playwright/test": "1.66.1",
     "@rolldown/plugin-babel": "0.3.2",
     "@sentry/core": "11.16.0",
     "@sentry/electron": "8.5.0",
@@ -242,7 +242,7 @@
     "js-tiktoken": "1.0.21",
     "jsdom": "31.0.1",
     "lexical": "0.54.0",
-    "lucide-react": "1.92.0",
+    "lucide-react": "1.94.0",
     "mdast-util-gfm": "3.1.0",
     "micromark-extension-gfm": "3.0.0",
     "micromatch": "4.0.8",
@@ -260,7 +260,7 @@
     "release-please": "17.6.1",
     "remark-breaks": "4.0.0",
     "remark-rehype": "11.1.2",
-    "shiki": "4.6.1",
+    "shiki": "4.7.0",
     "tailwindcss": "4.3.5",
     "tailwindcss-animate": "1.0.7",
     "typescript": "7.1.2",
@@ -310,10 +310,10 @@
       "onnxruntime-node": "1.23.2"
     },
     "@pierre/diffs": {
-      "shiki": "4.6.1"
+      "shiki": "4.7.0"
     },
     "@pierre/theming": {
-      "shiki": "4.6.1"
+      "shiki": "4.7.0"
     },
     "adm-zip": "0.6.1",
     "beautiful-mermaid": {

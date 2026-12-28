@@ -23,7 +23,8 @@ const FORMATTER_OUTPUT_LIMIT_BYTES = 16_777_216
 export interface SyntaxLanguageMetadata {
   readonly id: string
   readonly name: string
-  readonly aliases?: readonly string[]
+  // Shiki 4.7 types `aliases` with an explicit undefined (exactOptionalPropertyTypes).
+  readonly aliases?: readonly string[] | undefined
 }
 
 export function syntaxLanguageMetadata(languages: readonly SyntaxLanguageMetadata[]) {
