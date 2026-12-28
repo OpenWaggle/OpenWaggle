@@ -99,7 +99,7 @@ In a project session, the agent has its own pull request tools, so it reads and 
 | --- | --- |
 | `pull_request_read` | Reads a request: summary, conversation, review threads, checks, changed files or the diff |
 | `pull_request_list` | Lists a repository's requests, or yours across the host |
-| `pull_request_checks` | Lists checks, reads the end of failed logs, or re-runs failed checks |
+| `pull_request_checks` | Lists checks, reads the end of failed logs, or re-runs failed checks. Says which workflow runs wait for a maintainer's approval, which only you can give |
 | `pull_request_create` | Opens a request for a branch that is already pushed |
 | `pull_request_update` | Changes the title, description, base, draft state, labels or reviewers, or closes or reopens it |
 | `pull_request_respond` | Comments, replies in a review thread, or resolves a thread |
