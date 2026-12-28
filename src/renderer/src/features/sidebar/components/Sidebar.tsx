@@ -31,6 +31,7 @@ export function Sidebar() {
       queenWorkerAttention(controller.workerAttentionByQueen, queenId),
     activeSessionId:
       controller.activeSessionId === null ? null : String(controller.activeSessionId),
+    activeHiveRootId: controller.activeHiveRootId,
   })
   const markUnread = useSessionStatusStore((state) => state.markUnread)
   const sidebarHidden = !controller.sidebarOpen || controller.activeView === 'settings'
@@ -49,6 +50,7 @@ export function Sidebar() {
     workerAttentionOf: (queenId: string) =>
       queenWorkerAttention(controller.workerAttentionByQueen, queenId),
     stateOf: controller.stateOf,
+    isOnSidebarPage: controller.isOnSidebarPage,
   }
   const actions = buildSidebarActions(controller, markUnread)
   const search = useSidebarSearchList(controller)

@@ -1,17 +1,6 @@
 import type { SessionSummary } from '@shared/types/session'
 import { useNavigate } from '@tanstack/react-router'
-import {
-  Archive,
-  ArrowUpRight,
-  ChessQueen,
-  Copy,
-  GitBranch,
-  PictureInPicture2,
-  Split,
-  Terminal,
-} from 'lucide-react'
-import { useChatStore } from '@/features/chat/state'
-import { showWholeHive } from '@/features/hive-panel'
+import { Archive, ArrowUpRight, ChessQueen, Copy, GitBranch, Split, Terminal } from 'lucide-react'
 import { useRunningTerminalCount } from '@/features/terminal'
 import { api } from '@/shared/lib/ipc'
 import { Button } from '@/shared/ui/Button'
@@ -26,7 +15,9 @@ import { formatSessionDuration } from '../lib/session-duration'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
+import { openSessionHivePanel } from './open-session-hive-panel'
 import { SessionLiveDuration } from './SessionLiveDuration'
+import { usePopOutRowCommand } from './SessionRowPopOutButton'
 
 type RowStatus = ReturnType<typeof useSessionRowStatus>
 
@@ -110,7 +101,7 @@ function InspectorHiveRow({
       <dd className="flex items-center justify-between gap-2">
         <span className="inline-flex items-center gap-1 text-text-primary">
           <ChessQueen aria-hidden="true" className="size-3 shrink-0 text-text-tertiary" />
-          <span>{`${String(queenWorkers)} Workers`}</span>
+          <span>{`${String(queenWorkers)} ${queenWorkers === 1 ? 'Worker' : 'Workers'}`}</span>
           {workerAttention.needYou > 0 ? (
             <span className="font-semibold text-warning">
               {`· ${String(workerAttention.needYou)} need you`}
@@ -133,11 +124,15 @@ function InspectorHiveRow({
 
 function InspectorActionFooter({
   gitBranch,
+  popOutLabel,
+  PopOutIcon,
   onCopyBranch,
   onPopOut,
   onArchive,
 }: {
   readonly gitBranch: string | null
+  readonly popOutLabel: string
+  readonly PopOutIcon: React.ComponentType<{ className?: string }>
   readonly onCopyBranch: () => void
   readonly onPopOut: () => void
   readonly onArchive: () => void
@@ -157,8 +152,8 @@ function InspectorActionFooter({
         </Button>
       ) : null}
       <Button variant="secondary" size="xs" type="button" onClick={onPopOut} className="gap-1">
-        <PictureInPicture2 aria-hidden="true" className="size-3" />
-        <span>Pop out</span>
+        <PopOutIcon aria-hidden="true" className="size-3" />
+        <span>{popOutLabel}</span>
       </Button>
       <Button variant="secondary" size="xs" type="button" onClick={onArchive} className="gap-1">
         <Archive aria-hidden="true" className="size-3" />
@@ -186,6 +181,7 @@ export function SessionRowHoverInspector({
   const changeRequest = useSidebarChangeRequestStore((state) => state.rows.get(session.id))
   const showToast = useUIStore((state) => state.showToast)
   const navigate = useNavigate()
+  const popOutCommand = usePopOutRowCommand(session.id, actions)
 
   function copyBranch() {
     if (gitBranch === null) return
@@ -254,23 +250,19 @@ export function SessionRowHoverInspector({
           workerAttention={workerAttention}
           onOpenHive={() => {
             onClose()
-            showWholeHive()
-            useChatStore.getState().setActiveSession(session.id)
-            void navigate({
-              to: '/sessions/$sessionId',
-              params: { sessionId: String(session.id) },
-              search: (previous) => ({ ...previous, panel: 'hive' as const }),
-            })
+            openSessionHivePanel(navigate, session.id)
           }}
         />
       </dl>
 
       <InspectorActionFooter
         gitBranch={gitBranch}
+        popOutLabel={popOutCommand.label}
+        PopOutIcon={popOutCommand.Icon}
         onCopyBranch={copyBranch}
         onPopOut={() => {
           onClose()
-          actions.popOut(session.id)
+          popOutCommand.run()
         }}
         onArchive={() => {
           onClose()

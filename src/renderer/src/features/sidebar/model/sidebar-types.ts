@@ -68,4 +68,6 @@ export interface SidebarProjectRenderState {
   readonly activeHiveRootId: string | null
   /** Derived visible row state for each listed session (shared from `useSidebarRowStates`). */
   readonly stateOf: (session: SessionSummary) => SidebarRowState
+  /** Live check for whether a Sidebar page is open over the chat area (ADR 0093). */
+  readonly isOnSidebarPage?: () => boolean
 }

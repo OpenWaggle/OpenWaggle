@@ -3,14 +3,13 @@ import type { SessionStatus } from '@shared/types/session-status'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { ArrowUpRight, Loader2 } from 'lucide-react'
-import { useChatStore } from '@/features/chat/state'
-import { showWholeHive } from '@/features/hive-panel'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import type { HiveSession } from '@/queries/session-hive-contract'
 import { hiveMemberNextActor, hiveNextActorGroup } from '@/queries/session-hive-next-actor'
 import { sessionHiveTreeQueryOptions } from '@/queries/session-hive-tree'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import { openSessionHivePanel } from './open-session-hive-panel'
 
 const MAX_INLINE_WORKERS = 5
 
@@ -21,10 +20,16 @@ interface ActionableWorkerItem {
 }
 
 function isRunningWorker(session: HiveSession, liveStatus: SessionStatus | undefined) {
-  if (liveStatus === 'working' || liveStatus === 'connecting' || liveStatus === 'waggle-running') {
-    return true
+  if (liveStatus !== undefined) {
+    return (
+      liveStatus === 'working' || liveStatus === 'connecting' || liveStatus === 'waggle-running'
+    )
   }
-  return session.latestRun?.status === 'active' || session.latestRun?.status === 'starting'
+  return (
+    session.latestRun?.status === 'active' ||
+    session.latestRun?.status === 'starting' ||
+    session.latestRun?.status === 'stopping'
+  )
 }
 
 /**
@@ -85,13 +90,7 @@ export function SessionQueenWorkersDrawer({
   const actionable = selectActionableWorkers(members, statuses, phases)
 
   function openHivePanel() {
-    showWholeHive()
-    useChatStore.getState().setActiveSession(queenId)
-    void navigate({
-      to: '/sessions/$sessionId',
-      params: { sessionId: String(queenId) },
-      search: (previous) => ({ ...previous, panel: 'hive' as const }),
-    })
+    openSessionHivePanel(navigate, queenId)
   }
 
   return (

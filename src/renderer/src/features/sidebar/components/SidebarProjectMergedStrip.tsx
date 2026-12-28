@@ -23,12 +23,16 @@ import { useSidebarViewStore } from '../state/sidebar-view-store'
 export function SidebarProjectMergedStrip({
   sessions,
   activeSessionId,
+  activeHiveRootId = null,
+  isOnSidebarPage,
   stateOf,
   workerAttentionOf,
   onArchiveSession,
 }: {
   readonly sessions: readonly SessionSummary[]
   readonly activeSessionId: string | null
+  readonly activeHiveRootId?: string | null
+  readonly isOnSidebarPage?: () => boolean
   readonly stateOf: (session: SessionSummary) => SidebarRowState
   readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention
   readonly onArchiveSession?: (sessionId: SessionId) => void
@@ -38,12 +42,13 @@ export function SidebarProjectMergedStrip({
   const autoArchive = useSidebarViewStore((s) => s.rowDisplayPrefs.autoArchiveMerged)
   const changeRequestRows = useSidebarChangeRequestStore((s) => s.rows)
   const pins = usePinnedSessionsStore((s) => s.pins)
+  const pinsLoaded = usePinnedSessionsStore((s) => s.pinsLoaded)
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const showToast = useUIStore((s) => s.showToast)
   const showActionToast = useUIStore((s) => s.showActionToast)
 
-  if (!showBanner || autoArchive || sessions.length === 0) return null
+  if (!showBanner || autoArchive || !pinsLoaded || sessions.length === 0) return null
 
   const pinnedSessionIds = new Set(pins.map((pin) => String(pin.sessionId)))
   const eligible = eligibleMergedCleanupSessions({
@@ -77,10 +82,24 @@ export function SidebarProjectMergedStrip({
       showToast,
       showActionToast,
       onArchivedIds: (succeededIds) => {
-        const liveActive = useChatStore.getState().activeSessionId
-        if (liveActive !== null && succeededIds.some((id) => String(id) === String(liveActive))) {
+        const chat = useChatStore.getState()
+        const liveActive = chat.activeSessionId
+        const activeSession =
+          liveActive === null
+            ? undefined
+            : chat.sessions.find((item) => String(item.id) === String(liveActive))
+        const liveActiveRootId =
+          activeSession?.lineage?.role === 'worker'
+            ? String(activeSession.lineage.hiveRootSessionId)
+            : activeHiveRootId
+        const departedActive =
+          (liveActive !== null && succeededIds.some((id) => String(id) === String(liveActive))) ||
+          (liveActiveRootId !== null && succeededIds.some((id) => String(id) === liveActiveRootId))
+        if (departedActive) {
           useChatStore.getState().setActiveSession(null)
-          void navigate({ to: '/' })
+          if (!isOnSidebarPage?.()) {
+            void navigate({ to: '/' })
+          }
         }
       },
     }).finally(() => setArchiving(false))

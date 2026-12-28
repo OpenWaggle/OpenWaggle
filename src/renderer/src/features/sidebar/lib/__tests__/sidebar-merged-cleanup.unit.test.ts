@@ -122,4 +122,33 @@ describe('sidebar-merged-cleanup', () => {
     })
     expect(result).toHaveLength(1)
   })
+
+  it('excludes the active Worker’s Queen (activeHiveRootId) during auto-archive, while allowing manual cleanup', () => {
+    const queen = makeSession({ id: SessionId('queen-1') })
+    const rows = new Map([[queen.id, makeChangeRequest(queen.id, 'merged')]])
+
+    const autoResult = eligibleMergedCleanupSessions({
+      sessions: [queen],
+      stateOf: () => 'idle',
+      changeRequestRows: rows,
+      pinnedSessionIds: new Set(),
+      workerAttentionOf: () => NO_QUEEN_WORKER_ATTENTION,
+      activeSessionId: 'worker-1',
+      activeHiveRootId: String(queen.id),
+      forAutoArchive: true,
+    })
+    expect(autoResult).toHaveLength(0)
+
+    const manualResult = eligibleMergedCleanupSessions({
+      sessions: [queen],
+      stateOf: () => 'idle',
+      changeRequestRows: rows,
+      pinnedSessionIds: new Set(),
+      workerAttentionOf: () => NO_QUEEN_WORKER_ATTENTION,
+      activeSessionId: 'worker-1',
+      activeHiveRootId: String(queen.id),
+      forAutoArchive: false,
+    })
+    expect(manualResult).toHaveLength(1)
+  })
 })

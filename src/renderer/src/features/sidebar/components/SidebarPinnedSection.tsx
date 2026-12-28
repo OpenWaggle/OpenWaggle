@@ -135,8 +135,10 @@ export function SidebarPinnedSection({
                 sessionId: String(row.session.id),
               })}
               projectLabel={
-                showProjectLabel && row.session.projectPath
-                  ? displayProjectName(row.session.projectPath)
+                showProjectLabel
+                  ? row.session.projectPath
+                    ? displayProjectName(row.session.projectPath)
+                    : 'Chat'
                   : ''
               }
               sessionActions={sessionActions}

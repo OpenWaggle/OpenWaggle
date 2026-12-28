@@ -5,13 +5,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import type { HiveSession } from '@/queries/session-hive-contract'
+import { navigationKeepsRequestedPanel } from '@/shared/lib/session-switch-panel'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { SessionQueenWorkersDrawer } from '../SessionQueenWorkersDrawer'
 
-const { navigateMock, listHiveTreeMock, showWholeHiveMock } = vi.hoisted(() => ({
+const {
+  navigateMock,
+  listHiveTreeMock,
+  showWholeHiveMock,
+  hasActiveWorkspaceRightPanelMock,
+  closeWorkspaceRightPanelMock,
+} = vi.hoisted(() => ({
   navigateMock: vi.fn(),
   listHiveTreeMock: vi.fn(),
   showWholeHiveMock: vi.fn(),
+  hasActiveWorkspaceRightPanelMock: vi.fn(() => false),
+  closeWorkspaceRightPanelMock: vi.fn(),
 }))
 
 vi.mock('@tanstack/react-router', () => ({
@@ -20,6 +29,11 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@/features/hive-panel', () => ({
   showWholeHive: showWholeHiveMock,
+}))
+
+vi.mock('@/shell/workspace-panel-actions', () => ({
+  hasActiveWorkspaceRightPanel: hasActiveWorkspaceRightPanelMock,
+  closeWorkspaceRightPanel: closeWorkspaceRightPanelMock,
 }))
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -58,6 +72,7 @@ describe('SessionQueenWorkersDrawer', () => {
       phases: new Map(),
     })
     useChatStore.setState({ activeSessionId: null })
+    hasActiveWorkspaceRightPanelMock.mockReturnValue(false)
   })
 
   it('lists only Needs-you and Running Workers, hiding completed and archived Workers', async () => {
@@ -105,6 +120,52 @@ describe('SessionQueenWorkersDrawer', () => {
         params: { sessionId: 'queen-1' },
       }),
     )
+  })
+
+  it('prefers live terminal status over stale active latestRun and treats stopping fallback as running', async () => {
+    const WORKER_STALE = SessionId('worker-stale')
+    const WORKER_STOPPING = SessionId('worker-stopping')
+    useSessionStatusStore.setState({
+      statuses: new Map([[WORKER_STALE, 'completed']]),
+    })
+    listHiveTreeMock.mockResolvedValue({
+      root: member(QUEEN_ID, 'Queen'),
+      members: [
+        member(WORKER_STALE, 'Recently finished worker', {
+          latestRun: fromPartial({ status: 'active' }),
+        }),
+        member(WORKER_STOPPING, 'Stopping worker', {
+          latestRun: fromPartial({ status: 'stopping' }),
+        }),
+      ],
+      needsYouCount: 0,
+    })
+
+    hasActiveWorkspaceRightPanelMock.mockReturnValue(true)
+    interface PanelSearch {
+      readonly diff?: string
+      readonly panel?: string
+    }
+    let keptPanel = false
+    let resolvedSearch: PanelSearch | undefined
+    navigateMock.mockImplementation(
+      (opts: { readonly search?: (prev: PanelSearch) => PanelSearch }) => {
+        keptPanel = navigationKeepsRequestedPanel()
+        resolvedSearch = opts.search?.({ diff: 'working', panel: 'diff' })
+      },
+    )
+
+    renderWithQueryClient(
+      <SessionQueenWorkersDrawer queenId={QUEEN_ID} totalWorkers={2} onSelectSession={vi.fn()} />,
+    )
+
+    expect(await screen.findByText('Stopping worker')).toBeInTheDocument()
+    expect(screen.queryByText('Recently finished worker')).toBeNull()
+
+    fireEvent.click(screen.getByRole('button', { name: /Open Hive panel \(2 total\)/ }))
+    expect(closeWorkspaceRightPanelMock).toHaveBeenCalledWith(String(QUEEN_ID))
+    expect(keptPanel).toBe(true)
+    expect(resolvedSearch).toMatchObject({ diff: undefined, panel: 'hive' })
   })
 
   it('shows an error message instead of empty state when the Hive query fails', async () => {

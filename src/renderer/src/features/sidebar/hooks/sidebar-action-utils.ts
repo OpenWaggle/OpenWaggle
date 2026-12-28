@@ -83,7 +83,9 @@ export async function archiveMergedSessionsWithUndo(input: {
   const results = await Promise.allSettled(
     input.sessions.map(async (session) => {
       await api.archiveSession(session.id)
-      await archiveWorkspaceOwner(String(session.id))
+      // Once the Host commits the archive, local panel cleanup failure must not demote the
+      // session out of `succeededIds` (which would hide Undo and leave active state/drafts stale).
+      await archiveWorkspaceOwner(String(session.id)).catch(() => undefined)
       return session.id
     }),
   )

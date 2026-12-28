@@ -12,6 +12,12 @@ export interface MergedCleanupEligibilityInput {
   readonly isPinned: boolean
   readonly workerAttention: QueenWorkerAttention
   readonly isActiveSession: boolean
+  /**
+   * True when the currently open Session is a Worker in this Queen's Hive (archiving the Queen
+   * cascades to every Worker under it, so automatic archiving must not sweep it out from under
+   * the user).
+   */
+  readonly isActiveHiveRoot?: boolean
   /** Automatic archiving additionally excludes the currently open Session (ADR 0093). */
   readonly forAutoArchive: boolean
 }
@@ -30,7 +36,9 @@ export function isSessionEligibleForMergedCleanup(input: MergedCleanupEligibilit
   if (session.archived === true) return false
   if (isPinned) return false
   if (rowState !== 'idle') return false
-  if (input.forAutoArchive && input.isActiveSession) return false
+  if (input.forAutoArchive && (input.isActiveSession || input.isActiveHiveRoot === true)) {
+    return false
+  }
   if (workerAttention.needYou > 0) return false
   if (session.lineage !== undefined && runningWorkerCount(session.lineage) > 0) return false
   if (changeRequestRow === undefined) return false
@@ -48,6 +56,7 @@ export function eligibleMergedCleanupSessions(input: {
   readonly pinnedSessionIds: ReadonlySet<string>
   readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention
   readonly activeSessionId: string | null
+  readonly activeHiveRootId?: string | null
   readonly forAutoArchive: boolean
 }) {
   return input.sessions.filter((session) =>
@@ -58,6 +67,10 @@ export function eligibleMergedCleanupSessions(input: {
       isPinned: input.pinnedSessionIds.has(String(session.id)),
       workerAttention: input.workerAttentionOf(String(session.id)),
       isActiveSession: input.activeSessionId === String(session.id),
+      isActiveHiveRoot:
+        input.activeHiveRootId !== undefined &&
+        input.activeHiveRootId !== null &&
+        input.activeHiveRootId === String(session.id),
       forAutoArchive: input.forAutoArchive,
     }),
   )

@@ -20,6 +20,7 @@ export function useAutoArchiveMergedSessions(input: {
   readonly stateOf: (session: SessionSummary) => SidebarRowState
   readonly workerAttentionOf: (queenId: string) => QueenWorkerAttention
   readonly activeSessionId: string | null
+  readonly activeHiveRootId?: string | null
 }) {
   const enabled = useSidebarViewStore((s) => s.rowDisplayPrefs.autoArchiveMerged)
   const changeRequestRows = useSidebarChangeRequestStore((s) => s.rows)
@@ -40,6 +41,7 @@ export function useAutoArchiveMergedSessions(input: {
         pinnedSessionIds,
         workerAttentionOf: input.workerAttentionOf,
         activeSessionId: input.activeSessionId,
+        activeHiveRootId: input.activeHiveRootId ?? null,
         forAutoArchive: true,
       })
     : []
