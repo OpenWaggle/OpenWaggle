@@ -209,4 +209,11 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // chat surface.
   { name: 'renderer.initial.bytes', from: 2_015_232, to: 2_031_616 },
   { name: 'renderer.chat-surface.bytes', from: 872_448, to: 876_544 },
+  // Conversation file-type icons, inline brand marks, website favicons, and Markdown file-link
+  // disambiguation (#787): shared file-type/favicon utilities and SVG icon glyphs load with the
+  // chat surface (initial entry and initial bytes stay unchanged).
+  { name: 'renderer.chat-surface.bytes', from: 876_544, to: 917_504 },
+  { name: 'renderer.assets.bytes', from: 21_495_808, to: 21_561_344 },
+  { name: 'renderer.chat-ready.requests', from: 81, to: 82 },
+  { name: 'renderer.chat-ready.chunks', from: 76, to: 77 },
 ]
