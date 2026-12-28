@@ -20,9 +20,9 @@ import { checkFindings } from './watch-check-findings'
  * still running, or for a change it already reported.
  *
  * While a push has not reached the request (`watch-head-move.ts`) a watch says nothing of checks.
- * Once the request names the new head, which may have no checks yet, the "no checks ran" count
- * starts: `WATCH_MAX_CHECKLESS_READS` reads, so about four and a half minutes after the first read
- * that found the new head without checks. A repository that runs no checks ends there. The second
+ * Once the request names the new head, which may have no checks yet, the "no checks started" clock
+ * starts: `WATCH_NO_CHECKS_MS` after the first read that found the new head without checks, the
+ * watch says so once (`watch-check-findings.ts`), and a watch until checks ends there. The second
  * of those reads comes after `WATCH_HEAD_WAIT_MS`, not `WATCH_POLL_MS`: a host lists a push's
  * checks some seconds after it names the new head, and until a read finds them the Session's row
  * shows no checks running (QA of 51c9af6fb: 2 of 8 watches started 3 to 5 seconds after a push).
@@ -206,6 +206,7 @@ export function advanceWatch(input: WatchProgressInput, result: WatchReadResult,
   const checks = checkFindings(seen, state, {
     until: input.until,
     baseline: state === null && input.until === 'closed',
+    now,
   })
   const viewer = observation.viewer ?? state?.viewer ?? null
   const comments = readComments(observation, viewer, state)

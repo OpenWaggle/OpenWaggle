@@ -45,6 +45,12 @@ const WatchStateSchema = Schema.Struct({
    * and so reported nothing about checks. A state stored before the count existed has none.
    */
   headWaits: Schema.optionalKey(Schema.Number),
+  /** When the first of `checklessReads` was, in epoch milliseconds. Absent in older states. */
+  checklessSince: Schema.optionalKey(Schema.Number),
+  /** Some read found checks on this request: a head with none is then news. */
+  checksSeen: Schema.optionalKey(Schema.Boolean),
+  /** The watch said no checks started on `headCommit`. */
+  noChecksTold: Schema.optionalKey(Schema.Boolean),
   /** Checks named on `headCommit` as waiting on a person, by name. Absent in older states. */
   reportedWaits: Schema.optionalKey(Schema.Array(Schema.String)),
 })
@@ -68,7 +74,7 @@ const ChecksPassedSchema = Schema.Struct({
   names: Schema.Array(Schema.String),
 })
 
-/** Reads in a row of one head found no checks, so a watch until checks ends. */
+/** No checks started on a head in `WATCH_NO_CHECKS_MS`; a watch until checks ends with it. */
 const NoChecksSchema = Schema.Struct({
   kind: Schema.Literal('no-checks'),
   headCommit: nullableString,

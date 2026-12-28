@@ -1,6 +1,6 @@
 import type { ChangeRequestWatchUntil } from '@shared/types/change-request-watch'
 import type { WaitingCheckEntry, WatchChange } from './watch-model'
-import { WATCH_MAX_CHECKLESS_READS } from './watch-check-findings'
+import { WATCH_NO_CHECKS_MS } from './watch-check-findings'
 
 /*
  * The short sections of a watch's message (`watch-message.ts`): the merge, close or conflict, the
@@ -9,6 +9,7 @@ import { WATCH_MAX_CHECKLESS_READS } from './watch-check-findings'
  */
 
 const SHORT_COMMIT = 7
+const MINUTE_MS = 60_000
 
 /** What the request is called on its host. */
 export function noun(provider: string | null) {
@@ -68,7 +69,7 @@ export function waitingSection(changes: readonly WatchChange[]) {
 export function noChecksSection(changes: readonly WatchChange[]) {
   const none = changes.find((change) => change.kind === 'no-checks')
   if (none === undefined) return null
-  return `## No checks ran\n\nNo checks ran on ${short(none.headCommit)}: the last ${WATCH_MAX_CHECKLESS_READS} reads of it found none.`
+  return `## No checks started\n\nNo checks started on ${short(none.headCommit)} in the ${WATCH_NO_CHECKS_MS / MINUTE_MS} minutes after the watch first found it without any.`
 }
 
 export function readsFailedSection(changes: readonly WatchChange[]) {
@@ -81,7 +82,9 @@ const AGAIN = 'Start it again after you push if you want to hear about the next 
 
 /** Why a watch until checks ended. */
 function checksEndedLine(changes: readonly WatchChange[]) {
-  if (has(changes, 'no-checks')) return `No checks ran, so this watch has ended. ${AGAIN}`
+  if (has(changes, 'no-checks')) {
+    return `No checks started on the head commit, so this watch has ended. ${AGAIN}`
+  }
   if (has(changes, 'checks-waiting')) {
     return 'The other checks finished and the rest wait for a person, so this watch has ended. Start it again once they are approved if you want to hear how they end.'
   }

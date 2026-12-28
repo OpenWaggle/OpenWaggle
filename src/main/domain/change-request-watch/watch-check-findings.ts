@@ -10,12 +10,21 @@ import { oneLine, oneLineOrNull, oneLineUrl } from './watch-text'
  * of a deployment environment, a maintainer's approval of a workflow run) is pending but not
  * running: it neither keeps a watch until checks going nor counts as a failure, and the wake names
  * it once per head.
+ *
+ * A head that shows no checks for `WATCH_NO_CHECKS_MS` is news once: a watch until checks ends with
+ * it, and a watch until the request closes tells it when an earlier read found checks on this
+ * request, so a repository that runs none never hears it.
  */
 
 /** A log tail kept for the message, in characters. */
 const MAX_STORED_LOG = 6000
-/** Reads in a row of one head that found no checks, after which a watch until checks ends. */
-export const WATCH_MAX_CHECKLESS_READS = 4
+/**
+ * How long a head may show no checks at all before the watch says none started: 10 minutes after
+ * the first read that found it without any. T3 Code waits 15. A host lists a push's checks within
+ * seconds, queued ones included, so 10 minutes rarely cuts off a late start, and a watch until
+ * checks in a repository without checks ends sooner.
+ */
+export const WATCH_NO_CHECKS_MS = 10 * 60_000
 
 const PASSING: ReadonlySet<string> = new Set(['passed', 'skipped'])
 const FAILING: ReadonlySet<string> = new Set(['failed', 'cancelled'])
@@ -89,6 +98,7 @@ export interface CheckFindingsInput {
   readonly until: ChangeRequestWatchUntil
   /** The first read of a watch until the request closes: it records the checks as seen. */
   readonly baseline: boolean
+  readonly now: number
 }
 
 /** Failures not reported on this head, and the required checks passing once. */
@@ -120,11 +130,30 @@ function outcomeFindings(
   }
 }
 
-/** Reads in a row of this head that found no checks at all; a changed head starts again. */
-function checklessReadsOf(observation: WatchObservation, state: WatchState | null) {
+/**
+ * How long this head has shown no checks at all: the reads in a row and when the first one was.
+ * A changed head starts again, and so does a state stored before the time was kept.
+ */
+function checklessOf(observation: WatchObservation, state: WatchState | null, now: number) {
   const none = observation.checks?.length === 0 && !observation.checksTruncated
-  if (!none) return 0
-  return (state?.headCommit === observation.headCommit ? state.checklessReads : 0) + 1
+  if (!none) return { reads: 0, since: null }
+  const sameHead = state?.headCommit === observation.headCommit
+  return {
+    reads: (sameHead ? state.checklessReads : 0) + 1,
+    since: sameHead ? (state.checklessSince ?? now) : now,
+  }
+}
+
+/** Whether this read is the one that says no checks started on the head, once per head. */
+function noChecksNews(
+  observation: WatchObservation,
+  state: WatchState | null,
+  input: CheckFindingsInput,
+  since: number | null,
+) {
+  const told = state?.headCommit === observation.headCommit && state.noChecksTold === true
+  if (told || since === null || input.now - since < WATCH_NO_CHECKS_MS) return false
+  return input.until === 'checks' || state?.checksSeen === true
 }
 
 /**
@@ -147,10 +176,9 @@ export function checkFindings(
   const running = checks.some(
     (check) => check.status === 'pending' && check.waitingOn === undefined,
   )
-  const checklessReads = checklessReadsOf(observation, state)
-  const watchesChecks = input.until === 'checks'
-  const noChecks = watchesChecks && checklessReads >= WATCH_MAX_CHECKLESS_READS
-  const done = noChecks || (watchesChecks && checks.length > 0 && !running)
+  const checkless = checklessOf(observation, state, input.now)
+  const noChecks = noChecksNews(observation, state, input, checkless.since)
+  const done = input.until === 'checks' && (noChecks || (checks.length > 0 && !running))
   const newWaits = waiting.filter((check) => !reported.waits.has(check.name))
   const told = input.baseline ? [] : done ? waiting : newWaits
   const changes: WatchChange[] = [
@@ -164,7 +192,10 @@ export function checkFindings(
       reportedFailures: outcomes.reportedFailures,
       reportedWaits: [...reported.waits, ...newWaits.map((check) => check.name)],
       passedHead: outcomes.passedHead,
-      checklessReads,
+      checklessReads: checkless.reads,
+      ...(checkless.since === null ? {} : { checklessSince: checkless.since }),
+      checksSeen: state?.checksSeen === true || checks.length > 0,
+      noChecksTold: noChecks || (state?.headCommit === head && state.noChecksTold === true),
     },
     running,
     done,

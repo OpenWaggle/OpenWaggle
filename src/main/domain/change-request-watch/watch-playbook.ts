@@ -50,6 +50,11 @@ export function watchPlaybook(changes: readonly WatchChange[]) {
       '- A check waits for a person to approve it on the host. Tell the person in one line which one and who must approve it; do not push or re-run checks to get past it.',
     )
   }
+  if (has('no-checks')) {
+    lines.push(
+      "- No checks started on the head commit. Tell the person in one line. If the project should run checks on it, say what may have stopped them, such as a workflow's branch or path filter; do not push again only to start them.",
+    )
+  }
   if (has('checks-passed') && !work) {
     lines.push('- The checks passed. Tell the person in one line.')
   }
