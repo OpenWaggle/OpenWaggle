@@ -1,13 +1,14 @@
 import { SessionId } from '@shared/types/brand'
-import { Suspense, useId } from 'react'
+import { lazy, Suspense, useId } from 'react'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_LAYOUT } from '../constants/sidebar-layout'
-import { useAutoArchiveMergedSessions } from '../hooks/useAutoArchiveMergedSessions'
 import { useSessionGitIndicators } from '../hooks/useSessionGitIndicators'
 import { useSidebarController } from '../hooks/useSidebarController'
 import { useSidebarSearchNavigation } from '../hooks/useSidebarSearchNavigation'
 import { queenWorkerAttention } from '../lib/worker-attention'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
+import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { LazySidebarChangeRequestReader } from './SessionRowChangeRequest'
 import { SidebarPrimaryActions, SidebarSettingsButton } from './SidebarNavigation'
 import { SidebarSearchResults } from './SidebarSearchResults'
@@ -15,24 +16,26 @@ import { SidebarSections } from './SidebarSections'
 import { SidebarStatusChips } from './SidebarStatusChips'
 import { SidebarTitleBar } from './SidebarTitleBar'
 
+const LazySidebarAutoArchiveMergedRunner = lazy(() =>
+  import('./SidebarDeferredSurfaces').then((module) => ({
+    default: module.SidebarAutoArchiveMergedRunner,
+  })),
+)
+
 export function Sidebar() {
   const controller = useSidebarController()
   // Each row shows its own working tree, so load status for every listed session's
   // working path (de-duplicated: local-mode sessions in one project share a tree).
   useSessionGitIndicators(controller.listedSessions)
-  const standaloneSessions = [
-    ...controller.sessionGroups.projects.flatMap((group) => group.sessions),
-    ...controller.sessionGroups.chats,
-  ]
-  useAutoArchiveMergedSessions({
-    listedSessions: standaloneSessions,
-    stateOf: controller.stateOf,
-    workerAttentionOf: (queenId: string) =>
-      queenWorkerAttention(controller.workerAttentionByQueen, queenId),
-    activeSessionId:
-      controller.activeSessionId === null ? null : String(controller.activeSessionId),
-    activeHiveRootId: controller.activeHiveRootId,
-  })
+  const autoArchiveMerged = useSidebarViewStore((state) => state.rowDisplayPrefs.autoArchiveMerged)
+  const hasChangeRequests = useSidebarChangeRequestStore((state) => state.rows.size > 0)
+  const standaloneSessions =
+    autoArchiveMerged && hasChangeRequests
+      ? [
+          ...controller.sessionGroups.projects.flatMap((group) => group.sessions),
+          ...controller.sessionGroups.chats,
+        ]
+      : null
   const markUnread = useSessionStatusStore((state) => state.markUnread)
   const sidebarHidden = !controller.sidebarOpen || controller.activeView === 'settings'
   // A Sidebar page fills the main area, so its row is the current one and no Session row is.
@@ -109,6 +112,21 @@ export function Sidebar() {
       <Suspense fallback={null}>
         <LazySidebarChangeRequestReader sessions={controller.listedSessions} />
       </Suspense>
+      {standaloneSessions !== null ? (
+        <Suspense fallback={null}>
+          <LazySidebarAutoArchiveMergedRunner
+            listedSessions={standaloneSessions}
+            stateOf={controller.stateOf}
+            workerAttentionOf={(queenId: string) =>
+              queenWorkerAttention(controller.workerAttentionByQueen, queenId)
+            }
+            activeSessionId={
+              controller.activeSessionId === null ? null : String(controller.activeSessionId)
+            }
+            activeHiveRootId={controller.activeHiveRootId}
+          />
+        </Suspense>
+      ) : null}
     </div>
   )
 }

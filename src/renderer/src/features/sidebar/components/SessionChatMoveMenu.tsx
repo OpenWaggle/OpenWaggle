@@ -1,10 +1,15 @@
 import type { SessionId } from '@shared/types/brand'
 import type { SessionStatus } from '@shared/types/session-status'
 import { FolderInput } from 'lucide-react'
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useSessionStatusStore } from '@/features/sessions/state'
-import { MoveChatToProjectDialog } from './MoveChatToProjectDialog'
 import { SessionMenuButton } from './SessionMenuButton'
+
+const LazyMoveChatToProjectDialog = lazy(() =>
+  import('./SidebarDeferredSurfaces').then((module) => ({
+    default: module.MoveChatToProjectDialog,
+  })),
+)
 
 /** The statuses of a Session with a Run the Host still holds: the move waits for it to end. */
 const RUN_ACTIVE_STATUSES: ReadonlySet<SessionStatus> = new Set([
@@ -53,10 +58,12 @@ export function ChatMoveDialog(props: {
 }) {
   if (!props.chatMove.open || !props.chat) return null
   return (
-    <MoveChatToProjectDialog
-      sessionId={props.sessionId}
-      title={props.chat.title}
-      onClose={props.chatMove.close}
-    />
+    <Suspense fallback={null}>
+      <LazyMoveChatToProjectDialog
+        sessionId={props.sessionId}
+        title={props.chat.title}
+        onClose={props.chatMove.close}
+      />
+    </Suspense>
   )
 }

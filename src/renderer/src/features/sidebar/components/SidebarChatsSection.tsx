@@ -1,6 +1,6 @@
 import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
 import type { SessionSummary } from '@shared/types/session'
-import { useId } from 'react'
+import { lazy, Suspense, useId } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import type { SidebarRowDensity } from '../constants/sidebar-layout'
@@ -9,10 +9,15 @@ import type { SidebarSessionActions } from '../model'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionListItem } from './SessionListItem'
 import { SidebarDraftRow } from './SidebarDraftRow'
-import { SidebarParallelWaggleGroup } from './SidebarParallelWaggleGroup'
 import { SidebarScroller } from './SidebarScroller'
 import { SidebarSectionHead } from './SidebarSectionHead'
 import { SidebarChatsHeadActions } from './SidebarSectionOptions'
+
+const LazySidebarParallelWaggleGroup = lazy(() =>
+  import('./SidebarDeferredSurfaces').then((module) => ({
+    default: module.SidebarParallelWaggleGroup,
+  })),
+)
 
 interface SidebarChatsActive {
   readonly sessionId: string | null
@@ -113,14 +118,18 @@ export function SidebarChatsSection({
                 />
               </li>
             ) : null}
-            {parallelWaggleGroups.map((group) => (
-              <SidebarParallelWaggleGroup
-                key={group.id}
-                group={group}
-                activeSessionId={active.sessionId}
-                onSelectSession={sessionActions.select}
-              />
-            ))}
+            {parallelWaggleGroups.length > 0 ? (
+              <Suspense fallback={null}>
+                {parallelWaggleGroups.map((group) => (
+                  <LazySidebarParallelWaggleGroup
+                    key={group.id}
+                    group={group}
+                    activeSessionId={active.sessionId}
+                    onSelectSession={sessionActions.select}
+                  />
+                ))}
+              </Suspense>
+            ) : null}
             {chats.map((chat) => (
               <SessionListItem
                 key={String(chat.id)}

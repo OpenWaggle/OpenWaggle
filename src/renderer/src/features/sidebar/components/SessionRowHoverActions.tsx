@@ -1,10 +1,9 @@
 import type { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { Archive, Info } from 'lucide-react'
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import { HoverCard } from '@/shared/ui/HoverCard'
 import type { useSessionRowStatus } from '../hooks/useSessionRowStatus'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
@@ -12,9 +11,9 @@ import { SessionRowMenuTrigger } from './SessionRowParts'
 import { SessionPinButton } from './SessionRowPinControls'
 import { SessionRowPopOutButton } from './SessionRowPopOutButton'
 
-const LazySessionRowHoverInspector = lazy(() =>
-  import('./SessionRowHoverInspector').then((module) => ({
-    default: module.SessionRowHoverInspector,
+const LazySessionRowInspectCard = lazy(() =>
+  import('./SidebarDeferredSurfaces').then((module) => ({
+    default: module.SessionRowInspectCard,
   })),
 )
 
@@ -90,39 +89,37 @@ function SessionRowInspectTrigger({
   readonly workerAttention: QueenWorkerAttention
   readonly actions: SidebarSessionActions
 }) {
-  return (
-    <HoverCard
-      label={`Details for ${session.title}`}
-      trigger={(triggerProps) => (
-        <Button
-          {...triggerProps}
-          variant="unstyled"
-          type="button"
-          data-qa="sidebar-row-inspect"
-          aria-label={`Inspect session ${session.title}`}
-          title="Inspect session details"
-          onClick={(event) => {
-            event.stopPropagation()
-            triggerProps.onClick()
-          }}
-          className="flex size-5 shrink-0 items-center justify-center rounded text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
-        >
-          <Info aria-hidden="true" className="size-3" />
-        </Button>
-      )}
+  const [armedBy, setArmedBy] = useState<'pointer' | 'focus' | 'press' | null>(null)
+  const fallbackButton = (
+    <Button
+      variant="unstyled"
+      type="button"
+      data-qa="sidebar-row-inspect"
+      aria-label={`Inspect session ${session.title}`}
+      aria-expanded={false}
+      title="Inspect session details"
+      onPointerEnter={() => setArmedBy((current) => current ?? 'pointer')}
+      onFocus={() => setArmedBy((current) => current ?? 'focus')}
+      onClick={(event) => {
+        event.stopPropagation()
+        setArmedBy('press')
+      }}
+      className="flex size-5 shrink-0 items-center justify-center rounded text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
     >
-      {(close) => (
-        <Suspense fallback={null}>
-          <LazySessionRowHoverInspector
-            session={session}
-            status={status}
-            workerAttention={workerAttention}
-            actions={actions}
-            onClose={close}
-          />
-        </Suspense>
-      )}
-    </HoverCard>
+      <Info aria-hidden="true" className="size-3" />
+    </Button>
+  )
+  if (armedBy === null) return fallbackButton
+  return (
+    <Suspense fallback={fallbackButton}>
+      <LazySessionRowInspectCard
+        session={session}
+        status={status}
+        workerAttention={workerAttention}
+        actions={actions}
+        initialOpenedBy={armedBy}
+      />
+    </Suspense>
   )
 }
 

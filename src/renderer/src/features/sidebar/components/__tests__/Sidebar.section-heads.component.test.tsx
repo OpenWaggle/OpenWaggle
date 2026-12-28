@@ -167,7 +167,7 @@ describe('Sidebar section headings (ADR 0093, decisions 14 to 23)', () => {
     )
 
     await userEvent.click(button('Row display options in Projects'))
-    await userEvent.click(screen.getByRole('button', { name: '3-Zone' }))
+    await userEvent.click(await screen.findByRole('button', { name: '3-Zone' }))
     await userEvent.keyboard('{Escape}')
     expect(useSidebarViewStore.getState().rowDensity).toEqual({
       pinned: 'oneline',
@@ -176,10 +176,10 @@ describe('Sidebar section headings (ADR 0093, decisions 14 to 23)', () => {
     })
 
     await userEvent.click(button('Row display options in Chats'))
-    await userEvent.click(screen.getByRole('button', { name: 'Compact' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Compact' }))
     await userEvent.keyboard('{Escape}')
     await userEvent.click(button('Row display options in Pinned'))
-    await userEvent.click(screen.getByRole('button', { name: '3-Zone' }))
+    await userEvent.click(await screen.findByRole('button', { name: '3-Zone' }))
     await userEvent.keyboard('{Escape}')
 
     await waitFor(() => {
@@ -291,7 +291,7 @@ describe('Sidebar section headings (ADR 0093, decisions 14 to 23)', () => {
     render(<Sidebar />)
 
     await userEvent.click(button('Row display options in Projects'))
-    const autoFoldSwitch = screen.getByRole('switch', { name: 'Auto-fold quiet idle' })
+    const autoFoldSwitch = await screen.findByRole('switch', { name: 'Auto-fold quiet idle' })
     expect(autoFoldSwitch).toHaveAttribute('aria-checked', 'true')
 
     await userEvent.click(autoFoldSwitch)

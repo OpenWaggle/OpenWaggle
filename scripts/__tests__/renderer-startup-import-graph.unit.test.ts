@@ -118,9 +118,21 @@ const DEFERRED_SHELL_SURFACES = [
   'features/pull-requests/components/PullRequestsPage.tsx',
   'features/pull-requests/components/PullRequestsFigure.tsx',
   'features/change-request-detail/index.ts',
-  // Sidebar inline Queen Worker drawer and Hover Inspector load lazily on interaction (ADR 0093).
+  // Sidebar deferred surfaces (Queen Worker drawer, Hover Inspector, Display popover, merged
+  // cleanup banner/auto-archive, row dialogs, and parallel Waggle group rows) load lazily on
+  // interaction or when their data arrives (ADR 0093).
+  'features/sidebar/components/MoveChatToProjectDialog.tsx',
+  'features/sidebar/components/SessionDeleteDialog.tsx',
+  'features/sidebar/components/SidebarBranchRows.tsx',
+  'features/sidebar/components/SidebarDeferredSurfaces.tsx',
+  'features/sidebar/components/SidebarDisplayPopover.tsx',
+  'features/sidebar/components/SidebarParallelWaggleGroup.tsx',
+  'features/sidebar/components/SidebarProjectActionsMenu.tsx',
+  'features/sidebar/components/SidebarProjectMergedStrip.tsx',
+  'features/sidebar/components/SidebarUpdateChip.tsx',
   'features/sidebar/components/SessionQueenWorkersDrawer.tsx',
   'features/sidebar/components/SessionRowHoverInspector.tsx',
+  'features/sidebar/hooks/useAutoArchiveMergedSessions.ts',
   'features/github-star-prompt/components/GitHubStarPromptCard.tsx',
   'features/github-star-prompt/lib/github-star-prompt-controller.ts',
 ] as const

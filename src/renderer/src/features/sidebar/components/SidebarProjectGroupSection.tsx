@@ -1,4 +1,5 @@
 import type { SessionSummary } from '@shared/types/session'
+import { lazy, Suspense } from 'react'
 import type { SidebarRowDensity } from '../constants/sidebar-layout'
 import { buildSidebarBranchRows } from '../lib/sidebar-branches'
 import type { SidebarProjectGroup } from '../lib/sidebar-project-groups'
@@ -9,13 +10,29 @@ import type {
   SidebarProjectRenderState,
   SidebarSessionActions,
 } from '../model'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionListItem } from './SessionListItem'
-import { SidebarBranchRows } from './SidebarBranchRows'
 import { SidebarDraftRow } from './SidebarDraftRow'
-import { SidebarParallelWaggleGroup } from './SidebarParallelWaggleGroup'
 import { SidebarProjectHeader } from './SidebarProjectHeader'
-import { SidebarProjectMergedStrip } from './SidebarProjectMergedStrip'
+
+const LazySidebarBranchRows = lazy(() =>
+  import('./SidebarDeferredSurfaces').then((module) => ({
+    default: module.SidebarBranchRows,
+  })),
+)
+
+const LazySidebarProjectMergedStrip = lazy(() =>
+  import('./SidebarDeferredSurfaces').then((module) => ({
+    default: module.SidebarProjectMergedStrip,
+  })),
+)
+
+const LazySidebarParallelWaggleGroup = lazy(() =>
+  import('./SidebarDeferredSurfaces').then((module) => ({
+    default: module.SidebarParallelWaggleGroup,
+  })),
+)
 
 interface ProjectGroupSectionProps {
   readonly group: SidebarProjectGroup
@@ -81,14 +98,20 @@ function ProjectSessionRows({
           onSelect={() => onNewSession(group.projectPath)}
         />
       ) : null}
-      {group.parallelWaggleGroups.map((parallelWaggleGroup) => (
-        <SidebarParallelWaggleGroup
-          key={parallelWaggleGroup.id}
-          group={parallelWaggleGroup}
-          activeSessionId={state.activeSessionId === null ? null : String(state.activeSessionId)}
-          onSelectSession={sessionActions.select}
-        />
-      ))}
+      {group.parallelWaggleGroups.length > 0 ? (
+        <Suspense fallback={null}>
+          {group.parallelWaggleGroups.map((parallelWaggleGroup) => (
+            <LazySidebarParallelWaggleGroup
+              key={parallelWaggleGroup.id}
+              group={parallelWaggleGroup}
+              activeSessionId={
+                state.activeSessionId === null ? null : String(state.activeSessionId)
+              }
+              onSelectSession={sessionActions.select}
+            />
+          ))}
+        </Suspense>
+      ) : null}
       {group.sessions.map((session) => (
         <ProjectSessionRow
           key={String(session.id)}
@@ -151,7 +174,15 @@ function ProjectSessionRow({
         }}
         workerAttention={state.workerAttentionOf(String(session.id))}
       />
-      <SidebarBranchRows sessionId={String(session.id)} rows={branchRows} actions={branchActions} />
+      {branchRows.length > 0 ? (
+        <Suspense fallback={null}>
+          <LazySidebarBranchRows
+            sessionId={String(session.id)}
+            rows={branchRows}
+            actions={branchActions}
+          />
+        </Suspense>
+      ) : null}
     </div>
   )
 }
@@ -167,6 +198,7 @@ export function SidebarProjectGroupSection({
 }: ProjectGroupSectionProps) {
   const projectLabel = displayProjectName(group.projectPath)
   const collapsed = renderState.isProjectCollapsed(group.projectPath)
+  const hasChangeRequests = useSidebarChangeRequestStore((state) => state.rows.size > 0)
 
   return (
     <section className="mb-2">
@@ -180,18 +212,22 @@ export function SidebarProjectGroupSection({
       />
       {collapsed ? null : (
         <>
-          <SidebarProjectMergedStrip
-            sessions={group.sessions}
-            activeSessionId={
-              renderState.activeSessionId === null ? null : String(renderState.activeSessionId)
-            }
-            {...(renderState.isOnSidebarPage === undefined
-              ? {}
-              : { isOnSidebarPage: renderState.isOnSidebarPage })}
-            stateOf={renderState.stateOf}
-            workerAttentionOf={renderState.workerAttentionOf}
-            onArchiveSession={sessionActions.archive}
-          />
+          {hasChangeRequests ? (
+            <Suspense fallback={null}>
+              <LazySidebarProjectMergedStrip
+                sessions={group.sessions}
+                activeSessionId={
+                  renderState.activeSessionId === null ? null : String(renderState.activeSessionId)
+                }
+                {...(renderState.isOnSidebarPage === undefined
+                  ? {}
+                  : { isOnSidebarPage: renderState.isOnSidebarPage })}
+                stateOf={renderState.stateOf}
+                workerAttentionOf={renderState.workerAttentionOf}
+                onArchiveSession={sessionActions.archive}
+              />
+            </Suspense>
+          ) : null}
           <ProjectSessionRows
             group={group}
             projectLabel={projectLabel}

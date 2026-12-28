@@ -13,9 +13,11 @@ import type { Rolldown } from 'vite'
  */
 const FIRST_LOAD_SHARED_MODULES = [
   'node_modules/effect/dist/Brand.js',
+  'node_modules/@tanstack/react-router/dist/esm/utils.js',
   ...[
     'build-identity-runtime',
     'canonical-json',
+    'constants/resource-limits',
     'constants/time',
     'domain/running-workers',
     'domain/session-host-unreachable',
@@ -40,8 +42,12 @@ const FIRST_LOAD_SHARED_MODULES = [
     'utils/worktree',
   ].map((module) => `src/shared/${module}.ts`),
   ...[
+    'features/chat/lib/agent-stream-utils',
     'features/settings/lib/right-panel-surface-shortcuts',
     'features/terminal/lib/terminal-event-owner-alias',
+    'queries/extensions',
+    'queries/failed-read-retry',
+    'queries/query-client',
     'queries/query-keys',
     'shared/hooks/hotkey-input-policy',
     'shared/hooks/useClickOutside',
@@ -52,43 +58,90 @@ const FIRST_LOAD_SHARED_MODULES = [
     'shared/hooks/usePopover',
     'shared/hooks/useTopLayerPopover',
     'shared/hooks/useUpdateStatus',
+    'shared/lib/agent-event-hub',
     'shared/lib/browser-preview-owner-work',
     'shared/lib/cn',
+    'shared/lib/diff-counts',
+    'shared/lib/format',
     'shared/lib/ipc-error-message',
     'shared/lib/panel-fit',
     'shared/lib/right-panel-surfaces',
+    'shared/lib/session-route-path',
+    'shared/lib/session-switch-panel',
     'shared/lib/shortcut-display',
+    'shared/lib/syntax/pierre-syntax',
     'shared/lib/window-buttons',
     'shell/desktop-native-admission-store',
     'shell/useFullscreen',
     'shell/workspace-browser-close',
   ].map((module) => `src/renderer/src/${module}.ts`),
-  // The menus' Popover and HoverCard, with the hooks above, which import only React and each other.
-  'src/renderer/src/shared/ui/HoverCard.tsx',
-  'src/renderer/src/shared/ui/Popover.tsx',
+  // Shared UI primitives that import only React, react-dom, and `first-load-shared` above.
+  ...[
+    'Button',
+    'Checkbox',
+    'ContextMenu',
+    'DiffCounts',
+    'ModalDialog',
+    'PlainTextBlock',
+    'Popover',
+    'Select',
+    'TextInput',
+  ].map((component) => `src/renderer/src/shared/ui/${component}.tsx`),
 ]
 
 /**
- * The packages `first-load-shared` takes whole: the query runtime, Zustand's middleware and
- * ts-match, which the first load shares with most lazy surfaces and which import no app code.
+ * The packages `first-load-shared` takes whole: the query and router runtimes, Zustand's middleware
+ * and ts-match, which the first load shares with most lazy surfaces and which import no app code.
  * Rolldown chunks a module by the set of lazy chunks that import it, so a new lazy page that reads
- * a query split these into chunks of their own (the Pull requests page added four, #702). The
- * router's query integration comes with the query runtime: it reaches `dehydrateQuery` only on a
- * server, a branch the minifier drops within one chunk, while across chunks the export kept that
- * function (about 430 bytes) in the first load. In a group of their own beside this one they cost
- * a request before chat ready and about 650 bytes of imports and longer names.
+ * a query or router hook split these into chunks of their own (the Pull requests page added four,
+ * #702; deferred sidebar surfaces split the router hooks, #777). The router's query integration
+ * comes with the query runtime: it reaches `dehydrateQuery` only on a server, a branch the minifier
+ * drops within one chunk, while across chunks the export kept that function (about 430 bytes) in
+ * the first load. In a group of their own beside this one they cost a request before chat ready and
+ * about 650 bytes of imports and longer names.
  */
 const FIRST_LOAD_PACKAGES =
   /node_modules[\\/](?:@openwaggle[\\/]ts-match[\\/]|@tanstack[\\/](?:react-query|query-core|react-router-ssr-query|router-ssr-query-core)[\\/]|zustand[\\/]esm[\\/]middleware)/
 
 /**
+ * React's runtime packages (`react`, `react/jsx-runtime`, `react/compiler-runtime`, `react-dom`)
+ * plus `lucide-react`'s icon factory sit strictly below every app and library chunk (`useSelector`,
+ * `first-load-shared`, `icons`), so grouping them into one base chunk eliminates four extra
+ * first-load requests and merges hundreds of per-chunk runtime import statements with zero risk
+ * of chunk cycles.
+ */
+const REACT_RUNTIME_PACKAGES =
+  /node_modules[\\/](?:react[\\/]|react-dom[\\/](?:index\.js|cjs[\\/]react-dom\.production\.js)|lucide-react[\\/]dist[\\/]esm[\\/]createLucideIcon\.js|zustand[\\/]esm[\\/](?:vanilla|react)\.mjs)/
+
+/**
+ * TanStack Router's shared hook & core runtime sits strictly between `react-runtime` and
+ * `first-load-shared` (importing only `rolldown-runtime` and `react-runtime`). Without its own
+ * group, each router hook shared with lazy surfaces (`useNavigate`, `useMatch`, `useRouterState`,
+ * `useSearch`, `useParams`) splits into a separate 200-550 byte chunk.
+ */
+const ROUTER_RUNTIME_PACKAGES =
+  /node_modules[\\/](?:@tanstack[\\/](?:react-router[\\/]dist[\\/]esm[\\/](?:matchContext|routerContext|useMatch|useNavigate|useParams|useRouter|useRouterState|useSearch|utils)\.js|router-core[\\/]dist[\\/]esm[\\/](?:invariant|load-client|new-process-route-tree|not-found|path|qss|redirect|rewrite|root|router|scroll-restoration|searchParams|sieve-cache|stores|utils)\.js|react-store[\\/]dist[\\/]useSelector\.js|history[\\/]dist[\\/]esm[\\/]index\.js)|use-sync-external-store[\\/])/
+
+/**
  * The chunks that must sit in no chunk cycle, whatever reads what: the build fails when one does
  * (chunk-evaluation-order-plugin.ts).
  */
-export const ACYCLIC_RENDERER_CHUNKS = ['first-load-shared']
+export const ACYCLIC_RENDERER_CHUNKS = ['react-runtime', 'router-runtime', 'first-load-shared']
 
 /** The renderer's manual chunk groups (`output.codeSplitting.groups`). */
 export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
+  {
+    name: 'react-runtime',
+    test: REACT_RUNTIME_PACKAGES,
+    tags: ['$initial'],
+    includeDependenciesRecursively: false,
+  },
+  {
+    name: 'router-runtime',
+    test: ROUTER_RUNTIME_PACKAGES,
+    tags: ['$initial'],
+    includeDependenciesRecursively: false,
+  },
   /**
    * Every icon the page's first load imports goes in one chunk. Rolldown chunks a module by the
    * set of lazy chunks that also import it, so each icon a lazy surface shared with the first load
@@ -101,6 +154,15 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
     name: 'icons',
     test: /node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/]/,
     tags: ['$initial'],
+    includeDependenciesRecursively: false,
+  },
+  /**
+   * Icons that are not in the initial shell (`$initial`) but are loaded by the chat surface and
+   * shared with other lazy routes: without a group, each one splits into a 150-420 byte chunk.
+   */
+  {
+    name: 'chat-icons',
+    test: /node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-right|circle-exclamation-point|heart-pulse|link-horizontal|minus|radio|rotate-cw|send|shield-check|square-arrow-up-right-exit|square-pen|upload)\.mjs$/,
     includeDependenciesRecursively: false,
   },
   /**

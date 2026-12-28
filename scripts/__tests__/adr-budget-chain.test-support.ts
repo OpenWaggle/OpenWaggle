@@ -183,11 +183,13 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'main.startup.host-node.bytes', from: 9_830_400, to: 9_764_864 },
   // Flush three-density sidebar session cards, right-side Display popover, Hover Inspector,
   // clickable Queen Worker drawer, and merged change-request cleanup (#777, ADR 0093 2026-12-27
-  // amendment): the new sidebar card zones, merged cleanup controls, HoverCard first-load share,
-  // and lazy inspector/drawer surfaces grow the renderer initial bundle, assets, and shared chunks.
-  { name: 'renderer.initial.bytes', from: 2_015_232, to: 2_064_384 },
-  { name: 'renderer.assets.files', from: 612, to: 620 },
-  { name: 'renderer.assets.bytes', from: 21_430_272, to: 21_495_808 },
-  { name: 'renderer.chat-ready.requests', from: 117, to: 126 },
-  { name: 'renderer.chat-ready.chunks', from: 112, to: 121 },
+  // amendment): deferring non-initial sidebar surfaces (HoverCard + Hover Inspector, Queen Worker
+  // drawer, Display popover, merged cleanup banner/auto-archive, row dialogs, project actions menu,
+  // update chip, parallel Waggle and branch rows) into `SidebarDeferredSurfaces` and grouping the
+  // acyclic `react-runtime`, `router-runtime`, and `chat-icons` chunks keeps initial bytes, entry
+  // bytes, chat-surface bytes, and total asset bytes within main's budgets while dropping asset
+  // files (612 -> 588) and chat-ready requests/chunks (117/112 -> 94/89).
+  { name: 'renderer.assets.files', from: 612, to: 588 },
+  { name: 'renderer.chat-ready.requests', from: 117, to: 94 },
+  { name: 'renderer.chat-ready.chunks', from: 112, to: 89 },
 ]

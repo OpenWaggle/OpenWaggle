@@ -1,13 +1,18 @@
-import { ChevronDown, ChevronRight, Folder, Plus } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { ChevronDown, ChevronRight, Folder, MoreHorizontal, Plus } from 'lucide-react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
 import type { SidebarProjectGroup } from '../lib/sidebar-project-groups'
 import type { SidebarStateCount } from '../lib/sidebar-row-state'
 import type { SidebarProjectActions } from '../model'
-import { ProjectActionsMenu } from './SidebarProjectActionsMenu'
 import { SidebarProjectStatusPips } from './SidebarProjectStatusPips'
+
+const LazyProjectActionsMenu = lazy(() =>
+  import('./SidebarDeferredSurfaces').then((module) => ({
+    default: module.ProjectActionsMenu,
+  })),
+)
 
 interface ProjectHeaderProps {
   readonly group: SidebarProjectGroup
@@ -119,6 +124,58 @@ function ProjectTitleArea({
   )
 }
 
+function DeferredProjectActionsMenu({
+  group,
+  projectLabel,
+  menuOpen,
+  setMenuOpen,
+  onStartRename,
+  actions,
+}: {
+  readonly group: SidebarProjectGroup
+  readonly projectLabel: string
+  readonly menuOpen: boolean
+  readonly setMenuOpen: (open: boolean) => void
+  readonly onStartRename: (name: string) => void
+  readonly actions: SidebarProjectActions
+}) {
+  const [loaded, setLoaded] = useState(false)
+  const trigger = (
+    <Button
+      variant="unstyled"
+      type="button"
+      aria-label={`Open project actions for ${projectLabel}`}
+      aria-expanded={menuOpen}
+      onClick={(event) => {
+        event.stopPropagation()
+        setLoaded(true)
+        setMenuOpen(!menuOpen)
+      }}
+      className="grid size-5 flex-none place-items-center rounded text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-primary"
+    >
+      <MoreHorizontal className="size-3.5" />
+    </Button>
+  )
+  if (!loaded) return trigger
+  return (
+    <Suspense fallback={trigger}>
+      <LazyProjectActionsMenu
+        group={group}
+        projectLabel={projectLabel}
+        menuOpen={menuOpen}
+        setMenuOpen={setMenuOpen}
+        actions={{
+          ...actions,
+          rename(_path: string, name: string) {
+            setMenuOpen(false)
+            onStartRename(name)
+          },
+        }}
+      />
+    </Suspense>
+  )
+}
+
 export function SidebarProjectHeader({
   group,
   projectLabel,
@@ -209,19 +266,16 @@ export function SidebarProjectHeader({
         >
           <Plus className="size-3" />
         </Button>
-        <ProjectActionsMenu
+        <DeferredProjectActionsMenu
           group={group}
           projectLabel={projectLabel}
           menuOpen={menuOpen}
           setMenuOpen={setMenuOpen}
-          actions={{
-            ...actions,
-            rename(_path: string, name: string) {
-              setMenuOpen(false)
-              setRenameValue(name)
-              setRenaming(true)
-            },
+          onStartRename={(name) => {
+            setRenameValue(name)
+            setRenaming(true)
           }}
+          actions={actions}
         />
       </div>
     </div>

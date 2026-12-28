@@ -164,7 +164,7 @@ function useDialogPanelFocus(
     // its first control as it shows. What opened it is then the trigger, the container's control
     // outside the panel.
     const restoreFocus =
-      active && panel.contains(active)
+      !active || active === document.body || panel.contains(active)
         ? ([...(containerRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])].find(
             (control) => !panel.contains(control),
           ) ?? null)

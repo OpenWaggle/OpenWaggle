@@ -11,7 +11,7 @@ import { hiveHomeQueenId, type QueenWorkerAttention } from '../lib/worker-attent
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
-import { archiveMergedSessionsWithUndo } from './sidebar-action-utils'
+import { archiveMergedSessionsWithUndo } from './sidebar-merged-archive'
 
 export interface LineageSessionSources {
   readonly catalogSessions: readonly SessionSummary[]

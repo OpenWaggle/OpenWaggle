@@ -155,7 +155,7 @@ describe('Moving a Chat to a project from the sidebar', () => {
     await openRowMenu(CHAT.title)
     await userEvent.click(offeredMoveItem())
 
-    const dialog = screen.getByRole('dialog', { name: `Move "${CHAT.title}" to a project` })
+    const dialog = await screen.findByRole('dialog', { name: `Move "${CHAT.title}" to a project` })
     expect(
       within(dialog).getByText(
         "The next message runs in the project's folder, with its instructions and settings. Files from this chat stay in its folder.",
@@ -178,7 +178,7 @@ describe('Moving a Chat to a project from the sidebar', () => {
     useSidebarViewStore.setState({ projectsFolded: true })
     await openRowMenu(CHAT.title)
     await userEvent.click(offeredMoveItem())
-    const dialog = screen.getByRole('dialog', { name: `Move "${CHAT.title}" to a project` })
+    const dialog = await screen.findByRole('dialog', { name: `Move "${CHAT.title}" to a project` })
     await userEvent.selectOptions(
       within(dialog).getByRole('combobox', { name: 'Project' }),
       'gosafe',
@@ -195,7 +195,9 @@ describe('Moving a Chat to a project from the sidebar', () => {
       `/sessions/${CHAT.id}?panel=file&filePath=notes.md`,
     )
     await userEvent.click(offeredMoveItem())
-    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Move' }))
+    await userEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', { name: 'Move' }),
+    )
 
     await vi.waitFor(() =>
       expect(router.state.location.search).toMatchObject({
@@ -212,7 +214,7 @@ describe('Moving a Chat to a project from the sidebar', () => {
     )
     await openRowMenu(CHAT.title)
     await userEvent.click(offeredMoveItem())
-    const dialog = screen.getByRole('dialog')
+    const dialog = await screen.findByRole('dialog')
     await userEvent.click(within(dialog).getByRole('button', { name: 'Move' }))
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
