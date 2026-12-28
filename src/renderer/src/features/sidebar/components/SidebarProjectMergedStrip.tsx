@@ -9,6 +9,7 @@ import { useSessionStore } from '@/features/sessions/state'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
 import { archiveMergedSessionsWithUndo } from '../hooks/sidebar-action-utils'
+import { resolveLineageSession } from '../hooks/useAutoArchiveMergedSessions'
 import { eligibleMergedCleanupSessions } from '../lib/sidebar-merged-cleanup'
 import type { SidebarRowState } from '../lib/sidebar-row-state'
 import { hiveHomeQueenId, type QueenWorkerAttention } from '../lib/worker-attention'
@@ -84,18 +85,16 @@ export function SidebarProjectMergedStrip({
         const chat = useChatStore.getState()
         const liveActive = chat.activeSessionId
         const sessionsState = useSessionStore.getState()
-        const activeTreeSession =
-          sessionsState.activeSessionTree?.session.id === liveActive
-            ? sessionsState.activeSessionTree.session
-            : sessionsState.activeWorkspace?.tree.session.id === liveActive
-              ? sessionsState.activeWorkspace.tree.session
-              : undefined
-        const activeSession =
-          liveActive === null
-            ? undefined
-            : (chat.sessions.find((item) => String(item.id) === String(liveActive)) ??
-              sessionsState.sessions.find((item) => String(item.id) === String(liveActive)) ??
-              activeTreeSession)
+        const activeSession = resolveLineageSession(
+          liveActive === null ? null : String(liveActive),
+          {
+            catalogSessions: sessionsState.sessions,
+            hiveSessions: sessionsState.hiveSessions,
+            chatSessions: chat.sessions,
+            activeSessionTree: sessionsState.activeSessionTree,
+            activeWorkspace: sessionsState.activeWorkspace,
+          },
+        )
         const liveActiveRootId = hiveHomeQueenId(activeSession)
         const departedActive =
           (liveActive !== null && succeededIds.some((id) => String(id) === String(liveActive))) ||

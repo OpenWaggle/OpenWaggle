@@ -18,6 +18,8 @@ describe('session-status-store', () => {
     useSessionStatusStore.setState({
       statuses: new Map(),
       completedAt: new Map(),
+      runStartedAt: new Map(),
+      lastTurnDurationMs: new Map(),
       statusUpdatedAt: new Map(),
       lastVisitedAt: new Map(),
       phases: new Map(),
@@ -343,7 +345,14 @@ describe('session-status-store', () => {
     })
   })
 
-  describe('waggle run duration seeding', () => {
+  describe('run duration seeding', () => {
+    it('seeds runStartedAt from sourceUpdatedAt on setStatus for hydrated in-flight runs', () => {
+      vi.spyOn(Date, 'now').mockReturnValue(60_000)
+      useSessionStatusStore.getState().setStatus(ID_A, 'working', 5_000)
+
+      expect(useSessionStatusStore.getState().runStartedAt.get(ID_A)).toBe(5_000)
+    })
+
     it('starts markWaggleRunning timing from now rather than the previous run’s stale statusUpdatedAt', () => {
       const nowSpy = vi.spyOn(Date, 'now')
       nowSpy.mockReturnValue(1_000)

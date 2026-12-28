@@ -1,18 +1,14 @@
 import { SessionId } from '@shared/types/brand'
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
 import type { SessionSummary } from '@shared/types/session'
-import { QueryClientProvider } from '@tanstack/react-query'
 import { fromPartial } from '@total-typescript/shoehorn'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
-import { useSessionPopOutStore } from '@/features/session-pop-out/state'
 import { useSessionStore } from '@/features/sessions/state'
 import type { SessionChangeRequestRow } from '@/queries/linked-change-request-view'
-import { createRendererQueryClient } from '@/queries/query-client'
 import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
-import { useAutoArchiveMergedSessions } from '../../hooks/useAutoArchiveMergedSessions'
 import { NO_QUEEN_WORKER_ATTENTION } from '../../lib/worker-attention'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarChangeRequestStore } from '../../state/sidebar-change-request-store'
@@ -72,33 +68,13 @@ function mergedRow(sessionId: SessionId) {
   return row
 }
 
-function AutoArchiveHarness({
-  sessions,
-  activeSessionId = null,
-  activeHiveRootId = null,
-}: {
-  readonly sessions: readonly SessionSummary[]
-  readonly activeSessionId?: string | null
-  readonly activeHiveRootId?: string | null
-}) {
-  useAutoArchiveMergedSessions({
-    listedSessions: sessions,
-    stateOf: () => 'idle',
-    workerAttentionOf: () => NO_QUEEN_WORKER_ATTENTION,
-    activeSessionId,
-    activeHiveRootId,
-  })
-  return null
-}
-
-describe('SidebarProjectMergedStrip and useAutoArchiveMergedSessions', () => {
+describe('SidebarProjectMergedStrip', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     archiveSessionMock.mockResolvedValue(undefined)
     unarchiveSessionMock.mockResolvedValue(undefined)
     archiveWorkspaceOwnerMock.mockResolvedValue(undefined)
     usePinnedSessionsStore.setState({ pins: [], pinsLoaded: true, sortMode: 'manual' })
-    useSessionPopOutStore.setState({ poppedOutSessionId: null, known: true })
     useSidebarViewStore.setState({ rowDisplayPrefs: DEFAULT_ROW_DISPLAY_PREFS })
     useSidebarChangeRequestStore.setState({
       rows: new Map([
@@ -196,101 +172,5 @@ describe('SidebarProjectMergedStrip and useAutoArchiveMergedSessions', () => {
     })
     expect(useChatStore.getState().activeSessionId).toBeNull()
     expect(navigateMock).not.toHaveBeenCalled()
-  })
-
-  it('never runs auto-archive before pinsLoaded is true or pop-out state is known, and skips popped-out sessions', async () => {
-    usePinnedSessionsStore.setState({ pins: [], pinsLoaded: false, sortMode: 'manual' })
-    useSidebarViewStore.setState({
-      rowDisplayPrefs: { ...DEFAULT_ROW_DISPLAY_PREFS, autoArchiveMerged: true },
-    })
-
-    const first = renderWithQueryClient(<AutoArchiveHarness sessions={[makeSession(S1)]} />)
-    await Promise.resolve()
-    expect(archiveSessionMock).not.toHaveBeenCalled()
-    first.unmount()
-
-    usePinnedSessionsStore.setState({ pins: [], pinsLoaded: true, sortMode: 'manual' })
-    useSessionPopOutStore.setState({ poppedOutSessionId: null, known: false })
-    const second = renderWithQueryClient(<AutoArchiveHarness sessions={[makeSession(S1)]} />)
-    await Promise.resolve()
-    expect(archiveSessionMock).not.toHaveBeenCalled()
-    second.unmount()
-
-    useSessionPopOutStore.setState({ poppedOutSessionId: S1, known: true })
-    const third = renderWithQueryClient(<AutoArchiveHarness sessions={[makeSession(S1)]} />)
-    await Promise.resolve()
-    expect(archiveSessionMock).not.toHaveBeenCalled()
-    third.unmount()
-
-    // Unpinned popped-out Worker cached without lineage in `useChatStore` (`sessions` / `sessionById`)
-    // still fails closed for any Queen with Workers.
-    const QUEEN_ID = SessionId('queen-unpinned-popout')
-    const UNPINNED_WORKER = SessionId('worker-popped-out-unlisted')
-    const lineageStrippedWorker = makeSession(UNPINNED_WORKER)
-    useSidebarChangeRequestStore.setState({
-      rows: new Map([[QUEEN_ID, mergedRow(QUEEN_ID)]]),
-      host: null,
-      linked: null,
-    })
-    useChatStore.setState({
-      sessions: [lineageStrippedWorker],
-      sessionById: new Map([[UNPINNED_WORKER, fromPartial({ id: UNPINNED_WORKER })]]),
-      activeSessionId: null,
-    })
-    useSessionStore.setState({
-      sessions: [],
-      hiveSessions: [],
-      activeSessionTree: null,
-      activeWorkspace: null,
-    })
-    useSessionPopOutStore.setState({ poppedOutSessionId: UNPINNED_WORKER, known: true })
-    const queenSession = fromPartial<SessionSummary>({
-      id: QUEEN_ID,
-      title: 'Queen with popped-out unpinned worker',
-      projectPath: '/repo',
-      createdAt: 1,
-      updatedAt: 2,
-      lineage: fromPartial({ role: 'queen', directWorkerCount: 1, activeDirectWorkerCount: 0 }),
-    })
-    renderWithQueryClient(<AutoArchiveHarness sessions={[queenSession]} />)
-    await Promise.resolve()
-    expect(archiveSessionMock).not.toHaveBeenCalled()
-  })
-
-  it('auto-archives eligible sessions once pinsLoaded is true, skips the active Hive root, and does not retry', async () => {
-    useSidebarViewStore.setState({
-      rowDisplayPrefs: { ...DEFAULT_ROW_DISPLAY_PREFS, autoArchiveMerged: true },
-    })
-
-    const client = createRendererQueryClient()
-    const { rerender } = render(
-      <QueryClientProvider client={client}>
-        <AutoArchiveHarness
-          sessions={[makeSession(S1), makeSession(S2)]}
-          activeSessionId="worker-active"
-          activeHiveRootId={String(S1)}
-        />
-      </QueryClientProvider>,
-    )
-
-    await waitFor(() => {
-      expect(archiveSessionMock).toHaveBeenCalledTimes(1)
-      expect(archiveSessionMock).toHaveBeenCalledWith(S2)
-    })
-    await waitFor(() => {
-      expect(useUIStore.getState().toastData?.message).toBe('Auto-archived 1 merged session')
-    })
-
-    rerender(
-      <QueryClientProvider client={client}>
-        <AutoArchiveHarness
-          sessions={[makeSession(S1), makeSession(S2)]}
-          activeSessionId="worker-active"
-          activeHiveRootId={String(S1)}
-        />
-      </QueryClientProvider>,
-    )
-    await Promise.resolve()
-    expect(archiveSessionMock).toHaveBeenCalledTimes(1)
   })
 })

@@ -21,6 +21,7 @@ beforeEach(() => {
   mocks.archiveSession.mockReset().mockResolvedValue(undefined)
   mocks.archiveWorkspaceOwner.mockReset().mockResolvedValue(undefined)
   mocks.deleteWorkspaceOwner.mockReset().mockResolvedValue(undefined)
+  useChatStore.setState({ sessions: [], sessionById: new Map() })
 })
 
 const [A, B, C] = [SessionId('a'), SessionId('b'), SessionId('c')]

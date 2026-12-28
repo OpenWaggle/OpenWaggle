@@ -13,7 +13,7 @@ import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-st
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { archiveMergedSessionsWithUndo } from './sidebar-action-utils'
 
-interface LineageSessionSources {
+export interface LineageSessionSources {
   readonly catalogSessions: readonly SessionSummary[]
   readonly hiveSessions: readonly SessionSummary[]
   readonly chatSessions: readonly SessionSummary[]
@@ -24,9 +24,9 @@ interface LineageSessionSources {
 /**
  * Resolves a Session summary only from lineage-bearing sources so a lineage-stripped `SessionDetail`
  * or `upsertSession` entry in `useChatStore` can never masquerade as a non-Worker and bypass the
- * fail-closed Queen guard.
+ * fail-closed Queen guard or Hive-root departure check.
  */
-function resolveLineageSession(sessionKey: string | null, sources: LineageSessionSources) {
+export function resolveLineageSession(sessionKey: string | null, sources: LineageSessionSources) {
   if (sessionKey === null) return undefined
   const fromCatalog =
     sources.catalogSessions.find((session) => String(session.id) === sessionKey) ??
@@ -88,11 +88,10 @@ export function useAutoArchiveMergedSessions(input: {
   const poppedOutKey = poppedOutSessionId === null ? null : String(poppedOutSessionId)
   const poppedOutSession = resolveLineageSession(poppedOutKey, sources)
   const poppedOutHiveRootId = hiveHomeQueenId(poppedOutSession)
-  const activeHiveRootId = input.activeHiveRootId ?? null
+  const activeSession = resolveLineageSession(input.activeSessionId, sources)
+  const activeHiveRootId = input.activeHiveRootId ?? hiveHomeQueenId(activeSession)
   const activeSessionKnown =
-    input.activeSessionId === null ||
-    activeHiveRootId !== null ||
-    resolveLineageSession(input.activeSessionId, sources) !== undefined
+    input.activeSessionId === null || activeHiveRootId !== null || activeSession !== undefined
   // Fail closed: if a popped-out or active Session is absent from lineage-bearing stores (e.g. an
   // unpinned Worker), exclude Queens with Workers until its lineage is resolved.
   const excludeQueensWithWorkers =
