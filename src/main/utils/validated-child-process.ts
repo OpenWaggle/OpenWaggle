@@ -7,6 +7,116 @@ export function waitForChildExit(child: ChildScriptProcess) {
   })
 }
 
+function exitBeforeMarkerError(
+  label: string,
+  expected: string,
+  code: number | NodeJS.Signals | null,
+) {
+  return new Error(`${label} exited before ${expected} (${code}).`)
+}
+
+function consumeLineMarker(lines: string[], expected: string) {
+  const index = lines.indexOf(expected)
+  if (index === -1) return false
+  lines.splice(0, index + 1)
+  return true
+}
+
+/**
+ * Tracks newline-delimited protocol markers emitted by a validated child script from spawn so a
+ * caller that validates asynchronously before waiting never misses an early marker, exit or spawn
+ * error.
+ */
+export function createValidatedChildMarkers(child: ChildScriptProcess, label: string) {
+  let remainder = ''
+  const lines: string[] = []
+  let closed = false
+  let closeCode: number | null = null
+  let closeSignal: NodeJS.Signals | null = null
+  let childError: Error | undefined
+  let pending:
+    | {
+        readonly expected: string
+        readonly resolve: () => void
+        readonly reject: (error: Error) => void
+      }
+    | undefined
+
+  const settlePending = () => {
+    if (!pending) return
+    if (consumeLineMarker(lines, pending.expected)) {
+      const { resolve } = pending
+      pending = undefined
+      resolve()
+      return
+    }
+    if (childError !== undefined) {
+      const { reject } = pending
+      pending = undefined
+      reject(childError)
+      return
+    }
+    if (closed) {
+      const { expected, reject } = pending
+      pending = undefined
+      reject(exitBeforeMarkerError(label, expected, closeCode ?? closeSignal))
+    }
+  }
+
+  const onData = (chunk: Buffer | string) => {
+    const parts = `${remainder}${chunk.toString()}`.split('\n')
+    remainder = parts.pop() ?? ''
+    lines.push(...parts)
+    settlePending()
+  }
+
+  const onError = (error: Error) => {
+    childError = error
+    child.stdout?.off('data', onData)
+    child.off('close', onClose)
+    settlePending()
+  }
+
+  const onClose = (code: number | null, signal: NodeJS.Signals | null) => {
+    closed = true
+    closeCode = code
+    closeSignal = signal
+    child.stdout?.off('data', onData)
+    child.off('error', onError)
+    settlePending()
+  }
+
+  child.stdout?.setEncoding('utf8')
+  child.stdout?.on('data', onData)
+  child.once('error', onError)
+  child.once('close', onClose)
+
+  return {
+    waitFor(expected: string) {
+      if (consumeLineMarker(lines, expected)) return Promise.resolve()
+      if (childError !== undefined) return Promise.reject(childError)
+      if (closed) {
+        return Promise.reject(exitBeforeMarkerError(label, expected, closeCode ?? closeSignal))
+      }
+      const stdoutFinished =
+        child.stdout === null || child.stdout.readableEnded || child.stdout.destroyed
+      if (stdoutFinished && (child.exitCode !== null || child.signalCode !== null)) {
+        return Promise.reject(
+          exitBeforeMarkerError(label, expected, child.exitCode ?? child.signalCode),
+        )
+      }
+      if (pending !== undefined) {
+        return Promise.reject(new Error(`${label} already has a pending marker wait.`))
+      }
+      return new Promise<void>((resolve, reject) => {
+        pending = { expected, resolve, reject }
+      })
+    },
+  }
+}
+
+export type ValidatedChildMarkers = ReturnType<typeof createValidatedChildMarkers>
+
 /**
  * Waits for the helper's `ready` (its first stdout chunk), runs `afterValidation`, then sends the
  * line that lets the helper act.
