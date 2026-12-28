@@ -12,23 +12,40 @@ import { api } from '@/shared/lib/ipc'
 import { WebsiteBrandIcon } from './WebsiteBrandIcons'
 
 const MAX_DIRECT_FAVICON_CACHE_ENTRIES = 256
+const DIRECT_FAVICON_POSITIVE_TTL_MS = 30 * 60_000
+const DIRECT_FAVICON_NEGATIVE_TTL_MS = 10 * 60_000
+
+interface DirectFaviconCacheEntry {
+  readonly dataUrl: string | null
+  readonly expiresAt: number
+}
 
 const failedPublicFaviconHosts = new Set<string>()
-const directFaviconByOrigin = new Map<string, string | null>()
+const directFaviconByOrigin = new Map<string, DirectFaviconCacheEntry>()
 const inFlightDirectFaviconByOrigin = new Map<string, Promise<string | null>>()
+
+function readDirectFaviconCache(origin: string) {
+  const entry = directFaviconByOrigin.get(origin)
+  if (!entry) return undefined
+  if (entry.expiresAt <= Date.now()) {
+    directFaviconByOrigin.delete(origin)
+    return undefined
+  }
+  return entry.dataUrl
+}
 
 function setDirectFaviconCache(origin: string, dataUrl: string | null) {
   if (directFaviconByOrigin.size >= MAX_DIRECT_FAVICON_CACHE_ENTRIES) {
     const oldestKey = directFaviconByOrigin.keys().next().value
     if (oldestKey !== undefined) directFaviconByOrigin.delete(oldestKey)
   }
-  directFaviconByOrigin.set(origin, dataUrl)
+  const ttlMs = dataUrl === null ? DIRECT_FAVICON_NEGATIVE_TTL_MS : DIRECT_FAVICON_POSITIVE_TTL_MS
+  directFaviconByOrigin.set(origin, { dataUrl, expiresAt: Date.now() + ttlMs })
 }
 
 function requestDirectFavicon(origin: string) {
-  if (directFaviconByOrigin.has(origin)) {
-    return Promise.resolve(directFaviconByOrigin.get(origin) ?? null)
-  }
+  const cached = readDirectFaviconCache(origin)
+  if (cached !== undefined) return Promise.resolve(cached)
   const existing = inFlightDirectFaviconByOrigin.get(origin)
   if (existing) return existing
   if (!('fetchFavicon' in api)) return Promise.resolve(null)
@@ -58,7 +75,7 @@ function useDirectFavicon(origin: string | null, enabled: boolean) {
     readonly dataUrl: string | null
   } | null>(null)
 
-  const cached = origin ? directFaviconByOrigin.get(origin) : undefined
+  const cached = origin ? readDirectFaviconCache(origin) : undefined
   const shouldFetch = enabled && origin !== null && cached === undefined
 
   useEffect(() => {

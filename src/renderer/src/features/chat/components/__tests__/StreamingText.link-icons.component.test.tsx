@@ -263,4 +263,33 @@ describe('StreamingText conversation link and file icons', () => {
     expect(ipcMocks.fetchFavicon).toHaveBeenCalledWith('http://localhost:5173')
     expect(ipcMocks.fetchFavicon).toHaveBeenCalledWith('https://unindexed.dev')
   })
+
+  it('expires renderer direct-favicon miss cache entries so recovered hosts re-fetch after TTL', async () => {
+    let now = 1_000_000
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const pngDataUrl = 'data:image/png;base64,iVBORw0KGgo='
+    ipcMocks.fetchFavicon.mockResolvedValueOnce(null).mockResolvedValueOnce(pngDataUrl)
+
+    try {
+      const firstRender = render(<StreamingText text="[Dash](http://localhost:5174/app)" />)
+      await waitFor(() => {
+        expect(ipcMocks.fetchFavicon).toHaveBeenCalledTimes(1)
+      })
+      firstRender.unmount()
+
+      // Advance past the 10-minute negative cache TTL.
+      now += 11 * 60_000
+
+      const secondRender = render(<StreamingText text="[Dash](http://localhost:5174/app)" />)
+      await waitFor(() => {
+        const img = secondRender.container.querySelector(
+          'img[data-direct-favicon="http://localhost:5174"]',
+        )
+        expect(img?.getAttribute('src')).toBe(pngDataUrl)
+      })
+      expect(ipcMocks.fetchFavicon).toHaveBeenCalledTimes(2)
+    } finally {
+      nowSpy.mockRestore()
+    }
+  })
 })

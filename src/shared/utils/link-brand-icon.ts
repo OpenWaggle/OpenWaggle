@@ -60,13 +60,15 @@ const SUFFIX_BRAND_HOSTS: readonly (readonly [string, WebsiteBrandIconKind])[] =
 ]
 
 const GITLAB_PATH_PATTERN =
-  /^\/.+\/-\/(?:merge_requests|issues|commit|commits|pipelines|jobs|milestones|epics|snippets|tree|blob|releases|wikis|boards|tags|branches)(?:\/|$)/u
+  /^\/.+\/-\/(?:merge_requests|issues|pipelines|jobs|milestones|epics|snippets)\/\d+(?:\/|$)/u
 
 const JIRA_BROWSE_ISSUE_PATH_PATTERN = /^\/(?:jira\/)?browse\/[A-Z][A-Z0-9_]{1,15}-\d+(?:\/|$)/u
+const JIRA_EXPLICIT_BROWSE_PATH_PATTERN = /^\/jira\/browse\/[A-Z][A-Z0-9_]{1,15}-\d+(?:\/|$)/u
+const JIRA_TRACKER_HOST_PREFIXES = ['jira.', 'issues.', 'tracker.', 'tickets.', 'bugs.'] as const
 const JIRA_CLOUD_PATH_PATTERN = /^\/(?:browse|jira|issues|projects|servicedesk)(?:\/|$)/u
 const CONFLUENCE_WIKI_PATH_PATTERN = /^\/wiki(?:\/|$)/u
-const CONFLUENCE_SPACES_PATH_PATTERN = /^\/wiki\/spaces\/[^/]+(?:\/|$)/u
-const CONFLUENCE_SELF_HOSTED_PATH_PATTERN = /^\/(?:display\/[^/]+|pages\/viewpage\.action)(?:\/|$)/u
+const CONFLUENCE_SELF_HOSTED_PATH_PATTERN =
+  /^\/(?:wiki\/spaces\/[^/]+|display\/[^/]+|pages\/viewpage\.action)(?:\/|$)/u
 
 function hostLookupKeys(rawHost: string) {
   const normalized = normalizeHostname(rawHost)
@@ -143,8 +145,13 @@ function resolveBrandFromAtlassianHost(host: string, pathname: string) {
 
 function resolveBrandFromPath(host: string, pathname: string) {
   if (GITLAB_PATH_PATTERN.test(pathname)) return 'gitlab' as const
-  if (JIRA_BROWSE_ISSUE_PATH_PATTERN.test(pathname)) return 'jira' as const
-  if (CONFLUENCE_SPACES_PATH_PATTERN.test(pathname)) return 'confluence' as const
+  if (JIRA_EXPLICIT_BROWSE_PATH_PATTERN.test(pathname)) return 'jira' as const
+  if (
+    JIRA_TRACKER_HOST_PREFIXES.some((prefix) => host.startsWith(prefix)) &&
+    JIRA_BROWSE_ISSUE_PATH_PATTERN.test(pathname)
+  ) {
+    return 'jira' as const
+  }
   if (host.startsWith('wiki.') && CONFLUENCE_SELF_HOSTED_PATH_PATTERN.test(pathname)) {
     return 'confluence' as const
   }

@@ -1,14 +1,13 @@
 /**
  * Main-process direct favicon fetcher for intranet, self-hosted, and unindexed public hosts.
  * Keeps the renderer CSP strict (no `img-src https:`) by returning validated, size-bounded
- * `data:image/...;base64,...` URLs over IPC with caching, in-flight deduplication, and SSRF guards.
+ * `data:image/...;base64,...` URLs over IPC with DNS-pinned connections, metadata SSRF guards,
+ * bounded concurrency, in-flight deduplication, and TTL caching.
  */
-import { normalizeHostname } from '@shared/utils/favicon'
 import {
-  parseIpv4Address,
-  parseIpv4MappedIpv6Address,
-  parseIpv6Address,
-} from '@shared/utils/ip-address-privacy'
+  type HostnameResolver,
+  resolveHostname as systemResolveHostname,
+} from '../adapters/mcp/runtime/secure-fetch-addresses'
 import {
   encodeSafeFaviconDataUrl,
   extractFaviconCandidatesFromHtml,
@@ -16,33 +15,24 @@ import {
   MAX_FAVICON_IMAGE_BYTES,
   validateInlineFaviconDataUrl,
 } from './favicon-image-validator'
+import {
+  type FaviconFetchImpl,
+  type FaviconFetchRuntime,
+  fetchFollowingSafeRedirects,
+  isBlockedFaviconAddress,
+  normalizeFetchableFaviconOrigin,
+} from './favicon-pinned-fetch'
+
+export { isBlockedFaviconAddress, normalizeFetchableFaviconOrigin }
+export type { FaviconFetchImpl }
 
 const FAVICON_FETCH_TIMEOUT_MS = 3_000
-const MAX_REDIRECT_HOPS = 3
 const MAX_HTML_ICON_CANDIDATES = 2
 const POSITIVE_CACHE_TTL_MS = 30 * 60_000
 const NEGATIVE_CACHE_TTL_MS = 10 * 60_000
 const MAX_CACHE_ENTRIES = 256
-const HTTP_REDIRECT_MIN = 300
-const HTTP_REDIRECT_MAX = 399
-const AWS_EC2_IPV6_METADATA_HEXTETS = [0xfd00, 0x0ec2, 0, 0, 0, 0, 0, 0x0254] as const
-
-const BLOCKED_METADATA_HOSTS = new Set([
-  '0.0.0.0',
-  '::',
-  '169.254.169.254',
-  '169.254.170.2',
-  '100.100.100.200',
-  'metadata.google.internal',
-  'metadata.goog',
-])
-
-const BLOCKED_METADATA_IPV4_PREFIXES = [
-  [169, 254, 169, 254],
-  [169, 254, 170, 2],
-  [100, 100, 100, 200],
-  [0, 0, 0, 0],
-] as const
+const MAX_CONCURRENT_ORIGIN_FETCHES = 4
+const MAX_QUEUED_ORIGIN_FETCHES = 16
 
 interface CacheEntry {
   readonly dataUrl: string | null
@@ -51,40 +41,8 @@ interface CacheEntry {
 
 const faviconCache = new Map<string, CacheEntry>()
 const inFlightByOrigin = new Map<string, Promise<string | null>>()
-
-function isSameIpv4(left: readonly number[], right: readonly number[]) {
-  return left.length === right.length && left.every((part, index) => part === right[index])
-}
-
-function isBlockedMetadataHost(hostname: string) {
-  const normalized = normalizeHostname(hostname)
-  if (!normalized || BLOCKED_METADATA_HOSTS.has(normalized)) return true
-  const ipv4 = parseIpv4Address(normalized) ?? parseIpv4MappedIpv6Address(normalized)
-  if (ipv4 && BLOCKED_METADATA_IPV4_PREFIXES.some((blocked) => isSameIpv4(ipv4, blocked))) {
-    return true
-  }
-  const ipv6 = parseIpv6Address(normalized)
-  if (ipv6 && isSameIpv4(ipv6, AWS_EC2_IPV6_METADATA_HEXTETS)) return true
-  return false
-}
-
-function parseSafeFetchUrl(rawUrl: string) {
-  try {
-    const parsed = new URL(rawUrl)
-    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null
-    if (parsed.username.length > 0 || parsed.password.length > 0) return null
-    if (!parsed.hostname || isBlockedMetadataHost(parsed.hostname)) return null
-    return parsed
-  } catch {
-    return null
-  }
-}
-
-export function normalizeFetchableFaviconOrigin(rawOrigin: string) {
-  const parsed = parseSafeFetchUrl(rawOrigin.trim())
-  if (!parsed) return null
-  return `${parsed.protocol}//${parsed.host.toLowerCase()}`
-}
+const pendingQueue: (() => void)[] = []
+let activeOriginFetches = 0
 
 async function readBoundedBytes(
   response: Response,
@@ -136,45 +94,18 @@ async function readBoundedBytes(
   return combined
 }
 
-async function fetchFollowingSafeRedirects(
-  initialUrl: string,
-  accept: string,
+async function tryFetchImageDataUrl(
+  url: string,
   signal: AbortSignal,
-  fetchImpl: typeof fetch,
+  runtime: FaviconFetchRuntime,
 ) {
-  let currentUrl = initialUrl
-  for (let hop = 0; hop <= MAX_REDIRECT_HOPS; hop += 1) {
-    if (!parseSafeFetchUrl(currentUrl)) return null
-    const response = await fetchImpl(currentUrl, {
-      method: 'GET',
-      redirect: 'manual',
-      credentials: 'omit',
-      headers: { Accept: accept },
-      signal,
-    })
-
-    if (response.status >= HTTP_REDIRECT_MIN && response.status <= HTTP_REDIRECT_MAX) {
-      const location = response.headers.get('location')
-      await response.body?.cancel().catch(() => undefined)
-      if (!location || hop === MAX_REDIRECT_HOPS) return null
-      try {
-        currentUrl = new URL(location, currentUrl).href
-      } catch {
-        return null
-      }
-      continue
-    }
-
-    return { response, finalUrl: currentUrl }
-  }
-  return null
-}
-
-async function tryFetchImageDataUrl(url: string, signal: AbortSignal, fetchImpl: typeof fetch) {
+  let close: (() => Promise<void>) | undefined
   try {
-    const result = await fetchFollowingSafeRedirects(url, 'image/*,*/*;q=0.5', signal, fetchImpl)
-    if (!result || !result.response.ok) {
-      await result?.response.body?.cancel().catch(() => undefined)
+    const result = await fetchFollowingSafeRedirects(url, 'image/*,*/*;q=0.5', signal, runtime)
+    if (!result) return null
+    close = result.close
+    if (!result.response.ok) {
+      await result.response.body?.cancel().catch(() => undefined)
       return null
     }
     const bytes = await readBoundedBytes(result.response, MAX_FAVICON_IMAGE_BYTES, {
@@ -183,6 +114,8 @@ async function tryFetchImageDataUrl(url: string, signal: AbortSignal, fetchImpl:
     return bytes ? encodeSafeFaviconDataUrl(bytes) : null
   } catch {
     return null
+  } finally {
+    await close?.()
   }
 }
 
@@ -190,7 +123,7 @@ async function fetchFirstCandidateIcon(
   candidates: readonly string[],
   baseUrl: string,
   signal: AbortSignal,
-  fetchImpl: typeof fetch,
+  runtime: FaviconFetchRuntime,
 ) {
   let fetchedCount = 0
   for (const candidate of candidates) {
@@ -207,22 +140,29 @@ async function fetchFirstCandidateIcon(
       continue
     }
     fetchedCount += 1
-    const fetched = await tryFetchImageDataUrl(resolvedUrl, signal, fetchImpl)
+    const fetched = await tryFetchImageDataUrl(resolvedUrl, signal, runtime)
     if (fetched) return fetched
   }
   return null
 }
 
-async function tryDiscoverFromHtml(origin: string, signal: AbortSignal, fetchImpl: typeof fetch) {
+async function tryDiscoverFromHtml(
+  origin: string,
+  signal: AbortSignal,
+  runtime: FaviconFetchRuntime,
+) {
+  let close: (() => Promise<void>) | undefined
   try {
     const result = await fetchFollowingSafeRedirects(
       `${origin}/`,
       'text/html,application/xhtml+xml;q=0.9',
       signal,
-      fetchImpl,
+      runtime,
     )
-    if (!result || !result.response.ok) {
-      await result?.response.body?.cancel().catch(() => undefined)
+    if (!result) return null
+    close = result.close
+    if (!result.response.ok) {
+      await result.response.body?.cancel().catch(() => undefined)
       return null
     }
     const contentType = result.response.headers.get('content-type')?.toLowerCase() ?? ''
@@ -233,12 +173,16 @@ async function tryDiscoverFromHtml(origin: string, signal: AbortSignal, fetchImp
     const bytes = await readBoundedBytes(result.response, MAX_FAVICON_HTML_BYTES, {
       truncateAtMax: true,
     })
+    await close()
+    close = undefined
     if (!bytes) return null
     const html = new TextDecoder('utf-8', { fatal: false }).decode(bytes)
     const candidates = extractFaviconCandidatesFromHtml(html)
-    return await fetchFirstCandidateIcon(candidates, result.finalUrl, signal, fetchImpl)
+    return await fetchFirstCandidateIcon(candidates, result.finalUrl, signal, runtime)
   } catch {
     return null
+  } finally {
+    await close?.()
   }
 }
 
@@ -251,45 +195,77 @@ function writeCacheEntry(origin: string, dataUrl: string | null, now: number) {
   faviconCache.set(origin, { dataUrl, expiresAt: now + ttlMs })
 }
 
-async function resolveOriginFaviconUncached(origin: string, fetchImpl: typeof fetch) {
+async function acquireOriginFetchSlot() {
+  if (activeOriginFetches < MAX_CONCURRENT_ORIGIN_FETCHES) {
+    activeOriginFetches += 1
+    return true
+  }
+  if (pendingQueue.length >= MAX_QUEUED_ORIGIN_FETCHES) return false
+  await new Promise<void>((resolve) => {
+    pendingQueue.push(resolve)
+  })
+  return true
+}
+
+function releaseOriginFetchSlot() {
+  const next = pendingQueue.shift()
+  if (next) {
+    next()
+    return
+  }
+  activeOriginFetches = Math.max(0, activeOriginFetches - 1)
+}
+
+async function resolveOriginFaviconUncached(origin: string, runtime: FaviconFetchRuntime) {
   const signal = AbortSignal.timeout(FAVICON_FETCH_TIMEOUT_MS)
-  const direct = await tryFetchImageDataUrl(`${origin}/favicon.ico`, signal, fetchImpl)
+  const direct = await tryFetchImageDataUrl(`${origin}/favicon.ico`, signal, runtime)
   if (direct) return direct
-  return tryDiscoverFromHtml(origin, signal, fetchImpl)
+  return tryDiscoverFromHtml(origin, signal, runtime)
 }
 
 /**
- * Fetches a verified `data:` favicon URL for `rawOrigin`, deduplicating concurrent requests and
- * caching both hits and misses in memory.
+ * Fetches a verified `data:` favicon URL for `rawOrigin`, enforcing DNS-pinned metadata guards,
+ * bounded cross-origin concurrency, per-origin deduplication, and TTL caching.
  */
 export async function fetchFaviconForOrigin(
   rawOrigin: string,
-  options?: { readonly fetchImpl?: typeof fetch; readonly now?: () => number },
+  options?: {
+    readonly fetchImpl?: FaviconFetchImpl
+    readonly resolveHostname?: HostnameResolver
+    readonly now?: () => number
+  },
 ) {
   const origin = normalizeFetchableFaviconOrigin(rawOrigin)
   if (!origin) return null
 
   const now = options?.now ?? Date.now
-  const currentTime = now()
   const cached = faviconCache.get(origin)
-  if (cached && cached.expiresAt > currentTime) return cached.dataUrl
+  if (cached && cached.expiresAt > now()) return cached.dataUrl
 
   const existing = inFlightByOrigin.get(origin)
   if (existing) return existing
 
-  const fetchImpl = options?.fetchImpl ?? globalThis.fetch
-  const pending = resolveOriginFaviconUncached(origin, fetchImpl)
-    .then((dataUrl) => {
+  const runtime: FaviconFetchRuntime = {
+    ...(options?.fetchImpl === undefined ? {} : { fetchImpl: options.fetchImpl }),
+    resolveHostname: options?.resolveHostname ?? systemResolveHostname,
+  }
+
+  const pending = (async () => {
+    const acquired = await acquireOriginFetchSlot()
+    if (!acquired) return null
+    try {
+      const dataUrl = await resolveOriginFaviconUncached(origin, runtime)
       writeCacheEntry(origin, dataUrl, now())
       return dataUrl
-    })
-    .catch(() => {
+    } catch {
       writeCacheEntry(origin, null, now())
       return null
-    })
-    .finally(() => {
-      inFlightByOrigin.delete(origin)
-    })
+    } finally {
+      releaseOriginFetchSlot()
+    }
+  })().finally(() => {
+    inFlightByOrigin.delete(origin)
+  })
 
   inFlightByOrigin.set(origin, pending)
   return pending
@@ -298,4 +274,6 @@ export async function fetchFaviconForOrigin(
 export function resetFaviconFetchCacheForTests() {
   faviconCache.clear()
   inFlightByOrigin.clear()
+  pendingQueue.length = 0
+  activeOriginFetches = 0
 }

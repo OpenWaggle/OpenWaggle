@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  type FaviconFetchImpl,
   fetchFaviconForOrigin,
+  isBlockedFaviconAddress,
   normalizeFetchableFaviconOrigin,
   resetFaviconFetchCacheForTests,
 } from '../favicon-fetch-service'
@@ -16,9 +18,6 @@ const VALID_ICO = new Uint8Array([0x00, 0x00, 0x01, 0x00, 0x01, 0x00])
 const SAFE_SVG = new TextEncoder().encode(
   '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>',
 )
-const UNSAFE_SVG = new TextEncoder().encode(
-  '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
-)
 const LOGIN_HTML =
   '<!doctype html><html><head><title>SSO Sign In</title></head><body>Login</body></html>'
 
@@ -26,14 +25,26 @@ function responseOf(body: Uint8Array | string, init?: ResponseInit) {
   return new Response(typeof body === 'string' ? body : Buffer.from(body), init)
 }
 
+const resolveToIntranet = async () => [{ address: '10.0.1.5', family: 4 }] as const
+
 describe('favicon-image-validator', () => {
-  it('detects safe raster and static SVG MIME types from bytes and rejects HTML or script SVGs', () => {
+  it('detects safe raster and static SVG MIME types from bytes and rejects HTML or unsafe SVGs', () => {
     expect(detectSafeFaviconMime(VALID_PNG)).toBe('image/png')
     expect(detectSafeFaviconMime(VALID_ICO)).toBe('image/x-icon')
     expect(detectSafeFaviconMime(SAFE_SVG)).toBe('image/svg+xml')
-    expect(detectSafeFaviconMime(UNSAFE_SVG)).toBeNull()
     expect(detectSafeFaviconMime(new TextEncoder().encode(LOGIN_HTML))).toBeNull()
     expect(detectSafeFaviconMime(new Uint8Array(MAX_FAVICON_IMAGE_BYTES + 1))).toBeNull()
+  })
+
+  it.each([
+    '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg"><animate attributeName="href" to="javascript:alert(1)"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg"><use href="https://evil.example/x.svg#a"/></svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg"><image href="https://evil.example/p.png"/></svg>',
+    '<?xml version="1.0"?><!DOCTYPE svg [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><svg>&xxe;</svg>',
+    '<svg xmlns="http://www.w3.org/2000/svg"><style>@import url("https://evil.example/a.css");</style></svg>',
+  ])('rejects unsafe SVG vector %s', (svgText) => {
+    expect(detectSafeFaviconMime(new TextEncoder().encode(svgText))).toBeNull()
   })
 
   it('extracts prioritized icon link hrefs from HTML head while skipping mask icons', () => {
@@ -75,24 +86,32 @@ describe('fetchFaviconForOrigin', () => {
     'http://169.254.170.2',
     'http://[::ffff:169.254.169.254]',
     'http://[fd00:ec2::254]',
+    'http://[fe80::1]',
     'http://metadata.google.internal',
     'http://0.0.0.0:8080',
   ])('blocks unsafe or cloud-metadata origin %s', (rawOrigin) => {
     expect(normalizeFetchableFaviconOrigin(rawOrigin)).toBeNull()
   })
 
-  it('fetches /favicon.ico directly, caches the data URL, and deduplicates concurrent callers', async () => {
-    const fetchMock = vi.fn(async (input: string | URL | Request) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  it('fetches /favicon.ico with pinned DNS target, caches the data URL, and deduplicates callers', async () => {
+    const fetchMock = vi.fn<FaviconFetchImpl>(async (url, _init, target) => {
+      expect(target).toEqual({ hostname: 'localhost', address: '127.0.0.1', family: 4 })
       if (url === 'http://localhost:5173/favicon.ico') {
         return responseOf(VALID_ICO, { status: 200, headers: { 'content-type': 'text/plain' } })
       }
       return responseOf('Not found', { status: 404 })
     })
+    const resolveLocalhost = async () => [{ address: '127.0.0.1', family: 4 }] as const
 
     const [first, second] = await Promise.all([
-      fetchFaviconForOrigin('http://localhost:5173/some/path?q=1', { fetchImpl: fetchMock }),
-      fetchFaviconForOrigin('http://localhost:5173', { fetchImpl: fetchMock }),
+      fetchFaviconForOrigin('http://localhost:5173/some/path?q=1', {
+        fetchImpl: fetchMock,
+        resolveHostname: resolveLocalhost,
+      }),
+      fetchFaviconForOrigin('http://localhost:5173', {
+        fetchImpl: fetchMock,
+        resolveHostname: resolveLocalhost,
+      }),
     ])
 
     const expected = `data:image/x-icon;base64,${Buffer.from(VALID_ICO).toString('base64')}`
@@ -100,14 +119,16 @@ describe('fetchFaviconForOrigin', () => {
     expect(second).toBe(expected)
     expect(fetchMock).toHaveBeenCalledTimes(1)
 
-    const third = await fetchFaviconForOrigin('http://localhost:5173', { fetchImpl: fetchMock })
+    const third = await fetchFaviconForOrigin('http://localhost:5173', {
+      fetchImpl: fetchMock,
+      resolveHostname: resolveLocalhost,
+    })
     expect(third).toBe(expected)
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 
   it('discovers <link rel="icon"> from HTML when /favicon.ico is missing or returns login HTML', async () => {
-    const fetchMock = vi.fn(async (input: string | URL | Request) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+    const fetchMock = vi.fn<FaviconFetchImpl>(async (url) => {
       if (url === 'https://dash.company.internal/favicon.ico') {
         return responseOf(LOGIN_HTML, { status: 200, headers: { 'content-type': 'text/html' } })
       }
@@ -125,31 +146,84 @@ describe('fetchFaviconForOrigin', () => {
 
     const result = await fetchFaviconForOrigin('https://dash.company.internal', {
       fetchImpl: fetchMock,
+      resolveHostname: resolveToIntranet,
     })
 
     expect(result).toBe(`data:image/png;base64,${Buffer.from(VALID_PNG).toString('base64')}`)
   })
 
-  it('blocks redirects to cloud metadata endpoints and returns null for SSO login pages', async () => {
-    const fetchMock = vi.fn(async (input: string | URL | Request) => {
-      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  it('blocks hostnames and redirects whose DNS resolves to cloud metadata or link-local addresses', async () => {
+    const fetchMock = vi.fn<FaviconFetchImpl>(async (url) => {
       if (url === 'https://redirect.internal/favicon.ico') {
         return responseOf('', {
           status: 302,
-          headers: { location: 'http://169.254.169.254/latest/meta-data/' },
+          headers: { location: 'https://metadata-alias.attacker.example/latest/meta-data/' },
         })
       }
       return responseOf(LOGIN_HTML, { status: 200, headers: { 'content-type': 'text/html' } })
     })
 
-    const result = await fetchFaviconForOrigin('https://redirect.internal', {
+    const resolveWithMetadataAlias = async (hostname: string) => {
+      if (hostname === 'metadata-alias.attacker.example') {
+        return [{ address: '169.254.169.254', family: 4 }] as const
+      }
+      if (hostname === 'ipv6-metadata.attacker.example') {
+        return [{ address: 'fd00:ec2::254', family: 6 }] as const
+      }
+      return [{ address: '10.0.1.5', family: 4 }] as const
+    }
+
+    expect(isBlockedFaviconAddress('169.254.169.254')).toBe(true)
+    expect(isBlockedFaviconAddress('fe80::1')).toBe(true)
+
+    const directBlocked = await fetchFaviconForOrigin('https://metadata-alias.attacker.example', {
       fetchImpl: fetchMock,
+      resolveHostname: resolveWithMetadataAlias,
+    })
+    const ipv6Blocked = await fetchFaviconForOrigin('https://ipv6-metadata.attacker.example', {
+      fetchImpl: fetchMock,
+      resolveHostname: resolveWithMetadataAlias,
+    })
+    const redirectBlocked = await fetchFaviconForOrigin('https://redirect.internal', {
+      fetchImpl: fetchMock,
+      resolveHostname: resolveWithMetadataAlias,
     })
 
-    expect(result).toBeNull()
+    expect(directBlocked).toBeNull()
+    expect(ipv6Blocked).toBeNull()
+    expect(redirectBlocked).toBeNull()
     expect(fetchMock).not.toHaveBeenCalledWith(
-      expect.stringContaining('169.254.169.254'),
+      expect.stringContaining('attacker.example'),
+      expect.anything(),
       expect.anything(),
     )
+  })
+
+  it('bounds concurrent distinct-origin fetches to prevent burst storms', async () => {
+    let active = 0
+    let maxActive = 0
+    const fetchMock = vi.fn<FaviconFetchImpl>(async () => {
+      active += 1
+      maxActive = Math.max(maxActive, active)
+      await new Promise((resolve) => setTimeout(resolve, 15))
+      active -= 1
+      return responseOf(VALID_PNG, { status: 200 })
+    })
+
+    const origins = Array.from(
+      { length: 8 },
+      (_unused, index) => `https://host-${String(index)}.internal`,
+    )
+    const results = await Promise.all(
+      origins.map((origin) =>
+        fetchFaviconForOrigin(origin, {
+          fetchImpl: fetchMock,
+          resolveHostname: resolveToIntranet,
+        }),
+      ),
+    )
+
+    expect(maxActive).toBeLessThanOrEqual(4)
+    expect(results.every((value) => value?.startsWith('data:image/png;base64,'))).toBe(true)
   })
 })

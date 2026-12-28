@@ -28,7 +28,7 @@ const ICO_TYPE_INDEX = 2
 const ICO_RESERVED_HIGH_INDEX = 3
 
 const UNSAFE_SVG_PATTERN =
-  /<\s*(?:script|foreignobject|iframe|object|embed|meta)\b|\bon[a-z]+\s*=|javascript:|vbscript:|data\s*:\s*text\/html|(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/)|url\s*\(\s*["']?\s*(?:https?:|\/\/)/iu
+  /<\s*(?:script|foreignobject|iframe|object|embed|meta|animate|animatetransform|animatemotion|set|use|image|feimage)\b|<!\s*(?:doctype|entity)\b|\bon[a-z]+\s*=|javascript:|vbscript:|data\s*:\s*text\/html|@import\b|expression\s*\(|(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/)|url\s*\(\s*["']?\s*(?:https?:|\/\/)/iu
 
 const LINK_TAG_PATTERN = /<link\b[^>]*>/giu
 const ATTR_PATTERN = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gu
