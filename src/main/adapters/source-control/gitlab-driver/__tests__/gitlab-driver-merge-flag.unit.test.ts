@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
 import {
   bodyOf,
+  data,
   fakeGlab,
   type GlabReply,
   HEAD,
@@ -78,24 +79,26 @@ describe('the squash flag around a GitLab merge', () => {
   })
 
   // gitlab-driver-merge.ts afterSquashRefused: `if (squash === false) return refused`.
+  // A bare 403 also asks glab who is signed in (gitlab-api-refusal.ts namedAccount), a read.
   it.each([
-    [405, '405 Method Not Allowed', 'rejected'],
-    [422, 'Branch cannot be merged', 'rejected'],
-    [409, 'SHA does not match HEAD of source branch: abc', 'head-moved'],
-    [403, '403 Forbidden', 'forbidden'],
+    [405, '405 Method Not Allowed', 'rejected', 0],
+    [422, 'Branch cannot be merged', 'rejected', 0],
+    [409, 'SHA does not match HEAD of source branch: abc', 'head-moved', 0],
+    [403, '403 Forbidden', 'forbidden', 1],
   ] as const)(
     'afterSquashRefused writes nothing after a %i that left the flag off',
-    async (status, message, code) => {
+    async (status, message, code, viewerReads) => {
       const { driver, calls } = gitlab([
         squashState(false, false),
         http(status, { message }),
         flagNow(false),
+        data({ currentUser: { username: 'mona' } }),
       ])
       const refused = await driver.runAction?.(TARGET, mergeWith('squash'))
       expect(refused).toMatchObject({ ok: false, code })
       expect(refused?.ok === false ? refused.message : '').not.toContain(MAY_BE_SET)
       expect(restWrites(calls)).toEqual([SQUASH_MERGE])
-      expect(calls).toHaveLength(3)
+      expect(calls).toHaveLength(3 + viewerReads)
     },
   )
 

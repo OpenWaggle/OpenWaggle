@@ -16,6 +16,7 @@ export const GITLAB_PEER_SOURCES = [
   'src/shared/schema.ts',
   'src/shared/types/change-request-driver.ts',
   'src/shared/types/change-request-hosted.ts',
+  'src/shared/types/source-control.ts',
   'src/shared/utils/redact.ts',
 ] as const
 

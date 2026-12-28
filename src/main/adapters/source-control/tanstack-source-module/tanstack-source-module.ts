@@ -3,6 +3,7 @@ import { decodeUnknownResult, Schema } from '@shared/schema'
 import { CHANGE_REQUEST_MERGE_METHODS } from '@shared/types/change-request'
 import { NO_CHANGE_REQUEST_CAPABILITIES } from '@shared/types/change-request-driver'
 import { changeRequestChecksState } from '@shared/types/change-request-hosted'
+import { sourceControlCliForProvider } from '@shared/types/source-control'
 import * as objectShape from '@shared/utils/object-shape'
 import { sectionPath } from '@shared/utils/git-patch-paths'
 import { redactSensitiveText } from '@shared/utils/redact'
@@ -58,6 +59,7 @@ const TANSTACK_SOURCE_PEERS: TanstackSourcePeers = {
   'src/shared/types/change-request.ts': { CHANGE_REQUEST_MERGE_METHODS },
   'src/shared/types/change-request-driver.ts': { NO_CHANGE_REQUEST_CAPABILITIES },
   'src/shared/types/change-request-hosted.ts': { changeRequestChecksState },
+  'src/shared/types/source-control.ts': { sourceControlCliForProvider },
   'src/shared/utils/git-patch-paths.ts': { sectionPath },
   'src/shared/utils/redact.ts': { redactSensitiveText },
   'src/shared/utils/turn-diff-parse.ts': { isBinarySection, patchSections },

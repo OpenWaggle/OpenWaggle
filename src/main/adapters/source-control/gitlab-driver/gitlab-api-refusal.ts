@@ -1,6 +1,9 @@
 import { safeDecodeUnknown, Schema } from '@shared/schema'
+import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
+import { providerCredentialAccessHint } from '../../../services/source-control/provider-credential-hint'
 import { parseIncluded, parseJson } from './gitlab-api-answer'
-import { gitlabFailure, glabSignedOut } from './gitlab-api-failure'
+import { graphqlArgs } from './gitlab-api-args'
+import { gitlabFailure, glabSignedOut, isAccessFailure } from './gitlab-api-failure'
 
 /*
  * GitLab answers 401 Unauthorized both when glab has no usable sign-in and when the signed-in
@@ -50,4 +53,27 @@ export async function writeUnauthorized(
     'forbidden',
     `${said} GitLab refused this for @${login}, who is signed in to ${host}: the account may not do it.`,
   )
+}
+
+/**
+ * A call that ended in an access failure (`accessFailure`) names the account glab is signed in as
+ * and how to use another, as a GitHub refusal names its credential (ADR 0098). It asks glab once,
+ * after the call; any other outcome passes as it is.
+ */
+export async function namedAccount<T>(
+  outcome: ChangeRequestOutcome<T>,
+  host: string,
+  glab: (args: readonly string[], options: { readonly input: string }) => Promise<ViewerAnswer>,
+) {
+  if (outcome.ok || !isAccessFailure(outcome)) return outcome
+  const login = await glab(graphqlArgs(host), { input: VIEWER_DOCUMENT }).then(loginOf, () => null)
+  const hint = providerCredentialAccessHint({
+    provider: 'gitlab',
+    host,
+    source: 'cli',
+    account: login,
+    environmentVariable: null,
+  })
+  const named: ChangeRequestOutcome<T> = { ...outcome, message: `${outcome.message} ${hint}` }
+  return named
 }

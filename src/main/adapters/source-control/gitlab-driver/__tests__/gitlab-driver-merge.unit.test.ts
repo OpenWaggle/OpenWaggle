@@ -142,7 +142,7 @@ describe('A GitLab merge', () => {
       ok: false,
       code: 'forbidden',
       message:
-        'GitLab did not set the merge request to keep its commits, so OpenWaggle did not merge it. 403 Forbidden The glab account may not do this.',
+        'GitLab did not set the merge request to keep its commits, so OpenWaggle did not merge it. 403 Forbidden The account may not do this.',
     })
     expect(calls).toHaveLength(2)
   })

@@ -40,6 +40,24 @@ export function gitlabFailure(
   return failure
 }
 
+/*
+ * Failures that may come from the account glab is signed in as: a bare 403, a 404 and a project
+ * GitLab does not show. The driver asks glab who it is once such a failure ends a call and names
+ * the account (`namedAccount` in gitlab-api-refusal.ts). A failure made from one, such as a 404
+ * that becomes "this merge request does not exist", is a new object and is not marked.
+ */
+const accessFailures = new WeakSet<ChangeRequestFailure>()
+
+/** Marks `failure` as one the signed-in account may explain. */
+export function accessFailure(failure: ChangeRequestFailure) {
+  accessFailures.add(failure)
+  return failure
+}
+
+export function isAccessFailure(failure: ChangeRequestFailure) {
+  return accessFailures.has(failure)
+}
+
 export function glabMissing(host: string) {
   return gitlabFailure(
     'cli-missing',
@@ -108,10 +126,10 @@ export function gitlabStatusFailure(
   if (status === HTTP_FORBIDDEN) {
     // `forbidden!(reason)` writes "403 Forbidden - <reason>", such as "Job is not retryable", a
     // refusal of the request's state; only a bare 403 (`authorize!`) is about the account.
-    const reasoned = message !== null && FORBIDDEN_REASON.test(message)
-    return gitlabFailure('forbidden', reasoned ? said : `${said} The glab account may not do this.`)
+    if (message !== null && FORBIDDEN_REASON.test(message)) return gitlabFailure('forbidden', said)
+    return accessFailure(gitlabFailure('forbidden', `${said} The account may not do this.`))
   }
-  if (status === HTTP_NOT_FOUND) return gitlabFailure('not-found', said)
+  if (status === HTTP_NOT_FOUND) return accessFailure(gitlabFailure('not-found', said))
   if (status === HTTP_TOO_MANY_REQUESTS) {
     const retryAt = retryAtOf(headers, context.now)
     return gitlabFailure(

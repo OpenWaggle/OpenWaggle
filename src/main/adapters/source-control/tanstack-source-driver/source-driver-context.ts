@@ -33,6 +33,8 @@ export interface SourceCredential {
   readonly source: SourceCredentialSource
   /** `SRC_TOKEN` for an environment token; failures name it. */
   readonly environmentVariable?: 'SRC_TOKEN'
+  /** For a read on the src CLI's active account: the remembered account it stood in for. */
+  readonly fellBackFrom?: string
 }
 
 /** Whether a credential is asked for a read or a write; a write is never retried as another account. */
@@ -116,6 +118,7 @@ function createSession(
     ...(credential.environmentVariable === undefined
       ? {}
       : { environmentVariable: credential.environmentVariable }),
+    ...(credential.fellBackFrom === undefined ? {} : { fellBackFrom: credential.fellBackFrom }),
   }
   const auth = { host, token: credential.token }
   const send = async (request: SourceCall) => {
