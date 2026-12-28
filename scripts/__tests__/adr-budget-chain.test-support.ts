@@ -173,4 +173,13 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'renderer.initial.entry.bytes', from: 232_448, to: 231_424 },
   { name: 'renderer.initial.bytes', from: 2_039_808, to: 2_015_232 },
   { name: 'renderer.chat-surface.bytes', from: 888_832, to: 868_352 },
+  // Flush three-density sidebar session cards, right-side Display popover, Hover Inspector,
+  // clickable Queen Worker drawer, and merged change-request cleanup (#777, ADR 0093 2026-12-27
+  // amendment): the new sidebar card zones, merged cleanup controls, HoverCard first-load share,
+  // and lazy inspector/drawer surfaces grow the renderer initial bundle, assets, and shared chunks.
+  { name: 'renderer.initial.bytes', from: 2_015_232, to: 2_064_384 },
+  { name: 'renderer.assets.files', from: 612, to: 620 },
+  { name: 'renderer.assets.bytes', from: 21_430_272, to: 21_495_808 },
+  { name: 'renderer.chat-ready.requests', from: 117, to: 126 },
+  { name: 'renderer.chat-ready.chunks', from: 112, to: 121 },
 ]
