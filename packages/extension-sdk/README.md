@@ -3,11 +3,11 @@
 
 # @openwaggle/extension-sdk
 
-[![npm version](https://img.shields.io/npm/v/@openwaggle/extension-sdk?color=f5a623)](https://www.npmjs.com/package/@openwaggle/extension-sdk) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.19-43853d)](https://openwaggle.ai/docs/packages/extension-sdk/0.4/) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/extension-sdk/LICENSE)
+[![npm version](https://img.shields.io/npm/v/@openwaggle/extension-sdk?color=f5a623)](https://www.npmjs.com/package/@openwaggle/extension-sdk) [![Node.js](https://img.shields.io/badge/Node.js-%3E%3D22.19-43853d)](https://openwaggle.ai/docs/packages/extension-sdk/0.5/) [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/extension-sdk/LICENSE)
 
 Browser-safe OpenWaggle extension SDK schemas, types, broker helpers, theme tokens, and federated-module context helpers.
 
-[Full documentation](https://openwaggle.ai/docs/packages/extension-sdk/0.4/) · [OpenWaggle](https://openwaggle.ai/) · [Issues](https://github.com/OpenWaggle/OpenWaggle/issues)
+[Full documentation](https://openwaggle.ai/docs/packages/extension-sdk/0.5/) · [OpenWaggle](https://openwaggle.ai/) · [Issues](https://github.com/OpenWaggle/OpenWaggle/issues)
 
 `@openwaggle/extension-sdk` is the package you write OpenWaggle extension surfaces with.
 
@@ -339,8 +339,34 @@ export const activate: ExtensionMainActivate = ({ sdk }) => {
 - **Cloud providers.** `storageKind: 'cloud'` labels the provider **Cloud** in Settings, and it is used once the person turns it on. A consent step before notes or search words leave the computer (ADR 0083) is not in this release; it comes with slice 20 of the Memory work, so do not rely on OpenWaggle to ask.
 - **Read-only vs read-write.** Read-only providers (`readOnly: true`) implement only `list` and `search`. Read-write providers (`readOnly?: false`) add `save` (full replace on an existing ID and removes the notes listed in `replaces` in the same write) and `delete`.
 - **Optional methods with host fallbacks.** `listBySourceSession` falls back to scanning `list`; `setLoad` on a read-only provider falls back to host-side pinning so users can pin notes without modifying external files; `getStatus` defaults to `{ state: 'ready' }` until an operation fails.
-- **Links.** A note's optional `openUrl` opens the note where you keep it. Only `https:` links work for now: OpenWaggle drops any other scheme (`obsidian://`, `file:`, `javascript:`), logs it, and shows no link on the note.
+- **Pinned notes.** A pinned note opens every session with its `text`. OpenWaggle takes a read-only note for a page the person wrote, whose `text` is the title, so its `details` load too, up to 4,000 characters. The details of any other pinned note load only through `search_notes`. All of it counts toward the **Always-loaded limit**.
+- **Links.** A note's optional `openUrl` opens the note where you keep it. An `https:` link always works. A link of another kind, such as `obsidian://`, works when your manifest lists its scheme in [`openUrlSchemes`](https://openwaggle.ai/docs/extending/extension-manifest/). OpenWaggle drops any other link, logs it, and shows no link on the note.
 - **Static manifest metadata (optional).** Declare `contributions.memoryProviders` in `openwaggle.extension.json` (`id`, `name`, `description?`, `storageKind`, `scopes`, `readOnly?`, `settingsSectionId?`) so Settings > Memory and Browse can display provider metadata before the extension activates.
+
+### Refuse a write with a reason
+
+Throw `MemoryProviderRefusedError` from `save`, `delete` or `setLoad` when your provider understands the request and will not do it, such as a note the user changed a moment ago:
+
+```ts
+import { MemoryProviderRefusedError } from '@openwaggle/extension-sdk'
+
+export async function deleteNotes(ids: readonly string[]) {
+  if (await isLocked(ids)) {
+    throw new MemoryProviderRefusedError('The note is locked. Unlock it in Notebook, and try again.')
+  }
+  // ... delete the notes
+}
+```
+
+The user reads "Nothing changed: Notebook refused: The note is locked. Unlock it in Notebook, and try again." When the agent's own save or removal is refused, the agent gets the same reason, so it can tell the user or do something else. No agent tool pins a note, so a reason from `setLoad` reaches only the user. Write the reason for both of them:
+
+- One or two plain sentences that say what is wrong and what to do about it.
+- At most 300 characters. OpenWaggle cuts a longer reason, puts it on one line, removes control and invisible characters, and shows it as plain text.
+- No full file paths, internals or secrets. The reason is also sent to the model. OpenWaggle removes text that looks like a key or a password, but not a path.
+
+Refuse before you change anything, because OpenWaggle tells the user that nothing changed. When one delete names notes of several providers and only yours refuses, OpenWaggle says which notes stayed and why.
+
+Every other error you throw counts as your provider being unavailable. The user reads a general message, such as "Notebook could not delete the notes", the agent reads that Memory is unavailable, and your error's own message goes only to OpenWaggle's log. The same happens when `list` or `search` throws a `MemoryProviderRefusedError`. An OpenWaggle version from before this error existed also treats it that way, so throwing it is safe there.
 
 ### Notify from a frame
 
@@ -372,6 +398,27 @@ runMemoryProviderContractTests({
 ```
 
 The suite checks save, list, full replace by ID, `replaces` in the same write, delete removal from both `list` and `search`, `sourceSessionId` persistence and lookup, Personal/Project scope isolation, non-ASCII/multilingual round-trip and search, and read-only metadata/`list`/`search`/optional `setLoad`/`getStatus`.
+
+If your provider refuses writes, add each refusal to `refusedWrites`. The suite then checks that the write rejects with `MemoryProviderRefusedError`, that the reason, without control and invisible characters, is not empty and at most 300 characters, and that no note changed:
+
+```ts
+runMemoryProviderContractTests({
+  name: 'MyMemoryProvider',
+  runner: { describe, it },
+  createProvider: () => createMyMemoryProvider({ lockedIds: ['locked-note'] }),
+  refusedWrites: [
+    {
+      name: 'to delete a locked note',
+      attempt: async (provider, { scope, signal }) => {
+        if (provider.readOnly) throw new Error('This provider takes writes')
+        return provider.delete({ scope, ids: ['locked-note'], signal })
+      },
+    },
+  ],
+})
+```
+
+An optional `arrange` puts your store in the state the write is refused in.
 
 ## Host-managed SQLite and local embeddings
 
@@ -502,7 +549,7 @@ For the full extension package lifecycle and manifest model, see [OpenWaggle Ext
 
 ## Reference and support
 
-- [Complete API reference](https://openwaggle.ai/docs/packages/extension-sdk/0.4/api-reference/)
+- [Complete API reference](https://openwaggle.ai/docs/packages/extension-sdk/0.5/api-reference/)
 - [Manifest JSON Schema](https://openwaggle.ai/schemas/openwaggle-extension-manifest-v1.schema.json)
 - [npm package](https://www.npmjs.com/package/@openwaggle/extension-sdk)
 - [Package changelog](https://github.com/OpenWaggle/OpenWaggle/blob/main/packages/extension-sdk/CHANGELOG.md)
@@ -518,16 +565,14 @@ For the full extension package lifecycle and manifest model, see [OpenWaggle Ext
 
 **The extension bundle includes Effect.** A module OpenWaggle loads imports `/validation` or `/testing`. Move that import to a build script or a test.
 
-## Upgrading from 0.3
+## Upgrading from 0.4
 
-Version 0.4 adds:
+Version 0.5 adds:
 
-- The optional `category` field and `contributions.memoryProviders` entries on `OpenWaggleExtensionManifest`, the manifest JSON Schema, and `validateExtensionManifest`.
-- The Memory provider contract (`defineMemoryProvider`, `ExtensionMemorySdk`, `ExtensionMainRuntimeContext`, `ExtensionMainActivate`) and `runMemoryProviderContractTests` in `@openwaggle/extension-sdk/testing`.
-- The opt-in Host-managed `openwaggle.sqlite` (`sdk.sqlite`) and `openwaggle.embeddings` (`sdk.embeddings`) broker capabilities and `ExtensionCapabilityError`.
-- `sdk.memory.notifyChanged` in frames (`ExtensionMemoryNotifierSdk`), and `ExtensionMainBrokerSdk`, the type of `context.sdk` in a `trusted.main` module. `ExtensionBrokerSdk` is now the frame flavour: its `memory` has `notifyChanged` only.
+- `MemoryProviderRefusedError`, which a Memory provider throws to refuse a write with a reason the user and the agent read. See [Refuse a write with a reason](#refuse-a-write-with-a-reason).
+- `refusedWrites` in the options of `runMemoryProviderContractTests`, and its type `MemoryProviderRefusedWriteCase`, to test those refusals.
 
-Code and manifests written for 0.3 keep working without changes. A manifest with an empty `category`, one longer than the `name` limit, or a `memoryProviders` entry with empty or duplicate `scopes` fails validation.
+Code and manifests written for 0.4 keep working without changes. A provider that throws any other error still gets the general message.
 
 ## License
 
