@@ -276,7 +276,7 @@ describe('ChatTranscript prompt rail', () => {
   })
 
   it('restores a saved reading position onto a reconciled optimistic user row', async () => {
-    const messages = turns(12).map((message) =>
+    const messages = turns(25).map((message) =>
       message.id === 'u3'
         ? { ...message, id: 'optimistic-user-3', metadata: { sessionNodeId: 'u3' } }
         : message,

@@ -24,7 +24,12 @@ export function useTranscriptViewport(positionKey: string, hasRows: boolean) {
       new TranscriptViewportSession(positionKey, {
         setShowScrollToBottom,
         setShowScrollbar,
-        setPendingRestore,
+        setPendingRestore: (next) =>
+          setPendingRestore((prev) =>
+            prev !== null && next !== null && prev.key === next.key && prev.attempt === next.attempt
+              ? prev
+              : next,
+          ),
         setBoundsLikeFollower,
       }),
   )
