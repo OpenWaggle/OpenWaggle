@@ -10,10 +10,10 @@ import { Select } from '@/shared/ui/Select'
 import { headBranchLabel } from '../model/head-branch'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestChecksPane } from './ChangeRequestChecksPane'
-import { ChangeRequestConversationTab } from './ChangeRequestConversationTab'
 import { ChangeRequestInspectorTabs } from './ChangeRequestInspectorTabs'
 import { ChangeRequestMergeControls } from './ChangeRequestMergeControls'
 import { ChangeRequestOverviewTab } from './ChangeRequestOverviewTab'
+import { InspectorConversation } from './InspectorConversation'
 import type { InspectorContext } from './inspector-links'
 import { useChangeRequestDetail } from '@/queries/change-request-page-sections'
 import { useChangeRequestAbilities } from './use-change-request-abilities'
@@ -163,7 +163,13 @@ export function ChangeRequestPanelContent({
             return <InspectorChecks url={selected.url} context={context} />
           }
           if (shown === 'conversation') {
-            return <ChangeRequestConversationTab url={selected.url} context={context} />
+            return (
+              <InspectorConversation
+                url={selected.url}
+                context={context}
+                sessionId={controller.sessionId}
+              />
+            )
           }
           return (
             <ChangeRequestOverviewTab

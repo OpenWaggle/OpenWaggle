@@ -40,6 +40,19 @@ The checks and the conversation update when OpenWaggle learns the request change
 
 **Open on GitHub**, **Open on GitLab** or **Open on TanStack Source** opens the request on the provider's site. When the provider says the request can merge, the **Overview** offers its merge methods: on GitHub, those of merge, squash and rebase that the repository allows; on GitLab, merge or squash as the project allows. On TanStack Source it offers all three, since Source does not say which the repository takes, and a method the repository refuses, such as a merge commit where history must stay linear, gets Source's refusal when you merge. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. When the merge is off, the **Overview** says what blocks it, such as a provider rule that the checks and reviews do not explain. A merged or closed request shows no merge controls and no mergeability.
 
+The **…** button beside **Merge**, **More actions for this pull request** (**More actions for this merge request**), holds the request's other changes. When the request cannot merge, or is merged or closed, it sits beside the button that opens the request on the provider's site. It offers what the host and your permissions allow, as [on the Pull requests page](/docs/using-openwaggle/pull-requests-page#change-a-request):
+
+- **Merge when checks pass** when the repository allows auto-merge, and **Turn off auto-merge** once it is on. If someone pushed since the inspector read the request, OpenWaggle turns nothing on and tells you to look at the new commits on the provider's site.
+- **Mark ready for review** on a draft, and **Convert to draft** on an open request.
+- **Update branch with a merge** and **Update branch by rebase**, when the base branch has commits the request lacks.
+- **Close pull request**, and **Reopen pull request** once it is closed.
+- **Delete branch**, once the request is merged or closed.
+- **Unlink from session**, or **Unlink and stop watching** when the session [watches the request](#watch-a-request). It asks nothing. The inspector then shows the session's next request, or closes when none is left.
+
+OpenWaggle asks you to confirm before it closes a request or deletes its branch. When the host refuses a change, the inspector shows the host's reason above the buttons. After a change, the inspector reads the request again.
+
+In **Conversation**, a review comment on a line offers **Ask the agent**. It adds the comment, with its code, to this session's composer. Nothing is sent until you send it.
+
 The inspector names the account that read the request, for example **via @jdoe_acme**.
 
 ## Watch a request
