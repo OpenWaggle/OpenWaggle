@@ -206,5 +206,5 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // Every list and switch shows a change at the click, before the Host answers (after #770), on top
   // of #777: the sidebar's project archive, pins and conversation branches, and the focus that moves
   // on when a row leaves, load with the window.
-  { name: 'renderer.initial.bytes', from: 2_015_232, to: 2_023_424 },
+  { name: 'renderer.initial.bytes', from: 2_015_232, to: 2_031_616 },
 ]

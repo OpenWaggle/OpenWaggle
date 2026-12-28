@@ -113,6 +113,7 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'features/settings/state/project-preference-writes',
     'features/settings/state/project-preferences-load',
     'features/terminal/lib/terminal-event-owner-alias',
+    'queries/committed-session-refresh',
     'queries/extensions',
     'queries/failed-read-retry',
     'queries/query-client',
