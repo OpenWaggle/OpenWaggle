@@ -98,6 +98,7 @@ export function railWorld(options: WorldOptions) {
     content,
     rows,
     navigateTo: vi.fn<(key: string, smooth: boolean) => void>(),
+    resolveKey: vi.fn<(key: string) => string>((key) => key),
     wheel: vi.fn<(deltaY: number) => void>(),
   }
   const rail = new PromptRail(transcript, view, PROMPT_RAIL_HOST)

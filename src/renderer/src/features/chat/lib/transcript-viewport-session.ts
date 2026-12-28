@@ -8,8 +8,9 @@ import type { TranscriptRowIndex } from './transcript-sent-turn'
 import { NEAR_BOTTOM_PX, TranscriptViewportController } from './transcript-viewport-controller'
 import {
   createDomViewportGeometry,
+  disclosureRowKey,
   rowKeysWithin,
-  TRANSCRIPT_ROW_KEY_ATTRIBUTE,
+  writeTranscriptDiagnosticAttributes,
 } from './transcript-viewport-geometry'
 
 /** A disclosure hold ends once the toggled content stops resizing for this long. */
@@ -25,15 +26,9 @@ const TOUCH_INTENT_PX = 1
 interface TouchPositionEvent {
   readonly touches: ArrayLike<{ readonly clientY: number }>
 }
-const DISCLOSURE_SELECTOR = 'button, summary, [role="button"], [aria-expanded]'
 
-/**
- * The saved reading position for a Session branch, read before the viewport mounts. Read from
- * storage, not kept per window: a Session returned from its pop-out opens where it was read there.
- */
-export function savedReadingPosition(positionKey: string) {
-  return storedReadingPosition(positionKey)
-}
+/** Saved reading position for a Session branch, read from storage before mount. */
+export const savedReadingPosition = storedReadingPosition
 
 export interface TranscriptViewportView {
   readonly setShowScrollToBottom: (visible: boolean) => void
@@ -73,15 +68,14 @@ export class TranscriptViewportSession {
   private restoreArmed = false
   private readonly glide = new TranscriptGlide()
   private skipNextLayout = false
+  private resolveRowKey: (key: string) => string = (key) => key
   /*
    * The position to save, captured while the DOM is live. Reading it at unmount measured a
    * detached scroller as resting at the end and saved every position as "following".
    */
   private lastPosition: SavedReadingPosition = null
   private lastTouchY: number | null = null
-  private holdTimer: Timer | null = null
-  private saveTimer: Timer | null = null
-  private scrollbarTimer: Timer | null = null
+  private readonly timers = new Map<'hold' | 'save' | 'scrollbar', Timer>()
 
   private readonly positionKey: string
   private readonly view: TranscriptViewportView
@@ -123,10 +117,9 @@ export class TranscriptViewportSession {
 
   /** Keys of the rows currently intersecting the viewport. */
   visibleRowKeys() {
-    const scroller = this.scroller
-    if (!scroller || !this.content) return new Set<string>()
-    const bounds = scroller.getBoundingClientRect()
-    return rowKeysWithin(this.content, bounds.top, bounds.bottom)
+    if (!this.scroller || !this.content) return new Set<string>()
+    const { top, bottom } = this.scroller.getBoundingClientRect()
+    return rowKeysWithin(this.content, top, bottom)
   }
 
   /** Arms the saved-position restore once rows exist; hydration may still be arriving. */
@@ -172,20 +165,16 @@ export class TranscriptViewportSession {
 
   resized() {
     this.layout()
-    if (this.holdTimer) this.scheduleHoldRelease()
+    if (this.timers.has('hold')) this.scheduleHoldRelease()
   }
 
   scrolled() {
     if (!this.glide.track(this.controller)) this.controller.handleScroll()
     this.capturePosition()
     this.syncButton()
-    this.persistSoon()
+    this.schedule('save', SAVE_DEBOUNCE_MS, () => this.persist())
     this.view.setShowScrollbar(true)
-    if (this.scrollbarTimer) clearTimeout(this.scrollbarTimer)
-    this.scrollbarTimer = setTimeout(
-      () => this.view.setShowScrollbar(false),
-      SCROLLBAR_HIDE_DELAY_MS,
-    )
+    this.schedule('scrollbar', SCROLLBAR_HIDE_DELAY_MS, () => this.view.setShowScrollbar(false))
   }
 
   wheel(deltaY: number) {
@@ -221,10 +210,7 @@ export class TranscriptViewportSession {
 
   /** Holds the toggled row still while a disclosure changes height (ADR 0036). */
   clickCaptured(target: EventTarget) {
-    if (!(target instanceof Element) || !target.closest(DISCLOSURE_SELECTOR)) return
-    const key = target
-      .closest(`[${TRANSCRIPT_ROW_KEY_ATTRIBUTE}]`)
-      ?.getAttribute(TRANSCRIPT_ROW_KEY_ATTRIBUTE)
+    const key = disclosureRowKey(target)
     if (!key) return
     this.interrupt()
     this.controller.hold(key)
@@ -237,12 +223,24 @@ export class TranscriptViewportSession {
     this.syncButton()
   }
 
+  /** Resolves a persisted row key (`message:<nodeId>`) to the loaded row's live key. */
+  resolveKey(key: string) {
+    return this.resolveRowKey(key)
+  }
+
   /** Takes the reader to a row, mounted or not yet (the prompt rail, ADR 0075). */
   navigateTo(key: string, smooth: boolean) {
+    const targetKey = this.resolveRowKey(key)
     this.interrupt()
-    this.pendingRestore = navigateToRow(this.controller, this.scroller, key, smooth, this.glide)
+    this.pendingRestore = navigateToRow(
+      this.controller,
+      this.scroller,
+      targetKey,
+      smooth,
+      this.glide,
+    )
     // An unmounted row is shown once the window built around it mounts it.
-    if (this.pendingRestore) this.view.setPendingRestoreKey(key)
+    if (this.pendingRestore) this.view.setPendingRestoreKey(targetKey)
     this.syncButton()
   }
 
@@ -252,14 +250,14 @@ export class TranscriptViewportSession {
     this.syncButton()
   }
 
-  syncRows(index: TranscriptRowIndex) {
+  syncRows(index: TranscriptRowIndex, resolveRowKey?: (key: string) => string) {
+    if (resolveRowKey) this.resolveRowKey = resolveRowKey
     this.controller.syncRows(index)
   }
 
   dispose() {
-    for (const timer of [this.holdTimer, this.saveTimer, this.scrollbarTimer]) {
-      if (timer) clearTimeout(timer)
-    }
+    for (const timer of this.timers.values()) clearTimeout(timer)
+    this.timers.clear()
     this.persist()
   }
 
@@ -288,10 +286,11 @@ export class TranscriptViewportSession {
       this.settleRestore()
       return
     }
-    if (this.controller.hasMountedRow(pending.position.key)) {
+    const resolvedKey = this.resolveRowKey(pending.position.key)
+    if (this.controller.hasMountedRow(resolvedKey)) {
       this.settleRestore()
-      if (pending.navigated) this.glide.land(this.controller, pending.position.key)
-      else this.controller.restore(pending.position)
+      if (pending.navigated) this.glide.land(this.controller, resolvedKey)
+      else this.controller.restore({ ...pending.position, key: resolvedKey })
     }
   }
 
@@ -299,38 +298,37 @@ export class TranscriptViewportSession {
     this.view.setBoundsLikeFollower(
       this.controller.isFollowing || this.controller.isHoldingSentTurn,
     )
-    // Mirrors the mode for tests and diagnosis; written directly, so it costs no render.
     const mode = this.controller.mode
-    if (this.scroller) {
-      this.scroller.setAttribute(
-        'data-transcript-mode',
-        mode.kind === 'following' ? mode.kind : `${mode.kind}:${mode.key}`,
-      )
-      this.scroller.setAttribute('data-transcript-sent-turn', this.controller.sentTurnKey ?? '')
-    }
+    writeTranscriptDiagnosticAttributes(
+      this.scroller,
+      mode.kind === 'following' ? mode.kind : `${mode.kind}:${mode.key}`,
+      this.controller.sentTurnKey,
+    )
     this.view.setShowScrollToBottom(
       !this.controller.isFollowing && this.controller.distanceToBottom() > NEAR_BOTTOM_PX,
     )
   }
 
+  private schedule(name: 'hold' | 'save' | 'scrollbar', delayMs: number, run: () => void) {
+    const existing = this.timers.get(name)
+    if (existing) clearTimeout(existing)
+    this.timers.set(
+      name,
+      setTimeout(() => {
+        this.timers.delete(name)
+        run()
+      }, delayMs),
+    )
+  }
+
   private scheduleHoldRelease() {
-    if (this.holdTimer) clearTimeout(this.holdTimer)
-    this.holdTimer = setTimeout(() => {
-      this.holdTimer = null
+    this.schedule('hold', HOLD_SETTLE_MS, () => {
       this.controller.releaseHold()
       this.syncButton()
-    }, HOLD_SETTLE_MS)
+    })
   }
 
   private persist() {
     storeReadingPosition(this.positionKey, this.lastPosition)
-  }
-
-  private persistSoon() {
-    if (this.saveTimer) clearTimeout(this.saveTimer)
-    this.saveTimer = setTimeout(() => {
-      this.saveTimer = null
-      this.persist()
-    }, SAVE_DEBOUNCE_MS)
   }
 }

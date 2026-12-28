@@ -105,6 +105,18 @@ describe('PromptRail input', () => {
       expect(world.transcript.navigateTo).toHaveBeenCalledExactlyOnceWith('message:u3', true)
     })
 
+    it('still goes to the marker pressed when items update between pointerdown and pointerup', () => {
+      // Regression: setItems clears activeIndex, which dropped a press in flight when a prompt
+      // re-keyed or loaded between pointerdown and pointerup.
+      const world = railWorld({ prompts: 12 })
+
+      world.rail.handlers.onPointerDown(world.pointer(3, 1))
+      world.rail.setItems([...world.keys])
+      world.rail.handlers.onPointerUp(world.pointer(3))
+
+      expect(world.transcript.navigateTo).toHaveBeenCalledExactlyOnceWith('message:u3', true)
+    })
+
     it('ignores a press that is not the primary button', () => {
       const world = railWorld({ prompts: 12 })
 
@@ -277,6 +289,25 @@ describe('PromptRail input', () => {
 
       world.content.append(row)
       world.rail.refresh()
+      world.rail.refresh()
+
+      expect(bubble.animate).toHaveBeenCalledOnce()
+    })
+
+    it('lights an earlier prompt whose mounted row resolves to an optimistic key', () => {
+      const world = railWorld({ prompts: 12, unmounted: 12 })
+      world.rail.handlers.onClick({ detail: 0, target: world.marker(2) })
+      world.transcript.resolveKey.mockImplementation((key) =>
+        key === 'message:u2' ? 'message:user-optimistic-2' : key,
+      )
+      const row = document.createElement('div')
+      row.setAttribute('data-transcript-row-key', 'message:user-optimistic-2')
+      const bubble = document.createElement('div')
+      bubble.setAttribute('data-user-message-bubble', '')
+      bubble.animate = vi.fn()
+      row.append(bubble)
+
+      world.content.append(row)
       world.rail.refresh()
 
       expect(bubble.animate).toHaveBeenCalledOnce()

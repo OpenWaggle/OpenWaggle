@@ -92,6 +92,31 @@ describe('promptRailKeys', () => {
       'message:u4',
     ])
   })
+
+  it('deduplicates an earlier prompt whose loaded row carries a reconciled optimistic id', () => {
+    // Regression: a reconciled optimistic user row holds its persisted node id in metadata.
+    const earlier = earlierPrompts(historyFrom(9))
+    const optimisticRow: ChatRow = {
+      type: 'message',
+      message: {
+        id: 'user-optimistic-3',
+        role: 'user',
+        parts: [{ type: 'text', content: 'third prompt' }],
+        metadata: { sessionNodeId: 'u3' },
+      },
+      isStreaming: false,
+      isRunActive: false,
+      showTurnDivider: false,
+    }
+    const loadedRows = [optimisticRow, replyRow('a3'), promptRow('u4')]
+
+    expect(promptRailKeys(earlier, loadedRows, chatRowKeys(loadedRows), PROMPT_RAIL_HOST)).toEqual([
+      'message:u1',
+      'message:u2',
+      'message:user-optimistic-3',
+      'message:u4',
+    ])
+  })
 })
 
 describe('hasPrompts', () => {

@@ -220,10 +220,8 @@ export class PromptRail {
   private flashPending(content: HTMLElement) {
     const pending = this.pendingFlash
     if (!pending) return
-    const row = `[${this.host.rowKeyAttribute}="${CSS.escape(pending.key)}"]`
-    if (flashPromptBubble(content, row) || Date.now() > pending.deadline) {
-      this.pendingFlash = null
-    }
+    const row = `[${this.host.rowKeyAttribute}="${CSS.escape(this.transcript.resolveKey(pending.key))}"]`
+    if (flashPromptBubble(content, row) || Date.now() > pending.deadline) this.pendingFlash = null
   }
 
   private indexOf(target: EventTarget | null) {
@@ -232,9 +230,13 @@ export class PromptRail {
     return Array.prototype.indexOf.call(list.children, target)
   }
 
+  private indexAt(clientY: number) {
+    return this.list ? markerIndexAt(this.list, clientY, this.height(this.list)) : null
+  }
+
   private pointerDown(event: PointerInput) {
     const list = this.list
-    const index = list ? markerIndexAt(list, event.clientY, this.height(list)) : null
+    const index = this.indexAt(event.clientY)
     if (!list || index === null || event.button !== PRIMARY_BUTTON) return
     this.scrub = { pointerId: event.pointerId, moved: false }
     // Captured, so a drag that strays sideways off the narrow rail keeps scrubbing.
@@ -244,9 +246,8 @@ export class PromptRail {
   }
 
   private pointerMove(event: PointerInput) {
-    const list = this.list
-    if (!list) return
-    const index = markerIndexAt(list, event.clientY, this.height(list))
+    if (!this.list) return
+    const index = this.indexAt(event.clientY)
     const scrub = this.scrub
     if (scrub?.pointerId !== event.pointerId) {
       this.hovered = true
@@ -267,7 +268,7 @@ export class PromptRail {
   private pointerUp(event: PointerInput) {
     const scrub = this.scrub
     if (scrub?.pointerId !== event.pointerId) return
-    const index = this.activeIndex
+    const index = this.activeIndex ?? this.indexAt(event.clientY)
     this.endScrub()
     // A scrub already took the reader to each marker it crossed.
     if (!scrub.moved && index !== null) this.navigate(index, true)

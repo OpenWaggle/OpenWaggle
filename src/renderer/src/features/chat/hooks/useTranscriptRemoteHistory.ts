@@ -16,7 +16,11 @@ function useRemoteAnchorLoad(
   const nodeId = missing ? rowKeyNodeId(anchorKey) : null
   const loadThrough = remoteHistory?.loadThrough
   useEffect(() => {
-    if (!nodeId || !loadThrough || requested.current === nodeId) return
+    if (!nodeId || !loadThrough) {
+      requested.current = null
+      return
+    }
+    if (requested.current === nodeId) return
     requested.current = nodeId
     loadThrough(nodeId)
   }, [nodeId, loadThrough])

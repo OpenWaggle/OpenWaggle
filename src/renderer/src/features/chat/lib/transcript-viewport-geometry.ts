@@ -19,6 +19,29 @@ export interface ViewportGeometry {
 
 export const TRANSCRIPT_ROW_KEY_ATTRIBUTE = 'data-transcript-row-key'
 
+const DISCLOSURE_SELECTOR = 'button, summary, [role="button"], [aria-expanded]'
+
+/** Row key enclosing a clicked disclosure control, or `null` for non-disclosure clicks. */
+export function disclosureRowKey(target: EventTarget) {
+  if (!(target instanceof Element) || !target.closest(DISCLOSURE_SELECTOR)) return null
+  return (
+    target
+      .closest(`[${TRANSCRIPT_ROW_KEY_ATTRIBUTE}]`)
+      ?.getAttribute(TRANSCRIPT_ROW_KEY_ATTRIBUTE) ?? null
+  )
+}
+
+/** Mirrors viewport mode and held sent turn onto the scroller for tests and diagnosis. */
+export function writeTranscriptDiagnosticAttributes(
+  scroller: HTMLElement | null,
+  mode: string,
+  sentTurnKey: string | null,
+) {
+  if (!scroller) return
+  scroller.setAttribute('data-transcript-mode', mode)
+  scroller.setAttribute('data-transcript-sent-turn', sentTurnKey ?? '')
+}
+
 export interface TranscriptViewportElements {
   readonly scroller: () => HTMLElement | null
   readonly content: () => HTMLElement | null
