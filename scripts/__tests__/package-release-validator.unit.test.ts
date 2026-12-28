@@ -106,7 +106,7 @@ describe('package release validation', () => {
       await writeMinimalPackageReleaseProject(projectRoot, validWorkflow)
       await writeJson(path.join(projectRoot, 'package.json'), {
         devDependencies: {
-          'release-please': '17.6.1',
+          'release-please': '17.13.1',
         },
         scripts: {
           check: 'bun run typecheck && bun run lint',
@@ -163,14 +163,14 @@ describe('package release validation', () => {
       await writeJson(packageJsonPath, {
         ...packageJson,
         devDependencies: {
-          'release-please': '^17.6.1',
+          'release-please': '^17.13.1',
         },
       })
 
       const result = await validatePackageReleaseFiles(projectRoot)
 
       expect(result.violations).toContain(
-        'package.json must pin release-please 17.6.1 for deterministic preflight contracts.',
+        'package.json must pin release-please 17.13.1 for deterministic preflight contracts.',
       )
     } finally {
       await fs.rm(projectRoot, { recursive: true, force: true })

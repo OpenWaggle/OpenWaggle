@@ -60,7 +60,15 @@ vi.mock('@/shared/lib/syntax/syntax-service', () => ({
   },
 }))
 
+import { SessionId } from '@shared/types/brand'
+import type { SessionDetail } from '@shared/types/session'
+import { fromPartial } from '@total-typescript/shoehorn'
 import { ChatDisplayPathProvider } from '../ChatDisplayPathContext'
+import {
+  type ChatRunShellCommand,
+  SessionChatShellCommandProvider,
+  useChatRunShellCommand,
+} from '../ChatShellCommandContext'
 import { StreamingText } from '../StreamingText'
 
 const PARAGRAPHS = 30
@@ -76,14 +84,31 @@ function blockStructure(element: Element): string {
 
 const QUOTE = { kind: 'reply', agentName: null, model: null, sentAt: null } as const
 
-function streamed(text: string, isStreaming = true, quotable = false) {
+function streamed(text: string, isStreaming = true, quotable = false, runnable = false) {
+  const session = fromPartial<SessionDetail>({
+    id: SessionId('session-stream-1'),
+    projectPath: '/repo',
+    workspaceKind: 'local',
+    archived: false,
+    messages: [],
+  })
+  const content = (
+    <StreamingText
+      text={text}
+      isStreaming={isStreaming}
+      {...(quotable ? { quote: QUOTE } : {})}
+      {...(runnable ? { runnableShellCommands: true } : {})}
+    />
+  )
   return (
     <ChatDisplayPathProvider projectPath="/repo" worktreePath={null} workingPath="/repo">
-      <StreamingText
-        text={text}
-        isStreaming={isStreaming}
-        {...(quotable ? { quote: QUOTE } : {})}
-      />
+      {runnable ? (
+        <SessionChatShellCommandProvider session={session} projectPath="/repo">
+          {content}
+        </SessionChatShellCommandProvider>
+      ) : (
+        content
+      )}
     </ChatDisplayPathProvider>
   )
 }
@@ -102,23 +127,24 @@ describe('streaming Markdown blocks', () => {
 
   // A quotable reply's blocks name their source lines; that must not re-render them per token.
   it.each([
-    ['a reply', false],
-    ['a quotable reply', true],
+    ['a reply', false, false],
+    ['a quotable reply', true, false],
+    ['a runnable-commands reply with fresh SessionDetail per token', true, true],
   ])(
     'parses only the tail per token of %s, however many blocks came before it',
-    (_case, quotable) => {
+    (_case, quotable, runnable) => {
       const prefix = Array.from(
         { length: PARAGRAPHS },
         (_, index) => `Paragraph ${String(index)} about /repo/src/file-${String(index)}.ts.\n\n`,
       ).join('')
-      const view = render(streamed(`${prefix}The tail`, true, quotable))
+      const view = render(streamed(`${prefix}The tail`, true, quotable, runnable))
       expect(parses.count).toBe(PARAGRAPHS)
       parses.count = 0
       parses.tails = 0
       parses.blockRenders = 0
 
-      view.rerender(streamed(`${prefix}The tail grows`, true, quotable))
-      view.rerender(streamed(`${prefix}The tail grows again`, true, quotable))
+      view.rerender(streamed(`${prefix}The tail grows`, true, quotable, runnable))
+      view.rerender(streamed(`${prefix}The tail grows again`, true, quotable, runnable))
 
       expect(parses.count).toBe(0)
       expect(parses.tails).toBe(2)
@@ -127,6 +153,33 @@ describe('streaming Markdown blocks', () => {
       expect(view.container.textContent).toContain('Paragraph 29 about src/file-29.ts.')
     },
   )
+
+  it('keeps the shell command callback identity stable across fresh SessionDetail objects', () => {
+    const seen: (ChatRunShellCommand | null)[] = []
+    function Observer() {
+      seen.push(useChatRunShellCommand())
+      return null
+    }
+    const renderWithFreshSession = () => (
+      <SessionChatShellCommandProvider
+        session={fromPartial<SessionDetail>({
+          id: SessionId('session-stable-1'),
+          projectPath: '/repo',
+          workspaceKind: 'local',
+          archived: false,
+          messages: [],
+        })}
+        projectPath="/repo"
+      >
+        <Observer />
+      </SessionChatShellCommandProvider>
+    )
+    const view = render(renderWithFreshSession())
+    view.rerender(renderWithFreshSession())
+    expect(seen).toHaveLength(2)
+    expect(seen[0]).not.toBeNull()
+    expect(Object.is(seen[0], seen[1])).toBe(true)
+  })
 
   it('parses each completed block once as more blocks complete', () => {
     const view = render(streamed('One\n\nTwo'))

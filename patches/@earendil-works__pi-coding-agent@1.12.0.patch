@@ -1509,10 +1509,10 @@ index 9312abf8fd01fb48b00f1481077da0955819323e..854fdd5a09fb33a343bb88a8ef2a322e
          if (mode === "off") {
              this.stop("cache warming disabled");
 diff --git a/dist/core/client-identity.d.ts b/dist/core/client-identity.d.ts
-index 89c954fc55f5822f629db164a509a3cf9df4efd9..d5594c43019ffa83b2849ffb3437f2ac9b9c2312 100644
+index 2bedaccd8fe6501ad5198a44a98f3fa5a66d9793..b68710fcf2b9b00f10a37427701c49deaa03b23b 100644
 --- a/dist/core/client-identity.d.ts
 +++ b/dist/core/client-identity.d.ts
-@@ -7,6 +7,14 @@ import type { GoogleAiUltraClient } from "@earendil-works/pi-ai/providers/google
+@@ -8,6 +8,14 @@ import type { GoogleAiUltraClient } from "@earendil-works/pi-ai/providers/google
   * user's sign-in.
   */
  export declare const PI_GOOGLE_AI_ULTRA_CLIENT: GoogleAiUltraClient;
@@ -1528,7 +1528,7 @@ index 89c954fc55f5822f629db164a509a3cf9df4efd9..d5594c43019ffa83b2849ffb3437f2ac
   * How pi's requests identify it to providers: a detailed `User-Agent` with pi's version, and attribution to pi as a
   * CLI agent.
 diff --git a/dist/core/client-identity.js b/dist/core/client-identity.js
-index 05acfea8b7e8a1f03aa157d5e0f10e9361e96218..aea1c4f6d7ff0ae13c291e230fae06d46f6f26c1 100644
+index a620abcd22ffb6460cb451c77fd4834db442a279..4b2734dec717395746541e1e46c009d7d85e580f 100644
 --- a/dist/core/client-identity.js
 +++ b/dist/core/client-identity.js
 @@ -1,5 +1,14 @@
@@ -1544,9 +1544,9 @@ index 05acfea8b7e8a1f03aa157d5e0f10e9361e96218..aea1c4f6d7ff0ae13c291e230fae06d4
 +    clientIdentityTransform = transform;
 +}
  /**
-  * pi's Google `Desktop app` OAuth client for the Google AI Ultra plan, approved by Google for pi only. Forks and other
-  * apps must register their own client. The secret is public by design: an installed app's secret cannot be kept
-@@ -15,11 +24,12 @@ export const PI_GOOGLE_AI_ULTRA_CLIENT = {
+  * pi's Google `Desktop app` OAuth client for the Google AI Ultra plan. Pi Roam signs in with the same client and keeps
+  * its own copy (`apps/roam/src/api/v1/shared/providers.ts`): change both together. Google approved it for pi only: forks
+@@ -16,11 +25,12 @@ export const PI_GOOGLE_AI_ULTRA_CLIENT = {
   * CLI agent.
   */
  export function getClientIdentity() {
@@ -3584,7 +3584,7 @@ index e1889bd15b17c5a065aba0395ed9118777fb4456..b9427afd11c019d461351b3f5522362b
          description: 'Per-model overrides keyed by exact "provider/modelId" strings.',
      })),
 diff --git a/dist/core/tools/bash.js b/dist/core/tools/bash.js
-index 750c823eb603f3013a07c6f51dca9965fa956fc4..00506c0a8227360162f398c22353c9622d9a44c2 100644
+index 727349f4b88f18894004745ffa7f87da67d7d5b3..f8b2a32be9763438989083966d075ee113b89167 100644
 --- a/dist/core/tools/bash.js
 +++ b/dist/core/tools/bash.js
 @@ -12,6 +12,13 @@ import { DEFAULT_MAX_BYTES, DEFAULT_MAX_LINES, formatSize } from "./truncate.js"
@@ -3601,7 +3601,7 @@ index 750c823eb603f3013a07c6f51dca9965fa956fc4..00506c0a8227360162f398c22353c962
  const MAX_TIMEOUT_SECONDS = MAX_TIMEOUT_MS / 1000;
  function resolveTimeoutMs(timeout) {
      if (timeout === undefined)
-@@ -190,7 +197,7 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -192,7 +199,7 @@ export function createShellToolDefinition(cwd, config, options) {
      return {
          name: config.name,
          label: config.label,
@@ -3610,7 +3610,7 @@ index 750c823eb603f3013a07c6f51dca9965fa956fc4..00506c0a8227360162f398c22353c962
          promptSnippet: config.promptSnippet,
          promptGuidelines: exposeSessionEnvironment && config.promptGuidelines ? [...config.promptGuidelines] : undefined,
          parameters: bashSchema,
-@@ -199,7 +206,7 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -201,7 +208,7 @@ export function createShellToolDefinition(cwd, config, options) {
          async execute(_toolCallId, { command, timeout }, signal, onUpdate, ctx) {
              const resolvedCommand = commandPrefix ? `${commandPrefix}\n${command}` : command;
              const spawnContext = resolveSpawnContext(resolvedCommand, ctx?.cwd || cwd, spawnHook, exposeSessionEnvironment, ctx);
@@ -3619,7 +3619,7 @@ index 750c823eb603f3013a07c6f51dca9965fa956fc4..00506c0a8227360162f398c22353c962
              let acceptingOutput = true;
              let updateTimer;
              let updateDirty = false;
-@@ -257,11 +264,18 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -259,11 +266,18 @@ export function createShellToolDefinition(cwd, config, options) {
                  await output.closeTempFile();
                  return output.snapshot({ persistIfTruncated: true });
              };
@@ -3640,7 +3640,7 @@ index 750c823eb603f3013a07c6f51dca9965fa956fc4..00506c0a8227360162f398c22353c962
                      details = { truncation, ...outputFileDetails(snapshot) };
                      const file = snapshot.fullOutputFile;
                      const fullOutput = file?.kind === "failed"
-@@ -277,7 +291,7 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -279,7 +293,7 @@ export function createShellToolDefinition(cwd, config, options) {
                          text += `\n\n[Showing lines ${startLine}-${endLine} of ${truncation.totalLines}. ${fullOutput}]`;
                      }
                      else {
@@ -3649,7 +3649,7 @@ index 750c823eb603f3013a07c6f51dca9965fa956fc4..00506c0a8227360162f398c22353c962
                      }
                  }
                  return { text, details };
-@@ -297,7 +311,7 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -299,7 +313,7 @@ export function createShellToolDefinition(cwd, config, options) {
                  }
                  catch (err) {
                      const snapshot = await finishOutput();
@@ -3658,7 +3658,7 @@ index 750c823eb603f3013a07c6f51dca9965fa956fc4..00506c0a8227360162f398c22353c962
                      if (err instanceof Error && err.message === "aborted") {
                          throw new Error(appendStatus(text, "Command aborted"));
                      }
-@@ -314,7 +328,7 @@ export function createShellToolDefinition(cwd, config, options) {
+@@ -316,7 +330,7 @@ export function createShellToolDefinition(cwd, config, options) {
                      throw err;
                  }
                  const snapshot = await finishOutput();

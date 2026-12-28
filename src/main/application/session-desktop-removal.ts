@@ -8,6 +8,7 @@ import {
   cancelSessionRuns,
   waitForSessionRuns,
 } from './active-session-runs'
+import { lendSessionAttachmentTransitionToRemovedSessionRuns } from './session-attachment-cleanup'
 import { runSessionRemovalHooks } from './session-removal-hooks'
 import { refuseOwnerWithTerminalsInDoubt } from './terminals-in-doubt'
 
@@ -34,9 +35,12 @@ export function withSessionDesktopRemoval<A, E, R, AE = never, AR = never>(
     (admission) =>
       Effect.gen(function* () {
         yield* Effect.sync(() => cancelSessionRuns(sessionId))
-        const settled = yield* Effect.tryPromise({
-          try: () => waitForSessionRuns(sessionId, SESSION_REMOVAL_SETTLE_TIMEOUT_MS),
-          catch: toError,
+        const settled = yield* lendSessionAttachmentTransitionToRemovedSessionRuns({
+          sessionId,
+          effect: Effect.tryPromise({
+            try: () => waitForSessionRuns(sessionId, SESSION_REMOVAL_SETTLE_TIMEOUT_MS),
+            catch: toError,
+          }),
         })
         if (!settled) {
           return yield* Effect.fail(

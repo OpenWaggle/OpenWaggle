@@ -2,10 +2,10 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { validateReleaseCiPolicy } from '../release-ci-policy'
 
-const ACTION_SETUP_NODE = 'actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e # v6'
+const ACTION_SETUP_NODE = 'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7'
 const NODE_26_SETUP = `      - uses: ${ACTION_SETUP_NODE}
         with:
-          node-version: 26.15.0
+          node-version: 26.15.1
           package-manager-cache: false
 
 `
@@ -31,16 +31,16 @@ const HOST_NODE_26_TESTS_STEP =
 // The desktop app runs the Session Host on Electron's Node.js 24. Until it moves to Electron 46,
 // whose Node is 26, only the Host's own tests and its smoke run on Node.js 26 too (ADR 0090).
 describe('release CI policy: the Node.js runtimes of the test jobs', () => {
-  it("runs the tiers on Node.js 24.23.0 and only the Host's tests and smoke on 26.15.0", () => {
+  it("runs the tiers on Node.js 24.24.0 and only the Host's tests and smoke on 26.15.1", () => {
     expect(validateReleaseCiPolicy(workflow)).toEqual([])
     expect(workflow).not.toContain('node-version: 24.14.0')
-    expect(workflow).toContain('node-version: 24.23.0')
+    expect(workflow).toContain('node-version: 24.24.0')
     expect(workflow).toContain('node-version: 22.19.0')
     expect(workflow.split(NODE_26_SETUP)).toHaveLength(2)
     expect(jobBlock('test-unit')).toContain(NODE_26_SETUP)
     expect(jobBlock('test-unit')).toContain(HOST_NODE_26_TESTS_STEP)
     for (const jobKey of ['test-node-integration-1', 'test-node-integration-2']) {
-      expect(jobBlock(jobKey)).not.toContain('26.15.0')
+      expect(jobBlock(jobKey)).not.toContain('26.15.1')
     }
     // Once per Node.js line, both in Unit Tests, which builds the entry once.
     expect(workflow.split(HOST_NODE_SMOKE)).toHaveLength(3)

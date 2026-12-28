@@ -234,7 +234,23 @@ describe('useChatStore unit', () => {
       expect(useBackgroundRunStore.getState().getRunRenderSnapshot(id)).toBeNull()
     })
 
-    it('throws and restores state when api deletion fails', async () => {
+    it('keeps the Session until the Host deleted it', async () => {
+      const id = SessionId('delete-session-id')
+      const deletion = Promise.withResolvers<undefined>()
+      useChatStore.getState().upsertSession(makeSessionDetail(id))
+      mockApi.deleteSession.mockReturnValueOnce(deletion.promise)
+
+      const deleting = useChatStore.getState().deleteSession(id)
+
+      expect(useChatStore.getState().sessionById.has(id)).toBe(true)
+      expect(useChatStore.getState().missingSessionIds.has(id)).toBe(false)
+      deletion.resolve(undefined)
+      await deleting
+      expect(useChatStore.getState().sessionById.has(id)).toBe(false)
+      expect(useChatStore.getState().missingSessionIds.has(id)).toBe(true)
+    })
+
+    it('throws and keeps the Session when api deletion fails', async () => {
       const id = SessionId('delete-session-id')
       const session = makeSessionDetail(id)
       const clearInputOwner = vi.spyOn(terminalInputDispatcher, 'clearOwner')

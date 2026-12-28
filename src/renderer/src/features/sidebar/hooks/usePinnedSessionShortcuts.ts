@@ -2,9 +2,9 @@ import type { SessionId } from '@shared/types/brand'
 import { useHotkeys } from '@tanstack/react-hotkeys'
 import { useNavigate } from '@tanstack/react-router'
 import { useChatStore } from '@/features/chat/state'
-import { useSessions } from '@/features/sessions/hooks'
 import { buildPinnedSessionRows } from '@/features/sidebar/lib/pinned-sessions'
 import { usePinnedSessionsStore } from '@/features/sidebar/state/pinned-sessions-store'
+import { useSidebarSessions } from './useSidebarSessions'
 
 /**
  * The nine Pinned shortcut hotkeys, spelled out because the hotkey type is a literal
@@ -35,7 +35,7 @@ export function usePinnedSessionShortcuts() {
   const navigate = useNavigate()
   const pins = usePinnedSessionsStore((state) => state.pins)
   const sortMode = usePinnedSessionsStore((state) => state.sortMode)
-  const { sessions } = useSessions()
+  const { sessions } = useSidebarSessions()
 
   const rows = buildPinnedSessionRows({ pins, sessions, sortMode })
 

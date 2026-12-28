@@ -30,7 +30,7 @@ const PACKAGE_TOOLS = [
 ] as const
 const EXISTING_TOOLS = [
   { name: 'pnpm', version: '11.15.1' },
-  { name: 'bun', version: '1.4.5' },
+  { name: 'bun', version: '1.5.0' },
 ] as const
 
 /**

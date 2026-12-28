@@ -100,7 +100,7 @@ async function startTrackedIntake(
   captureInputGuard: () => () => boolean,
   files: readonly File[] | null,
 ) {
-  if (params.disabled || (files !== null && files.length === 0)) return
+  if (params.disabled || files?.length === 0) return
   const isCurrentDraft = captureInputGuard()
   const returnFocus = captureComposerFocusReturn()
   const live = resolveLiveCapacity(params)
