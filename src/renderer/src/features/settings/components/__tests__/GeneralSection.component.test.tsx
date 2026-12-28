@@ -25,8 +25,8 @@ const {
   showConfirmMock: vi.fn(),
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     getAppVersion: getAppVersionMock,
     getUpdateStatus: getUpdateStatusMock,
     onUpdateStatus: onUpdateStatusMock,
@@ -37,7 +37,7 @@ vi.mock('@/shared/lib/ipc', () => ({
     getUsageStatisticsBlock: vi.fn(async () => null),
     getCliShimStatus: getCliShimStatusMock,
     showConfirm: showConfirmMock,
-  },
+  }),
 }))
 
 vi.mock('../sections/AgentAccessSection', () => ({ AgentAccessSection: () => null }))

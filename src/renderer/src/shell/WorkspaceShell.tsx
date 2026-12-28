@@ -19,7 +19,9 @@ import { usePoppedOutSessionBrowserOwner } from './usePoppedOutSessionBrowserOwn
 import { useRestoredBrowserPreviewOwners } from './useRestoredBrowserPreviewOwners'
 import { useDesktopNativeAdmissionStore } from './desktop-native-admission-store'
 import { RightSidebarClaimProvider } from './RightSidebarClaim'
+import { FloatingNotices } from './FloatingNotices'
 import { SessionHostUnreachableNotice } from './SessionHostUnreachableNotice'
+import { StaleSessionHostNotice } from './StaleSessionHostNotice'
 import { RightPanelCommandPalette } from './right-panel/RightPanelCommandPalette'
 import { RightPanelHost } from './right-panel/RightPanelHost'
 import { RightPanelMaximizePublisher } from './right-panel/RightPanelMaximizePublisher'
@@ -45,7 +47,7 @@ const LazyProjectFilePicker = lazy(() =>
 )
 // Loaded once desktop tools need a notice, which a healthy window never shows.
 const LazyDesktopNativeAdmissionNotice = lazy(() =>
-  import('./DesktopNativeAdmissionNotice').then((module) => ({
+  import('./lazy-notice-cards').then((module) => ({
     default: module.DesktopNativeAdmissionNotice,
   })),
 )
@@ -148,9 +150,14 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
           {fullPageOpen && <AdmissionNotice placement="bottom" />}
         </div>
 
-        <ToastOverlay />
+        <FloatingNotices>
+          <ToastOverlay />
+          <StaleSessionHostNotice />
+          <Suspense fallback={null}>
+            {githubStarPromptVisible && <LazyGitHubStarPromptCard />}
+          </Suspense>
+        </FloatingNotices>
         <Suspense fallback={null}>
-          {githubStarPromptVisible && <LazyGitHubStarPromptCard />}
           {feedbackModalOpen && <LazyFeedbackModal />}
           {memorySetupPending && <LazyMemorySetupDialog />}
           {commandSurface === 'commands' && <RightPanelCommandPalette chatRoute={chatRoute} />}

@@ -112,6 +112,29 @@ describe('the interrupted Run a transcript shows', () => {
 
     expect(result.current).toBeUndefined()
   })
+
+  /*
+   * #707: a Session Host restart stops its Runs before the Host goes. A window that missed the
+   * settlement and settled the Run with the Host must not add "Run interrupted" to the
+   * transcript's "Stopped by the Session Host restart"; a Run the restart killed keeps its card.
+   */
+  it.each([
+    ['the restart stopped, its Host recording it earlier', 'interrupted', false],
+    ['the restart had to kill, its Host still recording it running', 'stopping', true],
+  ] satisfies readonly [string, SessionLatestRunSummary['status'], boolean][])(
+    "is the window's own record only for a Run its Host never settled: %s",
+    (_label, status, shown) => {
+      useSessionStore.setState({
+        sessions: [fromPartial({ id: SESSION_ID, latestRun: { status, updatedAt: LOST_AT - 1 } })],
+      })
+
+      const { result } = renderHook(() => useShownInterruptedRun(SESSION_ID, workspace(), MODEL))
+
+      expect(result.current).toEqual(
+        shown ? expect.objectContaining({ windowRecord: true }) : undefined,
+      )
+    },
+  )
 })
 
 // QA of #663 (Q5): a dismissed card took the turn's "Interrupted" with it.

@@ -121,7 +121,6 @@ const DEFERRED_SHELL_SURFACES = [
   // Sidebar deferred surfaces (Queen Worker drawer, Hover Inspector, Display popover, merged
   // cleanup banner/auto-archive, row dialogs, and parallel Waggle group rows) load lazily on
   // interaction or when their data arrives (ADR 0093).
-  'features/sidebar/components/MoveChatToProjectDialog.tsx',
   'features/sidebar/components/SessionDeleteDialog.tsx',
   'features/sidebar/components/SessionRowInspectCard.tsx',
   'features/sidebar/components/SidebarAutoArchiveMergedRunner.tsx',
@@ -136,6 +135,12 @@ const DEFERRED_SHELL_SURFACES = [
   'features/sidebar/hooks/useAutoArchiveMergedSessions.ts',
   'features/github-star-prompt/components/GitHubStarPromptCard.tsx',
   'features/github-star-prompt/lib/github-star-prompt-controller.ts',
+  // The dialog a Chat's row menu opens, and the app-wide notices' cards, such as the one a stale
+  // Session Host shows (ADR 0110).
+  'features/sidebar/components/MoveChatToProjectDialog.tsx',
+  'shell/lazy-notice-cards.ts',
+  'shell/DesktopNativeAdmissionNotice.tsx',
+  'shell/StaleSessionHostCard.tsx',
 ] as const
 
 const DEFERRED_CHAT_SURFACES = [

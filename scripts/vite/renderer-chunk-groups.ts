@@ -33,6 +33,7 @@ const FIRST_LOAD_SHARED_MODULES = [
     'types/shortcut-rule-helpers',
     'utils/automatic-worktree-removal',
     'utils/code-point-length',
+    'utils/logger-methods',
     'utils/object-shape',
     'utils/project-action-shortcut-when',
     'utils/project-action-shortcuts',
@@ -43,6 +44,7 @@ const FIRST_LOAD_SHARED_MODULES = [
     'utils/worktree',
   ].map((module) => `src/shared/${module}.ts`),
   ...[
+    'env',
     'features/chat/lib/agent-stream-utils',
     'features/sessions/lib/chat-folder-copy',
     'features/sessions/lib/session-deletion-copy',
@@ -61,19 +63,31 @@ const FIRST_LOAD_SHARED_MODULES = [
     'shared/hooks/useNow',
     'shared/hooks/usePopover',
     'shared/hooks/useTopLayerPopover',
+    'shared/hooks/useAppearanceName',
+    'shared/hooks/useStaleSessionHost',
+    'shared/hooks/useSyntaxTheme',
     'shared/hooks/useUpdateStatus',
     'shared/lib/agent-event-hub',
     'shared/lib/browser-preview-owner-work',
     'shared/lib/cn',
     'shared/lib/diff-counts',
+    'shared/lib/display-path',
     'shared/lib/format',
+    'shared/lib/ipc',
     'shared/lib/ipc-error-message',
+    'shared/lib/lenient-json',
+    'shared/lib/logger',
+    'shared/lib/openwaggle-worktree-path',
     'shared/lib/panel-fit',
+    'shared/lib/right-panel-maximize',
     'shared/lib/right-panel-surfaces',
+    'shared/lib/session-control-query-reader',
+    'shared/lib/session-detail-reader',
     'shared/lib/session-route-path',
     'shared/lib/session-switch-panel',
     'shared/lib/shortcut-display',
     'shared/lib/syntax/pierre-syntax',
+    'shared/lib/syntax-theme-runtime',
     'shared/lib/window-buttons',
     'shared/ui/menu-styles',
     'shell/desktop-native-admission-store',
@@ -89,6 +103,7 @@ const FIRST_LOAD_SHARED_MODULES = [
     'ModalDialog',
     'PlainTextBlock',
     'Popover',
+    'RightPanelMaximizeButton',
     'Select',
     'TextInput',
   ].map((component) => `src/renderer/src/shared/ui/${component}.tsx`),
@@ -171,21 +186,21 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
     includeDependenciesRecursively: false,
   },
   /**
-   * Shared non-initial UI primitives already loaded by the chat surface and reused across lazy
-   * modals and pages (`ModalDialog`, `Textarea`, `ToggleSwitch`, `source-control-presentation`).
+   * Shared non-initial UI primitives and helpers already loaded by the chat surface and reused
+   * across lazy modals and pages.
    */
   {
     name: 'chat-shared-ui',
-    test: /src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]source-control-presentation\.ts$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/]source-control-presentation\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]terminal-shell\.ts$|features[\\/]session-summary[\\/]model[\\/]session-summary-layout\.ts$))/,
     includeDependenciesRecursively: false,
   },
   /**
-   * Small non-initial UI primitives and icons shared across secondary pages and dialogs
+   * Small non-initial UI primitives, helpers, and icons shared across secondary pages and dialogs
    * (Settings, Onboarding, Hive, Pull Requests) without touching the initial or chat bundles.
    */
   {
     name: 'lazy-shared-ui',
-    test: /(?:src[\\/]renderer[\\/]src[\\/]shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|plug-zap|star)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/]change-request-url\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|queries[\\/](?:linked-change-request-keys|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|plug-zap|star)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**

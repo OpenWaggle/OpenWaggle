@@ -170,6 +170,16 @@ export interface SessionHostRestartClientOptions {
   readonly restartService?: () => Promise<string | undefined>
 }
 
+/**
+ * On Linux, how to restart the systemd user service that runs the Host, when one does: systemd
+ * restarts that Host, never the client (ADR 0110). Loaded only for a restart.
+ */
+export async function serviceHostRestart() {
+  if (process.platform !== 'linux') return undefined
+  const { serviceHostRestarter } = await import('../adapters/server-cli/service-host-restart')
+  return serviceHostRestarter()
+}
+
 const positiveIntegerSchema = Schema.Number.pipe(
   Schema.check(SchemaCheck.int()),
   Schema.check(SchemaCheck.positive()),
