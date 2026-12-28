@@ -17,8 +17,8 @@ import { RelayedHostResult, relayingHandle } from './typed-ipc'
  * card: the Host checks the write against a fresh read and says whether it needs the person's
  * confirmation, which this process asks with a native dialog that starts on Cancel. The Host then
  * writes, checking a pinned write against another fresh read first. Only this process shows
- * the dialog, so a window cannot skip it. A merge, a close or a branch deletion the Host does not
- * ask to confirm is refused, not written.
+ * the dialog, so a window cannot skip it. A merge, a close, a branch deletion or an approval of
+ * workflow runs that the Host does not ask to confirm is refused, not written.
  */
 
 const UNCONFIRMED: ChangeRequestWriteResult = {

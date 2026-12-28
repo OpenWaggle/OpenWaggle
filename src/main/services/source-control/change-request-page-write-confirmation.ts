@@ -9,7 +9,8 @@ import {
 
 /*
  * What the desktop app's native confirmation says before a write that cannot be undone (ADR 0108):
- * a merge, closing a request, deleting its branch. The Host writes the words from a fresh read,
+ * a merge, closing a request, deleting its branch, approving workflow runs that then run a
+ * contributor's code. The Host writes the words from a fresh read,
  * so the dialog names the request and the head the person is about to act on.
  */
 
@@ -22,6 +23,33 @@ type Confirmed = Extract<
 
 export function needsConfirmation(write: ChangeRequestWrite): write is Confirmed {
   return CONFIRMED_CHANGE_REQUEST_WRITES.some((action) => action === write.action)
+}
+
+/** The head's runs that wait for a maintainer's approval, as the fresh read lists them. */
+export function waitingWorkflowRuns(detail: ChangeRequestDetail) {
+  return detail.checks.flatMap((check) =>
+    check.status === 'pending' && check.waitingOn?.kind === 'workflow-approval'
+      ? [{ name: check.name, author: check.waitingOn.author }]
+      : [],
+  )
+}
+
+/** Whose code an approved run runs: the run's author, else the fork's owner or the request's. */
+function contributorOf(detail: ChangeRequestDetail) {
+  const named = waitingWorkflowRuns(detail).find((run) => run.author !== null)?.author
+  return named ?? detail.headOwner ?? detail.author ?? 'the contributor'
+}
+
+function approvalDetail(detail: ChangeRequestDetail, name: string, head: string) {
+  const runs = waitingWorkflowRuns(detail)
+  const who = contributorOf(detail)
+  const where = detail.crossRepository === true ? ` from their fork (${who}:${detail.headRef})` : ''
+  const listed = runs.map((run) => `- ${run.name}`).join('\n')
+  return [
+    `${name}\nHead: ${head}`,
+    `${runs.length === 1 ? 'This workflow' : 'These workflows'} will run code that ${who} pushed${where}, with this repository's GitHub Actions. Read the changes before you approve.`,
+    listed,
+  ].join('\n\n')
 }
 
 /** "pull request" or "merge request", as the request's host calls it. */
@@ -52,6 +80,15 @@ export function confirmationOf(
       detail: `${name}\n\nYou can reopen it later.`,
       confirmLabel: `Close ${kind}`,
     }))
+    .with('approve-workflow-runs', () => {
+      const count = waitingWorkflowRuns(detail).length
+      return {
+        title: 'Approve and run workflows',
+        message: `Run ${count === 1 ? '1 workflow' : `${String(count)} workflows`} on code from ${contributorOf(detail)}?`,
+        detail: approvalDetail(detail, name, head),
+        confirmLabel: 'Approve and run',
+      }
+    })
     .with('delete-branch', () => ({
       title: 'Delete branch',
       message: `Delete the branch "${detail.headRef}"?`,

@@ -13,6 +13,8 @@ export interface ChangeRequestAbilities {
   readonly resolveThreads: boolean
   readonly reactions: boolean
   readonly rerunChecks: boolean
+  /** Approve and run: the head's workflow runs that wait for a maintainer. */
+  readonly approveWorkflowRuns: boolean
   readonly checkLogs: boolean
   /** Images in comments and the description are read through the Host. */
   readonly images: boolean
@@ -25,6 +27,7 @@ const NO_ABILITIES: ChangeRequestAbilities = {
   resolveThreads: false,
   reactions: false,
   rerunChecks: false,
+  approveWorkflowRuns: false,
   checkLogs: false,
   images: false,
 }
@@ -40,6 +43,8 @@ export function useChangeRequestAbilities(url: string) {
     resolveThreads: capabilities.resolveThreads && permissions?.resolveThreads !== false,
     reactions: capabilities.reactions,
     rerunChecks: capabilities.rerunChecks,
+    // A Host from before it sends no such key: undefined, so it offers no approval.
+    approveWorkflowRuns: capabilities.approveWorkflowRuns,
     checkLogs: capabilities.checkLogs,
     images: capabilities.images,
   }

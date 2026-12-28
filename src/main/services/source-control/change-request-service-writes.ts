@@ -210,6 +210,10 @@ function filesChecksAndCreation(core: ChangeRequestServiceCore) {
         'rerunChecks',
         (driver) => driver.rerunChecks?.(target, input),
       ),
+    approveWorkflowRuns: (target: ChangeRequestTarget, expectedHeadCommit: string) =>
+      requestWrite(core, target, 'approve workflow runs', 'approveWorkflowRuns', (driver) =>
+        driver.approveWorkflowRuns?.(target, { expectedHeadCommit }),
+      ),
     create: (target: ChangeRequestRepositoryTarget, payload: OpenChangeRequestPayload) => {
       const operation = payload.draft ? 'create draft change requests' : 'create change requests'
       const prepared = core.prepareRepository(

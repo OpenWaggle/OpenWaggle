@@ -129,6 +129,9 @@ export function applyWrite(
     group('rerun-checks', ({ checkIds }) =>
       rerunAnswer(service.rerunChecks(request, { checkIds })),
     ),
+    group('approve-workflow-runs', ({ expectedHeadCommit }) =>
+      withoutDetail(service.approveWorkflowRuns(request, expectedHeadCommit)),
+    ),
     group('set-viewed-files', ({ files }) => withoutDetail(service.setViewedFiles(request, files))),
     group('submit-review', (review) =>
       withoutDetail(service.submitReview(request, reviewInput(review))),

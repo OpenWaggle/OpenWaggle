@@ -8,6 +8,7 @@ import { CHECK_GROUP_LABEL, checkGroupOf, groupChecks } from '../model/change-re
 import { RerunFailedButton, useCheckRerun } from './ChangeRequestCheckRerun'
 import { type CheckLogSlot, CheckRow, offersRerun } from './ChangeRequestCheckRow'
 import { ChangeRequestReadFailure } from './ChangeRequestReadFailure'
+import { WorkflowApprovalBar } from './ChangeRequestWorkflowApproval'
 import { WriteError } from './change-request-write-parts'
 import { type InspectorContext, TabReading, TruncatedNote } from './inspector-links'
 import { useChangeRequestAbilities } from './use-change-request-abilities'
@@ -66,7 +67,7 @@ export function ChangeRequestChecksTab({
   const queryClient = useQueryClient()
   const idPrefix = useId()
   const now = useNow()
-  const { rerunChecks } = useChangeRequestAbilities(url)
+  const { rerunChecks, approveWorkflowRuns } = useChangeRequestAbilities(url)
   const rerunFailed = useCheckRerun(url)
   const retry = () =>
     void queryClient.invalidateQueries({
@@ -110,6 +111,12 @@ export function ChangeRequestChecksTab({
           <WriteError message={rerunFailed.error} />
         </div>
       )}
+      <WorkflowApprovalBar
+        url={url}
+        checks={checks}
+        headCommit={headCommit}
+        canApprove={approveWorkflowRuns}
+      />
       {truncated === true ? <TruncatedNote context={context} url={url} what="checks" /> : null}
       {checks.length === 0 ? (
         <p className="px-4 py-2 text-sm text-text-tertiary">No checks ran on this commit.</p>
