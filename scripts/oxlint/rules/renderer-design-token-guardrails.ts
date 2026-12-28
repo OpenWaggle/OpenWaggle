@@ -1,7 +1,17 @@
 import type { Context, ESTree, Node, Rule } from '@oxlint/plugins'
 import { isUnknownArray, normalizedFilename } from '../ast-helpers.ts'
+import {
+  classifyStringContext,
+  extractClassCandidates,
+  looksLikeTailwindClassList,
+} from './renderer-design-token-context.ts'
+import {
+  type DeclaredThemeTokens,
+  isUndefinedThemeUtility,
+  loadGlobalsThemeTokens,
+} from './renderer-design-token-theme.ts'
 
-type FindingMessageId = 'arbitraryValue' | 'paletteColor' | 'rawHexColor'
+type FindingMessageId = 'arbitraryValue' | 'paletteColor' | 'rawHexColor' | 'undefinedToken'
 
 interface Finding {
   readonly detail: string
@@ -90,8 +100,13 @@ function stripVariants(candidate: string) {
     .replace(/^-/u, '')
 }
 
-function collectTailwindFindings(node: Node, value: string) {
+function collectTailwindFindings(node: StringNode, value: string, tokens: DeclaredThemeTokens) {
   const findings: Finding[] = []
+  const candidates = extractClassCandidates(node, value)
+  const stringContext = classifyStringContext(node)
+  const checkUndefinedTokens =
+    stringContext === 'class' ||
+    (stringContext === 'neutral' && looksLikeTailwindClassList(candidates, stripVariants))
 
   for (const rawCandidate of value.split(/\s+/u)) {
     const candidate = stripVariants(rawCandidate)
@@ -112,16 +127,40 @@ function collectTailwindFindings(node: Node, value: string) {
     }
   }
 
+  if (checkUndefinedTokens) {
+    for (const rawCandidate of candidates) {
+      const candidate = stripVariants(rawCandidate)
+      if (
+        ARBITRARY_VALUE_UTILITY.test(candidate) ||
+        ARBITRARY_CSS_PROPERTY.test(candidate) ||
+        TAILWIND_PALETTE_UTILITY.test(candidate)
+      ) {
+        continue
+      }
+      if (isUndefinedThemeUtility(candidate, tokens)) {
+        findings.push({
+          detail: rawCandidate,
+          messageId: 'undefinedToken',
+          node,
+        })
+      }
+    }
+  }
+
   return findings
 }
 
-function collectStringFindings(node: StringNode, allowNumericReference: boolean) {
+function collectStringFindings(
+  node: StringNode,
+  allowNumericReference: boolean,
+  tokens: DeclaredThemeTokens,
+) {
   const value = staticStringValue(node)
   if (value === null) {
     return []
   }
 
-  const findings = collectTailwindFindings(node, value)
+  const findings = collectTailwindFindings(node, value, tokens)
   if (!(allowNumericReference && NUMERIC_REFERENCE.test(value))) {
     for (const match of value.matchAll(RAW_HEX_COLOR)) {
       findings.push({
@@ -158,6 +197,8 @@ export const rendererDesignTokenGuardrailsRule: Rule = {
         'Use an OpenWaggle semantic color role instead of Tailwind palette utility "{{detail}}".',
       rawHexColor:
         'Use an OpenWaggle semantic color role instead of raw color "{{detail}}" in renderer code.',
+      undefinedToken:
+        'Undefined Tailwind utility "{{detail}}" is not declared in src/renderer/src/styles/globals.css or Tailwind built-ins.',
       staleExemption:
         'This file no longer violates renderer design-token guardrails. Remove it from scripts/renderer-design-token-exemptions.json.',
     },
@@ -166,11 +207,12 @@ export const rendererDesignTokenGuardrailsRule: Rule = {
     const exemptFiles = exemptionSet(context)
     const filename = repositoryRelativeRendererFilename(context.filename)
     const allowNumericReference = /\.(?:test|spec)\.[^/]+$/u.test(filename)
+    const tokens = loadGlobalsThemeTokens()
     const findings: Finding[] = []
 
     return {
       Literal(node) {
-        findings.push(...collectStringFindings(node, allowNumericReference))
+        findings.push(...collectStringFindings(node, allowNumericReference, tokens))
       },
       'Program:exit'() {
         const isExempt = exemptFiles.has(filename)
@@ -192,7 +234,7 @@ export const rendererDesignTokenGuardrailsRule: Rule = {
         }
       },
       TemplateElement(node) {
-        findings.push(...collectStringFindings(node, allowNumericReference))
+        findings.push(...collectStringFindings(node, allowNumericReference, tokens))
       },
     }
   },

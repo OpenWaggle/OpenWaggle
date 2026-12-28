@@ -90,4 +90,70 @@ describe('renderer design-token guardrails', () => {
     expect(repositoryRelativeRendererFilename(posixFilename)).toBe(FILENAME)
     expect(repositoryRelativeRendererFilename(windowsFilename)).toBe(FILENAME)
   })
+
+  it('reports undefined Tailwind text scale tokens in JSX, cn(), and class strings', () => {
+    const messages = lint(
+      [
+        `const view = <span className="px-1.5 text-2xs text-text-muted" />`,
+        `const badge = cn('rounded', active && 'text-3xs')`,
+        `const labelClass = 'font-mono text-xxs'`,
+        `const pill = 'shrink-0 rounded-sm border px-1 text-2xs'`,
+      ].join('\n'),
+    )
+
+    expect(messages).toHaveLength(4)
+    expect(
+      messages.every((message) => message.message.includes('Undefined Tailwind utility')),
+    ).toBe(true)
+  })
+
+  it('reports undefined theme color tokens in text-*, bg-*, and border-* utilities', () => {
+    const messages = lint(
+      [
+        `const a = <div className="text-muted text-primary bg-surface border-subtle" />`,
+        `const b = <div className="hover:bg-card-ghost/10 border-t-surface/50" />`,
+        `const c = cn({ 'text-status-error': hasError })`,
+      ].join('\n'),
+    )
+
+    expect(messages).toHaveLength(7)
+    expect(
+      messages.every((message) => message.message.includes('Undefined Tailwind utility')),
+    ).toBe(true)
+  })
+
+  it('allows declared theme tokens, opacity modifiers, and Tailwind v4 built-in utilities', () => {
+    const messages = lint(
+      [
+        `const view = (`,
+        `  <div className="text-xs text-sm text-2xl text-3xl text-9xl text-left text-center text-right text-justify text-start text-end text-wrap text-nowrap text-balance text-pretty text-ellipsis text-clip text-inherit text-current text-transparent text-text-muted text-text-primary/80 text-xs/5" />`,
+        `)`,
+        `const surfaces = (`,
+        `  <div className="bg-bg bg-bg-secondary bg-accent-fill/10 bg-bg-secondary/[0.5] bg-transparent bg-current bg-inherit bg-none bg-gradient-to-t bg-linear-to-r bg-radial bg-conic bg-clip-text bg-origin-border bg-cover bg-contain bg-auto bg-center bg-no-repeat bg-repeat-x bg-fixed bg-local bg-scroll bg-size-(--preview-grid-size)" />`,
+        `)`,
+        `const borders = (`,
+        `  <div className="border border-0 border-2 border-4 border-8 border-x border-y border-t border-r border-b border-l border-s border-e border-t-2 border-b-0 border-solid border-dashed border-dotted border-double border-hidden border-none border-collapse border-separate border-spacing-1 border-transparent border-current border-inherit border-border border-border-light border-accent/30 border-t-accent" />`,
+        `)`,
+      ].join('\n'),
+    )
+
+    expect(messages).toHaveLength(0)
+  })
+
+  it('skips non-class strings, prose, IDs, comparisons, and partial template prefixes', () => {
+    const messages = lint(
+      [
+        `const view = <div data-testid="text-preview" aria-label="text-only mode" title="border-subtle" />`,
+        `const options = { box: 'border-box' }`,
+        `const prose = 'Switch to text-only mode for large files.'`,
+        `const mode: 'text-only' | 'rich' = 'text-only'`,
+        `const dynamic = <div className={\`flex text-\${size} bg-\${tone}/10\`} />`,
+        `const conditional = cn(mode === 'text-only' && 'text-xs', mode === 'bg-surface' ? 'bg-bg' : 'bg-bg-secondary')`,
+        `element.style.boxSizing = 'border-box'`,
+        `const streamId = \`bg-stream-\${Date.now()}\``,
+      ].join('\n'),
+    )
+
+    expect(messages).toHaveLength(0)
+  })
 })
