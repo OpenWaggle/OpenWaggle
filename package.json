@@ -182,7 +182,7 @@
     "yauzl": "3.4.0"
   },
   "devDependencies": {
-    "@babel/core": "8.1.7",
+    "@babel/core": "8.1.9",
     "@effect/platform-node": "4.2.1",
     "@floating-ui/core": "1.8.0",
     "@floating-ui/dom": "1.8.0",
@@ -235,7 +235,7 @@
     "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "electron-vite": "6.0.0",
-    "fallow": "3.58.0",
+    "fallow": "3.59.1",
     "fast-glob": "3.3.3",
     "hast-util-to-jsx-runtime": "2.3.7",
     "husky": "9.1.7",
@@ -250,7 +250,7 @@
     "oxc-parser": "0.148.0",
     "oxfmt": "0.83.0",
     "oxlint": "1.98.0",
-    "oxlint-tsgolint": "7.0.2009",
+    "oxlint-tsgolint": "7.1.2000",
     "react": "19.3.1",
     "react-doctor": "0.9.23",
     "react-dom": "19.3.1",
@@ -263,8 +263,8 @@
     "shiki": "4.6.1",
     "tailwindcss": "4.3.5",
     "tailwindcss-animate": "1.0.7",
-    "typescript": "7.0.2",
-    "vite": "8.4.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
     "vite-plugin-svgr": "5.2.0",
     "vitest": "5.1.2",
     "yaml": "2.9.1",
@@ -327,7 +327,7 @@
     "fast-uri": "^3.1.6",
     "qs": "^6.16.0",
     "electron-vite": {
-      "vite": "8.4.3"
+      "vite": "8.4.4"
     },
     "hono": "4.13.27",
     "protobufjs": "8.8.1",
