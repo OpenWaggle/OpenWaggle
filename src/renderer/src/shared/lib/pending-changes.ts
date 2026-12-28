@@ -1,4 +1,7 @@
 import { create } from 'zustand'
+import { createRendererLogger } from '@/shared/lib/logger'
+
+const logger = createRendererLogger('pending-changes')
 
 /** One key's change the Host has not answered: the value last asked for, and how many run. */
 interface PendingChange<Value> {
@@ -13,7 +16,7 @@ export type PendingChanges<Value> = ReadonlyMap<string, PendingChange<Value>>
 export interface PendingChangeRequest {
   /** Sends the change to the Host; rejects when the Host refuses it or fails. */
   readonly send: () => Promise<unknown>
-  /** Reads again what the change touched; it must not reject (`invalidateQueries` does not). */
+  /** Reads again what the change touched; a failed read is only logged. */
   readonly reread: () => Promise<unknown>
   /** Explains a refused or failed change, with a toast and any inline error. */
   readonly onFailure: (error: unknown) => void
@@ -82,7 +85,11 @@ export function createPendingChanges<Value>(sendInOrder = createSendOrder()) {
       await sendInOrder(key, request.send)
     } catch (error) {
       accepted = false
-      request.onFailure(error)
+      try {
+        request.onFailure(error)
+      } catch (cause) {
+        logger.error('Could not explain a refused change', { cause: String(cause) })
+      }
     }
     update(key, (current) => current && { ...current, running: current.running - 1 })
     const settled = usePendingStore.getState().changes.get(key)
@@ -91,6 +98,8 @@ export function createPendingChanges<Value>(sendInOrder = createSendOrder()) {
     try {
       await request.reread()
       await observersTold()
+    } catch (cause) {
+      logger.warn('Could not read again after a change', { cause: String(cause) })
     } finally {
       update(key, (current) =>
         current?.click === settled.click && current.running === 0 ? undefined : current,

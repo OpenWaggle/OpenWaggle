@@ -139,4 +139,23 @@ describe('createPendingChanges', () => {
     await act(async () => later.resolve())
     await vi.waitFor(() => expect(view.result.current).toBeUndefined())
   })
+
+  it('stops showing a change even when explaining it and reading again both fail', async () => {
+    const { changes, view } = setup()
+    let outcome: Promise<boolean> = Promise.resolve(true)
+    act(() => {
+      outcome = changes.change('task', true, {
+        send: () => Promise.reject(new Error('refused')),
+        reread: () => Promise.reject(new Error('The Session Host is not running.')),
+        onFailure: () => {
+          throw new Error('no toast')
+        },
+      })
+    })
+    expect(view.result.current).toBe(true)
+
+    await act(async () => outcome)
+    await expect(outcome).resolves.toBe(false)
+    expect(view.result.current).toBeUndefined()
+  })
 })
