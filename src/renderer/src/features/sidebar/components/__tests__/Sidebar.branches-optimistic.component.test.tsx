@@ -178,9 +178,14 @@ describe('archiving a branch from the sidebar', () => {
     const answers = answerLater(ipc.archiveSessionBranch)
     await renderSidebar()
 
+    expect(screen.getAllByTitle(/3 conversation branches/).length).toBeGreaterThan(0)
+
     openBranchMenu('Fix tests')
     fireEvent.click(screen.getByRole('button', { name: 'Archive' }))
 
+    // The row's own count follows its rows.
+    expect(screen.queryAllByTitle(/3 conversation branches/)).toHaveLength(0)
+    expect(screen.getAllByTitle(/2 conversation branches/).length).toBeGreaterThan(0)
     expect(branchRow('Fix tests')).not.toBeInTheDocument()
     expect(branchRow('Try another')).toBeInTheDocument()
     // A catalog read from before the Host committed lands.

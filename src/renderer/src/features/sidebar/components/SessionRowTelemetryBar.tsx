@@ -18,6 +18,7 @@ import {
   useSessionGitIndicator,
   useSessionWorktreeDiff,
 } from '../hooks/useSessionGitIndicators'
+import { useSessionWithPendingBranches } from '../hooks/useSessionWithPendingBranches'
 import { PINNED_SHORTCUT_LIMIT } from '../lib/pinned-sessions'
 import { sessionLineagePresentation } from '../lib/session-lineage'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
@@ -46,7 +47,8 @@ function TelemetryLeadMarks({
   readonly showLineageParent: boolean
   readonly scheduledTaskName: string | null
 }) {
-  const visibleBranches = (session.branches ?? []).filter((b) => b.archived !== true).length
+  const { branches } = useSessionWithPendingBranches(session)
+  const visibleBranches = (branches ?? []).filter((b) => b.archived !== true).length
   const showScheduled = scheduledTaskName !== null && scheduledTaskName.trim() !== ''
   const derivation = session.derivation
   const derivationVerb = derivation?.position === 'before' ? 'Forked' : 'Cloned'
@@ -165,7 +167,8 @@ function hasTelemetryContent(input: {
   readonly scheduledTaskName: string | null
 }) {
   const { session, prefs } = input
-  const visibleBranches = (session.branches ?? []).filter((b) => b.archived !== true).length
+  const { branches } = useSessionWithPendingBranches(session)
+  const visibleBranches = (branches ?? []).filter((b) => b.archived !== true).length
   const signals: readonly boolean[] = [
     prefs.showBranch && input.gitBranch !== null,
     input.hasGitIndicator,

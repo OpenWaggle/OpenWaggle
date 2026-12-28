@@ -8,6 +8,7 @@ import { sessionLineagePresentation } from '../lib/session-lineage'
 import { buildSessionProvenance, describeSessionRow } from '../lib/session-provenance'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import { useSessionGitBranch, useSessionGitIndicator } from './useSessionGitIndicators'
+import { useSessionWithPendingBranches } from './useSessionWithPendingBranches'
 
 /** What the row's status hook says, as far as the description reads it. */
 interface SessionRowDescribedStatus {
@@ -64,7 +65,7 @@ export function useSessionRowDescription(input: {
   const scheduledTaskName = useScheduledTaskLaunchedBy(String(input.session.id))
   const details = useLineTwoDetails(input.session, input.status, input.lineTwo)
   const indicators = buildSessionProvenance({
-    session: input.session,
+    session: useSessionWithPendingBranches(input.session),
     gitBranch,
     terminalCount,
     scheduledTaskName,
