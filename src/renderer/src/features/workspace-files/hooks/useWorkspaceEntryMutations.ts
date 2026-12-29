@@ -1,6 +1,9 @@
 import { match } from '@openwaggle/ts-match'
 import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
-import type { WorkspaceEntryMutationResult } from '@shared/types/workspace-files'
+import type {
+  WorkspaceEntryMutationResult,
+  WorkspaceFilesChangedEvent,
+} from '@shared/types/workspace-files'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
@@ -165,12 +168,25 @@ export function useWorkspaceEntryMutations(input: WorkspaceMutationInput) {
     }
   }
 
-  async function refreshAllWatchedQueries() {
-    const fileKey = workspaceFileQueryOptions(input.projectPath, null).queryKey.slice(
-      0,
-      QUERY_SCOPE_SEGMENTS,
-    )
-    await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: fileKey })])
+  async function refreshAllWatchedQueries(event?: WorkspaceFilesChangedEvent) {
+    if (!event || event.overflow) {
+      const fileKey = workspaceFileQueryOptions(input.projectPath, null).queryKey.slice(
+        0,
+        QUERY_SCOPE_SEGMENTS,
+      )
+      await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: fileKey })])
+      return
+    }
+    // Only invalidate the specific changed file queries so unrelated edits (e.g. background
+    // workers touching other files) do not evict or refetch the file currently open for review.
+    await Promise.all([
+      refresh(),
+      ...event.paths.map((changedPath) =>
+        queryClient.invalidateQueries({
+          queryKey: workspaceFileQueryOptions(input.projectPath, changedPath).queryKey,
+        }),
+      ),
+    ])
   }
 
   return {

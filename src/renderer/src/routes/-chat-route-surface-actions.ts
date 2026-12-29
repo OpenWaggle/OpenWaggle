@@ -1,7 +1,10 @@
+import { queryOptions, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import type { useChatPanelSections } from '@/features/chat/hooks'
 import type { SessionResourceBrowserTarget } from '@/features/session-summary'
+import { queryKeys } from '@/queries/query-keys'
+import { api } from '@/shared/lib/ipc'
 import { useUIStore } from '@/shell'
 import { EXTENSION_SIDE_PANEL_ROUTE_PANEL } from '@/shell/ui-store'
 import type { ChatRightSidebarRouteActions } from './-chat-route-surface'
@@ -15,6 +18,34 @@ import {
   coordinateWorkspaceFilePanel,
 } from './-right-sidebar-coordination'
 import type { ChatExtensionSidePanelTarget, ChatRouteSearch } from './-route-search'
+
+const WORKSPACE_FILE_PREFETCH_STALE_TIME_MS = 30_000
+
+function workspaceFilePrefetchOptions(workingPath: string, relativePath: string) {
+  return queryOptions({
+    queryKey: queryKeys.workspaceFile(workingPath, relativePath),
+    staleTime: WORKSPACE_FILE_PREFETCH_STALE_TIME_MS,
+    queryFn: async () => {
+      const file = await api.readWorkspaceFile(workingPath, relativePath)
+      if (!('previewKind' in file)) throw new Error(file.message)
+      return file
+    },
+  })
+}
+
+export function useChatWorkspaceFilePrefetch(
+  workingPath: string | null,
+  preloadSidebar: () => void,
+) {
+  const queryClient = useQueryClient()
+  return (relativePath: string) => {
+    preloadSidebar()
+    if (!workingPath || !relativePath) return
+    void queryClient.query(workspaceFilePrefetchOptions(workingPath, relativePath)).catch(() => {
+      // Missing or unreadable files are surfaced by WorkspaceFilePane if the user clicks through.
+    })
+  }
+}
 
 export function useChatRouteSurfaceActions(
   sections: ReturnType<typeof useChatPanelSections>,
@@ -75,7 +106,11 @@ export function useChatRouteSurfaceActions(
 
   function handleWorkspaceFileOpenChange(
     open: boolean,
-    target?: { readonly path: string; readonly line?: number | null },
+    target?: {
+      readonly path: string
+      readonly line?: number | null
+      readonly replace?: boolean
+    },
   ) {
     coordinateWorkspaceFilePanel(open, target)
     setLastRightSidebarPanel('file')
@@ -95,11 +130,15 @@ export function useChatRouteSurfaceActions(
 
 function useSessionWorkspaceFileOpen(sessionId: string) {
   const navigate = useNavigate()
-  return (open: boolean, target?: { path: string; line?: number | null }) => {
+  return (
+    open: boolean,
+    target?: { readonly path: string; readonly line?: number | null; readonly replace?: boolean },
+  ) => {
     const panel: ChatRouteSearch['panel'] = open ? 'file' : undefined
     void navigate({
       to: '/sessions/$sessionId',
       params: { sessionId },
+      ...(target?.replace ? { replace: true } : {}),
       search: (previous: ChatRouteSearch) => ({
         ...previous,
         diff: undefined,

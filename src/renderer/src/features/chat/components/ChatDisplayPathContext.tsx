@@ -6,12 +6,39 @@ import {
 } from '@/shared/lib/display-path'
 import { formatDisplayPathsInMarkdown } from '@/shared/lib/display-path-markdown'
 
+const WORKSPACE_FILE_HOVER_PREFETCH_DELAY_MS = 60
+
+let hoverPrefetchTimer: number | null = null
+
+function clearHoverPrefetchTimer() {
+  if (hoverPrefetchTimer !== null) {
+    window.clearTimeout(hoverPrefetchTimer)
+    hoverPrefetchTimer = null
+  }
+}
+
 const ChatProjectPathContext = createContext<string | null>(null)
 const ChatWorktreePathContext = createContext<string | null>(null)
 /** The root the workspace file view resolves relative paths against. */
 const ChatWorkingPathContext = createContext<string | null>(null)
 type ChatOpenWorkspaceFile = (relativePath: string, line?: number | null) => void
 const ChatOpenWorkspaceFileContext = createContext<ChatOpenWorkspaceFile | null>(null)
+type ChatPrefetchWorkspaceFile = (relativePath: string) => void
+const ChatPrefetchWorkspaceFileContext = createContext<ChatPrefetchWorkspaceFile | null>(null)
+
+export function ChatPrefetchWorkspaceFileProvider({
+  onPrefetchWorkspaceFile = null,
+  children,
+}: {
+  readonly onPrefetchWorkspaceFile?: ChatPrefetchWorkspaceFile | null
+  readonly children: ReactNode
+}) {
+  return (
+    <ChatPrefetchWorkspaceFileContext value={onPrefetchWorkspaceFile}>
+      {children}
+    </ChatPrefetchWorkspaceFileContext>
+  )
+}
 
 function useChatDisplayRoots() {
   const projectPath = useContext(ChatProjectPathContext)
@@ -24,6 +51,7 @@ export function ChatDisplayPathProvider({
   worktreePath,
   workingPath,
   onOpenWorkspaceFile = null,
+  onPrefetchWorkspaceFile,
   children,
 }: {
   readonly projectPath: string | null
@@ -31,14 +59,20 @@ export function ChatDisplayPathProvider({
   /** Tool paths open only under this root; with none, no tool path is openable. */
   readonly workingPath: string | null
   readonly onOpenWorkspaceFile?: ChatOpenWorkspaceFile | null
+  readonly onPrefetchWorkspaceFile?: ChatPrefetchWorkspaceFile | null
   readonly children: ReactNode
 }) {
+  const inheritedPrefetch = useContext(ChatPrefetchWorkspaceFileContext)
+  const effectivePrefetch =
+    onPrefetchWorkspaceFile === undefined ? inheritedPrefetch : onPrefetchWorkspaceFile
   return (
     <ChatProjectPathContext value={projectPath}>
       <ChatWorktreePathContext value={worktreePath}>
         <ChatWorkingPathContext value={workingPath}>
           <ChatOpenWorkspaceFileContext value={onOpenWorkspaceFile}>
-            {children}
+            <ChatPrefetchWorkspaceFileContext value={effectivePrefetch}>
+              {children}
+            </ChatPrefetchWorkspaceFileContext>
           </ChatOpenWorkspaceFileContext>
         </ChatWorkingPathContext>
       </ChatWorktreePathContext>
@@ -48,6 +82,35 @@ export function ChatDisplayPathProvider({
 
 export function useChatOpenWorkspaceFile() {
   return useContext(ChatOpenWorkspaceFileContext)
+}
+
+/**
+ * Warms the workspace file panel chunk and file read on hover (short debounce) or press/focus so
+ * clicking a file mention in chat opens without waiting on a lazy chunk or cold file IPC.
+ */
+export function useWorkspaceFileLinkPrefetch(relativePath: string | null) {
+  const prefetch = useContext(ChatPrefetchWorkspaceFileContext)
+
+  function prefetchNow() {
+    clearHoverPrefetchTimer()
+    if (relativePath !== null && prefetch !== null) prefetch(relativePath)
+  }
+
+  function onPointerEnter() {
+    if (relativePath === null || prefetch === null) return
+    clearHoverPrefetchTimer()
+    hoverPrefetchTimer = window.setTimeout(() => {
+      hoverPrefetchTimer = null
+      prefetch(relativePath)
+    }, WORKSPACE_FILE_HOVER_PREFETCH_DELAY_MS)
+  }
+
+  return {
+    onPointerEnter,
+    onPointerLeave: clearHoverPrefetchTimer,
+    onPointerDown: prefetchNow,
+    onFocus: prefetchNow,
+  }
 }
 
 export function useChatDisplayText(text: string) {
