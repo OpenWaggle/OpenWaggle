@@ -35,6 +35,27 @@ export interface InlineVisualizationDownloadInput {
   readonly base64Data: string
 }
 
+/**
+ * An error a visualization frame reported without ending (ADR 0111). `message` is the fragment's
+ * own text, trimmed by the frame runtime; it stays on this machine.
+ */
+export interface InlineVisualizationFrameError {
+  /** A thrown error, an unhandled rejection, a resource that failed to load, or a refused request. */
+  readonly kind: 'script-error' | 'unhandled-rejection' | 'load-failed' | 'request-refused'
+  /** Before the fragment finished its first render, or after the person interacted with it. */
+  readonly phase: 'load' | 'interaction'
+  /** The built-in error constructor name (`TypeError`, ...) or `unknown`. */
+  readonly errorType: string
+  readonly message: string
+  readonly line?: number
+  readonly column?: number
+  /** For `load-failed` and `request-refused`: the URL that failed or was refused. */
+  readonly url?: string
+}
+
+/** Why the host ended a visualization frame, the only cases that still end one (ADR 0111). */
+export type InlineVisualizationFrameEndReason = 'navigated' | 'protocol-lost' | 'unresponsive'
+
 export interface InlineVisualizationSourceOwner {
   readonly id: string
   readonly projectPath: string | null
