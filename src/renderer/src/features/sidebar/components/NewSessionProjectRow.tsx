@@ -23,6 +23,7 @@ export interface NewSessionProjectRowActions {
 
 interface NewSessionProjectRowProps {
   readonly option: NewSessionProjectOption
+  readonly hasMoreSessions: boolean
   readonly selection: {
     readonly optionId: string
     readonly highlighted: boolean
@@ -32,28 +33,30 @@ interface NewSessionProjectRowProps {
     readonly open: boolean
     readonly onToggle: () => void
     readonly onClose: () => void
+    readonly onEscapeClose: () => void
   }
   readonly actions: NewSessionProjectRowActions
 }
 
-function ProjectStatusBadge({ option }: { readonly option: NewSessionProjectOption }) {
-  if (option.activeCount > 0) {
-    return (
-      <span className="rounded bg-bg-tertiary px-1.5 py-0.5 text-xs text-info-text leading-none">
-        {option.activeCount} active
-      </span>
-    )
-  }
-  if (option.pinnedCount > 0) {
-    return (
-      <span className="rounded bg-bg-tertiary px-1.5 py-0.5 text-xs text-text-muted leading-none">
-        {option.pinnedCount} pinned
-      </span>
-    )
-  }
+function ProjectStatusBadge({
+  option,
+  hasMoreSessions,
+}: {
+  readonly option: NewSessionProjectOption
+  readonly hasMoreSessions: boolean
+}) {
+  const badge =
+    option.activeCount > 0
+      ? { label: `${option.activeCount} active`, tone: 'text-text-secondary' }
+      : option.pinnedCount > 0
+        ? { label: `${option.pinnedCount} pinned`, tone: 'text-text-muted' }
+        : hasMoreSessions
+          ? null
+          : { label: '0 sessions', tone: 'text-text-muted' }
+  if (badge === null) return null
   return (
-    <span className="rounded bg-bg-tertiary px-1.5 py-0.5 text-xs text-text-muted leading-none">
-      0 sessions
+    <span className={cn('rounded bg-bg-tertiary px-1.5 py-0.5 text-xs leading-none', badge.tone)}>
+      {badge.label}
     </span>
   )
 }
@@ -196,6 +199,7 @@ function InlineProjectActionBar({
  */
 export function NewSessionProjectRow({
   option,
+  hasMoreSessions,
   selection,
   menu,
   actions,
@@ -206,12 +210,17 @@ export function NewSessionProjectRow({
 
   return (
     <div
-      id={selection.optionId}
-      role="option"
-      aria-selected={selection.highlighted}
+      role="group"
+      aria-label={option.label}
       data-qa="new-session-project-option"
       data-project-path={option.path}
       onMouseEnter={selection.onHighlight}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || !menu.open || renaming) return
+        event.preventDefault()
+        event.stopPropagation()
+        menu.onEscapeClose()
+      }}
       className={cn(
         'rounded-lg transition-colors',
         selection.highlighted ? 'bg-bg-hover' : 'hover:bg-bg-hover',
@@ -220,6 +229,9 @@ export function NewSessionProjectRow({
     >
       <div className="flex items-center gap-1 pr-1.5">
         <Button
+          id={selection.optionId}
+          role="option"
+          aria-selected={selection.highlighted}
           variant="unstyled"
           type="button"
           onClick={() => actions.onSelect(option.path)}
@@ -229,18 +241,18 @@ export function NewSessionProjectRow({
             aria-hidden="true"
             className={cn(
               'size-4 shrink-0',
-              option.activeCount > 0 ? 'text-accent' : 'text-text-muted',
+              option.activeCount > 0 ? 'text-text-secondary' : 'text-text-muted',
             )}
           />
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="flex min-w-0 items-center gap-1.5">
               <span className="truncate font-medium text-sm text-text-primary">{option.label}</span>
               {option.isCurrent ? (
-                <span className="rounded bg-accent-fill/15 px-1.5 py-0.5 text-xs text-accent leading-none">
+                <span className="rounded border border-border-light bg-bg-tertiary px-1.5 py-0.5 text-xs text-text-secondary leading-none">
                   Current
                 </span>
               ) : null}
-              <ProjectStatusBadge option={option} />
+              <ProjectStatusBadge option={option} hasMoreSessions={hasMoreSessions} />
             </span>
             <span className="truncate text-xs text-text-muted">
               {option.path}
@@ -277,7 +289,7 @@ export function NewSessionProjectRow({
           }}
           onCancel={() => {
             setRenaming(false)
-            menu.onClose()
+            menu.onEscapeClose()
           }}
         />
       ) : menu.open ? (

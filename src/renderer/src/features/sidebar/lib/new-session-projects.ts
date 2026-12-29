@@ -1,6 +1,7 @@
 import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
 import type { SessionSummary } from '@shared/types/session'
 import { projectName } from '@/shared/lib/format'
+import { isHiddenSidebarWorker } from './sidebar-project-groups'
 
 export interface NewSessionProjectOption {
   readonly path: string
@@ -10,8 +11,6 @@ export interface NewSessionProjectOption {
   readonly activeCount: number
   /** Pinned Sessions belonging to this project, hoisted into the Pinned section. */
   readonly pinnedCount: number
-  /** True when the project currently hides from the sidebar's Projects section. */
-  readonly hiddenInSidebar: boolean
 }
 
 interface BuildNewSessionProjectsInput {
@@ -21,7 +20,6 @@ interface BuildNewSessionProjectsInput {
   readonly pinnedSessionIds: readonly string[]
   readonly parallelWaggleGroups: readonly ParallelWaggleGroupSummary[]
   readonly projectDisplayNames: Readonly<Record<string, string>>
-  readonly draftProjectPath: string | null
 }
 
 function normalizePath(path: string | null) {
@@ -62,7 +60,7 @@ function countProjectRows(
     const path = normalizePath(session.projectPath)
     if (!path) continue
     const id = String(session.id)
-    if (session.lineage?.role === 'worker' && !pinned.has(id)) continue
+    if (isHiddenSidebarWorker(session, pinned)) continue
     if (pinned.has(id)) {
       pinnedByPath.set(path, (pinnedByPath.get(path) ?? 0) + 1)
       continue
@@ -90,7 +88,6 @@ function countProjectRows(
 export function buildNewSessionProjectOptions(input: BuildNewSessionProjectsInput) {
   const pinned = new Set(input.pinnedSessionIds.map(String))
   const normalizedCurrent = normalizePath(input.currentProjectPath)
-  const normalizedDraft = normalizePath(input.draftProjectPath)
   const knownPaths = collectKnownProjectPaths(input, normalizedCurrent)
   const { activeByPath, pinnedByPath } = countProjectRows(
     input.sessions,
@@ -107,7 +104,6 @@ export function buildNewSessionProjectOptions(input: BuildNewSessionProjectsInpu
       isCurrent: path === normalizedCurrent,
       activeCount,
       pinnedCount,
-      hiddenInSidebar: activeCount === 0 && path !== normalizedDraft,
     }
   })
 

@@ -129,13 +129,16 @@ function addUniqueProjectPath(paths: string[], path: string | null) {
 }
 
 /**
- * Whether a Session is a Worker the sidebar leaves to the Hive panel. The window holds one only
- * when something read it by id, since the catalog page lists none (ADR 0051, amended 2026-12-22),
- * so a hidden Worker neither orders nor dates its project.
+ * Whether a Session is an unpinned Worker that the sidebar leaves to the Hive panel (ADR 0051).
+ * Shared with `new-session-projects.ts` so project row counts never drift from the sidebar.
  */
+export function isHiddenSidebarWorker(session: SessionSummary, pinned: ReadonlySet<string>) {
+  return session.lineage?.role === 'worker' && !pinned.has(String(session.id))
+}
+
 function hiddenWorkerRule(excludeUnpinnedWorkers: boolean, pinned: ReadonlySet<string>) {
   return (session: SessionSummary) =>
-    excludeUnpinnedWorkers && session.lineage?.role === 'worker' && !pinned.has(String(session.id))
+    excludeUnpinnedWorkers && isHiddenSidebarWorker(session, pinned)
 }
 
 /** Sessions by normalised project path; a Session in no project is left out. */

@@ -14,9 +14,15 @@ import { NewSessionModal } from '../NewSessionModal'
 
 const { apiMock, navigateMock } = vi.hoisted(() => ({
   apiMock: {
+    beginProjectRemoval: vi.fn(),
     getGitStatus: vi.fn(),
+    getSettings: vi.fn(),
+    listActiveRuns: vi.fn(),
     listGitBranches: vi.fn(),
+    listSessionCatalogPage: vi.fn(),
     openPath: vi.fn(),
+    querySessionControl: vi.fn(),
+    removeProjectModel: vi.fn(),
     selectProjectFolder: vi.fn(),
     showConfirm: vi.fn(),
     updateSettings: vi.fn(),
@@ -82,9 +88,23 @@ function resetStores() {
 describe('NewSessionModal', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    apiMock.beginProjectRemoval.mockResolvedValue(undefined)
     apiMock.getGitStatus.mockResolvedValue(null)
+    apiMock.getSettings.mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      projectPath: ACTIVE_PROJECT,
+      recentProjects: [ACTIVE_PROJECT, EMPTY_PROJECT],
+    })
+    apiMock.listActiveRuns.mockResolvedValue([])
     apiMock.listGitBranches.mockResolvedValue({ ok: true, branches: [] })
+    apiMock.listSessionCatalogPage.mockResolvedValue({ sessions: [], nextCursor: null })
     apiMock.openPath.mockResolvedValue(undefined)
+    apiMock.querySessionControl.mockResolvedValue({
+      contractVersion: 2,
+      requestId: 'list-req',
+      outcome: { operation: 'list', sessions: [], totalCount: 0 },
+    })
+    apiMock.removeProjectModel.mockResolvedValue(undefined)
     apiMock.selectProjectFolder.mockResolvedValue(ADDED_PROJECT)
     apiMock.showConfirm.mockResolvedValue(false)
     apiMock.updateSettings.mockResolvedValue({ ok: true })
@@ -167,6 +187,57 @@ describe('NewSessionModal', () => {
       expect(apiMock.selectProjectFolder).toHaveBeenCalledOnce()
       expect(useUIStore.getState().newSessionModalOpen).toBe(false)
       expect(useChatStore.getState().draftSession).toEqual({ projectPath: ADDED_PROJECT })
+    })
+  })
+
+  it('navigates with ArrowDown/ArrowUp, closes the inline drawer on Escape without closing the modal, and hides 0 sessions when more pages exist', () => {
+    useSessionStore.setState({ sessionsNextCursor: 'page-2' })
+    render(<NewSessionModal />)
+
+    // Never claim "0 sessions" when older catalog pages are not loaded yet.
+    expect(screen.queryByText('0 sessions')).toBeNull()
+
+    const input = screen.getByRole('combobox', { name: 'Choose a project for the new session' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    fireEvent.keyDown(input, { key: 'ArrowDown' })
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('empty-project')
+
+    fireEvent.keyDown(input, { key: 'ArrowUp' })
+    expect(screen.getByRole('option', { selected: true })).toHaveTextContent('active')
+
+    // Open inline drawer, press Escape from inside the row -> closes drawer and returns focus to input.
+    const actionsTrigger = screen.getByRole('button', { name: 'Project actions for empty-project' })
+    fireEvent.click(actionsTrigger)
+    expect(screen.getByRole('button', { name: 'Mute' })).toBeInTheDocument()
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'Mute' }), { key: 'Escape' })
+    expect(screen.queryByRole('button', { name: 'Mute' })).toBeNull()
+    expect(useUIStore.getState().newSessionModalOpen).toBe(true)
+    expect(input).toHaveFocus()
+  })
+
+  it('supports Mute and Remove from the inline project drawer', async () => {
+    apiMock.showConfirm.mockResolvedValue(true)
+    render(<NewSessionModal />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Project actions for empty-project' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Mute' }))
+    await waitFor(() =>
+      expect(apiMock.updateSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          desktopNotifications: expect.objectContaining({
+            mutedProjectPaths: expect.arrayContaining([EMPTY_PROJECT]),
+          }),
+        }),
+      ),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Project actions for empty-project' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove…' }))
+    await waitFor(() => {
+      expect(apiMock.showConfirm).toHaveBeenCalledOnce()
+      expect(apiMock.beginProjectRemoval).toHaveBeenCalledWith(EMPTY_PROJECT)
+      expect(usePreferencesStore.getState().settings.recentProjects).not.toContain(EMPTY_PROJECT)
     })
   })
 })

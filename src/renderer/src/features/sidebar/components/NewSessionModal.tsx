@@ -1,6 +1,5 @@
 import { FolderPlus, SquarePen, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
-import { useChatStore } from '@/features/chat/state'
 import { useParallelWaggleGroups } from '@/features/parallel-waggle'
 import { useOpenProjectPath, useSessions } from '@/features/sessions/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
@@ -38,7 +37,7 @@ function NewSessionModalSearchHeader({
 }) {
   return (
     <div className="flex items-center gap-2 border-b border-border px-3.5 py-2.5">
-      <SquarePen aria-hidden="true" className="size-4 shrink-0 text-accent" />
+      <SquarePen aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
       <input
         ref={inputRef}
         type="text"
@@ -78,12 +77,46 @@ function NewSessionModalFooter({ onAddProject }: { readonly onAddProject: () => 
         onClick={onAddProject}
         className="gap-1.5 text-xs text-text-secondary hover:text-text-primary"
       >
-        <FolderPlus aria-hidden="true" className="size-3.5 text-accent" />
+        <FolderPlus aria-hidden="true" className="size-3.5 text-text-tertiary" />
         <span>Add project folder…</span>
       </Button>
       <span className="text-xs text-text-muted">↑↓ navigate · ↵ select · Esc</span>
     </div>
   )
+}
+
+function handleNewSessionInputKeyDown(
+  event: React.KeyboardEvent<HTMLInputElement>,
+  input: {
+    readonly itemKeys: readonly string[]
+    readonly activeKey: string | null
+    readonly openMenuPath: string | null
+    readonly onMoveHighlight: (delta: 1 | -1) => void
+    readonly onSelectKey: (key: string) => void
+    readonly onCloseMenu: () => void
+  },
+) {
+  if (event.nativeEvent.isComposing) return
+  if (event.key === 'ArrowDown' && input.itemKeys.length > 0) {
+    event.preventDefault()
+    input.onMoveHighlight(1)
+    return
+  }
+  if (event.key === 'ArrowUp' && input.itemKeys.length > 0) {
+    event.preventDefault()
+    input.onMoveHighlight(-1)
+    return
+  }
+  if (event.key === 'Enter' && input.activeKey !== null) {
+    event.preventDefault()
+    input.onSelectKey(input.activeKey)
+    return
+  }
+  if (event.key === 'Escape' && input.openMenuPath !== null) {
+    event.preventDefault()
+    event.stopPropagation()
+    input.onCloseMenu()
+  }
 }
 
 /**
@@ -93,29 +126,16 @@ function NewSessionModalFooter({ onAddProject }: { readonly onAddProject: () => 
  * unpinned sessions, plus a "No project (New chat)" entry at the top and "Add project folder…"
  * in the footer. Each project row carries inline actions so hidden projects remain manageable.
  */
-export function NewSessionModal() {
-  const close = useUIStore((state) => state.closeNewSessionModal)
-  const actions = useNewSessionModalActions(close)
+function useNewSessionModalData() {
   const recentProjects = usePreferencesStore((state) => state.settings.recentProjects)
   const projectDisplayNames = usePreferencesStore((state) => state.settings.projectDisplayNames)
   const newChatBinding = usePreferencesStore(
     (state) => state.settings.shortcutBindings['chats.new'],
   )
   const openProjectPath = useOpenProjectPath()
-  const sessions = useSessions().sessions
+  const { sessions, sessionsNextCursor } = useSessions()
   const pins = usePinnedSessionsStore((state) => state.pins)
   const { groups: parallelWaggleGroups } = useParallelWaggleGroups()
-  const draftProjectPath = useChatStore((state) => state.draftSession?.projectPath ?? null)
-
-  const [query, setQuery] = useState('')
-  const [highlightedIndex, setHighlightedIndex] = useState(0)
-  const [openMenuPath, setOpenMenuPath] = useState<string | null>(null)
-  const inputRef = useRef<HTMLInputElement>(null)
-  const listboxId = useId()
-
-  useEffect(() => {
-    inputRef.current?.focus()
-  }, [])
 
   const allProjects = buildNewSessionProjectOptions({
     recentProjects,
@@ -124,8 +144,30 @@ export function NewSessionModal() {
     pinnedSessionIds: pins.map((pin) => String(pin.sessionId)),
     parallelWaggleGroups,
     projectDisplayNames,
-    draftProjectPath,
   })
+  return {
+    allProjects,
+    hasMoreSessions: sessionsNextCursor !== null,
+    newChatShortcutLabel: newChatBinding ? formatShortcutBinding(newChatBinding) : null,
+  }
+}
+
+export function NewSessionModal() {
+  const close = useUIStore((state) => state.closeNewSessionModal)
+  const actions = useNewSessionModalActions(close)
+  const { allProjects, hasMoreSessions, newChatShortcutLabel } = useNewSessionModalData()
+
+  const [query, setQuery] = useState('')
+  const [highlightedIndex, setHighlightedIndex] = useState(0)
+  const [highlightedByKey, setHighlightedByKey] = useState(false)
+  const [openMenuPath, setOpenMenuPath] = useState<string | null>(null)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const listboxId = useId()
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
   const filteredProjects = filterNewSessionProjects(allProjects, query)
   const showChatOption = matchesNewChatOption(query)
 
@@ -136,31 +178,10 @@ export function NewSessionModal() {
   const safeIndex = itemKeys.length === 0 ? -1 : Math.min(highlightedIndex, itemKeys.length - 1)
   const activeKey = safeIndex >= 0 ? (itemKeys[safeIndex] ?? null) : null
   const optionDomId = (key: string) => `${listboxId}-opt-${encodeURIComponent(key)}`
-  const newChatShortcutLabel = newChatBinding ? formatShortcutBinding(newChatBinding) : null
 
-  function handleInputKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return
-    if (event.key === 'ArrowDown' && itemKeys.length > 0) {
-      event.preventDefault()
-      setHighlightedIndex((current) => (current + 1) % itemKeys.length)
-      return
-    }
-    if (event.key === 'ArrowUp' && itemKeys.length > 0) {
-      event.preventDefault()
-      setHighlightedIndex((current) => (current - 1 + itemKeys.length) % itemKeys.length)
-      return
-    }
-    if (event.key === 'Enter' && activeKey !== null) {
-      event.preventDefault()
-      if (activeKey === NEW_SESSION_CHAT_ITEM_ID) actions.startChat()
-      else void actions.selectProject(activeKey)
-      return
-    }
-    if (event.key === 'Escape' && openMenuPath !== null) {
-      event.preventDefault()
-      event.stopPropagation()
-      setOpenMenuPath(null)
-    }
+  function closeMenuAndFocusInput() {
+    setOpenMenuPath(null)
+    inputRef.current?.focus()
   }
 
   return (
@@ -178,25 +199,55 @@ export function NewSessionModal() {
           query={query}
           onQueryChange={(nextQuery) => {
             setQuery(nextQuery)
+            setHighlightedByKey(false)
             setHighlightedIndex(0)
             setOpenMenuPath(null)
           }}
-          onKeyDown={handleInputKeyDown}
+          onKeyDown={(event) =>
+            handleNewSessionInputKeyDown(event, {
+              itemKeys,
+              activeKey,
+              openMenuPath,
+              onMoveHighlight: (delta) => {
+                setHighlightedByKey(true)
+                setHighlightedIndex(
+                  (current) => (current + delta + itemKeys.length) % itemKeys.length,
+                )
+              },
+              onSelectKey: (key) => {
+                if (key === NEW_SESSION_CHAT_ITEM_ID) actions.startChat()
+                else void actions.selectProject(key)
+              },
+              onCloseMenu: closeMenuAndFocusInput,
+            })
+          }
           onClose={close}
         />
 
         <NewSessionModalList
           listboxId={listboxId}
           optionDomId={optionDomId}
-          showChatOption={showChatOption}
-          filteredProjects={filteredProjects}
-          selection={{ activeKey, safeIndex, onHighlightIndex: setHighlightedIndex }}
+          projects={{ items: filteredProjects, hasMoreSessions }}
+          selection={{
+            activeKey,
+            safeIndex,
+            scrollActiveIntoView: highlightedByKey,
+            onHighlightIndex: (index) => {
+              setHighlightedByKey(false)
+              setHighlightedIndex(index)
+            },
+          }}
           menu={{
             openPath: openMenuPath,
             onTogglePath: (path) => setOpenMenuPath((current) => (current === path ? null : path)),
             onClose: () => setOpenMenuPath(null),
+            onEscapeClose: closeMenuAndFocusInput,
           }}
-          chatOption={{ shortcutLabel: newChatShortcutLabel, onSelect: actions.startChat }}
+          chatOption={{
+            visible: showChatOption,
+            shortcutLabel: newChatShortcutLabel,
+            onSelect: actions.startChat,
+          }}
           rowActions={{
             onSelect: (path) => {
               void actions.selectProject(path)

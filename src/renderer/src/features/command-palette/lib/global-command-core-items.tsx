@@ -256,7 +256,6 @@ function createViewAndOpenItems(settings: Settings, actions: CoreCommandActions)
 }
 
 export function createCoreCommandItems(
-  _projectPath: string | null,
   settings: Settings,
   actions: CoreCommandActions,
   sessionLink: SessionLinkCommandContext = NO_SESSION_LINK,
