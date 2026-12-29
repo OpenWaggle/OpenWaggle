@@ -1,7 +1,3 @@
-import type {
-  LinkedChangeRequestIdentity,
-  LinkedChangeRequestSnapshot,
-} from '@shared/types/linked-change-request'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { describe, expect, it, vi } from 'vitest'
@@ -18,27 +14,7 @@ import {
 } from '../change-request-snapshot-follower'
 import { installChangeRequestSnapshotFollower } from '../linked-change-request-refresh'
 
-const URL = 'https://github.com/acme/app/pull/7'
-
-/** A follower over a link table that links `linked` request URLs, writing at `clock.now`. */
-function followerLinking(linked: readonly string[]) {
-  const clock = { now: 1_000 }
-  const writes: { identity: LinkedChangeRequestIdentity; snapshot: LinkedChangeRequestSnapshot }[] =
-    []
-  const follower = createChangeRequestSnapshotFollower({
-    write: (identity, snapshot) =>
-      Effect.sync(() => {
-        writes.push({ identity, snapshot })
-        return linked.includes(identity.url) ? ['session-1'] : []
-      }),
-    now: () => clock.now,
-  })
-  const follow = (notice: Parameters<typeof follower.follow>[0]) =>
-    Effect.runPromise(follower.follow(notice))
-  const followLink = (identity: LinkedChangeRequestIdentity) =>
-    Effect.runPromise(follower.followLink(identity))
-  return { follow, followLink, writes, clock }
-}
+import { followerLinking, URL } from './change-request-snapshot-follower.test-support'
 
 describe('the linked change request snapshot follower', () => {
   it('writes what a detail read says to the links of that request', async () => {
@@ -74,35 +50,6 @@ describe('the linked change request snapshot follower', () => {
       unresolvedCommentCount: 2,
       updatedAt: Date.parse('2027-01-01T10:00:00Z'),
       readAt: 1_000,
-    })
-  })
-
-  // checksRollup counted a run that waits for approval as running, so the hover card and the
-  // Summary said "1 check running".
-  it('counts a pending check that waits on a person as waiting too', async () => {
-    const { follow, writes } = followerLinking([URL])
-    const waitingOn = { kind: 'workflow-approval' as const, author: 'mona' }
-
-    await follow({
-      kind: 'read',
-      read: {
-        kind: 'detail',
-        value: detail({
-          url: URL,
-          checks: [
-            { name: 'CI', status: 'pending', url: null, waitingOn },
-            { name: 'unit', status: 'pending', url: null },
-          ],
-        }),
-      },
-    })
-
-    expect(writes[0]?.snapshot.checks).toEqual({
-      passed: 0,
-      failed: 0,
-      pending: 2,
-      waiting: 1,
-      failedNames: [],
     })
   })
 

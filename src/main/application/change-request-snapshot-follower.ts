@@ -90,10 +90,20 @@ function checksRollup(list: CheckList) {
   } satisfies LinkedChecks
 }
 
+/**
+ * A summary cannot see a run that waits for approval: it has no check run, so the rollup says
+ * passing, or none when it is the head's only run. The counts of the last detail still hold.
+ */
+function waitsUnseen(state: ChangeRequestSummary['checksState'], previous: LinkedChecks | null) {
+  if (previous === null || (previous.waiting ?? 0) === 0 || previous.failed > 0) return false
+  return state === 'passing' || state === 'none'
+}
+
 /** Counts a summary's checks state still agrees with, or null when they are stale or unknown. */
 function summaryChecks(summary: ChangeRequestSummary, previous: LinkedChecks | null) {
   const state = summary.checksState
   const none: LinkedChecks = { passed: 0, failed: 0, pending: 0, failedNames: [] }
+  if (waitsUnseen(state, previous)) return previous
   if (state === 'none') return none
   if (state === 'unknown' || previous === null) return previous
   const agrees =
