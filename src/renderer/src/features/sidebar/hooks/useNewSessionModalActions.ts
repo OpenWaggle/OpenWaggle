@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useNavigate, useRouter } from '@tanstack/react-router'
 import { useChat } from '@/features/chat/hooks'
 import { useBranchSummaryStore, useChatStore } from '@/features/chat/state'
-import { useGit } from '@/features/git/hooks'
+import { useGitStore } from '@/features/git/state'
 import { useOpenProjectPath, useProject, useSessions } from '@/features/sessions/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
@@ -25,7 +25,6 @@ export function useNewSessionModalActions(onClose: () => void) {
   const openProjectPath = useOpenProjectPath()
   const chat = useChat()
   const sessions = useSessions()
-  const git = useGit()
   const showToast = useUIStore((state) => state.showToast)
   const showPersistentToast = useUIStore((state) => state.showPersistentToast)
   const projectDisplayNames = usePreferencesStore((state) => state.settings.projectDisplayNames)
@@ -41,6 +40,7 @@ export function useNewSessionModalActions(onClose: () => void) {
   }
 
   function refreshGit(path: RepositoryPath | null) {
+    const git = useGitStore.getState()
     void Promise.all([
       git.refreshStatus(resolveSessionWorkingDir(null, path)),
       git.refreshBranches(path),

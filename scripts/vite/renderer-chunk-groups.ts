@@ -69,7 +69,7 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'lazy-shared-ui',
-    test: /(?:src[\\/]shared[\\/]utils[\\/]change-request-url\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|queries[\\/](?:linked-change-request-keys|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|plug-zap|star)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/]change-request-url\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|queries[\\/](?:linked-change-request-keys|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|message-square-plus|plug-zap|star)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**
@@ -103,7 +103,7 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'sidebar-deferred',
-    test: /src[\\/]renderer[\\/]src[\\/]features[\\/]sidebar[\\/](?:components[\\/](?:MoveChatToProjectDialog|RowMenuDialogPortal|SessionDeleteDialog|SessionQueenWorkersDrawer|SessionRowHoverInspector|SessionRowInspectCard|SidebarAutoArchiveMergedRunner|SidebarBranchRows|SidebarDisplayPopover|SidebarParallelWaggleGroup|SidebarProjectActionsMenu|SidebarProjectMergedStrip|SidebarUpdateChip|open-session-hive-panel)\.tsx?$|hooks[\\/](?:sidebar-merged-archive|useAutoArchiveMergedSessions)\.ts$|lib[\\/]sidebar-merged-cleanup\.ts$)/,
+    test: /src[\\/]renderer[\\/]src[\\/]features[\\/]sidebar[\\/](?:components[\\/](?:MoveChatToProjectDialog|NewSessionModal|NewSessionModalList|NewSessionProjectRow|RowMenuDialogPortal|SessionDeleteDialog|SessionQueenWorkersDrawer|SessionRowHoverInspector|SessionRowInspectCard|SidebarAutoArchiveMergedRunner|SidebarBranchRows|SidebarDisplayPopover|SidebarParallelWaggleGroup|SidebarProjectActionsMenu|SidebarProjectMergedStrip|SidebarUpdateChip|open-session-hive-panel)\.tsx?$|hooks[\\/](?:sidebar-merged-archive|useAutoArchiveMergedSessions|useNewSessionModalActions)\.ts$|lib[\\/](?:new-session-projects|sidebar-merged-cleanup)\.ts$)/,
     includeDependenciesRecursively: false,
   },
   /**

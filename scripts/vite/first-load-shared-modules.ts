@@ -28,6 +28,7 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'constants/memory',
     'constants/resource-limits',
     'constants/time',
+    'domain/active-worker-task',
     'domain/project-memory-settings',
     'domain/running-workers',
     'domain/session-host-unreachable',

@@ -147,10 +147,10 @@ function showTimedToast(set: StoreApi<UIState>['setState'], data: ToastData, del
   }, delayMs)
 }
 
-export const useUIStore = create<UIState>((set, get) => ({
+const INITIAL_UI_STATE = {
   sidebarOpen: true,
   terminalOpen: false,
-  activeView: 'chat',
+  activeView: 'chat' as const,
   diffRefreshKey: 0,
   toastMessage: null,
   toastData: null,
@@ -161,10 +161,14 @@ export const useUIStore = create<UIState>((set, get) => ({
   newSessionModalOpen: false,
   feedbackErrorContext: null,
   feedbackCooldownActive: false,
-  githubStarPromptPhase: 'hidden',
-  lastRightSidebarPanel: 'diff',
+  githubStarPromptPhase: 'hidden' as const,
+  lastRightSidebarPanel: 'diff' as const,
   resourceViewer: null,
   workspaceTreeOpen: true,
+}
+
+export const useUIStore = create<UIState>((set, get) => ({
+  ...INITIAL_UI_STATE,
 
   toggleSidebar() {
     set({ sidebarOpen: !get().sidebarOpen })
