@@ -22,6 +22,19 @@ vi.mock('@/shared/lib/ipc', () => ({
   },
 }))
 
+function makeBranch(name: string, isCurrent = false, isRemote = false) {
+  return {
+    name,
+    localName: isRemote ? name.replace(/^[^/]+\//u, '') : name,
+    fullName: name,
+    isCurrent,
+    isRemote,
+    upstream: null,
+    ahead: 0,
+    behind: 0,
+  }
+}
+
 function stripState(overrides: Partial<SessionContextRowState> = {}) {
   const state: SessionContextRowState = {
     visible: true,
@@ -88,36 +101,10 @@ describe('RunTargetPicker', () => {
       branches: {
         currentBranch: 'main',
         branches: [
-          {
-            name: 'main',
-            localName: 'main',
-            fullName: 'main',
-            isCurrent: true,
-            isRemote: false,
-            upstream: null,
-            ahead: 0,
-            behind: 0,
-          },
-          {
-            name: 'develop',
-            localName: 'develop',
-            fullName: 'develop',
-            isCurrent: false,
-            isRemote: false,
-            upstream: null,
-            ahead: 0,
-            behind: 0,
-          },
-          {
-            name: 'origin/main',
-            localName: 'main',
-            fullName: 'origin/main',
-            isCurrent: false,
-            isRemote: true,
-            upstream: null,
-            ahead: 0,
-            behind: 0,
-          },
+          makeBranch('main', true),
+          makeBranch('develop'),
+          makeBranch('origin/main', false, true),
+          makeBranch('origin/release', false, true),
         ],
       },
     })
@@ -188,17 +175,18 @@ describe('RunTargetPicker', () => {
     render(<RunTargetPicker strip={stripState()} />)
     fireEvent.click(screen.getByRole('button', { name: /Run target/ }))
     expect(useComposerStore.getState().branchMenuOpen).toBe(true)
-    expect(screen.getByPlaceholderText('Search branches')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Search branches' })).toBeInTheDocument()
     expect(screen.getByRole('dialog')).toHaveClass('mb-3')
   })
 
-  it('lists local and remote refs', () => {
+  it('lists local and remote-only refs while hiding duplicate origin/ refs until slash is typed', () => {
     useComposerStore.setState({ branchMenuOpen: true })
     render(<RunTargetPicker strip={stripState()} />)
     expect(screen.getByText('Local')).toBeInTheDocument()
     expect(screen.getByText('Remote')).toBeInTheDocument()
     expect(screen.getByText('develop')).toBeInTheDocument()
-    expect(screen.getByText('origin/main')).toBeInTheDocument()
+    expect(screen.getByText('origin/release')).toBeInTheDocument()
+    expect(screen.queryByText('origin/main')).toBeNull()
   })
 
   it('does not show branches loaded for another project', () => {
@@ -214,7 +202,7 @@ describe('RunTargetPicker', () => {
   it('keeps an open picker mounted during same-project branch revalidation', () => {
     render(<ProjectAwareRunTargetPicker />)
     fireEvent.click(screen.getByRole('button', { name: /Run target/ }))
-    const search = screen.getByPlaceholderText('Search branches')
+    const search = screen.getByRole('combobox', { name: 'Search branches' })
     search.focus()
 
     act(() => useGitStore.setState({ isLoadingBranches: true }))
@@ -228,12 +216,12 @@ describe('RunTargetPicker', () => {
     useComposerActionStore.setState({ branchQuery: 'dev' })
     render(<RunTargetPicker strip={stripState()} />)
     expect(screen.getByText('develop')).toBeInTheDocument()
-    expect(screen.queryByText('origin/main')).toBeNull()
+    expect(screen.queryByText('origin/release')).toBeNull()
   })
 
   it('shows an empty state when the filter matches nothing', () => {
     useComposerStore.setState({ branchMenuOpen: true })
-    useComposerActionStore.setState({ branchQuery: 'nonexistent' })
+    useComposerActionStore.setState({ branchQuery: 'nonexistent..invalid' })
     render(<RunTargetPicker strip={stripState()} />)
     expect(screen.getByText('No branches found.')).toBeInTheDocument()
   })
@@ -243,16 +231,16 @@ describe('RunTargetPicker', () => {
     const trigger = screen.getByRole('button', { name: /Run target/ })
 
     fireEvent.click(trigger)
-    fireEvent.change(screen.getByPlaceholderText('Search branches'), {
+    fireEvent.change(screen.getByRole('combobox', { name: 'Search branches' }), {
       target: { value: 'dev' },
     })
-    expect(screen.queryByText('origin/main')).toBeNull()
+    expect(screen.queryByText('origin/release')).toBeNull()
 
     fireEvent.click(trigger)
     fireEvent.click(trigger)
 
-    expect(screen.getByText('origin/main')).toBeInTheDocument()
-    expect(screen.getByPlaceholderText('Search branches')).toHaveValue('')
+    expect(screen.getByText('origin/release')).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Search branches' })).toHaveValue('')
   })
 
   // The whole point of merging the two controls: in worktree mode the highlighted
@@ -260,9 +248,9 @@ describe('RunTargetPicker', () => {
   it('marks the base ref as selected in worktree mode, not the checked-out branch', () => {
     useComposerStore.setState({ branchMenuOpen: true })
     render(<RunTargetPicker strip={stripState({ baseRef: 'develop' })} />)
-    expect(screen.getByRole('button', { name: /^develop/ })).toHaveAttribute('aria-current', 'true')
+    expect(screen.getByRole('option', { name: /^develop/ })).toHaveAttribute('aria-current', 'true')
     // Absent rather than "false", so screen readers do not announce every other row.
-    expect(screen.getByRole('button', { name: /^main/ })).not.toHaveAttribute('aria-current')
+    expect(screen.getByRole('option', { name: /^main/ })).not.toHaveAttribute('aria-current')
   })
 
   it('sets the base ref instead of checking out when creating a worktree', () => {
@@ -270,7 +258,7 @@ describe('RunTargetPicker', () => {
     useComposerStore.setState({ branchMenuOpen: true })
     useComposerActionStore.setState({ branchQuery: 'dev' })
     render(<RunTargetPicker strip={stripState({ setBaseRef })} />)
-    fireEvent.click(screen.getByRole('button', { name: /^develop/ }))
+    fireEvent.click(screen.getByRole('option', { name: /^develop/ }))
     expect(setBaseRef).toHaveBeenCalledWith('develop')
     expect(useComposerStore.getState().branchMenuOpen).toBe(false)
     expect(useComposerActionStore.getState().branchQuery).toBe('')
@@ -283,7 +271,7 @@ describe('RunTargetPicker', () => {
     useComposerStore.setState({ branchMenuOpen: true })
     render(<RunTargetPicker strip={stripState({ workspaceKind: 'local', setBaseRef })} />)
 
-    fireEvent.click(screen.getByRole('button', { name: /^develop/ }))
+    fireEvent.click(screen.getByRole('option', { name: /^develop/ }))
 
     const { api } = await import('@/shared/lib/ipc')
     expect(api.checkoutGitBranch).toHaveBeenCalledWith('/test/project', { name: 'develop' })
@@ -294,8 +282,8 @@ describe('RunTargetPicker', () => {
     useComposerStore.setState({ branchMenuOpen: true })
     render(<RunTargetPicker strip={stripState()} />)
 
-    expect(screen.getByPlaceholderText('Search branches')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^develop/ })).toBeInTheDocument()
+    expect(screen.getByRole('combobox', { name: 'Search branches' })).toBeInTheDocument()
+    expect(screen.getByRole('option', { name: /^develop/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New branch…' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Copy branch name' })).not.toBeInTheDocument()
     expect(screen.getByRole('switch', { name: 'Start from remote' })).toBeInTheDocument()

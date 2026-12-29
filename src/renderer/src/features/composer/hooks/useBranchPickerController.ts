@@ -69,14 +69,25 @@ export function useBranchPickerController({ onToast }: UseBranchPickerController
   }
 }
 
-function filterBranches<TBranch extends { readonly name: string; readonly isRemote: boolean }>(
-  branches: readonly TBranch[],
-  query: string,
-) {
-  const normalizedQuery = query.trim().toLowerCase()
-  const filteredBranches = normalizedQuery
-    ? branches.filter((branch) => branch.name.toLowerCase().includes(normalizedQuery))
+function filterBranches<
+  TBranch extends {
+    readonly name: string
+    readonly localName: string
+    readonly isRemote: boolean
+  },
+>(branches: readonly TBranch[], query: string) {
+  const trimmed = query.trim()
+  const normalizedQuery = trimmed.toLowerCase()
+  const includeDuplicateRemotes = trimmed.includes('/')
+  const localNames = includeDuplicateRemotes
+    ? null
+    : new Set(branches.filter((branch) => !branch.isRemote).map((branch) => branch.name))
+  const visibleBranches = localNames
+    ? branches.filter((branch) => !branch.isRemote || !localNames.has(branch.localName))
     : branches
+  const filteredBranches = normalizedQuery
+    ? visibleBranches.filter((branch) => branch.name.toLowerCase().includes(normalizedQuery))
+    : visibleBranches
 
   return {
     filteredBranches,

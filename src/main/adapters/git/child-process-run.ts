@@ -98,6 +98,8 @@ export interface ChildRunOptions {
   readonly maxBuffer?: number
   /** Stops the child, SIGTERM then SIGKILL 2 s later, once it ran this long. */
   readonly timeoutMs?: number
+  /** Stops the child cleanly when aborted. */
+  readonly signal?: AbortSignal
 }
 
 export interface ChildRunResult {
@@ -114,8 +116,30 @@ export interface ChildRunResult {
   readonly maxBufferExceeded: boolean
 }
 
+function awaitAbortSignal(signal: AbortSignal) {
+  return Effect.callback<Option.Option<ExitStatus>>((resume) => {
+    if (signal.aborted) {
+      resume(Effect.succeed(Option.none()))
+      return
+    }
+    const onAbort = () => resume(Effect.succeed(Option.none()))
+    signal.addEventListener('abort', onAbort, { once: true })
+    return Effect.sync(() => signal.removeEventListener('abort', onAbort))
+  })
+}
+
 /** Runs `command` with `args` to its end, or to its limit; never fails. */
 export function runChild(command: string, args: readonly string[], options: ChildRunOptions) {
+  if (options.signal?.aborted) {
+    return Effect.succeed({
+      stdout: '',
+      stderr: '',
+      exit: null,
+      error: null,
+      timedOut: false,
+      maxBufferExceeded: false,
+    } satisfies ChildRunResult)
+  }
   const stdout = new ChildOutput(options.maxBuffer ?? Number.POSITIVE_INFINITY)
   const stderr = new ChildOutput(options.maxBuffer ?? Number.POSITIVE_INFINITY)
   const run = Effect.scoped(
@@ -141,15 +165,16 @@ export function runChild(command: string, args: readonly string[], options: Chil
       return yield* handle.exitStatus
     }),
   )
-  const bounded =
+  const timed =
     options.timeoutMs === undefined
       ? Effect.map(run, Option.some)
       : Effect.timeoutOption(run, options.timeoutMs)
+  const bounded = options.signal ? Effect.raceFirst(timed, awaitAbortSignal(options.signal)) : timed
   return bounded.pipe(
     Effect.map((exit) => ({
       exit: Option.getOrNull(exit),
       error: null,
-      timedOut: Option.isNone(exit),
+      timedOut: Option.isNone(exit) && !options.signal?.aborted,
       maxBufferExceeded: false,
     })),
     Effect.catchTag('MaxBufferExceeded', () =>

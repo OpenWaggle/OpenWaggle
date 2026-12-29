@@ -117,4 +117,33 @@ describe('source-control repository context', () => {
       'feature/current',
     )
   })
+
+  it('accepts #N shorthand and PR/MR sub-path URLs scoped to the repository', () => {
+    expect(resolveRepositoryChangeRequestIdentity(GITHUB_ENTERPRISE, '#42')).toEqual({
+      reference: '42',
+      url: 'https://github.example.test:8443/Team/Project/pull/42',
+    })
+    expect(
+      resolveRepositoryChangeRequestIdentity(
+        GITHUB_ENTERPRISE,
+        'https://github.example.test:8443/Team/Project/pull/42/files',
+      ),
+    ).toEqual({
+      reference: '42',
+      url: 'https://github.example.test:8443/Team/Project/pull/42',
+    })
+    expect(resolveRepositoryChangeRequestIdentity(GITLAB_NESTED, '#7')).toEqual({
+      reference: '7',
+      url: 'https://gitlab.example.test/parent/child/project/-/merge_requests/7',
+    })
+    expect(
+      resolveRepositoryChangeRequestIdentity(
+        GITLAB_NESTED,
+        'https://gitlab.example.test/parent/child/project/-/merge_requests/7/diffs',
+      ),
+    ).toEqual({
+      reference: '7',
+      url: 'https://gitlab.example.test/parent/child/project/-/merge_requests/7',
+    })
+  })
 })

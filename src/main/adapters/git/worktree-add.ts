@@ -3,6 +3,7 @@ import * as FileSystem from 'effect/FileSystem'
 import { createLogger } from '../../logger'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { type GitExecResult, type RunGitOptions, runGit } from './run-git'
+import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 import {
   checkedOutElsewhere,
   runWorktreeGit,
@@ -75,7 +76,35 @@ export function worktreePathExists(projectPath: string, targetPath: string) {
  * Only removes a worktree and branch that this birth just created, so cancelling a first send
  * leaves no orphan locked worktrees or dangling branches on disk.
  */
-async function cleanupAbortedWorktree(input: {
+export function buildWorktreeAddArgs(input: {
+  readonly createsBranch: boolean
+  readonly branch: string
+  readonly worktreePath: string
+  readonly baseRef: string
+  readonly checkoutWorkerArgs: readonly string[]
+  readonly options: WorktreeCreateOptions
+}) {
+  const progressArgs = input.options.onCheckoutProgress ? ['--no-quiet'] : []
+  const addArgs = input.createsBranch
+    ? [
+        'worktree',
+        'add',
+        ...progressArgs,
+        '--no-track',
+        '-b',
+        input.branch,
+        input.worktreePath,
+        input.baseRef,
+      ]
+    : ['worktree', 'add', ...progressArgs, input.worktreePath, input.branch]
+  return [
+    ...(input.options.withoutLfsDownloads ? WITHOUT_LFS_DOWNLOADS : []),
+    ...input.checkoutWorkerArgs,
+    ...addArgs,
+  ]
+}
+
+export async function cleanupAbortedWorktree(input: {
   readonly projectPath: string
   readonly worktreePath: string
   readonly branch: string

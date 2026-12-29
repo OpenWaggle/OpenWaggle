@@ -10,6 +10,7 @@ interface WorktreePlanInput {
   readonly customBranch?: string | null
   readonly existingWorkspaceId?: string | null
   readonly folderHint?: string | null
+  readonly carryUncommittedChanges?: boolean
 }
 
 function buildNewWorktreeSelection(
@@ -24,6 +25,7 @@ function buildNewWorktreeSelection(
     startFromOrigin: worktreePlan?.startFromOrigin ?? defaultStartFromOrigin,
     ...(branch ? { branch } : {}),
     ...(folderHint ? { folderHint } : {}),
+    ...(worktreePlan?.carryUncommittedChanges ? { carryUncommittedChanges: true } : {}),
   }
 }
 

@@ -6,6 +6,8 @@ import {
   SessionWorkspaceResourceRepository,
 } from '../ports/session-workspace-resource-repository'
 import { listWorktrees } from '../services/git/git-host-operations'
+import { scheduleWorktreePrewarm } from '../services/git/worktree-warm-pool'
+import { SettingsService } from '../services/settings-service'
 import { createCanonicalizer } from './worktree-usage'
 
 const logger = createLogger('host-ui-worktree-list')
@@ -19,6 +21,18 @@ const EMPTY_ROWS: readonly ReadyManagedWorktreeMetadata[] = []
 export function listWorktreesWithWorkspaceMetadata(projectPath: string) {
   return Effect.gen(function* () {
     const listed = yield* listWorktrees(projectPath)
+    const settingsOption = yield* Effect.serviceOption(SettingsService)
+    if (settingsOption._tag === 'Some') {
+      const settings = yield* settingsOption.value
+        .get()
+        .pipe(Effect.catch(() => Effect.succeed(null)))
+      if (settings?.fastWorktreeCheckout && settings.defaultWorkspaceKind === 'worktree') {
+        scheduleWorktreePrewarm({
+          projectPath,
+          configuredRoot: settings.worktreesDirectory,
+        })
+      }
+    }
     const repoOption = yield* Effect.serviceOption(SessionWorkspaceResourceRepository)
     const listReady =
       repoOption._tag === 'Some' ? repoOption.value.listReadyManagedWorktreesForProject : undefined

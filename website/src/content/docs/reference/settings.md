@@ -125,6 +125,7 @@ In `.openwaggle/settings.json`, the modes are `yolo` and `ask-for-approval`. See
 | --- | --- | --- | --- |
 | **New Sessions run in** | **Current checkout**, **A new worktree** | **Current checkout** | Where a new session works. You can change it before the session's first message. |
 | **Start new worktrees from remote by default** | On, off | On | Fetches the base branch's tracked remote tip before creating a new worktree. Falls back to the local branch when offline or when no remote branch exists. |
+| **Fast worktree checkout** | On, off | On | Clones clean tracked files with copy-on-write on macOS APFS and pre-warms a clean worktree in the background. Falls back to standard Git checkout when unavailable. |
 | **Branch naming** | **Prefix + prompt**, **Custom instructions**, **Off (session ID)** | **Prefix + prompt** | How OpenWaggle names new session worktree branches from your opening message. |
 | **Branch prefix** | Up to 40 characters | `ow` | Prefix added before generated slugs in **Prefix + prompt** mode. |
 | **Custom naming instructions** | Up to 500 characters | Empty | Prompt instructions used in **Custom instructions** mode to shape generated branch names. |

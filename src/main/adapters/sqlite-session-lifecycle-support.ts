@@ -129,22 +129,48 @@ export function resolveLifecycleWorkspace(
   })
 }
 
+function worktreeInsertColumns(
+  workspace: ProvisionedProjectWorkspace | ProvisionedChatFolderWorkspace,
+) {
+  if (workspace.kind !== 'managed-worktree') {
+    return {
+      branch: null,
+      baseRef: null,
+      startFromOrigin: 0,
+      seedRef: null,
+      seedBaseRef: null,
+      seedState: 'none',
+    }
+  }
+  return {
+    branch: workspace.worktreeBranch ?? null,
+    baseRef: workspace.worktreeBaseRef ?? null,
+    startFromOrigin: workspace.worktreeStartFromOrigin ? 1 : 0,
+    seedRef: workspace.handoffSeedRef ?? null,
+    seedBaseRef: workspace.handoffSeedBaseRef ?? null,
+    seedState: workspace.handoffSeedState ?? 'none',
+  }
+}
+
 /** A new managed worktree or Chat folder: each has a Workspace resource of its own. */
 function insertProvisionedWorkspace(
   sql: SqlClient.SqlClient,
   workspace: ProvisionedProjectWorkspace | ProvisionedChatFolderWorkspace,
   now: number,
 ) {
+  const columns = worktreeInsertColumns(workspace)
   return Effect.gen(function* () {
-    const worktree = workspace.kind === 'managed-worktree' ? workspace : undefined
     yield* sql`
       INSERT INTO workspace_resources (
         id, project_path, kind, working_path, lifecycle_state, worktree_branch,
-        worktree_base_ref, worktree_start_from_origin, created_at, updated_at
+        worktree_base_ref, worktree_start_from_origin,
+        handoff_seed_ref, handoff_seed_base_ref, handoff_seed_state,
+        created_at, updated_at
       ) VALUES (
         ${workspace.id}, ${workspace.projectPath}, ${workspace.kind}, ${workspace.workingPath},
-        ${workspace.lifecycleState}, ${worktree?.worktreeBranch ?? null},
-        ${worktree?.worktreeBaseRef ?? null}, ${worktree?.worktreeStartFromOrigin ? 1 : 0},
+        ${workspace.lifecycleState}, ${columns.branch},
+        ${columns.baseRef}, ${columns.startFromOrigin},
+        ${columns.seedRef}, ${columns.seedBaseRef}, ${columns.seedState},
         ${now}, ${now}
       )
     `
@@ -154,8 +180,8 @@ function insertProvisionedWorkspace(
       kind: workspace.kind,
       working_path: workspace.workingPath,
       lifecycle_state: workspace.lifecycleState,
-      worktree_base_ref: worktree?.worktreeBaseRef ?? null,
-      worktree_start_from_origin: worktree?.worktreeStartFromOrigin ? 1 : 0,
+      worktree_base_ref: columns.baseRef,
+      worktree_start_from_origin: columns.startFromOrigin,
     } satisfies LifecycleWorkspaceRow
   })
 }

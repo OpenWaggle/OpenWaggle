@@ -9,6 +9,8 @@ export interface WorktreePlanOverride {
   readonly customBranch?: string | null
   readonly existingWorkspaceId?: string | null
   readonly existingWorktreePath?: string | null
+  readonly carryUncommittedChanges?: boolean
+  readonly startInBackground?: boolean
   readonly preparationProfileId?: string
 }
 

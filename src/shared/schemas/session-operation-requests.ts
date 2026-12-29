@@ -154,6 +154,11 @@ export const sessionWorktreePlanSchema = Schema.Struct({
       }),
     ),
   ),
+  carryUncommittedChanges: Schema.optionalKey(
+    Schema.Boolean.annotate({
+      message: 'Session worktree carry uncommitted changes must be a boolean.',
+    }),
+  ),
 }).annotate({ message: 'Session worktree plan must be an object.' })
 
 /** How the desktop user deletes a Session. */

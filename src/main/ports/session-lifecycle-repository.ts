@@ -24,6 +24,9 @@ export interface ProvisionedProjectWorkspace {
   readonly worktreeBranch?: string
   readonly worktreeBaseRef?: string
   readonly worktreeStartFromOrigin?: boolean
+  readonly handoffSeedRef?: string
+  readonly handoffSeedBaseRef?: string
+  readonly handoffSeedState?: 'none' | 'pending'
 }
 
 /** A Chat's own folder, made before the Chat is persisted; it belongs to no project (ADR 0076). */

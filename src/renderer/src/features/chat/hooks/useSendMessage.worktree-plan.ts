@@ -8,13 +8,24 @@ function trimmed(value: string | null | undefined) {
   return next ? next : null
 }
 
-function resolveFolderHint(
-  workspaceKind: 'local' | 'worktree',
-  existingWorkspaceId: string | null,
+function worktreeExtras(
+  plan: ReturnType<typeof snapshotDraftWorktreePlan> extends infer T
+    ? T extends { readonly plan: infer P }
+      ? P
+      : never
+    : never,
   promptText: string | undefined,
 ) {
-  if (workspaceKind !== 'worktree' || existingWorkspaceId) return null
-  return trimmed(promptText?.slice(0, FOLDER_HINT_MAX_CHARS))
+  const existingWorkspaceId = trimmed(plan.existingWorkspaceId)
+  if (existingWorkspaceId) return { existingWorkspaceId }
+  const customBranch = trimmed(plan.customBranch)
+  const folderHint = trimmed(promptText?.slice(0, FOLDER_HINT_MAX_CHARS))
+  const carryUncommittedChanges = plan.carryUncommittedChanges === true
+  return {
+    ...(customBranch ? { customBranch } : {}),
+    ...(folderHint ? { folderHint } : {}),
+    ...(carryUncommittedChanges ? { carryUncommittedChanges: true } : {}),
+  }
 }
 
 export function buildSessionWorktreePlan(
@@ -23,17 +34,19 @@ export function buildSessionWorktreePlan(
 ) {
   const workspaceKind = snapshot?.plan.workspaceKind
   if (!snapshot || !workspaceKind) return undefined
-  const isWorktree = workspaceKind === 'worktree'
-  const existingWorkspaceId = isWorktree ? trimmed(snapshot.plan.existingWorkspaceId) : null
-  const customBranch =
-    isWorktree && !existingWorkspaceId ? trimmed(snapshot.plan.customBranch) : null
-  const folderHint = resolveFolderHint(workspaceKind, existingWorkspaceId, promptText)
+  if (workspaceKind !== 'worktree') {
+    return {
+      workspaceKind,
+      baseRef: snapshot.plan.baseRef ?? null,
+      startFromOrigin: snapshot.plan.startFromOrigin ?? false,
+    } satisfies SessionWorktreePlan
+  }
+  const extras = worktreeExtras(snapshot.plan, promptText)
   return {
     workspaceKind,
     baseRef: snapshot.plan.baseRef ?? null,
-    startFromOrigin: snapshot.plan.startFromOrigin ?? false,
-    ...(customBranch ? { customBranch } : {}),
-    ...(existingWorkspaceId ? { existingWorkspaceId } : {}),
-    ...(folderHint ? { folderHint } : {}),
+    startFromOrigin:
+      'carryUncommittedChanges' in extras ? false : (snapshot.plan.startFromOrigin ?? false),
+    ...extras,
   } satisfies SessionWorktreePlan
 }

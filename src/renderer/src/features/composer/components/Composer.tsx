@@ -43,6 +43,8 @@ interface ComposerProps {
     readonly recordHistory?: boolean
     readonly allowEnqueue?: boolean
     readonly onSendFailure?: (cause: unknown) => SendFailureDisposition
+    /** Optional Cmd/Ctrl+Shift+Enter draft send that launches in the background and keeps a fresh draft. */
+    readonly onSendInBackground?: (payload: AgentSendPayload) => Promise<void> | void | false
     /**
      * The Session whose queued messages this composer can edit. While one of them is being
      * edited, the composer is in edit mode: it shows the edit bar, and Enter saves the edit.
@@ -70,6 +72,7 @@ function resolveComposerMode(mode: ComposerProps['mode']) {
     recordHistory: mode?.recordHistory ?? true,
     allowEnqueue: mode?.allowEnqueue ?? true,
     onSendFailure: mode?.onSendFailure,
+    onSendInBackground: mode?.onSendInBackground,
   }
 }
 
@@ -103,6 +106,27 @@ function runAnnouncement(isLoading: boolean, finishing: ComposerRunFinishing | u
   return isLoading ? 'Agent is working' : ''
 }
 
+function composerSubmissionProps(input: {
+  readonly submit: () => void
+  readonly onCancel: () => void
+  readonly isLoading: boolean
+  readonly finishing: ComposerRunFinishing | undefined
+  readonly editHere: QueuedMessageEdit | null
+  readonly canSaveEdit: boolean
+  readonly canSendDraft: boolean
+  readonly sendTitle: string | undefined
+}) {
+  return {
+    onSend: input.submit,
+    onCancel: input.onCancel,
+    isLoading: input.isLoading,
+    ...(input.finishing === undefined ? {} : { finishing: input.finishing }),
+    canSend: input.editHere ? input.canSaveEdit : input.canSendDraft,
+    ...(input.sendTitle === undefined ? {} : { sendTitle: input.sendTitle }),
+    savesEdit: input.editHere !== null,
+  }
+}
+
 export function Composer({
   sessionId = null,
   accessControl,
@@ -116,32 +140,24 @@ export function Composer({
 }: ComposerProps) {
   const queuedEdit = useComposerQueuedEditMode(mode?.queuedMessagesSessionId ?? null, onToast)
   const editHere = queuedEdit.here
-  const {
-    disabled,
-    placeholder,
-    sendTitle,
-    requiresText,
-    clearOnSubmit,
-    recordHistory,
-    allowEnqueue,
-    onSendFailure,
-  } = withQueuedEditMode(resolveComposerMode(mode), editHere)
+  const resolved = withQueuedEditMode(resolveComposerMode(mode), editHere)
   const editorRef = useRef<LexicalEditor | null>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   useSessionScopedFilePicker(sessionId, fileInputRef)
   const projectPath = useComposerProjectPath()
   const hintOffers = useComposerHintOffers()
-  const attachments = useComposerAttachments({ projectPath, onToast, disabled })
+  const attachments = useComposerAttachments({ projectPath, onToast, disabled: resolved.disabled })
   const submission = useComposerSubmission({
     onSend,
+    ...(resolved.onSendInBackground ? { onSendInBackground: resolved.onSendInBackground } : {}),
     onEnqueue,
-    ...(onSendFailure === undefined ? {} : { onSendFailure }),
+    ...(resolved.onSendFailure === undefined ? {} : { onSendFailure: resolved.onSendFailure }),
     isLoading,
-    disabled,
-    requiresText,
-    clearOnSubmit,
-    recordHistory,
-    allowEnqueue,
+    disabled: resolved.disabled,
+    requiresText: resolved.requiresText,
+    clearOnSubmit: resolved.clearOnSubmit,
+    recordHistory: resolved.recordHistory,
+    allowEnqueue: resolved.allowEnqueue,
     enqueueWaggle: queuedEdit.waitingOnEdit,
     onToast,
     openParallelWaggleGroup: mode?.openParallelWaggleGroup,
@@ -156,18 +172,16 @@ export function Composer({
       void submission.handleSubmit()
       return
     }
-    if (!disabled) queuedEdit.save()
+    if (!resolved.disabled) queuedEdit.save()
   }
   const voice = useComposerVoiceControls({
-    disabled,
+    disabled: resolved.disabled,
     editorRef,
     sendComposed: submission.sendComposed,
     submitCurrentDraft: editHere ? submit : submission.submitCurrentDraft,
     sendAfterInsert: editHere ? submit : null,
   })
-
   const editBars = useQueuedMessageEditBars(queuedEdit)
-
   useFocusEditorWhenIdle(isLoading, editorRef)
 
   return (
@@ -180,7 +194,7 @@ export function Composer({
         handleAttachFiles={attachments.fileAttachment.handleAttachFiles}
       />
       <ComposerDropZone
-        disabled={disabled}
+        disabled={resolved.disabled}
         editorRef={editorRef}
         fileAttachment={attachments.fileAttachment}
       >
@@ -195,28 +209,32 @@ export function Composer({
         <ParallelVariantTabsRow />
         <ComposerEditorArea
           onSubmit={submit}
+          {...(resolved.onSendInBackground && !editHere
+            ? { onSubmitInBackground: (text?: string) => void submission.handleSubmit(text, true) }
+            : {})}
           {...(editHere ? { onEscape: queuedEdit.onEscape } : {})}
-          disabled={disabled}
-          placeholder={placeholder ?? defaultComposerPlaceholder(isLoading, hintOffers)}
+          disabled={resolved.disabled}
+          placeholder={resolved.placeholder ?? defaultComposerPlaceholder(isLoading, hintOffers)}
           editorRef={editorRef}
           checkAndConvertPaste={attachments.checkAndConvertPaste}
           onPaste={attachments.fileAttachment.handlePaste}
         />
         <ComposerModeControls
-          disabled={disabled}
+          disabled={resolved.disabled}
           accessControl={accessControl}
           editStatus={editBars.inToolbar}
           fileInputRef={fileInputRef}
           voice={voice}
-          submission={{
-            onSend: submit,
+          submission={composerSubmissionProps({
+            submit,
             onCancel,
             isLoading,
-            ...(finishing === undefined ? {} : { finishing }),
-            canSend: editHere ? queuedEdit.canSave : submission.canSend,
-            ...(sendTitle === undefined ? {} : { sendTitle }),
-            savesEdit: editHere !== null,
-          }}
+            finishing,
+            editHere,
+            canSaveEdit: queuedEdit.canSave,
+            canSendDraft: submission.canSend,
+            sendTitle: resolved.sendTitle,
+          })}
         />
       </ComposerDropZone>
     </div>

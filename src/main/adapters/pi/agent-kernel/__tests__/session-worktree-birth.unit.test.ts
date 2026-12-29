@@ -2,7 +2,11 @@ import { SessionId } from '@shared/types/brand'
 import type { GitWorktreeMutationResult } from '@shared/types/git'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { BoundWorkspaceResource } from '../../../../store/session-details'
-import { session, unrelatedWorktreeGitResult } from './session-worktree-birth-test-helpers'
+import {
+  managedWorktreeWorkspace,
+  session,
+  unrelatedWorktreeGitResult,
+} from './session-worktree-birth-test-helpers'
 import { answerExistsInEachTest } from '../../../../test-support/platform-file-system'
 
 const {
@@ -49,6 +53,10 @@ vi.mock('../session-branch-freshness', () => ({
   resolveFreshWorktreeBaseRef: resolveFreshWorktreeBaseRefMock,
 }))
 vi.mock('../../../git/worktree', () => ({ createGitWorktree: createGitWorktreeMock }))
+vi.mock('../../../../services/git/worktree-warm-pool', () => ({
+  claimWarmWorktree: vi.fn(async () => null),
+  scheduleWorktreePrewarm: vi.fn(),
+}))
 vi.mock('../../../../store/session-details', () => ({
   getBoundWorkspaceResource: getBoundWorkspaceResourceMock,
   validateSessionWorktreeBirthAuthority: vi.fn(async () => {}),
@@ -116,7 +124,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
       '/repo',
       expect.objectContaining({ baseRef: 'main', branch: 'ow/session-sess-abcdef12' }),
       // No handoff waits for this worktree, so its checkout downloads its LFS files as Git does.
-      { withoutLfsDownloads: false, onBranch: expect.any(Function) },
+      { withoutLfsDownloads: false, fastCheckout: true, onBranch: expect.any(Function) },
     )
     expect(setSessionWorktreeMock).toHaveBeenCalledWith(
       expect.anything(),
@@ -137,6 +145,7 @@ describe('ensureSessionWorktreeProjectPath', () => {
     expect(createGitWorktreeMock).toHaveBeenCalledWith('/repo', expect.anything(), {
       signal: controller.signal,
       withoutLfsDownloads: false,
+      fastCheckout: true,
       onBranch: expect.any(Function),
     })
   })
@@ -210,19 +219,9 @@ describe('ensureSessionWorktreeProjectPath', () => {
 
   it('keys shared worktree birth by Workspace identity rather than one member Session', async () => {
     existsSyncMock.mockReturnValue(false)
-    getBoundWorkspaceResourceMock.mockResolvedValue({
-      id: 'workspace-shared',
-      projectPath: '/repo',
-      kind: 'managed-worktree',
-      workingPath: '/managed/workspace-shared',
-      lifecycleState: 'pending',
-      worktreeBranch: 'ow/session-workspace-shared',
-      worktreeBaseRef: 'main',
-      worktreeStartFromOrigin: false,
-      handoffSeedRef: null,
-      handoffSeedBaseRef: null,
-      handoffSeedState: 'none',
-    })
+    getBoundWorkspaceResourceMock.mockResolvedValue(
+      managedWorktreeWorkspace({ id: 'workspace-shared' }),
+    )
 
     const [first, second] = await Promise.all([
       ensureSessionWorktreeProjectPath(
@@ -239,25 +238,21 @@ describe('ensureSessionWorktreeProjectPath', () => {
     expect(createGitWorktreeMock).toHaveBeenCalledWith(
       '/repo',
       { path: '/managed/workspace-shared', branch: 'ow/session-workspace-shared', baseRef: 'main' },
-      { withoutLfsDownloads: false, onBranch: expect.any(Function) },
+      { withoutLfsDownloads: false, fastCheckout: true, onBranch: expect.any(Function) },
     )
   })
 
   it('applies a durable handoff seed before publishing the Workspace as ready', async () => {
     existsSyncMock.mockReturnValue(false)
-    getBoundWorkspaceResourceMock.mockResolvedValue({
-      id: 'workspace-seeded',
-      projectPath: '/repo',
-      kind: 'managed-worktree',
-      workingPath: '/managed/workspace-seeded',
-      lifecycleState: 'pending',
-      worktreeBranch: 'ow/session-workspace-seeded',
-      worktreeBaseRef: 'head-sha',
-      worktreeStartFromOrigin: false,
-      handoffSeedRef: 'refs/openwaggle/workspace-handoffs/workspace-seeded',
-      handoffSeedBaseRef: 'head-sha',
-      handoffSeedState: 'pending',
-    })
+    getBoundWorkspaceResourceMock.mockResolvedValue(
+      managedWorktreeWorkspace({
+        id: 'workspace-seeded',
+        worktreeBaseRef: 'head-sha',
+        handoffSeedRef: 'refs/openwaggle/workspace-handoffs/workspace-seeded',
+        handoffSeedBaseRef: 'head-sha',
+        handoffSeedState: 'pending',
+      }),
+    )
 
     await ensureSessionWorktreeProjectPath(session({ workspaceKind: 'worktree' }))
 

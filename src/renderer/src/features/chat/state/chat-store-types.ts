@@ -32,6 +32,7 @@ export interface ChatState {
     projectPath: string,
     worktreePlan?: SessionWorktreePlan,
     thinkingLevel?: ThinkingLevel,
+    options?: { readonly activate?: boolean },
   ) => Promise<SessionId>
   startDraftSession: (projectPath?: string | null) => void
   /** Opens an empty Chat that asks for no project folder (ADR 0076). */

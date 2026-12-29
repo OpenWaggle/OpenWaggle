@@ -140,7 +140,7 @@ describe('RunTargetPicker fork pull request branch', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run target: pr-8-patch' }))
     expect(screen.queryByRole('switch', { name: 'Start from remote' })).not.toBeInTheDocument()
     expect(screen.queryByLabelText('New worktree branch name')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^develop/ }))
+    fireEvent.click(screen.getByRole('option', { name: /^develop/ }))
 
     const updated = screen.getByRole('button', { name: 'Run target: From develop' })
     expect(updated).toBeInTheDocument()
@@ -213,7 +213,7 @@ describe('RunTargetPicker fork pull request branch', () => {
       }),
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /^develop/ }))
+    fireEvent.click(screen.getByRole('option', { name: /^develop/ }))
     await vi.waitFor(() => {
       expect(mutateSessionControlMock).toHaveBeenCalledTimes(2)
     })

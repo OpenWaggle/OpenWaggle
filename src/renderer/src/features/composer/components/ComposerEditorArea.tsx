@@ -4,6 +4,7 @@ import { LexicalComposerEditor } from './LexicalComposerEditor'
 
 interface ComposerEditorAreaProps {
   readonly onSubmit: (text?: string) => void
+  readonly onSubmitInBackground?: (text?: string) => void
   /** Escape in the input, when the composer has something to back out of. */
   readonly onEscape?: () => void
   readonly disabled?: boolean
@@ -15,6 +16,7 @@ interface ComposerEditorAreaProps {
 
 export function ComposerEditorArea({
   onSubmit,
+  onSubmitInBackground,
   onEscape,
   disabled,
   placeholder,
@@ -26,6 +28,7 @@ export function ComposerEditorArea({
     <div className="relative px-4 py-4 chat-short:py-2">
       <LexicalComposerEditor
         onSubmit={onSubmit}
+        {...(onSubmitInBackground === undefined ? {} : { onSubmitInBackground })}
         {...(onEscape === undefined ? {} : { onEscape })}
         {...(disabled === undefined ? {} : { disabled })}
         placeholder={placeholder}

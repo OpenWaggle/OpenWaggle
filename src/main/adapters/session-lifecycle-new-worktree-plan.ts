@@ -2,8 +2,10 @@ import type { ProjectLifecycleCommand } from '@shared/types/session-lifecycle'
 import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
 import { buildDeterministicWorktreeFolderName } from '../domain/worktree-naming/worktree-branch-naming'
+import { SessionLifecyclePreparationError } from '../errors'
 import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-repository'
 import { resolveWorkspaceWorktreePath } from '../services/git/session-worktree-path'
+import { loadWorkspaceHandoff } from './git/workspace-handoff-module'
 
 export interface PrepareLifecycleWorkspacePlanOptions {
   readonly defaultStartFromOrigin?: boolean
@@ -16,6 +18,7 @@ interface NewWorktreeSelection {
   readonly startFromOrigin?: boolean
   readonly branch?: string
   readonly folderHint?: string
+  readonly carryUncommittedChanges?: boolean
 }
 
 function commandObjectiveText(command: ProjectLifecycleCommand) {
@@ -59,17 +62,68 @@ export function newWorktreeWorkspacePlan(
       : {}),
     ...(folderName ? { folderName } : {}),
   })
-  return Effect.succeed<SessionLifecycleWorkspacePlan>({
-    mode: 'provisioned',
-    workspace: {
-      id: workspaceId,
-      projectPath,
-      kind: 'managed-worktree',
-      workingPath,
-      lifecycleState: 'pending',
-      worktreeBranch: customBranch || sessionWorktreeBranchForId(workspaceId),
-      ...(selection.baseRef ? { worktreeBaseRef: selection.baseRef } : {}),
-      ...(startFromOrigin !== undefined ? { worktreeStartFromOrigin: startFromOrigin } : {}),
+  const baseWorkspace = {
+    id: workspaceId,
+    projectPath,
+    kind: 'managed-worktree' as const,
+    workingPath,
+    lifecycleState: 'pending' as const,
+    worktreeBranch: customBranch || sessionWorktreeBranchForId(workspaceId),
+  }
+  if (!selection.carryUncommittedChanges) {
+    return Effect.succeed<SessionLifecycleWorkspacePlan>({
+      mode: 'provisioned',
+      workspace: {
+        ...baseWorkspace,
+        ...(selection.baseRef ? { worktreeBaseRef: selection.baseRef } : {}),
+        ...(startFromOrigin !== undefined ? { worktreeStartFromOrigin: startFromOrigin } : {}),
+      },
+    })
+  }
+  return Effect.tryPromise({
+    try: async () => {
+      const handoff = await loadWorkspaceHandoff()
+      return handoff.captureNewWorkspaceSeed({
+        projectPath,
+        workingPath: projectPath,
+        workspaceId,
+      })
     },
-  })
+    catch: (cause) =>
+      new SessionLifecyclePreparationError({ operation: 'capture-worktree-carry-seed', cause }),
+  }).pipe(
+    Effect.map(
+      (seed) =>
+        ({
+          mode: 'provisioned',
+          workspace: {
+            ...baseWorkspace,
+            // Carrying uncommitted changes always forks from the opened checkout's exact HEAD commit
+            // so the captured seed applies cleanly without base-ref drift.
+            worktreeBaseRef: seed.sourceHead,
+            worktreeStartFromOrigin: false,
+            handoffSeedRef: seed.snapshotRef,
+            handoffSeedBaseRef: seed.sourceHead,
+            handoffSeedState: 'pending',
+          },
+        }) satisfies SessionLifecycleWorkspacePlan,
+    ),
+  )
+}
+
+/** Releases a captured carry-changes seed when session creation fails or is discarded before commit. */
+export function releaseProvisionedCarrySeed(plan: SessionLifecycleWorkspacePlan | undefined) {
+  if (
+    plan?.mode !== 'provisioned' ||
+    plan.workspace.kind !== 'managed-worktree' ||
+    !plan.workspace.handoffSeedRef
+  ) {
+    return Effect.void
+  }
+  const { projectPath, handoffSeedRef } = plan.workspace
+  return Effect.tryPromise({
+    try: async () =>
+      (await loadWorkspaceHandoff()).releaseWorkspaceHandoffSeed(projectPath, handoffSeedRef),
+    catch: () => undefined,
+  }).pipe(Effect.ignore)
 }

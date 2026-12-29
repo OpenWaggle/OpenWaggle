@@ -8,7 +8,9 @@ import {
   worktreePlanKey,
 } from '@/features/git'
 import { usePreferencesStore } from '@/features/settings/state'
+import { useChatStore } from '../state/chat-store'
 import { useComposerProjectPathFrom } from '../state/composer-project-path'
+import { isDraftFirstSendLocked } from '../state/draft-first-send-lock'
 import { withInlineVisualizationContext } from '../state/inline-visualization-state'
 
 interface UseComposerSendGateInput {
@@ -45,9 +47,15 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
     (strip.sendPlan.kind === 'blocked' || strip.sendPlan.kind === 'worktree-missing')
       ? strip.sendPlan.reason
       : null
-  const guardedSend = (payload: AgentSendPayload) => {
+  const sendWithPlan = (payload: AgentSendPayload, startInBackground: boolean) => {
     if (sendBlockedReason !== null) {
       input.onToast(sendBlockedReason)
+      return false
+    }
+    if (
+      input.activeSessionId === null &&
+      (useChatStore.getState().draftSession?.isMaterializing || isDraftFirstSendLocked(projectPath))
+    ) {
       return false
     }
     // Persist the resolved plan onto the draft key so the lazily-created session
@@ -60,6 +68,8 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
         customBranch: strip.customBranch ?? null,
         existingWorkspaceId: strip.existingWorkspaceId ?? null,
         existingWorktreePath: strip.existingWorktreePath ?? null,
+        carryUncommittedChanges: strip.carryUncommittedChanges,
+        startInBackground,
       })
     }
     const send = () =>
@@ -85,5 +95,10 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
     )
     return pendingPick ? pendingPick.then(send) : send()
   }
-  return { strip, guardedSend, sendBlockedReason }
+  const guardedSend = (payload: AgentSendPayload) => sendWithPlan(payload, false)
+  const guardedSendInBackground =
+    input.activeSessionId === null && projectPath !== null
+      ? (payload: AgentSendPayload) => sendWithPlan(payload, true)
+      : undefined
+  return { strip, guardedSend, guardedSendInBackground, sendBlockedReason }
 }

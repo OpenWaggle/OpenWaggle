@@ -12,13 +12,14 @@ import {
 } from '@shared/types/worktree-inventory'
 import {
   SETTINGS_KEY_AUTOMATIC_WORKTREE_REMOVAL,
+  SETTINGS_KEY_FAST_WORKTREE_CHECKOUT,
   SETTINGS_KEY_NEW_WORKTREES_START_FROM_ORIGIN,
   SETTINGS_KEY_WORKTREE_BRANCH_CUSTOM_INSTRUCTIONS,
   SETTINGS_KEY_WORKTREE_BRANCH_NAMING_MODE,
   SETTINGS_KEY_WORKTREE_BRANCH_PREFIX,
   SETTINGS_KEY_WORKTREES_DIRECTORY,
 } from './keys'
-import { resolveNewWorktreesStartFromOrigin } from './sanitizers'
+import { resolveFastWorktreeCheckout, resolveNewWorktreesStartFromOrigin } from './sanitizers'
 import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-writes'
 
 const decodeBranchNamingMode = Schema.decodeUnknownOption(
@@ -84,6 +85,9 @@ export function resolveStoredWorktreeRemovalSettings(
     newWorktreesStartFromOrigin: resolveNewWorktreesStartFromOrigin(
       storedSettings[SETTINGS_KEY_NEW_WORKTREES_START_FROM_ORIGIN],
     ),
+    fastWorktreeCheckout: resolveFastWorktreeCheckout(
+      storedSettings[SETTINGS_KEY_FAST_WORKTREE_CHECKOUT],
+    ),
     worktreeBranchNamingMode: resolveWorktreeBranchNamingMode(
       storedSettings[SETTINGS_KEY_WORKTREE_BRANCH_NAMING_MODE],
     ),
@@ -107,6 +111,10 @@ export function resolveNextWorktreeRemovalSettings(current: Settings, partial: P
       partial.newWorktreesStartFromOrigin === undefined
         ? current.newWorktreesStartFromOrigin
         : resolveNewWorktreesStartFromOrigin(partial.newWorktreesStartFromOrigin),
+    fastWorktreeCheckout:
+      partial.fastWorktreeCheckout === undefined
+        ? current.fastWorktreeCheckout
+        : resolveFastWorktreeCheckout(partial.fastWorktreeCheckout),
     worktreeBranchNamingMode:
       partial.worktreeBranchNamingMode === undefined
         ? current.worktreeBranchNamingMode
@@ -142,6 +150,12 @@ export function appendWorktreeRemovalSettingsWrites(
     partial.newWorktreesStartFromOrigin !== undefined,
     SETTINGS_KEY_NEW_WORKTREES_START_FROM_ORIGIN,
     next.newWorktreesStartFromOrigin,
+  )
+  appendChangedSetting(
+    writes,
+    partial.fastWorktreeCheckout !== undefined,
+    SETTINGS_KEY_FAST_WORKTREE_CHECKOUT,
+    next.fastWorktreeCheckout,
   )
   appendChangedSetting(
     writes,

@@ -44,6 +44,7 @@ function sentMentions(text: string, editorRef: RefObject<LexicalEditor | null>) 
 
 interface UseComposerSubmissionInput {
   readonly onSend: (payload: AgentSendPayload) => Promise<void> | void | false
+  readonly onSendInBackground?: (payload: AgentSendPayload) => Promise<void> | void | false
   readonly onEnqueue: (
     payload: AgentSendPayload,
   ) => Promise<boolean | undefined> | boolean | undefined
@@ -89,6 +90,7 @@ type DispatchResult =
 
 export function useComposerSubmission({
   onSend,
+  onSendInBackground,
   onEnqueue,
   onSendFailure,
   isLoading,
@@ -139,7 +141,10 @@ export function useComposerSubmission({
     }
   }
 
-  function dispatchPayload(payload: AgentSendPayload) {
+  function dispatchPayload(
+    payload: AgentSendPayload,
+    sendFn: (payload: AgentSendPayload) => Promise<void> | void | false,
+  ) {
     const block = getSubmitBlock({
       payload,
       disabled,
@@ -160,7 +165,7 @@ export function useComposerSubmission({
       consumeSendResult(completion)
       return { type: 'queued', completion } satisfies DispatchResult
     }
-    const result = onSend(payload)
+    const result = sendFn(payload)
     if (result === false) return { type: 'blocked' } satisfies DispatchResult
     return {
       type: 'sent',
@@ -168,7 +173,10 @@ export function useComposerSubmission({
     } satisfies DispatchResult
   }
 
-  function submitPayload(payload: AgentSendPayload) {
+  function submitPayload(
+    payload: AgentSendPayload,
+    sendFn: (payload: AgentSendPayload) => Promise<void> | void | false = onSend,
+  ) {
     if (useComposerStore.getState().parallelWaggle) {
       const mentions = sentMentions(payload.text, editorRef)
       const started = submitParallel(payload)
@@ -180,7 +188,7 @@ export function useComposerSubmission({
     const pending = pendingQueuedSubmissions.get(pendingKey)
     if (pending) return pending
     const mentions = sentMentions(payload.text, editorRef)
-    const dispatch = dispatchPayload(payload)
+    const dispatch = dispatchPayload(payload, sendFn)
     if (dispatch.type === 'blocked') return false
     if (dispatch.type === 'sent') {
       linkMentionedChangeRequests(
@@ -253,12 +261,11 @@ export function useComposerSubmission({
     if (clearOnSubmit) clearComposerInput(draftSnapshot)
   }
 
-  function handleSubmit(text?: string) {
-    return submitPayload({
-      text: (text ?? input).trim(),
-      attachments,
-      ...waggleInvocation(selectedWagglePreset),
-    })
+  function handleSubmit(text?: string, background = false) {
+    return submitPayload(
+      { text: (text ?? input).trim(), attachments, ...waggleInvocation(selectedWagglePreset) },
+      background && onSendInBackground ? onSendInBackground : onSend,
+    )
   }
 
   function sendComposed(text: string) {

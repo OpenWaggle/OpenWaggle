@@ -109,6 +109,7 @@ export const DEFAULT_SETTINGS: Settings = {
   extensionPanelShortcutBindings: {},
   defaultWorkspaceKind: 'local',
   newWorktreesStartFromOrigin: true,
+  fastWorktreeCheckout: true,
   worktreeBranchNamingMode: 'prefix',
   worktreeBranchPrefix: DEFAULT_WORKTREE_BRANCH_PREFIX,
   worktreeBranchCustomInstructions: '',
