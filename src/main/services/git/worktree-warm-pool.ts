@@ -40,7 +40,7 @@ interface WarmWorktreeEntry {
 const readyEntries = new Map<string, WarmWorktreeEntry>()
 const prewarmInFlight = new Map<string, Promise<void>>()
 const inFlightPoolPaths = new Set<string>()
-let poolDisposed = false
+let poolActive = false
 
 function projectKey(projectPath: string) {
   return platformPath().resolve(projectPath)
@@ -99,7 +99,7 @@ export function scheduleWorktreePrewarm(input: {
   readonly baseRef?: string
   readonly configuredRoot?: string | null
 }) {
-  if (poolDisposed) return
+  if (!poolActive) return
   const key = projectKey(input.projectPath)
   if (prewarmInFlight.has(key)) return
   const task = prewarmProjectWorktree(key, input.baseRef ?? 'HEAD', input.configuredRoot)
@@ -120,11 +120,11 @@ async function prewarmProjectWorktree(
   baseRef: string,
   configuredRoot?: string | null,
 ) {
-  if (poolDisposed) return
+  if (!poolActive) return
   const resolved = await runGit(projectPath, ['rev-parse', '--verify', `${baseRef}^{commit}`])
-  if (resolved.code !== 0 || poolDisposed) return
+  if (resolved.code !== 0 || !poolActive) return
   const targetCommit = resolved.stdout.trim()
-  if (!(await resolveRootForPrewarm(projectPath, targetCommit)) || poolDisposed) return
+  if (!(await resolveRootForPrewarm(projectPath, targetCommit)) || !poolActive) return
   const existing = readyEntries.get(projectPath)
   if (existing) {
     if (existing.commit === targetCommit) {
@@ -137,7 +137,7 @@ async function prewarmProjectWorktree(
   }
 
   await evictOldestIfFull()
-  if (poolDisposed) return
+  if (!poolActive) return
   const poolPath = buildWarmPoolPath(projectPath, configuredRoot)
   inFlightPoolPaths.add(poolPath)
   try {
@@ -148,7 +148,7 @@ async function prewarmProjectWorktree(
       ),
     )
     const added = await asWorktreeMutation([projectPath], async () => {
-      if (poolDisposed) return WARM_POOL_FALLBACK_RESULT
+      if (!poolActive) return WARM_POOL_FALLBACK_RESULT
       const res = await runGit(projectPath, [
         ...workerArgs,
         'worktree',
@@ -157,7 +157,7 @@ async function prewarmProjectWorktree(
         poolPath,
         targetCommit,
       ])
-      if (res.code !== 0 || poolDisposed) {
+      if (res.code !== 0 || !poolActive) {
         await removePoolDirectoryUnlocked(projectPath, poolPath)
         return WARM_POOL_FALLBACK_RESULT
       }
@@ -255,7 +255,7 @@ export async function claimWarmWorktree(input: ClaimWarmWorktreeInput) {
 export function activateWarmWorktreePool(
   options: { readonly configuredRoot?: string | null; readonly sweep?: boolean } = {},
 ) {
-  poolDisposed = false
+  poolActive = true
   if (options.sweep !== false) {
     void sweepOrphanedWarmPool(isActiveWarmPoolPath, options.configuredRoot)
   }
@@ -263,7 +263,7 @@ export function activateWarmWorktreePool(
 
 /** Disposes every active warm worktree entry (used on Session Host shutdown and in tests). */
 export async function disposeWarmWorktreePool() {
-  poolDisposed = true
+  poolActive = false
   const pending = [...prewarmInFlight.values()]
   if (pending.length > 0) await Promise.allSettled(pending)
   const snapshot = [...readyEntries.values()]

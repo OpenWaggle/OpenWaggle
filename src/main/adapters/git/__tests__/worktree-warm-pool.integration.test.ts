@@ -2,7 +2,7 @@ import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import * as Effect from 'effect/Effect'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { listWorktrees } from '../../../services/git/git-host-operations'
 import { isWarmPoolWorktreePath } from '../../../services/git/session-worktree-path'
 import {
@@ -28,9 +28,12 @@ async function initRepo(repoPath: string) {
 describe('worktree warm staging pool', () => {
   let root = ''
 
+  beforeEach(() => {
+    activateWarmWorktreePool({ sweep: false })
+  })
+
   afterEach(async () => {
     await disposeWarmWorktreePool()
-    activateWarmWorktreePool({ sweep: false })
     if (root) {
       await fs.rm(root, { recursive: true, force: true })
       root = ''
