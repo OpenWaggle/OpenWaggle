@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **worktrees:** parallelize first-send launch, live checkout progress, background setup, and Variant A launch card ([#810](https://github.com/OpenWaggle/OpenWaggle/pull/810))
 - **worktrees:** semantic branch naming, readable folders, custom directory, and worktree reuse ([#807](https://github.com/OpenWaggle/OpenWaggle/pull/807))
 - **worktrees:** default to repo base branch, remote toggle, and parallel checkout ([#804](https://github.com/OpenWaggle/OpenWaggle/pull/804))
 - **sidebar:** make the left sidebar draggable to resize, collapse, and adapt to narrow viewports ([#794](https://github.com/OpenWaggle/OpenWaggle/pull/794))
