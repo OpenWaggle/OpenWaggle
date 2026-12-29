@@ -12,8 +12,7 @@ import * as Effect from 'effect/Effect'
 import { attentionReasonSql } from '../../adapters/sqlite-delegation-attention-reason'
 import { attentionCauseSql, parentWillActSql } from '../../adapters/sqlite-hive-next-actor-facts'
 import { runStoreEffect } from '../store-runtime'
-import { chatFolderPathColumn } from './chat-folder-path-column'
-import { namedWorktreeBranchColumn } from './worktree-branch-column'
+import { chatFolderPathColumn, namedWorktreeBranchColumn } from './chat-folder-path-column'
 import {
   attachArchivedBranchState,
   attachSessionNavigationState,

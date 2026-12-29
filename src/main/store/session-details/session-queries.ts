@@ -16,8 +16,10 @@ import { attachSessionLineage, loadSessionLineageRows } from '../sessions/sessio
 import { runStoreEffect } from '../store-runtime'
 import { EMPTY_INDEX, MESSAGE_ENTRY_TYPE } from './constants'
 import { discoveredPiEntryNodeIdPrefix } from './discovered-pi-entry-node-ids'
-import { chatFolderPathColumn } from '../sessions/chat-folder-path-column'
-import { namedWorktreeBranchColumn } from '../sessions/worktree-branch-column'
+import {
+  chatFolderPathColumn,
+  namedWorktreeBranchColumn,
+} from '../sessions/chat-folder-path-column'
 import { hydrateWaggleConfig, parseJsonValue } from './json'
 import { nodeContentJsonColumn } from './node-content-column'
 import { movedFromChat, movedFromChatColumns, movedFromChatJoin } from './session-moved-from-chat'
