@@ -12,10 +12,10 @@ export interface PrepareLifecycleWorkspacePlanOptions {
 
 interface NewWorktreeSelection {
   readonly mode: string
-  readonly baseRef?: string | undefined
-  readonly startFromOrigin?: boolean | undefined
-  readonly branch?: string | undefined
-  readonly folderHint?: string | undefined
+  readonly baseRef?: string
+  readonly startFromOrigin?: boolean
+  readonly branch?: string
+  readonly folderHint?: string
 }
 
 function resolveNewWorktreeFolderName(

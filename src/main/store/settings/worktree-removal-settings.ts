@@ -74,32 +74,26 @@ export function resolveAutomaticWorktreeRemoval(raw: unknown) {
   }
 }
 
-function readStoredKey(storedSettings: Readonly<Record<string, unknown>>, key: string) {
-  return Object.hasOwn(storedSettings, key) ? storedSettings[key] : undefined
-}
-
 export function resolveStoredWorktreeRemovalSettings(
   storedSettings: Readonly<Record<string, unknown>>,
 ) {
   return {
     automaticWorktreeRemoval: resolveAutomaticWorktreeRemoval(
-      readStoredKey(storedSettings, SETTINGS_KEY_AUTOMATIC_WORKTREE_REMOVAL),
+      storedSettings[SETTINGS_KEY_AUTOMATIC_WORKTREE_REMOVAL],
     ),
     newWorktreesStartFromOrigin: resolveNewWorktreesStartFromOrigin(
-      readStoredKey(storedSettings, SETTINGS_KEY_NEW_WORKTREES_START_FROM_ORIGIN),
+      storedSettings[SETTINGS_KEY_NEW_WORKTREES_START_FROM_ORIGIN],
     ),
     worktreeBranchNamingMode: resolveWorktreeBranchNamingMode(
-      readStoredKey(storedSettings, SETTINGS_KEY_WORKTREE_BRANCH_NAMING_MODE),
+      storedSettings[SETTINGS_KEY_WORKTREE_BRANCH_NAMING_MODE],
     ),
     worktreeBranchPrefix: resolveWorktreeBranchPrefix(
-      readStoredKey(storedSettings, SETTINGS_KEY_WORKTREE_BRANCH_PREFIX),
+      storedSettings[SETTINGS_KEY_WORKTREE_BRANCH_PREFIX],
     ),
     worktreeBranchCustomInstructions: resolveWorktreeBranchCustomInstructions(
-      readStoredKey(storedSettings, SETTINGS_KEY_WORKTREE_BRANCH_CUSTOM_INSTRUCTIONS),
+      storedSettings[SETTINGS_KEY_WORKTREE_BRANCH_CUSTOM_INSTRUCTIONS],
     ),
-    worktreesDirectory: resolveWorktreesDirectory(
-      readStoredKey(storedSettings, SETTINGS_KEY_WORKTREES_DIRECTORY),
-    ),
+    worktreesDirectory: resolveWorktreesDirectory(storedSettings[SETTINGS_KEY_WORKTREES_DIRECTORY]),
   }
 }
 
