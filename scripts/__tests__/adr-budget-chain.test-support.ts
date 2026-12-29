@@ -297,4 +297,6 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // Issues page (#702 PR 6b): lazy `IssuesPage` chunk (21,846,761 raw vs 21,757,952); shared
   // lazy helpers sit in `change-request-shared` so initial, chat-surface, and asset files hold.
   { name: 'renderer.assets.bytes', from: 21_757_952, to: 21_889_024 },
+  // Worktree Phase 4 (#812): fast checkout, warm pool, carry changes, upgraded picker, background send.
+  { name: 'renderer.initial.bytes', from: 2_039_808, to: 2_056_192 },
 ]

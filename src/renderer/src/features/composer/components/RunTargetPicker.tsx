@@ -11,38 +11,16 @@ import { RunTargetTrigger } from './RunTargetTrigger'
 import {
   buildWorktreeExtraActions,
   handleBranchSearchKeyDown,
+  isPendingChangeRequestBranch,
   WorktreeTargetFooter,
+  worktreeTriggerLabel,
 } from './RunTargetWorktreeFooter'
-
-function worktreeTriggerLabel(input: {
-  readonly isWorktreeBase: boolean
-  readonly selectedRef: string | null
-  readonly selectedRefIsRemote: boolean
-  readonly startFromOrigin: boolean
-}) {
-  if (!input.isWorktreeBase || input.selectedRef === null) return undefined
-  return input.startFromOrigin && !input.selectedRefIsRemote
-    ? `From ${input.selectedRef} (remote)`
-    : `From ${input.selectedRef}`
-}
 
 interface RunTargetPickerProps {
   readonly strip: SessionContextRowState | null
   readonly onToast?: (message: string) => void
 }
 
-const CHANGE_REQUEST_REF_PREFIX = 'refs/openwaggle/change-requests/'
-
-function isPendingChangeRequestBranch(strip: SessionContextRowState | null) {
-  return (
-    strip?.workspaceKind === 'worktree' &&
-    strip.worktreePath == null &&
-    !strip.existingWorkspaceId &&
-    Boolean(strip.worktreeBranch) &&
-    !strip.customBranch &&
-    strip.baseRef?.startsWith(CHANGE_REQUEST_REF_PREFIX) === true
-  )
-}
 function resolveSelectedRunRef(
   strip: SessionContextRowState | null,
   isWorktree: boolean,
@@ -54,7 +32,7 @@ function resolveSelectedRunRef(
   if (!isWorktree || !strip) return currentBranch
   if (isExistingWorktree) {
     const selected = strip.reusableWorktrees?.find(
-      (worktree) => worktree.workspaceId === strip.existingWorkspaceId,
+      (w) => w.workspaceId === strip.existingWorkspaceId,
     )
     return selected?.branch ?? worktreeBranch ?? strip.baseRef ?? null
   }

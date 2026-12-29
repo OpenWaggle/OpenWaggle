@@ -65,6 +65,15 @@ function resolveDefaultBaseRef(
 
 const CR_REF = 'refs/openwaggle/change-requests/'
 
+function resolveHydratedCustomBranch(
+  session: UseSessionContextRowInput['session'],
+  existingWorkspaceId: string | null,
+) {
+  if (existingWorkspaceId || !session || session.worktreePath != null) return null
+  if (session.worktreeBaseRef?.startsWith(CR_REF)) return null
+  return session.worktreeBranch ?? null
+}
+
 function resolveWorktreeFields(
   workspaceKind: WorkspaceKind,
   override: WorktreePlanOverride | undefined,
@@ -79,15 +88,11 @@ function resolveWorktreeFields(
     }
   }
   const existingWorkspaceId = override?.existingWorkspaceId ?? null
-  const hydratedBranch =
-    !existingWorkspaceId &&
-    session &&
-    session.worktreePath == null &&
-    !session.worktreeBaseRef?.startsWith(CR_REF)
-      ? (session.worktreeBranch ?? null)
-      : null
   return {
-    customBranch: override?.customBranch !== undefined ? override.customBranch : hydratedBranch,
+    customBranch:
+      override?.customBranch !== undefined
+        ? override.customBranch
+        : resolveHydratedCustomBranch(session, existingWorkspaceId),
     existingWorkspaceId,
     existingWorktreePath: override?.existingWorktreePath ?? null,
     carryUncommittedChanges: existingWorkspaceId

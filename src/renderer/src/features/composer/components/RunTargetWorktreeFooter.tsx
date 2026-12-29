@@ -1,6 +1,7 @@
 import { isValidGitBranchName } from '@shared/utils/worktree'
 import { X } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
+import type { SessionContextRowState } from '@/features/git'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
@@ -8,6 +9,30 @@ import type { BranchPickerExtraAction } from './BranchPickerList'
 
 const START_FROM_REMOTE_TITLE =
   "Uses the latest commit of the base branch's tracked remote branch, falling back to origin or the local branch when unavailable."
+const CHANGE_REQUEST_REF_PREFIX = 'refs/openwaggle/change-requests/'
+
+export function worktreeTriggerLabel(input: {
+  readonly isWorktreeBase: boolean
+  readonly selectedRef: string | null
+  readonly selectedRefIsRemote: boolean
+  readonly startFromOrigin: boolean
+}) {
+  if (!input.isWorktreeBase || input.selectedRef === null) return undefined
+  return input.startFromOrigin && !input.selectedRefIsRemote
+    ? `From ${input.selectedRef} (remote)`
+    : `From ${input.selectedRef}`
+}
+
+export function isPendingChangeRequestBranch(strip: SessionContextRowState | null) {
+  return (
+    strip?.workspaceKind === 'worktree' &&
+    strip.worktreePath == null &&
+    !strip.existingWorkspaceId &&
+    Boolean(strip.worktreeBranch) &&
+    !strip.customBranch &&
+    strip.baseRef?.startsWith(CHANGE_REQUEST_REF_PREFIX) === true
+  )
+}
 
 const PR_NUMBER_QUERY_RE = /^#(\d+)$/u
 const PR_URL_QUERY_RE = /^https?:\/\/\S+\/(?:pull|merge_requests)\/(\d+)(?:[/?#]\S*)?$/iu
