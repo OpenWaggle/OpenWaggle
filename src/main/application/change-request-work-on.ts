@@ -25,6 +25,7 @@ import {
   resolutionPreferences,
   settingsGitHubHostTest,
 } from '../services/source-control/source-control-settings-access'
+import { publishChangeRequestSessionUpdated } from '../session-host/change-request-page-sources'
 import {
   type LinkedRequest,
   type NewChangeRequestSession,
@@ -127,7 +128,9 @@ function createSession(input: NewChangeRequestSession) {
 function nameBranch(sessionId: SessionId, branch: string) {
   return Effect.gen(function* () {
     const workspaces = yield* ChangeRequestSessionWorkspaces
-    return yield* workspaces.nameWorktreeBranch({ sessionId, branch })
+    const named = yield* workspaces.nameWorktreeBranch({ sessionId, branch })
+    if (named) publishChangeRequestSessionUpdated(sessionId)
+    return named
   }).pipe(
     Effect.tapError((cause) =>
       Effect.sync(() =>

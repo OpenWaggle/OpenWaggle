@@ -106,7 +106,13 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     branches.defaultBranch,
     defaultStartFromOrigin,
   )
-  const { workspaceKind, baseRef, startFromOrigin, customBranch } = effectivePlan
+  const {
+    workspaceKind,
+    baseRef,
+    startFromOrigin,
+    customBranch,
+    worktreeBranch: namedWorktreeBranch,
+  } = effectivePlan
   const { existingWorkspaceId, existingWorktreePath } = resolveActiveExistingWorktree(
     effectivePlan,
     projectWorktrees,
@@ -271,6 +277,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     editable: isFirstMessage && sendPlan.kind !== 'worktree-missing',
     workspaceKind,
     baseRef,
+    ...(namedWorktreeBranch === undefined ? {} : { worktreeBranch: namedWorktreeBranch }),
     worktreePath: recordedWorktreePath,
     startFromOrigin,
     customBranch,

@@ -1,0 +1,138 @@
+import { RepositoryPath, SessionId } from '@shared/types/brand'
+import type { SessionDetail } from '@shared/types/session'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { fireEvent, render, screen } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useComposerActionStore } from '@/features/composer/state/composer-action-store'
+import { useComposerStore } from '@/features/composer/state/composer-store'
+import { useSessionContextRow } from '@/features/git'
+import { useGitStore } from '@/features/git/state'
+import { usePreferencesStore } from '@/features/settings/state'
+import { RunTargetPicker } from '../RunTargetPicker'
+
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    mutateSessionControl: vi.fn().mockResolvedValue({
+      outcome: { effect: 'session-handed-off' },
+    }),
+  }),
+}))
+
+type PickerSession = Pick<
+  SessionDetail,
+  | 'workspaceKind'
+  | 'worktreePath'
+  | 'worktreeBaseRef'
+  | 'worktreeBranch'
+  | 'worktreeStartFromOrigin'
+>
+
+function SessionRunTargetPicker({
+  sessionId,
+  session,
+}: {
+  readonly sessionId: SessionId
+  readonly session: PickerSession
+}) {
+  const strip = useSessionContextRow({
+    sessionId,
+    projectPath: '/test/project',
+    isFirstMessage: true,
+    session,
+    defaultWorkspaceKind: 'worktree',
+  })
+  return <RunTargetPicker strip={strip} />
+}
+
+// Issue #796: after "Work on this" on a fork PR, the composer showed
+// `refs/openwaggle/change-requests/<n>` instead of the named local branch the agent commits to.
+describe('RunTargetPicker fork pull request branch', () => {
+  beforeEach(() => {
+    useComposerStore.setState(useComposerStore.getInitialState())
+    useComposerActionStore.setState(useComposerActionStore.getInitialState())
+    usePreferencesStore.setState({
+      ...usePreferencesStore.getInitialState(),
+      settings: { ...DEFAULT_SETTINGS, projectPath: '/test/project' },
+      isLoaded: true,
+    })
+    useGitStore.setState({
+      ...useGitStore.getInitialState(),
+      branchesRepositoryPath: RepositoryPath('/test/project'),
+      branches: {
+        currentBranch: 'main',
+        branches: [
+          {
+            name: 'main',
+            localName: 'main',
+            fullName: 'main',
+            isCurrent: true,
+            isRemote: false,
+            upstream: null,
+            ahead: 0,
+            behind: 0,
+          },
+          {
+            name: 'pr-8-patch',
+            localName: 'pr-8-patch',
+            fullName: 'pr-8-patch',
+            isCurrent: false,
+            isRemote: false,
+            upstream: null,
+            ahead: 0,
+            behind: 0,
+          },
+          {
+            name: 'develop',
+            localName: 'develop',
+            fullName: 'develop',
+            isCurrent: false,
+            isRemote: false,
+            upstream: null,
+            ahead: 0,
+            behind: 0,
+          },
+        ],
+      },
+    })
+  })
+
+  it('shows the named worktree branch instead of refs/openwaggle/change-requests/<n>', () => {
+    render(
+      <SessionRunTargetPicker
+        sessionId={SessionId('session-fork-pr-display')}
+        session={{
+          workspaceKind: 'worktree',
+          worktreePath: null,
+          worktreeBranch: 'pr-8-patch',
+          worktreeBaseRef: 'refs/openwaggle/change-requests/8',
+          worktreeStartFromOrigin: false,
+        }}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Run target: pr-8-patch' })).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /refs\/openwaggle\/change-requests\/8/ }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('replaces the pending named branch when the person explicitly picks another ref', () => {
+    render(
+      <SessionRunTargetPicker
+        sessionId={SessionId('session-fork-pr-override')}
+        session={{
+          workspaceKind: 'worktree',
+          worktreePath: null,
+          worktreeBranch: 'pr-8-patch',
+          worktreeBaseRef: 'refs/openwaggle/change-requests/8',
+          worktreeStartFromOrigin: false,
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run target: pr-8-patch' }))
+    fireEvent.click(screen.getByRole('button', { name: /^develop/ }))
+
+    expect(screen.getByRole('button', { name: 'Run target: develop' })).toBeInTheDocument()
+  })
+})

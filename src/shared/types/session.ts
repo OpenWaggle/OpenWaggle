@@ -93,7 +93,18 @@ export interface SessionLatestRunSummary {
   readonly updatedAt: number
 }
 
-export interface SessionSummary {
+interface SessionWorkspaceFields {
+  /** Workspace kind (ADR 0010); defaults to 'local'. */
+  readonly workspaceKind?: WorkspaceKind
+  /** Path of this session's Session worktree when in worktree mode. */
+  readonly worktreePath?: string | null
+  /** Named branch a managed worktree will be born on (e.g. from "Work on this"), when set. */
+  readonly worktreeBranch?: string
+  /** The Chat folder this Session works in; present only for a Chat (ADR 0076). */
+  readonly chatFolderPath?: string
+}
+
+export interface SessionSummary extends SessionWorkspaceFields {
   readonly id: SessionId
   readonly title: string
   readonly projectPath: string | null
@@ -105,11 +116,6 @@ export interface SessionSummary {
   readonly lastActiveBranchId?: SessionBranchId | null
   readonly branches?: readonly SessionBranch[]
   readonly treeUiState?: SessionTreeUiState | null
-  /** Resolves this session's working path, so per-session git state can be shown in lists. */
-  readonly workspaceKind?: WorkspaceKind
-  readonly worktreePath?: string | null
-  /** The Chat folder this Session works in; present only for a Chat (ADR 0076). */
-  readonly chatFolderPath?: string
   readonly lineage?: SessionLineageSummary
   readonly derivation?: SessionDerivationSummary
   /** Persisted Run settlement used to rebuild renderer status after reconnect. */
@@ -148,7 +154,7 @@ export interface SessionInterruptedRun {
   readonly interruptedAt: number
 }
 
-export interface SessionDetail extends SessionDetailReadWindow {
+export interface SessionDetail extends SessionDetailReadWindow, SessionWorkspaceFields {
   readonly id: SessionId
   readonly title: string
   /** Where the title came from (ADR 0043); absent where the store does not read it. */
@@ -161,12 +167,6 @@ export interface SessionDetail extends SessionDetailReadWindow {
   readonly archived?: boolean
   readonly createdAt: number
   readonly updatedAt: number
-  /** Workspace kind (ADR 0010); defaults to 'local'. */
-  readonly workspaceKind?: WorkspaceKind
-  /** Path of this session's Session worktree when in worktree mode. */
-  readonly worktreePath?: string | null
-  /** The Chat folder this Session works in; present only for a Chat (ADR 0076). */
-  readonly chatFolderPath?: string
   /** Set when this Session was a Chat the person moved to a project (ADR 0076). */
   readonly movedFromChat?: SessionMovedFromChat
   /** Chosen Worktree base ref for birth (ADR 0010); defaults to current branch. */

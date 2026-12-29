@@ -121,7 +121,7 @@ function resolveSelectedRunRef(
     )
     return selected?.branch ?? worktreeBranch ?? strip?.baseRef ?? null
   }
-  return worktreeBranch ?? strip?.baseRef ?? null
+  return worktreeBranch ?? strip?.worktreeBranch ?? strip?.baseRef ?? null
 }
 
 function resolveRunTargetView(input: {
@@ -132,7 +132,11 @@ function resolveRunTargetView(input: {
 }) {
   const isWorktree = input.strip?.workspaceKind === 'worktree'
   const isExistingWorktree = isWorktree && Boolean(input.strip?.existingWorkspaceId)
-  const isWorktreeBase = isWorktree && input.strip?.worktreePath == null && !isExistingWorktree
+  const isWorktreeBase =
+    isWorktree &&
+    input.strip?.worktreePath == null &&
+    !isExistingWorktree &&
+    !input.strip?.worktreeBranch
   const selectedRef = resolveSelectedRunRef(
     input.strip,
     isWorktree,
@@ -181,6 +185,13 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
 
   if (!controller.projectPath) return null
 
+  /*
+   * Once a worktree exists, the run target is the branch actually checked out inside
+   * it, which `controller.currentBranch` reports because status is keyed to this
+   * session's working path (ADR 0018). Before it exists there is no such branch yet,
+   * so the chip shows its named branch (e.g. from "Work on this") or the base ref
+   * the worktree will be forked from.
+   */
   const target = resolveRunTargetView({
     strip,
     worktreeBranch,

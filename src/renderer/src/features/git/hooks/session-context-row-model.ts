@@ -11,7 +11,11 @@ export interface UseSessionContextRowInput {
   readonly isFirstMessage: boolean
   readonly session: Pick<
     SessionDetail,
-    'workspaceKind' | 'worktreePath' | 'worktreeBaseRef' | 'worktreeStartFromOrigin'
+    | 'workspaceKind'
+    | 'worktreePath'
+    | 'worktreeBranch'
+    | 'worktreeBaseRef'
+    | 'worktreeStartFromOrigin'
   > | null
   readonly defaultWorkspaceKind: WorkspaceKind
   readonly defaultStartFromOrigin?: boolean
@@ -22,6 +26,7 @@ export interface SessionContextRowCoreState {
   readonly editable: boolean
   readonly workspaceKind: WorkspaceKind
   readonly baseRef: string | null
+  readonly worktreeBranch?: string
   readonly worktreePath: string | null
   readonly startFromOrigin: boolean
   readonly customBranch?: string | null
@@ -123,6 +128,10 @@ export function resolveEffectivePlan(
     override?.baseRef !== undefined
       ? override.baseRef
       : resolveDefaultBaseRef(session, workspaceKind, currentBranch, defaultBaseBranch)
+  const worktreeBranch =
+    override?.baseRef === undefined && workspaceKind === 'worktree'
+      ? session?.worktreeBranch
+      : undefined
   return {
     workspaceKind,
     baseRef,
@@ -133,5 +142,6 @@ export function resolveEffectivePlan(
       defaultStartFromOrigin,
     ),
     ...resolveWorktreeFields(workspaceKind, override),
+    ...(worktreeBranch === undefined ? {} : { worktreeBranch }),
   }
 }
