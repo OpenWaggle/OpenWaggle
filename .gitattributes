@@ -1,0 +1,2 @@
+# Check out text with LF on every OS, whatever core.autocrlf says, so file bytes match CI.
+* text=auto eol=lf
