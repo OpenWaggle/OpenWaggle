@@ -24,6 +24,7 @@ import {
   errorFindings,
   frameEndFinding,
   sourceErrorFinding,
+  unreadableSourceFinding,
 } from './visualization-check-findings'
 import type { VisualizationCheckBrowserLease } from './visualization-check-browser-lease'
 import {
@@ -71,34 +72,17 @@ export interface VisualizationCheckEngineDependencies {
   readonly answerPublicRequest?: (url: string) => CheckServedResponse | null
 }
 
-const UNREADABLE_MESSAGES = {
-  'invalid-path':
-    "The file is not inside this Session's folder or working directory, or is a link, or is not a regular file. Write it under the working directory or the Session's visualization folder and use its absolute path.",
-  missing: 'The file does not exist. Write it first, then check it by its absolute path.',
-  'too-large':
-    'The file is over 5 MB, so it cannot be shown. Load large data or images from an https URL.',
-  'read-failed': 'The file could not be read. Check its permissions and that it is a regular file.',
-  'session-missing': 'This Session no longer exists, so its files cannot be read.',
-} as const satisfies Record<
-  Extract<InlineVisualizationReadResult, { readonly status: 'unavailable' }>['reason'],
-  string
->
-
 function unreadableResult(
   request: VisualizationCheckEngineRequest,
-  reason: keyof typeof UNREADABLE_MESSAGES,
+  reason: Extract<InlineVisualizationReadResult, { readonly status: 'unavailable' }>['reason'],
   browser: VisualizationCheckBrowser,
 ) {
   const filename = filenameFinding(request.sourcePath)
-  const finding = {
-    severity: 'failure',
-    code: reason === 'too-large' ? 'source-too-large' : `source-${reason}`,
-    message: UNREADABLE_MESSAGES[reason],
-  } satisfies VisualizationCheckFinding
+  const finding = unreadableSourceFinding(reason)
   const result: VisualizationCheckResult = {
     status: 'failed',
     sourceSha256: EMPTY_SHA256,
-    findings: filename === null ? [finding] : [filename],
+    findings: filename === null ? [finding] : [filename, finding],
     errors: [],
     renders: [],
     browser,
@@ -140,13 +124,13 @@ function renderOf(rendered: RenderedVisualization) {
     0,
     Math.ceil(rendered.snapshot?.height ?? rendered.probe?.scrollHeight ?? 0),
   )
+  const screenshot =
+    rendered.screenshotBase64 === undefined ? {} : { screenshotBase64: rendered.screenshotBase64 }
   return {
     width: rendered.width,
     appearance: rendered.appearance,
     contentHeight,
-    ...(rendered.screenshotBase64 === undefined
-      ? {}
-      : { screenshotBase64: rendered.screenshotBase64 }),
+    ...screenshot,
   } satisfies VisualizationCheckRender
 }
 
@@ -223,15 +207,17 @@ export function makeVisualizationCheckEngine(dependencies: VisualizationCheckEng
   const timing = dependencies.timing ?? DEFAULT_VISUALIZATION_CHECK_TIMING
 
   async function check(request: VisualizationCheckEngineRequest) {
-    const [source, lease] = await Promise.all([
-      dependencies.readSource({
-        sessionId: request.sessionId,
-        sourcePath: request.sourcePath,
-      }),
-      dependencies.acquireBrowser(),
-    ])
-    const browser = browserState(lease)
-    if (source.status !== 'loaded') return unreadableResult(request, source.reason, browser)
+    const source = await dependencies.readSource({
+      sessionId: request.sessionId,
+      sourcePath: request.sourcePath,
+    })
+    if (source.status !== 'loaded') {
+      return unreadableResult(request, source.reason, {
+        state: 'unavailable',
+        reason: 'Source was not readable, so the browser was not started.',
+      })
+    }
+    const lease = await dependencies.acquireBrowser()
     const reference = visualizationReferenceLine({
       sourcePath: request.sourcePath,
       ...(request.title === undefined ? {} : { title: request.title }),
@@ -245,27 +231,49 @@ export function makeVisualizationCheckEngine(dependencies: VisualizationCheckEng
       }),
       ...(reference.finding === undefined ? [] : [reference.finding]),
     ]
-    const renders =
-      lease.state === 'ready' ? await renderAll(lease, source.contents, request) : NO_RENDERS
-    const errors = errorsOf(renders)
+    const rendered = await renderSafely(lease, source.contents, request)
+    const errors = errorsOf(rendered.renders)
     const findings = withoutDuplicates([
       ...staticFindings,
       ...errorFindings(errors),
-      ...renderFindings(renders),
+      ...renderFindings(rendered.renders),
     ])
     const failed = findings.some((finding) => finding.severity === 'failure')
-    const ended = firstEnd(renders)
-    const result: VisualizationCheckResult = {
-      status: failed ? 'failed' : lease.state === 'ready' ? 'clean' : 'static-only',
+    const ended = firstEnd(rendered.renders)
+    return {
+      status: failed ? 'failed' : rendered.completed ? 'clean' : 'static-only',
       sourceSha256: sha256(source.contents, 'hex'),
       findings,
       errors,
       ...(ended === null ? {} : { wouldEnd: ended }),
-      renders: renders.map(renderOf),
-      browser,
+      renders: rendered.renders.map(renderOf),
+      browser: rendered.browser,
       ...(failed || reference.line === undefined ? {} : { referenceLine: reference.line }),
+    } satisfies VisualizationCheckResult
+  }
+
+  async function renderSafely(
+    lease: VisualizationCheckBrowserLease,
+    contents: string,
+    request: VisualizationCheckEngineRequest,
+  ) {
+    if (lease.state !== 'ready') {
+      return { renders: NO_RENDERS, browser: browserState(lease), completed: false }
     }
-    return result
+    try {
+      return {
+        renders: await renderAll(lease, contents, request),
+        browser: browserState(lease),
+        completed: true,
+      }
+    } catch (error) {
+      const reason = `The check browser stopped while rendering: ${error instanceof Error ? error.message : String(error)}`
+      return {
+        renders: NO_RENDERS,
+        browser: { state: 'unavailable', reason } satisfies VisualizationCheckBrowser,
+        completed: false,
+      }
+    }
   }
 
   async function renderAll(

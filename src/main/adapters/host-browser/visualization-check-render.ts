@@ -3,7 +3,12 @@ import type { VisualizationCheckAppearance } from '@shared/types/inline-visualiz
 import type { Browser, Frame, Page } from 'playwright-core'
 import { sleep, within } from './visualization-check-async'
 import { type RequestWatch, routeRequests, watchRequests } from './visualization-check-requests'
-import { CHECK_PAGE_ORIGIN, CHECK_UNRESPONSIVE_MS } from './visualization-check-host-page'
+import {
+  CHECK_HEARTBEAT_MS,
+  CHECK_LOAD_CAP_MS,
+  CHECK_PAGE_ORIGIN,
+  CHECK_UNRESPONSIVE_MS,
+} from './visualization-check-host-page'
 import { type CheckServedResponse, type CheckServedSite } from './visualization-check-routing'
 import {
   pingVisualizationCheckHost,
@@ -30,6 +35,7 @@ export interface VisualizationCheckTiming {
   readonly callMs: number
   readonly unresponsiveMs: number
   readonly heartbeatMs: number
+  readonly loadCapMs?: number
 }
 
 const DEFAULT_QUIET_MS = 400
@@ -41,7 +47,8 @@ export const DEFAULT_VISUALIZATION_CHECK_TIMING = {
   settleMs: 700,
   callMs: 12_000,
   unresponsiveMs: CHECK_UNRESPONSIVE_MS,
-  heartbeatMs: 5_000,
+  heartbeatMs: CHECK_HEARTBEAT_MS,
+  loadCapMs: CHECK_LOAD_CAP_MS,
 } as const satisfies VisualizationCheckTiming
 
 const POLL_MS = 50
@@ -92,9 +99,10 @@ function frameOf(page: Page) {
   return page.frames().find((frame) => frame.parentFrame() === page.mainFrame()) ?? null
 }
 
-/** Polls the host page until the frame is ready or ended, or the deadline passes. */
+/** Polls the host page until the frame is ready or ended, or the load cap plus grace passes. */
 async function waitForReadyOrEnd(page: Page, input: RenderInput) {
-  const deadline = Date.now() + input.timing.unresponsiveMs + input.timing.readyGraceMs
+  const loadCapMs = input.timing.loadCapMs ?? CHECK_LOAD_CAP_MS
+  const deadline = Date.now() + loadCapMs + input.timing.readyGraceMs
   while (Date.now() < deadline) {
     const snapshot = await readSnapshot(page, input.timing.callMs)
     if (snapshot === null) return null
@@ -210,9 +218,10 @@ export async function renderVisualization(input: RenderInput, frameId: string) {
       lucide: input.lucide,
       unresponsiveMs: timing.unresponsiveMs,
       heartbeatMs: timing.heartbeatMs,
+      loadCapMs: timing.loadCapMs ?? CHECK_LOAD_CAP_MS,
     }
     const requests = watchRequests(page)
-    const refusals = await routeRequests(page, input, site)
+    const refusals = await routeRequests(context, input, site)
     await page.goto(`${CHECK_PAGE_ORIGIN}/`, { waitUntil: 'commit', timeout: timing.callMs })
     const { snapshot, probe } = await observe(page, requests, input)
     const height = snapshot?.height ?? probe?.scrollHeight ?? 0

@@ -35,6 +35,7 @@ export interface CheckServedSite {
   readonly lucide: { readonly body: string; readonly digest: string }
   readonly unresponsiveMs?: number
   readonly heartbeatMs?: number
+  readonly loadCapMs?: number
 }
 
 const NOT_FOUND: CheckServedResponse = { status: 404, headers: {}, body: '' }
@@ -68,6 +69,7 @@ function pageResponse(site: CheckServedSite, path: string) {
         appearance: site.appearance,
         ...(site.unresponsiveMs === undefined ? {} : { unresponsiveMs: site.unresponsiveMs }),
         ...(site.heartbeatMs === undefined ? {} : { heartbeatMs: site.heartbeatMs }),
+        ...(site.loadCapMs === undefined ? {} : { loadCapMs: site.loadCapMs }),
       }),
     } satisfies CheckServedResponse
   }

@@ -1,7 +1,9 @@
 import { createHash } from 'node:crypto'
 import { SessionId } from '@shared/types/brand'
 import type { InlineVisualizationReadResult } from '@shared/types/inline-visualization'
-import { describe, expect, it } from 'vitest'
+import { fromPartial } from '@total-typescript/shoehorn'
+import type { Browser, BrowserContext, Page } from 'playwright-core'
+import { describe, expect, it, vi } from 'vitest'
 import { makeVisualizationCheckEngine } from '../visualization-check-engine'
 import type { VisualizationCheckBrowserLease } from '../visualization-check-browser-lease'
 
@@ -14,14 +16,15 @@ function engineFor(options: {
   readonly source: InlineVisualizationReadResult
 }) {
   const reads: { sessionId: string; sourcePath: string }[] = []
+  const acquireBrowser = vi.fn(() => Promise.resolve(options.lease))
   const engine = makeVisualizationCheckEngine({
-    acquireBrowser: () => Promise.resolve(options.lease),
+    acquireBrowser,
     readSource: (request) => {
       reads.push(request)
       return Promise.resolve(options.source)
     },
   })
-  return { engine, reads }
+  return { engine, reads, acquireBrowser }
 }
 
 function loaded(contents: string) {
@@ -99,16 +102,83 @@ describe('the Visualization check without a browser', () => {
     )
   })
 
-  it('fails a file name the frame cannot show, whatever the read said', async () => {
-    const { engine } = engineFor({
+  it('preserves static failures and returns unavailable when the browser crashes during render', async () => {
+    const newContextFailure = fromPartial<Browser>({
+      newContext: vi.fn(async () => {
+        throw new Error('target closed')
+      }),
+    })
+    const gotoFailure = fromPartial<Browser>({
+      newContext: vi.fn(async () =>
+        fromPartial<BrowserContext>({
+          newPage: vi.fn(async () =>
+            fromPartial<Page>({
+              on: vi.fn(),
+              goto: vi.fn(async () => {
+                throw new Error('browser crashed during goto')
+              }),
+            }),
+          ),
+          route: vi.fn(async () => undefined),
+          routeWebSocket: vi.fn(async () => undefined),
+          close: vi.fn(async () => undefined),
+        }),
+      ),
+    })
+
+    for (const browser of [newContextFailure, gotoFailure]) {
+      const { engine } = engineFor({
+        lease: { state: 'ready', browser },
+        source: loaded('<div id="a" style="height:100vh"></div>'),
+      })
+
+      const result = await engine.check({ sessionId: SESSION, sourcePath: SOURCE_PATH })
+
+      expect(result.status).toBe('failed')
+      expect(result.browser.state).toBe('unavailable')
+      expect(result.findings.map((finding) => finding.code)).toContain('viewport-height-unit')
+      expect(result.renders).toEqual([])
+    }
+
+    const { engine: cleanEngine } = engineFor({
+      lease: { state: 'ready', browser: newContextFailure },
+      source: loaded(FRAGMENT),
+    })
+    const cleanResult = await cleanEngine.check({ sessionId: SESSION, sourcePath: SOURCE_PATH })
+    expect(cleanResult.status).toBe('static-only')
+    expect(cleanResult.browser.state).toBe('unavailable')
+  })
+
+  it('reports both the bad file name and the read failure when unreadable', async () => {
+    const { engine: invalidPathEngine, acquireBrowser: acquireInvalid } = engineFor({
       lease: { state: 'unavailable', reason: 'x' },
       source: { status: 'unavailable', reason: 'invalid-path' },
     })
 
-    const result = await engine.check({ sessionId: SESSION, sourcePath: '/work/My Chart.html' })
+    const invalidResult = await invalidPathEngine.check({
+      sessionId: SESSION,
+      sourcePath: '/work/My Chart.html',
+    })
 
-    expect(result.status).toBe('failed')
-    expect(result.findings.map((finding) => finding.code)).toEqual(['invalid-filename'])
+    expect(invalidResult.status).toBe('failed')
+    expect(invalidResult.findings.map((finding) => finding.code)).toEqual([
+      'invalid-filename',
+      'source-invalid-path',
+    ])
+    expect(acquireInvalid).not.toHaveBeenCalled()
+
+    const { engine: missingEngine } = engineFor({
+      lease: { state: 'unavailable', reason: 'x' },
+      source: { status: 'unavailable', reason: 'missing' },
+    })
+    const missingResult = await missingEngine.check({
+      sessionId: SESSION,
+      sourcePath: '/work/My Chart.html',
+    })
+    expect(missingResult.findings.map((finding) => finding.code)).toEqual([
+      'invalid-filename',
+      'source-missing',
+    ])
   })
 })
 
@@ -119,18 +189,23 @@ describe('the Visualization check of a source it cannot read', () => {
     ['too-large', 'source-too-large'],
     ['read-failed', 'source-read-failed'],
     ['session-missing', 'source-session-missing'],
-  ] as const)('fails with a fix when the read says %s', async (reason, code) => {
-    const { engine } = engineFor({
-      lease: { state: 'unavailable', reason: 'x' },
-      source: { status: 'unavailable', reason },
-    })
+  ] as const)(
+    'fails with a fix when the read says %s, without acquiring the browser',
+    async (reason, code) => {
+      const { engine, acquireBrowser } = engineFor({
+        lease: { state: 'unavailable', reason: 'x' },
+        source: { status: 'unavailable', reason },
+      })
 
-    const result = await engine.check({ sessionId: SESSION, sourcePath: SOURCE_PATH })
+      const result = await engine.check({ sessionId: SESSION, sourcePath: SOURCE_PATH })
 
-    expect(result.status).toBe('failed')
-    expect(result.findings).toHaveLength(1)
-    expect(result.findings[0]).toMatchObject({ severity: 'failure', code })
-    expect(result.referenceLine).toBeUndefined()
-    expect(result.renders).toEqual([])
-  })
+      expect(acquireBrowser).not.toHaveBeenCalled()
+      expect(result.status).toBe('failed')
+      expect(result.findings).toHaveLength(1)
+      expect(result.findings[0]).toMatchObject({ severity: 'failure', code })
+      expect(result.browser.state).toBe('unavailable')
+      expect(result.referenceLine).toBeUndefined()
+      expect(result.renders).toEqual([])
+    },
+  )
 })

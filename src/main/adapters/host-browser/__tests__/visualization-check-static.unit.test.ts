@@ -80,6 +80,36 @@ describe('the static rules of the Visualization check', () => {
         )
       },
     )
+
+    it('ignores viewport-like units outside CSS contexts (HTML text, SVG labels, script data)', () => {
+      const markup = [
+        '<div id="a">',
+        '  <p>Peak rating: 50Vmax at 3.3Vb</p>',
+        '  <p>avoid 100vh in CSS</p>',
+        '  <svg><text>50Vmax 3.3Vb</text></svg>',
+        '  <style>/* 100vh in a comment */ .x { height: 200px; }</style>',
+        '  <script>const notes = ["50Vmax", "3.3Vb", "avoid 100vh"];</script>',
+        '</div>',
+      ].join('\n')
+      expect(codesOf(markup)).not.toContain('viewport-height-unit')
+    })
+
+    it('reports accurate 1-based line numbers for style blocks, inline style attributes, and JS style assignments', () => {
+      const inStyleBlock = findingsOf(
+        '<div id="a"></div>\n\n<style>.x { height: 100vh; }</style>',
+      ).find((entry) => entry.code === 'viewport-height-unit')
+      expect(inStyleBlock?.line).toBe(3)
+
+      const inInlineStyle = findingsOf(
+        '<div id="a">\n  <div style="min-height: 80dvh"></div>\n</div>',
+      ).find((entry) => entry.code === 'viewport-height-unit')
+      expect(inInlineStyle?.line).toBe(2)
+
+      const inJsStyle = findingsOf(
+        '<div id="a"></div>\n<script>\nconst el = document.getElementById("a");\nel.style.height = "60svh";\n</script>',
+      ).find((entry) => entry.code === 'viewport-height-unit')
+      expect(inJsStyle?.line).toBe(4)
+    })
   })
 
   describe('a full document instead of a fragment', () => {
@@ -156,6 +186,8 @@ describe('the static rules of the Visualization check', () => {
       '<style>@import url("https://10.0.0.5/a.css");</style>',
       '<script>fetch("https://169.254.169.254/latest")</script>',
       '<script>fetch("http://printer.local/status")</script>',
+      '<script>fetch(`https://localhost`)</script>',
+      '<script>fetch(`https://127.0.0.1`)</script>',
       '<div style="background:url(https://[::1]/a.png)"></div>',
     ])('fail on a local address in %s', (markup) => {
       expect(codesOf(`<div id="a"></div>${markup}`)).toContain('local-address-url')

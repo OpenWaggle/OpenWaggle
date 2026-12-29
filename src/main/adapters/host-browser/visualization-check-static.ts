@@ -1,6 +1,7 @@
 import type { VisualizationCheckFinding } from '@shared/types/inline-visualization-check'
 import { parseInlineVisualizationReference } from '@shared/utils/inline-visualization'
 import { isLocalNetworkHostname } from '@shared/utils/local-network-address'
+import { viewportUnitFinding } from './visualization-check-viewport-units'
 
 /**
  * The rules of a Visualization check that need no browser (ADR 0111). They run first and also
@@ -11,7 +12,6 @@ import { isLocalNetworkHostname } from '@shared/utils/local-network-address'
 export const VISUALIZATION_FILENAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*\.html$/
 const WARN_SOURCE_BYTES = 1024 * 1024
 const FAIL_SOURCE_BYTES = 5 * 1024 * 1024
-const VIEWPORT_HEIGHT_UNIT = /(?<![\w.-])(?:\d+\.?\d*|\.\d+)(?:vh|dvh|svh|lvh|vb|vmax)(?![\w-])/giu
 const DOCUMENT_TAGS = [
   { pattern: /<!doctype\b/iu, label: '<!doctype html>' },
   { pattern: /<html[\s>]/iu, label: '<html>' },
@@ -20,7 +20,7 @@ const DOCUMENT_TAGS = [
 const SCRIPT_OR_STYLE_BLOCK = /<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/giu
 const ESCAPED_QUOTE_IN_TAG = /<[a-z][^<>]*\\"/iu
 const ESCAPED_NEWLINE_BETWEEN_TAGS = /(?:>\s*\\n\s*<|>\s*\\n|\\n\s*<)/u
-const URL_TEXT = String.raw`https?:\/\/[^\s"'<>)\\]+`
+const URL_TEXT = String.raw`https?:\/\/[^\s"'\x60<>)\\]+`
 const RESOURCE_URL_PATTERNS = [
   new RegExp(String.raw`\bsrc\s*=\s*["']?(?<url>${URL_TEXT})`, 'giu'),
   new RegExp(String.raw`<link\b[^>]*\bhref\s*=\s*["']?(?<url>${URL_TEXT})`, 'giu'),
@@ -77,20 +77,6 @@ function sizeFinding(sizeBytes: number) {
 
 function megabytes(bytes: number) {
   return (bytes / WARN_SOURCE_BYTES).toFixed(1)
-}
-
-function viewportUnitFinding(contents: string) {
-  VIEWPORT_HEIGHT_UNIT.lastIndex = 0
-  const first = VIEWPORT_HEIGHT_UNIT.exec(contents)
-  if (first === null) return null
-  VIEWPORT_HEIGHT_UNIT.lastIndex = 0
-  const uses = contents.match(VIEWPORT_HEIGHT_UNIT)?.length ?? 1
-  return {
-    severity: 'failure',
-    code: 'viewport-height-unit',
-    line: lineOf(contents, first.index),
-    message: `"${first[0]}" (${String(uses)} use${uses === 1 ? '' : 's'}) sizes the page from the viewport height. The frame is as tall as its content, so the page chases its own height. Use a fixed px height, an aspect-ratio, or let the content set the height (min-height in px is fine).`,
-  } satisfies VisualizationCheckFinding
 }
 
 function fullDocumentFinding(contents: string) {

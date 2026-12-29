@@ -1,6 +1,7 @@
 import type {
   InlineVisualizationFrameEndReason,
   InlineVisualizationFrameError,
+  InlineVisualizationReadResult,
 } from '@shared/types/inline-visualization'
 import type { VisualizationCheckFinding } from '@shared/types/inline-visualization-check'
 
@@ -113,6 +114,29 @@ export function sourceErrorFinding(reason: string) {
     severity: 'failure',
     code: 'source-unavailable',
     message: `The frame was told the source could not be read (${reason}).`,
+  } satisfies VisualizationCheckFinding
+}
+
+type UnreadableSourceReason = Extract<
+  InlineVisualizationReadResult,
+  { readonly status: 'unavailable' }
+>['reason']
+
+const UNREADABLE_MESSAGES = {
+  'invalid-path':
+    "The file is not inside this Session's folder or working directory, or is a link, or is not a regular file. Write it under the working directory or the Session's visualization folder and use its absolute path.",
+  missing: 'The file does not exist. Write it first, then check it by its absolute path.',
+  'too-large':
+    'The file is over 5 MB, so it cannot be shown. Load large data or images from an https URL.',
+  'read-failed': 'The file could not be read. Check its permissions and that it is a regular file.',
+  'session-missing': 'This Session no longer exists, so its files cannot be read.',
+} as const satisfies Record<UnreadableSourceReason, string>
+
+export function unreadableSourceFinding(reason: UnreadableSourceReason) {
+  return {
+    severity: 'failure',
+    code: reason === 'too-large' ? 'source-too-large' : `source-${reason}`,
+    message: UNREADABLE_MESSAGES[reason],
   } satisfies VisualizationCheckFinding
 }
 

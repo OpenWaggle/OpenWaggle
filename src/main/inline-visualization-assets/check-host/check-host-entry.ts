@@ -13,6 +13,7 @@ interface VisualizationCheckHostApi {
 
 const DEFAULT_UNRESPONSIVE_MS = 10_000
 const DEFAULT_HEARTBEAT_MS = 5_000
+const DEFAULT_LOAD_CAP_MS = 60_000
 
 function numberData(element: HTMLElement | null, name: string, fallback: number) {
   const value = Number(element?.dataset[name])
@@ -51,6 +52,7 @@ function startVisualizationCheckHost() {
     },
     unresponsiveMs: numberData(script, 'unresponsiveMs', DEFAULT_UNRESPONSIVE_MS),
     heartbeatMs: numberData(script, 'heartbeatMs', DEFAULT_HEARTBEAT_MS),
+    loadCapMs: numberData(script, 'loadCapMs', DEFAULT_LOAD_CAP_MS),
     postToFrame: (message) => frameWindow?.postMessage(message, '*'),
     theme: themeData(script),
   })

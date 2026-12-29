@@ -17,6 +17,7 @@ export const CHECK_HOST_SCRIPT_URL = `${CHECK_PAGE_ORIGIN}/check-host.js`
 /** The host's own limits (inline-visualization-frame-liveness.ts). */
 export const CHECK_UNRESPONSIVE_MS = 10_000
 export const CHECK_HEARTBEAT_MS = 5_000
+export const CHECK_LOAD_CAP_MS = 60_000
 
 export function checkFrameOrigin(frameId: string) {
   return `https://frame-${frameId}.${CHECK_FRAME_SUFFIX}`
@@ -36,6 +37,7 @@ export function checkHostPage(input: {
   readonly appearance: VisualizationCheckAppearance
   readonly unresponsiveMs?: number
   readonly heartbeatMs?: number
+  readonly loadCapMs?: number
 }) {
   const theme = JSON.stringify(visualizationCheckTheme(input.appearance))
   const background = VISUALIZATION_THEME_VALUES[input.appearance]['--color-bg']
@@ -45,6 +47,7 @@ export function checkHostPage(input: {
     `data-theme="${escapeHtmlAttribute(theme)}"`,
     `data-unresponsive-ms="${String(input.unresponsiveMs ?? CHECK_UNRESPONSIVE_MS)}"`,
     `data-heartbeat-ms="${String(input.heartbeatMs ?? CHECK_HEARTBEAT_MS)}"`,
+    `data-load-cap-ms="${String(input.loadCapMs ?? CHECK_LOAD_CAP_MS)}"`,
   ].join(' ')
   return `<!doctype html><html style="color-scheme:${input.appearance}"><head><meta charset="utf-8"><style>html,body{margin:0;background:${background}}</style></head><body><script ${attributes}></script></body></html>`
 }

@@ -207,6 +207,7 @@ export function makeHostBrowserInstall(input: HostBrowserInstallInput) {
         Effect.flatMap((exit) =>
           Effect.sync(() => {
             if (exit._tag === 'Success') {
+              failure.reason = null
               state = { kind: 'installed', executable: exit.value }
               logger.info('Downloaded the Host browser', { title: browser.title })
             } else {
@@ -221,6 +222,7 @@ export function makeHostBrowserInstall(input: HostBrowserInstallInput) {
     const startDownload = (browser: PlaywrightBrowserPlan) =>
       Effect.suspend(() => {
         if (state.kind !== 'idle') return Effect.void
+        failure.reason = null
         const installing: InstallState & { kind: 'installing' } = {
           kind: 'installing',
           title: browser.title,

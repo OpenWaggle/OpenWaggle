@@ -137,7 +137,7 @@ export const EVAL_TOOLS = [
         title: { type: 'string' },
         mode: { type: 'string', enum: ['wide'] },
         widths: { type: 'array', items: { type: 'number' } },
-        appearance: { type: 'string', enum: ['light', 'dark'] },
+        appearance: { type: 'string', enum: ['light', 'dark', 'both'] },
       },
       required: ['path'],
     },

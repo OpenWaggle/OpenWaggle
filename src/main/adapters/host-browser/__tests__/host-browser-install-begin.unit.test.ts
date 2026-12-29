@@ -146,4 +146,28 @@ describe('beginning the Host browser download without waiting for it', () => {
     expect(began.kind).toBe('failed')
     expect(began.kind === 'failed' ? began.reason : '').toContain('no Chrome Headless Shell build')
   })
+
+  it('clears a stale failure reason once a later download starts and succeeds', async () => {
+    const { directory, stagingPath } = await folders()
+    const fake = fakeInstaller(directory, ['fails', 'succeeds', 'succeeds'])
+
+    const afterRemoval = await run(
+      Effect.gen(function* () {
+        const install = yield* makeHostBrowserInstall({ installer: fake.installer, stagingPath })
+        yield* Deferred.succeed(fake.release, undefined)
+        // First download fails through executable(), leaving failure.reason set without begin() reading it.
+        yield* install.executable(() => undefined).pipe(Effect.ignore)
+        // Second download succeeds through executable(), clearing failure.reason.
+        yield* install.executable(() => undefined)
+        // If the browser is later removed from disk, begin() restarts instead of reporting the stale error.
+        yield* Effect.promise(() => fs.rm(directory, { recursive: true, force: true }))
+        const restarted = yield* install.begin
+        yield* Effect.sleep(POLL_MS)
+        return restarted
+      }),
+    )
+
+    expect(afterRemoval.kind).toBe('installing')
+    expect(fake.downloads()).toBe(3)
+  })
 })

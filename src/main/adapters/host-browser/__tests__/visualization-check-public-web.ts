@@ -84,6 +84,54 @@ const RESPONSES = new Map<string, CheckServedResponse>([
   ],
   ['https://cdn.example.test/missing.js', { status: 404, headers: {}, body: 'not found' }],
   [
+    'https://cdn.example.test/missing-module.js',
+    {
+      status: 404,
+      headers: { 'access-control-allow-origin': '*' },
+      body: 'not found',
+    },
+  ],
+  [
+    'https://cdn.example.test/redirect-http-local',
+    {
+      status: 302,
+      headers: { location: 'http://127.0.0.1:8443/admin' },
+      body: '',
+    },
+  ],
+  [
+    'https://cdn.example.test/redirect-https-local',
+    {
+      status: 302,
+      headers: { location: 'https://127.0.0.1:8443/admin' },
+      body: '',
+    },
+  ],
+  [
+    'https://cdn.example.test/redirect-http-downgrade',
+    {
+      status: 302,
+      headers: { location: 'http://cdn.example.test/plain.js' },
+      body: '',
+    },
+  ],
+  [
+    'https://cdn.example.test/redirect-relative',
+    {
+      status: 302,
+      headers: { location: '/redirect-target.json' },
+      body: '',
+    },
+  ],
+  [
+    'https://cdn.example.test/redirect-target.json',
+    {
+      status: 200,
+      headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' },
+      body: JSON.stringify({ ok: true }),
+    },
+  ],
+  [
     'https://elsewhere.example.test/',
     {
       status: 200,

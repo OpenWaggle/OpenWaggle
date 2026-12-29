@@ -8,6 +8,7 @@ const PREFIX = 'openwaggle:inline-visualization:'
 const CAPABILITY = 'a'.repeat(32)
 const UNRESPONSIVE_MS = 10_000
 const HEARTBEAT_MS = 5_000
+const LOAD_CAP_MS = 60_000
 
 /** Timers that fire only when the test advances the clock. */
 function fakeClock() {
@@ -100,6 +101,43 @@ describe("the check page's rules for a frame", () => {
     send('bootstrap')
 
     clock.advance(UNRESPONSIVE_MS - 1)
+    expect(checkHost.snapshot().endReason).toBeNull()
+    clock.advance(1)
+
+    expect(checkHost.snapshot().endReason).toBe('unresponsive')
+  })
+
+  it('keeps a slow script alive past unresponsiveMs while it answers heartbeats, then becomes ready', () => {
+    const { checkHost, clock, posted, send } = host()
+    checkHost.begin()
+    send('bootstrap')
+
+    clock.advance(HEARTBEAT_MS)
+    expect(posted).toEqual([{ type: `${PREFIX}health-check` }])
+    send('pong')
+
+    clock.advance(HEARTBEAT_MS)
+    expect(posted).toHaveLength(2)
+    send('pong')
+
+    clock.advance(HEARTBEAT_MS)
+    expect(checkHost.snapshot().endReason).toBeNull()
+    send('ready')
+
+    expect(checkHost.snapshot()).toMatchObject({ ready: true, endReason: null })
+  })
+
+  it('ends a frame that keeps answering pong without ever becoming ready once loadCapMs elapses', () => {
+    const { checkHost, clock, send } = host()
+    checkHost.begin()
+    send('bootstrap')
+
+    for (let elapsed = HEARTBEAT_MS; elapsed < LOAD_CAP_MS; elapsed += HEARTBEAT_MS) {
+      clock.advance(HEARTBEAT_MS)
+      expect(checkHost.snapshot().endReason).toBeNull()
+      send('pong')
+    }
+    clock.advance(HEARTBEAT_MS - 1)
     expect(checkHost.snapshot().endReason).toBeNull()
     clock.advance(1)
 

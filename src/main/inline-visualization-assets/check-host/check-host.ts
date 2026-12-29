@@ -21,6 +21,7 @@ const MAX_ERROR_MESSAGE_LENGTH = 300
 const MAX_ERROR_URL_LENGTH = 500
 const MAX_ERROR_TYPE_LENGTH = 40
 const MAX_KEPT_ERRORS = 50
+const DEFAULT_LOAD_CAP_MS = 60_000
 const ERROR_KINDS = new Set([
   'script-error',
   'unhandled-rejection',
@@ -39,6 +40,7 @@ export interface CheckHostOptions {
   readonly timers: CheckHostTimers
   readonly unresponsiveMs: number
   readonly heartbeatMs: number
+  readonly loadCapMs?: number
   /** Sends a trusted message to the frame (`postMessage` on its window). */
   readonly postToFrame: (message: unknown) => void
   /** The host theme the frame is sent whenever it says it is ready. */
@@ -115,12 +117,15 @@ function boundedHeight(value: unknown) {
 
 /**
  * The host's liveness rules for one frame (inline-visualization-frame-liveness.ts): a deadline
- * from before the document loads, re-armed when the runtime starts and cleared on `ready`, then a
- * heartbeat whose unanswered ping ends the frame after the same deadline.
+ * from before the document loads, re-armed by bootstrap and every authenticated message before
+ * `ready` (including `pong` answers to the heartbeat started at bootstrap), capped overall by
+ * `loadCapMs`. `ready` clears both; after that an unanswered heartbeat ends the frame.
  */
 function createLiveness(options: CheckHostOptions, onUnresponsive: () => void) {
   const { timers } = options
+  const loadCapMs = options.loadCapMs ?? DEFAULT_LOAD_CAP_MS
   let deadline: unknown = null
+  let loadCap: unknown = null
   let heartbeat: unknown = null
   let pingPending = false
   let pingsAnswered = 0
@@ -131,48 +136,73 @@ function createLiveness(options: CheckHostOptions, onUnresponsive: () => void) {
     timers.clearTimeout(deadline)
     deadline = null
   }
+  const clearLoadCap = () => {
+    if (loadCap === null) return
+    timers.clearTimeout(loadCap)
+    loadCap = null
+  }
+  const stop = () => {
+    clearDeadline()
+    clearLoadCap()
+    if (heartbeat !== null) timers.clearInterval(heartbeat)
+    heartbeat = null
+    pingPending = false
+  }
+  const expire = () => {
+    stop()
+    onUnresponsive()
+  }
   const armDeadline = () => {
     clearDeadline()
-    deadline = timers.setTimeout(() => {
-      deadline = null
-      onUnresponsive()
-    }, options.unresponsiveMs)
+    deadline = timers.setTimeout(expire, options.unresponsiveMs)
   }
   const pingNow = () => {
-    if (!pingPending) {
+    if (ready && !pingPending) {
       pingPending = true
       armDeadline()
     }
     options.postToFrame({ type: `${MESSAGE_PREFIX}health-check` })
   }
+  const startHeartbeat = () => {
+    if (heartbeat !== null) return
+    heartbeat = timers.setInterval(pingNow, options.heartbeatMs)
+  }
 
   return {
-    begin: armDeadline,
-    /** The runtime started: its page gets the deadline over again until it is ready. */
-    bootstrapped: () => {
-      if (!ready) armDeadline()
+    begin: () => {
+      stop()
+      ready = false
+      armDeadline()
+      loadCap = timers.setTimeout(expire, loadCapMs)
     },
-    /** The page is ready; the first time, the heartbeat starts. */
+    /** The runtime started: its page gets the deadline over again and a heartbeat every 5 s. */
+    bootstrapped: () => {
+      if (ready) return
+      armDeadline()
+      startHeartbeat()
+    },
+    /** The page is ready; clears both load deadlines and ensures the heartbeat runs. */
     ready: () => {
       if (ready) return
       ready = true
       clearDeadline()
-      heartbeat = timers.setInterval(pingNow, options.heartbeatMs)
+      clearLoadCap()
+      pingPending = false
+      startHeartbeat()
     },
-    /** Any authenticated message proves the frame runs, so it answers a pending ping. */
+    /** Any authenticated message proves the frame runs: re-arms load deadline or answers a ping. */
     alive: () => {
+      if (!ready) {
+        if (deadline !== null) armDeadline()
+        return
+      }
       if (!pingPending) return
       pingPending = false
       pingsAnswered += 1
       clearDeadline()
     },
     pingNow,
-    stop: () => {
-      clearDeadline()
-      if (heartbeat !== null) timers.clearInterval(heartbeat)
-      heartbeat = null
-      pingPending = false
-    },
+    stop,
     state: () => ({ pingsAnswered, pingPending, ready }),
   }
 }
