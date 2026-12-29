@@ -38,7 +38,7 @@
       "quantum": 65536
     },
     "main.startup.cli-node.bytes": {
-      "value": 9568256,
+      "value": 9633792,
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
@@ -58,7 +58,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5456,
+      "value": 5472,
       "quantum": 16
     },
     "main.startup.package-modules": {

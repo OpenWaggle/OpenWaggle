@@ -262,11 +262,11 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // tightened main startup headroom, the new visualization telemetry contract, frame guard, and
   // local-network IP classifier cross one quantum on main startup bytes and module count.
   { name: 'renderer.chat-surface.bytes', from: 942_080, to: 933_888 },
-  { name: 'main.startup.gui.bytes', from: 10_354_688, to: 10_420_224 },
-  { name: 'main.startup.session-host.bytes', from: 10_354_688, to: 10_420_224 },
-  { name: 'main.startup.hive.bytes', from: 10_354_688, to: 10_420_224 },
-  { name: 'main.startup.run.bytes', from: 10_354_688, to: 10_420_224 },
-  { name: 'main.startup.mcp.bytes', from: 10_354_688, to: 10_420_224 },
+  ...STARTUP_ENTRIES.map((entry) => ({
+    name: `main.startup.${entry}.bytes`,
+    from: 10_354_688,
+    to: 10_420_224,
+  })),
   { name: 'main.startup.modules', from: 5_408, to: 5_424 },
   // Fast Pull requests page (part of #702, ADR 0108): progressive per-host list queries, cached
   // last-known refreshing & per-host loading notices, and 100 ms hover/focus preloading for the
@@ -298,5 +298,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // lazy helpers sit in `change-request-shared` so initial, chat-surface, and asset files hold.
   { name: 'renderer.assets.bytes', from: 21_757_952, to: 21_889_024 },
   // Worktree Phase 4 (#812): fast checkout, warm pool, carry changes, upgraded picker, background send.
+  { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_633_792 },
+  { name: 'main.startup.modules', from: 5_456, to: 5_472 },
   { name: 'renderer.initial.bytes', from: 2_039_808, to: 2_056_192 },
 ]
