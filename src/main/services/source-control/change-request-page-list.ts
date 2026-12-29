@@ -12,6 +12,7 @@ import type {
   ChangeRequestPageList,
 } from '@shared/types/change-request-page'
 import { foldsNameCase } from '@shared/utils/change-request-url'
+import { isUnfilteredFirstPage } from './change-request-list-snapshot-store'
 import {
   type ChangeRequestPageBackend,
   type ChangeRequestPageHost,
@@ -24,7 +25,12 @@ import {
   keepsRow,
   listThroughProjects,
 } from './change-request-page-project-list'
-import { type HostRows, syncedHeads, withSyncedHead } from './change-request-page-synced-heads'
+import {
+  type HostRows,
+  SYNCED_HEADS_WAIT_MS,
+  syncedHeads,
+  withSyncedHead,
+} from './change-request-page-synced-heads'
 import type { ChangeRequestService } from './change-request-service'
 import { failure } from './change-request-url-target'
 
@@ -81,15 +87,19 @@ async function listAcrossHost(
   host: ChangeRequestPageHost,
   query: ChangeRequestListQuery,
   filters: ChangeRequestListFilters,
+  fresh: boolean,
 ) {
-  const page = await service.listInvolvingViewer({
-    target: { provider: host.provider, host: host.host },
-    involvement: query.view,
-    state: query.state,
-    limit: query.limit ?? DEFAULT_PAGE_LIST_LIMIT,
-    ...(query.page === undefined ? {} : { cursor: query.page.cursor }),
-    filters,
-  })
+  const page = await service.listInvolvingViewer(
+    {
+      target: { provider: host.provider, host: host.host },
+      involvement: query.view,
+      state: query.state,
+      limit: query.limit ?? DEFAULT_PAGE_LIST_LIMIT,
+      ...(query.page === undefined ? {} : { cursor: query.page.cursor }),
+      filters,
+    },
+    fresh ? { fresh: true } : {},
+  )
   if (!page.ok) return page
   const rows: SummaryRows = {
     items: page.value.items.filter((row: ChangeRequestSummary) => keepsRow(row, filters)),
@@ -99,7 +109,7 @@ async function listAcrossHost(
   return outcome
 }
 
-function listCapabilities(capabilities: ChangeRequestCapabilities) {
+export function listCapabilities(capabilities: ChangeRequestCapabilities) {
   const { listStates, hostWideList, hostListFilters, listChecks, draftRequests, labels } =
     capabilities
   const value: ChangeRequestListCapabilities = {
@@ -119,14 +129,39 @@ interface HostListInput {
   readonly host: ChangeRequestPageHost
   readonly query: ChangeRequestListQuery
   readonly projects: readonly ChangeRequestProjectRepository[]
+  readonly githubConnected: boolean
+  readonly fresh: boolean
+  readonly backend: ChangeRequestPageBackend
+}
+
+function seededReviewPart(input: HostListInput, unfiltered: boolean) {
+  if (input.fresh || !unfiltered) return null
+  if (input.query.view !== 'review-requested' || input.query.state !== 'open') return null
+  return input.backend.listSnapshot?.freshFigureHostList(input.host) ?? null
+}
+
+/** Fills TanStack Source synced heads inside its own host branch so other hosts never wait on it. */
+async function withSourceSyncedHeads(part: ChangeRequestHostList, input: HostListInput) {
+  if (part.provider !== 'tanstack-source' || !input.githubConnected || !part.outcome.ok) {
+    return part
+  }
+  const heads = await syncedHeads(
+    input.service,
+    { parts: [hostRows(part)], githubConnected: input.githubConnected },
+    SYNCED_HEADS_WAIT_MS,
+    input.fresh,
+  )
+  return withHeads(part, heads)
 }
 
 /** One host's part, or null when the project filter names no repository on it. */
 async function listHost(input: HostListInput) {
-  const { service, host, query, projects } = input
+  const { service, host, query, projects, fresh, backend } = input
   const repositories = filteredRepositories(host, query, projects)
   if (repositories?.length === 0) return null
-  const filters = listFilters(query, repositories)
+  const unfiltered = isUnfilteredFirstPage(query)
+  const seeded = seededReviewPart(input, unfiltered)
+  if (seeded !== null) return seeded
   const capabilities: ChangeRequestCapabilities | null = service.capabilities(host.provider)
   if (capabilities === null) {
     const part: ChangeRequestHostList = {
@@ -137,16 +172,23 @@ async function listHost(input: HostListInput) {
     }
     return part
   }
+  const filters = listFilters(query, repositories)
   const scope = capabilities.hostWideList ? 'host' : 'projects'
   const outcome =
     scope === 'host'
-      ? await listAcrossHost(service, host, query, filters)
-      : await listThroughProjects({ service, host, query, filters, projects, capabilities })
-  const part: ChangeRequestHostList = {
-    ...host,
-    scope,
-    capabilities: listCapabilities(capabilities),
-    outcome: withProjects(outcome, projects),
+      ? await listAcrossHost(service, host, query, filters, fresh)
+      : await listThroughProjects({ service, host, query, filters, projects, capabilities, fresh })
+  const part = await withSourceSyncedHeads(
+    {
+      ...host,
+      scope,
+      capabilities: listCapabilities(capabilities),
+      outcome: withProjects(outcome, projects),
+    },
+    input,
+  )
+  if (unfiltered && part.outcome.ok) {
+    backend.listSnapshot?.rememberHostList(query.view, query.state, part)
   }
   return part
 }
@@ -198,38 +240,71 @@ function filteredHosts(query: ChangeRequestListQuery, hosts: readonly ChangeRequ
   return hosts.filter((host) => named === null || named.has(host.host))
 }
 
-/** The hosts a read covers: the filter's, and only the paged one for a next page. */
+/** The hosts a read covers: the filter's, narrowed to a paged host or an explicit single host. */
 function hostsToRead(
   hosts: readonly ChangeRequestPageHost[],
   page: ChangeRequestListQuery['page'],
+  onlyHost?: string,
 ) {
-  return hosts.filter((host) => page === undefined || page.host === host.host)
+  return hosts.filter((host) => {
+    if (page !== undefined && page.host !== host.host) return false
+    if (onlyHost !== undefined && onlyHost.toLowerCase() !== host.host.toLowerCase()) return false
+    return true
+  })
 }
 
 const NO_HOSTS: ChangeRequestPageList = { hosts: [] }
 
-/** `fresh` drops each read host's cached lists first (the page's Refresh). */
+export interface ChangeRequestListReadOptions {
+  readonly fresh?: boolean
+  readonly cached?: boolean
+  readonly host?: string
+}
+
+function normalizeOptions(options: boolean | ChangeRequestListReadOptions) {
+  if (typeof options === 'boolean') return { fresh: options, cached: false, host: undefined }
+  return {
+    fresh: options.fresh === true,
+    cached: options.cached === true && options.fresh !== true,
+    host: options.host,
+  }
+}
+
+/**
+ * Reads the Pull requests page's list. `fresh` reads past the Host's 10 s cache without evicting
+ * sibling views in flight; `cached` returns the Host's last-known snapshot without asking
+ * providers; `host` narrows to one connected host while keeping synced-head detection whole.
+ */
 export async function listChangeRequestsForWindow(
   query: ChangeRequestListQuery,
   backend: ChangeRequestPageBackend,
-  fresh = false,
+  options: boolean | ChangeRequestListReadOptions = false,
 ) {
+  const { fresh, cached, host: onlyHost } = normalizeOptions(options)
   const filtered = filteredHosts(query, await backend.hosts().catch(() => []))
-  const hosts = hostsToRead(filtered, query.page)
+  const hosts = hostsToRead(filtered, query.page, onlyHost)
   // A Source row's GitHub copy may be in another view or page of this filter, so any GitHub host
   // the filter keeps gives the row's head a reason to be read (ADR 0109).
   const githubConnected = filtered.some((host) => host.provider === 'github')
   // Nothing connected reads nothing: no driver loads and no host is asked.
   if (hosts.length === 0) return NO_HOSTS
+  if (cached) {
+    return (await backend.listSnapshot?.readCached(query, hosts)) ?? NO_HOSTS
+  }
   const parts = await backend.service().use(async (service) => {
-    if (fresh) for (const host of hosts) service.forgetHostLists(host.provider, host.host)
+    if (fresh) {
+      for (const host of hosts) backend.listSnapshot?.forgetFigureHost(host)
+    }
     // Every row names its project here, so the projects are always read (offline).
     const projects = await backend.projects().catch(() => [])
     const listed = (
-      await Promise.all(hosts.map((host) => listHost({ service, host, query, projects })))
+      await Promise.all(
+        hosts.map((host) =>
+          listHost({ service, host, query, projects, githubConnected, fresh, backend }),
+        ),
+      )
     ).flatMap((part) => (part === null ? [] : [part]))
-    const heads = await syncedHeads(service, { parts: listed.map(hostRows), githubConnected })
-    return { ok: true as const, value: listed.map((part) => withHeads(part, heads)) }
+    return { ok: true as const, value: listed }
   })
   const result: ChangeRequestPageList = {
     hosts: parts.ok

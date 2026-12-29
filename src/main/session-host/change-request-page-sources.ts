@@ -8,6 +8,8 @@ import {
 } from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
 import type { Settings } from '@shared/types/settings'
+import { sessionHostStateRoot } from '../boot/session-host-layout'
+import { appPaths } from '../host-shell/app-paths'
 import { SessionRepository, type SessionRepositoryShape } from '../ports/session-repository'
 import { SettingsService, type SettingsServiceShape } from '../services/settings-service'
 import { changeRequestService } from '../services/source-control/change-request-service-runtime'
@@ -71,6 +73,8 @@ export function createChangeRequestEventPublisher(
 type ProjectPaths = () => Promise<readonly string[]>
 
 let projectPaths: ProjectPaths | null = null
+let credentialEpoch = 0
+let cacheDirectory: string | null = null
 
 /** Tells open windows to refresh a Session after Work on this names its pending worktree. */
 export function publishChangeRequestSessionUpdated(sessionId: SessionId) {
@@ -82,10 +86,33 @@ export function changeRequestProjectPaths() {
   return projectPaths
 }
 
+/** Incremented whenever a source-control credential or host choice changes. */
+export function changeRequestCredentialEpoch() {
+  return credentialEpoch
+}
+
+/** Invalidates persisted/in-memory Pull requests list snapshots without loading the lazy module. */
+export function bumpChangeRequestCredentialEpoch() {
+  credentialEpoch += 1
+}
+
+/** The Session Host's state directory for the Pull requests list snapshot, or null outside Host. */
+export function changeRequestListCacheDirectory() {
+  return cacheDirectory
+}
+
 function installChangeRequestProjectPaths(next: ProjectPaths) {
   projectPaths = next
   return () => {
     if (projectPaths === next) projectPaths = null
+  }
+}
+
+function resolvedStateDirectory() {
+  try {
+    return sessionHostStateRoot(appPaths.userData())
+  } catch {
+    return null
   }
 }
 
@@ -147,10 +174,13 @@ export const installChangeRequestPageSources = Effect.gen(function* () {
       ),
     ),
   )
+  const previousDirectory = cacheDirectory
+  cacheDirectory = resolvedStateDirectory()
   const publisher = createChangeRequestEventPublisher(publishSessionHostEvent)
   const releaseChanges = changeRequestService().onAnyChange(publisher.onChange)
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
+      cacheDirectory = previousDirectory
       releasePaths()
       releaseChanges()
       publisher.stop()

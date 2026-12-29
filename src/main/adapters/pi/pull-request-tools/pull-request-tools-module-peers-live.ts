@@ -67,6 +67,8 @@ import {
   settingsGitHubHostTest,
 } from '../../../services/source-control/source-control-settings-access'
 import {
+  changeRequestCredentialEpoch,
+  changeRequestListCacheDirectory,
   changeRequestProjectPaths,
   publishChangeRequestSessionUpdated,
 } from '../../../session-host/change-request-page-sources'
@@ -152,6 +154,8 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     settingsGitHubHostTest,
   },
   'src/main/session-host/change-request-page-sources.ts': {
+    changeRequestCredentialEpoch,
+    changeRequestListCacheDirectory,
     changeRequestProjectPaths,
     publishChangeRequestSessionUpdated,
   },

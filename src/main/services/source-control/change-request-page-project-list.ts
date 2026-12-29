@@ -53,6 +53,7 @@ export interface ProjectListInput {
   readonly filters: ChangeRequestListFilters
   readonly projects: readonly ChangeRequestProjectRepository[]
   readonly capabilities: ChangeRequestCapabilities
+  readonly fresh?: boolean
 }
 
 /** One checkout of each repository of the person's projects on the host (`origin` first). */
@@ -108,13 +109,17 @@ export async function listThroughProjects(input: ProjectListInput) {
   const { service, host, query, filters } = input
   const repositories = hostRepositories(host, input.projects)
   const limit = query.limit ?? DEFAULT_PAGE_LIST_LIMIT
+  const fresh = input.fresh === true
   const pages = await Promise.all(
     repositories.map((project) =>
-      service.list({
-        target: { repository: project.repository, workingPath: project.projectPath },
-        state: query.state,
-        limit,
-      }),
+      service.list(
+        {
+          target: { repository: project.repository, workingPath: project.projectPath },
+          state: query.state,
+          limit,
+        },
+        fresh ? { fresh: true } : {},
+      ),
     ),
   )
   const answered = pages.flatMap((page) => (page.ok ? [page.value] : []))

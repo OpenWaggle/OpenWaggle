@@ -4,6 +4,7 @@ import type {
 } from '@shared/types/change-request'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import { foldsNameCase } from '@shared/utils/change-request-url'
+import type { ChangeRequestListSnapshotStore } from './change-request-list-snapshot-store'
 import type { ChangeRequestUrlReadBackend } from './change-request-url-target'
 
 /*
@@ -43,6 +44,8 @@ export interface ChangeRequestPageBackend extends ChangeRequestUrlReadBackend {
    * matches, then the first matching project in the Sidebar's order.
    */
   readonly projectOf: (repository: SourceControlRepositoryIdentity) => Promise<string | null>
+  /** Host-side last-known list snapshot and figure seed cache; absent in lightweight test fakes. */
+  readonly listSnapshot?: ChangeRequestListSnapshotStore
 }
 
 /** Two identities name the same repository; GitHub and TanStack Source names ignore case. */
