@@ -292,4 +292,47 @@ describe('StreamingText conversation link and file icons', () => {
       nowSpy.mockRestore()
     }
   })
+
+  it('prefetches workspace files on pointer down and debounced hover for chat file links', () => {
+    vi.useFakeTimers()
+    try {
+      const prefetchWorkspaceFile = vi.fn()
+      const openWorkspaceFile = vi.fn()
+      const { container } = render(
+        <ChatDisplayPathProvider
+          projectPath="/repo"
+          worktreePath={null}
+          workingPath="/repo"
+          onOpenWorkspaceFile={openWorkspaceFile}
+          onPrefetchWorkspaceFile={prefetchWorkspaceFile}
+        >
+          <StreamingText text="Check `scripts/pr/ready.ts:18` and [file](src/app.ts:4)." />
+        </ChatDisplayPathProvider>,
+      )
+
+      const codeLink = container.querySelector('a.chat-file-code-link')
+      const mdLink = screen.getByRole('link', { name: 'file' })
+      expect(codeLink).not.toBeNull()
+
+      // Brief hover that leaves before the debounce does not fire an unnecessary prefetch.
+      if (codeLink) {
+        fireEvent.pointerEnter(codeLink)
+        vi.advanceTimersByTime(30)
+        fireEvent.pointerLeave(codeLink)
+        vi.advanceTimersByTime(100)
+        expect(prefetchWorkspaceFile).not.toHaveBeenCalled()
+
+        // Hover resting past the debounce warms the file.
+        fireEvent.pointerEnter(codeLink)
+        vi.advanceTimersByTime(60)
+        expect(prefetchWorkspaceFile).toHaveBeenCalledWith('scripts/pr/ready.ts')
+      }
+
+      // Pointer down prefetches immediately without waiting for hover debounce.
+      fireEvent.pointerDown(mdLink)
+      expect(prefetchWorkspaceFile).toHaveBeenCalledWith('src/app.ts')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

@@ -8,10 +8,11 @@ export function workspaceFilesQueryOptions(
   projectPath: string | null,
   query: string,
   limit: number,
+  options?: { readonly enabled?: boolean },
 ) {
   return queryOptions({
     queryKey: queryKeys.workspaceFiles(projectPath, query, limit),
-    enabled: projectPath !== null,
+    enabled: projectPath !== null && (options?.enabled ?? true),
     staleTime: FILE_INDEX_STALE_TIME_MS,
     queryFn: async () => {
       if (!projectPath) throw new Error('Select a project to search files.')

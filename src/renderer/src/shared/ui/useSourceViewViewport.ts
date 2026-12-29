@@ -18,6 +18,10 @@ function visibleLineRange(viewport: SourceViewport, lineCount: number, lineHeigh
   }
 }
 
+function targetScrollTop(targetLine: number | null | undefined, lineHeight: number) {
+  return targetLine && targetLine > 1 ? Math.max(0, (targetLine - 1) * lineHeight) : 0
+}
+
 export function useSourceViewViewport({
   lineCount,
   lineHeight,
@@ -29,14 +33,30 @@ export function useSourceViewViewport({
 }) {
   const containerRef = useRef<HTMLDivElement | null>(null)
   const frameRef = useRef<number | null>(null)
-  const [viewport, setViewport] = useState<SourceViewport>({
-    scrollTop: 0,
+  const [viewport, setViewport] = useState<SourceViewport>(() => ({
+    scrollTop: targetScrollTop(targetLine, lineHeight),
     height: DEFAULT_VIEWPORT_HEIGHT_PX,
-  })
+  }))
+  // When targetLine changes on an already-mounted SourceView, align the virtualized range in the
+  // same render so highlighting targets the requested line immediately instead of highlighting
+  // lines 0..60 first and scrolling afterwards.
+  const [appliedTarget, setAppliedTarget] = useState<{
+    readonly targetLine: number | null | undefined
+    readonly lineHeight: number
+  }>({ targetLine, lineHeight })
+  if (appliedTarget.targetLine !== targetLine || appliedTarget.lineHeight !== lineHeight) {
+    setAppliedTarget({ targetLine, lineHeight })
+    if (targetLine) {
+      const nextScrollTop = targetScrollTop(targetLine, lineHeight)
+      setViewport((current) =>
+        current.scrollTop === nextScrollTop ? current : { ...current, scrollTop: nextScrollTop },
+      )
+    }
+  }
 
   useEffect(() => {
     if (!targetLine || !containerRef.current) return
-    containerRef.current.scrollTop = Math.max(0, (targetLine - 1) * lineHeight)
+    containerRef.current.scrollTop = targetScrollTop(targetLine, lineHeight)
   }, [lineHeight, targetLine])
 
   useEffect(() => {

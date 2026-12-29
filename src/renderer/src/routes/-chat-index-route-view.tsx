@@ -83,10 +83,14 @@ function useChatIndexSidebarActions() {
     })
   }
 
-  function setWorkspaceFileOpen(open: boolean, target?: { path: string; line?: number | null }) {
+  function setWorkspaceFileOpen(
+    open: boolean,
+    target?: { readonly path: string; readonly line?: number | null; readonly replace?: boolean },
+  ) {
     const panel: ChatRouteSearch['panel'] = open ? 'file' : undefined
     void navigate({
       to: '/',
+      ...(target?.replace ? { replace: true } : {}),
       search: {
         diff: undefined,
         panel,

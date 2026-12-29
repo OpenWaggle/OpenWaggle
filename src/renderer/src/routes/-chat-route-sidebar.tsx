@@ -152,10 +152,11 @@ function renderSidebarPanel(input: ChatRouteSidebarInput, sessionInHive: boolean
           relativePath={rightSidebar.workspaceFile.path}
           line={rightSidebar.workspaceFile.line}
           onClose={() => handlers.handleWorkspaceFileOpenChange(false)}
-          onOpenFile={(path, line) =>
+          onOpenFile={(path, line, options) =>
             handlers.handleWorkspaceFileOpenChange(true, {
               path,
               ...(line === undefined ? {} : { line }),
+              ...(options?.replace ? { replace: true } : {}),
             })
           }
         />

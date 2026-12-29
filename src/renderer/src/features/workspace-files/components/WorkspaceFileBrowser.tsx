@@ -1,27 +1,22 @@
 import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
 import type { WorkspaceFileEntry } from '@shared/types/workspace-files'
-import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, File, Folder, Search } from 'lucide-react'
 import { type DragEvent, useState } from 'react'
-import { workspaceFilesQueryOptions } from '@/queries/workspace-files'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
+import {
+  useDeferredWorkspaceExplorerQuery,
+  useExpandedWorkspaceDirectories,
+  workspaceExplorerSearch,
+} from '../hooks/useWorkspaceFileBrowserState'
+
+export { workspaceExplorerSearch }
 
 interface FileTreeNode {
   readonly name: string
   readonly path: string
   readonly directories: Map<string, FileTreeNode>
   readonly files: WorkspaceFileEntry[]
-}
-
-export function workspaceExplorerSearch(query: string) {
-  const normalized = query.trim()
-  return {
-    query: normalized,
-    limit: normalized
-      ? WORKSPACE_FILES.PICKER_RESULT_LIMIT
-      : WORKSPACE_FILES.EXPLORER_RESULT_LIMIT + 1,
-  }
 }
 
 const TREE_INDENT_PX = 12
@@ -59,15 +54,6 @@ function sortedDirectories(node: FileTreeNode) {
 
 function sortedFiles(node: FileTreeNode) {
   return [...node.files].sort((left, right) => left.basename.localeCompare(right.basename))
-}
-
-function parentDirectories(path: string) {
-  const segments = path.split('/').slice(0, -1)
-  const parents: string[] = []
-  for (let index = 0; index < segments.length; index += 1) {
-    parents.push(segments.slice(0, index + 1).join('/'))
-  }
-  return parents
 }
 
 interface TreeRowsProps {
@@ -151,26 +137,17 @@ export function WorkspaceFileBrowser({
   readonly onMoveEntry: (sourcePath: string, targetPath: string) => void
 }) {
   const [query, setQuery] = useState('')
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
-    () => new Set(parentDirectories(currentPath)),
-  )
+  const { expanded, toggleDirectory } = useExpandedWorkspaceDirectories(currentPath)
   const [dragSource, setDragSource] = useState<string | null>(null)
-  const search = workspaceExplorerSearch(query)
-  const filesQuery = useQuery(workspaceFilesQueryOptions(projectPath, search.query, search.limit))
+  const { filesQuery, normalizedQuery, isDeferringColdListing } = useDeferredWorkspaceExplorerQuery(
+    projectPath,
+    currentPath,
+    query,
+  )
   const files = filesQuery.data ?? []
-  const normalizedQuery = query.trim().toLowerCase()
   const truncated = !normalizedQuery && files.length > WORKSPACE_FILES.EXPLORER_RESULT_LIMIT
   const visibleFiles = truncated ? files.slice(0, WORKSPACE_FILES.EXPLORER_RESULT_LIMIT) : files
   const tree = buildTree(visibleFiles)
-
-  function toggleDirectory(path: string) {
-    setExpanded((current) => {
-      const next = new Set(current)
-      if (next.has(path)) next.delete(path)
-      else next.add(path)
-      return next
-    })
-  }
 
   function startDrag(event: DragEvent<HTMLElement>, path: string) {
     event.dataTransfer.effectAllowed = 'move'
@@ -210,7 +187,7 @@ export function WorkspaceFileBrowser({
         onDrop={(event) => dropIntoDirectory(event, '')}
         onDragEnd={() => setDragSource(null)}
       >
-        {filesQuery.isLoading ? (
+        {filesQuery.isLoading || isDeferringColdListing ? (
           <p className="p-3 text-xs text-text-muted">Loading files…</p>
         ) : filesQuery.error ? (
           <p className="p-3 text-xs text-error">{filesQuery.error.message}</p>

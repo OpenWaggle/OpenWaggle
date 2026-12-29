@@ -27,6 +27,7 @@ import {
   useChatDisplayPathFormatter,
   useChatOpenWorkspaceFile,
   useChatWorkspaceRelativePath,
+  useWorkspaceFileLinkPrefetch,
 } from './ChatDisplayPathContext'
 import { ChatExternalWebLink } from './ChatExternalWebLink'
 
@@ -168,6 +169,9 @@ function ChatFileLink({
   const displayPath = useChatDisplayPath(file.path)
   const relativePath = useChatWorkspaceRelativePath(file.path)
   const openWorkspaceFile = useChatOpenWorkspaceFile()
+  const prefetchHandlers = useWorkspaceFileLinkPrefetch(
+    openWorkspaceFile !== null ? relativePath : null,
+  )
   const plainLabel = extractPlainText(children)
   const labelledWithFile = plainLabel.length === 0 || isMarkdownFileLinkLabel(plainLabel, file)
   const label = labelledWithFile
@@ -191,6 +195,10 @@ function ChatFileLink({
         title={tooltip}
         data-file-link={file.path}
         className={cn('chat-file-link', !canOpen && 'cursor-default')}
+        onPointerEnter={prefetchHandlers.onPointerEnter}
+        onPointerLeave={prefetchHandlers.onPointerLeave}
+        onPointerDown={prefetchHandlers.onPointerDown}
+        onFocus={prefetchHandlers.onFocus}
         onClick={handleClick}
         onAuxClick={preventMiddleClick}
       >

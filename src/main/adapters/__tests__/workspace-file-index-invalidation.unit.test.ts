@@ -73,4 +73,29 @@ describe('workspace file index invalidation', () => {
     ])
     expect(globState.fileScanCount).toBe(2)
   })
+
+  it('bounds rebuild retries under continuous invalidation without caching a stale index', async () => {
+    const canonicalRoot = await fs.realpath(temporaryRoot)
+    let buildNumber = 0
+    globMock.mockImplementation((pattern: string) => {
+      if (pattern === '**/.gitignore') return Promise.resolve([])
+      buildNumber += 1
+      const current = buildNumber
+      if (current <= 2) invalidateWorkspaceFileIndex(canonicalRoot)
+      return Promise.resolve([`src/gen-${String(current)}.ts`])
+    })
+
+    // Under continuous churn (generations invalidated during both the initial build and retry),
+    // search settles after at most 1 retry instead of looping unboundedly, and does not cache it.
+    await expect(search(temporaryRoot)).resolves.toEqual([
+      { path: 'src/gen-2.ts', basename: 'gen-2.ts' },
+    ])
+    expect(buildNumber).toBe(2)
+
+    // Once churn stops, the next search builds and caches the settled generation.
+    await expect(search(temporaryRoot)).resolves.toEqual([
+      { path: 'src/gen-3.ts', basename: 'gen-3.ts' },
+    ])
+    expect(buildNumber).toBe(3)
+  })
 })

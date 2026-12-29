@@ -1,5 +1,5 @@
 import { type ComponentProps, lazy, Suspense } from 'react'
-import { ChatPanelContent } from '@/features/chat/components'
+import { ChatPanelContent, ChatPrefetchWorkspaceFileProvider } from '@/features/chat/components'
 import { useChatPanelSections } from '@/features/chat/hooks'
 import { useExtensionSidePanelContributions } from '@/features/extensions'
 import {
@@ -18,7 +18,10 @@ import {
 import { RIGHT_PANEL_SIZING } from '@/shared/ui/right-sidebar-sizing-presets'
 import { CHAT_MIN_WIDTH, type RightSidebarPanel, useRightSidebarClaim, useUIStore } from '@/shell'
 import { useChatRouteEffects } from './-chat-route-effects'
-import { useChatRouteSurfaceActions } from './-chat-route-surface-actions'
+import {
+  useChatRouteSurfaceActions,
+  useChatWorkspaceFilePrefetch,
+} from './-chat-route-surface-actions'
 import { chatRoutePanelRequestKey, useRoutePanelClaim } from './-right-sidebar-coordination'
 import { isExtensionRightSidebarPanel, resolveChatRightSidebarPanel } from './-right-sidebar-panel'
 import type { ChatExtensionSidePanelTarget } from './-route-search'
@@ -30,11 +33,17 @@ import type { ChatExtensionSidePanelTarget } from './-route-search'
 export { useChatSessionSidebarActions } from './-chat-route-surface-actions'
 
 // The route's right sidebar (diff, files, Hive, Session tree, resources, change requests,
-// extension panels) renders only while it is open, so its panels load on first open instead of
-// with the chat (renderer-load B8).
-const LazyChatRouteSidebar = lazy(() =>
-  import('./-chat-route-sidebar').then((module) => ({ default: module.ChatRouteSidebar })),
-)
+// extension panels) renders only while it is open (renderer-load B8). Preloading on hover/press
+// avoids React's 300 ms Suspense fallback throttle on click without moving it into startup.
+function loadChatRouteSidebar() {
+  return import('./-chat-route-sidebar').then((module) => ({ default: module.ChatRouteSidebar }))
+}
+
+const LazyChatRouteSidebar = lazy(loadChatRouteSidebar)
+
+function preloadChatRouteSidebar() {
+  void loadChatRouteSidebar().catch(() => undefined)
+}
 
 function ChatRouteSidebarSlot({
   input,
@@ -91,6 +100,12 @@ export interface ChatRightSidebarRouteState {
   } | null
 }
 
+export interface WorkspaceFileOpenTarget {
+  readonly path: string
+  readonly line?: number | null
+  readonly replace?: boolean
+}
+
 export interface ChatRightSidebarRouteActions {
   readonly onChangeRequestOpenChange?: (open: boolean, url?: string) => void
   readonly onDiffOpenChange: (open: boolean) => void
@@ -101,10 +116,7 @@ export interface ChatRightSidebarRouteActions {
   readonly onResourcesTargetChange: (target: SessionResourceBrowserTarget | null) => void
   readonly onSessionTreeOpenChange: (open: boolean) => void
   readonly onHiveOpenChange: (open: boolean) => void
-  readonly onWorkspaceFileOpenChange: (
-    open: boolean,
-    target?: { readonly path: string; readonly line?: number | null },
-  ) => void
+  readonly onWorkspaceFileOpenChange: (open: boolean, target?: WorkspaceFileOpenTarget) => void
 }
 
 export interface ChatRouteSurfaceHandlers {
@@ -117,10 +129,7 @@ export interface ChatRouteSurfaceHandlers {
   readonly handleResourcesTargetChange: (target: SessionResourceBrowserTarget | null) => void
   readonly handleSessionTreeOpenChange: (open: boolean) => void
   readonly handleHiveOpenChange: (open: boolean) => void
-  readonly handleWorkspaceFileOpenChange: (
-    open: boolean,
-    target?: { readonly path: string; readonly line?: number | null },
-  ) => void
+  readonly handleWorkspaceFileOpenChange: (open: boolean, target?: WorkspaceFileOpenTarget) => void
 }
 
 interface ChatRouteSurfaceProps {
@@ -200,6 +209,10 @@ export function ChatRouteSurface({
   rightSidebarActions,
 }: ChatRouteSurfaceProps) {
   const sections = useChatPanelSections()
+  const prefetchWorkspaceFile = useChatWorkspaceFilePrefetch(
+    sections.diff.workingPath,
+    preloadChatRouteSidebar,
+  )
   const lastRightSidebarPanel = useUIStore((state) => state.lastRightSidebarPanel)
   const handlers = useChatRouteSurfaceActions(sections, rightSidebarActions)
   const {
@@ -278,21 +291,26 @@ export function ChatRouteSurface({
             </RightSidebarAutoFocusContext>
           }
         >
-          <ChatPanelContent
-            sections={sections}
-            rightSidebarOpen={rightSidebarOpen}
-            onOpenDiff={() => handleDiffOpenChange(true)}
-            onOpenChangeRequest={(url) => handleChangeRequestOpenChange(true, url)}
-            onOpenResources={(target) => handleResourcesTargetChange(target)}
-            onOpenSessionTree={() => handleSessionTreeOpenChange(true)}
-            onOpenExtensionSidePanel={(target) => handleExtensionSidePanelOpenChange(true, target)}
-            onOpenWorkspaceFile={(path, line) =>
-              handleWorkspaceFileOpenChange(true, {
-                path,
-                ...(line === undefined ? {} : { line }),
-              })
-            }
-          />
+          <ChatPrefetchWorkspaceFileProvider onPrefetchWorkspaceFile={prefetchWorkspaceFile}>
+            <ChatPanelContent
+              sections={sections}
+              rightSidebarOpen={rightSidebarOpen}
+              onOpenDiff={() => handleDiffOpenChange(true)}
+              onOpenChangeRequest={(url) => handleChangeRequestOpenChange(true, url)}
+              onOpenResources={(target) => handleResourcesTargetChange(target)}
+              onOpenSessionTree={() => handleSessionTreeOpenChange(true)}
+              onOpenExtensionSidePanel={(target) =>
+                handleExtensionSidePanelOpenChange(true, target)
+              }
+              onOpenWorkspaceFile={(path, line) => {
+                prefetchWorkspaceFile(path)
+                handleWorkspaceFileOpenChange(true, {
+                  path,
+                  ...(line === undefined ? {} : { line }),
+                })
+              }}
+            />
+          </ChatPrefetchWorkspaceFileProvider>
         </RightSidebarLayout>
       </PanelErrorBoundary>
     </div>
