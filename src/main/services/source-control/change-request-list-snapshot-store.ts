@@ -5,15 +5,19 @@ import type {
   ChangeRequestListQuery,
   ChangeRequestPageList,
 } from '@shared/types/change-request-page'
+import { utf8ByteLength } from '@shared/utils/utf8-byte-length'
 import { fileTextIfPresent, writeFileAtomically } from '../../adapters/platform-file-access'
 import { createLogger } from '../../logger'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { CHANGE_REQUEST_LIST_CACHE_FILE } from '../../session-host/change-request-page-sources'
 import {
   persistedSnapshotFileSchema,
   SNAPSHOT_FILE_VERSION,
   toHostList,
 } from './change-request-list-snapshot-schema'
 import type { ChangeRequestPageHost } from './change-request-page-backend'
+
+export { CHANGE_REQUEST_LIST_CACHE_FILE }
 
 /*
  * Host-side last-known list cache for the Pull requests page (issue #702). Keeps each connected
@@ -25,7 +29,6 @@ import type { ChangeRequestPageHost } from './change-request-page-backend'
 
 const logger = createLogger('change-request-list-snapshot')
 
-export const CHANGE_REQUEST_LIST_CACHE_FILE = 'change-request-list-cache.json'
 const FILE_MODE = 0o600
 const MAX_SNAPSHOT_ENTRIES = 32
 const MAX_SNAPSHOT_BYTES = 512 * 1024
@@ -50,13 +53,15 @@ export interface ChangeRequestListSnapshotOptions {
   readonly credentialEpoch?: () => number
   readonly now?: () => number
   readonly figureReuseTtlMs?: number
+  readonly maxBytes?: number
 }
 
-/** True when a list query has no active user filters and reads the first page. */
+/** True when a list query has no active user filters and reads the default first page. */
 export function isUnfilteredFirstPage(query: ChangeRequestListQuery) {
-  if (query.page !== undefined) return false
-  const { projectPaths, draft, labels, author, checks } = query.filters
+  if (query.page !== undefined || query.limit !== undefined) return false
+  const { hosts, projectPaths, draft, labels, author, checks } = query.filters
   return (
+    hosts === undefined &&
     projectPaths === undefined &&
     draft === undefined &&
     labels === undefined &&
@@ -89,14 +94,29 @@ function pruneSnapshotEntries(entries: Map<string, SnapshotEntry>, at: number) {
   }
 }
 
-function serializeSnapshotEntries(entries: ReadonlyMap<string, SnapshotEntry>) {
+function encodeSnapshotEntries(entries: ReadonlyMap<string, SnapshotEntry>) {
   const payload = [...entries.entries()].map(([key, entry]) => ({
     key,
     savedAt: entry.savedAt,
     part: entry.part,
   }))
-  const text = JSON.stringify({ version: SNAPSHOT_FILE_VERSION, entries: payload })
-  return text.length > MAX_SNAPSHOT_BYTES ? null : `${text}\n`
+  return `${JSON.stringify({ version: SNAPSHOT_FILE_VERSION, entries: payload })}\n`
+}
+
+function serializeSnapshotEntries(entries: Map<string, SnapshotEntry>, maxBytes: number) {
+  let text = encodeSnapshotEntries(entries)
+  while (utf8ByteLength(text) > maxBytes && entries.size > 1) {
+    const oldest = entries.keys().next()
+    if (oldest.done) break
+    entries.delete(oldest.value)
+    text = encodeSnapshotEntries(entries)
+  }
+  return utf8ByteLength(text) <= maxBytes ? text : null
+}
+
+function hasMissingSourceHead(part: ChangeRequestHostList, githubConnected: boolean) {
+  if (!githubConnected || part.provider !== 'tanstack-source' || !part.outcome.ok) return false
+  return part.outcome.value.items.some((item) => item.state === 'open' && item.headCommit === null)
 }
 
 async function readDiskEntries(file: string, at: number) {
@@ -123,10 +143,11 @@ export function createChangeRequestListSnapshotStore(options: ChangeRequestListS
   const now = options.now ?? Date.now
   const epoch = options.credentialEpoch ?? (() => 0)
   const figureReuseTtlMs = options.figureReuseTtlMs ?? DEFAULT_FIGURE_REUSE_TTL_MS
+  const maxBytes = options.maxBytes ?? MAX_SNAPSHOT_BYTES
   const entries = new Map<string, SnapshotEntry>()
   const figureSeeds = new Map<string, FigureSeedEntry>()
   let loadedFromDisk = false
-  let loadedEpoch = epoch()
+  let loadedEpoch = 0
   let writeTail: Promise<void> = Promise.resolve()
 
   function filePath() {
@@ -137,7 +158,7 @@ export function createChangeRequestListSnapshotStore(options: ChangeRequestListS
   function enqueueWrite() {
     const target = filePath()
     if (target === null) return
-    const text = serializeSnapshotEntries(entries)
+    const text = serializeSnapshotEntries(entries, maxBytes)
     if (text === null) return
     writeTail = writeTail
       .then(() =>
@@ -161,11 +182,17 @@ export function createChangeRequestListSnapshotStore(options: ChangeRequestListS
   async function ensureLoaded() {
     syncEpoch()
     if (loadedFromDisk) return
+    const startEpoch = loadedEpoch
     loadedFromDisk = true
     const target = filePath()
     if (target === null) return
     const at = now()
-    for (const [key, entry] of await readDiskEntries(target, at)) {
+    const diskEntries = await readDiskEntries(target, at)
+    if (epoch() !== startEpoch || loadedEpoch !== startEpoch) {
+      syncEpoch()
+      return
+    }
+    for (const [key, entry] of diskEntries) {
       if (!entries.has(key)) entries.set(key, entry)
     }
     pruneSnapshotEntries(entries, at)
@@ -188,14 +215,22 @@ export function createChangeRequestListSnapshotStore(options: ChangeRequestListS
       if (!part.outcome.ok) return
       putEntry(entryKey(part.provider, part.host, view, state), now(), part)
     },
-    rememberFigure: (part: ChangeRequestHostList, complete: boolean) => {
+    rememberFigure: (
+      part: ChangeRequestHostList,
+      complete: boolean,
+      figureOptions?: { readonly githubConnected?: boolean },
+    ) => {
       syncEpoch()
       if (!part.outcome.ok) return
       const at = now()
       figureSeeds.set(figureKey(part.provider, part.host), { savedAt: at, complete, part })
       const key = entryKey(part.provider, part.host, 'review-requested', 'open')
       const existing = entries.get(key)
-      if (existing === undefined || existing.savedAt < at) putEntry(key, at, part)
+      const githubConnected = figureOptions?.githubConnected === true
+      const canOverwrite =
+        existing === undefined ||
+        (complete && existing.savedAt < at && !hasMissingSourceHead(part, githubConnected))
+      if (canOverwrite) putEntry(key, at, part)
     },
     freshFigureHostList: (host: ChangeRequestPageHost) => {
       syncEpoch()

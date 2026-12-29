@@ -102,6 +102,7 @@ function seedListSnapshot(
   reads: readonly HostRead[],
   heads: ReadonlyMap<string, string>,
   projects: readonly ChangeRequestProjectRepository[],
+  githubConnected: boolean,
 ) {
   const snapshot = backend.listSnapshot
   if (snapshot === undefined) return
@@ -119,7 +120,7 @@ function seedListSnapshot(
       capabilities: listCapabilities(capabilities),
       outcome: { ok: true, value: { items, nextCursor: read.nextCursor } },
     }
-    snapshot.rememberFigure(part, read.nextCursor === null)
+    snapshot.rememberFigure(part, read.nextCursor === null, { githubConnected })
   }
 }
 
@@ -129,6 +130,7 @@ async function foldedFigures(
   reads: readonly HostRead[],
   fresh: boolean,
   backend: ChangeRequestPageBackend,
+  githubConnected: boolean,
 ) {
   // Every Source row left already has a GitHub row of the figure with its path and number.
   const heads = await syncedHeads(
@@ -139,7 +141,7 @@ async function foldedFigures(
   )
   if (backend.listSnapshot !== undefined) {
     const projects = await backend.projects().catch(() => [])
-    seedListSnapshot(service, backend, reads, heads, projects)
+    seedListSnapshot(service, backend, reads, heads, projects, githubConnected)
   }
   const rows = reads.flatMap((read) => read.rows.map((row) => withSyncedHead(row, heads)))
   const copies = new Map<string, number>()
@@ -170,8 +172,9 @@ export async function readReviewFigure(backend: ChangeRequestPageBackend, fresh 
   if (hosts.length === 0) return NO_FIGURE
   const answer = await backend.service().use(async (service) => {
     const searching = hosts.filter((host) => service.capabilities(host.provider)?.hostWideList)
+    const githubConnected = hosts.some((host) => host.provider === 'github')
     const reads = await Promise.all(searching.map((host) => hostCount(service, host, fresh)))
-    const figures = await foldedFigures(service, reads, fresh, backend)
+    const figures = await foldedFigures(service, reads, fresh, backend, githubConnected)
     const outcome: ChangeRequestOutcome<readonly ChangeRequestHostFigure[]> = {
       ok: true,
       value: figures,

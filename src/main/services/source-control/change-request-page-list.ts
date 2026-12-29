@@ -161,7 +161,13 @@ async function listHost(input: HostListInput) {
   if (repositories?.length === 0) return null
   const unfiltered = isUnfilteredFirstPage(query)
   const seeded = seededReviewPart(input, unfiltered)
-  if (seeded !== null) return seeded
+  if (seeded !== null) {
+    const filled = await withSourceSyncedHeads(seeded, input)
+    if (filled !== seeded && filled.outcome.ok) {
+      backend.listSnapshot?.rememberHostList(query.view, query.state, filled)
+    }
+    return filled
+  }
   const capabilities: ChangeRequestCapabilities | null = service.capabilities(host.provider)
   if (capabilities === null) {
     const part: ChangeRequestHostList = {

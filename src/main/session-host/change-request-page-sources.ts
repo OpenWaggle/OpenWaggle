@@ -7,9 +7,11 @@ import {
   parseChangeRequestUrl,
 } from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import type { Settings } from '@shared/types/settings'
 import { sessionHostStateRoot } from '../boot/session-host-layout'
 import { appPaths } from '../host-shell/app-paths'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { SessionRepository, type SessionRepositoryShape } from '../ports/session-repository'
 import { SettingsService, type SettingsServiceShape } from '../services/settings-service'
 import { changeRequestService } from '../services/source-control/change-request-service-runtime'
@@ -70,6 +72,9 @@ export function createChangeRequestEventPublisher(
   }
 }
 
+/** Persisted Pull requests list snapshot filename in the Session Host state directory. */
+export const CHANGE_REQUEST_LIST_CACHE_FILE = 'change-request-list-cache.json'
+
 type ProjectPaths = () => Promise<readonly string[]>
 
 let projectPaths: ProjectPaths | null = null
@@ -91,9 +96,17 @@ export function changeRequestCredentialEpoch() {
   return credentialEpoch
 }
 
-/** Invalidates persisted/in-memory Pull requests list snapshots without loading the lazy module. */
+/**
+ * Invalidates persisted/in-memory Pull requests list snapshots without loading the lazy module,
+ * removing any on-disk snapshot immediately so even a subsequent Host restart cannot reload it.
+ */
 export function bumpChangeRequestCredentialEpoch() {
   credentialEpoch += 1
+  if (cacheDirectory === null) return
+  const file = platformPath().join(cacheDirectory, CHANGE_REQUEST_LIST_CACHE_FILE)
+  void runPlatformEffect(FileSystem.FileSystem.use((fs) => fs.remove(file, { force: true }))).catch(
+    () => undefined,
+  )
 }
 
 /** The Session Host's state directory for the Pull requests list snapshot, or null outside Host. */

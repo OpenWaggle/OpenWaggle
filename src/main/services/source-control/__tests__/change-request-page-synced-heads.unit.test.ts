@@ -202,8 +202,8 @@ describe('the heads of possible synced copies', () => {
     expect(source.list).toHaveBeenCalledTimes(SYNCED_HEADS_PARALLEL)
   })
 
-  // Failed against change-request-page-list.ts without `forgetHostLists` on `fresh`: the page's
-  // Refresh took the heads from the repository lists the service had cached.
+  // Failed against change-request-page-synced-heads.ts without forwarding `fresh` to `service.list`:
+  // the page's Refresh took the heads from the repository lists the service had cached.
   it("reads the heads again on the page's Refresh", async () => {
     const source = sourceDriver(openList)
     const { backend } = pageBackend([githubDriver(), source], { hosts: HOSTS, ttlMs: 10_000 })
