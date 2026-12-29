@@ -241,8 +241,8 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // worktrees directory, and existing worktree reuse (Previous/Existing worktrees in the Workspace
   // popover, validated custom branch input in RunTargetPicker, worktree branch badge, and Settings
   // > Worktrees naming/folder controls). Crosses one 8 KiB renderer.initial.bytes quantum (measured
-  // 2,036,836 vs 2,031,616) and one 4 KiB renderer.chat-surface.bytes quantum (measured 934,320 vs
-  // 933,888); assets, preload, and main startup stay unchanged.
+  // 2,036,836 vs 2,031_616) and one 4 KiB renderer.chat-surface.bytes quantum (measured 934,320 vs
+  // 933_888); assets, preload, and main startup stay unchanged.
   { name: 'renderer.initial.bytes', from: 2_031_616, to: 2_039_808 },
   { name: 'renderer.chat-surface.bytes', from: 933_888, to: 937_984 },
   // Worktree Phase 3: Variant A WorktreeLaunchRow timeline (live checkout %, step/total elapsed
@@ -268,4 +268,9 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'main.startup.run.bytes', from: 10_354_688, to: 10_420_224 },
   { name: 'main.startup.mcp.bytes', from: 10_354_688, to: 10_420_224 },
   { name: 'main.startup.modules', from: 5_408, to: 5_424 },
+  // Fast Pull requests page (part of #702, ADR 0108): progressive per-host list queries, cached
+  // last-known refreshing & per-host loading notices, and 100 ms hover/focus preloading for the
+  // page and row detail (all lazy; initial bytes, chat-surface bytes, chat-ready counts, preload,
+  // and main startup/lazy-module budgets are unchanged).
+  { name: 'renderer.assets.files', from: 568, to: 572 },
 ]
