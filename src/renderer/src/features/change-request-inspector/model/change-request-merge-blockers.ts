@@ -43,8 +43,9 @@ export type MergeVerdict =
 /**
  * What kind of thing a blocker is, which its glyph says. `blocks` needs someone to fix it: a
  * conflict, a failed required check, a required check waiting for an environment's reviewer,
- * requested changes, a review still required, or a host's refusal. `waits` clears on its own: required checks still running, or the host still working
- * out whether the request can merge. `draft` is the author's choice, not a fault.
+ * requested changes, a review still required, or a host's refusal. `waits` clears on its own:
+ * required checks still running, or the host still working out whether the request can merge.
+ * `draft` is the author's choice, not a fault.
  */
 export type BlockerKind = 'blocks' | 'waits' | 'draft'
 

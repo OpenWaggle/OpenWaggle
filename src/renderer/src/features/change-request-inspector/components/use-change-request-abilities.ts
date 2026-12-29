@@ -1,3 +1,4 @@
+import type { ChangeRequestCapabilities } from '@shared/types/change-request-driver'
 import { useChangeRequestDetail } from '@/queries/change-request-page-sections'
 import { INSPECTOR_TABS } from '../model/inspector-tab'
 
@@ -32,6 +33,16 @@ const NO_ABILITIES: ChangeRequestAbilities = {
   images: false,
 }
 
+/**
+ * Whether the Host can approve waiting workflow runs. A Host from before Approve and run sends no
+ * `approveWorkflowRuns` key, so what a window reads may lack it, whatever the shared type says.
+ */
+function approvesWorkflowRuns(
+  capabilities: Partial<Pick<ChangeRequestCapabilities, 'approveWorkflowRuns'>>,
+) {
+  return capabilities.approveWorkflowRuns === true
+}
+
 export function useChangeRequestAbilities(url: string) {
   const { outcome } = useChangeRequestDetail(url)
   if (outcome?.ok !== true) return NO_ABILITIES
@@ -43,9 +54,7 @@ export function useChangeRequestAbilities(url: string) {
     resolveThreads: capabilities.resolveThreads && permissions?.resolveThreads !== false,
     reactions: capabilities.reactions,
     rerunChecks: capabilities.rerunChecks,
-    // A Host from before it sends no such key: undefined, so it offers no approval.
-    // An older Host sends no such key.
-    approveWorkflowRuns: capabilities.approveWorkflowRuns ?? false,
+    approveWorkflowRuns: approvesWorkflowRuns(capabilities),
     checkLogs: capabilities.checkLogs,
     images: capabilities.images,
   }

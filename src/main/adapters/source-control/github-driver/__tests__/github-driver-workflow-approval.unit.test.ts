@@ -25,7 +25,19 @@ function suite(
   }
 }
 
-function headSuites(headRefOid = HEAD, suitesOid = headRefOid, more = false) {
+const WAITING_SUITES = [
+  suite(10, 'CI'),
+  suite(11, 'Lint'),
+  suite(12, 'Docs', 'SUCCESS'),
+  suite(13, 'Other app', 'ACTION_REQUIRED', 'acme-reviewer'),
+]
+
+function headSuites(
+  headRefOid = HEAD,
+  suitesOid = headRefOid,
+  more = false,
+  nodes: readonly object[] = WAITING_SUITES,
+) {
   return data({
     repository: {
       pullRequest: {
@@ -37,12 +49,7 @@ function headSuites(headRefOid = HEAD, suitesOid = headRefOid, more = false) {
                 oid: suitesOid,
                 checkSuites: {
                   pageInfo: { hasNextPage: more },
-                  nodes: [
-                    suite(10, 'CI'),
-                    suite(11, 'Lint'),
-                    suite(12, 'Docs', 'SUCCESS'),
-                    suite(13, 'Other app', 'ACTION_REQUIRED', 'acme-reviewer'),
-                  ],
+                  nodes,
                 },
               },
             },
@@ -157,5 +164,21 @@ describe('approving the workflow runs that wait', () => {
     const outcome = await driver.approveWorkflowRuns?.(TARGET, { expectedHeadCommit: HEAD })
 
     expect(outcome).toMatchObject({ ok: true, notice: expect.stringContaining('look on GitHub') })
+  })
+
+  // approveWorkflowRuns returned NOTHING_WAITS without withCutNotice: past 100 suites a run that
+  // still waits could go unsaid.
+  it('says to look on GitHub when it saw no waiting run but the suites were cut', async () => {
+    const { driver, requests } = githubDriver([
+      headSuites(HEAD, HEAD, true, [suite(12, 'Docs', 'SUCCESS')]),
+    ])
+
+    const outcome = await driver.approveWorkflowRuns?.(TARGET, { expectedHeadCommit: HEAD })
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      notice: expect.stringMatching(/^No workflow run of this head waits .* look on GitHub/u),
+    })
+    expect(requests).toHaveLength(1)
   })
 })

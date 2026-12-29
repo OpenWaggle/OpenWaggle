@@ -21,6 +21,7 @@ import {
   checkSuitesSelection,
   WAITING_RUN_NOTE,
   CheckSuitesSchema,
+  PAST_READ_SUITES,
   suitesCut,
   waitingRunChecks,
   withWaitingRuns,
@@ -91,8 +92,10 @@ export interface GithubChecksRead {
   readonly branchCommit: string | null
   readonly rollupState: string | null
   readonly checks: readonly GithubCheck[]
-  /** The rollup holds more contexts than `MAX_CHECK_PAGES` pages read, or the head more suites. */
+  /** The rollup holds more contexts than `MAX_CHECK_PAGES` pages read. */
   readonly truncated: boolean
+  /** The head has more check suites than were read, so a waiting run may be missing. */
+  readonly suitesCut: boolean
 }
 
 function readChecksPage(session: GithubSession, target: ChangeRequestTarget, after: string | null) {
@@ -154,7 +157,8 @@ export async function readGithubChecks(session: GithubSession, target: ChangeReq
     branchCommit,
     rollupState,
     checks,
-    truncated: truncated || waiting.cut,
+    truncated,
+    suitesCut: waiting.cut,
   }
   return ok(read)
 }
@@ -168,7 +172,7 @@ export async function readChecks(session: GithubSession, target: ChangeRequestTa
     branchCommit: read.value.branchCommit,
     state: withWaitingRuns(checksStateOfRollup(read.value.rollupState), checks),
     checks,
-    truncated: read.value.truncated,
+    truncated: read.value.truncated || read.value.suitesCut,
   }
   return ok(value)
 }
@@ -180,9 +184,14 @@ export function selectChecks(read: GithubChecksRead, checkIds: readonly string[]
   for (const id of checkIds) {
     const entry = byId.get(id)
     if (entry === undefined) {
-      const past = read.truncated
-        ? `, or it is past the first ${MAX_CHECK_PAGES * CHECKS_PAGE} checks OpenWaggle reads`
-        : ''
+      const past = [
+        ...(read.truncated
+          ? [`past the first ${String(MAX_CHECK_PAGES * CHECKS_PAGE)} checks OpenWaggle reads`]
+          : []),
+        ...(read.suitesCut ? [PAST_READ_SUITES] : []),
+      ]
+        .map((place) => `, or it is ${place}`)
+        .join('')
       return driverFailure(
         'not-found',
         `The head commit has no check ${id}${past}. Read the checks again.`,

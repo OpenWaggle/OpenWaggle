@@ -62,6 +62,9 @@ export const CheckSuitesSchema = Schema.optionalKey(
 
 type GithubCheckSuites = SchemaType<typeof CheckSuitesSchema>
 
+/** Where a waiting run the read missed is, for a sentence that ends "…, or it is <this>". */
+export const PAST_READ_SUITES = `a workflow run past the first ${String(CHECK_SUITES)} check suites OpenWaggle reads`
+
 /** The head has more check suites than were read, so a waiting run may be among the rest. */
 export function suitesCut(suites: GithubCheckSuites | undefined) {
   return suites?.pageInfo?.hasNextPage === true

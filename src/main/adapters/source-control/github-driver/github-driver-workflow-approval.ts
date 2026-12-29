@@ -145,7 +145,7 @@ export async function approveWorkflowRuns(
   if (!pinned) return driverFailure('head-moved', HEAD_MOVED)
   if (read.runs.length === 0) {
     const outcome: ChangeRequestOutcome<null> = { ok: true, value: null, notice: NOTHING_WAITS }
-    return outcome
+    return withCutNotice(outcome, read.cut)
   }
   const refused: Refusal[] = []
   const approved: string[] = []

@@ -220,4 +220,29 @@ describe('GitHub workflow runs waiting for approval', () => {
       'checkSuites(first: 100) @include(if: $suites)',
     )
   })
+
+  // selectChecks said a missing id was past the first checks of the rollup, though only the suites
+  // had been cut.
+  it('says a missing check may be a run past the suites read when only the suites were cut', async () => {
+    const more = { pageInfo: { hasNextPage: true }, nodes: SUITES.nodes }
+    const reply = data({
+      repository: {
+        pullRequest: {
+          headRefOid: HEAD,
+          author: { login: 'mona' },
+          commits: { nodes: [{ commit: { checkSuites: more, statusCheckRollup: rollup([]) } }] },
+        },
+      },
+    })
+    const { driver } = githubDriver([reply])
+
+    const logs = await driver.checkLogs?.(TARGET, { checkIds: ['workflow-run:1'], tailLines: 10 })
+
+    expect(logs).toMatchObject({
+      ok: false,
+      code: 'not-found',
+      message:
+        'The head commit has no check workflow-run:1, or it is a workflow run past the first 100 check suites OpenWaggle reads. Read the checks again.',
+    })
+  })
 })
