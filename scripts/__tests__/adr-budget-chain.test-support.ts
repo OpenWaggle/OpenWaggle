@@ -273,4 +273,11 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // page and row detail (all lazy; initial bytes, chat-surface bytes, chat-ready counts, preload,
   // and main startup/lazy-module budgets are unchanged).
   { name: 'renderer.assets.files', from: 568, to: 572 },
+  // Inline visualizations Phase 2 (#808, ADR 0111): the Session Host automatic Visualization check,
+  // deferred `visualize_preview` Pi tool, and four visualize-skill reference files add Host startup
+  // modules (`main.startup.modules`), while the headless check engine adds to the lazy
+  // `host-browser` module (`main.lazy-modules.bytes`); renderer, preload, and CLI startup budgets
+  // stay unchanged.
+  { name: 'main.lazy-modules.bytes', from: 11_993_088, to: 12_058_624 },
+  { name: 'main.startup.modules', from: 5_424, to: 5_440 },
 ]

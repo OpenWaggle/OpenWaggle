@@ -32,7 +32,7 @@ function withLicenseNotice(license: string, runtime: string) {
 const licensedVisualizeKitRuntime = withLicenseNotice(floatingUiLicense, visualizeKitRuntime)
 /**
  * The references `SKILL.md` names, read by the model on demand through paths relative to the skill.
- * They are not part of the skill version's digest (pi-visualize-skill-version.unit.test.ts).
+ * From version 2 they are hashed into the skill version's digest (pi-visualize-skill-version.unit.test.ts).
  */
 const VISUALIZE_SKILL_REFERENCES = {
   'charts.md': chartsReferenceSource,
