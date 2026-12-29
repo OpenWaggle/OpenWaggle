@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **visualization:** add Visualization check, visualize_preview tool, and short skill with references ([#808](https://github.com/OpenWaggle/OpenWaggle/pull/808))
 - **visualization:** keep visualizations on screen after errors and open them to the public web ([#806](https://github.com/OpenWaggle/OpenWaggle/pull/806))
 - **source-control:** match projects by any configured remote ([#811](https://github.com/OpenWaggle/OpenWaggle/pull/811))
 - **worktrees:** parallelize first-send launch, live checkout progress, background setup, and Variant A launch card ([#810](https://github.com/OpenWaggle/OpenWaggle/pull/810))
