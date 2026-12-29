@@ -15,7 +15,7 @@ export interface WorkspacePreparationServiceShape {
   /** Stop any active setup attempt in `workspaceId` and wait for its final state to persist. */
   readonly stopActiveSetup: (workspaceId: string) => Effect.Effect<void, Error>
   /** Whether a setup attempt is currently running in `workspaceId`. */
-  readonly isSetupRunning: (workspaceId: string) => Effect.Effect<boolean, Error>
+  readonly isSetupRunning: (workspaceId: string) => Effect.Effect<boolean>
   readonly capture: (
     workspace: ActionRunWorkspace,
     profileId?: string,

@@ -194,10 +194,9 @@ function readActiveSetupPaths(
     const active = yield* Effect.forEach(
       [...workspaces.entries()],
       ([workspaceId, workspacePath]) =>
-        preparation.value.isSetupRunning(workspaceId).pipe(
-          Effect.map((running) => (running ? workspacePath : null)),
-          Effect.catch(() => Effect.succeed(null)),
-        ),
+        preparation.value
+          .isSetupRunning(workspaceId)
+          .pipe(Effect.map((running) => (running ? workspacePath : null))),
       { concurrency: ACTION_RUN_READ_CONCURRENCY },
     )
     return yield* Effect.promise(() =>

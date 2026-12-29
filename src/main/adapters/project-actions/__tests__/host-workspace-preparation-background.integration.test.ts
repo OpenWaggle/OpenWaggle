@@ -11,7 +11,7 @@ import {
   ActionCatalogService,
   type ActionCatalogServiceShape,
 } from '../../../ports/action-catalog-service'
-import { ActionRunService, type ActionRunServiceShape } from '../../../ports/action-run-service'
+import { ActionRunService } from '../../../ports/action-run-service'
 import {
   GitWorktreeService,
   type GitWorktreeServiceShape,
@@ -54,6 +54,7 @@ vi.mock('../../../session-host/session-host-events', () => ({
 
 const { HostWorkspacePreparationServiceLive } =
   await import('../host-workspace-preparation-service')
+const { HostActionRunServiceLive } = await import('../host-action-run-service')
 
 function createTestLayers() {
   const sqlLayer = SqliteClient.layer({ filename: ':memory:' })
@@ -89,7 +90,8 @@ function createTestLayers() {
   const baseLayer = Layer.mergeAll(sqlLayer, catalogLayer, gitLayer).pipe(
     Layer.provideMerge(admissionLayer.pipe(Layer.provide(sqlLayer))),
   )
-  return HostWorkspacePreparationServiceLive.pipe(Layer.provideMerge(baseLayer))
+  const prepLayer = HostWorkspacePreparationServiceLive.pipe(Layer.provideMerge(baseLayer))
+  return HostActionRunServiceLive.pipe(Layer.provideMerge(prepLayer))
 }
 
 function seedWorkspace(workspace: {
@@ -170,18 +172,9 @@ describe('HostWorkspacePreparationServiceLive.startSetup workspace fence', () =>
     expect(acquiredWhileRunning).toBe('acquired-while-background-setup-running')
   })
 
-  it('stops active background setup cleanly during workspace removal without revision errors', async () => {
+  it('stops active background setup cleanly during workspace removal via HostActionRunServiceLive', async () => {
     const workspace = await makeWorkspace('2')
-    const prepLayer = createTestLayers()
-    const actionRunsLayer = Layer.effect(
-      ActionRunService,
-      Effect.map(WorkspacePreparationService, (prep) =>
-        fromPartial<ActionRunServiceShape>({
-          stopWorkspaceRuns: (workspaceId: string) => prep.stopActiveSetup(workspaceId),
-        }),
-      ),
-    ).pipe(Layer.provide(prepLayer))
-    const fullLayer = Layer.merge(prepLayer, actionRunsLayer)
+    const fullLayer = createTestLayers()
 
     const outcome = await Effect.runPromise(
       Effect.scoped(
@@ -193,7 +186,7 @@ describe('HostWorkspacePreparationServiceLive.startSetup workspace fence', () =>
           yield* Effect.promise(() => executorStarted.promise)
           expect(yield* prep.isSetupRunning(workspace.workspaceId)).toBe(true)
 
-          // Removal stops active background setup before reading state and skipping cleanup.
+          // Removal runs HostActionRunServiceLive.stopWorkspaceRuns, stopping active setup first.
           const blocked = yield* prepareWorkspaceRemoval(workspace, { retryFailed: false })
           const stillRunning = yield* prep.isSetupRunning(workspace.workspaceId)
           const finalState = yield* prep.read(workspace)
@@ -206,5 +199,32 @@ describe('HostWorkspacePreparationServiceLive.startSetup workspace fence', () =>
     expect(outcome.stillRunning).toBe(false)
     expect(outcome.finalState?.setup.status).toBe('failed')
     expect(outcome.finalState?.cleanup.status).toBe('skipped')
+  })
+
+  it('stops active background setup when HostActionRunServiceLive.stopWorkspaceServices releases a workspace', async () => {
+    const workspace = await makeWorkspace('3')
+    const fullLayer = createTestLayers()
+
+    const outcome = await Effect.runPromise(
+      Effect.scoped(
+        Effect.gen(function* () {
+          yield* seedWorkspace(workspace)
+          const prep = yield* WorkspacePreparationService
+          const actions = yield* ActionRunService
+          const captured = yield* prep.capture(workspace)
+          yield* prep.startSetup(workspace, captured.revision)
+          yield* Effect.promise(() => executorStarted.promise)
+          expect(yield* prep.isSetupRunning(workspace.workspaceId)).toBe(true)
+
+          yield* actions.stopWorkspaceServices(workspace.workspaceId)
+          const stillRunning = yield* prep.isSetupRunning(workspace.workspaceId)
+          const finalState = yield* prep.read(workspace)
+          return { stillRunning, finalState }
+        }).pipe(Effect.provide(fullLayer)),
+      ),
+    )
+
+    expect(outcome.stillRunning).toBe(false)
+    expect(outcome.finalState?.setup.status).toBe('failed')
   })
 })
