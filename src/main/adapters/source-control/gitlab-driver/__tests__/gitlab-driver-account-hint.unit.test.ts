@@ -106,6 +106,20 @@ describe('a GitLab failure the account may explain', () => {
     },
   )
 
+  // Short review s1a of #702 PR 5c: `known` was set after the await, so two failures on one host
+  // before glab answered each ran their own viewer query.
+  it('asks glab who is signed in once for failures that arrive together', async () => {
+    const fake = fakeGlab([NO_PROJECT, NO_PROJECT, MONA, MONA])
+    const { driver } = createGitlabChangeRequests({ glab: fake.glab })
+    const [first, second] = await Promise.all([
+      driver.defaultBranch?.(TARGET),
+      driver.defaultBranch?.(TARGET),
+    ])
+    expect(messageOf(first)).toBe(`${NOT_SHOWN} ${SIGNED_IN_HINT}`)
+    expect(messageOf(second)).toBe(`${NOT_SHOWN} ${SIGNED_IN_HINT}`)
+    expect(fake.calls.filter((call) => queryOf(call).includes('currentUser'))).toHaveLength(1)
+  })
+
   // Review 1a of #702 PR 5c: a watch on a hidden project asked glab who it is on each failed read.
   it('asks glab who is signed in once per host for five minutes', async () => {
     let now = Date.UTC(2027, 0, 1)

@@ -67,18 +67,17 @@ type ViewerRun = (
  * Names the account glab is signed in as in a call that ended in an access failure
  * (`accessFailure`), and how to use another, as a GitHub refusal names its credential (ADR 0098).
  * Any other outcome passes as it is. The account is asked once per host for `VIEWER_MEMORY_MS`,
- * so a watch whose reads keep failing, or a page of failures, runs one more `glab` at most.
+ * counted from the question, so a watch whose reads keep failing, or a page of failures at once,
+ * runs one more `glab` at most.
  */
 export function createAccountNamer(glab: ViewerRun, now: () => number = Date.now) {
-  const known = new Map<string, { readonly login: string | null; readonly at: number }>()
-  async function loginFor(host: string) {
+  // The question, not its answer, is kept: failures that arrive before glab answers share it.
+  const known = new Map<string, { readonly login: Promise<string | null>; readonly at: number }>()
+  function loginFor(host: string) {
     const key = host.toLowerCase()
     const held = known.get(key)
     if (held !== undefined && now() - held.at < VIEWER_MEMORY_MS) return held.login
-    const login = await glab(graphqlArgs(host), { input: VIEWER_DOCUMENT }).then(
-      loginOf,
-      () => null,
-    )
+    const login = glab(graphqlArgs(host), { input: VIEWER_DOCUMENT }).then(loginOf, () => null)
     known.set(key, { login, at: now() })
     return login
   }
