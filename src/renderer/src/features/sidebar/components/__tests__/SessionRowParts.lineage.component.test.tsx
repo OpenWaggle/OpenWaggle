@@ -26,8 +26,7 @@ function renderBar(target: SessionSummary, showLineageParent = false) {
       shortcutIndex={null}
       workerAttention={NO_QUEEN_WORKER_ATTENTION}
       showLineageParent={showLineageParent}
-      workersExpanded={false}
-      onToggleWorkers={null}
+      workers={{ expanded: false, onToggle: null }}
     />,
   )
 }

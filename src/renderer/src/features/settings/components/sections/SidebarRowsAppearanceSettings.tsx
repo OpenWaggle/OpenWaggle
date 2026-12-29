@@ -69,21 +69,6 @@ const BEHAVIOUR_SWITCHES: readonly RowSwitchItem[] = [
   },
 ]
 
-function DensitySpecimen({ density }: { readonly density: SidebarRowDensity }) {
-  return (
-    <span
-      aria-hidden="true"
-      className="flex h-7 w-full flex-col justify-center gap-1 rounded border border-border bg-bg-secondary px-1.5"
-    >
-      {density === 'card' ? <span className="h-0.5 w-2/5 rounded-full bg-progress" /> : null}
-      <span className="h-1 w-4/5 rounded-full bg-text-primary/80" />
-      {density === 'oneline' ? null : (
-        <span className="h-0.5 w-3/5 rounded-full bg-text-muted/70" />
-      )}
-    </span>
-  )
-}
-
 function SwitchCardGroup({
   items,
   prefs,
@@ -166,7 +151,18 @@ export function SidebarRowsAppearanceSettings() {
                   : 'border-border bg-bg-card hover:border-border-light',
               )}
             >
-              <DensitySpecimen density={card.value} />
+              <span
+                aria-hidden="true"
+                className="flex h-7 w-full flex-col justify-center gap-1 rounded border border-border bg-bg-secondary px-1.5"
+              >
+                {card.value === 'card' ? (
+                  <span className="h-0.5 w-2/5 rounded-full bg-progress" />
+                ) : null}
+                <span className="h-1 w-4/5 rounded-full bg-text-primary/80" />
+                {card.value === 'oneline' ? null : (
+                  <span className="h-0.5 w-3/5 rounded-full bg-text-muted/70" />
+                )}
+              </span>
               <span className="font-semibold text-xs text-text-primary">{card.name}</span>
               <span className="text-xs text-text-muted leading-tight">{card.summary}</span>
             </Button>

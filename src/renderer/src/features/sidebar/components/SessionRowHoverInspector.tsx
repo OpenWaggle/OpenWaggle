@@ -30,27 +30,10 @@ export interface SessionRowHoverInspectorProps {
   readonly onClose: () => void
 }
 
-function InspectorStatusBadge({ status }: { readonly status: RowStatus }) {
+function formatInspectorStatusText(status: RowStatus) {
   const doneDuration = formatSessionDuration(status.lastTurnDurationMs)
-  if (status.isInFlight) {
-    return (
-      <span className="font-semibold text-xs" style={{ color: status.stateColorVar }}>
-        <span>{status.phase ?? status.stateLabel}</span>
-        <SessionLiveDuration startedAt={status.runStartedAt} />
-      </span>
-    )
-  }
-  const text =
-    status.state === 'completed' && doneDuration !== ''
-      ? `Done in ${doneDuration}`
-      : status.stateLabel !== ''
-        ? status.stateLabel
-        : 'Idle'
-  return (
-    <span className="font-semibold text-xs" style={{ color: status.stateColorVar }}>
-      {text}
-    </span>
-  )
+  if (status.state === 'completed' && doneDuration !== '') return `Done in ${doneDuration}`
+  return status.stateLabel !== '' ? status.stateLabel : 'Idle'
 }
 
 function InspectorWorkspaceRow({
@@ -125,47 +108,6 @@ function InspectorHiveRow({
   )
 }
 
-function InspectorActionFooter({
-  gitBranch,
-  popOutLabel,
-  PopOutIcon,
-  onCopyBranch,
-  onPopOut,
-  onArchive,
-}: {
-  readonly gitBranch: string | null
-  readonly popOutLabel: string
-  readonly PopOutIcon: React.ComponentType<{ className?: string }>
-  readonly onCopyBranch: () => void
-  readonly onPopOut: () => void
-  readonly onArchive: () => void
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
-      {gitBranch !== null ? (
-        <Button
-          variant="secondary"
-          size="xs"
-          type="button"
-          onClick={onCopyBranch}
-          className="gap-1"
-        >
-          <Copy aria-hidden="true" className="size-3" />
-          <span>Copy branch</span>
-        </Button>
-      ) : null}
-      <Button variant="secondary" size="xs" type="button" onClick={onPopOut} className="gap-1">
-        <PopOutIcon aria-hidden="true" className="size-3" />
-        <span>{popOutLabel}</span>
-      </Button>
-      <Button variant="secondary" size="xs" type="button" onClick={onArchive} className="gap-1">
-        <Archive aria-hidden="true" className="size-3" />
-        <span>Archive</span>
-      </Button>
-    </div>
-  )
-}
-
 function formatInspectorChangeRequest(changeRequest: SessionChangeRequestRow) {
   const prefix = changeRequest.main.provider === 'gitlab' ? '!' : '#'
   const base =
@@ -195,11 +137,27 @@ export function SessionRowHoverInspector({
   const navigate = useNavigate()
   const popOutCommand = usePopOutRowCommand(session.id, actions)
 
-  function copyBranch() {
-    if (gitBranch === null) return
-    api.copyToClipboard(gitBranch)
-    showToast(`Copied branch “${gitBranch}”`)
+  const closeAnd = (fn: () => void) => () => {
+    onClose()
+    fn()
   }
+
+  const footerActions = [
+    ...(gitBranch === null
+      ? []
+      : [
+          {
+            label: 'Copy branch',
+            Icon: Copy,
+            onClick: () => {
+              api.copyToClipboard(gitBranch)
+              showToast(`Copied branch “${gitBranch}”`)
+            },
+          },
+        ]),
+    { label: popOutCommand.label, Icon: popOutCommand.Icon, onClick: closeAnd(popOutCommand.run) },
+    { label: 'Archive', Icon: Archive, onClick: closeAnd(() => actions.archive(session.id)) },
+  ]
 
   return (
     <div
@@ -210,7 +168,16 @@ export function SessionRowHoverInspector({
         <span className="font-semibold text-xs uppercase tracking-wider text-text-muted">
           Session details
         </span>
-        <InspectorStatusBadge status={status} />
+        <span className="font-semibold text-xs" style={{ color: status.stateColorVar }}>
+          {status.isInFlight ? (
+            <>
+              <span>{status.phase ?? status.stateLabel}</span>
+              <SessionLiveDuration startedAt={status.runStartedAt} />
+            </>
+          ) : (
+            formatInspectorStatusText(status)
+          )}
+        </span>
       </div>
 
       <p className="font-semibold text-sm text-text-primary leading-snug">{session.title}</p>
@@ -257,27 +224,25 @@ export function SessionRowHoverInspector({
         <InspectorHiveRow
           session={session}
           workerAttention={workerAttention}
-          onOpenHive={() => {
-            onClose()
-            openSessionHivePanel(navigate, session.id)
-          }}
+          onOpenHive={closeAnd(() => openSessionHivePanel(navigate, session.id))}
         />
       </dl>
 
-      <InspectorActionFooter
-        gitBranch={gitBranch}
-        popOutLabel={popOutCommand.label}
-        PopOutIcon={popOutCommand.Icon}
-        onCopyBranch={copyBranch}
-        onPopOut={() => {
-          onClose()
-          popOutCommand.run()
-        }}
-        onArchive={() => {
-          onClose()
-          actions.archive(session.id)
-        }}
-      />
+      <div className="flex flex-wrap items-center gap-1.5 border-t border-border pt-2">
+        {footerActions.map((item) => (
+          <Button
+            key={item.label}
+            variant="secondary"
+            size="xs"
+            type="button"
+            onClick={item.onClick}
+            className="gap-1"
+          >
+            <item.Icon aria-hidden="true" className="size-3" />
+            <span>{item.label}</span>
+          </Button>
+        ))}
+      </div>
     </div>
   )
 }

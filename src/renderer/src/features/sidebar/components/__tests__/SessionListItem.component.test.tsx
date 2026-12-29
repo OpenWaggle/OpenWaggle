@@ -120,7 +120,7 @@ describe('SessionListItem', () => {
     )
   })
 
-  it('reports hidden Workers that need you on the Queen pill and names waiting Workers in its label (issue 380)', () => {
+  it('reports hidden Workers that need you on the Queen pill in Compact mode and promotes them to Zone 1 on idle 3-Zone cards (issue 380)', () => {
     const queen = makeSession({
       title: 'Queen',
       lineage: { role: 'queen', directWorkerCount: 3, activeDirectWorkerCount: 2 },
@@ -129,7 +129,7 @@ describe('SessionListItem', () => {
       <SessionListItem
         session={queen}
         actions={NOOP_ACTIONS}
-        detailed
+        density="compact"
         workerAttention={{ needYou: 2, waiting: 1 }}
       />,
     )
@@ -144,7 +144,23 @@ describe('SessionListItem', () => {
       <SessionListItem
         session={queen}
         actions={NOOP_ACTIONS}
-        detailed
+        density="card"
+        workerAttention={{ needYou: 2, waiting: 1 }}
+      />,
+    )
+    expect(document.querySelector('[data-qa="sidebar-row-workers-need-you"]')?.textContent).toBe(
+      '2 Workers need you',
+    )
+    expect(document.querySelector('[data-qa="sidebar-row-worker-attention"]')).toBeNull()
+    expect(document.querySelector('[data-qa="sidebar-session-lineage"]')).not.toHaveClass(
+      'text-warning',
+    )
+
+    rerender(
+      <SessionListItem
+        session={queen}
+        actions={NOOP_ACTIONS}
+        density="compact"
         workerAttention={{ needYou: 1, waiting: 0 }}
       />,
     )
@@ -156,7 +172,7 @@ describe('SessionListItem', () => {
       <SessionListItem
         session={queen}
         actions={NOOP_ACTIONS}
-        detailed
+        density="compact"
         workerAttention={{ needYou: 0, waiting: 0 }}
       />,
     )

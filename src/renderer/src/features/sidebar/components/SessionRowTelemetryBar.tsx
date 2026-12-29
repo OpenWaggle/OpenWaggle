@@ -1,15 +1,6 @@
 import type { SessionSummary } from '@shared/types/session'
-import {
-  CalendarClock,
-  CornerDownRight,
-  GitBranch,
-  ListTree,
-  Pencil,
-  Split,
-  Terminal,
-} from 'lucide-react'
+import { Pencil, Terminal } from 'lucide-react'
 import { useSessionNotificationMute } from '@/features/desktop-notifications'
-import { NotificationMutedIndicator } from '@/features/desktop-notifications/components'
 import { useScheduledTaskLaunchedBy } from '@/features/scheduled-tasks'
 import { useIsSessionPoppedOut } from '@/features/session-pop-out'
 import { useRunningTerminalCount } from '@/features/terminal'
@@ -19,13 +10,24 @@ import {
   useSessionWorktreeDiff,
 } from '../hooks/useSessionGitIndicators'
 import { useShownBranchCount } from '../hooks/useSessionWithPendingBranches'
+import type { IdleCardSignalKind } from '../lib/idle-card-signal'
 import { PINNED_SHORTCUT_LIMIT } from '../lib/pinned-sessions'
 import { sessionLineagePresentation } from '../lib/session-lineage'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import type { SidebarRowDisplayPrefs } from '../state/sidebar-view-fields'
-import { QueenSummaryPill, WorkerLineageMark } from './SessionRowCardZones'
 import { SessionRowChangeRequest } from './SessionRowChangeRequest'
+import { QueenSummaryPill, TelemetryGitLead, TelemetryLeadMarks } from './SessionRowTelemetryParts'
+
+export interface SessionRowTelemetrySignals {
+  readonly promotedIdleSignal: IdleCardSignalKind | null
+  readonly hasUnsentDraft: boolean
+}
+
+export interface SessionRowTelemetryWorkers {
+  readonly expanded: boolean
+  readonly onToggle: (() => void) | null
+}
 
 export interface SessionRowTelemetryBarProps {
   readonly session: SessionSummary
@@ -34,157 +36,98 @@ export interface SessionRowTelemetryBarProps {
   readonly shortcutIndex: number | null
   readonly workerAttention: QueenWorkerAttention
   readonly showLineageParent: boolean
-  readonly workersExpanded: boolean
-  readonly onToggleWorkers: (() => void) | null
+  readonly workers: SessionRowTelemetryWorkers
+  readonly idleSignals?: SessionRowTelemetrySignals
 }
 
-function TelemetryLeadMarks({
-  session,
-  visibleBranches,
-  showLineageParent,
-  scheduledTaskName,
-}: {
-  readonly session: SessionSummary
-  readonly visibleBranches: number
-  readonly showLineageParent: boolean
-  readonly scheduledTaskName: string | null
-}) {
-  const showScheduled = scheduledTaskName !== null && scheduledTaskName.trim() !== ''
-  const derivation = session.derivation
-  const derivationVerb = derivation?.position === 'before' ? 'Forked' : 'Cloned'
-  const derivationSource =
-    derivation === undefined ? null : (derivation.sourceTitle ?? String(derivation.sourceSessionId))
-  const cloneLabel =
-    derivationSource === null
-      ? `${derivationVerb} session`
-      : `${derivationVerb} from ${derivationSource}`
+function hasSessionTelemetryMeta(
+  session: SessionSummary,
+  visibleBranches: number,
+  scheduledTaskName: string | null,
+) {
   return (
-    <>
-      <WorkerLineageMark session={session} showLineageParent={showLineageParent} />
-      {session.derivation === undefined ? null : (
-        <span
-          role="img"
-          aria-label={cloneLabel}
-          title={cloneLabel}
-          className="inline-flex shrink-0 items-center opacity-75"
-        >
-          <CornerDownRight aria-hidden="true" className="size-2.5 shrink-0" />
-        </span>
-      )}
-      {showScheduled ? (
-        <span
-          role="img"
-          aria-label={`Scheduled task: ${scheduledTaskName}`}
-          title={`Scheduled task: ${scheduledTaskName}`}
-          className="inline-flex shrink-0 items-center opacity-75"
-        >
-          <CalendarClock aria-hidden="true" className="size-2.5 shrink-0" />
-        </span>
-      ) : null}
-      {visibleBranches > 1 ? (
-        <span
-          role="img"
-          aria-label={`${String(visibleBranches)} conversation branches`}
-          title={`${String(visibleBranches)} conversation branches`}
-          className="inline-flex shrink-0 items-center gap-0.5 tabular-nums opacity-75"
-        >
-          <ListTree aria-hidden="true" className="size-2.5" />
-          <span>{visibleBranches}</span>
-        </span>
-      ) : null}
-      <NotificationMutedIndicator sessionId={String(session.id)} />
-    </>
+    session.lineage?.role === 'queen' ||
+    session.lineage?.role === 'worker' ||
+    session.derivation !== undefined ||
+    visibleBranches > 1 ||
+    (scheduledTaskName !== null && scheduledTaskName.trim() !== '')
   )
 }
 
-function TelemetryGitLead({
+function TelemetryTail({
   session,
   prefs,
-  gitBranch,
+  terminalCount,
+  showTerminals,
+  suppressQueenAttention,
+  workerAttention,
+  workers,
+  shortcutIndex,
 }: {
   readonly session: SessionSummary
   readonly prefs: SidebarRowDisplayPrefs
-  readonly gitBranch: string | null
+  readonly terminalCount: number
+  readonly showTerminals: boolean
+  readonly suppressQueenAttention: boolean
+  readonly workerAttention: QueenWorkerAttention
+  readonly workers: SessionRowTelemetryWorkers
+  readonly shortcutIndex: number | null
 }) {
-  const gitIndicator = useSessionGitIndicator(session)
-  const worktreeDiff = useSessionWorktreeDiff(session)
-  const isWorktree = session.workspaceKind === 'worktree'
-
+  const lineage = sessionLineagePresentation(session)
+  const showShortcut = shortcutIndex !== null && shortcutIndex < PINNED_SHORTCUT_LIMIT
+  const terminalLabel = `${String(terminalCount)} running terminal${terminalCount === 1 ? '' : 's'}`
   return (
-    <>
-      {prefs.showBranch && gitBranch !== null ? (
-        <span
-          data-qa="sidebar-row-branch"
-          title={`${isWorktree ? 'Worktree' : 'Branch'}: ${gitBranch}`}
-          className="inline-flex min-w-0 items-center gap-1"
-        >
-          {isWorktree ? (
-            <Split aria-hidden="true" className="size-2.5 shrink-0" />
-          ) : (
-            <GitBranch aria-hidden="true" className="size-2.5 shrink-0" />
-          )}
-          <span className="min-w-0 truncate font-mono text-xs">{gitBranch}</span>
-        </span>
-      ) : null}
-      {gitIndicator.label === '' ? null : (
+    <span data-qa="sidebar-row-tail" className="flex flex-none items-center gap-1">
+      {showTerminals ? (
         <span
           role="img"
-          title={gitIndicator.description}
-          aria-label={gitIndicator.description}
-          className="shrink-0 font-mono text-xs tabular-nums"
+          aria-label={terminalLabel}
+          title={terminalLabel}
+          className="inline-flex shrink-0 items-center gap-0.5 text-progress tabular-nums"
         >
-          {gitIndicator.label}
-        </span>
-      )}
-      {prefs.showWorktreeDiff && worktreeDiff !== null ? (
-        <span
-          data-qa="sidebar-row-worktree-diff"
-          role="img"
-          title={worktreeDiff.description}
-          aria-label={worktreeDiff.description}
-          className="inline-flex shrink-0 items-center gap-0.5 font-mono text-xs tabular-nums"
-        >
-          <span className="text-diff-add-mark">{`+${String(worktreeDiff.additions)}`}</span>
-          <span className="text-diff-remove-text">{`-${String(worktreeDiff.deletions)}`}</span>
+          <span className="grid size-2.5 place-items-center animate-pulse motion-reduce:animate-none">
+            <Terminal aria-hidden="true" className="size-2.5" />
+          </span>
+          <span className="text-xs">{terminalCount}</span>
         </span>
       ) : null}
-    </>
+      {lineage?.role === 'queen' ? (
+        <QueenSummaryPill
+          workerCount={lineage.workerCount}
+          lineageTitle={lineage.title}
+          attention={workerAttention}
+          expanded={workers.expanded}
+          onToggle={workers.onToggle}
+          suppressAttention={suppressQueenAttention}
+        />
+      ) : null}
+      {prefs.showChangeRequest ? <SessionRowChangeRequest session={session} detailed /> : null}
+      {showShortcut ? (
+        <span
+          aria-hidden="true"
+          className="flex-none rounded border border-border-light bg-bg-tertiary px-1 py-0.5 font-mono text-xs text-text-tertiary leading-none"
+        >
+          {`\u2318${String(shortcutIndex + 1)}`}
+        </span>
+      ) : null}
+    </span>
   )
 }
 
-function hasTelemetryContent(input: {
-  readonly session: SessionSummary
-  readonly visibleBranches: number
-  readonly prefs: SidebarRowDisplayPrefs
-  readonly gitBranch: string | null
-  readonly hasGitIndicator: boolean
-  readonly hasWorktreeDiff: boolean
-  readonly hasChangeRequest: boolean
-  readonly terminalCount: number
-  readonly poppedOut: boolean
-  readonly muted: boolean
-  readonly projectLabel: string
-  readonly showShortcut: boolean
-  readonly scheduledTaskName: string | null
-}) {
-  const { session, prefs, visibleBranches } = input
-  const signals: readonly boolean[] = [
-    prefs.showBranch && input.gitBranch !== null,
-    input.hasGitIndicator,
-    prefs.showWorktreeDiff && input.hasWorktreeDiff,
-    prefs.showChangeRequest && input.hasChangeRequest,
-    input.terminalCount > 0,
-    input.poppedOut,
-    input.muted,
-    input.projectLabel !== '',
-    input.showShortcut,
-    session.followUpEditHeldAt !== undefined,
-    session.lineage?.role === 'queen' || session.lineage?.role === 'worker',
-    session.derivation !== undefined,
-    visibleBranches > 1,
-    input.scheduledTaskName !== null && input.scheduledTaskName.trim() !== '',
-  ]
-  return signals.some(Boolean)
+function resolveTelemetryFlags(
+  session: SessionSummary,
+  poppedOut: boolean,
+  terminalCount: number,
+  idleSignals: SessionRowTelemetrySignals | undefined,
+) {
+  const promoted = idleSignals?.promotedIdleSignal ?? null
+  return {
+    showPoppedOut: poppedOut && promoted !== 'popped-out',
+    showEditWait: session.followUpEditHeldAt !== undefined && promoted !== 'edit-wait',
+    showUnsentDraft: (idleSignals?.hasUnsentDraft ?? false) && promoted !== 'unsent-draft',
+    showTerminals: terminalCount > 0 && promoted !== 'terminals-running',
+    suppressQueenAttention: promoted === 'workers-need-you',
+  }
 }
 
 /**
@@ -198,8 +141,8 @@ export function SessionRowTelemetryBar({
   shortcutIndex,
   workerAttention,
   showLineageParent,
-  workersExpanded,
-  onToggleWorkers,
+  workers,
+  idleSignals,
 }: SessionRowTelemetryBarProps) {
   const gitBranch = useSessionGitBranch(session)
   const gitIndicator = useSessionGitIndicator(session)
@@ -211,24 +154,25 @@ export function SessionRowTelemetryBar({
   const hasChangeRequest = useSidebarChangeRequestStore(
     (state) => state.rows.has(session.id) || state.linked?.has(session.id) === true,
   )
-  const showShortcut = shortcutIndex !== null && shortcutIndex < PINNED_SHORTCUT_LIMIT
-  const lineage = sessionLineagePresentation(session)
-  const content = {
-    session,
-    visibleBranches: useShownBranchCount(session),
-    prefs,
-    gitBranch,
-    hasGitIndicator: gitIndicator.label !== '',
-    hasWorktreeDiff: worktreeDiff !== null,
-    hasChangeRequest,
-    terminalCount,
-    poppedOut,
+  const visibleBranches = useShownBranchCount(session)
+  const { showPoppedOut, showEditWait, showUnsentDraft, showTerminals, suppressQueenAttention } =
+    resolveTelemetryFlags(session, poppedOut, terminalCount, idleSignals)
+
+  const visible = [
+    prefs.showBranch && gitBranch !== null,
+    gitIndicator.label !== '',
+    prefs.showWorktreeDiff && worktreeDiff !== null,
+    prefs.showChangeRequest && hasChangeRequest,
+    showTerminals,
+    showPoppedOut,
+    showEditWait,
+    showUnsentDraft,
     muted,
-    projectLabel,
-    showShortcut,
-    scheduledTaskName,
-  }
-  if (!hasTelemetryContent(content)) return null
+    projectLabel !== '',
+    shortcutIndex !== null && shortcutIndex < PINNED_SHORTCUT_LIMIT,
+    hasSessionTelemetryMeta(session, visibleBranches, scheduledTaskName),
+  ].some(Boolean)
+  if (!visible) return null
 
   return (
     <div
@@ -239,12 +183,12 @@ export function SessionRowTelemetryBar({
         data-qa="sidebar-row-lead"
         className="flex min-w-0 flex-1 items-center gap-1.5 overflow-hidden whitespace-nowrap"
       >
-        {poppedOut ? (
+        {showPoppedOut ? (
           <span data-qa="sidebar-row-popped-out" className="shrink-0 font-semibold text-accent">
             Popped out
           </span>
         ) : null}
-        {session.followUpEditHeldAt === undefined ? null : (
+        {showEditWait ? (
           <span
             data-qa="sidebar-row-edit-wait"
             className="inline-flex shrink-0 items-center gap-0.5 text-warning"
@@ -252,7 +196,16 @@ export function SessionRowTelemetryBar({
             <Pencil aria-hidden="true" className="size-2.5" />
             Waiting on your edit
           </span>
-        )}
+        ) : null}
+        {showUnsentDraft ? (
+          <span
+            data-qa="sidebar-row-unsent-draft"
+            className="inline-flex shrink-0 items-center gap-0.5 text-progress"
+          >
+            <Pencil aria-hidden="true" className="size-2.5" />
+            Unsent draft
+          </span>
+        ) : null}
         {projectLabel === '' ? null : (
           <span
             title={projectLabel}
@@ -264,45 +217,21 @@ export function SessionRowTelemetryBar({
         <TelemetryGitLead session={session} prefs={prefs} gitBranch={gitBranch} />
         <TelemetryLeadMarks
           session={session}
-          visibleBranches={content.visibleBranches}
+          visibleBranches={visibleBranches}
           showLineageParent={showLineageParent}
           scheduledTaskName={scheduledTaskName}
         />
       </span>
-
-      <span data-qa="sidebar-row-tail" className="flex flex-none items-center gap-1">
-        {terminalCount > 0 ? (
-          <span
-            role="img"
-            aria-label={`${String(terminalCount)} running terminal${terminalCount === 1 ? '' : 's'}`}
-            title={`${String(terminalCount)} running terminal${terminalCount === 1 ? '' : 's'}`}
-            className="inline-flex shrink-0 items-center gap-0.5 text-progress tabular-nums"
-          >
-            <span className="grid size-2.5 place-items-center animate-pulse motion-reduce:animate-none">
-              <Terminal aria-hidden="true" className="size-2.5" />
-            </span>
-            <span className="text-xs">{terminalCount}</span>
-          </span>
-        ) : null}
-        {lineage?.role === 'queen' ? (
-          <QueenSummaryPill
-            workerCount={lineage.workerCount}
-            lineageTitle={lineage.title}
-            attention={workerAttention}
-            expanded={workersExpanded}
-            onToggle={onToggleWorkers}
-          />
-        ) : null}
-        {prefs.showChangeRequest ? <SessionRowChangeRequest session={session} detailed /> : null}
-        {showShortcut ? (
-          <span
-            aria-hidden="true"
-            className="flex-none rounded border border-border-light bg-bg-tertiary px-1 py-0.5 font-mono text-xs text-text-tertiary leading-none"
-          >
-            {`\u2318${String(shortcutIndex + 1)}`}
-          </span>
-        ) : null}
-      </span>
+      <TelemetryTail
+        session={session}
+        prefs={prefs}
+        terminalCount={terminalCount}
+        showTerminals={showTerminals}
+        suppressQueenAttention={suppressQueenAttention}
+        workerAttention={workerAttention}
+        workers={workers}
+        shortcutIndex={shortcutIndex}
+      />
     </div>
   )
 }
