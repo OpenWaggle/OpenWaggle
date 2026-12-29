@@ -11,6 +11,9 @@ import type { IssueTrackerId } from './issue-tracker'
 /** Maximum active (non-dismissed) linked issues per Session. */
 export const MAX_SESSION_ISSUE_LINKS = 50
 
+/** Maximum Sessions covered by one summary read. */
+export const LINKED_ISSUE_SUMMARY_MAX_SESSIONS = 1000
+
 export type LinkedIssueSource = (typeof LINKED_ISSUE_SOURCES)[number]
 export type LinkedIssueIdentity = SchemaType<typeof linkedIssueIdentitySchema>
 export type LinkedIssueSnapshot = SchemaType<typeof linkedIssueSnapshotSchema>

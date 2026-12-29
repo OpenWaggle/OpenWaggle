@@ -13,11 +13,15 @@ interface LinkMenuResult {
 }
 
 /** What the person is told when the Host did not do what the menu asked; null when it did. */
-function refusalOf(result: LinkMenuResult) {
+function refusalOf(result: LinkMenuResult, kind: 'change-request' | 'issue') {
   if (result.status === 'refused' || result.status === 'failed') {
     return result.message ?? "Could not change the session's links."
   }
-  if (result.status === 'dismissed') return 'This request was unlinked from the session earlier.'
+  if (result.status === 'dismissed') {
+    return kind === 'issue'
+      ? 'This issue was unlinked from the session earlier.'
+      : 'This request was unlinked from the session earlier.'
+  }
   return null
 }
 
@@ -59,14 +63,19 @@ export function ChangeRequestLinkMenu({
     onClose()
     const change = linked ? actions.unlink({ url }) : actions.link({ url })
     void change.then((result: LinkMenuResult) => {
-      const refusal = refusalOf(result)
+      const refusal = refusalOf(result, kind)
       if (refusal !== null) useUIStore.getState().showToast(refusal, 'error')
     })
   }
 
   return (
     <ContextMenu open={open} onClose={onClose} position={position ?? { x: 0, y: 0 }}>
-      <div ref={menuRef} role="menu" aria-label="Change request link" onKeyDown={handleKeyDown}>
+      <div
+        ref={menuRef}
+        role="menu"
+        aria-label={kind === 'issue' ? 'Issue link' : 'Change request link'}
+        onKeyDown={handleKeyDown}
+      >
         <Button
           type="button"
           role="menuitem"

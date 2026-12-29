@@ -1,4 +1,4 @@
-import { LINKED_ISSUE_SUMMARY_MAX_SESSIONS } from '@shared/schemas/linked-issue'
+import { LINKED_ISSUE_SUMMARY_MAX_SESSIONS } from '@shared/types/linked-issue'
 import { SessionId } from '@shared/types/brand'
 import { type LinkedIssueSnapshot, MAX_SESSION_ISSUE_LINKS } from '@shared/types/linked-issue'
 import { linkedIssueKey } from '@shared/utils/issue-url'

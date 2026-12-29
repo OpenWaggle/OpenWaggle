@@ -9,8 +9,8 @@ Load when touching issue tracker drivers, `session_issue_links`, Local Session r
 
 - Shared types live in `src/shared/types/issue-tracker.ts`, `src/shared/types/issue-page.ts`, and `src/shared/types/linked-issue.ts`, with Effect schemas in `src/shared/schemas/issue-page.ts` and `src/shared/schemas/linked-issue.ts`.
 - `IssueTrackerId` is an open `string` (built-ins `'github' | 'gitlab' | 'tanstack-source'`) so an extension can register a tracker later (#702 story 66).
-- `src/shared/utils/issue-url.ts` parses GitHub (`/owner/repo/issues/N`), GitLab (`/group/.../repo/-/issues/N` and `/issues/N` on GitLab hosts), and TanStack Source (`/@owner/repo/issues/N` or `/issues/N` on TanStack Source hosts), falling back to plain URL links for unknown hosts.
-- Never trust a URL path shape (`/-/issues/`, `/@owner/repo/issues/`) on an untrusted host: both `issue-tool-handlers.ts` and `issue-page-api.ts` resolve the host through `resolveRemoteRepository` / `trackerForHost`, reject guessed sources (`host-name`, `repository-path`), and require the resolved provider to match any path-implied tracker. Background refresh (`linked-issue-refresh.ts`) checks `isTrustedIssueHostTarget` before calling drivers.
+- `src/shared/utils/issue-url.ts` parses GitHub (`/owner/repo/issues/N`), GitLab (`/group/.../repo/-/issues/N` and `/issues/N` on GitLab hosts), and TanStack Source (`/@owner/repo/issues/N` or `/issues/N` on TanStack Source hosts), falling back to plain URL links for unknown hosts. `linkedIssueKey` derives its prefix (`issue:` / `gitlab:` / `tanstack-source:`) strictly from URL path shape so configuring a self-hosted host later never mutates existing keys.
+- Never trust a URL path shape (`/-/issues/`, `/@owner/repo/issues/`) or caller-supplied `tracker`/`host` on an untrusted host: `issue-tool-handlers.ts`, `issue-page-api.ts`, `issue-page-list-api.ts` (`query.page`), and `issue-page-write-api.ts` (`createIssueFromWindow`) verify the host against configured/known hosts, reject guessed sources (`host-name`, `repository-path`), and require the resolved provider to match. Background refresh (`linked-issue-refresh.ts`) checks `isTrustedIssueHostTarget` before calling drivers.
 
 ## Local Session revision 42 and Migration 107
 
@@ -33,6 +33,7 @@ Load when touching issue tracker drivers, `session_issue_links`, Local Session r
 - Registered on demand under `src/main/adapters/pi/issue-tools/` and loaded lazily inside `pull-request-tools-module.js` (excluded from chats alongside `pull_request_*`).
 - Seven tools with strict flat TypeBox schemas (`additionalProperties: false`): `issue_list`, `issue_read`, `issue_create` (auto-links to the Session), `issue_comment`, `issue_update`, `issue_link`, `issue_unlink`.
 - `issue_update` checks authorization per mutated grant (`edit`, `labels`, `assignees`, `close`/`reopen`) before executing any write, and previews every changed field so a `close` grant cannot silently cover edits, labels, or assignees. `issue_create` previews title, labels, assignees, and body.
+- `ISSUE_REQUESTER_ID` (`openwaggle:issues`) is handled alongside `PULL_REQUEST_REQUESTER_ID` in `agent-authorization-labels.ts`, `pull-request-authorization.ts`, `agent-authorization-request.ts`, and `agent-authorization-grants.ts`: approvals show `"Change an issue"` / resource labels, and standing grants are stored on this machine only (ADR 0101), never in `.openwaggle/settings.json`.
 
 ## Renderer linked-issue UI
 

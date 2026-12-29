@@ -100,7 +100,7 @@ function SessionLinkedItems({
   })
   const heading = `${terminology.plural.charAt(0).toUpperCase()}${terminology.plural.slice(1)}`
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+    <div ref={focus} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
       <section aria-label={heading} className="flex flex-col gap-2">
         <h3 className="flex items-center justify-between gap-2 px-1 text-xs font-medium text-text-tertiary">
           <span>{heading}</span>
@@ -138,7 +138,7 @@ function SessionLinkedItems({
             itself once it exists, and you can paste another one&apos;s address below.
           </PanelMessage>
         ) : null}
-        <div ref={focus} className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2">
           {requests.length > 0 ? (
             <ul className="flex flex-col gap-2">
               {requests.map((request) => (

@@ -3,6 +3,7 @@
  * Session's work. Each schema is the one source of its type in `@shared/types/linked-issue`.
  */
 import { Schema, SchemaCheck } from '@shared/schema'
+import { LINKED_ISSUE_SUMMARY_MAX_SESSIONS } from '../types/linked-issue'
 
 export const LINKED_ISSUE_SOURCES = ['composer', 'agent-tool', 'shell-command', 'person'] as const
 
@@ -55,9 +56,6 @@ export const linkedIssueTargetSchema = Schema.Union([
   Schema.Struct({ url: issueUrl }),
   Schema.Struct({ ...linkedIssueIdentitySchema.fields, url: issueUrl }),
 ])
-
-/** Maximum Sessions covered by one summary read. */
-export const LINKED_ISSUE_SUMMARY_MAX_SESSIONS = 1000
 
 export const linkedIssueSummarySessionIdsSchema = Schema.Array(nonEmptyString).pipe(
   Schema.check(SchemaCheck.maxItems(LINKED_ISSUE_SUMMARY_MAX_SESSIONS)),

@@ -1,10 +1,10 @@
-import { LINKED_ISSUE_SUMMARY_MAX_SESSIONS } from '@shared/schemas/linked-issue'
 import type { SessionId } from '@shared/types/brand'
-import type {
-  LinkedIssue,
-  LinkedIssueSummaries,
-  LinkedIssueTarget,
-  SessionLinkedIssueSummary,
+import {
+  LINKED_ISSUE_SUMMARY_MAX_SESSIONS,
+  type LinkedIssue,
+  type LinkedIssueSummaries,
+  type LinkedIssueTarget,
+  type SessionLinkedIssueSummary,
 } from '@shared/types/linked-issue'
 import {
   type QueryClient,
