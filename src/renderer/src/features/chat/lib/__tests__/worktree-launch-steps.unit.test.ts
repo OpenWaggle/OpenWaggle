@@ -1,6 +1,10 @@
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import { describe, expect, it } from 'vitest'
-import { launchStepAnnouncement, launchStepViews } from '../worktree-launch-steps'
+import {
+  formatLaunchDuration,
+  launchStepAnnouncement,
+  launchStepViews,
+} from '../worktree-launch-steps'
 
 function launch(overrides: Partial<WorktreeLaunchSnapshot>) {
   const snapshot: WorktreeLaunchSnapshot = {
@@ -112,5 +116,13 @@ describe('launchStepViews', () => {
     expect(launchStepAnnouncement(failed, 'Worktree setup failed', 'offline')).toBe(
       'Worktree setup failed: offline',
     )
+  })
+
+  it('formats elapsed durations cleanly across the 60s rounding boundary', () => {
+    expect(formatLaunchDuration(50)).toBe('')
+    expect(formatLaunchDuration(1_800)).toBe('1.8s')
+    expect(formatLaunchDuration(59_949)).toBe('59.9s')
+    expect(formatLaunchDuration(59_950)).toBe('1m 0s')
+    expect(formatLaunchDuration(72_400)).toBe('1m 12s')
   })
 })

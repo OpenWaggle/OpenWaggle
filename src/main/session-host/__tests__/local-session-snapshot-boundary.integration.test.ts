@@ -49,6 +49,8 @@ describe('Local Session snapshot boundary', () => {
       updatedAt: 3,
       details: ['Created the worktree', 'Could not start the task'],
       progressPercentage: 75,
+      setupOutputTail: ['bun install --frozen-lockfile'],
+      durationMs: 1_250,
       worktreePath: '/project/.worktrees/session-running',
       branch: 'ow/session-running',
       baseRef: 'main',

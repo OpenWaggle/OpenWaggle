@@ -30,6 +30,8 @@ export interface SupervisedGitRun {
   readonly readStdout?: (
     stdout: Stream.Stream<Uint8Array, PlatformError>,
   ) => Effect.Effect<void, PlatformError>
+  /** Optional observer for live standard error text chunks (e.g. `git worktree add --progress`). */
+  readonly onStderrChunk?: (chunk: string) => void
   readonly supervise: (child: SupervisedChild) => GitChildSupervision
 }
 
@@ -106,10 +108,10 @@ export function runSupervisedGit(run: SupervisedGitRun) {
     )
     const stderrReading =
       run.stderrPastLimit === 'drop'
-        ? collectOutput(handle.stderr, stderr).pipe(
+        ? collectOutput(handle.stderr, stderr, run.onStderrChunk).pipe(
             Effect.catchTag('MaxBufferExceeded', () => Effect.void),
           )
-        : collectOutput(handle.stderr, stderr)
+        : collectOutput(handle.stderr, stderr, run.onStderrChunk)
     const outputEnd = yield* readOutput(
       Effect.all(
         [run.readStdout?.(handle.stdout) ?? collectOutput(handle.stdout, stdout), stderrReading],

@@ -226,6 +226,7 @@ async function createSessionWorktree(input: {
     { path: input.worktreePath, branch: initialBranch, baseRef },
     input.options.signal,
     input.sessionId,
+    input.options.onProgress,
   )
   input.options.signal?.throwIfAborted()
   if (!result.ok) throw new Error(formatWorktreeCreationError(result))

@@ -82,7 +82,7 @@
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
-      "value": 937984,
+      "value": 942080,
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {

@@ -48,3 +48,24 @@ export function sessionBlocker(sessions: readonly WorktreeSessionUsage[]) {
       : `The Session “${first.title}” works in it. Archive that Session first.`,
   } satisfies WorktreeRemovalBlocker
 }
+
+export function activeActionBlocker(
+  worktreePath: string,
+  activeActionPaths: readonly string[],
+  activeSetupPaths: readonly string[],
+  isWithinFolder: (candidate: string, folder: string) => boolean,
+) {
+  if (activeActionPaths.some((workspacePath) => isWithinFolder(workspacePath, worktreePath))) {
+    return {
+      kind: 'action',
+      message: 'A Project Action is running in it. Stop it first.',
+    } satisfies WorktreeRemovalBlocker
+  }
+  if (activeSetupPaths.some((workspacePath) => isWithinFolder(workspacePath, worktreePath))) {
+    return {
+      kind: 'action',
+      message: 'Workspace setup is running in it. Stop it first.',
+    } satisfies WorktreeRemovalBlocker
+  }
+  return null
+}

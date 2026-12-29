@@ -45,6 +45,11 @@ export function PreparationDefinitionCard({
           />
           <div className="flex flex-wrap items-center gap-3">
             <span className="text-xs text-text-tertiary">{actionSourceLabels[entry.source]}</span>
+            {entry.definition.phase === 'setup' && entry.definition.runInBackground === true ? (
+              <span className="rounded bg-bg-tertiary px-1.5 py-0.5 text-xs text-text-secondary">
+                Runs in background
+              </span>
+            ) : null}
             <span
               className={
                 entry.review === 'required'

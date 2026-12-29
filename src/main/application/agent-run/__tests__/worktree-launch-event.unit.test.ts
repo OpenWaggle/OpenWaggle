@@ -68,4 +68,19 @@ describe('createWorktreeLaunchEventCollector', () => {
 
     expect(collector.createdEvent()).toBeNull()
   })
+
+  it('persists non-zero elapsed durationMs on the durable event', () => {
+    let now = 10_000
+    vi.spyOn(Date, 'now').mockImplementation(() => now)
+    const collector = createWorktreeLaunchEventCollector()
+    collector.record({ stage: 'preparing-workspace', details: ['Preparing'] })
+    now = 11_750
+    collector.record({ stage: 'worktree-created', details: ['Created'], branch: 'ow/demo' })
+
+    expect(collector.createdEvent()).toMatchObject({
+      name: 'openwaggle.worktree-created',
+      value: { durationMs: 1_750, branch: 'ow/demo' },
+    })
+    vi.restoreAllMocks()
+  })
 })

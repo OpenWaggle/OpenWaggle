@@ -126,6 +126,7 @@ export function layer(bound: SessionWorkspaceResource | null = workspace()) {
       WorkspacePreparationService,
       fromAny({
         inspectWorkspaceGeneration: () => Effect.succeed(replaced()),
+        isSetupRunning: () => Effect.succeed(false),
       }),
     ),
   )

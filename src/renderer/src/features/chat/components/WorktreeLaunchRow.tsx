@@ -1,24 +1,42 @@
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
-import { ChevronRight, Laptop, RotateCcw, Split, X } from 'lucide-react'
-import { useState } from 'react'
-import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
+import { ChevronRight, Laptop, Split } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import type { WorkspaceSetupState } from '@/features/project-actions'
 import { Button } from '@/shared/ui/Button'
 import { useLaunchSetupState } from '../hooks/useLaunchSetupState'
-import type { WorkspaceSetupState } from '@/features/project-actions'
-import { LAUNCH_SETUP_VIEW } from '../lib/worktree-launch-setup'
-import { cancelFirstSend, retryFirstSend } from '../lib/worktree-launch-recovery'
 import { isLocalLaunch, launchStoppedAtSetup } from '../lib/launch-stopped-at-setup'
+import { LAUNCH_SETUP_VIEW } from '../lib/worktree-launch-setup'
 import {
+  formatLaunchDuration,
   type LaunchStepView,
   launchStepAnnouncement,
   launchStepViews,
+  launchTotalDurationMs,
 } from '../lib/worktree-launch-steps'
-import { useChatDisplayText, useChatDisplayTextFormatter } from './ChatDisplayPathContext'
+import { useChatDisplayText } from './ChatDisplayPathContext'
+import {
+  LaunchRecoveryActions,
+  useLaunchRecoveryAction,
+  WorktreeCreatedTrace,
+} from './WorktreeLaunchActions'
+import { WorktreeLaunchDetails, WorktreeSetupOutputTail } from './WorktreeLaunchDetails'
 import { WorktreeStep } from './WorktreeLaunchStep'
+
+const LIVE_DURATION_TICK_MS = 250
 
 interface WorktreeLaunchRowProps {
   readonly sessionId: string
   readonly launch: WorktreeLaunchSnapshot
+}
+
+function useLiveLaunchNow(running: boolean) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    if (!running) return
+    const timer = window.setInterval(() => setNow(Date.now()), LIVE_DURATION_TICK_MS)
+    return () => window.clearInterval(timer)
+  }, [running])
+  return now
 }
 
 function stepState(
@@ -34,42 +52,33 @@ function stepState(
   return 'pending' as const
 }
 
-function ActionButton({
-  children,
-  disabled,
-  onClick,
-}: {
-  readonly children: React.ReactNode
-  readonly disabled: boolean
-  readonly onClick: () => void
-}) {
-  return (
-    <Button
-      variant="unstyled"
-      className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-xs text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary disabled:opacity-50"
-      disabled={disabled}
-      onClick={onClick}
-      type="button"
-    >
-      {children}
-    </Button>
-  )
-}
-
 function WorktreeProgressSteps({
   launch,
   steps,
   worktreeCreated,
+  now,
 }: {
   readonly launch: WorktreeLaunchSnapshot
   readonly steps: readonly LaunchStepView[] | null
   readonly worktreeCreated: boolean
+  readonly now: number
 }) {
   if (steps) {
     return (
       <>
         {steps.map((step) => (
-          <WorktreeStep key={step.key} label={step.label} state={step.state} />
+          <WorktreeStep
+            key={step.key}
+            label={step.label}
+            state={step.state}
+            now={now}
+            settledAt={launch.updatedAt}
+            {...(step.startedAt === undefined ? {} : { startedAt: step.startedAt })}
+            {...(step.completedAt === undefined ? {} : { completedAt: step.completedAt })}
+            {...(step.progressPercentage === undefined
+              ? {}
+              : { progressPercentage: step.progressPercentage })}
+          />
         ))}
       </>
     )
@@ -87,7 +96,13 @@ function WorktreeProgressSteps({
   return (
     <>
       <WorktreeStep label="Preparing workspace" state={stepState(launch, 'preparing-workspace')} />
-      <WorktreeStep label="Checking out files" state={stepState(launch, 'checking-out-files')} />
+      <WorktreeStep
+        label="Checking out files"
+        state={stepState(launch, 'checking-out-files')}
+        {...(launch.progressPercentage === undefined
+          ? {}
+          : { progressPercentage: launch.progressPercentage })}
+      />
     </>
   )
 }
@@ -113,101 +128,28 @@ function launchHeading(launch: WorktreeLaunchSnapshot, setup: WorkspaceSetupStat
   return launch.status === 'failed' ? 'Worktree setup failed' : 'Creating a worktree'
 }
 
-function useLaunchRecoveryAction() {
-  const [pending, setPending] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  function run(action: () => Promise<void>) {
-    setPending(true)
-    setError(null)
-    void action()
-      .catch((actionError: unknown) => {
-        // The Host's reason, without Electron's "Error invoking remote method" words before it.
-        setError(ipcErrorMessage(actionError))
-      })
-      .finally(() => setPending(false))
+function resolveProgressAnnouncement(input: {
+  readonly launch: WorktreeLaunchSnapshot
+  readonly setup: WorkspaceSetupState | null
+  readonly steps: readonly LaunchStepView[] | null
+  readonly heading: string
+  readonly worktreeCreated: boolean
+  readonly displayErrorMessage: string
+}) {
+  if (input.setup) return `${input.heading}: ${input.displayErrorMessage}`
+  if (input.steps) {
+    return launchStepAnnouncement(input.steps, input.heading, input.displayErrorMessage)
   }
-  return { pending, error, run }
+  return worktreeProgressAnnouncement(
+    input.launch,
+    input.worktreeCreated,
+    input.displayErrorMessage,
+  )
 }
 
 /** A refused Retry that restored the launch with the same sentence says nothing new. */
 function newActionError(error: string | null, launch: WorktreeLaunchSnapshot) {
   return error === null || error === launch.errorMessage ? '' : error
-}
-
-function LaunchRecoveryActions({
-  sessionId,
-  launch,
-  recovery,
-}: {
-  readonly sessionId: string
-  readonly launch: WorktreeLaunchSnapshot
-  readonly recovery: ReturnType<typeof useLaunchRecoveryAction>
-}) {
-  return (
-    <div className="flex items-center gap-1">
-      {launch.status === 'failed' && (
-        <ActionButton
-          disabled={recovery.pending}
-          onClick={() => recovery.run(() => retryFirstSend(sessionId))}
-        >
-          <RotateCcw aria-hidden="true" className="size-3.5" /> Retry
-        </ActionButton>
-      )}
-      {/* A local launch is already local; only a worktree launch can fall back to the checkout. */}
-      {isLocalLaunch(launch) ? null : (
-        <ActionButton
-          disabled={recovery.pending}
-          onClick={() => recovery.run(() => retryFirstSend(sessionId, true))}
-        >
-          <Laptop aria-hidden="true" className="size-3.5" /> Work locally
-        </ActionButton>
-      )}
-      <ActionButton
-        disabled={recovery.pending}
-        onClick={() => recovery.run(() => cancelFirstSend(sessionId))}
-      >
-        <X aria-hidden="true" className="size-3.5" /> Cancel
-      </ActionButton>
-    </div>
-  )
-}
-
-function LaunchDetails({ launch }: { readonly launch: WorktreeLaunchSnapshot }) {
-  const formatDisplayText = useChatDisplayTextFormatter()
-  return (
-    <>
-      {launch.details.map((detail) => (
-        <div key={detail}>{formatDisplayText(detail)}</div>
-      ))}
-    </>
-  )
-}
-
-function WorktreeCreatedTrace({ launch }: { readonly launch: WorktreeLaunchSnapshot }) {
-  const [showDetails, setShowDetails] = useState(false)
-  return (
-    <section aria-label="Worktree created" className="text-text-tertiary">
-      <Button
-        variant="unstyled"
-        aria-expanded={showDetails}
-        className="flex items-center gap-2 text-xs transition-colors hover:text-text-secondary"
-        onClick={() => setShowDetails((current) => !current)}
-        type="button"
-      >
-        <ChevronRight
-          aria-hidden="true"
-          className={`size-3 transition-transform ${showDetails ? 'rotate-90' : ''}`}
-        />
-        <Split aria-hidden="true" className="size-3.5" />
-        <span>Worktree created</span>
-      </Button>
-      {showDetails && (
-        <div className="ml-5 mt-2 space-y-1 border-l border-border pl-3 font-mono text-xs text-text-muted">
-          <LaunchDetails launch={launch} />
-        </div>
-      )}
-    </section>
-  )
 }
 
 interface LaunchCardProps {
@@ -227,33 +169,52 @@ function LaunchProgressCard({
 }: LaunchCardProps & { readonly setup?: WorkspaceSetupState | null }) {
   const [showDetails, setShowDetails] = useState(false)
   const recovery = useLaunchRecoveryAction()
+  const now = useLiveLaunchNow(launch.status === 'running')
   const worktreeCreated = launch.stage === 'worktree-created' || launch.stage === 'starting-task'
   const steps = launchStepViews(launch, setup)
   const heading = launchHeading(launch, setup)
-  // Where the setup stands replaces the sentence the launch stopped with, once it is out of date.
+  const totalDuration = formatLaunchDuration(launchTotalDurationMs(launch, now))
   const message = (setup && LAUNCH_SETUP_VIEW[setup].message) ?? launch.errorMessage ?? ''
   const displayErrorMessage = useChatDisplayText(message)
   const displayActionError = useChatDisplayText(newActionError(recovery.error, launch))
-  const progressAnnouncement = setup
-    ? `${heading}: ${displayErrorMessage}`
-    : steps
-      ? launchStepAnnouncement(steps, heading, displayErrorMessage)
-      : worktreeProgressAnnouncement(launch, worktreeCreated, displayErrorMessage)
+  const progressAnnouncement = resolveProgressAnnouncement({
+    launch,
+    setup,
+    steps,
+    heading,
+    worktreeCreated,
+    displayErrorMessage,
+  })
   const HeadingIcon = isLocalLaunch(launch) ? Laptop : Split
+  const outputTail =
+    launch.stage === 'running-setup' || launch.status === 'failed'
+      ? launch.setupOutputTail
+      : undefined
 
   return (
     <section aria-label={heading} className="space-y-2 text-text-secondary">
       <p aria-live="polite" className="sr-only" role="status">
         {progressAnnouncement}
       </p>
-      <div className="flex items-center gap-2 px-0.5 text-xs text-text-tertiary">
-        <HeadingIcon aria-hidden="true" className="size-3.5" />
-        <span>{heading}</span>
+      <div className="flex items-center justify-between gap-2 px-0.5 text-xs text-text-tertiary">
+        <div className="flex items-center gap-2">
+          <HeadingIcon aria-hidden="true" className="size-3.5" />
+          <span>{heading}</span>
+        </div>
+        {totalDuration ? (
+          <span className="font-mono text-xs tabular-nums text-text-muted">{totalDuration}</span>
+        ) : null}
       </div>
       <div className="rounded-2xl border border-border-light bg-bg-secondary/50 px-4 py-3.5">
-        <div className="space-y-3">
-          <WorktreeProgressSteps launch={launch} steps={steps} worktreeCreated={worktreeCreated} />
+        <div className="space-y-2.5">
+          <WorktreeProgressSteps
+            launch={launch}
+            steps={steps}
+            worktreeCreated={worktreeCreated}
+            now={now}
+          />
         </div>
+        <WorktreeSetupOutputTail lines={outputTail} />
         {displayErrorMessage && (
           <p className={`mt-3 text-xs ${setup ? 'text-text-secondary' : 'text-error-text'}`}>
             {displayErrorMessage}
@@ -277,8 +238,8 @@ function LaunchProgressCard({
           <LaunchRecoveryActions sessionId={sessionId} launch={launch} recovery={recovery} />
         </div>
         {showDetails && (
-          <div className="mt-2 space-y-1 border-t border-border pt-2 font-mono text-xs text-text-muted">
-            <LaunchDetails launch={launch} />
+          <div className="mt-2 border-t border-border pt-2">
+            <WorktreeLaunchDetails launch={launch} />
           </div>
         )}
       </div>

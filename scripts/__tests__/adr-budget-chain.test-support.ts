@@ -245,4 +245,9 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // 933,888); assets, preload, and main startup stay unchanged.
   { name: 'renderer.initial.bytes', from: 2_031_616, to: 2_039_808 },
   { name: 'renderer.chat-surface.bytes', from: 933_888, to: 937_984 },
+  // Worktree Phase 3: Variant A WorktreeLaunchRow timeline (live checkout %, step/total elapsed
+  // timers, 4-line setup output tail, structured Base/Branch/Folder details, Open terminal button,
+  // and collapsed branch/duration trace). Crosses one 4 KiB renderer.chat-surface.bytes quantum
+  // (937,984 -> 942,080); main startup modules, initial bytes, assets, and preload stay unchanged.
+  { name: 'renderer.chat-surface.bytes', from: 937_984, to: 942_080 },
 ]

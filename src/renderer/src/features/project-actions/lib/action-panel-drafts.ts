@@ -50,6 +50,7 @@ const draftPreparationDefinitionSchema = Schema.Struct({
   profileId: actionDefinitionIdSchema,
   phase: Schema.Literals(['setup', 'cleanup']),
   invocation: draftInvocationSchema,
+  runInBackground: Schema.optionalKey(Schema.Boolean),
 })
 
 export const actionDraftSchema = Schema.Struct({

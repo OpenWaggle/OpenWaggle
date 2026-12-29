@@ -31,6 +31,30 @@ const SETUP_FINISHED: WorktreeLaunchProgress = {
   completesStep: true,
   details: [],
 }
+const SETUP_BACKGROUND_STARTED: WorktreeLaunchProgress = {
+  stage: 'running-setup',
+  label: 'Starting project setup in background',
+  details: ['Started project setup in the background'],
+}
+const SETUP_BACKGROUND_FINISHED: WorktreeLaunchProgress = {
+  stage: 'running-setup',
+  label: 'Project setup running in background',
+  completesStep: true,
+  details: [],
+}
+
+/** Enabled setup definition in the captured snapshot for this workspace profile, if any. */
+function findEnabledSetupEntry(preparation: WorkspacePreparation | null) {
+  if (!preparation) return null
+  return (
+    preparation.snapshot.definitions.find(
+      (entry) =>
+        entry.definition.phase === 'setup' &&
+        entry.definition.profileId === preparation.snapshot.profile.id &&
+        entry.review === 'enabled',
+    ) ?? null
+  )
+}
 
 /** Only a Setup action that will actually run is worth a launch step; an empty profile is instant. */
 function runsSetupAction(preparation: WorkspacePreparation | null) {
@@ -97,6 +121,41 @@ function buildBranchNamingContext(input: {
   })
 }
 
+function runSetupForWorkspace(
+  input: AgentKernelRunInput,
+  preparationService: WorkspacePreparationServiceShape,
+  workspace: ActionRunWorkspace,
+) {
+  return Effect.gen(function* () {
+    const preparation = yield* preparationService.read(workspace)
+    const enabledSetup = findEnabledSetupEntry(preparation)
+    if (preparation && enabledSetup?.definition.runInBackground === true) {
+      if (preparation.setup.status === 'running') {
+        input.onWorktreeLaunch?.(SETUP_BACKGROUND_STARTED)
+        input.onWorktreeLaunch?.(SETUP_BACKGROUND_FINISHED)
+        return
+      }
+      if (runsSetupOnSend(preparation)) {
+        input.onWorktreeLaunch?.(SETUP_BACKGROUND_STARTED)
+        yield* preparationService.startSetup(workspace, preparation.revision)
+        input.onWorktreeLaunch?.(SETUP_BACKGROUND_FINISHED)
+        return
+      }
+    }
+    const reportsSetup = runsSetupAction(preparation)
+    if (reportsSetup) input.onWorktreeLaunch?.(SETUP_STARTED)
+    yield* preparationService.requireSetup(workspace, {
+      onOutputTail: (lines) =>
+        input.onWorktreeLaunch?.({
+          stage: 'running-setup',
+          details: [],
+          setupOutputTail: lines,
+        }),
+    })
+    if (reportsSetup) input.onWorktreeLaunch?.(SETUP_FINISHED)
+  })
+}
+
 export function prepareActionWorkspace(
   input: AgentKernelRunInput,
   services: {
@@ -132,12 +191,7 @@ export function prepareActionWorkspace(
         ),
       )
     const requireSetup = (workspace: ActionRunWorkspace) =>
-      Effect.gen(function* () {
-        const reportsSetup = runsSetupAction(yield* services.preparation.read(workspace))
-        if (reportsSetup) input.onWorktreeLaunch?.(SETUP_STARTED)
-        yield* services.preparation.requireSetup(workspace)
-        if (reportsSetup) input.onWorktreeLaunch?.(SETUP_FINISHED)
-      })
+      runSetupForWorkspace(input, services.preparation, workspace)
     const settingsServiceOption = yield* Effect.serviceOption(SettingsService)
     const titleGeneratorOption = yield* Effect.serviceOption(SessionTitleGenerator)
     const { branchNaming, cleanup: cleanupBranchNaming } = yield* buildBranchNamingContext({

@@ -243,7 +243,10 @@ describe('the Host removal gate', () => {
     const result = await Effect.runPromise(
       removeHostUiWorktree(PROJECT, { path: WORKTREES.active, force: true }).pipe(
         Effect.provide(layer({ remove, admitManagedWorktreeRemoval })),
-        Effect.provideService(WorkspacePreparationService, fromPartial({})),
+        Effect.provideService(
+          WorkspacePreparationService,
+          fromPartial({ isSetupRunning: () => Effect.succeed(false) }),
+        ),
       ),
     )
 
@@ -252,6 +255,32 @@ describe('the Host removal gate', () => {
       code: 'worktree-in-use',
       message:
         'This worktree is in use. The Session “Fix the login bug” works in it. Archive that Session first.',
+    })
+    expect(admitManagedWorktreeRemoval).not.toHaveBeenCalled()
+    expect(remove).not.toHaveBeenCalled()
+  })
+
+  it('refuses a worktree while background Workspace setup is running in it', async () => {
+    const remove = vi.fn()
+    const admitManagedWorktreeRemoval = vi.fn()
+
+    const result = await Effect.runPromise(
+      removeHostUiWorktree(PROJECT, { path: WORKTREES.archived, force: true }).pipe(
+        Effect.provide(layer({ remove, admitManagedWorktreeRemoval })),
+        Effect.provideService(
+          WorkspacePreparationService,
+          fromPartial({
+            isSetupRunning: (workspaceId: string) =>
+              Effect.succeed(workspaceId === 'workspace-archived'),
+          }),
+        ),
+      ),
+    )
+
+    expect(result).toEqual({
+      ok: false,
+      code: 'worktree-in-use',
+      message: 'This worktree is in use. Workspace setup is running in it. Stop it first.',
     })
     expect(admitManagedWorktreeRemoval).not.toHaveBeenCalled()
     expect(remove).not.toHaveBeenCalled()

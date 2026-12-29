@@ -20,6 +20,8 @@ export const NoopWorkspacePreparationLayer = Layer.succeed(
         updateAvailable: false,
       }),
     read: () => Effect.succeed(null),
+    stopActiveSetup: () => Effect.void,
+    isSetupRunning: () => Effect.succeed(false),
     requireSetup: () => Effect.void,
     environment: () => Effect.succeed({}),
     recoverAfterHostLoss: Effect.void,

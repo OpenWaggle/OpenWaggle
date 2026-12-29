@@ -4,6 +4,7 @@
 export { useTerminalActivityMonitor } from './hooks/useTerminalActivityMonitor'
 export { createSidePanelTerminal, useTerminalCommands } from './hooks/useTerminalCommands'
 export {
+  clearActiveActionOutputView,
   openActionOutputTerminalView,
   syncActionOutputViewRuns,
 } from './lib/open-action-output-terminal-view'
