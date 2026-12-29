@@ -32,12 +32,13 @@ export function resolveCreateWorkspaceSelection(
   defaultWorkspaceKind: 'local' | 'worktree',
   defaultStartFromOrigin: boolean,
 ) {
+  const workspaceKind = worktreePlan?.workspaceKind ?? defaultWorkspaceKind
+  if (workspaceKind !== 'worktree') {
+    return { mode: 'local' } as const
+  }
   const existingWorkspaceId = trimmedOrNull(worktreePlan?.existingWorkspaceId)
   if (existingWorkspaceId) {
     return { mode: 'existing', workspaceId: existingWorkspaceId } as const
   }
-  const workspaceKind = worktreePlan?.workspaceKind ?? defaultWorkspaceKind
-  return workspaceKind === 'worktree'
-    ? buildNewWorktreeSelection(worktreePlan, defaultStartFromOrigin)
-    : ({ mode: 'local' } as const)
+  return buildNewWorktreeSelection(worktreePlan, defaultStartFromOrigin)
 }

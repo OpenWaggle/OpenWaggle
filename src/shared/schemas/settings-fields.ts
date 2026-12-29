@@ -193,7 +193,17 @@ export const settingsWireFields = {
     Schema.check(SchemaCheck.maxLength(MAX_WORKTREE_BRANCH_CUSTOM_INSTRUCTIONS_LENGTH)),
   ),
   /** Custom root folder for newly created managed worktrees; null uses `~/.openwaggle/worktrees`. */
-  worktreesDirectory: Schema.NullOr(Schema.String),
+  worktreesDirectory: Schema.NullOr(
+    Schema.String.pipe(
+      Schema.check(
+        Schema.makeFilter((value) => {
+          const trimmed = value.trim()
+          if (trimmed.length === 0) return true
+          return /^(?:~(?:[/\\].*)?|\/|[a-zA-Z]:[/\\]|\\\\)/u.test(trimmed)
+        }),
+      ),
+    ),
+  ),
   /** Syntax theme for diff code text (ADR 0016). */
   diffSyntaxTheme: Schema.Literals(DIFF_SYNTAX_THEMES),
   /** Syntax theme selection for every present and future app appearance variant. */

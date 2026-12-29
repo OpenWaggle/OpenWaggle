@@ -51,6 +51,7 @@ const LEGACY_SESSION_WORKTREE_SHORT_ID_LENGTH = 8
  * renaming it cannot leave one feature behind.
  */
 export const SESSION_WORKTREE_BRANCH_PREFIX = 'ow/session-'
+export const DEFAULT_WORKTREE_BRANCH_PREFIX = 'ow'
 
 /** Branch for an already-derived worktree id, whatever scheme produced it. */
 export function sessionWorktreeBranchForId(worktreeId: string) {

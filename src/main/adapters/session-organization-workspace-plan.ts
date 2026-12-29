@@ -1,6 +1,7 @@
 import { matchBy } from '@openwaggle/ts-match'
 import type { SessionHandoffWorkspaceSelection } from '@shared/types/session-organization'
 import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
+import { buildDeterministicWorktreeFolderName } from '../domain/worktree-naming/worktree-branch-naming'
 import type { PreparedWorkspaceHandoff } from '../ports/session-workspace-handoff-service'
 import { resolveWorkspaceWorktreePath } from '../services/git/session-worktree-path'
 
@@ -11,6 +12,7 @@ export interface ResolveHandoffWorkspaceInput {
   readonly now: number
   readonly preparedHandoff?: PreparedWorkspaceHandoff
   readonly defaultStartFromOrigin?: boolean
+  readonly configuredWorktreesRoot?: string | null
 }
 
 function deferredHandoff(prepared?: PreparedWorkspaceHandoff) {
@@ -32,9 +34,29 @@ function resolveHandoffBranch(
   requestedBranch: string | undefined,
   workspaceId: string,
 ) {
-  if (prepared?.worktreeBranch) return prepared.worktreeBranch
   const trimmed = requestedBranch?.trim()
-  return trimmed || sessionWorktreeBranchForId(workspaceId)
+  if (trimmed) return trimmed
+  if (prepared?.worktreeBranch) return prepared.worktreeBranch
+  return sessionWorktreeBranchForId(workspaceId)
+}
+
+function resolveHandoffWorkingPath(
+  input: ResolveHandoffWorkspaceInput,
+  workspace: Extract<SessionHandoffWorkspaceSelection, { mode: 'new-worktree' }>,
+  prepared: ReturnType<typeof deferredHandoff>,
+  workspaceId: string,
+) {
+  if (prepared?.workingPath) return prepared.workingPath
+  const customBranch = workspace.branch?.trim()
+  const folderName = customBranch
+    ? buildDeterministicWorktreeFolderName({ workspaceId, customBranch })
+    : undefined
+  return resolveWorkspaceWorktreePath(input.projectPath, workspaceId, {
+    ...(input.configuredWorktreesRoot !== undefined
+      ? { configuredRoot: input.configuredWorktreesRoot }
+      : {}),
+    ...(folderName ? { folderName } : {}),
+  })
 }
 
 function newWorktreeHandoffPlan(
@@ -48,7 +70,7 @@ function newWorktreeHandoffPlan(
   return {
     id,
     kind: 'managed-worktree' as const,
-    workingPath: prepared?.workingPath ?? resolveWorkspaceWorktreePath(input.projectPath, id),
+    workingPath: resolveHandoffWorkingPath(input, workspace, prepared, id),
     lifecycleState: 'pending' as const,
     worktreeBranch: resolveHandoffBranch(prepared, workspace.branch, id),
     worktreeBaseRef: seedBaseRef ?? workspace.baseRef ?? null,

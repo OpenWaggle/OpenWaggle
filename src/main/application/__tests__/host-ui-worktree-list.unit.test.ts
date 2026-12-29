@@ -1,6 +1,11 @@
 import * as Effect from 'effect/Effect'
 import * as SqlClient from 'effect/sql/SqlClient'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { listReadyManagedWorktreesForProject } from '../../adapters/sqlite-ready-managed-worktrees'
+import {
+  SessionWorkspaceResourceRepository,
+  type SessionWorkspaceResourceRepositoryShape,
+} from '../../ports/session-workspace-resource-repository'
 import * as SqliteClient from '../../services/sqlite-client'
 
 const listWorktreesMock = vi.fn()
@@ -14,12 +19,34 @@ import { listWorktreesWithWorkspaceMetadata } from '../host-ui-worktree-list'
 const LAST_USED_TIMESTAMP = 1_700_000_123
 const OLDER_TIMESTAMP = 1_700_000_000
 
+function fakeRepo(
+  listReady: NonNullable<
+    SessionWorkspaceResourceRepositoryShape['listReadyManagedWorktreesForProject']
+  >,
+) {
+  const unavailable = () => Effect.fail(new Error('unused in test'))
+  return {
+    getById: unavailable,
+    countBindings: unavailable,
+    countActiveBindings: unavailable,
+    getBound: unavailable,
+    getOwnedChatFolderPath: unavailable,
+    countOwnedChatFolders: unavailable,
+    countManagedWorktreeBindings: unavailable,
+    listManagedWorktreeRemovalCandidates: unavailable,
+    admitManagedWorktreeRemoval: unavailable,
+    listWorkspaceOccupants: unavailable,
+    finalizeManagedWorktreeRemoval: unavailable,
+    listReadyManagedWorktreesForProject: listReady,
+  } satisfies SessionWorkspaceResourceRepositoryShape
+}
+
 describe('listWorktreesWithWorkspaceMetadata', () => {
   beforeEach(() => {
     listWorktreesMock.mockReset()
   })
 
-  it('returns plain git worktrees when SqlClient is unavailable', async () => {
+  it('returns plain git worktrees when SessionWorkspaceResourceRepository is unavailable', async () => {
     listWorktreesMock.mockReturnValue(
       Effect.succeed({
         worktrees: [
@@ -34,12 +61,14 @@ describe('listWorktreesWithWorkspaceMetadata', () => {
     expect(result.worktrees[1]?.workspaceId).toBeUndefined()
   })
 
-  it('attaches workspaceId and lastUsedAt to matching ready managed worktrees only', async () => {
+  it('attaches workspaceId only to ready, non-prunable managed worktrees of the active project', async () => {
     listWorktreesMock.mockReturnValue(
       Effect.succeed({
         worktrees: [
           { path: '/repo', branch: 'main', head: 'aaa', isMain: true },
           { path: '/wt/managed/', branch: 'ow/fix-bug', head: 'bbb', isMain: false },
+          { path: '/wt/prunable', branch: 'ow/gone', head: 'eee', isMain: false, prunable: true },
+          { path: '/wt/other-project', branch: 'ow/other', head: 'fff', isMain: false },
           { path: '/wt/pending', branch: 'ow/pending', head: 'ddd', isMain: false },
           { path: '/wt/external', branch: 'feat/other', head: 'ccc', isMain: false },
         ],
@@ -51,6 +80,7 @@ describe('listWorktreesWithWorkspaceMetadata', () => {
       yield* sql.unsafe(`
         CREATE TABLE workspace_resources (
           id TEXT PRIMARY KEY,
+          project_path TEXT NOT NULL,
           kind TEXT NOT NULL,
           working_path TEXT NOT NULL,
           lifecycle_state TEXT NOT NULL,
@@ -70,11 +100,13 @@ describe('listWorktreesWithWorkspaceMetadata', () => {
         )
       `)
       yield* sql`
-        INSERT INTO workspace_resources (id, kind, working_path, lifecycle_state, updated_at)
+        INSERT INTO workspace_resources (id, project_path, kind, working_path, lifecycle_state, updated_at)
         VALUES
-          (${'ws-ready-1'}, ${'managed-worktree'}, ${'/wt/managed'}, ${'ready'}, ${OLDER_TIMESTAMP}),
-          (${'ws-pending'}, ${'managed-worktree'}, ${'/wt/pending'}, ${'pending'}, ${LAST_USED_TIMESTAMP}),
-          (${'ws-main-ignored'}, ${'managed-worktree'}, ${'/repo'}, ${'ready'}, ${LAST_USED_TIMESTAMP})
+          (${'ws-ready-1'}, ${'/repo'}, ${'managed-worktree'}, ${'/wt/managed'}, ${'ready'}, ${OLDER_TIMESTAMP}),
+          (${'ws-prunable'}, ${'/repo'}, ${'managed-worktree'}, ${'/wt/prunable'}, ${'ready'}, ${LAST_USED_TIMESTAMP}),
+          (${'ws-other-proj'}, ${'/repo/sub'}, ${'managed-worktree'}, ${'/wt/other-project'}, ${'ready'}, ${LAST_USED_TIMESTAMP}),
+          (${'ws-pending'}, ${'/repo'}, ${'managed-worktree'}, ${'/wt/pending'}, ${'pending'}, ${LAST_USED_TIMESTAMP}),
+          (${'ws-main-ignored'}, ${'/repo'}, ${'managed-worktree'}, ${'/repo'}, ${'ready'}, ${LAST_USED_TIMESTAMP})
       `
       yield* sql`
         INSERT INTO sessions (id, updated_at) VALUES (${'session-1'}, ${LAST_USED_TIMESTAMP})
@@ -83,7 +115,12 @@ describe('listWorktreesWithWorkspaceMetadata', () => {
         INSERT INTO session_workspace_bindings (session_id, workspace_id)
         VALUES (${'session-1'}, ${'ws-ready-1'})
       `
-      return yield* listWorktreesWithWorkspaceMetadata('/repo')
+      return yield* listWorktreesWithWorkspaceMetadata('/repo').pipe(
+        Effect.provideService(
+          SessionWorkspaceResourceRepository,
+          fakeRepo((projectPath) => listReadyManagedWorktreesForProject(sql, projectPath)),
+        ),
+      )
     }).pipe(Effect.provide(SqliteClient.layer({ filename: ':memory:' })))
 
     const result = await Effect.runPromise(program)
@@ -96,5 +133,7 @@ describe('listWorktreesWithWorkspaceMetadata', () => {
     })
     expect(result.worktrees[2]?.workspaceId).toBeUndefined()
     expect(result.worktrees[3]?.workspaceId).toBeUndefined()
+    expect(result.worktrees[4]?.workspaceId).toBeUndefined()
+    expect(result.worktrees[5]?.workspaceId).toBeUndefined()
   })
 })

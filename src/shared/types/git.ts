@@ -277,6 +277,8 @@ export interface GitWorktreeInfo {
   readonly isMain: boolean
   /** Git refuses normal removal while this checkout is locked. */
   readonly locked?: boolean
+  /** True when Git reports this worktree's checkout folder is missing on disk. */
+  readonly prunable?: boolean
   /** Managed Workspace id when recorded and ready in OpenWaggle's Host store. */
   readonly workspaceId?: string
   /** Last activity timestamp (ms) of Sessions bound to this managed worktree. */

@@ -1,60 +1,57 @@
 import type { GitWorktreeInfo, GitWorktreeListResult } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
-import * as SqlClient from 'effect/sql/SqlClient'
+import { createLogger } from '../logger'
+import {
+  type ReadyManagedWorktreeMetadata,
+  SessionWorkspaceResourceRepository,
+} from '../ports/session-workspace-resource-repository'
 import { listWorktrees } from '../services/git/git-host-operations'
+import { createCanonicalizer } from './worktree-usage'
 
-interface ReadyManagedWorktreeRow {
-  readonly id: string
-  readonly working_path: string
-  readonly last_used_at: number | null
-}
-
-const EMPTY_ROWS: readonly ReadyManagedWorktreeRow[] = []
-
-function normalizeWorktreePath(value: string) {
-  return value.replace(/\\/gu, '/').replace(/\/+$/u, '')
-}
+const logger = createLogger('host-ui-worktree-list')
+const EMPTY_ROWS: readonly ReadyManagedWorktreeMetadata[] = []
 
 /**
  * Lists Git worktrees for `projectPath` and attaches OpenWaggle's managed `workspaceId` and
- * `lastUsedAt` recency timestamp onto ready managed worktrees so the composer can offer
- * "Previous worktree" and existing-worktree reuse without a new IPC channel.
+ * `lastUsedAt` recency timestamp onto ready, non-prunable managed worktrees belonging to
+ * `projectPath` so the composer can offer "Previous worktree" and existing-worktree reuse.
  */
 export function listWorktreesWithWorkspaceMetadata(projectPath: string) {
   return Effect.gen(function* () {
     const listed = yield* listWorktrees(projectPath)
-    const sqlOption = yield* Effect.serviceOption(SqlClient.SqlClient)
-    if (sqlOption._tag !== 'Some') return listed
+    const repoOption = yield* Effect.serviceOption(SessionWorkspaceResourceRepository)
+    const listReady =
+      repoOption._tag === 'Some' ? repoOption.value.listReadyManagedWorktreesForProject : undefined
+    if (!listReady) return listed
 
-    const rows = yield* sqlOption.value<ReadyManagedWorktreeRow>`
-      SELECT
-        resources.id,
-        resources.working_path,
-        MAX(COALESCE(sessions.updated_at, resources.updated_at)) AS last_used_at
-      FROM workspace_resources AS resources
-      LEFT JOIN session_workspace_bindings AS bindings
-        ON bindings.workspace_id = resources.id
-      LEFT JOIN sessions
-        ON sessions.id = bindings.session_id
-      WHERE resources.kind = ${'managed-worktree'}
-        AND resources.lifecycle_state = ${'ready'}
-      GROUP BY resources.id
-    `.pipe(Effect.orElseSucceed(() => EMPTY_ROWS))
-
+    const rows = yield* listReady(projectPath).pipe(
+      Effect.catch((error) =>
+        Effect.sync(() => {
+          logger.warn('Could not load managed worktree metadata for composer', {
+            projectPath,
+            error: error instanceof Error ? error.message : String(error),
+          })
+          return EMPTY_ROWS
+        }),
+      ),
+    )
     if (rows.length === 0) return listed
 
-    const byPath = new Map(
-      rows.map((row) => [
-        normalizeWorktreePath(row.working_path),
-        { id: row.id, lastUsedAt: row.last_used_at ?? 0 },
-      ]),
+    const canonical = createCanonicalizer()
+    const entries = yield* Effect.promise(() =>
+      Promise.all(rows.map(async (row) => [await canonical(row.workingPath), row] as const)),
     )
-    const enriched: GitWorktreeInfo[] = listed.worktrees.map((worktree) => {
-      if (worktree.isMain) return worktree
-      const match = byPath.get(normalizeWorktreePath(worktree.path))
-      if (!match) return worktree
-      return { ...worktree, workspaceId: match.id, lastUsedAt: match.lastUsedAt }
-    })
+    const byPath = new Map(entries)
+    const enriched: GitWorktreeInfo[] = yield* Effect.promise(() =>
+      Promise.all(
+        listed.worktrees.map(async (worktree) => {
+          if (worktree.isMain || worktree.prunable) return worktree
+          const match = byPath.get(await canonical(worktree.path))
+          if (!match) return worktree
+          return { ...worktree, workspaceId: match.id, lastUsedAt: match.lastUsedAt }
+        }),
+      ),
+    )
     return { worktrees: enriched } satisfies GitWorktreeListResult
   })
 }

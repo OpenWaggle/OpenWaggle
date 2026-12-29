@@ -56,9 +56,11 @@ export const BROWSER_LINK_TARGETS = ['system', 'app'] as const
 export type BrowserLinkTarget = (typeof BROWSER_LINK_TARGETS)[number]
 
 /** How new Session worktree branches are named: prefixed prompt slug, custom LLM instructions, or off. */
+import { DEFAULT_WORKTREE_BRANCH_PREFIX } from '../utils/worktree'
+
+export { DEFAULT_WORKTREE_BRANCH_PREFIX }
 export const WORKTREE_BRANCH_NAMING_MODES = ['prefix', 'custom', 'off'] as const
 export type WorktreeBranchNamingMode = (typeof WORKTREE_BRANCH_NAMING_MODES)[number]
-export const DEFAULT_WORKTREE_BRANCH_PREFIX = 'ow'
 export const MAX_WORKTREE_BRANCH_PREFIX_LENGTH = 40
 export const MAX_WORKTREE_BRANCH_CUSTOM_INSTRUCTIONS_LENGTH = 500
 

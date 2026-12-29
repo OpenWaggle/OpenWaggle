@@ -18,6 +18,7 @@ import { listWorktreeInventory } from '../../application/worktree-inventory'
 import { hostWorktreeInventoryCache } from '../../application/worktree-inventory-background'
 import { createCanonicalizer } from '../../application/worktree-usage'
 import { describeWorkspaceGenerationMismatch } from '../../domain/workspace-generation'
+import * as worktreeBranchNaming from '../../domain/worktree-naming/worktree-branch-naming'
 import * as logger from '../../logger'
 import { GitWorktreeService } from '../../ports/git-worktree-service'
 import { SessionProjectionRepository } from '../../ports/session-projection-repository'
@@ -93,6 +94,7 @@ const WORKSPACE_HANDOFF_PEERS: WorkspaceHandoffPeers = {
   'src/main/application/worktree-inventory.ts': { listWorktreeInventory },
   'src/main/application/worktree-usage.ts': { createCanonicalizer },
   'src/main/domain/workspace-generation.ts': { describeWorkspaceGenerationMismatch },
+  'src/main/domain/worktree-naming/worktree-branch-naming.ts': worktreeBranchNaming,
   'src/main/logger.ts': logger,
   'src/main/platform/platform-file-errors.ts': platformFileErrors,
   'src/main/platform/platform-services.ts': platformServices,

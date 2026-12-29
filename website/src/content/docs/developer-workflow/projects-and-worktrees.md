@@ -22,7 +22,7 @@ Your checkout and a worktree are two folders on two branches, backed by one repo
 flowchart TD
   repo[("Repository history<br/>commits and branches")]
   checkout["Current checkout<br/>the folder you opened<br/>on your branch"]
-  worktree["New worktree<br/>a folder outside your project<br/>on its own ow/session branch"]
+  worktree["New worktree<br/>a folder outside your project<br/>on its own branch"]
   repo --- checkout
   repo --- worktree
 ```
@@ -63,7 +63,7 @@ When the first message creates a worktree, the conversation lists each step as i
 
 1. **Preparing the session worktree** finds the base branch and the folder to use.
 2. **Pulling latest origin/main**, with your resolved remote and base branch in place of `origin/main`, fetches the remote tip when **Start from remote** is on.
-3. **Creating worktree ow/session-… from main**, with the new branch and its base, runs the Git command.
+3. **Creating worktree <branch> from main**, with the new branch and its base, runs the Git command.
 4. **Running project setup** appears only when the project has setup to run.
 5. **Starting task** sends your message to the agent.
 

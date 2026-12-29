@@ -61,12 +61,15 @@ export function generateSemanticWorktreeBranch(input: {
     if (models === null) return null
 
     const mode = settings.worktreeBranchNamingMode
+    const customInstructions = settings.worktreeBranchCustomInstructions
+    const effectiveMode =
+      mode === 'custom' && customInstructions.trim().length > 0 ? 'custom' : 'prefix'
     const prefix = settings.worktreeBranchPrefix
     const prompt = buildWorktreeBranchNamePrompt({
       message: promptText,
-      mode,
+      mode: effectiveMode,
       prefix,
-      customInstructions: settings.worktreeBranchCustomInstructions,
+      customInstructions,
     })
 
     const response = yield* generatorOption.value
@@ -89,6 +92,6 @@ export function generateSemanticWorktreeBranch(input: {
       )
 
     if (response._tag !== 'Some') return null
-    return parseGeneratedBranchName(response.value.text, mode, prefix)
+    return parseGeneratedBranchName(response.value.text, effectiveMode, prefix)
   })
 }

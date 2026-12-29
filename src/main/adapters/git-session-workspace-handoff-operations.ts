@@ -175,11 +175,16 @@ function sessionHasWorkToCarry(source: SourceWorkspaceRow) {
 function prepareNewTransfer(input: PrepareHandoffInput, source: SourceWorkspaceRow) {
   const workspace = input.request.command.workspace
   if (workspace.mode !== 'new-worktree') return Effect.succeed(undefined)
+  const branch = workspace.branch?.trim()
   return prepareNewWorkspaceTransfer({
     identity: handoffIdentity(input),
     projectPath: source.project_path,
     workingPath: source.working_path,
     ...(workspace.baseRef ? { baseRef: workspace.baseRef } : {}),
+    ...(branch ? { branch } : {}),
+    ...(input.configuredWorktreesRoot !== undefined
+      ? { configuredWorktreesRoot: input.configuredWorktreesRoot }
+      : {}),
   })
 }
 

@@ -1,4 +1,5 @@
 import { X } from 'lucide-react'
+import { useState } from 'react'
 import type { SessionContextRowState } from '@/features/git'
 import { selectWorkingTreeStatus, useGitStore } from '@/features/git'
 import { Button } from '@/shared/ui/Button'
@@ -41,6 +42,20 @@ function WorktreeTargetFooter({
   readonly customBranch: string
   readonly onCustomBranchChange?: (branch: string | null) => void
 }) {
+  const [draftState, setDraftState] = useState<{
+    readonly synced: string
+    readonly value: string
+  }>({ synced: customBranch, value: customBranch })
+  const draft = draftState.synced === customBranch ? draftState.value : customBranch
+
+  function commit(nextRaw: string) {
+    const trimmed = nextRaw.trim()
+    setDraftState({ synced: customBranch, value: trimmed })
+    if (trimmed !== customBranch.trim()) {
+      onCustomBranchChange?.(trimmed || null)
+    }
+  }
+
   return (
     <div className="mt-1 space-y-2 border-t border-border px-2.5 pb-1.5 pt-2 text-xs text-text-secondary">
       <div className="flex items-center justify-between gap-3" title={START_FROM_REMOTE_TITLE}>
@@ -57,17 +72,29 @@ function WorktreeTargetFooter({
           <input
             aria-label="New worktree branch name"
             type="text"
-            value={customBranch}
-            onChange={(event) => onCustomBranchChange(event.target.value)}
+            value={draft}
+            onChange={(event) => setDraftState({ synced: customBranch, value: event.target.value })}
+            onBlur={() => commit(draft)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault()
+                commit(draft)
+                return
+              }
+              if (event.key === 'Escape') commit(draft)
+            }}
             placeholder="Branch name (auto from prompt)"
             className="w-full rounded-md border border-border bg-bg px-2 py-1 pr-6 font-mono text-xs text-text-primary placeholder:font-sans placeholder:text-text-muted focus:border-accent focus:outline-none"
           />
-          {customBranch ? (
+          {draft ? (
             <Button
               variant="unstyled"
               type="button"
               aria-label="Clear custom branch name"
-              onClick={() => onCustomBranchChange(null)}
+              onClick={() => {
+                setDraftState({ synced: customBranch, value: '' })
+                onCustomBranchChange(null)
+              }}
               className="absolute right-1.5 rounded p-0.5 text-text-muted hover:bg-bg-hover hover:text-text-primary"
             >
               <X aria-hidden="true" className="size-3" />
@@ -80,13 +107,20 @@ function WorktreeTargetFooter({
 }
 
 function resolveSelectedRunRef(
+  strip: SessionContextRowState | null,
   isWorktree: boolean,
+  isExistingWorktree: boolean,
   worktreeBranch: string | null,
-  baseRef: string | null | undefined,
   currentBranch: string | null,
 ) {
   if (!isWorktree) return currentBranch
-  return worktreeBranch ?? baseRef ?? null
+  if (isExistingWorktree) {
+    const selected = strip?.reusableWorktrees?.find(
+      (worktree) => worktree.workspaceId === strip.existingWorkspaceId,
+    )
+    return selected?.branch ?? worktreeBranch ?? strip?.baseRef ?? null
+  }
+  return worktreeBranch ?? strip?.baseRef ?? null
 }
 
 function resolveRunTargetView(input: {
@@ -99,9 +133,10 @@ function resolveRunTargetView(input: {
   const isExistingWorktree = isWorktree && Boolean(input.strip?.existingWorkspaceId)
   const isWorktreeBase = isWorktree && input.strip?.worktreePath == null && !isExistingWorktree
   const selectedRef = resolveSelectedRunRef(
+    input.strip,
     isWorktree,
+    isExistingWorktree,
     input.worktreeBranch,
-    input.strip?.baseRef,
     input.currentBranch,
   )
   const selectedRefIsRemote =

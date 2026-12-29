@@ -73,25 +73,35 @@ describe('RunTargetPicker worktree naming & reuse', () => {
     })
   })
 
-  it('edits and clears the optional custom branch name in new-worktree mode', () => {
+  it('commits the custom branch name on blur or Enter rather than per keystroke and clears on click', () => {
     const setCustomBranch = vi.fn()
     useComposerStore.setState({ branchMenuOpen: true })
     render(<RunTargetPicker strip={stripState({ customBranch: 'feat/custom', setCustomBranch })} />)
     const input = screen.getByRole('textbox', { name: 'New worktree branch name' })
     expect(input).toHaveValue('feat/custom')
     fireEvent.change(input, { target: { value: 'feat/renamed' } })
+    expect(setCustomBranch).not.toHaveBeenCalled()
+    fireEvent.blur(input)
     expect(setCustomBranch).toHaveBeenCalledWith('feat/renamed')
     fireEvent.click(screen.getByRole('button', { name: 'Clear custom branch name' }))
     expect(setCustomBranch).toHaveBeenCalledWith(null)
   })
 
-  it('locks the trigger read-only when reusing an existing managed worktree', () => {
+  it('locks the trigger read-only and shows the reusable worktree branch without altering baseRef', () => {
     render(
       <RunTargetPicker
         strip={stripState({
-          baseRef: 'ow/existing-branch',
+          baseRef: 'main',
           existingWorkspaceId: 'ws-existing',
           existingWorktreePath: '/wt/existing',
+          reusableWorktrees: [
+            {
+              workspaceId: 'ws-existing',
+              path: '/wt/existing',
+              branch: 'ow/existing-branch',
+              lastUsedAt: 100,
+            },
+          ],
         })}
       />,
     )

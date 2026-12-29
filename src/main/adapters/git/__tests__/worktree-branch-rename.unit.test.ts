@@ -9,7 +9,8 @@ const { runGitMock } = vi.hoisted(() => ({
 }))
 
 vi.mock('../run-git', () => ({ runGit: runGitMock }))
-vi.mock('../../../services/git/mutation-lock', () => ({
+vi.mock('../../../services/git/mutation-lock', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../../services/git/mutation-lock')>()),
   runWithGitMutationLock: async (_repo: string, fn: () => Promise<unknown>) => fn(),
 }))
 

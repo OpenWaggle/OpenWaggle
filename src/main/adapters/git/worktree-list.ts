@@ -18,6 +18,7 @@ export function parseWorktreeList(stdout: string) {
     let branch: string | null = null
     let detached = false
     let locked = false
+    let prunable = false
     for (const field of fields) {
       if (field.startsWith('worktree ')) {
         path = field.slice('worktree '.length)
@@ -32,6 +33,7 @@ export function parseWorktreeList(stdout: string) {
         continue
       }
       if (field === 'detached') detached = true
+      if (field === 'prunable' || field.startsWith('prunable ')) prunable = true
       // OpenWaggle's own lock on a Session worktree is not a person's lock: removal takes it off.
       if (isPersonLockField(field)) locked = true
     }
@@ -42,6 +44,7 @@ export function parseWorktreeList(stdout: string) {
       branch: detached ? null : branch,
       isMain: isFirst,
       ...(locked ? { locked: true } : {}),
+      ...(prunable ? { prunable: true } : {}),
     })
     isFirst = false
   }

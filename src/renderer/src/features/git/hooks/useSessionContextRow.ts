@@ -141,6 +141,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     startFromOrigin,
     customBranch,
     existingWorkspaceId,
+    existingWorktreePath,
   }
   /*
    * A pick on an existing Session is a handoff the Host may refuse, for example for a submodule
@@ -172,32 +173,21 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     trackWorktreePlanWrite(sessionKey, write)
   }
 
-  const setWorkspaceKind = (mode: WorkspaceKind) =>
-    pick(
-      existingWorkspaceId || existingWorktreePath
-        ? { workspaceKind: mode, existingWorkspaceId: null, existingWorktreePath: null }
-        : { workspaceKind: mode },
-    )
-
+  const clearExisting =
+    existingWorkspaceId || existingWorktreePath
+      ? { existingWorkspaceId: null, existingWorktreePath: null }
+      : {}
+  const setWorkspaceKind = (mode: WorkspaceKind) => pick({ workspaceKind: mode, ...clearExisting })
   const setBaseRef = (nextBaseRef: string) =>
-    pick({
-      baseRef: nextBaseRef.trim() || null,
-      ...(existingWorkspaceId || existingWorktreePath
-        ? { existingWorkspaceId: null, existingWorktreePath: null }
-        : {}),
-    })
-
+    pick({ baseRef: nextBaseRef.trim() || null, ...clearExisting })
   const setStartFromOrigin = (next: boolean) => pick({ startFromOrigin: next })
-
   const setCustomBranch = (nextBranch: string | null) =>
     pick({ customBranch: nextBranch?.trim() || null })
-
   const selectExistingWorktree = (worktree: ReusableProjectWorktree) =>
     pick({
       workspaceKind: 'worktree',
       existingWorkspaceId: worktree.workspaceId,
       existingWorktreePath: worktree.path,
-      baseRef: worktree.branch,
       customBranch: null,
     })
 
@@ -282,7 +272,14 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
 
   // Running in the opened checkout is a real change of isolation, so it is recorded on the
   // session rather than only reflected in this row.
-  const switchToLocalMode = () => pick({ workspaceKind: 'local', baseRef, startFromOrigin })
+  const switchToLocalMode = () =>
+    pick({
+      workspaceKind: 'local',
+      baseRef,
+      startFromOrigin,
+      existingWorkspaceId: null,
+      existingWorktreePath: null,
+    })
 
   return {
     /*

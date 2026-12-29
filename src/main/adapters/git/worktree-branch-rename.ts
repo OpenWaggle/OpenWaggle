@@ -1,5 +1,9 @@
 import { createLogger } from '../../logger'
-import { GIT_LOCAL_MUTATION_WAIT_LIMIT_MS } from '../../services/git/git-mutation-bounds'
+import {
+  GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
+  GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
+  runBoundedGitMutation,
+} from '../../services/git/git-mutation-bounds'
 import { runWithGitMutationLock } from '../../services/git/mutation-lock'
 import { runGit } from './run-git'
 
@@ -44,21 +48,27 @@ export async function renameWorktreeBranchSafely(input: {
   try {
     return await runWithGitMutationLock(
       input.primaryPath,
-      async () => {
-        for (const candidate of collisionCandidates(input.desiredBranch, input.fallbackSuffix)) {
-          if (candidate === input.currentBranch) return input.currentBranch
-          if (await refExists(input.worktreePath, candidate)) continue
-          const renamed = await runGit(input.worktreePath, [
-            'branch',
-            '-m',
-            '--',
-            input.currentBranch,
-            candidate,
-          ])
-          if (renamed.code === 0) return candidate
-        }
-        return input.currentBranch
-      },
+      async () =>
+        (
+          await runBoundedGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, async () => {
+            for (const candidate of collisionCandidates(
+              input.desiredBranch,
+              input.fallbackSuffix,
+            )) {
+              if (candidate === input.currentBranch) return input.currentBranch
+              if (await refExists(input.worktreePath, candidate)) continue
+              const renamed = await runGit(input.worktreePath, [
+                'branch',
+                '-m',
+                '--',
+                input.currentBranch,
+                candidate,
+              ])
+              if (renamed.code === 0) return candidate
+            }
+            return input.currentBranch
+          })
+        ).value,
       { waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS },
     )
   } catch (error) {

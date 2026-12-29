@@ -2,6 +2,7 @@ import { homeDirectory } from '../../adapters/platform/platform-info'
 import { platformPath } from '../../platform/platform-services'
 
 const HOME_PREFIX_LENGTH = 2
+const ABSOLUTE_OR_HOME_PATH_RE = /^(?:~(?:[/\\].*)?|\/|[a-zA-Z]:[/\\]|\\\\)/u
 
 function expandHomePrefix(value: string, home: string) {
   if (value === '~') return home
@@ -13,11 +14,11 @@ function expandHomePrefix(value: string, home: string) {
 
 /**
  * The folder OpenWaggle creates new managed worktrees under: the user's configured
- * `worktreesDirectory` when set, otherwise `~/.openwaggle/worktrees`.
+ * `worktreesDirectory` when set to an absolute or `~`-rooted path, otherwise `~/.openwaggle/worktrees`.
  */
 export function managedWorktreeRoot(home = homeDirectory(), configuredRoot?: string | null) {
   const custom = configuredRoot?.trim()
-  if (custom) {
+  if (custom && ABSOLUTE_OR_HOME_PATH_RE.test(custom)) {
     return platformPath().resolve(expandHomePrefix(custom, home))
   }
   return platformPath().join(home, '.openwaggle', 'worktrees')

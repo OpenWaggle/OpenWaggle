@@ -9,6 +9,7 @@ export interface SessionWorkspacePlan {
   readonly startFromOrigin: boolean
   readonly customBranch?: string | null
   readonly existingWorkspaceId?: string | null
+  readonly existingWorktreePath?: string | null
 }
 
 /** A handoff the Session Host refused; its message is the sentence the person reads. */
@@ -67,6 +68,15 @@ export function refusedPickRollback(input: {
     ...(Object.hasOwn(picked, 'baseRef') ? { baseRef: previous.baseRef } : {}),
     ...(Object.hasOwn(picked, 'startFromOrigin')
       ? { startFromOrigin: previous.startFromOrigin }
+      : {}),
+    ...(Object.hasOwn(picked, 'customBranch')
+      ? { customBranch: previous.customBranch ?? null }
+      : {}),
+    ...(Object.hasOwn(picked, 'existingWorkspaceId')
+      ? { existingWorkspaceId: previous.existingWorkspaceId ?? null }
+      : {}),
+    ...(Object.hasOwn(picked, 'existingWorktreePath')
+      ? { existingWorktreePath: previous.existingWorktreePath ?? null }
       : {}),
   } satisfies WorktreePlanOverride
 }

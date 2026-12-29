@@ -23,8 +23,10 @@ export function buildSessionWorktreePlan(
 ) {
   const workspaceKind = snapshot?.plan.workspaceKind
   if (!snapshot || !workspaceKind) return undefined
-  const existingWorkspaceId = trimmed(snapshot.plan.existingWorkspaceId)
-  const customBranch = trimmed(snapshot.plan.customBranch)
+  const isWorktree = workspaceKind === 'worktree'
+  const existingWorkspaceId = isWorktree ? trimmed(snapshot.plan.existingWorkspaceId) : null
+  const customBranch =
+    isWorktree && !existingWorkspaceId ? trimmed(snapshot.plan.customBranch) : null
   const folderHint = resolveFolderHint(workspaceKind, existingWorkspaceId, promptText)
   return {
     workspaceKind,
