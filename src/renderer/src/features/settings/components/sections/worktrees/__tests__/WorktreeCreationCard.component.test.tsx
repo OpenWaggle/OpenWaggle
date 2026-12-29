@@ -1,14 +1,16 @@
-import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const selectProjectFolderMock = vi.fn<() => Promise<string | null>>(async () => null)
-const updateSettingsMock = vi.fn(async () => ({ ok: true }))
+const updateSettingsMock = vi.fn<(partial: Partial<Settings>) => Promise<{ ok: true }>>(
+  async () => ({ ok: true }),
+)
 
 vi.mock('@/shared/lib/ipc', () => ({
   api: {
     selectProjectFolder: () => selectProjectFolderMock(),
-    updateSettings: (partial: Record<string, unknown>) => updateSettingsMock(partial),
+    updateSettings: (partial: Partial<Settings>) => updateSettingsMock(partial),
   },
 }))
 

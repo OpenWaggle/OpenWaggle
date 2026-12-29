@@ -119,7 +119,7 @@ export async function createWorktreeFor(
   const result = await createGitWorktree(primaryPath, payload, {
     ...(signal ? { signal } : {}),
     withoutLfsDownloads: workspace.handoffSeedState === 'pending',
-    requireNewBranch,
+    ...(requireNewBranch ? { requireNewBranch: true } : {}),
     onBranch: (created) => {
       createdBranch = created
     },
