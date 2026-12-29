@@ -1,0 +1,238 @@
+import type {
+  IssuePageList,
+  IssueProjectRepository,
+  IssueRepositoryReadTarget,
+} from '@shared/types/issue-page'
+import type { IssueTemplate, IssueTemplatesResult } from '@shared/types/issue-tracker'
+import { Loader2, X } from 'lucide-react'
+import { useId, useState } from 'react'
+import { useIssueTemplates } from '@/queries/issue-page'
+import { Button } from '@/shared/ui/Button'
+import { ModalDialog } from '@/shared/ui/ModalDialog'
+import { Select } from '@/shared/ui/Select'
+import { TextInput } from '@/shared/ui/TextInput'
+import { creatableProjects } from '../lib/issue-list-model'
+import { CreateIssueEditor } from './CreateIssueEditor'
+import { IssueTemplateChooser } from './IssueTemplateChooser'
+
+const CUSTOM_REPO_VALUE = '__custom__'
+
+interface TargetSelection {
+  readonly key: string
+  readonly target: IssueRepositoryReadTarget | null
+}
+
+function resolveTarget(
+  projects: readonly IssueProjectRepository[],
+  selectedProjectKey: string,
+  customHostKey: string,
+  customRepo: string,
+  creatableHosts: readonly { readonly tracker: string; readonly host: string }[],
+) {
+  if (selectedProjectKey !== CUSTOM_REPO_VALUE) {
+    const project = projects.find(
+      (entry) => `${entry.tracker}:${entry.host}:${entry.repository}` === selectedProjectKey,
+    )
+    if (project !== undefined) {
+      const resolved: TargetSelection = {
+        key: selectedProjectKey,
+        target: {
+          tracker: project.tracker,
+          host: project.host,
+          repository: project.repository,
+          projectPath: project.projectPath,
+        },
+      }
+      return resolved
+    }
+  }
+  const hostEntry = creatableHosts.find(
+    (entry) => `${entry.tracker}:${entry.host}` === customHostKey,
+  )
+  const repo = customRepo.trim()
+  if (hostEntry === undefined || !repo.includes('/')) {
+    const none: TargetSelection = { key: CUSTOM_REPO_VALUE, target: null }
+    return none
+  }
+  const custom: TargetSelection = {
+    key: `${hostEntry.tracker}:${hostEntry.host}:${repo}`,
+    target: { tracker: hostEntry.tracker, host: hostEntry.host, repository: repo },
+  }
+  return custom
+}
+
+function RepositoryTemplatesStep({
+  target,
+  onCancel,
+  onCreated,
+}: {
+  readonly target: IssueRepositoryReadTarget
+  readonly onCancel: () => void
+  readonly onCreated: (url: string) => void
+}) {
+  const { outcome, loading } = useIssueTemplates(target)
+  const [choice, setChoice] = useState<
+    | { readonly kind: 'choosing' }
+    | { readonly kind: 'blank' }
+    | { readonly kind: 'template'; readonly template: IssueTemplate }
+  >({ kind: 'choosing' })
+
+  if (loading && outcome === null) {
+    return (
+      <output
+        aria-live="polite"
+        className="flex items-center justify-center gap-2 py-8 text-xs text-text-tertiary"
+      >
+        <Loader2 aria-hidden="true" className="size-4 animate-spin motion-reduce:animate-none" />
+        Loading repository templates…
+      </output>
+    )
+  }
+
+  const templatesResult: IssueTemplatesResult | null = outcome?.ok === true ? outcome.value : null
+  const hasTemplates =
+    templatesResult !== null &&
+    (templatesResult.templates.length > 0 || templatesResult.contactLinks.length > 0)
+
+  if (hasTemplates && choice.kind === 'choosing') {
+    return (
+      <IssueTemplateChooser
+        result={templatesResult}
+        onSelectTemplate={(template) => setChoice({ kind: 'template', template })}
+        onSelectBlank={() => setChoice({ kind: 'blank' })}
+      />
+    )
+  }
+
+  const selectedTemplate = choice.kind === 'template' ? choice.template : null
+  const editorKey = selectedTemplate === null ? 'blank' : `template:${selectedTemplate.id}`
+
+  return (
+    <CreateIssueEditor
+      key={editorKey}
+      target={target}
+      template={selectedTemplate}
+      hasTemplates={hasTemplates}
+      onChangeTemplate={() => setChoice({ kind: 'choosing' })}
+      onCancel={onCancel}
+      onCreated={onCreated}
+    />
+  )
+}
+
+export function CreateIssueDialog({
+  result,
+  onClose,
+  onCreated,
+}: {
+  readonly result: IssuePageList | null
+  readonly onClose: () => void
+  readonly onCreated: (url: string) => void
+}) {
+  const titleId = useId()
+  const repoSelectId = useId()
+  const projects = creatableProjects(result)
+  const creatableHosts = (result?.hosts ?? [])
+    .filter((part) => part.capabilities?.create !== false)
+    .map((part) => ({ tracker: part.tracker, host: part.host }))
+
+  const initialProjectKey =
+    projects[0] === undefined
+      ? CUSTOM_REPO_VALUE
+      : `${projects[0].tracker}:${projects[0].host}:${projects[0].repository}`
+  const initialHostKey =
+    creatableHosts[0] === undefined ? '' : `${creatableHosts[0].tracker}:${creatableHosts[0].host}`
+
+  const [selectedProjectKey, setSelectedProjectKey] = useState(initialProjectKey)
+  const [customHostKey, setCustomHostKey] = useState(initialHostKey)
+  const [customRepo, setCustomRepo] = useState('')
+
+  const resolved = resolveTarget(
+    projects,
+    selectedProjectKey,
+    customHostKey,
+    customRepo,
+    creatableHosts,
+  )
+
+  return (
+    <ModalDialog labelledBy={titleId} onClose={onClose} className="max-w-170 p-0">
+      <div className="flex h-12 items-center justify-between border-b border-border px-4">
+        <h2 id={titleId} className="text-sm font-semibold text-text-primary">
+          New issue
+        </h2>
+        <Button variant="ghost" size="icon-sm" aria-label="Close" title="Close" onClick={onClose}>
+          <X className="size-4" aria-hidden="true" />
+        </Button>
+      </div>
+
+      <div className="flex flex-col gap-4 p-4">
+        <div className="flex flex-col gap-2">
+          <label htmlFor={repoSelectId} className="text-xs font-medium text-text-secondary">
+            Repository
+          </label>
+          <Select
+            id={repoSelectId}
+            value={selectedProjectKey}
+            onChange={(event) => setSelectedProjectKey(event.target.value)}
+          >
+            {projects.map((project) => {
+              const key = `${project.tracker}:${project.host}:${project.repository}`
+              return (
+                <option key={key} value={key}>
+                  {project.repository} ({project.host})
+                </option>
+              )
+            })}
+            {creatableHosts.length > 0 ? (
+              <option value={CUSTOM_REPO_VALUE}>Other repository…</option>
+            ) : null}
+          </Select>
+
+          {selectedProjectKey === CUSTOM_REPO_VALUE && creatableHosts.length > 0 ? (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+              <Select
+                aria-label="Host"
+                value={customHostKey}
+                onChange={(event) => setCustomHostKey(event.target.value)}
+              >
+                {creatableHosts.map((entry) => {
+                  const key = `${entry.tracker}:${entry.host}`
+                  return (
+                    <option key={key} value={key}>
+                      {entry.host}
+                    </option>
+                  )
+                })}
+              </Select>
+              <TextInput
+                aria-label="Repository owner and name"
+                inputSize="sm"
+                placeholder="owner/repository"
+                value={customRepo}
+                onChange={(event) => setCustomRepo(event.target.value)}
+              />
+            </div>
+          ) : null}
+        </div>
+
+        {resolved.target === null ? (
+          <p className="text-xs text-text-tertiary">
+            Enter a repository as <code className="font-mono">owner/name</code> to load templates
+            and create an issue.
+          </p>
+        ) : (
+          <RepositoryTemplatesStep
+            key={resolved.key}
+            target={resolved.target}
+            onCancel={onClose}
+            onCreated={(url) => {
+              onClose()
+              onCreated(url)
+            }}
+          />
+        )}
+      </div>
+    </ModalDialog>
+  )
+}

@@ -1,0 +1,130 @@
+import type { IssuePageList } from '@shared/types/issue-page'
+import { useQueryClient } from '@tanstack/react-query'
+import { Check, ChevronDown, Filter, Plus, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
+import { refreshIssuesPage } from '@/queries/issue-page'
+import { cn } from '@/shared/lib/cn'
+import { Button } from '@/shared/ui/Button'
+import { Popover } from '@/shared/ui/Popover'
+import { SidebarPageHeaderActions } from '@/shared/ui/SidebarPageHeaderActions'
+import { canCreateAnyIssue, collectSuggestions } from '../lib/issue-list-model'
+import { useIssuesViewStore } from '../state/issues-view-store'
+
+function HostFilterMenu({ hosts }: { readonly hosts: readonly string[] }) {
+  const [open, setOpen] = useState(false)
+  const chosen = useIssuesViewStore((state) => state.filters.host)
+  const setFilter = useIssuesViewStore((state) => state.setFilter)
+
+  function choose(host: string | null) {
+    setFilter('host', host)
+    setOpen(false)
+  }
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={setOpen}
+      placement="bottom-end"
+      role="menu"
+      ariaLabel="Hosts"
+      className="min-w-48 py-1"
+      trigger={
+        <Button
+          variant="secondary"
+          size="xs"
+          disabled={hosts.length === 0}
+          leftIcon={<Filter aria-hidden="true" className="size-3" />}
+          rightIcon={<ChevronDown aria-hidden="true" className="size-3" />}
+          onClick={() => setOpen(!open)}
+          className="h-7 max-w-44"
+        >
+          <span className="min-w-0 truncate">{chosen ?? 'All hosts'}</span>
+        </Button>
+      }
+    >
+      <Button
+        variant="row"
+        size="xs"
+        radius="none"
+        role="menuitemradio"
+        aria-checked={chosen === null}
+        onClick={() => choose(null)}
+        className={cn('min-h-7 gap-2 px-3 text-xs', chosen === null && 'text-accent')}
+      >
+        <span className="min-w-0 flex-1 truncate">All hosts</span>
+        {chosen === null ? <Check aria-hidden="true" className="size-3 shrink-0" /> : null}
+      </Button>
+      {hosts.map((host) => (
+        <Button
+          key={host}
+          variant="row"
+          size="xs"
+          radius="none"
+          role="menuitemradio"
+          aria-checked={chosen === host}
+          onClick={() => choose(host)}
+          className={cn('min-h-7 gap-2 px-3 text-xs', chosen === host && 'text-accent')}
+        >
+          <span className="min-w-0 flex-1 truncate">{host}</span>
+          {chosen === host ? <Check aria-hidden="true" className="size-3 shrink-0" /> : null}
+        </Button>
+      ))}
+    </Popover>
+  )
+}
+
+export function IssuesHeaderControls({
+  result,
+  refreshing,
+  selected,
+  onNewIssue,
+}: {
+  readonly result: IssuePageList | null
+  readonly refreshing: boolean
+  readonly selected: string | null
+  readonly onNewIssue: () => void
+}) {
+  const queryClient = useQueryClient()
+  const [manualRefreshing, setManualRefreshing] = useState(false)
+  const hosts = collectSuggestions(result).hosts
+  const canCreate = canCreateAnyIssue(result)
+  const busy = manualRefreshing || refreshing
+
+  async function handleRefresh() {
+    if (busy) return
+    setManualRefreshing(true)
+    try {
+      await refreshIssuesPage(queryClient, selected)
+    } finally {
+      setManualRefreshing(false)
+    }
+  }
+
+  return (
+    <SidebarPageHeaderActions>
+      <HostFilterMenu hosts={hosts} />
+      <Button
+        variant="secondary"
+        size="icon-md"
+        aria-label={busy ? 'Refreshing' : 'Refresh'}
+        title={busy ? 'Refreshing…' : 'Refresh'}
+        aria-busy={busy}
+        onClick={() => void handleRefresh()}
+        className="size-7"
+      >
+        <RefreshCw aria-hidden="true" className={cn('size-3.5', busy && 'animate-spin')} />
+      </Button>
+      <Button
+        variant="primary"
+        size="xs"
+        disabled={!canCreate}
+        title={canCreate ? 'Create a new issue' : 'Connect a host that supports creating issues'}
+        leftIcon={<Plus aria-hidden="true" className="size-3.5" />}
+        onClick={onNewIssue}
+        className="h-7"
+      >
+        New issue
+      </Button>
+    </SidebarPageHeaderActions>
+  )
+}
