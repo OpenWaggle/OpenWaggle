@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
-import { type FocusEvent, useEffect, useRef } from 'react'
+import { type FocusEvent, type RefObject, useEffect, useRef } from 'react'
 import { changeRequestDetailQueryOptions } from '@/queries/change-request-page-sections'
 import {
   CHANGE_REQUEST_READ_STALE_MS,
@@ -24,21 +24,23 @@ export function resetPullRequestRowPrefetchForTests() {
   inflightUrls.clear()
 }
 
+function clearPendingTimer(timer: RefObject<ReturnType<typeof setTimeout> | null>) {
+  if (timer.current === null) return
+  clearTimeout(timer.current)
+  timer.current = null
+}
+
 export function usePullRequestRowPrefetch(url: string, selected: boolean) {
   const queryClient = useQueryClient()
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  useEffect(
-    () => () => {
-      if (timer.current !== null) clearTimeout(timer.current)
-    },
-    [],
-  )
+  useEffect(() => {
+    if (selected || url.length === 0) clearPendingTimer(timer)
+    return () => clearPendingTimer(timer)
+  }, [url, selected])
 
   function cancel() {
-    if (timer.current === null) return
-    clearTimeout(timer.current)
-    timer.current = null
+    clearPendingTimer(timer)
   }
 
   function runPrefetch() {

@@ -45,7 +45,7 @@ export function prefetchPullRequestsLists(queryClient: QueryClient = rendererQue
   const unfiltered = Object.keys(filters).length === 0
   for (const view of views) {
     const query: ChangeRequestListQuery = { view, state: 'open', filters }
-    if (unfiltered && connectedHosts.length > 0) {
+    if (unfiltered) {
       void queryClient
         .query(changeRequestCachedListQueryOptions(query, true))
         .catch(() => undefined)

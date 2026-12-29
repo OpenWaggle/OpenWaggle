@@ -116,23 +116,36 @@ function PullRequestGroupSection({
   )
 }
 
-function ListStatusBanner({
+function ListStateOverlay({
   content,
+  tab,
+  filtered,
   staleSince,
-  cachedSince,
+  onClearFilters,
   onRetry,
 }: {
   readonly content: PullRequestListContent
+  readonly tab: PullRequestListTab
+  readonly filtered: boolean
   readonly staleSince: number | null
-  readonly cachedSince: number | null
+  readonly onClearFilters: () => void
   readonly onRetry: () => void
 }) {
-  if (content.kind === 'error') return null
-  if (staleSince !== null) return <StaleListNotice readAt={staleSince} onRetry={onRetry} />
-  if (cachedSince !== null && content.kind !== 'loading') {
-    return <RefreshingListNotice readAt={cachedSince} />
-  }
-  return null
+  if (content.kind === 'loading') return <PullRequestRowSkeletons rows={FIRST_READ_SKELETON_ROWS} />
+  if (content.kind === 'error') return <ListReadError error={content.error} onRetry={onRetry} />
+  if (content.kind === 'no-host') return <NoHostConnected />
+  const shared = content.shared
+  return (
+    <>
+      {staleSince !== null ? <StaleListNotice readAt={staleSince} onRetry={onRetry} /> : null}
+      {shared.map((failure) => (
+        <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={onRetry} />
+      ))}
+      {content.kind === 'empty' ? (
+        <NothingToList tab={tab} filtered={filtered} onClearFilters={onClearFilters} />
+      ) : null}
+    </>
+  )
 }
 
 function PendingGroupSections({ views }: { readonly views: readonly PullRequestListView[] }) {
@@ -203,7 +216,11 @@ export function PullRequestsList({
   // One word per row, with its copies' addresses, so rows joining or parting change it.
   const rowsShown = groups.flatMap((group) => group.rows.map((row) => rowUrls(row).join('+')))
   const panel = useRowFocusKept(focused, [...rowsShown, ...laterPages.flat()].join(' '))
-  const sharedFailures = content.kind === 'empty' || content.kind === 'groups' ? content.shared : []
+  const showRefreshing =
+    content.kind !== 'loading' &&
+    content.kind !== 'error' &&
+    staleSince === null &&
+    cachedSince !== null
 
   return (
     <div
@@ -213,43 +230,35 @@ export function PullRequestsList({
       aria-labelledby={tabId}
       aria-busy={content.kind === 'loading'}
       onKeyDown={moveBetweenRows}
-      className="@container/pr-list min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3"
+      className="@container/pr-list flex min-h-0 flex-1 flex-col"
     >
-      {content.kind === 'loading' ? (
-        <PullRequestRowSkeletons rows={FIRST_READ_SKELETON_ROWS} />
-      ) : null}
-      {content.kind === 'error' ? (
-        <ListReadError error={content.error} onRetry={lists.refresh} />
-      ) : null}
-      {content.kind === 'no-host' ? <NoHostConnected /> : null}
-      <ListStatusBanner
-        content={content}
-        staleSince={staleSince}
-        cachedSince={cachedSince}
-        onRetry={lists.refresh}
-      />
-      {sharedFailures.map((failure) => (
-        <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={lists.refresh} />
-      ))}
-      {content.kind === 'empty' ? (
-        <NothingToList tab={tab} filtered={filtered} onClearFilters={clearFilters} />
-      ) : null}
-      {groups.map((group, index) => (
-        <PullRequestGroupSection
-          key={group.view}
-          group={group}
-          headed={tab === 'all'}
-          filters={lists.filters}
-          focus={focus}
-          pages={pages}
-          shown={{ urls: hiddenFrom[index] ?? new Set(urls), copies }}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1.5 pb-3">
+        <ListStateOverlay
+          content={content}
+          tab={tab}
+          filtered={filtered}
+          staleSince={staleSince}
+          onClearFilters={clearFilters}
           onRetry={lists.refresh}
         />
-      ))}
-      {content.kind === 'groups' && tab === 'all' ? (
-        <PendingGroupSections views={content.pendingViews} />
-      ) : null}
-      {content.kind !== 'loading' ? <HostLoadingNotice hosts={pendingHosts} /> : null}
+        {groups.map((group, index) => (
+          <PullRequestGroupSection
+            key={group.view}
+            group={group}
+            headed={tab === 'all'}
+            filters={lists.filters}
+            focus={focus}
+            pages={pages}
+            shown={{ urls: hiddenFrom[index] ?? new Set(urls), copies }}
+            onRetry={lists.refresh}
+          />
+        ))}
+        {content.kind === 'groups' && tab === 'all' ? (
+          <PendingGroupSections views={content.pendingViews} />
+        ) : null}
+        {content.kind !== 'loading' ? <HostLoadingNotice hosts={pendingHosts} /> : null}
+      </div>
+      {showRefreshing ? <RefreshingListNotice readAt={cachedSince} /> : null}
     </div>
   )
 }

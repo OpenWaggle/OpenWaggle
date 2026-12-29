@@ -125,6 +125,37 @@ describe('cached last-known paint and refreshing indicator', () => {
     await waitFor(() => expect(screen.getByText('GitHub PR (fresh)')).toBeInTheDocument())
     await waitFor(() => expect(screen.queryByText(/Refreshing…/)).toBeNull())
   })
+
+  it('paints cached snapshot before figure resolves and reports snapshot.cachedAt on refresh failure', async () => {
+    const figurePending = deferred<{
+      readonly count: number
+      readonly capped: boolean
+      readonly hosts: readonly []
+    }>()
+    const cachedAt = Date.now() - 120_000
+    api.readChangeRequestFigure.mockReturnValue(figurePending.promise)
+    api.listHostChangeRequests.mockImplementation(
+      (query: ChangeRequestListQuery, options?: ChangeRequestWindowReadOptions) => {
+        if (options?.cached) {
+          if (query.view === 'mine') {
+            return Promise.resolve({ ...pageList(hostRows([GITHUB_ROW])), cachedAt })
+          }
+          return Promise.resolve({ hosts: [] })
+        }
+        if (query.view === 'mine') return Promise.reject(new Error('Host offline'))
+        return Promise.resolve(pageList(hostRows([])))
+      },
+    )
+
+    await renderPullRequestsPage()
+
+    // Cached snapshot paints immediately even while `figure` has not answered yet.
+    await waitFor(() => expect(screen.getByText('GitHub PR')).toBeInTheDocument())
+    // On live failure, StaleListNotice uses snapshot.cachedAt ("2m ago"), never epoch 0 ("20816d ago").
+    const notice = await screen.findByRole('status')
+    expect(notice).toHaveTextContent(/Could not refresh\. Showing what was read 2m ago\./)
+    expect(notice).not.toHaveTextContent(/20\d{3}d ago/)
+  })
 })
 
 describe('per-host progressive arrival', () => {

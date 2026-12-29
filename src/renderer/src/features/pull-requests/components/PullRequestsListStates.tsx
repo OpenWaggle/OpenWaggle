@@ -149,8 +149,9 @@ export function ListReadError({
 }
 
 /**
- * Subtle, non-jumping status strip shown while painting a last-known snapshot and refreshing in
- * the background, so cached rows are never presented as fresh.
+ * Subtle, non-jumping footer strip pinned below the scroll area while painting a last-known
+ * snapshot and refreshing in the background, so cached rows are never presented as fresh and rows
+ * never shift vertically when live data settles.
  */
 export function RefreshingListNotice({ readAt }: { readonly readAt: number }) {
   const now = useNow()
@@ -158,7 +159,7 @@ export function RefreshingListNotice({ readAt }: { readonly readAt: number }) {
     <div
       role="status"
       data-qa="pull-request-refreshing-notice"
-      className="flex min-w-0 items-center gap-2 px-2.5 py-1.5 text-xs text-text-tertiary"
+      className="flex min-w-0 shrink-0 items-center gap-2 border-t border-border bg-bg px-3 py-1.5 text-xs text-text-tertiary"
     >
       <RefreshCw aria-hidden="true" className="size-3 shrink-0 animate-spin" />
       <span className="min-w-0 truncate">

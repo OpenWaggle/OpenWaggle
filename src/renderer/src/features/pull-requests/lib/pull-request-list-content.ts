@@ -78,19 +78,23 @@ export function pullRequestListContent(
   for (const view of views) {
     const { result, error } = reads[view]
     if (result === null) {
-      if (error && firstError === null) firstError = error
-      else pendingViews.push(view)
+      if (error) {
+        if (firstError === null) firstError = error
+      } else {
+        pendingViews.push(view)
+      }
       continue
     }
     lists.push([view, result])
   }
+  const hasPendingHosts = views.some((view) => (reads[view].pendingHosts?.length ?? 0) > 0)
   const hasAnyHost = lists.some(([, list]) => list.hosts.length > 0)
+  if (firstError !== null) {
+    const failed: PullRequestListContent = { kind: 'error', error: firstError }
+    return failed
+  }
   if (!hasAnyHost) {
-    if (firstError !== null) {
-      const failed: PullRequestListContent = { kind: 'error', error: firstError }
-      return failed
-    }
-    if (pendingViews.length > 0) {
+    if (pendingViews.length > 0 || hasPendingHosts) {
       const loading: PullRequestListContent = { kind: 'loading' }
       return loading
     }
@@ -104,7 +108,7 @@ export function pullRequestListContent(
     (group) => group.rows.length > 0 || group.failures.length > 0,
   )
   if (!hasRowsOrFailures) {
-    if (pendingViews.length > 0) {
+    if (pendingViews.length > 0 || hasPendingHosts) {
       const loading: PullRequestListContent = { kind: 'loading' }
       return loading
     }

@@ -35,11 +35,16 @@ const FIGURE_REFRESH_MS = 5 * 60_000
 const IDLE_LIST_QUERY: ChangeRequestListQuery = { view: 'mine', state: 'open', filters: {} }
 
 /** Query options for reading every host of a view in one call. */
-export function changeRequestListQueryOptions(query: ChangeRequestListQuery | null) {
+export function changeRequestListQueryOptions(
+  query: ChangeRequestListQuery | null,
+  enabled = true,
+) {
   return queryOptions({
     queryKey: changeRequestPageKeys.list(query ?? IDLE_LIST_QUERY),
     queryFn:
-      query === null ? skipToken : () => api.listHostChangeRequests(query, ...freshListArguments()),
+      !enabled || query === null
+        ? skipToken
+        : () => api.listHostChangeRequests(query, ...freshListArguments()),
     staleTime: LIST_STALE_MS,
   })
 }
@@ -87,9 +92,25 @@ interface ProgressiveQueryResult {
   readonly dataUpdatedAt: number
 }
 
+function keptFallbackParts(
+  fallbackData: ChangeRequestPageList | undefined,
+  liveParts: readonly ChangeRequestPageList['hosts'][number][],
+  pendingHosts: readonly string[],
+) {
+  if (fallbackData === undefined || pendingHosts.length === 0) return []
+  const pending = new Set(pendingHosts.map((host) => host.toLowerCase()))
+  const answered = new Set(liveParts.map((part) => part.host.toLowerCase()))
+  return fallbackData.hosts.filter((part) => {
+    const key = part.host.toLowerCase()
+    return pending.has(key) && !answered.has(key)
+  })
+}
+
 function mergeHostQueries(
   splitHosts: readonly string[],
   queries: readonly ProgressiveQueryResult[],
+  fallbackData: ChangeRequestPageList | undefined,
+  fallbackUpdatedAt: number,
 ) {
   const answered = queries.flatMap((entry) => (entry.data === undefined ? [] : [entry.data]))
   const pendingHosts = splitHosts.filter((_host, index) => {
@@ -98,22 +119,22 @@ function mergeHostQueries(
   })
   const firstError = queries.find((entry) => entry.error !== null)?.error ?? null
   const readTimes = queries.map((entry) => entry.dataUpdatedAt).filter((time) => time > 0)
-  const result: ChangeRequestPageList | null =
-    answered.length === 0 ? null : { hosts: answered.flatMap((entry) => entry.hosts) }
+  const liveParts = answered.flatMap((entry) => entry.hosts)
+  const fallbackParts = keptFallbackParts(fallbackData, liveParts, pendingHosts)
+  const combined = [...liveParts, ...fallbackParts]
+  const fallbackReadAt = fallbackParts.length > 0 ? fallbackUpdatedAt : 0
   return {
-    result,
+    result: answered.length === 0 && fallbackParts.length === 0 ? null : { hosts: combined },
     refreshing: queries.some((entry) => entry.isFetching),
     error: firstError,
-    readAt: readTimes.length === 0 ? 0 : Math.min(...readTimes),
+    readAt: readTimes.length > 0 ? Math.min(...readTimes) : fallbackReadAt,
     pendingHosts,
   }
 }
 
 /**
- * Reads a view progressively across `connectedHosts`: when two or more hosts are connected and the
- * query does not already filter to one host, each host runs its own query in parallel so faster
- * hosts paint immediately without waiting for the slowest host. With zero or one known host, runs
- * the single combined query identically to `useChangeRequestList`.
+ * Progressive per-host list reader: fans out per host when 2+ hosts are connected and keeps any
+ * already-fetched combined result as fallback while split queries settle.
  */
 export function useProgressiveChangeRequestList(
   query: ChangeRequestListQuery | null,
@@ -124,14 +145,16 @@ export function useProgressiveChangeRequestList(
     query !== null && query.filters.hosts === undefined && connectedHosts.length >= MULTI_HOST_MIN
       ? connectedHosts
       : null
-  const single = useQuery(changeRequestListQueryOptions(splitHosts === null ? query : null))
+  const single = useQuery(changeRequestListQueryOptions(query, splitHosts === null))
   const hostQueries = useQueries({
     queries:
       splitHosts === null
         ? []
         : splitHosts.map((host) => changeRequestHostListQueryOptions(query, host)),
   })
-  if (splitHosts !== null) return mergeHostQueries(splitHosts, hostQueries)
+  if (splitHosts !== null) {
+    return mergeHostQueries(splitHosts, hostQueries, single.data, single.dataUpdatedAt)
+  }
   return {
     result: single.data ?? null,
     refreshing: single.isFetching,
@@ -156,10 +179,7 @@ export function changeRequestCachedListQueryOptions(
   })
 }
 
-/**
- * Reads the Host's persisted/in-memory last-known list snapshot once (zero provider network calls)
- * when `enabled` is true (e.g. cold window with no live data yet).
- */
+/** Reads the Host's last-known list snapshot once (zero provider network calls) when enabled. */
 export function useCachedChangeRequestList(query: ChangeRequestListQuery | null, enabled: boolean) {
   const read = useQuery(changeRequestCachedListQueryOptions(query, enabled))
   return read.data ?? null

@@ -183,6 +183,56 @@ describe('pullRequestListContent', () => {
     expect(cachedListReadAt('review-requested', reads)).toBe(2_000)
     expect(pendingListHosts('all', reads)).toEqual(['github.com', 'gitlab.example.test'])
   })
+
+  it('stays loading when a faster host answers empty while a slower host is still pending', () => {
+    const reads = {
+      'review-requested': {
+        result: pageList(hostRows([])),
+        error: null,
+        pendingHosts: ['source.tanstack.com'],
+      },
+      mine: {
+        result: pageList(hostRows([])),
+        error: null,
+        pendingHosts: ['source.tanstack.com'],
+      },
+      involved: {
+        result: pageList(hostRows([])),
+        error: null,
+        pendingHosts: ['source.tanstack.com'],
+      },
+    }
+    expect(pullRequestListContent('all', reads, false)).toEqual({ kind: 'loading' })
+    expect(pullRequestListContent('mine', reads, false)).toEqual({ kind: 'loading' })
+  })
+
+  it('surfaces the first IPC error without pushing a second errored view into pendingViews or hiding behind empty', () => {
+    const first = new Error('Host gone')
+    const second = new Error('Second failure')
+    expect(
+      pullRequestListContent(
+        'all',
+        {
+          'review-requested': read(null, first),
+          mine: read(null, second),
+          involved: read(pageList(hostRows([]))),
+        },
+        false,
+      ),
+    ).toEqual({ kind: 'error', error: first })
+
+    expect(
+      pullRequestListContent(
+        'all',
+        {
+          'review-requested': read(pageList(hostRows([]))),
+          mine: read(null, first),
+          involved: read(pageList(hostRows([]))),
+        },
+        false,
+      ),
+    ).toEqual({ kind: 'error', error: first })
+  })
 })
 
 describe('what the loaded rows offer the menus', () => {

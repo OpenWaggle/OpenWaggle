@@ -29,15 +29,17 @@ function mergeLiveWithCached(
   cached: ChangeRequestPageList | null,
   pendingHosts: readonly string[],
 ) {
-  if (live === null) return cached
-  if (cached === null || pendingHosts.length === 0) return live
+  if (live === null) return { result: cached, usedCached: cached !== null }
+  if (cached === null || pendingHosts.length === 0) return { result: live, usedCached: false }
   const pending = new Set(pendingHosts.map((host) => host.toLowerCase()))
   const answered = new Set(live.hosts.map((part) => part.host.toLowerCase()))
   const kept = cached.hosts.filter((part) => {
     const key = part.host.toLowerCase()
     return pending.has(key) && !answered.has(key)
   })
-  return kept.length === 0 ? live : { hosts: [...live.hosts, ...kept] }
+  return kept.length === 0
+    ? { result: live, usedCached: false }
+    : { result: { hosts: [...live.hosts, ...kept] }, usedCached: true }
 }
 
 function useCachedView(
@@ -46,19 +48,20 @@ function useCachedView(
   connectedHosts: readonly string[],
 ) {
   const live = useProgressiveChangeRequestList(query, connectedHosts)
-  // Ask the Host for its persisted/in-memory last-known snapshot on cold opens (zero network).
-  const needsSnapshot = unfiltered && live.result === null && connectedHosts.length > 0
+  // Ask the Host for its persisted/in-memory last-known snapshot on cold opens (zero network,
+  // and short-circuits offline when no host is connected, so we do not wait on `figure`).
+  const needsSnapshot = unfiltered && live.result === null
   const hostSnapshot = useCachedChangeRequestList(query, needsSnapshot)
   const snapshot =
     unfiltered && hostSnapshot !== null && hostSnapshot.hosts.length > 0 ? hostSnapshot : null
-  const showingCached = snapshot !== null && (live.result === null || live.pendingHosts.length > 0)
+  const { result, usedCached } = mergeLiveWithCached(live.result, snapshot, live.pendingHosts)
   return {
-    result: mergeLiveWithCached(live.result, snapshot, live.pendingHosts),
+    result,
     refreshing: live.refreshing,
     error: live.error,
-    readAt: live.readAt,
+    readAt: live.readAt > 0 ? live.readAt : (snapshot?.cachedAt ?? 0),
     pendingHosts: live.pendingHosts,
-    cachedAt: showingCached ? (snapshot.cachedAt ?? 0) : null,
+    cachedAt: usedCached ? (snapshot?.cachedAt ?? 0) : null,
   }
 }
 
