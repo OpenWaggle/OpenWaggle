@@ -73,7 +73,7 @@ export function worktreePathExists(targetPath: string) {
  * Only removes a worktree and branch that this birth just created, so cancelling a first send
  * leaves no orphan locked worktrees or dangling branches on disk.
  */
-export async function cleanupAbortedWorktree(input: {
+async function cleanupAbortedWorktree(input: {
   readonly projectPath: string
   readonly worktreePath: string
   readonly branch: string

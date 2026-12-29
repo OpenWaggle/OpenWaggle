@@ -28,7 +28,6 @@ import {
   WORKTREE_CHECKS_UNAVAILABLE,
 } from './workspace-handoff-module'
 
-export { cleanupAbortedWorktree } from './worktree-add'
 export { listGitWorktrees, parseWorktreeList } from './worktree-list'
 
 /**
