@@ -87,9 +87,8 @@ export function createSession(args: readonly unknown[]) {
                 ? {
                     mode: 'new-worktree',
                     ...(worktreePlan?.baseRef ? { baseRef: worktreePlan.baseRef } : {}),
-                    ...(worktreePlan?.startFromOrigin !== undefined
-                      ? { startFromOrigin: worktreePlan.startFromOrigin }
-                      : {}),
+                    startFromOrigin:
+                      worktreePlan?.startFromOrigin ?? settings.newWorktreesStartFromOrigin,
                   }
                 : { mode: 'local' },
             ...(model || thinkingLevel

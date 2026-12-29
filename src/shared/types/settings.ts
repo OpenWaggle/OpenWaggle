@@ -99,6 +99,7 @@ export const DEFAULT_SETTINGS: Settings = {
   shortcutBindings: shortcutBindingsFromRules(DEFAULT_SHORTCUT_RULES),
   extensionPanelShortcutBindings: {},
   defaultWorkspaceKind: 'local',
+  newWorktreesStartFromOrigin: true,
   defaultAuthorizationMode: DEFAULT_AGENT_AUTHORIZATION_MODE,
   diffSyntaxTheme: 'pierre-dark',
   syntaxThemeSelections: DEFAULT_SYNTAX_THEME_SELECTIONS,

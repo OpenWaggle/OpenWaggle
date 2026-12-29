@@ -177,6 +177,8 @@ export const settingsWireFields = {
   defaultAuthorizationMode: Schema.Literals(AGENT_AUTHORIZATION_MODES),
   /** Default Workspace kind applied to new sessions (ADR 0010). */
   defaultWorkspaceKind: Schema.Literals(WORKSPACE_KINDS),
+  /** Whether new Session worktrees fetch and branch from the base branch's tracked remote tip. */
+  newWorktreesStartFromOrigin: Schema.Boolean,
   /** Syntax theme for diff code text (ADR 0016). */
   diffSyntaxTheme: Schema.Literals(DIFF_SYNTAX_THEMES),
   /** Syntax theme selection for every present and future app appearance variant. */
