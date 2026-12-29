@@ -77,6 +77,7 @@ export function PreparationEditorForm(props: PreparationEditorFormProps) {
     command,
     directory: invocationFolder(invocation),
     storage: draft.storage,
+    runInBackground: draft.definition.runInBackground === true,
   })
   const noun = PREPARATION_COPY[request.phase].noun
   const removal = entry ? removalCopy(entry, noun) : null

@@ -146,10 +146,13 @@ export function preparationSummarySentence(input: {
   readonly command: string
   readonly directory: string
   readonly storage: ActionStorage
+  readonly runInBackground?: boolean
 }) {
   const when =
     input.phase === 'setup'
-      ? 'before the first message in each new worktree'
+      ? input.runInBackground
+        ? 'in the background when each new worktree is created'
+        : 'before the first message in each new worktree'
       : 'before a worktree is removed, while its files are still there'
   const who =
     input.storage === 'local'

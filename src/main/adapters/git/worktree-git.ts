@@ -29,7 +29,7 @@ export interface WorktreeCreateOptions {
    * between was taken for the birth's own, and a refused handoff deleted it.
    */
   readonly onBranch?: (created: boolean) => void
-  /** Called with live 0..100 checkout percentages from `git worktree add --progress`. */
+  /** Called with live 0..100 checkout percentages from `git worktree add --no-quiet`. */
   readonly onCheckoutProgress?: (percentage: number) => void
 }
 

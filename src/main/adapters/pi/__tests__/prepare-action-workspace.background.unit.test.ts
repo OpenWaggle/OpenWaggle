@@ -115,6 +115,138 @@ describe('prepareActionWorkspace background setup and output tail', () => {
     )
   })
 
+  it('does not re-call startSetup or block when a background setup is already running', async () => {
+    const { projectPath, workspacePath } = await makeWorktreeFixture('action-bg-running-')
+    const startSetup = vi.fn(() => Effect.succeed(fromPartial<WorkspacePreparation>({})))
+    const requireSetup = vi.fn(() => Effect.succeed(undefined))
+    const progressEvents: unknown[] = []
+    const runningPrep = fromPartial<WorkspacePreparation>({
+      revision: 4,
+      setup: { status: 'running' },
+      snapshot: {
+        profile: { id: 'default' },
+        definitions: [
+          {
+            definition: {
+              id: 'setup-bg',
+              profileId: 'default',
+              phase: 'setup',
+              runInBackground: true,
+            },
+            review: 'enabled',
+          },
+        ],
+      },
+    })
+
+    await Effect.runPromise(
+      prepareActionWorkspace(
+        fromPartial<AgentKernelRunInput>({
+          session: { id: SessionId('session'), projectPath, workspaceKind: 'worktree' },
+          signal: new AbortController().signal,
+          onWorktreeLaunch: (event: WorktreeLaunchProgress) => progressEvents.push(event),
+        }),
+        {
+          workspaces: {
+            getBound: () =>
+              Effect.succeed({
+                id: 'workspace',
+                projectPath,
+                workingPath: workspacePath,
+                pending: false,
+                kind: 'managed-worktree',
+                worktreeBranch: 'feature',
+              }),
+          },
+          preparation: fromPartial<WorkspacePreparationServiceShape>({
+            capture: () => Effect.succeed(fromPartial({})),
+            read: () => Effect.succeed(runningPrep),
+            startSetup,
+            requireSetup,
+            inspectWorkspaceGeneration: () => Effect.succeed({ status: 'current' as const }),
+            owesSetupAfterRunBirth: () => Effect.succeed(false),
+            environment: () => Effect.succeed({}),
+          }),
+        },
+      ),
+    )
+
+    expect(startSetup).not.toHaveBeenCalled()
+    expect(requireSetup).not.toHaveBeenCalled()
+    expect(progressEvents).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          stage: 'running-setup',
+          label: 'Project setup running in background',
+          completesStep: true,
+        }),
+      ]),
+    )
+  })
+
+  it('still gates on requireSetup when a background setup requires review or previously failed', async () => {
+    for (const scenario of [
+      { status: 'review-required' as const, review: 'required' as const },
+      { status: 'failed' as const, review: 'enabled' as const },
+    ]) {
+      const { projectPath, workspacePath } = await makeWorktreeFixture('action-bg-gate-')
+      const startSetup = vi.fn(() => Effect.succeed(fromPartial<WorkspacePreparation>({})))
+      const requireSetup = vi.fn(() => Effect.succeed(undefined))
+      const gatedPrep = fromPartial<WorkspacePreparation>({
+        revision: 2,
+        setup: { status: scenario.status },
+        snapshot: {
+          profile: { id: 'default' },
+          definitions: [
+            {
+              definition: {
+                id: 'setup-bg',
+                profileId: 'default',
+                phase: 'setup',
+                runInBackground: true,
+              },
+              review: scenario.review,
+            },
+          ],
+        },
+      })
+
+      await Effect.runPromise(
+        prepareActionWorkspace(
+          fromPartial<AgentKernelRunInput>({
+            session: { id: SessionId('session'), projectPath, workspaceKind: 'worktree' },
+            signal: new AbortController().signal,
+          }),
+          {
+            workspaces: {
+              getBound: () =>
+                Effect.succeed({
+                  id: 'workspace',
+                  projectPath,
+                  workingPath: workspacePath,
+                  pending: false,
+                  kind: 'managed-worktree',
+                  worktreeBranch: 'feature',
+                }),
+            },
+            preparation: fromPartial<WorkspacePreparationServiceShape>({
+              capture: () => Effect.succeed(fromPartial({})),
+              read: () => Effect.succeed(gatedPrep),
+              startSetup,
+              requireSetup,
+              inspectWorkspaceGeneration: () => Effect.succeed({ status: 'current' as const }),
+              owesSetupAfterRunBirth: () => Effect.succeed(false),
+              environment: () => Effect.succeed({}),
+            }),
+          },
+        ),
+      )
+
+      expect(startSetup).not.toHaveBeenCalled()
+      expect(requireSetup).toHaveBeenCalledOnce()
+    }
+  })
+
   it('forwards live setup output tail chunks to onWorktreeLaunch', async () => {
     const { projectPath, workspacePath } = await makeWorktreeFixture('action-tail-setup-')
     const emitted: unknown[] = []

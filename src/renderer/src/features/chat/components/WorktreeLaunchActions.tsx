@@ -56,6 +56,12 @@ export function useLaunchRecoveryAction() {
   return { pending, error, run }
 }
 
+const WORKTREE_READY_STAGES: ReadonlySet<WorktreeLaunchSnapshot['stage']> = new Set([
+  'worktree-created',
+  'running-setup',
+  'starting-task',
+])
+
 export function LaunchRecoveryActions({
   sessionId,
   launch,
@@ -67,9 +73,10 @@ export function LaunchRecoveryActions({
 }) {
   const local = isLocalLaunch(launch)
   const worktreePath = launch.worktreePath
+  const canOpenTerminal = !local && Boolean(worktreePath) && WORKTREE_READY_STAGES.has(launch.stage)
   return (
     <div className="flex flex-wrap items-center gap-1">
-      {!local && worktreePath ? (
+      {canOpenTerminal && worktreePath ? (
         <ActionButton
           disabled={recovery.pending}
           onClick={() => openWorktreeTerminal(sessionId, worktreePath)}

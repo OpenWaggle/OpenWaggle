@@ -10,7 +10,7 @@ import {
   type WorktreeCreateOptions,
 } from './worktree-git'
 import { worktreeFailure } from './worktree-failures'
-import { releaseLocksOfMissingWorktrees, unlockSessionWorktree } from './worktree-session-lock'
+import { releaseLocksOfMissingWorktrees, unlockAbortedBirthWorktree } from './worktree-session-lock'
 
 const logger = createLogger('worktree-add')
 const MAX_PROGRESS_PERCENT = 100
@@ -81,7 +81,7 @@ async function cleanupAbortedWorktree(input: {
 }) {
   const { projectPath, worktreePath, branch, createdBranch } = input
   try {
-    await unlockSessionWorktree(projectPath, worktreePath)
+    await unlockAbortedBirthWorktree(projectPath, worktreePath)
     const removed = await runGit(projectPath, ['worktree', 'remove', '--force', worktreePath])
     if (removed.code !== 0) {
       await runPlatformEffect(

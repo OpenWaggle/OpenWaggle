@@ -55,7 +55,7 @@ describe('createGitWorktree lazy prune, progress, and abort cleanup', () => {
     expect(runGitMock).toHaveBeenCalledWith('/repo', ['worktree', 'prune'])
   })
 
-  it('passes --progress and emits live checkout percentages from stderr chunks', async () => {
+  it('passes --no-quiet and emits live checkout percentages from stderr chunks', async () => {
     runGitMock.mockImplementation(async (_projectPath, args, options) => {
       if (args[0] === 'show-ref') return gitResult(1)
       if (args.includes('worktree') && args.includes('add')) {
@@ -76,7 +76,7 @@ describe('createGitWorktree lazy prune, progress, and abort cleanup', () => {
     const addCall = runGitMock.mock.calls.find(
       ([, args]) => args.includes('worktree') && args.includes('add'),
     )
-    expect(addCall?.[1]).toContain('--progress')
+    expect(addCall?.[1]).toContain('--no-quiet')
   })
 
   it('cleans up newly created worktree and branch when git worktree add is aborted', async () => {

@@ -130,14 +130,14 @@ function runSetupForWorkspace(
     const preparation = yield* preparationService.read(workspace)
     const enabledSetup = findEnabledSetupEntry(preparation)
     if (preparation && enabledSetup?.definition.runInBackground === true) {
-      if (runsSetupOnSend(preparation)) {
+      if (preparation.setup.status === 'running') {
         input.onWorktreeLaunch?.(SETUP_BACKGROUND_STARTED)
-        yield* preparationService.startSetup(workspace, preparation.revision)
         input.onWorktreeLaunch?.(SETUP_BACKGROUND_FINISHED)
         return
       }
-      if (preparation.setup.status === 'running') {
+      if (runsSetupOnSend(preparation)) {
         input.onWorktreeLaunch?.(SETUP_BACKGROUND_STARTED)
+        yield* preparationService.startSetup(workspace, preparation.revision)
         input.onWorktreeLaunch?.(SETUP_BACKGROUND_FINISHED)
         return
       }

@@ -82,7 +82,7 @@ function buildWorktreeAddArgs(input: {
   readonly checkoutWorkerArgs: readonly string[]
   readonly options: WorktreeCreateOptions
 }) {
-  const progressArgs = input.options.onCheckoutProgress ? ['--progress'] : []
+  const progressArgs = input.options.onCheckoutProgress ? ['--no-quiet'] : []
   const addArgs = input.createsBranch
     ? [
         'worktree',

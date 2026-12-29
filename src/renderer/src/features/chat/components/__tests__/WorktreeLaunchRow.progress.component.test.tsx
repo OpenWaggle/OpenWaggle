@@ -90,4 +90,45 @@ describe('WorktreeLaunchRow Variant A timeline details', () => {
     expect(trace).toHaveTextContent('ow/fix-nav')
     expect(trace).toHaveTextContent('1.8s')
   })
+
+  it('hides Open terminal while checking out files or after checkout failure before folder exists', () => {
+    const { rerender } = render(
+      <WorktreeLaunchRow
+        sessionId="session-a"
+        launch={{
+          status: 'running',
+          stage: 'checking-out-files',
+          environment: 'worktree',
+          startedAt: 1_000,
+          updatedAt: 2_000,
+          worktreePath: '/Users/diego/.openwaggle/worktrees/OpenWaggle/fix-nav-a1b2c3d4',
+          branch: 'ow/fix-nav',
+          baseRef: 'origin/main',
+          details: [],
+        }}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: /Open terminal/ })).toBeNull()
+
+    rerender(
+      <WorktreeLaunchRow
+        sessionId="session-a"
+        launch={{
+          status: 'failed',
+          stage: 'checking-out-files',
+          environment: 'worktree',
+          startedAt: 1_000,
+          updatedAt: 2_000,
+          worktreePath: '/Users/diego/.openwaggle/worktrees/OpenWaggle/fix-nav-a1b2c3d4',
+          branch: 'ow/fix-nav',
+          baseRef: 'origin/main',
+          errorMessage: 'Checkout failed',
+          details: [],
+        }}
+      />,
+    )
+
+    expect(screen.queryByRole('button', { name: /Open terminal/ })).toBeNull()
+  })
 })

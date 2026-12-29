@@ -80,10 +80,13 @@ export function PreparationOptionalRows(props: {
             value={timingValue}
             onChange={(value) => {
               const { runInBackground: _previous, ...rest } = draft.definition
-              onChange({
-                ...draft,
-                definition: value === 'background' ? { ...rest, runInBackground: true } : rest,
-              })
+              const nextDefinition =
+                value === 'background'
+                  ? { ...rest, runInBackground: true }
+                  : draft.base?.runInBackground === false
+                    ? { ...rest, runInBackground: false }
+                    : rest
+              onChange({ ...draft, definition: nextDefinition })
             }}
             choices={SETUP_TIMING_CHOICES}
           />
