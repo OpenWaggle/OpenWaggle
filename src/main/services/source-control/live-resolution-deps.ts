@@ -112,7 +112,7 @@ async function readRemoteChangeRequestRefs(workingPath: string, remoteName: stri
   // ls-remote patterns are globs matched against the end of each ref name.
   const result = await runGit(
     workingPath,
-    ['ls-remote', '--refs', remoteName, 'refs/merge-requests/*/head'],
+    ['ls-remote', '--refs', '--', remoteName, 'refs/merge-requests/*/head'],
     {
       ...networkGitOptions(REMOTE_REFS_TIMEOUT_MS),
       maxBuffer: REMOTE_REFS_MAX_BUFFER_BYTES,

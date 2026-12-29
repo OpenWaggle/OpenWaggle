@@ -161,4 +161,28 @@ describe('multi-remote project matching against real Git', () => {
     expect(result).toEqual({ ok: true, reference: 'refs/openwaggle/change-requests/42' })
     expect(await git(project, ['rev-parse', 'refs/openwaggle/change-requests/42'])).toBe(forkCommit)
   })
+
+  // Regression guard (#702 Round 1 review): leading-dash remote names (flag-injection risk) and
+  // unrecognised/URL-less sibling remotes are skipped cleanly without hiding valid remotes.
+  it('skips leading-dash, URL-less, and unrecognised sibling remotes while resolving github', async () => {
+    const root = await temporaryTestDirectory('ow-multi-remote-siblings-')
+    const project = await initRepo(root, 'widgets')
+    await git(project, ['config', 'remote.--upload-pack=evil.url', 'git@github.com:acme/evil.git'])
+    await git(project, ['config', 'remote.url-less.fetch', '+refs/heads/*:refs/remotes/url-less/*'])
+    await git(project, ['remote', 'add', 'local-backup', '/srv/git/widgets.git'])
+    await git(project, ['remote', 'add', 'github', 'git@github.com:acme/widgets.git'])
+
+    const raw = await listGitRemotes(project)
+    expect(raw.map((entry) => entry.name)).not.toContain('--upload-pack=evil')
+    expect(raw.map((entry) => entry.name)).toContain('github')
+
+    const deps = createLiveSourceControlResolutionDeps(resolutionPreferences(memoryAccess().access))
+    const resolved = await resolveSourceControlRemotes(
+      { workingPath: project, projectPath: project },
+      deps,
+    )
+    expect(
+      resolved.map((entry) => ({ remoteName: entry.remote.name, repository: entry.repository })),
+    ).toEqual([{ remoteName: 'github', repository: GITHUB_WIDGETS }])
+  })
 })

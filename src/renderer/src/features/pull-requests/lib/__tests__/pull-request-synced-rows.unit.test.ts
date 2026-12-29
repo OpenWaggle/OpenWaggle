@@ -97,6 +97,17 @@ describe('which copy a synced row opens', () => {
 
     expect(rows).toEqual([[GITHUB_7, SOURCE_7]])
   })
+
+  // Regression guard (#702 Round 1 review): when neither copy matched origin, fall back to the
+  // copy that matched a project via a secondary remote before defaulting to GitHub.
+  it('opens TanStack Source when neither matches origin and only Source matches a secondary remote', () => {
+    const rows = oneView(
+      copyOn('github', 7, { projectPath: null }),
+      copyOn('tanstack-source', 7, { projectPath: '/w', projectMatchedByOrigin: false }),
+    )
+
+    expect(rows).toEqual([[SOURCE_7, GITHUB_7]])
+  })
 })
 
 describe('counting a synced request once', () => {

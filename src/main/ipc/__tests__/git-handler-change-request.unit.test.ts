@@ -71,7 +71,7 @@ describe('change request adoption', () => {
     expect(commands).toEqual([
       'rev-parse --path-format=absolute --git-common-dir',
       'remote get-url origin',
-      'fetch origin +refs/pull/163/head:refs/openwaggle/change-requests/163',
+      'fetch -- origin +refs/pull/163/head:refs/openwaggle/change-requests/163',
     ])
     // Nothing that could move HEAD or the index.
     expect(commands.some((entry) => /^(checkout|switch|reset|restore)\b/.test(entry))).toBe(false)
@@ -293,7 +293,7 @@ describe('change request adoption', () => {
             callback(null, `${remoteUrl}\n`, '')
             return
           }
-          if (command === 'git' && joined.startsWith('fetch upstream ')) {
+          if (command === 'git' && joined.startsWith('fetch -- upstream ')) {
             callback(null, '', '')
             return
           }
@@ -308,8 +308,8 @@ describe('change request adoption', () => {
       expect(result).toEqual({ ok: true, reference: 'refs/openwaggle/change-requests/7' })
       expect(commands).toContain(
         url.includes('github.com')
-          ? 'fetch upstream +refs/pull/7/head:refs/openwaggle/change-requests/7'
-          : 'fetch upstream +refs/merge-requests/7/head:refs/openwaggle/change-requests/7',
+          ? 'fetch -- upstream +refs/pull/7/head:refs/openwaggle/change-requests/7'
+          : 'fetch -- upstream +refs/merge-requests/7/head:refs/openwaggle/change-requests/7',
       )
     },
   )

@@ -1,6 +1,11 @@
 import type { SourceControlHostChoice } from '@shared/types/source-control'
 import { describe, expect, it, vi } from 'vitest'
-import { resolveOffline as resolve, WORKING_PATH } from './source-control-test-deps'
+import { resolveSourceControlRemotes } from '../source-control-remote-resolution'
+import {
+  offlineResolutionDeps,
+  resolveOffline as resolve,
+  WORKING_PATH,
+} from './source-control-test-deps'
 
 describe('resolving the source-control repository behind a working tree', () => {
   it('resolves a public GitHub remote', async () => {
@@ -255,5 +260,33 @@ describe('resolving the source-control repository behind a working tree', () => 
       kind: 'resolved',
       hostState: { host: 'acme.ghe.com', provider: 'github', source: 'public-host' },
     })
+  })
+
+  // Regression guard (#702 Round 1 review): resolving multiple remotes shares one credential-helper
+  // lookup instead of spawning `git config` per remote.
+  it('reads credential helpers at most once across multiple remotes', async () => {
+    const readCredentialHelpers = vi.fn(async () => ({
+      'code-a.example.test': 'github' as const,
+      'code-b.example.test': 'gitlab' as const,
+    }))
+    const deps = offlineResolutionDeps({
+      readRemotes: async () => [
+        { name: 'origin', url: 'git@code-a.example.test:acme/app.git' },
+        { name: 'mirror', url: 'git@code-b.example.test:acme/app.git' },
+        { name: 'third', url: 'git@unknown.example.test:acme/app.git' },
+      ],
+      readCredentialHelpers,
+    })
+
+    const resolved = await resolveSourceControlRemotes(
+      { workingPath: WORKING_PATH, projectPath: WORKING_PATH },
+      deps,
+    )
+
+    expect(readCredentialHelpers).toHaveBeenCalledTimes(1)
+    expect(resolved.map((entry) => [entry.remote.name, entry.repository.provider])).toEqual([
+      ['origin', 'github'],
+      ['mirror', 'gitlab'],
+    ])
   })
 })

@@ -85,7 +85,7 @@ export async function listRemoteRefs(
 ) {
   const listed = await runGit(
     projectPath,
-    [...git.args, 'ls-remote', remoteName, ...refs],
+    [...git.args, 'ls-remote', '--', remoteName, ...refs],
     networkGitOptions(HEAD_FETCH_TIMEOUT_MS, git.env),
   )
   const commits = new Map<string, string>()
@@ -164,7 +164,7 @@ async function fetchUnderNetworkLock(
   ]
   const fetched = await runGit(
     input.projectPath,
-    [...git.args, 'fetch', input.remoteName, ...refspecs],
+    [...git.args, 'fetch', '--', input.remoteName, ...refspecs],
     networkGitOptions(HEAD_FETCH_TIMEOUT_MS, git.env),
   )
   if (fetched.code !== 0) return fetchFailed(input, fetched.stderr)

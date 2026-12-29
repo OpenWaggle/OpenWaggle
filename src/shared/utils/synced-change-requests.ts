@@ -77,15 +77,21 @@ function matchesOrigin(row: Pick<ChangeRequestPageRow, 'projectPath' | 'projectM
 }
 
 /**
- * The copy a synced request's row opens: the one whose project's `origin` remote names it, and
- * the GitHub copy when neither or both have an `origin` match. A secondary remote (such as a
- * `github` remote on a project whose `origin` is TanStack Source) matches the project without
- * changing which copy opens first.
+ * The copy a synced request's row opens: the one whose project's `origin` remote names it; when
+ * neither matches by `origin`, the copy that matched a project via another remote; and the GitHub
+ * copy when neither or both match at the same tier.
  */
 export function openedCopy<
   T extends Pick<ChangeRequestPageRow, 'projectPath' | 'projectMatchedByOrigin'>,
 >(pair: { readonly github: T; readonly source: T }) {
-  return matchesOrigin(pair.source) && !matchesOrigin(pair.github)
+  const sourceOrigin = matchesOrigin(pair.source)
+  const githubOrigin = matchesOrigin(pair.github)
+  if (sourceOrigin !== githubOrigin) {
+    return sourceOrigin
+      ? { opened: pair.source, other: pair.github }
+      : { opened: pair.github, other: pair.source }
+  }
+  return pair.source.projectPath !== null && pair.github.projectPath === null
     ? { opened: pair.source, other: pair.github }
     : { opened: pair.github, other: pair.source }
 }

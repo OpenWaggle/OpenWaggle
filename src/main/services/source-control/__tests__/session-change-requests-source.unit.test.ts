@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SessionResourceRepository } from '../../../ports/session-resource-repository'
 import { configureChangeRequestDrivers } from '../change-request-service-runtime'
 import { detail, fakeDriver, ok } from './change-request-service-fixtures'
-import { WORKING_PATH } from './source-control-test-deps'
+import { offlineResolutionDeps, WORKING_PATH } from './source-control-test-deps'
 import {
   SOURCE_PULL_7,
+  SOURCE_REMOTE,
   SOURCE_REPOSITORY,
   sourceResolutionDeps,
   sourceSettingsAccess,
@@ -112,5 +113,43 @@ describe('a Session working on a TanStack Source pull request', () => {
       expect.objectContaining({ repository: SOURCE_REPOSITORY, number: 7 }),
       { action: 'merge', method: 'squash', expectedHeadCommit: 'c0ffee' },
     )
+  })
+
+  // Regression guard (#702 Round 1 review): when origin is an unsupported host and a secondary
+  // remote matches the request URL, the inspector panel and merge still resolve that remote.
+  it('opens the inspector panel and merges via a secondary remote when origin is unsupported', async () => {
+    const { runAction } = sourceDriver()
+    const unsupportedOrigin = { name: 'origin', url: 'https://example.invalid/other/repo.git' }
+    live.deps = () =>
+      offlineResolutionDeps({
+        readPrimaryRemote: async () => unsupportedOrigin,
+        readRemotes: async () => [unsupportedOrigin, { ...SOURCE_REMOTE, name: 'source' }],
+      })
+
+    try {
+      const panel = await run(loadSessionChangeRequestPanel(SESSION, WORKING_PATH, SOURCE_PULL_7))
+      expect(panel).toMatchObject({
+        ok: true,
+        snapshot: {
+          provider: { id: 'tanstack-source', host: 'source.tanstack.com' },
+          selected: { url: SOURCE_PULL_7, headRef: 'feature' },
+        },
+      })
+
+      const merged = await run(
+        mergeConfirmedSessionChangeRequest(SESSION, WORKING_PATH, {
+          url: SOURCE_PULL_7,
+          method: 'squash',
+          expectedHeadCommit: 'c0ffee',
+        }),
+      )
+      expect(merged).toMatchObject({ ok: true, changeRequest: { state: 'merged' } })
+      expect(runAction).toHaveBeenCalledWith(
+        expect.objectContaining({ repository: SOURCE_REPOSITORY, number: 7 }),
+        { action: 'merge', method: 'squash', expectedHeadCommit: 'c0ffee' },
+      )
+    } finally {
+      live.deps = sourceResolutionDeps
+    }
   })
 })

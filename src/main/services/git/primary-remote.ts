@@ -75,10 +75,34 @@ export async function resolvePrimaryRemoteUrl(projectPath: string) {
   return (await resolvePrimaryRemote(projectPath))?.url ?? null
 }
 
+/** Remotes resolved in parallel when listing a project's configured remotes. */
+const REMOTE_URL_CONCURRENCY = 4
+
+async function readRemoteUrls(projectPath: string, names: readonly string[]) {
+  const results: (PrimaryRemote | null)[] = Array.from({ length: names.length }, () => null)
+  let next = 0
+  async function worker() {
+    while (next < names.length) {
+      const index = next
+      next += 1
+      const name = names[index]
+      if (name === undefined) continue
+      const urlResult = await runGit(projectPath, ['remote', 'get-url', '--', name])
+      const url = urlResult.code === 0 ? urlResult.stdout.trim() : ''
+      results[index] = url ? { name, url } : null
+    }
+  }
+  const workers = Math.min(REMOTE_URL_CONCURRENCY, names.length)
+  await Promise.all(Array.from({ length: workers }, worker))
+  const remotes: readonly PrimaryRemote[] = results.filter((entry) => entry !== null)
+  return remotes
+}
+
 /**
  * Every configured remote of a repository and the fetch URL Git resolves for it (`insteadOf`
- * applied, never `pushurl` or `pushInsteadOf`), with `origin` first when present. A remote whose
- * URL cannot be read is skipped so the remaining remotes still resolve.
+ * applied, never `pushurl` or `pushInsteadOf`), with `origin` first when present. Remote names
+ * starting with `-` (which could be misread as Git flags) and remotes whose URL cannot be read
+ * are skipped so the remaining remotes still resolve.
  */
 export async function listGitRemotes(projectPath: string) {
   const none: readonly PrimaryRemote[] = []
@@ -89,19 +113,12 @@ export async function listGitRemotes(projectPath: string) {
       listResult.stdout
         .split('\n')
         .map((name) => name.trim())
-        .filter(Boolean),
+        .filter((name) => name.length > 0 && !name.startsWith('-')),
     ),
   ]
+  if (names.length === 0) return none
   const ordered = names.includes('origin')
     ? ['origin', ...names.filter((name) => name !== 'origin')]
     : names
-  const resolved = await Promise.all(
-    ordered.map(async (name) => {
-      const urlResult = await runGit(projectPath, ['remote', 'get-url', '--', name])
-      const url = urlResult.code === 0 ? urlResult.stdout.trim() : ''
-      return url ? ({ name, url } satisfies PrimaryRemote) : null
-    }),
-  )
-  const remotes: readonly PrimaryRemote[] = resolved.filter((entry) => entry !== null)
-  return remotes
+  return readRemoteUrls(projectPath, ordered)
 }
