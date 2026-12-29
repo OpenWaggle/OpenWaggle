@@ -197,27 +197,28 @@ export function IssueSavedViews() {
       {removed === null ? null : (
         <div
           role="status"
-          className="flex w-full min-w-0 items-center justify-between gap-2 text-xs text-text-tertiary"
+          className="flex w-full min-w-0 items-center gap-2 text-xs text-text-tertiary"
         >
           <span className="min-w-0 truncate" title={removed.view.name}>
-            Removed “{removed.view.name}”.{' '}
-            <Button
-              variant="link"
-              size="none"
-              className="text-xs"
-              onClick={() => {
-                restore(removed.view, removed.index)
-                setRemovedView(null)
-              }}
-            >
-              Undo
-            </Button>
+            Removed “{removed.view.name}”.
           </span>
+          <Button
+            variant="link"
+            size="none"
+            className="shrink-0 text-xs"
+            onClick={() => {
+              restore(removed.view, removed.index)
+              setRemovedView(null)
+            }}
+          >
+            Undo
+          </Button>
           <Button
             variant="ghost"
             size="icon-xs"
             aria-label="Dismiss"
             onClick={() => setRemovedView(null)}
+            className="ml-auto shrink-0"
           >
             <X aria-hidden="true" className="size-3" />
           </Button>

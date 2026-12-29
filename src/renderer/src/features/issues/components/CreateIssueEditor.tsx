@@ -163,7 +163,11 @@ export function CreateIssueEditor({
       }}
     >
       {hasTemplates ? (
-        <CreateIssueTemplateBanner template={template} onChangeTemplate={onChangeTemplate} />
+        <CreateIssueTemplateBanner
+          template={template}
+          disabled={pending}
+          onChangeTemplate={onChangeTemplate}
+        />
       ) : null}
       <CreateIssueTitleField
         id={`${ids}-title`}

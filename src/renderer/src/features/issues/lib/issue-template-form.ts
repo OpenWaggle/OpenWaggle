@@ -1,5 +1,6 @@
 import { matchBy } from '@openwaggle/ts-match'
 import type { IssueTemplateFormField } from '@shared/types/issue-tracker'
+import { normalizeIssueHandle } from './issue-filters'
 
 export type IssueFormFieldValue = string | readonly string[] | readonly boolean[]
 export type IssueFormValues = Readonly<Record<string, IssueFormFieldValue>>
@@ -150,12 +151,10 @@ export function parseCommaSeparatedList(value: string) {
 }
 
 export function parseHandleList(value: string) {
-  return [
-    ...new Set(
-      value
-        .split(',')
-        .map((entry) => entry.trim().replace(/^@+/u, '').trim())
-        .filter((entry) => entry.length > 0 && !/\s/u.test(entry)),
-    ),
-  ]
+  const seen = new Set<string>()
+  for (const entry of value.split(',')) {
+    const normalized = normalizeIssueHandle(entry)
+    if (normalized !== null) seen.add(normalized)
+  }
+  return [...seen]
 }

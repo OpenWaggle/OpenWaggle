@@ -173,5 +173,14 @@ export function collectSuggestions(result: IssuePageList | null) {
 export function creatableProjects(result: IssuePageList | null) {
   const empty: readonly IssueProjectRepository[] = []
   if (result === null) return empty
-  return result.projects.filter((project) => project.canCreate)
+  const seen = new Set<string>()
+  const unique: IssueProjectRepository[] = []
+  for (const project of result.projects) {
+    if (!project.canCreate) continue
+    const key = `${project.tracker}:${project.host}:${project.repository}`
+    if (seen.has(key)) continue
+    seen.add(key)
+    unique.push(project)
+  }
+  return unique
 }

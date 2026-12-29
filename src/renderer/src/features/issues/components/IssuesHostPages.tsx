@@ -1,7 +1,7 @@
 import type { IssueListQuery } from '@shared/types/issue-page'
-import { useQueryClient } from '@tanstack/react-query'
+import { hashKey, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef } from 'react'
 import { useIssueHostPage, useIssueLinkedSessions } from '@/queries/issue-page'
 import { issuePageKeys } from '@/queries/issue-page-keys'
 import { Button } from '@/shared/ui/Button'
@@ -9,6 +9,11 @@ import { issueKeyOf } from '../lib/issue-presentation'
 import { IssueRow } from './IssueRow'
 import { IssuesHostFailureRow } from './IssuesHostFailure'
 import { ISSUE_ROW_SELECTOR } from './issue-rows-focus'
+
+export interface OpenedIssueHostPages {
+  readonly has: (pageId: string) => boolean
+  readonly open: (pageId: string) => void
+}
 
 export interface IssueRowFocusProps {
   readonly selected: string | null
@@ -42,6 +47,7 @@ function LoadedIssueHostPageBody({
   pageCursor,
   seenUrls,
   focus,
+  pages,
   page,
   onRetryPage,
 }: {
@@ -49,6 +55,7 @@ function LoadedIssueHostPageBody({
   readonly pageCursor: IssueHostPageCursor
   readonly seenUrls: ReadonlySet<string>
   readonly focus: IssueRowFocusProps
+  readonly pages: OpenedIssueHostPages
   readonly page: ReturnType<typeof useIssueHostPage>
   readonly onRetryPage: () => void
 }) {
@@ -113,10 +120,12 @@ function LoadedIssueHostPageBody({
       </ul>
       {nextCursor === null ? null : (
         <IssuesHostMore
+          key={hashKey(issuePageKeys.hostPage(query, host, tracker, nextCursor))}
           query={query}
           pageCursor={{ host, tracker, cursor: nextCursor, named }}
           seenUrls={nextSeen}
           focus={focus}
+          pages={pages}
         />
       )}
     </>
@@ -128,11 +137,13 @@ function LoadedIssueHostPage({
   pageCursor,
   seenUrls,
   focus,
+  pages,
 }: {
   readonly query: IssueListQuery
   readonly pageCursor: IssueHostPageCursor
   readonly seenUrls: ReadonlySet<string>
   readonly focus: IssueRowFocusProps
+  readonly pages: OpenedIssueHostPages
 }) {
   const { host, tracker, cursor } = pageCursor
   const queryClient = useQueryClient()
@@ -152,6 +163,7 @@ function LoadedIssueHostPage({
         pageCursor={pageCursor}
         seenUrls={seenUrls}
         focus={focus}
+        pages={pages}
         page={page}
         onRetryPage={retryPage}
       />
@@ -164,28 +176,33 @@ export function IssuesHostMore({
   pageCursor,
   seenUrls,
   focus,
+  pages,
 }: {
   readonly query: IssueListQuery
   readonly pageCursor: IssueHostPageCursor
   readonly seenUrls: ReadonlySet<string>
   readonly focus: IssueRowFocusProps
+  readonly pages: OpenedIssueHostPages
 }) {
-  const [expanded, setExpanded] = useState(false)
+  const pageId = hashKey(
+    issuePageKeys.hostPage(query, pageCursor.host, pageCursor.tracker, pageCursor.cursor),
+  )
 
-  if (expanded) {
+  if (pages.has(pageId)) {
     return (
       <LoadedIssueHostPage
         query={query}
         pageCursor={pageCursor}
         seenUrls={seenUrls}
         focus={focus}
+        pages={pages}
       />
     )
   }
 
   return (
     <div className="px-2.5 py-2">
-      <Button variant="secondary" size="xs" onClick={() => setExpanded(true)}>
+      <Button variant="secondary" size="xs" onClick={() => pages.open(pageId)}>
         {pageCursor.named ? `Show more from ${pageCursor.host}` : 'Show more'}
       </Button>
     </div>

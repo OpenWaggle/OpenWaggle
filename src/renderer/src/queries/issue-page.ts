@@ -3,11 +3,14 @@ import type {
   IssueListQuery,
   IssuePageDetail,
   IssueRepositoryReadTarget,
+  IssueSectionName,
   IssueSectionRead,
+  IssueSectionRequest,
 } from '@shared/types/issue-page'
 import type { IssueOutcome, IssueTemplatesResult } from '@shared/types/issue-tracker'
 import { type QueryClient, queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useIssuePageEvents } from './issue-page-events'
 import { issuePageKeys } from './issue-page-keys'
 
@@ -132,12 +135,34 @@ function detailOutcome(read: IssueSectionRead | undefined) {
   return result
 }
 
+/** Reads one issue section; an IPC rejection answers as a structured failure rather than hanging. */
+export async function readIssueSection(
+  url: string,
+  section: IssueSectionName,
+  request: IssueSectionRequest,
+  useFresh = false,
+) {
+  try {
+    return await api.readIssue({ url }, request, ...(useFresh ? freshReadOptions(url) : []))
+  } catch (error) {
+    const failed: IssueSectionRead = {
+      section,
+      outcome: {
+        ok: false,
+        code: 'unknown',
+        message: ipcFailureMessage(error, 'Could not read this issue.'),
+      },
+    }
+    return failed
+  }
+}
+
 export function useIssueDetail(url: string) {
   useIssuePageEvents()
   const read = useQuery(
     queryOptions({
       queryKey: issuePageKeys.section(url, 'detail'),
-      queryFn: () => api.readIssue({ url }, 'detail', ...freshReadOptions(url)),
+      queryFn: () => readIssueSection(url, 'detail', 'detail', true),
       staleTime: ISSUE_DETAIL_STALE_MS,
     }),
   )
@@ -157,10 +182,11 @@ export function useIssueComments(url: string, cursor: string | null, enabled: bo
       queryKey: issuePageKeys.section(url, 'comments', cursor),
       queryFn: enabled
         ? () =>
-            api.readIssue(
-              { url },
+            readIssueSection(
+              url,
+              'comments',
               { section: 'comments', ...(cursor === null ? {} : { cursor }) },
-              ...freshReadOptions(url),
+              true,
             )
         : skipToken,
       staleTime: ISSUE_DETAIL_STALE_MS,
@@ -183,7 +209,9 @@ export function useIssueLabelCandidates(url: string, enabled: boolean) {
   const read = useQuery(
     queryOptions({
       queryKey: issuePageKeys.section(url, 'label-candidates'),
-      queryFn: enabled ? () => api.readIssue({ url }, 'label-candidates') : skipToken,
+      queryFn: enabled
+        ? () => readIssueSection(url, 'label-candidates', 'label-candidates')
+        : skipToken,
       staleTime: ISSUE_CANDIDATES_STALE_MS,
     }),
   )
@@ -204,7 +232,9 @@ export function useIssueAssigneeCandidates(url: string, enabled: boolean) {
   const read = useQuery(
     queryOptions({
       queryKey: issuePageKeys.section(url, 'assignee-candidates'),
-      queryFn: enabled ? () => api.readIssue({ url }, 'assignee-candidates') : skipToken,
+      queryFn: enabled
+        ? () => readIssueSection(url, 'assignee-candidates', 'assignee-candidates')
+        : skipToken,
       staleTime: ISSUE_CANDIDATES_STALE_MS,
     }),
   )

@@ -155,6 +155,7 @@ function CustomRepositoryInputs({
       <Select
         aria-label="Host"
         value={hostKey}
+        disabled={pending}
         onChange={(event) => onHostChange(event.target.value)}
       >
         {hosts.map((entry) => {
@@ -262,6 +263,7 @@ export function CreateIssueDialog({
           <Select
             id={repoSelectId}
             value={selectedProjectKey}
+            disabled={submission.pending}
             onChange={(event) => setSelectedProjectKey(event.target.value)}
           >
             {projects.map((project) => {

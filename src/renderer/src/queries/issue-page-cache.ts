@@ -10,7 +10,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useSyncExternalStore } from 'react'
-import { api } from '@/shared/lib/ipc'
+import { readIssueSection } from './issue-page'
 import { issuePageKeys } from './issue-page-keys'
 
 const ISSUE_IMAGE_STALE_MS = 5 * 60_000
@@ -24,10 +24,13 @@ function subscribeIssueListCache(queryClient: QueryClient, onChange: () => void)
 }
 
 /**
- * URLs from every cached later page (`page 2+`) for `query`, so roving `tabIndex` in `IssuesList`
- * stays on a focused/selected row even after pagination expands.
+ * URLs from currently-opened later pages (`page 2+`) for `query`, so roving `tabIndex` in
+ * `IssuesList` stays on a focused/selected page-2+ row without ever pointing at an unmounted page.
  */
-export function useReadIssueHostPageUrls(query: IssueListQuery) {
+export function useReadIssueHostPageUrls(
+  query: IssueListQuery,
+  isPageOpen: (pageId: string) => boolean,
+) {
   const queryClient = useQueryClient()
   const baseHash = hashKey([query])
   const snapshot = () => {
@@ -35,7 +38,7 @@ export function useReadIssueHostPageUrls(query: IssueListQuery) {
     const urls: string[] = []
     for (const [key, data] of entries) {
       if (key.length < HOST_PAGE_KEY_LENGTH || data === undefined) continue
-      if (hashKey([key[1]]) !== baseHash) continue
+      if (hashKey([key[1]]) !== baseHash || !isPageOpen(hashKey(key))) continue
       for (const part of data.hosts) {
         if (!part.outcome.ok) continue
         for (const item of part.outcome.value.items) urls.push(item.url)
@@ -91,7 +94,7 @@ export function useIssueImage(url: string, source: string | null, subjectId: str
       queryFn:
         source === null
           ? skipToken
-          : () => api.readIssue({ url }, { section: 'image', source, subjectId }),
+          : () => readIssueSection(url, 'image', { section: 'image', source, subjectId }),
       staleTime: ISSUE_IMAGE_STALE_MS,
     }),
   )

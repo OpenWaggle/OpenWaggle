@@ -12,6 +12,7 @@ import { IssueTemplateFormFields } from './IssueTemplateFormFields'
 
 const BODY_ROWS = 7
 const MAX_TITLE_LENGTH = 1024
+const MAX_BODY_LENGTH = 65_536
 
 export const CREATE_ISSUE_BODY_MODES = [
   { value: 'write', label: 'Write' },
@@ -22,9 +23,11 @@ export type CreateIssueBodyMode = (typeof CREATE_ISSUE_BODY_MODES)[number]['valu
 
 export function CreateIssueTemplateBanner({
   template,
+  disabled,
   onChangeTemplate,
 }: {
   readonly template: IssueTemplate | null
+  readonly disabled: boolean
   readonly onChangeTemplate: () => void
 }) {
   return (
@@ -36,6 +39,7 @@ export function CreateIssueTemplateBanner({
         type="button"
         variant="link"
         size="none"
+        disabled={disabled}
         className="text-xs"
         onClick={onChangeTemplate}
       >
@@ -133,6 +137,7 @@ export function CreateIssueBodySection({
       aria-label="Issue description"
       rows={BODY_ROWS}
       scrollbar="visible"
+      maxLength={MAX_BODY_LENGTH}
       placeholder="Describe the issue in Markdown…"
       value={body}
       readOnly={pending}

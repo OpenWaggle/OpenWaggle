@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 import { TextInput } from '@/shared/ui/TextInput'
+import { ISSUE_FILTER_MAX_LENGTH } from '../lib/issue-filters'
 
 const MAX_SUGGESTION_ITEMS = 6
 
@@ -107,16 +108,20 @@ export function IssueFilterValueEditor({
   currentValue,
   suggestions,
   placeholder,
+  normalize,
   onCommit,
 }: {
   readonly label: string
   readonly currentValue: string | null
   readonly suggestions: readonly string[]
   readonly placeholder: string
+  readonly normalize: (raw: string) => string | null
   readonly onCommit: (value: string | null) => void
 }) {
   const [draft, setDraft] = useState(currentValue ?? '')
+  const [error, setError] = useState<string | null>(null)
   const inputId = useId()
+  const errorId = `${inputId}-error`
   const needle = draft.trim().toLowerCase()
   const filtered = suggestions
     .filter((candidate) => candidate !== currentValue && candidate.toLowerCase().includes(needle))
@@ -127,8 +132,18 @@ export function IssueFilterValueEditor({
       className="flex flex-col gap-2"
       onSubmit={(event) => {
         event.preventDefault()
-        const trimmed = draft.trim()
-        onCommit(trimmed === '' ? null : trimmed)
+        if (draft.trim() === '') {
+          setError(null)
+          onCommit(null)
+          return
+        }
+        const normalized = normalize(draft)
+        if (normalized === null) {
+          setError(`Enter a valid ${label.toLowerCase()}.`)
+          return
+        }
+        setError(null)
+        onCommit(normalized)
       }}
     >
       <div className="flex flex-col gap-1">
@@ -138,11 +153,22 @@ export function IssueFilterValueEditor({
         <TextInput
           id={inputId}
           inputSize="sm"
+          maxLength={ISSUE_FILTER_MAX_LENGTH}
           value={draft}
           placeholder={placeholder}
-          onChange={(event) => setDraft(event.target.value)}
+          aria-invalid={error !== null || undefined}
+          aria-describedby={error === null ? undefined : errorId}
+          onChange={(event) => {
+            setDraft(event.target.value)
+            if (error !== null) setError(null)
+          }}
           className="text-xs"
         />
+        {error === null ? null : (
+          <p id={errorId} role="alert" className="text-xs text-error-text">
+            {error}
+          </p>
+        )}
       </div>
       {filtered.length > 0 ? (
         <ul aria-label={`${label} suggestions`} className="flex flex-col gap-0.5">

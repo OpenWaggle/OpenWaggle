@@ -6,10 +6,11 @@ import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
 import {
   ISSUE_FILTER_CHIPS,
+  ISSUE_FILTER_MAX_LENGTH,
   ISSUE_FILTER_NAMES,
   type IssueFilterChip,
   issueChipValue,
-  normalizeIssueHandle,
+  normalizeIssueFilterValue,
   offersIssueFilter,
   setIssueFilterCount,
 } from '../lib/issue-filters'
@@ -55,8 +56,7 @@ function IssueSearchForm({
     <form
       onSubmit={(event) => {
         event.preventDefault()
-        const trimmed = draft.trim()
-        onCommit(trimmed === '' ? null : trimmed)
+        onCommit(normalizeIssueFilterValue('search', draft))
       }}
       className="relative flex items-center"
     >
@@ -67,6 +67,7 @@ function IssueSearchForm({
       <TextInput
         aria-label="Search issues"
         inputSize="sm"
+        maxLength={ISSUE_FILTER_MAX_LENGTH}
         placeholder="Search issues…"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
@@ -150,12 +151,9 @@ export function IssuesFilterBar({ result }: { readonly result: IssuePageList | n
               currentValue={choice[chip]}
               suggestions={suggestionsForChip(chip, suggestions)}
               placeholder={FILTER_PLACEHOLDERS[chip]}
+              normalize={(raw) => normalizeIssueFilterValue(chip, raw)}
               onCommit={(value) => {
-                const normalized =
-                  value !== null && (chip === 'author' || chip === 'assignee')
-                    ? normalizeIssueHandle(value)
-                    : value
-                setFilter(chip, normalized)
+                setFilter(chip, value)
                 closeChip(chip)
               }}
             />

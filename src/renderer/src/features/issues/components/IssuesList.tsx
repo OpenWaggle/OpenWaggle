@@ -1,6 +1,8 @@
+import { hashKey } from '@tanstack/react-query'
 import { useState } from 'react'
 import { useIssueLinkedSessions } from '@/queries/issue-page'
 import { useReadIssueHostPageUrls } from '@/queries/issue-page-cache'
+import { issuePageKeys } from '@/queries/issue-page-keys'
 import type { useIssuesListQuery } from '../hooks/useIssuesListQuery'
 import { hasIssueFilters } from '../lib/issue-filters'
 import { collectIssueListContent } from '../lib/issue-list-model'
@@ -8,7 +10,7 @@ import { issueKeyOf } from '../lib/issue-presentation'
 import { useIssuesViewStore } from '../state/issues-view-store'
 import { IssueRow } from './IssueRow'
 import { IssuesHostFailureRow } from './IssuesHostFailure'
-import { IssuesHostMore } from './IssuesHostPages'
+import { IssuesHostMore, type OpenedIssueHostPages } from './IssuesHostPages'
 import {
   IssueListReadError,
   IssueRowSkeletons,
@@ -37,6 +39,11 @@ export function IssuesList({
 }) {
   const clearFilters = useIssuesViewStore((state) => state.clearFilters)
   const [focused, setFocused] = useState<string | null>(null)
+  const [openedPageIds, setOpenedPageIds] = useState<ReadonlySet<string>>(() => new Set())
+  const pages: OpenedIssueHostPages = {
+    has: (pageId) => openedPageIds.has(pageId),
+    open: (pageId) => setOpenedPageIds((prev) => new Set([...prev, pageId])),
+  }
   const filtered = hasIssueFilters(list.choice)
   const content = collectIssueListContent({
     result: list.result,
@@ -48,7 +55,7 @@ export function IssuesList({
   const linkedByKey = useIssueLinkedSessions(rowKeys)
   const rowUrls = rows.map((row) => row.url)
   const seenUrls = new Set(rowUrls)
-  const laterPageUrls = useReadIssueHostPageUrls(list.query)
+  const laterPageUrls = useReadIssueHostPageUrls(list.query, pages.has)
   const shownUrls = new Set([...rowUrls, ...laterPageUrls])
   const tabStop =
     [focused, selected].find((url) => url !== null && shownUrls.has(url)) ?? rowUrls[0] ?? null
@@ -104,7 +111,9 @@ export function IssuesList({
           </ul>
           {content.more.map((more) => (
             <IssuesHostMore
-              key={`${more.tracker}:${more.host}:${more.cursor}`}
+              key={hashKey(
+                issuePageKeys.hostPage(list.query, more.host, more.tracker, more.cursor),
+              )}
               query={list.query}
               pageCursor={{
                 host: more.host,
@@ -114,6 +123,7 @@ export function IssuesList({
               }}
               seenUrls={seenUrls}
               focus={{ selected, tabStop, onOpen, onFocus: setFocused }}
+              pages={pages}
             />
           ))}
         </>

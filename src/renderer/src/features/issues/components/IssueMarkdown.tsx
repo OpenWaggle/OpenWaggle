@@ -9,6 +9,8 @@ import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 import { createSyntaxMarkdownComponents } from '@/shared/lib/syntax/markdown-components'
 import { httpsUrlOrNull } from '../lib/issue-presentation'
 
+const MAX_IMAGE_URL_LENGTH = 4096
+
 export interface IssueImageSubject {
   readonly url: string
   readonly site: string
@@ -86,10 +88,11 @@ function IssueMarkdownImg({ src, alt }: ComponentPropsWithoutRef<'img'> & ExtraP
   if (subject === null || typeof src !== 'string' || src.length === 0) {
     return <NonFetchingMarkdownImage alt={alt} />
   }
-  if (!subject.readable) {
+  const safeSource = src.length <= MAX_IMAGE_URL_LENGTH ? httpsUrlOrNull(src) : null
+  if (!subject.readable || safeSource === null) {
     return <IssueImageRefusal alt={alt ?? ''} subject={subject} reason={null} />
   }
-  return <ProxiedIssueImage subject={subject} source={src} alt={alt ?? ''} />
+  return <ProxiedIssueImage subject={subject} source={safeSource} alt={alt ?? ''} />
 }
 
 const ISSUE_MARKDOWN_COMPONENTS = createSyntaxMarkdownComponents({

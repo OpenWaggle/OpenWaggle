@@ -4,9 +4,11 @@ import { describe, expect, it } from 'vitest'
 import {
   NO_ISSUE_FILTERS,
   normalizeIssueHandle,
+  normalizeIssueLabel,
   offersIssueFilter,
   toHostIssueFilters,
 } from '../issue-filters'
+import { creatableProjects } from '../issue-list-model'
 import { httpsUrlOrNull } from '../issue-presentation'
 import {
   buildIssueSavedViewQuery,
@@ -140,15 +142,49 @@ describe('issue template form helpers', () => {
     )
   })
 
-  it('parses and deduplicates comma-separated lists and strips leading @ on handles', () => {
+  it('parses and deduplicates comma-separated lists and sanitizes handles and labels', () => {
     expect(parseCommaSeparatedList(' bug , triage, bug ,  ')).toEqual(['bug', 'triage'])
-    expect(parseHandleList(' @mona , @@alex , mona , bad user , ')).toEqual(['mona', 'alex'])
+    expect(
+      parseHandleList(' @mona , @@alex , mona , bad user , -invalid , dependabot[bot] '),
+    ).toEqual(['mona', 'alex', 'dependabot[bot]'])
     expect(normalizeIssueHandle('  @mona ')).toBe('mona')
     expect(normalizeIssueHandle('@@@')).toBeNull()
     expect(normalizeIssueHandle('mona octocat')).toBeNull()
+    expect(normalizeIssueHandle('!invalid')).toBeNull()
+    expect(normalizeIssueLabel('  "bug"\t\n ')).toBe('bug')
+    expect(normalizeIssueLabel('""')).toBeNull()
     expect(
-      toHostIssueFilters({ ...NO_ISSUE_FILTERS, author: '@mona', assignee: '@@alex' }),
-    ).toEqual({ author: 'mona', assignee: 'alex' })
+      toHostIssueFilters({
+        ...NO_ISSUE_FILTERS,
+        label: 'priority:"high"',
+        author: '@mona',
+        assignee: '@@alex',
+      }),
+    ).toEqual({ labels: ['priority:high'], author: 'mona', assignee: 'alex' })
+  })
+
+  it('deduplicates creatable projects sharing tracker, host, and repository', () => {
+    const projects = creatableProjects({
+      hosts: [],
+      projects: [
+        {
+          projectPath: '/work/a',
+          tracker: 'github',
+          host: 'github.com',
+          repository: 'acme/widgets',
+          canCreate: true,
+        },
+        {
+          projectPath: '/work/b',
+          tracker: 'github',
+          host: 'github.com',
+          repository: 'acme/widgets',
+          canCreate: true,
+        },
+      ],
+    })
+    expect(projects).toHaveLength(1)
+    expect(projects[0]?.projectPath).toBe('/work/a')
   })
 
   it('validates strict https URLs without credentials', () => {

@@ -161,15 +161,18 @@ export function IssueReactions({
     if (pending) return
     setError(null)
     setToggle({ base: reactions, content, reacted })
-    const result = await write({
-      action: 'react',
-      ...(subjectId === undefined ? {} : { subjectId }),
-      content,
-      reacted,
-    })
-    if (result.status !== 'done') {
+    try {
+      const result = await write({
+        action: 'react',
+        ...(subjectId === undefined ? {} : { subjectId }),
+        content,
+        reacted,
+      })
+      if (result.status !== 'done' && result.status !== 'cancelled') {
+        setError(result.message)
+      }
+    } finally {
       setToggle(null)
-      if (result.status !== 'cancelled') setError(result.message)
     }
   }
 

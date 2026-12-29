@@ -40,21 +40,48 @@ export function hasIssueFilters(choice: IssueFilterChoice) {
   return setIssueFilterCount(choice) > 0
 }
 
-/** Strips leading `@` prefixes and surrounding whitespace from an author/assignee handle. */
+export const ISSUE_FILTER_MAX_LENGTH = 256
+const ISSUE_LOGIN_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._\-[\]/]*$/u
+const DISALLOWED_LABEL_CHARS = /["\r\n\t]+/gu
+
+/** Strips leading `@`, trims, and validates against `issueListQuerySchema`'s login pattern. */
 export function normalizeIssueHandle(raw: string) {
   const cleaned = raw.trim().replace(/^@+/u, '').trim()
-  return cleaned === '' || /\s/u.test(cleaned) ? null : cleaned
+  if (cleaned === '' || cleaned.length > ISSUE_FILTER_MAX_LENGTH) return null
+  return ISSUE_LOGIN_PATTERN.test(cleaned) ? cleaned : null
+}
+
+/** Strips disallowed quote/control chars from a label filter so it stays schema-valid. */
+export function normalizeIssueLabel(raw: string) {
+  const cleaned = raw.replace(DISALLOWED_LABEL_CHARS, '').trim().slice(0, ISSUE_FILTER_MAX_LENGTH)
+  return cleaned === '' ? null : cleaned
+}
+
+/** Normalizes any filter chip's draft input before storing or sending to `issueListQuerySchema`. */
+export function normalizeIssueFilterValue(chip: IssueFilterChip, raw: string) {
+  return match(chip)
+    .with('author', 'assignee', () => normalizeIssueHandle(raw))
+    .with('label', () => normalizeIssueLabel(raw))
+    .with('repository', 'search', () => {
+      const cleaned = raw.trim().slice(0, ISSUE_FILTER_MAX_LENGTH)
+      return cleaned === '' ? null : cleaned
+    })
+    .exhaustive()
 }
 
 export function toHostIssueFilters(choice: IssueFilterChoice) {
+  const repository =
+    choice.repository === null ? null : normalizeIssueFilterValue('repository', choice.repository)
+  const label = choice.label === null ? null : normalizeIssueLabel(choice.label)
   const author = choice.author === null ? null : normalizeIssueHandle(choice.author)
   const assignee = choice.assignee === null ? null : normalizeIssueHandle(choice.assignee)
+  const search = choice.search === null ? null : normalizeIssueFilterValue('search', choice.search)
   const filters: IssueListFilters = {
-    ...(choice.repository === null ? {} : { repositories: [choice.repository] }),
-    ...(choice.label === null ? {} : { labels: [choice.label] }),
+    ...(repository === null ? {} : { repositories: [repository] }),
+    ...(label === null ? {} : { labels: [label] }),
     ...(author === null ? {} : { author }),
     ...(assignee === null ? {} : { assignee }),
-    ...(choice.search === null ? {} : { search: choice.search }),
+    ...(search === null ? {} : { search }),
   }
   return Object.keys(filters).length === 0 ? undefined : filters
 }
