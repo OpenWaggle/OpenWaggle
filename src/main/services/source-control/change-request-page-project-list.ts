@@ -10,6 +10,7 @@ import {
   type ChangeRequestPageHost,
   type ChangeRequestProjectRepository,
   isOriginProjectRepository,
+  matchProjectRepository,
   type SummaryRows,
 } from './change-request-page-backend'
 import type { ChangeRequestService } from './change-request-service'
@@ -28,6 +29,46 @@ import { failure } from './change-request-url-target'
 export const DEFAULT_PAGE_LIST_LIMIT = 50
 
 const fold = (value: string) => value.toLowerCase()
+
+/** Annotates one summary row with its matched local project and whether `origin` matched. */
+export function withProjectMatch<T extends ChangeRequestSummary>(
+  row: T,
+  projects: readonly ChangeRequestProjectRepository[],
+) {
+  const matched = matchProjectRepository(projects, row.repository)
+  return {
+    ...row,
+    projectPath: matched?.projectPath ?? null,
+    ...(matched === null ? {} : { projectMatchedByOrigin: matched.isOrigin }),
+  }
+}
+
+/** `owner/name` of the filtered projects' repositories on one host, or undefined for no filter. */
+export function filteredRepositories(
+  host: ChangeRequestPageHost,
+  query: ChangeRequestListQuery,
+  projects: readonly ChangeRequestProjectRepository[],
+) {
+  if (query.filters.projectPaths === undefined) return undefined
+  const paths = new Set(query.filters.projectPaths)
+  const seen = new Set<string>()
+  const repositories: string[] = []
+  for (const project of projects) {
+    if (
+      !paths.has(project.projectPath) ||
+      project.repository.provider !== host.provider ||
+      fold(project.repository.host) !== fold(host.host)
+    ) {
+      continue
+    }
+    const fullName = `${project.repository.owner}/${project.repository.repository}`
+    const key = foldsNameCase(project.repository.provider) ? fold(fullName) : fullName
+    if (seen.has(key)) continue
+    seen.add(key)
+    repositories.push(fullName)
+  }
+  return repositories
+}
 
 /** Whether a row passes every filter; a filter whose field the row does not know drops it. */
 export function keepsRow(row: ChangeRequestSummary, filters: ChangeRequestListFilters) {

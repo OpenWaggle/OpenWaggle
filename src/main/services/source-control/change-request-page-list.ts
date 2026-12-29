@@ -11,19 +11,19 @@ import type {
   ChangeRequestListQuery,
   ChangeRequestPageList,
 } from '@shared/types/change-request-page'
-import { foldsNameCase } from '@shared/utils/change-request-url'
 import { isUnfilteredFirstPage } from './change-request-list-snapshot-store'
 import {
   type ChangeRequestPageBackend,
   type ChangeRequestPageHost,
   type ChangeRequestProjectRepository,
-  matchProjectRepository,
   type SummaryRows,
 } from './change-request-page-backend'
 import {
   DEFAULT_PAGE_LIST_LIMIT,
+  filteredRepositories,
   keepsRow,
   listThroughProjects,
+  withProjectMatch,
 } from './change-request-page-project-list'
 import {
   type HostRows,
@@ -42,33 +42,6 @@ import { failure } from './change-request-url-target'
  * filter to what comes back, so a filter a driver lacks still holds. A host whose driver cannot
  * search is listed through the repositories of the person's projects on it.
  */
-
-/** `owner/name` of the filtered projects' repositories on one host, or undefined for no filter. */
-function filteredRepositories(
-  host: ChangeRequestPageHost,
-  query: ChangeRequestListQuery,
-  projects: readonly ChangeRequestProjectRepository[],
-) {
-  if (query.filters.projectPaths === undefined) return undefined
-  const paths = new Set(query.filters.projectPaths)
-  const seen = new Set<string>()
-  const repositories: string[] = []
-  for (const project of projects) {
-    if (
-      !paths.has(project.projectPath) ||
-      project.repository.provider !== host.provider ||
-      project.repository.host.toLowerCase() !== host.host.toLowerCase()
-    ) {
-      continue
-    }
-    const fullName = `${project.repository.owner}/${project.repository.repository}`
-    const key = foldsNameCase(project.repository.provider) ? fullName.toLowerCase() : fullName
-    if (seen.has(key)) continue
-    seen.add(key)
-    repositories.push(fullName)
-  }
-  return repositories
-}
 
 function listFilters(query: ChangeRequestListQuery, repositories: readonly string[] | undefined) {
   const { draft, labels, author, checks } = query.filters
@@ -208,14 +181,7 @@ function withProjects(
   if (!outcome.ok) return outcome
   const rows: ChangeRequestHostRows = {
     ...outcome.value,
-    items: outcome.value.items.map((row) => {
-      const matched = matchProjectRepository(projects, row.repository)
-      return {
-        ...row,
-        projectPath: matched?.projectPath ?? null,
-        ...(matched === null ? {} : { projectMatchedByOrigin: matched.isOrigin }),
-      }
-    }),
+    items: outcome.value.items.map((row) => withProjectMatch(row, projects)),
   }
   const annotated: ChangeRequestOutcome<ChangeRequestHostRows> = { ...outcome, value: rows }
   return annotated

@@ -5,14 +5,14 @@ import type {
   ChangeRequestHostList,
   ChangeRequestReviewFigure,
 } from '@shared/types/change-request-page'
-import {
-  type ChangeRequestPageBackend,
-  type ChangeRequestPageHost,
-  type ChangeRequestProjectRepository,
-  projectPathOf,
+import type {
+  ChangeRequestPageBackend,
+  ChangeRequestPageHost,
+  ChangeRequestProjectRepository,
 } from './change-request-page-backend'
 import { syncedPairs, syncedRequestKey } from '@shared/utils/synced-change-requests'
 import { listCapabilities } from './change-request-page-list'
+import { withProjectMatch } from './change-request-page-project-list'
 import {
   SYNCED_HEADS_WAIT_MS,
   syncedHeads,
@@ -111,10 +111,7 @@ function seedListSnapshot(
     if (!read.outcome.ok) continue
     const capabilities = service.capabilities(read.host.provider)
     if (capabilities === null) continue
-    const items = read.rows.map((row) => ({
-      ...withSyncedHead(row, heads),
-      projectPath: projectPathOf(projects, row.repository),
-    }))
+    const items = read.rows.map((row) => withProjectMatch(withSyncedHead(row, heads), projects))
     const part: ChangeRequestHostList = {
       ...read.host,
       scope: 'host',

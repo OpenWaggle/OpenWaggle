@@ -61,6 +61,7 @@ const pageRowSchema = Schema.Struct({
   updatedAt: Schema.NullOr(Schema.String),
   labels: Schema.optionalKey(Schema.Array(labelSchema)),
   projectPath: Schema.NullOr(Schema.String),
+  projectMatchedByOrigin: Schema.optionalKey(Schema.Boolean),
 })
 
 const capabilitiesSchema = Schema.Struct({
