@@ -130,7 +130,7 @@ async function createGitWorktreeUnlocked(
       ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`],
       options.signal,
     ),
-    worktreePathExists(worktreePath),
+    worktreePathExists(projectPath, worktreePath),
   ])
   throwIfGitAborted(options.signal, verifyBase)
   throwIfGitAborted(options.signal, branchExists)

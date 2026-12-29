@@ -1,7 +1,7 @@
 import type { WorktreeLaunchSnapshot } from '@shared/types/background-run'
 import { ChevronRight, Laptop, RotateCcw, Split, Terminal, X } from 'lucide-react'
 import { useState } from 'react'
-import { useTerminalStore } from '@/features/terminal'
+import { clearActiveActionOutputView, useTerminalStore } from '@/features/terminal'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { isLocalLaunch } from '../lib/launch-stopped-at-setup'
@@ -10,11 +10,18 @@ import { formatLaunchDuration, launchTotalDurationMs } from '../lib/worktree-lau
 import { WorktreeLaunchDetails } from './WorktreeLaunchDetails'
 
 function openWorktreeTerminal(sessionId: string, worktreePath: string) {
+  clearActiveActionOutputView(sessionId)
   const store = useTerminalStore.getState()
-  const group = store.groups[sessionId]
-  if ((group?.tabs.length ?? 0) === 0) {
-    store.createTerminal(sessionId, worktreePath)
+  for (const tab of store.groups[sessionId]?.tabs ?? []) {
+    const pane = tab.panes.find((candidate) => candidate.cwd === worktreePath)
+    if (pane) {
+      store.setActiveTab(sessionId, tab.id)
+      store.setActivePane(sessionId, tab.id, pane.terminalId)
+      store.setPanelOpen(sessionId, true)
+      return
+    }
   }
+  store.createTerminal(sessionId, worktreePath)
   store.setPanelOpen(sessionId, true)
 }
 

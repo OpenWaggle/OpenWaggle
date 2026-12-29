@@ -82,21 +82,19 @@ export const HostWorkspacePreparationServiceLive = Layer.effect(
         attempt(() => engine.select(workspace, profileId, revision)),
       adopt: (workspace, revision) => attempt(() => engine.adopt(workspace, revision)),
       startSetup: (workspace, revision) =>
-        attempt(() =>
-          acknowledgePreparationStart((onStarted) =>
-            Effect.runPromise(
-              admission.withWorkspaceMutation(
-                workspace.workspaceId,
-                admission
-                  .requireActive(workspace)
-                  .pipe(
-                    Effect.andThen(
-                      attempt(() => engine.run(workspace, 'setup', revision, onStarted)),
-                    ),
+        admission.withWorkspaceMutation(
+          workspace.workspaceId,
+          admission
+            .requireActive(workspace)
+            .pipe(
+              Effect.andThen(
+                attempt(() =>
+                  acknowledgePreparationStart((onStarted) =>
+                    engine.run(workspace, 'setup', revision, onStarted),
                   ),
+                ),
               ),
             ),
-          ),
         ),
       // Cleanup is called only inside the worktree-removal admission and its action fence.
       run: (workspace, phase, revision) =>

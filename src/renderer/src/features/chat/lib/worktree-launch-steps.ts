@@ -17,20 +17,22 @@ export interface LaunchStepView {
 }
 
 const FINAL_STEP_LABEL = 'Starting task'
-const MS_PER_SECOND = 1_000
+const MS_PER_TENTH_SECOND = 100
+const TENTHS_PER_SECOND = 10
 const SECONDS_PER_MINUTE = 60
+const TENTHS_PER_MINUTE = SECONDS_PER_MINUTE * TENTHS_PER_SECOND
 const MIN_DISPLAY_DURATION_MS = 100
-const SUB_MINUTE_DECIMAL_THRESHOLD_S = 60
 
 /** Formats an elapsed launch or step duration concisely (e.g. `0.8s`, `4.2s`, `1m 12s`). */
 export function formatLaunchDuration(ms: number) {
   if (!Number.isFinite(ms) || ms < MIN_DISPLAY_DURATION_MS) return ''
-  const totalSeconds = ms / MS_PER_SECOND
-  if (totalSeconds < SUB_MINUTE_DECIMAL_THRESHOLD_S) {
-    return `${totalSeconds.toFixed(1)}s`
+  const roundedTenths = Math.round(ms / MS_PER_TENTH_SECOND)
+  if (roundedTenths < TENTHS_PER_MINUTE) {
+    return `${(roundedTenths / TENTHS_PER_SECOND).toFixed(1)}s`
   }
+  const totalSeconds = Math.floor(roundedTenths / TENTHS_PER_SECOND)
   const minutes = Math.floor(totalSeconds / SECONDS_PER_MINUTE)
-  const seconds = Math.floor(totalSeconds % SECONDS_PER_MINUTE)
+  const seconds = totalSeconds % SECONDS_PER_MINUTE
   return `${String(minutes)}m ${String(seconds)}s`
 }
 

@@ -1,7 +1,7 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import { createLogger } from '../../logger'
-import { runPlatformEffect } from '../../platform/platform-services'
+import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { type GitExecResult, type RunGitOptions, runGit } from './run-git'
 import {
   checkedOutElsewhere,
@@ -10,6 +10,7 @@ import {
   type WorktreeCreateOptions,
 } from './worktree-git'
 import { worktreeFailure } from './worktree-failures'
+import { parseWorktreeList } from './worktree-list'
 import { releaseLocksOfMissingWorktrees, unlockAbortedBirthWorktree } from './worktree-session-lock'
 
 const logger = createLogger('worktree-add')
@@ -60,9 +61,10 @@ export function createCheckoutProgressTracker(onProgress: (percentage: number) =
   }
 }
 
-export function worktreePathExists(targetPath: string) {
+export function worktreePathExists(projectPath: string, targetPath: string) {
+  const resolved = platformPath().resolve(projectPath, targetPath)
   return runPlatformEffect(
-    FileSystem.FileSystem.use((fs) => fs.exists(targetPath)).pipe(
+    FileSystem.FileSystem.use((fs) => fs.exists(resolved)).pipe(
       Effect.catch(() => Effect.succeed(false)),
     ),
   )
@@ -80,13 +82,14 @@ async function cleanupAbortedWorktree(input: {
   readonly createdBranch: boolean
 }) {
   const { projectPath, worktreePath, branch, createdBranch } = input
+  const resolvedWorktreePath = platformPath().resolve(projectPath, worktreePath)
   try {
-    await unlockAbortedBirthWorktree(projectPath, worktreePath)
+    await unlockAbortedBirthWorktree(projectPath, resolvedWorktreePath)
     const removed = await runGit(projectPath, ['worktree', 'remove', '--force', worktreePath])
     if (removed.code !== 0) {
       await runPlatformEffect(
         FileSystem.FileSystem.use((fs) =>
-          fs.remove(worktreePath, { recursive: true, force: true }),
+          fs.remove(resolvedWorktreePath, { recursive: true, force: true }),
         ).pipe(Effect.catch(() => Effect.void)),
       )
       await runGit(projectPath, ['worktree', 'prune'])
@@ -158,9 +161,9 @@ async function runWorktreeAddCommand(
 
 async function shouldRetryAddAfterPrune(projectPath: string, worktreePath: string, stderr: string) {
   if (/already registered|missing.*worktree/iu.test(stderr)) return true
-  if (await worktreePathExists(worktreePath)) return false
+  if (await worktreePathExists(projectPath, worktreePath)) return false
   const listed = await runGit(projectPath, ['worktree', 'list', '--porcelain', '-z'])
-  return listed.code === 0 && listed.stdout.includes('prunable')
+  return listed.code === 0 && parseWorktreeList(listed.stdout).some((entry) => entry.prunable)
 }
 
 async function handleAbortIfNeeded(input: {

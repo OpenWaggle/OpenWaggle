@@ -131,4 +131,36 @@ describe('WorktreeLaunchRow Variant A timeline details', () => {
 
     expect(screen.queryByRole('button', { name: /Open terminal/ })).toBeNull()
   })
+
+  it('opens a fresh worktree terminal even when a pre-send checkout tab exists, and reuses an existing worktree tab', () => {
+    const worktreePath = '/Users/diego/.openwaggle/worktrees/OpenWaggle/fix-nav-a1b2c3d4'
+    useTerminalStore.getState().createTerminal('session-a', '/Users/diego/Projects/OpenWaggle')
+    render(
+      <WorktreeLaunchRow
+        sessionId="session-a"
+        launch={{
+          status: 'running',
+          stage: 'running-setup',
+          environment: 'worktree',
+          startedAt: 1_000,
+          updatedAt: 2_000,
+          worktreePath,
+          branch: 'ow/fix-nav',
+          baseRef: 'origin/main',
+          details: [],
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /Open terminal/ }))
+    const afterFirstClick = useTerminalStore.getState().groups['session-a']
+    expect(afterFirstClick?.panelOpen).toBe(true)
+    expect(afterFirstClick?.tabs).toHaveLength(2)
+    expect(afterFirstClick?.tabs[1]?.panes[0]?.cwd).toBe(worktreePath)
+    expect(afterFirstClick?.activeTabId).toBe(afterFirstClick?.tabs[1]?.id)
+
+    // Clicking Open terminal again focuses the existing worktree tab instead of spawning another.
+    fireEvent.click(screen.getByRole('button', { name: /Open terminal/ }))
+    expect(useTerminalStore.getState().groups['session-a']?.tabs).toHaveLength(2)
+  })
 })
