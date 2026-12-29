@@ -13,16 +13,18 @@ The sidebar on the left of the main window lists your sessions and chats, and ho
 From top to bottom:
 
 - The title bar, with the OpenWaggle name and **Hide sidebar** at its right end.
-- **New session**, **New chat** and **Search**, each with its keys.
 - **Pages**, the places you come back to.
+- The toolbar, with **Search**, **New session** and **Open project folder**.
 - **Pinned**, the sessions you pinned. It appears once you pin one.
-- **Projects**, which groups sessions by project, and **Chats**, the sessions that belong to no project. **Projects** comes first unless you swap them.
+- **Projects**, which groups sessions by project, and **Chats**, the sessions that belong to no project. **Projects** comes first unless you swap them. Projects with no active sessions hide from **Projects** automatically until you start a draft in one.
 - The state chips, which count your listed sessions by state, such as **Working**, **Error**, or **Done**, when any session is not idle.
 - **Settings**, with the update button beside it while an update is on its way. See [Update OpenWaggle](/docs/configuration/app-settings#update-openwaggle).
 
-![The whole sidebar, with the action rows, Pages and More, two pinned sessions, the projects, Chats, the state chips and Settings](/screenshots/sidebar.png)
+![The whole sidebar, with Pages and More, the toolbar, two pinned sessions, the projects, Chats, the state chips and Settings](/screenshots/sidebar.png)
 
 **Pinned**, **Projects** and **Chats** each scroll on their own, so a long list in one never pushes another out of sight. **Projects** takes the height that is left over. **Pinned** shows up to five rows before it scrolls. A section with nothing to list shrinks to its heading.
+
+To start a session, click **New session** in the toolbar or press `Cmd+N` on macOS or `Ctrl+N` on Windows and Linux. The **Start new session** picker lists **No project (New chat)** at the top, every project you have opened (including hidden projects with no sessions), and **Add project folder…** at the bottom. Click **⋯** on any project row in the picker to open it in Finder, rename it, mute its notifications or remove it. Hold `Shift` while clicking **New session** to skip the picker and start a draft directly in the open project, or a chat while a chat is open.
 
 To set how tall **Chats** grows before it scrolls, drag the line between **Chats** and **Projects**. The line brightens when you point at it. You can also press `Tab` until the line has focus and use the up and down arrow keys, which move it one row at a time. **Chats** keeps at least two rows.
 
@@ -33,7 +35,7 @@ Click **Projects** or **Chats** on its heading to fold the section to its headin
 - When you fold **Chats**, **Projects** takes the space **Chats** used.
 - When you fold **Projects**, **Chats** grows into the space **Projects** used, up to the height of all its rows.
 
-While either section is folded, the line between them is gone, because there is nothing to share. The height you dragged **Chats** to comes back when you unfold. A folded section unfolds when you add to it from its own buttons: **New chat** on the **Chats** heading unfolds **Chats**, and opening a project folder, starting a session in a project or moving a chat to a project unfolds **Projects**. Opening a session from search or anywhere else leaves it folded, and so do **New session**, **New chat** and their shortcuts at the top of the sidebar.
+While either section is folded, the line between them is gone, because there is nothing to share. The height you dragged **Chats** to comes back when you unfold. A folded section unfolds when you add to it from its own controls: **New chat** on the **Chats** heading unfolds **Chats**, and opening a project folder, picking a project in **Start new session** or moving a chat to a project unfolds **Projects**. Opening a session from search or anywhere else leaves it folded, and so do Shift+clicking **New session**, **New chat** from the picker or shortcuts, and the command palette.
 
 To hide the sidebar, click **Hide sidebar** or press `Cmd+B` on macOS or `Ctrl+B` on Windows and Linux. **Show sidebar** at the top left of the window brings it back.
 
@@ -94,7 +96,7 @@ From the keyboard, **Arrange pages…** is the way to bring a page out of **More
 
 ### Search
 
-Click **Search**, or press `Cmd+F` on macOS or `Ctrl+F` on Windows and Linux, and type. The **Search** row turns into the search field. While it holds text, one list of matching sessions takes the place of **Pages**, **Pinned**, **Projects** and **Chats**. Search matches a session's title, its project's name and the pull or merge requests it links. Type a request's number, such as `#212`, `!212` for a GitLab merge request, or just `212`, or words from its title. A request you unlinked doesn't count. The best matches come first: a session whose request has the number you typed, then a title that starts with what you typed, then a title with a word that starts with it, then a title that contains it, then sessions whose project's name or request title matched. Within each of those, the most recent session comes first.
+Click **Search** in the toolbar, or press `Cmd+F` on macOS or `Ctrl+F` on Windows and Linux, and type. While the field holds text, one list of matching sessions takes the place of **Pinned**, **Projects** and **Chats**, while **Pages** and the toolbar stay in place. Search matches a session's title, its project's name and the pull or merge requests it links. Type a request's number, such as `#212`, `!212` for a GitLab merge request, or just `212`, or words from its title. A request you unlinked doesn't count. The best matches come first: a session whose request has the number you typed, then a title that starts with what you typed, then a title with a word that starts with it, then a title that contains it, then sessions whose project's name or request title matched. Within each of those, the most recent session comes first.
 
 Each row names the session's project, or says **Chat** for a chat. A worker found this way names the session that started it. A session found by a request shows that request's number and state on its row, with its title when you point at it. When nothing matches, the list says **No sessions match**.
 
@@ -187,7 +189,7 @@ Point at the glyph, or press it, to open its card, **Linked to this session**. T
 
 The controls on each section's heading are always visible.
 
-- **Projects** has **Row display options**, **Open project folder** and **Projects options**.
+- **Projects** has **Row display options** and **Projects options**. **Open project folder** sits in the toolbar beside **New session**.
 - **Chats** has **Row display options**, **New chat** and **Chats options**.
 - **Pinned** has **Row display options** and **Pinned options**.
 
@@ -197,7 +199,7 @@ The controls on each section's heading are always visible.
 
 ### Sort projects and sessions
 
-**Projects options** orders both the projects and the sessions inside them. It orders **Chats** too, which has no sort of its own. Under **Sort by**, pick **Date** or **Name**. Under **Order**, pick **Newest first** or **Oldest first** for **Date**, and **A to Z** or **Z to A** for **Name**. **Date** orders sessions by their last activity and projects by when their first session started, so a project stays in place while you work in it. Projects without sessions come last under **Date**. The menu works from the keyboard: the arrow keys, **Home** and **End** move between options, **Enter** picks one, and **Escape** or **Tab** closes it.
+**Projects options** orders both the projects and the sessions inside them. It orders **Chats** too, which has no sort of its own. Under **Sort by**, pick **Date** or **Name**. Under **Order**, pick **Newest first** or **Oldest first** for **Date**, and **A to Z** or **Z to A** for **Name**. **Date** orders sessions by their last activity and projects by when their first session started, so a project stays in place while you work in it. Projects with no active sessions hide from **Projects** until you open a draft in one, and stay available in the **New session** picker. The menu works from the keyboard: the arrow keys, **Home** and **End** move between options, **Enter** picks one, and **Escape** or **Tab** closes it.
 
 **Pinned options** has its own sort: **Manual**, **Recent**, **Oldest** or **Name (A->Z)**. With **Manual**, drag the pinned rows into the order you want. `Cmd+1` to `Cmd+9` on macOS, or `Ctrl+1` to `Ctrl+9` on Windows and Linux, open the first nine pinned sessions in the order **Pinned** shows them.
 
