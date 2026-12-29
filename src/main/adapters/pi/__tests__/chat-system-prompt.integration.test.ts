@@ -66,6 +66,7 @@ function runTrustedTools(cwd: string, chat: boolean) {
     projectActions: fromPartial({}),
     docs: fromPartial({}),
     docsBundlePath: null,
+    visualizationCheck: fromPartial({}),
   })
 }
 

@@ -4,6 +4,7 @@ import * as Option from 'effect/Option'
 import * as FileSystem from 'effect/FileSystem'
 import * as Path from 'effect/Path'
 import { createLogger } from '../../logger'
+import { beginHostBrowserInstall, type HostBrowserInstallBegin } from './host-browser-install-begin'
 import {
   HostBrowserDownloadingError,
   HostBrowserInstallFailedError,
@@ -52,6 +53,11 @@ export interface HostBrowserInstallInput {
 }
 
 export interface HostBrowserInstallShape {
+  /**
+   * The installed browser, or the download started in the Host without waiting for it: the
+   * Visualization check (ADR 0111) answers its caller with the static checks meanwhile.
+   */
+  readonly begin: Effect.Effect<HostBrowserInstallBegin>
   /**
    * The installed browser, downloading it first when it is not there. A caller waits up to
    * `waitMs` for a download (calling `notify` once with what it waits for), then gets
@@ -114,6 +120,31 @@ function removeHostBrowserFolders(fs: FileSystem.FileSystem, folders: readonly s
   })
 }
 
+/** The steps of one download: clear what an earlier one left, install, find what it installed. */
+function performDownload(context: {
+  readonly fs: FileSystem.FileSystem
+  readonly files: { readonly fs: FileSystem.FileSystem; readonly path: Path.Path }
+  readonly input: HostBrowserInstallInput
+  readonly browser: PlaywrightBrowserPlan
+  readonly installing: { progress: PlaywrightDownloadProgress | null }
+}) {
+  const { fs, files, input, browser, installing } = context
+  return Effect.gen(function* () {
+    yield* removeHostBrowserFolders(fs, [browser.directory, input.stagingPath])
+    yield* fs.makeDirectory(input.stagingPath, { recursive: true })
+    yield* input.installer.install((progress) => {
+      installing.progress = progress
+    })
+    const executable = yield* findInstalledBrowser(files, browser)
+    if (Option.isNone(executable)) {
+      return yield* Effect.fail(
+        new Error('Playwright finished, but the browser it installed was not found.'),
+      )
+    }
+    return executable.value
+  })
+}
+
 function downloadTimedOut(timeoutMs: number) {
   return new Error(`it did not finish within ${String(timeoutMs / MS_PER_MINUTE)} minutes.`)
 }
@@ -134,6 +165,8 @@ export function makeHostBrowserInstall(input: HostBrowserInstallInput) {
     const downloadTimeoutMs = input.downloadTimeoutMs ?? HOST_BROWSER_DOWNLOAD_TIMEOUT_MS
     let state: InstallState = { kind: 'idle' }
     let plan: PlaywrightBrowserPlan | null = null
+    /** Why the last download failed, until a caller that does not wait has been told. */
+    const failure: { reason: string | null } = { reason: null }
 
     /**
      * What Playwright will install. A plan with no download for this system fails here, before a
@@ -156,20 +189,7 @@ export function makeHostBrowserInstall(input: HostBrowserInstallInput) {
       browser: PlaywrightBrowserPlan,
       installing: InstallState & { kind: 'installing' },
     ) =>
-      Effect.gen(function* () {
-        yield* removePartialDownload(browser)
-        yield* fs.makeDirectory(input.stagingPath, { recursive: true })
-        yield* input.installer.install((progress) => {
-          installing.progress = progress
-        })
-        const executable = yield* findInstalledBrowser(files, browser)
-        if (Option.isNone(executable)) {
-          return yield* Effect.fail(
-            new Error('Playwright finished, but the browser it installed was not found.'),
-          )
-        }
-        return executable.value
-      }).pipe(
+      performDownload({ fs, files, input, browser, installing }).pipe(
         Effect.timeoutOrElse({
           duration: downloadTimeoutMs,
           orElse: () => Effect.fail(downloadTimedOut(downloadTimeoutMs)),
@@ -178,9 +198,11 @@ export function makeHostBrowserInstall(input: HostBrowserInstallInput) {
         Effect.ensuring(
           fs.remove(input.stagingPath, { recursive: true, force: true }).pipe(Effect.ignore),
         ),
-        Effect.mapError((error) =>
-          failureOf(error instanceof Error ? error : new Error(String(error))),
-        ),
+        Effect.mapError((error) => {
+          const failed = failureOf(error instanceof Error ? error : new Error(String(error)))
+          failure.reason = failed.message
+          return failed
+        }),
         Effect.exit,
         Effect.flatMap((exit) =>
           Effect.sync(() => {
@@ -230,6 +252,13 @@ export function makeHostBrowserInstall(input: HostBrowserInstallInput) {
 
     const shape: HostBrowserInstallShape = {
       installed,
+      begin: beginHostBrowserInstall({
+        installed,
+        readPlan,
+        startDownload,
+        state: () => state,
+        failure,
+      }),
       executable: (notify) =>
         Effect.gen(function* () {
           const ready = yield* installed

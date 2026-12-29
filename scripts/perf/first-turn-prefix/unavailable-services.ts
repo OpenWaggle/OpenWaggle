@@ -1,6 +1,7 @@
 import * as Effect from 'effect/Effect'
 import type { OpenWaggleDocsToolServices } from '../../../src/main/adapters/pi/openwaggle-docs-tool-extension'
 import type { ProjectActionToolServices } from '../../../src/main/adapters/pi/project-actions-tool-extension'
+import type { InlineVisualizationCheckShape } from '../../../src/main/ports/inline-visualization-check'
 import type { BrowserPreviewAutomationServiceShape } from '../../../src/main/ports/browser-preview-automation-service'
 
 /**
@@ -48,6 +49,15 @@ export const UNAVAILABLE_PROJECT_ACTION_SERVICES = {
   },
   workspaces: { getBound: () => Effect.succeed(null) },
 } satisfies ProjectActionToolServices
+
+function unavailableToCheck() {
+  return Effect.die(new Error('Not available while measuring the first-turn prefix.'))
+}
+
+export const UNAVAILABLE_VISUALIZATION_CHECK = {
+  check: unavailableToCheck,
+  wasChecked: unavailableToCheck,
+} satisfies InlineVisualizationCheckShape
 
 /** The docs services of a packaged app whose installed docs bundle is at `bundlePath`. */
 export function installedDocsServices(bundlePath: string) {

@@ -1,0 +1,18 @@
+<div id="s01"><div class="plot" style="width:100%"><svg></svg></div></div>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script>
+const root = document.getElementById('s01');
+const box = root.querySelector('.plot');
+const data = Array.from({length: 40}, (_, i) => ({x: i, y: Math.sin(i / 4) * 10 + i}));
+function draw() {
+  const w = box.clientWidth; const h = Math.max(200, w * 0.45);
+  const svg = d3.select(box).select('svg').attr('viewBox', `0 0 ${w} ${h}`).attr('width', w).attr('height', h);
+  svg.selectAll('*').remove();
+  const x = d3.scaleLinear().domain(d3.extent(data, d => d.x)).range([64, w - 10]);
+  const y = d3.scaleLinear().domain(d3.extent(data, d => d.y)).range([h - 24, 10]);
+  svg.append('path').attr('d', d3.line(d => x(d.x), d => y(d.y))(data)).attr('fill', 'none').attr('stroke', 'var(--viz-series-1)');
+  svg.append('g').attr('transform', `translate(0,${h - 24})`).call(d3.axisBottom(x));
+  svg.append('g').attr('transform', 'translate(64,0)').call(d3.axisLeft(y));
+}
+new ResizeObserver(draw).observe(box);
+</script>

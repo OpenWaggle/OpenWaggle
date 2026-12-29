@@ -1,0 +1,8 @@
+<div id="s04">Loading data…</div>
+<script>
+(async () => {
+  const res = await fetch('https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json');
+  const json = await res.json();
+  document.getElementById('s04').textContent = 'objects: ' + Object.keys(json.objects).join(', ');
+})();
+</script>

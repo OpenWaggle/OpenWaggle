@@ -12,12 +12,16 @@ import * as Semaphore from 'effect/Semaphore'
 import * as Stream from 'effect/Stream'
 import * as FileSystemModule from 'effect/FileSystem'
 import * as browserPreviewAutomationTypes from '@shared/types/browser-preview-automation'
+import * as inlineVisualization from '@shared/utils/inline-visualization'
+import * as localNetworkAddress from '@shared/utils/local-network-address'
 import { isObjectValue } from '@shared/utils/object-shape'
 import * as cliError from '../../cli-error'
 import * as env from '../../env'
 import * as childRuntime from '../../host-shell/child-runtime'
 import * as logger from '../../logger'
+import * as inlineVisualizationFrameDocument from '../../inline-visualization-frame-document'
 import { platformPath } from '../../platform/platform-services'
+import * as localNetworkRequestCheck from '../../platform/local-network-request-check'
 import * as browserPreviewAutomationPort from '../../ports/browser-preview-automation-service'
 import {
   BrowserPreviewActionRefusedError,
@@ -38,6 +42,10 @@ import * as pageResults from '../browser-preview/browser-preview-automation-page
 import * as validation from '../browser-preview/browser-preview-automation-validation'
 import * as automationEffects from '../browser-preview/browser-preview-automation-effects'
 import type * as HostBrowserApiModule from './host-browser-api'
+import type {
+  VisualizationCheckEngineDependencies,
+  VisualizationCheckEngineRequest,
+} from './visualization-check-engine'
 import * as hashing from '../platform/hashing'
 import * as packageResolution from '../platform/package-resolution'
 import * as installPaths from './host-browser-install-paths'
@@ -75,6 +83,10 @@ const HOST_BROWSER_PEERS: HostBrowserPeers = {
   'src/main/cli-error.ts': cliError,
   'src/main/host-shell/child-runtime.ts': childRuntime,
   'src/main/env.ts': env,
+  'src/main/inline-visualization-frame-document.ts': inlineVisualizationFrameDocument,
+  'src/main/platform/local-network-request-check.ts': localNetworkRequestCheck,
+  'src/shared/utils/inline-visualization.ts': inlineVisualization,
+  'src/shared/utils/local-network-address.ts': localNetworkAddress,
   'src/main/logger.ts': logger,
   'src/main/ports/browser-preview-automation-service.ts': browserPreviewAutomationPort,
   'src/main/utils/asar-unpacked-path.ts': asarUnpackedPath,
@@ -105,6 +117,7 @@ const HOST_BROWSER_PEERS: HostBrowserPeers = {
     option: Effect.option,
     orElseSucceed: Effect.orElseSucceed,
     promise: Effect.promise,
+    runPromise: Effect.runPromise,
     scope: Effect.scope,
     scoped: Effect.scoped,
     serviceOption: Effect.serviceOption,
@@ -223,6 +236,23 @@ export function makeLazyHostHeadlessBrowser(input: {
         return new BrowserPreviewActionRefusedError(HOST_BROWSER_UNAVAILABLE)
       },
     })
+    /**
+     * A Visualization check on the Host's headless browser (ADR 0111): loads the module and builds
+     * the browser on first use, like the agent's browser tools, and shares their one browser.
+     */
+    const checkVisualization = async (
+      request: VisualizationCheckEngineRequest,
+      readSource: VisualizationCheckEngineDependencies['readSource'],
+    ) => {
+      started = true
+      const [api, built] = await Promise.all([load(), browser()])
+      return api
+        .makeVisualizationCheckEngine({
+          acquireBrowser: built.acquireVisualizationBrowser,
+          readSource,
+        })
+        .check(request)
+    }
     const close = Effect.suspend(() =>
       started
         ? Effect.promise(() => browser().catch(() => null)).pipe(
@@ -230,6 +260,6 @@ export function makeLazyHostHeadlessBrowser(input: {
           )
         : Effect.void,
     )
-    return { service, close }
+    return { service, close, checkVisualization }
   })
 }

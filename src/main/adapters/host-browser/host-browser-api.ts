@@ -14,6 +14,7 @@ import {
 } from './host-headless-browser-launch'
 
 export { runBrowserCli } from './host-browser-cli'
+export { makeVisualizationCheckEngine } from './visualization-check-engine'
 
 /**
  * The Host's headless browser (ADR 0094), downloading into `root` on its first use. It lives in the

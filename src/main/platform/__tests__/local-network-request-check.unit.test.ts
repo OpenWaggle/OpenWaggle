@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { HostnameResolver } from '../../../platform/dns-lookup'
-import { createLocalNetworkRequestCheck } from '../visualization-local-network-guard'
+import type { HostnameResolver } from '../dns-lookup'
+import { createLocalNetworkRequestCheck } from '../local-network-request-check'
 
 function resolverFor(table: Record<string, readonly string[]>) {
   return vi.fn<HostnameResolver>(async (hostname) => {

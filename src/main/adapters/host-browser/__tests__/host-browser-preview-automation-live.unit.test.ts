@@ -12,7 +12,11 @@ import {
 import { HostBrowserDirectory } from '../../../ports/host-browser-directory'
 import { SettingsService, type SettingsServiceShape } from '../../../services/settings-service'
 import type { HostBrowserApi } from '../host-browser-module'
-import { makeHostBrowserPreviewAutomation } from '../host-browser-preview-automation-live'
+import {
+  makeHostBrowserPreviewAutomation,
+  makeHostHeadlessBrowserService,
+} from '../host-browser-preview-automation-live'
+import { HostHeadlessBrowser } from '../../../ports/host-headless-browser'
 
 const ROOT = '/state/host-browser'
 const scope = { sessionId: SessionId('wiring'), workingPath: '/work' }
@@ -79,7 +83,13 @@ function wiring() {
   ) =>
     Effect.scoped(
       Effect.flatMap(
-        makeHostBrowserPreviewAutomation(() => Promise.resolve(api)),
+        Effect.flatMap(
+          makeHostHeadlessBrowserService(() => Promise.resolve(api)),
+          (headless) =>
+            makeHostBrowserPreviewAutomation().pipe(
+              Effect.provideService(HostHeadlessBrowser, headless),
+            ),
+        ),
         use,
       ),
     ).pipe(

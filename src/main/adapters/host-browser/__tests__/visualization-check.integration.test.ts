@@ -1,0 +1,126 @@
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  check,
+  codes,
+  fixture,
+  startCheckBrowser,
+  stopCheckBrowser,
+  TEST_TIMEOUT_MS,
+} from './visualization-check-integration-support'
+import { REAL_BROWSER_DOWNLOAD_TIMEOUT_MS } from './visualization-check-real-browser'
+
+/** Fragments of the kinds models write, rendered in the transcript frame's document: what is clean and what fails (ADR 0111). The public web is answered locally (visualization-check-public-web.ts), so the test needs the browser download once and no network after it. The browser is obtained as the Host obtains it (visualization-check-real-browser.ts); a machine that cannot run it fails the test, as it should. */
+
+describe('the Visualization check, on the Host headless browser', () => {
+  beforeAll(async () => {
+    const lease = await startCheckBrowser()
+    expect(lease.state).toBe('ready')
+  }, REAL_BROWSER_DOWNLOAD_TIMEOUT_MS)
+
+  afterAll(async () => {
+    await stopCheckBrowser()
+  })
+
+  it(
+    'renders a plain SVG at every width in light and dark, with screenshots and the reference line',
+    async () => {
+      const result = await check('plain-svg', fixture('s15-plain-svg'), { all: true })
+
+      expect(result).toMatchObject({
+        status: 'clean',
+        browser: { state: 'ready' },
+        errors: [],
+        referenceLine: 'visualize{"path":"/work/plain-svg.html"}',
+      })
+      expect(result.wouldEnd).toBeUndefined()
+      expect(
+        result.renders.map((render) => `${render.appearance}-${String(render.width)}`),
+      ).toEqual(['light-360', 'light-736', 'light-1024', 'dark-360', 'dark-736', 'dark-1024'])
+      for (const render of result.renders) {
+        expect(render.contentHeight).toBeGreaterThan(40)
+        expect(
+          Buffer.from(render.screenshotBase64 ?? '', 'base64')
+            .subarray(1, 4)
+            .toString(),
+        ).toBe('PNG')
+      }
+      // The check hands the frame the host's theme: the dark render is not the light one.
+      const light = result.renders.find((render) => render.appearance === 'light')
+      const dark = result.renders.find((render) => render.appearance === 'dark')
+      expect(dark?.screenshotBase64).not.toBe(light?.screenshotBase64)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it.each([
+    ['s01-d3-resizeobserver-redraw', 'a D3 chart that redraws from a ResizeObserver'],
+    ['s02-chartjs-cdn', 'a Chart.js canvas'],
+    ['s04-fetch-json', 'a fetch of public JSON'],
+    ['s05-unpinned-tailwind', 'the Tailwind CDN script'],
+    ['s06-plotly-offlist', 'Plotly from its own CDN'],
+    ['s07-heavy-precompute', 'a 1.3 s synchronous precompute'],
+    ['s08-raf-animation', 'a requestAnimationFrame loop'],
+    ['s10-offlist-image', 'an image from another host'],
+    ['s14-localstorage', 'a page that uses localStorage'],
+  ])(
+    'finds %s clean: %s',
+    async (name) => {
+      const result = await check(name.slice(4), fixture(name))
+
+      expect(result.findings.filter((finding) => finding.severity === 'failure')).toEqual([])
+      expect(result.errors).toEqual([])
+      expect(result.status).toBe('clean')
+      expect(result.wouldEnd).toBeUndefined()
+      expect(result.renders[0]?.contentHeight).toBeGreaterThan(8)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'reports a stray rejected promise as an error, not as the end of the frame',
+    async () => {
+      const result = await check('stray-rejection', fixture('s12-promise-reject-ignored'))
+
+      expect(result.status).toBe('failed')
+      expect(codes(result)).toContain('unhandled-rejection')
+      expect(result.errors).toEqual([
+        expect.objectContaining({
+          kind: 'unhandled-rejection',
+          message: 'benign: optional prefetch failed',
+        }),
+      ])
+      expect(result.wouldEnd).toBeUndefined()
+      expect(result.referenceLine).toBeUndefined()
+      expect(result.renders[0]?.screenshotBase64).toBeDefined()
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'reports a Codex-only API a fragment calls as an uncaught error',
+    async () => {
+      const source = fixture('s09-openai-codex-api')
+      const result = await check('codex-only', source)
+
+      expect(result.status).toBe('failed')
+      // The line is the file's, not the frame document's.
+      const line = source.split('\n').findIndex((text) => text.includes('widgetState')) + 1
+      expect(result.findings).toContainEqual(
+        expect.objectContaining({ severity: 'failure', code: 'uncaught-error', line }),
+      )
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'fails a viewport-height unit statically and still renders the page',
+    async () => {
+      const result = await check('viewport-height', fixture('s13-vh-layout'))
+
+      expect(result.status).toBe('failed')
+      expect(codes(result)).toContain('viewport-height-unit')
+      expect(result.renders).toHaveLength(1)
+    },
+    TEST_TIMEOUT_MS,
+  )
+})

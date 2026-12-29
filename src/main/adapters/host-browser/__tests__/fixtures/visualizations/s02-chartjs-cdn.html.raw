@@ -1,0 +1,5 @@
+<div id="s02" style="height:260px"><canvas id="c"></canvas></div>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+new Chart(document.getElementById('c'), { type: 'bar', data: { labels: ['a','b','c','d'], datasets: [{ label: 'n', data: [3,7,2,5] }] }, options: { responsive: true, maintainAspectRatio: false } });
+</script>

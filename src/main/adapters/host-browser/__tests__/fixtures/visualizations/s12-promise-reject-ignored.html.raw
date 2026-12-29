@@ -1,0 +1,2 @@
+<div id="s12"><p>Rendered fine; a stray promise rejection follows.</p></div>
+<script>Promise.reject(new Error('benign: optional prefetch failed'));</script>

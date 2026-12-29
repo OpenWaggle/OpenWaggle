@@ -1,21 +1,18 @@
 import { Effect } from 'effect'
 import { DesktopServiceBroker } from '../../ports/desktop-service-broker'
 import { HostBrowserDirectory } from '../../ports/host-browser-directory'
+import { HostHeadlessBrowser } from '../../ports/host-headless-browser'
 import { SettingsService } from '../../services/settings-service'
 import { makeRemoteBrowserPreviewAutomationService } from '../remote-browser-preview-automation-service'
 import { makeRoutedBrowserPreviewAutomationService } from '../routed-browser-preview-automation-service'
 import { type HostBrowserApi, makeLazyHostHeadlessBrowser } from './host-browser-module'
 
 /**
- * The agent's browser tools in the Session Host (ADR 0094): the desktop app's browser tabs through
- * the reverse bridge while an app is connected and has the Session's Browser preview registered,
- * the Host's own headless browser otherwise, which
- * downloads into the Host browser folder and closes with the caller's scope. `load` replaces the
- * browser module in a test.
+ * The Host's headless browser, built once and closed with the scope it is built in: it downloads
+ * into the Host browser folder (ADR 0094). `load` replaces the browser module in a test.
  */
-export function makeHostBrowserPreviewAutomation(load?: () => Promise<HostBrowserApi>) {
+export function makeHostHeadlessBrowserService(load?: () => Promise<HostBrowserApi>) {
   return Effect.gen(function* () {
-    const broker = yield* DesktopServiceBroker
     const directory = yield* HostBrowserDirectory
     const headless = yield* makeLazyHostHeadlessBrowser({
       root: directory.root,
@@ -23,6 +20,22 @@ export function makeHostBrowserPreviewAutomation(load?: () => Promise<HostBrowse
       ...(load === undefined ? {} : { load }),
     })
     yield* Effect.addFinalizer(() => headless.close)
+    return HostHeadlessBrowser.of({
+      service: headless.service,
+      checkVisualization: headless.checkVisualization,
+    })
+  })
+}
+
+/**
+ * The agent's browser tools in the Session Host (ADR 0094): the desktop app's browser tabs
+ * through the reverse bridge while an app is connected and has the Session's Browser preview
+ * registered, the Host's own headless browser otherwise.
+ */
+export function makeHostBrowserPreviewAutomation() {
+  return Effect.gen(function* () {
+    const broker = yield* DesktopServiceBroker
+    const headless = yield* HostHeadlessBrowser
     return makeRoutedBrowserPreviewAutomationService({
       desktopAttached: broker.desktopAttached,
       desktopHasSession: (scope) =>

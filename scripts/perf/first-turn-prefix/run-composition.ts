@@ -16,6 +16,7 @@ import {
   installedDocsServices,
   UNAVAILABLE_BROWSER_PREVIEW_SERVICE,
   UNAVAILABLE_PROJECT_ACTION_SERVICES,
+  UNAVAILABLE_VISUALIZATION_CHECK,
 } from './unavailable-services'
 
 export interface FirstTurnRunInput {
@@ -89,6 +90,7 @@ export async function composeFirstTurnRun(input: FirstTurnRunInput) {
     projectActions: UNAVAILABLE_PROJECT_ACTION_SERVICES,
     docs: installedDocsServices(input.docsBundlePath),
     docsBundlePath: input.docsBundlePath,
+    visualizationCheck: UNAVAILABLE_VISUALIZATION_CHECK,
   })
   return {
     extensionFactories,
