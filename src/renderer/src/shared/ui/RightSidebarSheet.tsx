@@ -43,6 +43,9 @@ export function RightSidebarSheet({
 }: RightSidebarSheetProps) {
   const asideRef = useRef<HTMLDialogElement>(null)
   const openerRef = useRef<HTMLElement | null>(null)
+  // Where focus last came into the sheet from: a panel that moves focus inside as it mounts does so
+  // before the open effect below runs, which then finds focus inside already.
+  const enteredFromRef = useRef<HTMLElement | null>(null)
   const fallbackFocusIdRef = useRef<string | null>(null)
   const onOpenChangeRef = useRef(onOpenChange)
   useEffect(() => {
@@ -51,12 +54,10 @@ export function RightSidebarSheet({
   useEffect(() => {
     const aside = asideRef.current
     if (!open || !aside) return
-    const opener =
-      document.activeElement instanceof HTMLElement &&
-      document.activeElement !== document.body &&
-      !aside.contains(document.activeElement)
-        ? document.activeElement
-        : null
+    const active = document.activeElement
+    const outside =
+      active instanceof HTMLElement && active !== document.body && !aside.contains(active)
+    const opener = outside ? active : aside.contains(active) ? enteredFromRef.current : null
     openerRef.current = opener
     const summaryPanel = opener?.closest<HTMLElement>('[id^="session-summary-"]')
     fallbackFocusIdRef.current = summaryPanel ? `${summaryPanel.id}-toggle` : null
@@ -103,6 +104,7 @@ export function RightSidebarSheet({
     })
     return () => {
       document.removeEventListener('keydown', handleKeyDown)
+      enteredFromRef.current = null
       queueMicrotask(() => {
         const openerTarget = openerRef.current?.isConnected ? openerRef.current : null
         const fallbackTarget = fallbackFocusIdRef.current
@@ -143,6 +145,12 @@ export function RightSidebarSheet({
         open={open}
         style={{ width: `min(${SHEET_VIEWPORT_WIDTH}, ${String(SHEET_MAX_WIDTH_PX)}px)` }}
         tabIndex={-1}
+        onFocus={(event) => {
+          const from = event.relatedTarget
+          if (from instanceof HTMLElement && !event.currentTarget.contains(from)) {
+            enteredFromRef.current = from
+          }
+        }}
       >
         {children}
       </dialog>

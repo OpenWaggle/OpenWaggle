@@ -31,19 +31,31 @@ function PanelOpenedAtAPlace() {
 }
 
 describe('RightSidebarSheet', () => {
-  it('keeps focus that its panel already moved inside as it opened', async () => {
-    const view = render(
-      <RightSidebarSheet open={false} onOpenChange={vi.fn()}>
-        {null}
-      </RightSidebarSheet>,
-    )
-    view.rerender(
-      <RightSidebarSheet open onOpenChange={vi.fn()}>
-        <PanelOpenedAtAPlace />
-      </RightSidebarSheet>,
-    )
+  // Review 1: the open effect sampled the opener after the panel's mount effect had moved focus
+  // inside (`!aside.contains(document.activeElement) ? document.activeElement : null`), so it kept
+  // none and closing focused `focusFallback`.
+  it('keeps focus its panel moved inside as it opened, and gives it back to the opener', async () => {
+    function sheetAtAPlace(open: boolean) {
+      return (
+        <>
+          <Button>Open sidebar</Button>
+          <Button ref={fallback}>Fallback</Button>
+          <RightSidebarSheet open={open} onOpenChange={vi.fn()} focusFallback={fallback}>
+            {open ? <PanelOpenedAtAPlace /> : null}
+          </RightSidebarSheet>
+        </>
+      )
+    }
+    const fallback: { current: HTMLButtonElement | null } = { current: null }
+    const view = render(sheetAtAPlace(false))
+    screen.getByRole('button', { name: 'Open sidebar' }).focus()
+
+    view.rerender(sheetAtAPlace(true))
     await Promise.resolve()
     expect(screen.getByRole('button', { name: 'The place' })).toHaveFocus()
+
+    view.rerender(sheetAtAPlace(false))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open sidebar' })).toHaveFocus())
   })
 
   it('traps focus, handles Escape, and restores its opener on close', async () => {
