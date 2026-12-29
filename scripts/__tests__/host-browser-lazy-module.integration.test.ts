@@ -134,6 +134,7 @@ describe('the emitted Session Host browser module', () => {
       const modules = await Promise.all(
         mapSources
           .filter((source) => source.startsWith('src/'))
+          .map((source) => source.split('?', 1)[0] ?? source)
           .map(async (file) => ({ file, source: await readFile(path.resolve(file), 'utf8') })),
       )
       const read = packageMembersRead(modules, specifier, [])
