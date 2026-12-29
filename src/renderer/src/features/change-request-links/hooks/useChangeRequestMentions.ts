@@ -36,8 +36,7 @@ function issueMentionListQueryOptions(projectPath: string, read: boolean) {
       const allRows = page.hosts.flatMap((host) =>
         host.outcome.ok ? host.outcome.value.items : [],
       )
-      const matching = allRows.filter((row) => row.projectPath === projectPath)
-      return matching.length > 0 ? matching : allRows
+      return projectPath ? allRows.filter((row) => row.projectPath === projectPath) : allRows
     },
     staleTime: MENTION_LIST_STALE_MS,
     enabled: read,

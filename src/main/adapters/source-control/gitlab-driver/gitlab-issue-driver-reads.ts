@@ -7,6 +7,7 @@ import type {
   IssueTemplate,
 } from '@shared/types/issue-tracker'
 import type { IssueHostListInput, IssueListInput } from '../../../ports/issue-tracker-driver'
+import { driverFailure } from '../change-request-driver-support'
 import { type GitlabApi, projectSegment } from './gitlab-api-client'
 import { ok } from './gitlab-driver-context'
 import {
@@ -66,28 +67,65 @@ export async function readGitlabRepoIssues(api: GitlabApi, input: IssueListInput
   })
 }
 
-export async function readGitlabHostIssues(api: GitlabApi, input: IssueHostListInput) {
-  const scope =
-    input.involvement === 'authored'
-      ? 'created_by_me'
-      : input.involvement === 'assigned'
-        ? 'assigned_to_me'
-        : 'all'
+function filterGitlabRepositories(
+  items: readonly ReturnType<typeof mapGitlabIssueSummary>[],
+  repositories: readonly string[] | undefined,
+) {
+  if (!repositories || repositories.length === 0) return items
+  const wanted = new Set(repositories)
+  return items.filter((item) => wanted.has(item.repository))
+}
+
+async function readGitlabScopedHostIssues(
+  api: GitlabApi,
+  input: IssueHostListInput,
+  scope: 'created_by_me' | 'assigned_to_me',
+  includeCursor: boolean,
+) {
   const query = buildGitlabIssueListQuery({
     scope,
     state: input.state,
     limit: input.limit,
-    ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+    ...(includeCursor && input.cursor !== undefined ? { cursor: input.cursor } : {}),
     ...(input.filters === undefined ? {} : { filters: input.filters }),
   })
   const reply = await api.rest({ path: 'issues', query }, Schema.Array(GitlabIssueSchema))
   if (!reply.ok) return reply
-  let items = reply.value.map((row) => mapGitlabIssueSummary(api.host, '', row))
-  if (input.filters?.repositories && input.filters.repositories.length > 0) {
-    const wanted = new Set(input.filters.repositories)
-    items = items.filter((item) => wanted.has(item.repository))
+  const items = filterGitlabRepositories(
+    reply.value.map((row) => mapGitlabIssueSummary(api.host, '', row)),
+    input.filters?.repositories,
+  )
+  return ok({ items, nextCursor: includeCursor ? reply.nextPage : null })
+}
+
+export async function readGitlabHostIssues(api: GitlabApi, input: IssueHostListInput) {
+  if (input.involvement === 'mentioned') {
+    return driverFailure(
+      'unsupported',
+      'GitLab does not support listing issues where you were mentioned across the host.',
+    )
   }
-  return ok({ items, nextCursor: reply.nextPage })
+  if (input.involvement === 'authored') {
+    return readGitlabScopedHostIssues(api, input, 'created_by_me', true)
+  }
+  if (input.involvement === 'assigned') {
+    return readGitlabScopedHostIssues(api, input, 'assigned_to_me', true)
+  }
+  // Never pass `scope=all` to GET /issues (on gitlab.com it returns all public issues).
+  const [authored, assigned] = await Promise.all([
+    readGitlabScopedHostIssues(api, input, 'created_by_me', false),
+    readGitlabScopedHostIssues(api, input, 'assigned_to_me', false),
+  ])
+  if (!authored.ok) return authored
+  if (!assigned.ok) return assigned
+  const deduped = new Map<string, ReturnType<typeof mapGitlabIssueSummary>>()
+  for (const item of [...authored.value.items, ...assigned.value.items]) {
+    deduped.set(`${item.repository.toLowerCase()}#${item.number}`, item)
+  }
+  const items = [...deduped.values()]
+    .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+    .slice(0, input.limit)
+  return ok({ items, nextCursor: null })
 }
 
 export async function readGitlabIssueDetail(api: GitlabApi, target: IssueTarget) {

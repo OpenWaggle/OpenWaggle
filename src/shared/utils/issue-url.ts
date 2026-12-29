@@ -190,17 +190,16 @@ function shapeOfIssueUrl(urlString: string) {
 }
 
 /**
- * Stable key one issue has across every Session linked to it, derived strictly from the URL's
- * path shape so assigning a provider to a self-hosted host in Settings later never mutates the
- * key. Generic and TanStack Source keys fold case; GitLab `/-/issues/` keys preserve case.
+ * Stable key one issue has across every Session linked to it, using one canonical `issue:` prefix
+ * across all parsed path shapes so links pasted via `/owner/repo/issues/N`, GitLab `/-/issues/N`,
+ * and TanStack Source `/@owner/repo/issues/N` match driver snapshot refreshes and never mutate
+ * when a self-hosted host is configured in Settings later.
  */
 export function linkedIssueKey(identity: LinkedIssueIdentity) {
   const { host, owner, repository, number } = identity
   const shape = shapeOfIssueUrl(identity.url)
   if (shape !== null && host !== null && owner !== null && repository !== null && number !== null) {
-    const prefix = shape === 'generic' ? 'issue' : shape
-    const key = `${prefix}:${host}/${owner}/${repository}#${number}`
-    return shape === 'gitlab' ? key : key.toLowerCase()
+    return `issue:${host}/${owner}/${repository}#${number}`.toLowerCase()
   }
   return `url:${identity.url}`
 }

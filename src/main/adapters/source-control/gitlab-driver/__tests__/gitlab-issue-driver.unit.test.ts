@@ -40,7 +40,11 @@ const RAW_ISSUE = {
 }
 
 function fakeGitlabApi(
-  restImpl: (req: { readonly path: string; readonly method?: string }) => Promise<unknown>,
+  restImpl: (req: {
+    readonly path: string
+    readonly method?: string
+    readonly query?: Readonly<Record<string, string | number | boolean | undefined>>
+  }) => Promise<unknown>,
   graphqlImpl?: () => Promise<unknown>,
 ) {
   return fromPartial<GitlabApi>({
@@ -177,5 +181,52 @@ describe('GitLab issue driver', () => {
       expect.objectContaining({ path: expect.stringContaining('/10') }),
       expect.anything(),
     )
+  })
+
+  it('merges created_by_me and assigned_to_me instead of sending scope=all on host issue lists', async () => {
+    const scopesSeen: unknown[] = []
+    const rest = vi.fn(async ({ query }) => {
+      const scope = query?.scope
+      scopesSeen.push(scope)
+      if (scope === 'created_by_me') {
+        return {
+          ok: true as const,
+          value: [
+            RAW_ISSUE,
+            { ...RAW_ISSUE, iid: 8, title: 'Authored newer', updated_at: '2026-12-03T00:00:00Z' },
+          ],
+          nextPage: null,
+          total: 2,
+        }
+      }
+      return {
+        ok: true as const,
+        value: [
+          RAW_ISSUE,
+          { ...RAW_ISSUE, iid: 9, title: 'Assigned newest', updated_at: '2026-12-04T00:00:00Z' },
+        ],
+        nextPage: null,
+        total: 2,
+      }
+    })
+    const api = fakeGitlabApi(rest)
+
+    const involved = await readGitlabHostIssues(api, {
+      target: { tracker: 'gitlab', host: 'gitlab.example.test' },
+      involvement: 'involved',
+      state: 'open',
+      limit: 10,
+    })
+    expect(involved.ok && involved.value.items.map((item) => item.number)).toEqual([9, 8, 7])
+    expect(scopesSeen).toEqual(['created_by_me', 'assigned_to_me'])
+    expect(scopesSeen).not.toContain('all')
+
+    const mentioned = await readGitlabHostIssues(api, {
+      target: { tracker: 'gitlab', host: 'gitlab.example.test' },
+      involvement: 'mentioned',
+      state: 'open',
+      limit: 10,
+    })
+    expect(mentioned).toMatchObject({ ok: false, code: 'unsupported' })
   })
 })

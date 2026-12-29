@@ -23,7 +23,12 @@ import { issueTrackerService } from '../services/source-control/issue-tracker-se
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
 import { SessionId } from '@shared/types/brand'
-import { linkIssue, onIssueLinked, updateLinkedIssueSnapshot } from './linked-issues'
+import {
+  linkIssue,
+  listIssueLinkedSessions,
+  onIssueLinked,
+  updateLinkedIssueSnapshot,
+} from './linked-issues'
 
 const logger = createLogger('linked-issues')
 
@@ -120,13 +125,16 @@ export function createLinkedIssueRefresher(deps: {
     }
   }
 
-  function request(identity: LinkedIssueIdentity) {
+  function request(identity: LinkedIssueIdentity, force = false) {
     const target = issueLinkReadTarget(identity)
     if (target === null) return false
     const key = linkedIssueKey(identity)
     const now = deps.now()
     const lastAttempt = attempts.get(key)
-    if (pending.has(key) || (lastAttempt !== undefined && now - lastAttempt < REFRESH_SPACING_MS)) {
+    if (
+      pending.has(key) ||
+      (!force && lastAttempt !== undefined && now - lastAttempt < REFRESH_SPACING_MS)
+    ) {
       return false
     }
     const hostKey = `${target.tracker}:${sourceControlHostKey(target.host)}`
@@ -229,11 +237,15 @@ export const installLinkedIssueRefresh = Effect.gen(function* () {
     setImmediate(() => refresher.request(identity))
   })
 
+  const recentlyReadKeys = new Set<string>()
   const releaseNotices = installIssueNoticeListener((notice) => {
     if (notice.kind === 'read') {
       const value = notice.read.value
       const identity = linkedIssueIdentityFromUrl(value.url, () => value.tracker)
       if (identity !== null) {
+        const key = linkedIssueKey(identity)
+        recentlyReadKeys.add(key)
+        setImmediate(() => recentlyReadKeys.delete(key))
         const snapshot = snapshotFromIssue(value, Date.now())
         setImmediate(() => runFork(updateLinkedIssueSnapshot(identity, snapshot)))
       }
@@ -243,12 +255,22 @@ export const installLinkedIssueRefresh = Effect.gen(function* () {
     const url = notice.change.url ?? issueWebUrl(target, number)
     const identity = linkedIssueIdentityFromUrl(url, () => target.tracker)
     if (identity !== null) {
+      const key = linkedIssueKey(identity)
       publishSessionHostEvent({
         kind: 'issues-changed',
-        key: linkedIssueKey(identity),
+        key,
         url: identity.url,
         change: reason === 'create' ? 'create' : reason === 'write' ? 'write' : 'read',
       })
+      if (reason === 'write' && !recentlyReadKeys.has(key)) {
+        setImmediate(() => {
+          void runPromise(listIssueLinkedSessions([key]))
+            .then(({ byKey }) => {
+              if ((byKey[key]?.length ?? 0) > 0) refresher.request(identity, true)
+            })
+            .catch(() => undefined)
+        })
+      }
     }
   })
 
