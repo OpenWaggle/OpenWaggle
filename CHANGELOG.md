@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **issues:** add Issues page with filters, saved views, detail and templates ([#801](https://github.com/OpenWaggle/OpenWaggle/pull/801))
 - **source-control:** add issue tracker contract, drivers, links and agent tools ([#800](https://github.com/OpenWaggle/OpenWaggle/pull/800))
 - **visualization:** add Visualization check, visualize_preview tool, and short skill with references ([#808](https://github.com/OpenWaggle/OpenWaggle/pull/808))
 - **visualization:** keep visualizations on screen after errors and open them to the public web ([#806](https://github.com/OpenWaggle/OpenWaggle/pull/806))
