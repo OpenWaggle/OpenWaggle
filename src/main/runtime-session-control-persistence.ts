@@ -8,6 +8,7 @@ import { SqliteFollowUpEditHoldRepositoryLive } from './adapters/sqlite-follow-u
 import { SqliteHiveAncestryLive } from './adapters/sqlite-hive-ancestry'
 import { SqliteChangeRequestWatchRepositoryLive } from './adapters/sqlite-change-request-watch-repository'
 import { SqliteLinkedChangeRequestRepositoryLive } from './adapters/sqlite-linked-change-request-repository'
+import { SqliteLinkedIssueRepositoryLive } from './adapters/sqlite-linked-issue-repository'
 import { SqliteLocalSessionProfileRepositoryLive } from './adapters/sqlite-local-session-profile-repository'
 import { SqliteScheduledTaskRepositoryLive } from './adapters/sqlite-scheduled-task-repository'
 import { SqliteSessionAuthorizationTargetRepositoryLive } from './adapters/sqlite-session-authorization-target-repository'
@@ -56,5 +57,6 @@ export const SessionControlPersistenceLive = Layer.mergeAll(
   SqliteChatFolderFilesRepositoryLive,
   SqliteChatProjectMoveRepositoryLive,
   SqliteLinkedChangeRequestRepositoryLive,
+  SqliteLinkedIssueRepositoryLive,
   SqliteChangeRequestWatchRepositoryLive,
 ).pipe(Layer.provide(AppDatabaseLive))

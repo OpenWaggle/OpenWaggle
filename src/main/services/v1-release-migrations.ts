@@ -1,3 +1,4 @@
+import { ISSUE_LINK_MIGRATION } from './issue-link-migration'
 import { CHANGE_REQUEST_LINK_MIGRATION } from './change-request-link-migration'
 import { CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION } from './change-request-review-draft-migration'
 import { CHANGE_REQUEST_WATCH_MIGRATION } from './change-request-watch-migration'
@@ -49,4 +50,5 @@ export const V1_RELEASE_MIGRATIONS: readonly AppMigration[] = [
   PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION,
   CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION,
   TANSTACK_SOURCE_REQUEST_KEY_MIGRATION,
+  ISSUE_LINK_MIGRATION,
 ]

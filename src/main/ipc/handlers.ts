@@ -19,6 +19,7 @@ import { registerInlineVisualizationFrameHandlers } from './inline-visualization
 import { registerMcpAppFrameHandlers } from './mcp-app-frame-handler'
 import { registerMcpHandlers } from './mcp-handler'
 import { registerLinkedChangeRequestHandlers } from './linked-change-requests-handler'
+import { registerLinkedIssuesHandlers } from './linked-issues-handler'
 import { registerMemoryHandlers } from './memory-handler'
 import { registerNetworkProxyHandlers } from './network-proxy-handler'
 import { registerParallelWaggleHandlers } from './parallel-waggle-handler'
@@ -99,6 +100,7 @@ export function registerAllIpcHandlers() {
   registerDesktopNotificationsHandlers()
   registerMemoryHandlers()
   registerLinkedChangeRequestHandlers()
+  registerLinkedIssuesHandlers()
   registerParallelWaggleHandlers()
   registerWebSearchHandlers()
   registerWorkspaceFileHandlers()

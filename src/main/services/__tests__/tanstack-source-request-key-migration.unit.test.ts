@@ -112,12 +112,14 @@ function draft(
 }
 
 describe('TanStack Source request key migration', () => {
-  it('is 106, after the review drafts, and the newest a Host supports', () => {
+  it('is 106, after the review drafts, and within the revisions a Host supports', () => {
     expect(TANSTACK_SOURCE_REQUEST_KEY_MIGRATION.id).toBe(106)
     expect(APP_MIGRATIONS.indexOf(TANSTACK_SOURCE_REQUEST_KEY_MIGRATION)).toBe(
       APP_MIGRATIONS.indexOf(CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION) + 1,
     )
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(TANSTACK_SOURCE_REQUEST_KEY_MIGRATION.id)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBeGreaterThanOrEqual(
+      TANSTACK_SOURCE_REQUEST_KEY_MIGRATION.id,
+    )
   })
 
   it('lower-cases Source keys with their watches and drafts, and leaves other keys alone', async () => {
