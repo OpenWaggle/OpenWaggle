@@ -132,9 +132,9 @@ Each of **Pinned**, **Projects** and **Chats** chooses one of three row layouts:
 
 - **1-Line** shows the status icon when non-idle, the title and the time of last activity on one line. A session linked to a pull or merge request shows its glyph before the time, a Queen shows its worker count, and a popped-out session shows the pop-out icon.
 - **Compact** adds a second bar under the title for the workspace branch, divergence, worktree diff delta, running terminals, Queen worker badge and linked pull request.
-- **3-Zone** puts a dedicated status and timing strip above the title, gives the title the full width of the card, and shows telemetry in the bottom bar.
+- **3-Zone** puts a dedicated status and timing strip above the title when a session is active, finished, or carrying an idle signal (**Waiting on your edit**, workers needing you, **Popped out**, **Unsent draft**, or running terminals). Quiet idle cards omit that top strip and place the time beside the title, while the bottom bar shows telemetry.
 
-New installs start with **3-Zone** in **Projects** and **Compact** in **Pinned** and **Chats**. Plain idle cards without a pull request, Queen workers, divergence, worktree diff or running terminals auto-fold to one line until you turn **Auto-fold quiet idle** off.
+New installs start with **3-Zone** in **Projects** and **Compact** in **Pinned** and **Chats**. Plain idle cards without a pull request, Queen workers, divergence, worktree diff, unsent draft or running terminals auto-fold to one line until you turn **Auto-fold quiet idle** off.
 
 Rows that need your action, in the **Needs you**, **Interrupted** or **Error** state, carry a left-edge bar and directional tint. Active runs stay on a neutral card with a moving bottom progress line and elapsed time. Hover a row to reach **Inspect**, **Pin**, **Archive** (with an **Undo** toast), **Pop out** and the **...** menu.
 

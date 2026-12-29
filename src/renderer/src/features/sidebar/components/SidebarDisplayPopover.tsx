@@ -30,37 +30,6 @@ const QUICK_TOGGLES: readonly {
   { key: 'showTint', label: 'Status tint & shimmer' },
 ]
 
-function DisplayToggleRow({
-  label,
-  checked,
-  onToggle,
-}: {
-  readonly label: string
-  readonly checked: boolean
-  readonly onToggle: () => void
-}) {
-  return (
-    <Button
-      variant="row"
-      size="xs"
-      radius="none"
-      role="switch"
-      aria-checked={checked}
-      onClick={onToggle}
-      className={cn('gap-2 px-3 text-xs', checked ? 'text-text-primary' : 'text-text-secondary')}
-    >
-      <span className="flex-1 text-left">{label}</span>
-      <Check
-        aria-hidden="true"
-        className={cn(
-          'size-3 shrink-0 transition-opacity',
-          checked ? 'text-accent opacity-100' : 'opacity-0',
-        )}
-      />
-    </Button>
-  )
-}
-
 const VIEWPORT_INSET_PX = 8
 const SIDEBAR_POPOVER_GAP_PX = 8
 const TRIGGER_ALIGN_OFFSET_PX = 4
@@ -168,14 +137,33 @@ export function SidebarDisplayPopover({
       <hr className="my-1 border-border-light" />
 
       <div className="px-3 pt-1 pb-0.5 font-medium text-xs text-text-muted">Display</div>
-      {QUICK_TOGGLES.map((item) => (
-        <DisplayToggleRow
-          key={item.key}
-          label={item.label}
-          checked={prefs[item.key]}
-          onToggle={() => setRowDisplayPref(item.key, !prefs[item.key])}
-        />
-      ))}
+      {QUICK_TOGGLES.map((item) => {
+        const checked = prefs[item.key]
+        return (
+          <Button
+            key={item.key}
+            variant="row"
+            size="xs"
+            radius="none"
+            role="switch"
+            aria-checked={checked}
+            onClick={() => setRowDisplayPref(item.key, !checked)}
+            className={cn(
+              'gap-2 px-3 text-xs',
+              checked ? 'text-text-primary' : 'text-text-secondary',
+            )}
+          >
+            <span className="flex-1 text-left">{item.label}</span>
+            <Check
+              aria-hidden="true"
+              className={cn(
+                'size-3 shrink-0 transition-opacity',
+                checked ? 'text-accent opacity-100' : 'opacity-0',
+              )}
+            />
+          </Button>
+        )
+      })}
 
       <hr className="my-1 border-border-light" />
 

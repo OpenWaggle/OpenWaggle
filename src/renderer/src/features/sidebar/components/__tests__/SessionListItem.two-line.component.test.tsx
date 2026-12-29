@@ -1,6 +1,7 @@
 import { SessionId, SessionNodeId } from '@shared/types/brand'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useComposerStore } from '@/features/composer/state'
 import { useGitStore } from '@/features/git'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { useTerminalActivityStore } from '@/features/terminal'
@@ -31,6 +32,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 
 describe('three-zone session card', () => {
   beforeEach(() => {
+    useComposerStore.setState(useComposerStore.getInitialState())
     useGitStore.setState({ statusByWorkingPath: {} })
     useSessionStatusStore.setState({
       statuses: new Map(),
@@ -44,6 +46,14 @@ describe('three-zone session card', () => {
     })
   })
 
+  const setWorking = () =>
+    useSessionStatusStore.setState({
+      statuses: new Map([[SESSION_ID, 'working']]),
+      completedAt: new Map(),
+      lastVisitedAt: new Map(),
+      phases: new Map(),
+    })
+
   it('auto-folds a quiet idle card to one compact line when autoFoldQuietIdle is enabled', () => {
     useSidebarViewStore.setState({
       rowDisplayPrefs: { ...DEFAULT_ROW_DISPLAY_PREFS, autoFoldQuietIdle: true },
@@ -55,20 +65,22 @@ describe('three-zone session card', () => {
     expect(qaOne('sidebar-row-line2')).toBeNull()
   })
 
-  it('renders a top status strip, full-width title, and bottom telemetry bar when telemetry exists', () => {
+  it('renders a top status strip, full-width title, and bottom telemetry bar when a status is active', () => {
     useGitStore.setState({
       statusByWorkingPath: {
         [PROJECT]: { status: status({ branch: 'main' }), isLoading: false, error: null },
       },
     })
+    setWorking()
     renderRow()
 
     expect(qaOne('sidebar-row-card-top')).not.toBeNull()
-    expect(qaOne('sidebar-row-title-line')).not.toBeNull()
+    expect(qaOne('sidebar-row-title-line')?.children).toHaveLength(1)
     expect(qaOne('sidebar-row-line2')).not.toBeNull()
   })
 
-  it('gives the title the whole of the title line', () => {
+  it('gives the title the whole of the title line when Zone 1 is present', () => {
+    setWorking()
     renderRow()
 
     const title = qaOne('sidebar-row-title')
@@ -77,12 +89,7 @@ describe('three-zone session card', () => {
   })
 
   it('places the clickable Queen Worker pill on the telemetry bar without taking title width', () => {
-    useSessionStatusStore.setState({
-      statuses: new Map([[SESSION_ID, 'working']]),
-      completedAt: new Map(),
-      lastVisitedAt: new Map(),
-      phases: new Map(),
-    })
+    setWorking()
     renderRow(
       session({
         lineage: {
@@ -103,6 +110,7 @@ describe('three-zone session card', () => {
   })
 
   it('keeps the timestamp out of the hover-revealed container', () => {
+    setWorking()
     renderRow()
 
     const when = qaOne('sidebar-row-when')
@@ -178,40 +186,38 @@ describe('three-zone session card', () => {
       expect(screen.queryByRole('img', { name: /conversation branches/ })).not.toBeInTheDocument()
     })
 
-    it('shows one semantic running status per terminal with an observed subprocess', () => {
+    it('promotes running terminals to Zone 1 on an idle 3-Zone card and shows the compact badge in Zone 3 on Compact cards', () => {
+      const term = (
+        terminalId: string,
+        activityStatus: 'running' | 'idle' | 'unknown',
+        processName: string | null = null,
+      ) => ({
+        ownerKey: String(SESSION_ID),
+        terminalId,
+        activityStatus,
+        processName,
+        ports: [],
+        projectActionPending: false,
+      })
       useTerminalActivityStore.getState().applySnapshot({
         revision: 1,
         summaries: [
-          {
-            ownerKey: String(SESSION_ID),
-            terminalId: 'main',
-            activityStatus: 'running',
-            processName: 'pnpm',
-            ports: [],
-            projectActionPending: false,
-          },
-          {
-            ownerKey: String(SESSION_ID),
-            terminalId: 'side',
-            activityStatus: 'idle',
-            processName: null,
-            ports: [],
-            projectActionPending: false,
-          },
-          {
-            ownerKey: String(SESSION_ID),
-            terminalId: 'right',
-            activityStatus: 'unknown',
-            processName: null,
-            ports: [],
-            projectActionPending: false,
-          },
+          term('main', 'running', 'pnpm'),
+          term('side', 'idle'),
+          term('right', 'unknown'),
         ],
         truncated: false,
       })
 
-      renderRow()
+      const card = renderRow()
+      const promoted = qaOne('sidebar-row-terminals')
+      expect(promoted).toHaveTextContent('1 terminal running')
+      expect(promoted?.className).toContain('text-progress')
+      expect(qaOne('sidebar-row-card-top')?.contains(promoted ?? null)).toBe(true)
+      expect(screen.queryByRole('img', { name: '1 running terminal' })).toBeNull()
+      card.unmount()
 
+      renderRow(session(), { density: 'compact' })
       const indicator = screen.getByRole('img', { name: '1 running terminal' })
       expect(indicator).toHaveTextContent('1')
       expect(indicator.className).toContain('text-progress')

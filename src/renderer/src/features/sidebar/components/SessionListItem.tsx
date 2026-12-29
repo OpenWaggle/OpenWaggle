@@ -2,20 +2,16 @@ import { SessionId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
 import { useId, useState } from 'react'
 import { useSessionPrefetchIntent } from '@/features/chat/hooks'
-import { useSessionNotificationMute } from '@/features/desktop-notifications'
-import { useIsSessionPoppedOut } from '@/features/session-pop-out'
 import { useSessionTitleRename } from '@/features/session-title'
-import { useRunningTerminalCount } from '@/features/terminal'
 import { cn } from '@/shared/lib/cn'
 import type { SidebarRowDensity } from '../constants/sidebar-layout'
-import { useSessionGitIndicator, useSessionWorktreeDiff } from '../hooks/useSessionGitIndicators'
+import { useSessionRowCardState } from '../hooks/useSessionRowCardState'
 import { useSessionRowDescription } from '../hooks/useSessionRowDescription'
 import { useSessionRowStatus } from '../hooks/useSessionRowStatus'
 import { PINNED_SHORTCUT_LIMIT } from '../lib/pinned-sessions'
 import { sessionRowMenuState } from '../lib/session-row-menu-state'
 import { NO_QUEEN_WORKER_ATTENTION, type QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarSessionActions } from '../model'
-import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionItemContextMenu } from './SessionItemContextMenu'
 import { resolvePinnedMeta, resolveSessionRowPresentation } from './session-row-presentation'
@@ -70,48 +66,6 @@ function useRowContextMenu() {
   }
 }
 
-function hasFoldBlockingSessionMeta(session: SessionSummary, projectLabel: string) {
-  const hasQueenWorkers = session.lineage?.role === 'queen' && session.lineage.directWorkerCount > 0
-  return hasQueenWorkers || projectLabel !== '' || session.followUpEditHeldAt !== undefined
-}
-
-function useIsFoldedQuietIdle(input: {
-  readonly session: SessionSummary
-  readonly isIdle: boolean
-  readonly isActive: boolean
-  readonly density: SidebarRowDensity
-  readonly projectLabel: string
-  readonly hasPinnedShortcut: boolean
-  readonly showWorkerParent: boolean
-}) {
-  const autoFold = useSidebarViewStore((state) => state.rowDisplayPrefs.autoFoldQuietIdle)
-  const isPoppedOut = useIsSessionPoppedOut(input.session.id)
-  const { muted } = useSessionNotificationMute(String(input.session.id))
-  const gitIndicator = useSessionGitIndicator(input.session)
-  const worktreeDiff = useSessionWorktreeDiff(input.session)
-  const terminalCount = useRunningTerminalCount(String(input.session.id))
-  const hasChangeRequest = useSidebarChangeRequestStore(
-    (state) => state.rows.has(input.session.id) || state.linked?.has(input.session.id) === true,
-  )
-  const keepExpanded =
-    input.density === 'oneline' ||
-    !autoFold ||
-    !input.isIdle ||
-    input.isActive ||
-    isPoppedOut ||
-    muted ||
-    input.hasPinnedShortcut ||
-    input.showWorkerParent
-  if (keepExpanded) return false
-  return (
-    !hasChangeRequest &&
-    gitIndicator.label === '' &&
-    worktreeDiff === null &&
-    terminalCount === 0 &&
-    !hasFoldBlockingSessionMeta(input.session, input.projectLabel)
-  )
-}
-
 function useSessionListItemViewModel(input: {
   readonly session: SessionSummary
   readonly sessionId: SessionId
@@ -132,7 +86,7 @@ function useSessionListItemViewModel(input: {
     input.showLineageParent || (pinned.isPinnedRow && lineage?.role === 'worker')
   const hasPinnedShortcut =
     pinned.shortcutIndex !== null && pinned.shortcutIndex < PINNED_SHORTCUT_LIMIT
-  const foldedIdle = useIsFoldedQuietIdle({
+  const cardState = useSessionRowCardState({
     session: input.session,
     isIdle: status.state === 'idle',
     isActive,
@@ -140,8 +94,9 @@ function useSessionListItemViewModel(input: {
     projectLabel: pinned.projectLabel,
     hasPinnedShortcut,
     showWorkerParent,
+    workerAttention: input.workerAttention,
   })
-  const isOneLine = density === 'oneline' || foldedIdle
+  const isOneLine = density === 'oneline' || cardState.foldedIdle
   const rowDescription = useSessionRowDescription({
     session: input.session,
     projectLabel: pinned.projectLabel,
@@ -152,17 +107,16 @@ function useSessionListItemViewModel(input: {
     highlight: input.highlight,
     rowDescription: rowDescription ?? '',
     density,
-    foldedIdle,
+    foldedIdle: cardState.foldedIdle,
     isAttention: status.isAttention,
     showTint,
   })
   return {
     density,
-    showTint,
     status,
     pinned,
     isActive,
-    foldedIdle,
+    ...cardState,
     isOneLine,
     rowDescription,
     presentation,
@@ -245,7 +199,13 @@ export function SessionListItem({
       <SessionRowLines
         session={session}
         status={vm.status}
-        layout={{ density: vm.density, foldedIdle: vm.foldedIdle, isActive: vm.isActive }}
+        layout={{
+          density: vm.density,
+          foldedIdle: vm.foldedIdle,
+          isActive: vm.isActive,
+          idleSignal: vm.idleSignal,
+          hasUnsentDraft: vm.hasUnsentDraft,
+        }}
         rename={rename}
         onSelectSession={actions.select}
         meta={{

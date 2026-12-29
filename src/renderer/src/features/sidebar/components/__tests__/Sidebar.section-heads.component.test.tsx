@@ -319,6 +319,6 @@ describe('Sidebar section headings (ADR 0093, decisions 14 to 23)', () => {
     render(<Sidebar />)
 
     expect(within(region('Pinned sessions')).getByText('alpha')).toBeInTheDocument()
-    expect(within(region('Pinned sessions')).getAllByText('Chat').length).toBeGreaterThanOrEqual(2)
+    expect(within(region('Pinned sessions')).getByText('Chat')).toBeInTheDocument()
   })
 })

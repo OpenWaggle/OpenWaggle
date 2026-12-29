@@ -1,6 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import { screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { useComposerStore } from '@/features/composer/state'
 import { NOTIFICATION_MUTED_LABEL } from '@/features/desktop-notifications/components'
 import { useGitStore } from '@/features/git'
 import { usePreferencesStore } from '@/features/settings/state'
@@ -36,6 +37,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 describe('SessionListItem auto-fold guards and focus visibility', () => {
   beforeEach(() => {
     isSessionPoppedOutMock.mockReturnValue(false)
+    useComposerStore.setState(useComposerStore.getInitialState())
     usePreferencesStore.setState(usePreferencesStore.getInitialState())
     useGitStore.setState({ statusByWorkingPath: {} })
     useSessionStatusStore.setState({
@@ -120,13 +122,59 @@ describe('SessionListItem auto-fold guards and focus visibility', () => {
     expect(qaOne('sidebar-session-row')).toHaveAttribute('data-density', 'card')
   })
 
-  it('keeps an idle popped-out card unfolded so the Popped out indicator remains visible', () => {
+  it('omits the top strip on quiet idle 3-Zone cards and avoids duplicating the worktree icon', () => {
+    useSidebarViewStore.setState({
+      rowDisplayPrefs: { ...DEFAULT_ROW_DISPLAY_PREFS, autoFoldQuietIdle: false },
+    })
+    useGitStore.setState({
+      statusByWorkingPath: {
+        [WORKTREE]: { status: status({ branch: 'ow/session-1' }), isLoading: false, error: null },
+      },
+    })
+
+    const { container } = renderRow(session({ workspaceKind: 'worktree', worktreePath: WORKTREE }))
+
+    expect(qaOne('sidebar-row-card-top')).toBeNull()
+    expect(qaOne('sidebar-row-title-line')?.contains(qaOne('sidebar-row-when') ?? null)).toBe(true)
+    expect(qaOne('sidebar-row-line2')).not.toBeNull()
+    expect(container.querySelectorAll('[data-qa="sidebar-row-branch"] svg')).toHaveLength(1)
+    expect(container.textContent).not.toContain('Worktree')
+  })
+
+  it('keeps an idle popped-out card unfolded and promotes Popped out to Zone 1 without duplicating it in Zone 3', () => {
     isSessionPoppedOutMock.mockReturnValue(true)
 
     renderRow(session())
 
     expect(qaOne('sidebar-session-row')).toHaveAttribute('data-density', 'card')
-    expect(qaOne('sidebar-row-popped-out')).not.toBeNull()
+    const top = qaOne('sidebar-row-card-top')
+    expect(top?.contains(qaOne('sidebar-row-popped-out') ?? null)).toBe(true)
+    expect(qaOne('sidebar-row-line2')).toBeNull()
+  })
+
+  it('keeps an idle card with an unsent draft unfolded and promotes Unsent draft to Zone 1 without duplicating it in Zone 3', () => {
+    const key = `/repo:session:${String(SESSION_ID)}:branch:main`
+    useComposerStore.setState({
+      activeDraftContextKey: '/repo:session:other:branch:main',
+      scopedDrafts: { [key]: { input: 'Draft note', attachments: [] } },
+    })
+    useGitStore.setState({
+      statusByWorkingPath: {
+        [WORKTREE]: { status: status({ branch: 'feat/draft' }), isLoading: false, error: null },
+      },
+    })
+
+    const inactive = renderRow(session({ workspaceKind: 'worktree', worktreePath: WORKTREE }))
+    expect(qaOne('sidebar-session-row')).toHaveAttribute('data-density', 'card')
+    expect(qaOne('sidebar-row-card-top')).toHaveTextContent('Unsent draft')
+    expect(qaOne('sidebar-row-title-line')?.children).toHaveLength(1)
+    expect(qaOne('sidebar-row-line2')?.textContent).not.toContain('Unsent draft')
+    inactive.unmount()
+
+    renderRow(session({ workspaceKind: 'worktree', worktreePath: WORKTREE }), {
+      highlight: 'active',
+    })
+    expect(qaOne('sidebar-row-unsent-draft')).toBeNull()
   })
 
   it('keeps a muted Chat unfolded and renders its muted notification indicator', () => {
