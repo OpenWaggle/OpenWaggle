@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ensurePiVisualizeSkill, getPiVisualizeSkillDiagnostic } from '../pi-visualize-skill'
 
 const execFileAsync = promisify(execFile)
+const CORE_SIZE_BUDGET_BYTES = 8_000
+const REFERENCE_FILES = ['charts.md', 'maps.md', 'mockups.md', 'interaction.md']
 const temporaryRoots: string[] = []
 async function temporaryRoot() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-pi-visualize-'))
@@ -29,13 +31,10 @@ describe('Pi Visualize skill', () => {
 
     const skill = await fs.readFile(skillPath, 'utf8')
     expect(skill).toContain('name: visualize')
-    expect(skill).toContain('## Inline HTML output contract')
-    expect(skill).toContain('[data-tooltip-placement]')
-    expect(skill).toContain('window.openai.sendFollowUpMessage')
-    expect(skill).toContain('window.openai.setVisualizationState')
-    expect(skill).toContain('16 KiB')
-    expect(skill).toContain('### Tabs')
-    expect(skill.split('\n').length).toBeGreaterThan(450)
+    expect(skill).toContain('visualize_preview')
+    expect(skill).toContain('`mode: "wide"`')
+    // The core stays short: detail lives in the references it names (ADR 0111).
+    expect(Buffer.byteLength(skill)).toBeLessThan(CORE_SIZE_BUDGET_BYTES)
     expect((await fs.lstat(agentDir)).isDirectory()).toBe(true)
     await expect(
       fs.stat(path.join(path.dirname(skillPath), 'assets', 'visualize.css')),
@@ -49,6 +48,39 @@ describe('Pi Visualize skill', () => {
     await expect(
       fs.stat(path.join(path.dirname(skillPath), 'assets', 'visualize-kit.js')),
     ).resolves.toMatchObject({ mode: expect.any(Number) })
+  })
+
+  it('installs each reference the core names, and the rules that moved into them', async () => {
+    const agentDir = await temporaryRoot()
+    const skillPath = await ensurePiVisualizeSkill(agentDir)
+    const skill = await fs.readFile(skillPath, 'utf8')
+    const referencesDirectory = path.join(path.dirname(skillPath), 'references')
+    const references = Object.fromEntries(
+      await Promise.all(
+        REFERENCE_FILES.map(
+          async (name) =>
+            [name, await fs.readFile(path.join(referencesDirectory, name), 'utf8')] as const,
+        ),
+      ),
+    )
+
+    for (const name of REFERENCE_FILES) {
+      expect(skill).toContain(`references/${name}`)
+      expect(references[name]?.length).toBeGreaterThan(0)
+    }
+    expect(references['charts.md']).toContain('requestAnimationFrame')
+    expect(references['maps.md']).toContain('fetch')
+    expect(references['mockups.md']).toContain('mode: "wide"')
+    expect(references['interaction.md']).toContain('window.openai.setVisualizationState')
+    expect(references['interaction.md']).toContain('window.openai.sendFollowUpMessage')
+    expect(references['interaction.md']).toContain('window.openai.visualizationState')
+    expect(references['interaction.md']).toContain('16 KiB')
+    expect(references['interaction.md']).toContain('[data-tooltip-placement]')
+    expect(references['interaction.md']).toContain('lucide.createIcons')
+    // The rules the Visualization check enforces are not repeated for the model.
+    for (const text of [skill, ...Object.values(references)]) {
+      expect(text).not.toMatch(/--serve|verify[^.]*\b360px\b/)
+    }
   })
 
   it('refuses a symlink used as the Pi agent directory', async () => {

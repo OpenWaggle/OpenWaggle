@@ -12,6 +12,10 @@ import { readLucideRuntime } from '../../inline-visualization-assets/lucide-runt
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { OPENWAGGLE_BUILT_IN_SKILLS_DIRECTORY, VISUALIZE_SKILL_NAME } from './pi-built-in-skills'
 import renderScriptSource from './visualize-skill/render.py.raw?raw'
+import chartsReferenceSource from './visualize-skill/references/charts.md.raw?raw'
+import interactionReferenceSource from './visualize-skill/references/interaction.md.raw?raw'
+import mapsReferenceSource from './visualize-skill/references/maps.md.raw?raw'
+import mockupsReferenceSource from './visualize-skill/references/mockups.md.raw?raw'
 import visualizeSkillSource from './visualize-skill/SKILL.md.raw?raw'
 import visualizeHtmlSource from './visualize-skill/visualize.html.raw?raw'
 // The standalone kit, built from its typed module (scripts/vite/frame-runtime-import.ts).
@@ -26,6 +30,16 @@ function withLicenseNotice(license: string, runtime: string) {
 }
 
 const licensedVisualizeKitRuntime = withLicenseNotice(floatingUiLicense, visualizeKitRuntime)
+/**
+ * The references `SKILL.md` names, read by the model on demand through paths relative to the skill.
+ * They are not part of the skill version's digest (pi-visualize-skill-version.unit.test.ts).
+ */
+const VISUALIZE_SKILL_REFERENCES = {
+  'charts.md': chartsReferenceSource,
+  'maps.md': mapsReferenceSource,
+  'mockups.md': mockupsReferenceSource,
+  'interaction.md': interactionReferenceSource,
+} as const
 /** Assets earlier versions wrote, which the kit replaced. */
 const RETIRED_ASSETS = ['floating-ui-core.js', 'floating-ui-dom.js']
 
@@ -83,16 +97,21 @@ function preparePiVisualizeSkill(agentDir: string) {
     const skillDirectory = path.join(builtInSkillsDirectory, VISUALIZE_SKILL_NAME)
     const scriptsDirectory = path.join(skillDirectory, 'scripts')
     const assetsDirectory = path.join(skillDirectory, 'assets')
+    const referencesDirectory = path.join(skillDirectory, 'references')
     yield* ensureOwnedDirectory(builtInSkillsDirectory)
     yield* ensureOwnedDirectory(skillDirectory)
     yield* ensureOwnedDirectory(scriptsDirectory)
     yield* ensureOwnedDirectory(assetsDirectory)
+    yield* ensureOwnedDirectory(referencesDirectory)
     const skillPath = path.join(skillDirectory, 'SKILL.md')
     const lucideRuntime = yield* Effect.promise(() => readLucideRuntime())
     yield* Effect.all(
       [
         writeResourceIfChanged(skillPath, visualizeSkillSource),
         writeResourceIfChanged(path.join(scriptsDirectory, 'render.py'), renderScriptSource),
+        ...Object.entries(VISUALIZE_SKILL_REFERENCES).map(([name, source]) =>
+          writeResourceIfChanged(path.join(referencesDirectory, name), source),
+        ),
         writeResourceIfChanged(path.join(assetsDirectory, 'visualize.css'), baseStyles),
         writeResourceIfChanged(path.join(assetsDirectory, 'visualize.html'), visualizeHtmlSource),
         writeResourceIfChanged(

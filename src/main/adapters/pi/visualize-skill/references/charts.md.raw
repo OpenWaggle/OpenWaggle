@@ -1,0 +1,46 @@
+# Charts and plots
+
+Read this for any chart, plot, or data graphic. `visualize_preview` reports the overflow, errors and blank renders. These rules cover what it cannot see.
+
+## Choosing the tool
+
+- Use handwritten inline SVG for simple, directly labeled values.
+- Use D3 for data-rich Cartesian or statistical plots. Load the version-pinned script `https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js`. Another version-pinned library is fine when its native interaction, scales, legends or layout improve the result.
+- Resolve theme colors before passing them to canvas or chart APIs that cannot parse CSS variables or `light-dark(...)`, and redraw when the theme changes.
+
+## Layout
+
+- Render the figure, legend and subplots on the transparent host surface. Frame only the SVG plot area. Never wrap a chart in `.card`, a rounded panel, a filled background or a shadow.
+- Give a figure one concise visible title. Render each Cartesian subplot in its own responsive SVG with a matching `viewBox`, a thin frame, and visible `text.axis-title[data-axis="x"]` and `text.axis-title[data-axis="y"]` with quantities and units.
+- Set each SVG `viewBox` from its own container's measured width. Redraw from a `ResizeObserver` callback through `requestAnimationFrame`, so the redraw does not resize inside the observer callback. Reserve at least 64px for the y axis. Never scale down a fixed-width `viewBox`. Chromium's `ResizeObserver loop completed with undelivered notifications` warning is not an error and does not end the frame.
+- Derive padded domains with `d3.extent(...)` over all observations, uncertainty and references. Inset scale ranges for marker radii and keep every path inside `rect[data-chart-frame]`. Never draw endpoint connectors outside the frame or hard-code the domain.
+- After every draw, measure tick, axis and value-label bounds together. Leave 4px between labels, anchor edge labels inward, and remove optional annotations first. At 360px show at most four x ticks and stack panels. Reserve space for the longest formatted label. Never overlap or clip text against marks, axes, legends or edges.
+- Scope SVG styles to the chart class. Never target every `svg` in a container that also holds Lucide icons.
+
+## Marks and color
+
+- Prefer `--viz-series-1` through `--viz-series-6` for series, `--foreground` and `--border` for neutrals, and cycle the six series tokens when more are needed. Never use literal or fallback colors.
+- Give every SVG label `fill: var(--foreground)` and `font-size: 12px`, never below 11 screen pixels. Series colors are for lines, marks and legend swatches only. Keep values, axis text and direct labels in `--foreground` or `--muted-foreground`.
+- Keep grids and inactive structure thin and neutral, 1-2px, never dashed or double-stroked. Give filled quantitative marks (bars, segments, progress tracks) no decorative borders.
+- Keep observations, trends and important values visible. Use bands for dense uncertainty and whiskers for isolated estimates. Label important values directly. Pair color with shape or text.
+- Add a legend only when multiple series cannot be labeled directly: one compact, wrapping legend with a real `<button type="button" aria-pressed="true">` per series, a small swatch and neutral text. Toggle its line, markers and tooltip row together. Keep the buttons transparent, borderless and indistinguishable from inline text, never `.btn`, pills or filled backgrounds.
+
+## Tooltips and hit targets
+
+- Use a tooltip unless a simple, directly labeled chart would be distracted by one. Keep chart-library tooltips and grouped legend interactions native.
+- For SVG marks, put `data-tooltip` on the real pointer-accessible mark with its label, value and units. The host handles themed positioning, keyboard focus and touch.
+- For a multi-series plot, share one root-relative, pointer-transparent `<div class="tooltip" role="tooltip">` using `--popover` and `--popover-foreground`. Give the full-plot overlay both `data-chart-hit` and `data-chart-hover-overlay="cross-series"`. Keep the `data-chart-hover-guide` at the exact cursor x, interpolate every visible series there, and show one aligned `data-chart-hover-marker` and tooltip row per visible series. Never snap the guide to a nearby sample. Let touch users pin the same details.
+- Find ordered observations with `d3.bisector(d => d.x).center(values, x)`. Never pass an accessor to `d3.bisectCenter`.
+- Give isolated marks transparent `data-chart-hit` targets at least 32 screen pixels across on fine pointers and about 44px on coarse ones. Use one nearest-point overlay for dense scatter.
+
+## Motion
+
+Animate transitions between chart states so lines and marks move to their new values, resampling paths when point counts differ. Do not animate the initial appearance or use fade-only effects. Never loop motion. Honor `prefers-reduced-motion`.
+
+## Shapes of analysis
+
+- Named numeric data and one-off analyses: start with the plot. Put values and takeaways on its marks, axes or annotations. No KPI row, controls, cards or panels unless asked.
+- Sequences or parallel work: aligned lanes on one time axis. Encode phase and resource in the marks. Annotate totals, waits and bottlenecks on the axis or lanes, not above the plot.
+- Distributions or multi-metric comparisons: shared-scale facets or small multiples. Render every requested dimension at once, never behind a toggle.
+- Part-to-whole or time allocation: compact metrics and one stacked chart of category allocation per period. No totals-only bars, and no heatmap that duplicates the totals chart.
+- Several compact panels that must be compared side by side may use wide mode (`mode: "wide"` in the check and the reference). A single plot never does.
