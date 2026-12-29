@@ -200,7 +200,11 @@ describe('Inline visualization measurement in the window main process (ADR 0111)
 
     expect(recordMock.mock.calls[0]?.[0]).toEqual({
       kind: 'visualization-shown',
-      properties: { outcome: 'unavailable', unavailable_reason: 'missing', skill_version: '1' },
+      properties: {
+        outcome: 'unavailable',
+        unavailable_reason: 'missing',
+        skill_version: USAGE_STATISTICS_CURRENT_VISUALIZE_SKILL_VERSION,
+      },
     })
   })
 
