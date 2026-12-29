@@ -1,3 +1,4 @@
+import type { SessionId } from '@shared/types/brand'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { ChangeRequestsChangedEvent } from '@shared/types/change-request-page'
 import {
@@ -70,6 +71,11 @@ export function createChangeRequestEventPublisher(
 type ProjectPaths = () => Promise<readonly string[]>
 
 let projectPaths: ProjectPaths | null = null
+
+/** Tells open windows to refresh a Session after Work on this names its pending worktree. */
+export function publishChangeRequestSessionUpdated(sessionId: SessionId) {
+  publishSessionHostEvent({ kind: 'session-list-changed', sessionId, change: 'updated' })
+}
 
 /** The Session Host's projects' paths, for the page's live backend; null in any other process. */
 export function changeRequestProjectPaths() {

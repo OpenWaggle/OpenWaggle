@@ -33,6 +33,8 @@ export interface SessionLineageRow {
   readonly derivation_position: 'before' | 'at' | null
   /** The Chat folder the Session is bound to; null for a Session in a project (ADR 0076). */
   readonly chat_folder_path: string | null
+  /** Named branch of a managed worktree (e.g. from "Work on this"), or null. */
+  readonly worktree_branch?: string | null
 }
 
 /** What a Session's execution profile says about the Agent definition it was created from. */
@@ -115,6 +117,13 @@ function workerRunLineage(row: SessionLineageRow) {
   }
 }
 
+function workspaceExtras(row: SessionLineageRow) {
+  return {
+    ...(row.chat_folder_path ? { chatFolderPath: row.chat_folder_path } : {}),
+    ...(row.worktree_branch ? { worktreeBranch: row.worktree_branch } : {}),
+  }
+}
+
 export function attachSessionLineage(
   sessions: readonly SessionSummary[],
   rows: readonly SessionLineageRow[],
@@ -130,7 +139,7 @@ export function attachSessionLineage(
         : 'independent'
     return {
       ...session,
-      ...(row.chat_folder_path ? { chatFolderPath: row.chat_folder_path } : {}),
+      ...workspaceExtras(row),
       ...(row.source_session_id && row.source_node_id && row.derivation_position
         ? {
             derivation: {

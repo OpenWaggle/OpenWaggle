@@ -5,12 +5,20 @@ import {
   type ChangeRequestWriteResult,
 } from '@shared/types/change-request-write'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
+import * as Data from 'effect/Data'
 import * as Effect from 'effect/Effect'
 import { GuiSessionCommandNotAttachedError } from '../application/gui-session-command'
 import { invokeConfiguredHostUi } from '../application/gui-session-command-router'
 import { browserWindowFromWebContents, showMessageBox } from '../desktop-ui'
+import { createLogger } from '../logger'
 import type { IpcInvocation } from '../ports/desktop-shell/ipc-transport'
 import { RelayedHostResult, relayingHandle } from './typed-ipc'
+
+const logger = createLogger('change-request-page-write')
+
+class ConfirmationDialogError extends Data.TaggedError('ConfirmationDialogError')<{
+  readonly cause: unknown
+}> {}
 
 /*
  * The Pull requests page's writes (ADR 0108). The person is the actor, so there is no approval
@@ -35,20 +43,23 @@ function isCandidate(value: unknown): value is ChangeRequestWriteCandidate {
   return typeof value === 'object' && value !== null && 'status' in value
 }
 
-async function confirmed(event: IpcInvocation, candidate: ChangeRequestWriteCandidate) {
-  if (candidate.status !== 'confirm') return true
+function confirmWrite(event: IpcInvocation, candidate: ChangeRequestWriteCandidate) {
+  if (candidate.status !== 'confirm') return Effect.succeed(true)
   const { title, message, detail, confirmLabel } = candidate.confirmation
-  const answer = await showMessageBox(browserWindowFromWebContents(event.sender), {
-    type: 'warning',
-    title,
-    message,
-    detail,
-    buttons: ['Cancel', confirmLabel],
-    defaultId: 0,
-    cancelId: 0,
-    noLink: true,
-  })
-  return answer.response === 1
+  return Effect.tryPromise({
+    try: () =>
+      showMessageBox(browserWindowFromWebContents(event.sender), {
+        type: 'warning',
+        title,
+        message,
+        detail,
+        buttons: ['Cancel', confirmLabel],
+        defaultId: 0,
+        cancelId: 0,
+        noLink: true,
+      }),
+    catch: (cause) => new ConfirmationDialogError({ cause }),
+  }).pipe(Effect.map((answer) => answer.response === 1))
 }
 
 function writeEffect(
@@ -67,7 +78,19 @@ function writeEffect(
       return new RelayedHostResult(candidate)
     }
     if (mustConfirm(write) && candidate.status !== 'confirm') return UNCONFIRMED
-    if (!(yield* Effect.promise(() => confirmed(event, candidate)))) {
+    const confirmation = yield* confirmWrite(event, candidate).pipe(
+      Effect.catchTag('ConfirmationDialogError', (error) =>
+        Effect.sync(() => {
+          logger.warn('Could not show change request confirmation dialog', {
+            action: write.action,
+            error: error.cause instanceof Error ? error.cause.message : String(error.cause),
+          })
+          return 'unconfirmed' as const
+        }),
+      ),
+    )
+    if (confirmation === 'unconfirmed') return UNCONFIRMED
+    if (!confirmation) {
       return { status: 'cancelled', message: 'Nothing was changed.' } as const
     }
     const applied = yield* Effect.promise(() =>

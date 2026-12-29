@@ -98,6 +98,19 @@ describe('the confirmation of a write that cannot be undone', () => {
     expect(channels()).toEqual(['change-requests:write-candidate'])
   })
 
+  // Issue #796: showMessageBox wrapped in Effect.promise turned a dialog rejection into a defect.
+  it('answers with a not-done outcome and writes nothing when the confirmation dialog rejects', async () => {
+    host(CONFIRM)
+    mocks.showMessageBox.mockRejectedValue(new Error('Dialog blocked under automation'))
+
+    await expect(write({ action: 'close' })).resolves.toEqual({
+      status: 'failed',
+      code: 'unknown',
+      message: 'OpenWaggle could not ask you to confirm this, so nothing was changed. Try again.',
+    })
+    expect(channels()).toEqual(['change-requests:write-candidate'])
+  })
+
   it('relays a refusal or a moved head as the Host answered it, and writes nothing', async () => {
     const moved = { status: 'head-moved', headCommit: 'def5678', message: 'Moved.' }
     host(moved)

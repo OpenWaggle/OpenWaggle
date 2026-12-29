@@ -250,4 +250,10 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // and collapsed branch/duration trace). Crosses one 4 KiB renderer.chat-surface.bytes quantum
   // (937,984 -> 942,080); main startup modules, initial bytes, assets, and preload stay unchanged.
   { name: 'renderer.chat-surface.bytes', from: 937_984, to: 942_080 },
+  // Source-control audit fixes (#797): named worktree branch hydration in session list/detail
+  // queries, confirmation dialog error handling, public host lookup guard, and linear redaction
+  // anchor. Folding `namedWorktreeBranchColumn` into `chat-folder-path-column.ts` keeps startup
+  // modules within main's 5,408 budget; `host-node.bytes` crosses one 64 KiB quantum after #810
+  // and #811 filled the previous ceiling (measured 9,767,920 vs 9,764,864).
+  { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_830_400 },
 ]

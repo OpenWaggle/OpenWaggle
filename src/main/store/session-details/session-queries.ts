@@ -16,7 +16,10 @@ import { attachSessionLineage, loadSessionLineageRows } from '../sessions/sessio
 import { runStoreEffect } from '../store-runtime'
 import { EMPTY_INDEX, MESSAGE_ENTRY_TYPE } from './constants'
 import { discoveredPiEntryNodeIdPrefix } from './discovered-pi-entry-node-ids'
-import { chatFolderPathColumn } from '../sessions/chat-folder-path-column'
+import {
+  chatFolderPathColumn,
+  namedWorktreeBranchColumn,
+} from '../sessions/chat-folder-path-column'
 import { hydrateWaggleConfig, parseJsonValue } from './json'
 import { nodeContentJsonColumn } from './node-content-column'
 import { movedFromChat, movedFromChatColumns, movedFromChatJoin } from './session-moved-from-chat'
@@ -98,6 +101,7 @@ function assembleSessionDetail(
       : {}),
     ...(sessionRow.pi_cwd ? { piSessionCwd: sessionRow.pi_cwd } : {}),
     ...(sessionRow.chat_folder_path ? { chatFolderPath: sessionRow.chat_folder_path } : {}),
+    ...(sessionRow.worktree_branch ? { worktreeBranch: sessionRow.worktree_branch } : {}),
     ...movedFromChat(sessionRow),
   }
   return detail
@@ -133,6 +137,7 @@ function selectSessionRow(sql: SqlClient.SqlClient, id: SessionId) {
       EXISTS (SELECT 1 FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_adopted,
       (SELECT cwd FROM pi_session_adoptions WHERE session_id = sessions.id) AS pi_cwd,
       ${chatFolderPathColumn(sql)} AS chat_folder_path,
+      ${namedWorktreeBranchColumn(sql)} AS worktree_branch,
       ${movedFromChatColumns(sql)}
     FROM sessions
     LEFT JOIN session_execution_profiles
