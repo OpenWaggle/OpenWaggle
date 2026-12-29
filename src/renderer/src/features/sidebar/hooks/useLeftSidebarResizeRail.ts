@@ -97,7 +97,7 @@ export function useLeftSidebarResizeRail(options: LeftSidebarResizeRailOptions) 
         active.width,
         active.width,
       )
-      current.onCommitWidth(active.width)
+      if (active.width !== current.currentWidth) current.onCommitWidth(active.width)
       return
     }
     applyDockedSidebarWidths(

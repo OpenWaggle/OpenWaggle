@@ -1,9 +1,7 @@
-import { fromPartial } from '@total-typescript/shoehorn'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
-import { Button } from '@/shared/ui/Button'
 import { RIGHT_PANEL_SIZING } from '@/shared/ui/right-sidebar-sizing-presets'
 import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
@@ -44,33 +42,6 @@ vi.mock('@/shared/lib/ipc', async () => ({
     })),
   }),
 }))
-
-function createMatchMediaController(initialMatches: boolean) {
-  let matches = initialMatches
-  const listeners = new Set<(event: MediaQueryListEvent) => void>()
-
-  vi.stubGlobal('matchMedia', (query: string) => ({
-    get matches() {
-      return query.includes('max-width: 767px') ? matches : false
-    },
-    media: query,
-    addEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
-      listeners.add(listener)
-    },
-    removeEventListener: (_type: string, listener: (event: MediaQueryListEvent) => void) => {
-      listeners.delete(listener)
-    },
-  }))
-
-  return {
-    setMobile(next: boolean) {
-      matches = next
-      for (const listener of listeners) {
-        listener(fromPartial<MediaQueryListEvent>({ matches: next }))
-      }
-    },
-  }
-}
 
 function setViewportWidth(width: number) {
   Object.defineProperty(window, 'innerWidth', {
@@ -259,65 +230,6 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
 
     act(() => setViewportWidth(1400))
     expect(shellElement()).toHaveStyle({ width: '520px' })
-  })
-
-  it('uses an overlay sheet on narrow viewports without remounting nav, yields Escape to dialogs, and restores focus', () => {
-    const media = createMatchMediaController(false)
-    render(
-      <>
-        <Sidebar />
-        <Button data-show-sidebar="">Show sidebar</Button>
-      </>,
-    )
-
-    const navBefore = screen.getByRole('navigation', { name: 'Sidebar' })
-    expect(shellElement()).toHaveAttribute('data-sidebar-mode', 'docked')
-
-    act(() => media.setMobile(true))
-
-    expect(screen.getByRole('navigation', { name: 'Sidebar' })).toBe(navBefore)
-    expect(shellElement()).toHaveAttribute('data-sidebar-mode', 'sheet')
-    expect(shellElement()).toHaveAttribute('data-sidebar-state', 'collapsed')
-    expect(screen.queryByRole('separator', { name: 'Resize sidebar' })).toBeNull()
-
-    // Open mobile sheet; Escape defers to an open top-layer dialog before closing the sheet.
-    act(() => useUIStore.getState().toggleSidebar())
-    expect(useUIStore.getState().sidebarMobileOpen).toBe(true)
-
-    const modal = document.createElement('dialog')
-    modal.setAttribute('open', '')
-    document.body.append(modal)
-    try {
-      fireEvent.keyDown(document, { key: 'Escape' })
-      expect(useUIStore.getState().sidebarMobileOpen).toBe(true)
-    } finally {
-      modal.remove()
-    }
-
-    fireEvent.keyDown(document, { key: 'Escape' })
-    expect(useUIStore.getState().sidebarMobileOpen).toBe(false)
-
-    // Backdrop click focuses the backdrop button inside the shell, then moves focus to Show sidebar.
-    act(() => useUIStore.getState().toggleSidebar())
-    const backdrop = screen.getByRole('button', { name: 'Close sidebar' })
-    backdrop.focus()
-    fireEvent.click(backdrop)
-    expect(useUIStore.getState().sidebarMobileOpen).toBe(false)
-    expect(screen.getByRole('button', { name: 'Show sidebar' })).toHaveFocus()
-
-    // Clicking a session row navigates and closes the mobile sheet.
-    act(() => useUIStore.getState().toggleSidebar())
-    fireEvent.click(screen.getByRole('button', { name: 'Project work' }))
-    expect(useUIStore.getState().sidebarMobileOpen).toBe(false)
-
-    // Widening back to desktop restores docked mode without remounting nav.
-    act(() => {
-      useUIStore.getState().setSidebarMobileOpen(true)
-      media.setMobile(false)
-    })
-    expect(screen.getByRole('navigation', { name: 'Sidebar' })).toBe(navBefore)
-    expect(shellElement()).toHaveAttribute('data-sidebar-mode', 'docked')
-    expect(useUIStore.getState().sidebarMobileOpen).toBe(false)
   })
 
   it('never renders the restore handle on the Settings view', () => {

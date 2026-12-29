@@ -1,5 +1,6 @@
+import { isSidebarMobileViewport } from '@/shared/lib/sidebar-responsive'
 import { RIGHT_PANEL_SIZING } from '@/shared/ui/right-sidebar-sizing-presets'
-import { CHAT_MIN_WIDTH } from '@/shell/ui-store'
+import { CHAT_MIN_WIDTH, useUIStore } from '@/shell/ui-store'
 
 /** Default desktop sidebar width in rem (matches ADR 0093's `w-79` = 19.75rem = 316px at 100%). */
 const SIDEBAR_DEFAULT_WIDTH_REM = 19.75
@@ -141,4 +142,12 @@ export function moveFocusAfterSidebarClose(sidebarRoot: HTMLElement | null) {
       document.querySelector<HTMLElement>('main')
     target?.focus({ preventScroll: true })
   })
+}
+
+/** Close the mobile overlay sheet after a navigation click, moving focus out before inert applies. */
+export function closeMobileSidebarSheet() {
+  if (!isSidebarMobileViewport()) return
+  const shell = document.querySelector<HTMLElement>('[data-qa="sidebar-shell"]')
+  useUIStore.getState().setSidebarMobileOpen(false)
+  moveFocusAfterSidebarClose(shell)
 }

@@ -3,11 +3,10 @@ import type { SessionBranch } from '@shared/types/session'
 import { lazy, Suspense, useId } from 'react'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
-import { isSidebarMobileViewport } from '@/shared/lib/sidebar-responsive'
-import { useUIStore } from '@/shell/ui-store'
 import { useSessionGitIndicators } from '../hooks/useSessionGitIndicators'
 import { useSidebarController } from '../hooks/useSidebarController'
 import { useSidebarSearchNavigation } from '../hooks/useSidebarSearchNavigation'
+import { closeMobileSidebarSheet } from '../lib/sidebar-width'
 import { queenWorkerAttention } from '../lib/worker-attention'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
@@ -79,9 +78,6 @@ export function Sidebar() {
       list?.querySelector<HTMLElement>('[data-qa="sidebar-sections"] button') ?? null,
   })
 
-  const closeMobileSheet = () => {
-    if (isSidebarMobileViewport()) useUIStore.getState().setSidebarMobileOpen(false)
-  }
   const trailing = (
     <>
       <SidebarChangeRequestReads listed={controller.listedSessions} search={controller.search} />
@@ -114,11 +110,11 @@ export function Sidebar() {
         <SidebarTitleBar isFullscreen={controller.isFullscreen} />
         <SidebarPrimaryActions
           onNewSession={() => {
-            closeMobileSheet()
+            closeMobileSidebarSheet()
             controller.handleNewSession()
           }}
           onNewChat={() => {
-            closeMobileSheet()
+            closeMobileSidebarSheet()
             controller.handleNewChat()
           }}
           search={search.field}
@@ -146,7 +142,7 @@ export function Sidebar() {
       />
       <SidebarSettingsButton
         onOpenSettings={() => {
-          closeMobileSheet()
+          closeMobileSidebarSheet()
           controller.handleOpenSettings()
         }}
       />
@@ -166,7 +162,7 @@ function useSidebarSearchList(controller: ReturnType<typeof useSidebarController
     searchKey: search.key,
     resultIds: search.results.map((session) => String(session.id)),
     onOpen: (id) => {
-      if (isSidebarMobileViewport()) useUIStore.getState().setSidebarMobileOpen(false)
+      closeMobileSidebarSheet()
       controller.handleSelectSession(SessionId(id))
     },
   })
@@ -206,7 +202,7 @@ function buildSidebarActions(
   return {
     project: {
       newSession(nextProjectPath: string) {
-        if (isSidebarMobileViewport()) useUIStore.getState().setSidebarMobileOpen(false)
+        closeMobileSidebarSheet()
         void controller.handleSelectProjectPath(nextProjectPath)
       },
       openInFinder: controller.handleOpenProjectInFinder,
@@ -217,7 +213,7 @@ function buildSidebarActions(
     },
     session: {
       select(id: SessionId) {
-        if (isSidebarMobileViewport()) useUIStore.getState().setSidebarMobileOpen(false)
+        closeMobileSidebarSheet()
         controller.handleSelectSession(id)
       },
       delete: controller.handleDeleteSession,
@@ -229,7 +225,7 @@ function buildSidebarActions(
     },
     branch: {
       select(sessionId: string, branch: SessionBranch) {
-        if (isSidebarMobileViewport()) useUIStore.getState().setSidebarMobileOpen(false)
+        closeMobileSidebarSheet()
         controller.handleSelectBranch(sessionId, branch)
       },
       rename: controller.handleRenameBranch,

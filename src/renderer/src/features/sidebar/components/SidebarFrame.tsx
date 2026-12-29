@@ -1,6 +1,6 @@
 import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
-import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
+import { isEscapeOutsideTextEntry, useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { cn } from '@/shared/lib/cn'
 import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
 import {
@@ -68,7 +68,7 @@ function buildSidebarFramePresentation(input: {
         innerStyle: { width: resolveMobileSheetWidthCss(input.preferredWidth) },
         innerRole: 'dialog',
         ...(input.isVisible ? { innerModal: true } : {}),
-        innerLabel: 'Sidebar',
+        innerLabel: 'Sidebar sheet',
         navTabIndex: -1,
         navClassName:
           'flex h-full w-full shrink-0 flex-col justify-between border-r border-border bg-bg-secondary text-sm leading-normal tracking-normal shadow-2xl shadow-bg/30',
@@ -188,7 +188,8 @@ export function SidebarFrame({ sidebarOpen, settingsView, children, trailing }: 
 
   useEscapeHotkey(closeMobileSheet, {
     enabled: isMobile && isVisible,
-    shouldHandle: (event) => !yieldsSidebarEscapeToOverlay(navRef.current, event),
+    shouldHandle: (event) =>
+      isEscapeOutsideTextEntry(event) && !yieldsSidebarEscapeToOverlay(navRef.current, event),
   })
   useMobileSheetFocusTrap(navRef, isMobile && isVisible)
   useResetMobileSheetOnDesktop()
