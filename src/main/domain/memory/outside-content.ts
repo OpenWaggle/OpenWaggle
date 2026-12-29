@@ -11,6 +11,7 @@
 import { HIVE_TOOL_NAME } from '@shared/constants/hive'
 import { OPENWAGGLE_DOCS_TOOL_NAME } from '@shared/constants/openwaggle-docs'
 import { SAVE_NOTE_TOOL_NAME } from '@shared/constants/memory'
+import { VISUALIZE_PREVIEW_TOOL_NAME } from '@shared/constants/visualize-preview'
 import { isMcpServerReachToolName, parseMcpToolName } from '@shared/utils/mcp-tool-names'
 import { commandReachesNetwork } from './network-commands'
 
@@ -134,6 +135,7 @@ function shellCallContent(call: ObservedToolCall) {
 function namedToolContent(toolName: string) {
   const web = WEB_TOOL_KINDS.get(toolName)
   if (web) return web
+  if (toolName === VISUALIZE_PREVIEW_TOOL_NAME) return 'visualization-check'
   if (toolName.startsWith(BROWSER_PREVIEW_TOOL_PREFIX)) return 'browser-preview'
   if (toolName === SOURCE_CONTROL_TOOL_NAME || toolName.startsWith(PULL_REQUEST_TOOL_PREFIX)) {
     return 'source-control'

@@ -44,6 +44,7 @@ describe('which tool calls bring outside content into a Run (#622 decision 15)',
     ['source_check', 'web-page'],
     ['preview_snapshot', 'browser-preview'],
     ['preview_evaluate', 'browser-preview'],
+    ['visualize_preview', 'visualization-check'],
     ['mcp__github__get_issue', 'mcp'],
     ['read_mcp_resource', 'mcp'],
     ['list_mcp_resources', 'mcp'],
@@ -179,6 +180,13 @@ describe('why a note mutation waits for the user', () => {
     [{ outside: page, askEverySave: false }, 'This turn read a web page, so a save needs your OK.'],
     // The outside content says more than the setting does.
     [{ outside: page, askEverySave: true }, 'This turn read a web page, so a save needs your OK.'],
+    [
+      {
+        outside: { kind: 'visualization-check', toolName: 'visualize_preview' },
+        askEverySave: false,
+      },
+      'This turn checked a visualization, so a save needs your OK.',
+    ],
     [
       { outside: { kind: 'unknown-tool', toolName: 'some_tool' }, askEverySave: false },
       'This turn used a tool OpenWaggle does not know (some_tool), so a save needs your OK.',

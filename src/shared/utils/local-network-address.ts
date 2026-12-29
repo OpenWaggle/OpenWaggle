@@ -66,6 +66,7 @@ function parseIpv4(text: string) {
   let value = 0
   for (const part of parts) {
     if (!/^\d{1,3}$/u.test(part)) return undefined
+    if (part.length > 1 && part.startsWith('0')) return undefined
     const octet = Number(part)
     if (octet > IPV4_MAX_OCTET) return undefined
     value = value * IPV4_OCTET_RADIX + octet

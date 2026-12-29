@@ -35,6 +35,7 @@ export const SETTLING_STATES = ['working', 'waiting', 'revision_requested']
 export function runSentByParentAgentSql(sql: SqlClient.SqlClient) {
   return sql`(
     COALESCE(json_extract(runs.intent_json, '$.hiveWake'), 0) != 1
+    AND json_extract(runs.intent_json, '$.visualizationCheck') IS NULL
     AND substr(
       COALESCE(
         json_extract(runs.intent_json, '$.authorCallerId'),
@@ -94,7 +95,11 @@ export function loadWorkerDelegation(
               )
               OR EXISTS (
                 SELECT 1 FROM session_runs AS runs
-                WHERE runs.id = ${runId} AND json_extract(runs.intent_json, '$.hiveWake') = 1
+                WHERE runs.id = ${runId}
+                  AND (
+                    json_extract(runs.intent_json, '$.hiveWake') = 1
+                    OR json_extract(runs.intent_json, '$.visualizationCheck') IS NOT NULL
+                  )
               )
             )
       )) AS explicit_needs_attention,

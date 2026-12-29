@@ -174,6 +174,7 @@ describe('startVisualizationCheckProxy', () => {
     '127.0.0.1:8443',
     '[::1]:8443',
     '10.0.0.5:443',
+    '012.0.0.1:443',
     '169.254.169.254:80',
     'localhost:443',
     'sub.localhost:443',
@@ -255,5 +256,38 @@ describe('startVisualizationCheckProxy', () => {
     expect(echoed).toBe('HELLO-TUNNEL')
     await proxy.close()
     expect(memory.isClosed()).toBe(true)
+  })
+
+  it('skips onRefused and response writes when closed while plain HTTP DNS lookup is in flight', async () => {
+    const lookup: {
+      release?: (addresses: readonly { address: string; family: number }[]) => void
+    } = {}
+    const refusals: InlineVisualizationFrameError[] = []
+    const proxy = await startVisualizationCheckProxy({
+      resolveHost: () =>
+        new Promise((resolve) => {
+          lookup.release = resolve
+        }),
+      onRefused: (error) => refusals.push(error),
+    })
+    proxies.push(proxy)
+
+    const request = http.request({
+      host: '127.0.0.1',
+      port: proxy.port,
+      method: 'GET',
+      path: 'http://public.example.test/plain',
+      headers: { 'proxy-authorization': basicAuth(proxy.username, proxy.password) },
+    })
+    request.on('error', () => undefined)
+    request.end()
+
+    await vi.waitFor(() => {
+      expect(lookup.release).toBeDefined()
+    })
+    await proxy.close()
+    lookup.release?.([{ address: '93.184.216.34', family: 4 }])
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(refusals).toEqual([])
   })
 })

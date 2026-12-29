@@ -136,13 +136,16 @@ async function classifyPlainHttpRefusal(url: string, resolveHost: HostnameResolv
   return schemeRefusalOf(url, parsed.protocol, 'https:')
 }
 
-function handlePlainHttpRequest(
-  req: NodeIncomingMessage,
-  res: NodeServerResponse,
-  expectedToken: string,
-  resolveHost: HostnameResolver,
-  onRefused?: (error: InlineVisualizationFrameError) => void,
-) {
+function handlePlainHttpRequest(input: {
+  readonly req: NodeIncomingMessage
+  readonly res: NodeServerResponse
+  readonly expectedToken: string
+  readonly isClosed: () => boolean
+  readonly resolveHost: HostnameResolver
+  readonly onRefused?: (error: InlineVisualizationFrameError) => void
+}) {
+  const { expectedToken, isClosed, onRefused, req, res, resolveHost } = input
+  if (isClosed() || res.destroyed || res.writableEnded) return
   if (!isAuthorized(req.headers['proxy-authorization'], expectedToken)) {
     res.writeHead(HTTP_PROXY_AUTH_REQUIRED, {
       'Proxy-Authenticate': PROXY_REALM,
@@ -153,12 +156,16 @@ function handlePlainHttpRequest(
   }
   const targetUrl = req.url ?? ''
   void classifyPlainHttpRefusal(targetUrl, resolveHost)
-    .then((refusal) => onRefused?.(refusal))
+    .then((refusal) => {
+      if (!isClosed()) onRefused?.(refusal)
+    })
     .catch(() => undefined)
-    .finally(() => {
+    .then(() => {
+      if (isClosed() || res.destroyed || res.writableEnded) return
       res.writeHead(HTTP_FORBIDDEN, { Connection: 'close' })
       res.end('Plain HTTP requests are refused by the visualization check proxy.')
     })
+    .catch(() => undefined)
 }
 
 async function openValidatedConnectTunnel(input: {
@@ -238,7 +245,14 @@ export async function startVisualizationCheckProxy(options: VisualizationCheckPr
   })
 
   server.on('request', (req, res) => {
-    handlePlainHttpRequest(req, res, expectedToken, resolveHost, options.onRefused)
+    handlePlainHttpRequest({
+      req,
+      res,
+      expectedToken,
+      isClosed: () => closed,
+      resolveHost,
+      ...(options.onRefused === undefined ? {} : { onRefused: options.onRefused }),
+    })
   })
 
   server.on('connect', (req, clientSocket, head) => {

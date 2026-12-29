@@ -19,6 +19,7 @@ export interface ProxyClientSocket {
     (event: 'end' | 'close' | 'error' | 'drain', listener: () => void): unknown
   }
   readonly once: (event: 'drain' | 'close' | 'error', listener: () => void) => unknown
+  readonly off: (event: 'drain' | 'close' | 'error', listener: () => void) => unknown
 }
 
 export interface ProxyTunnel {
@@ -123,7 +124,12 @@ function writeWithBackpressure(socket: ProxyClientSocket, chunk: Uint8Array) {
   if (socket.destroyed) return Promise.resolve()
   if (socket.write(chunk)) return Promise.resolve()
   return new Promise<void>((resolve) => {
-    const done = () => resolve()
+    const done = () => {
+      socket.off('drain', done)
+      socket.off('close', done)
+      socket.off('error', done)
+      resolve()
+    }
     socket.once('drain', done)
     socket.once('close', done)
     socket.once('error', done)
