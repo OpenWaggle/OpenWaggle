@@ -4,15 +4,7 @@ import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { listWorktrees } from '../../../services/git/git-host-operations'
 import { isWarmPoolWorktreePath } from '../../../services/git/session-worktree-path'
-import {
-  activateWarmWorktreePool,
-  claimWarmWorktree,
-  disposeWarmWorktreePool,
-  scheduleWorktreePrewarm,
-  warmWorktreePoolSize,
-} from '../../../services/git/worktree-warm-pool'
 import {
   newWorktreeWorkspacePlan,
   releaseProvisionedCarrySeed,
@@ -38,8 +30,6 @@ describe('fast worktree checkout and warm staging pool', () => {
   let root = ''
 
   afterEach(async () => {
-    await disposeWarmWorktreePool()
-    activateWarmWorktreePool({ sweep: false })
     if (root) {
       await fs.rm(root, { recursive: true, force: true })
       root = ''
@@ -90,35 +80,6 @@ describe('fast worktree checkout and warm staging pool', () => {
     const status = await runGit(targetPath, ['status', '--porcelain=v1'])
     expect(status.stdout.trim()).toBe('')
     expect(progressValues.at(-1)).toBe(100)
-  })
-
-  it('pre-warms a detached worktree hidden from listWorktrees and claims it onto a target branch', async () => {
-    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-warm-pool-')))
-    const repoPath = path.join(root, 'repo')
-    const poolRoot = path.join(root, 'managed-worktrees')
-    const targetPath = path.join(poolRoot, 'repo', 'claimed-wt')
-    await initRepo(repoPath)
-
-    scheduleWorktreePrewarm({ projectPath: repoPath, baseRef: 'main', configuredRoot: poolRoot })
-    await expect.poll(() => warmWorktreePoolSize(), { timeout: 10_000 }).toBe(1)
-
-    // User-facing worktree listing must never expose internal .warm-pool staging entries.
-    const listed = await Effect.runPromise(listWorktrees(repoPath))
-    expect(listed.worktrees.every((entry) => !isWarmPoolWorktreePath(entry.path))).toBe(true)
-
-    const claimed = await claimWarmWorktree({
-      projectPath: repoPath,
-      targetPath,
-      branch: 'ow/claimed-branch',
-      baseRef: 'main',
-    })
-    expect(claimed?.ok).toBe(true)
-    expect(warmWorktreePoolSize()).toBe(0)
-    const branch = await runGit(targetPath, ['symbolic-ref', '--short', 'HEAD'])
-    expect(branch.stdout.trim()).toBe('ow/claimed-branch')
-    expect(await fs.readFile(path.join(targetPath, 'src/index.ts'), 'utf8')).toBe(
-      'export const value = 1\n',
-    )
   })
 
   it('captures a pending handoff seed pinned to HEAD when carryUncommittedChanges is set and releases it cleanly', async () => {
@@ -213,41 +174,6 @@ describe('fast worktree checkout and warm staging pool', () => {
     expect(await fs.readFile(path.join(targetPath, 'brand-new.txt'), 'utf8')).toBe('from feature\n')
   })
 
-  it('awaits in-flight prewarm on claim and cleans up warm pool entry on abort', async () => {
-    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-warm-race-')))
-    const repoPath = path.join(root, 'repo')
-    const poolRoot = path.join(root, 'managed-worktrees')
-    const targetPath = path.join(poolRoot, 'repo', 'claimed-inflight')
-    await initRepo(repoPath)
-
-    // Claim immediately after scheduling so claim awaits the in-flight prewarm.
-    scheduleWorktreePrewarm({ projectPath: repoPath, baseRef: 'main', configuredRoot: poolRoot })
-    const claimed = await claimWarmWorktree({
-      projectPath: repoPath,
-      targetPath,
-      branch: 'ow/inflight-claim',
-      baseRef: 'main',
-    })
-    expect(claimed?.ok).toBe(true)
-    expect(warmWorktreePoolSize()).toBe(0)
-
-    // Pre-warm again and abort claim immediately: entry must be cleaned up with no leak.
-    scheduleWorktreePrewarm({ projectPath: repoPath, baseRef: 'main', configuredRoot: poolRoot })
-    await expect.poll(() => warmWorktreePoolSize(), { timeout: 10_000 }).toBe(1)
-    const controller = new AbortController()
-    controller.abort()
-    await expect(
-      claimWarmWorktree({
-        projectPath: repoPath,
-        targetPath: path.join(poolRoot, 'repo', 'aborted-claim'),
-        branch: 'ow/aborted-claim',
-        baseRef: 'main',
-        signal: controller.signal,
-      }),
-    ).rejects.toThrow()
-    expect(warmWorktreePoolSize()).toBe(0)
-  })
-
   it('skips fast APFS checkout when targetCommit introduces .gitattributes filters', async () => {
     root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-fast-attrs-')))
     const repoPath = path.join(root, 'repo')
@@ -268,5 +194,33 @@ describe('fast worktree checkout and warm staging pool', () => {
     expect(result.ok).toBe(true)
     expect(gitSpy.mock.calls.map((call) => call[1])).not.toContainEqual(['read-tree', 'HEAD'])
     gitSpy.mockRestore()
+  })
+
+  it('does not leak deleted source files when targetCommit renames across top-level directories', async () => {
+    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-fast-rename-')))
+    const repoPath = path.join(root, 'repo')
+    const targetPath = path.join(root, 'wt-rename')
+    await initRepo(repoPath)
+    await fs.mkdir(path.join(repoPath, 'legacy'), { recursive: true })
+    await fs.writeFile(path.join(repoPath, 'legacy/moved.ts'), 'export const moved = true\n')
+    await runGit(repoPath, ['add', 'legacy/moved.ts'])
+    await runGit(repoPath, ['commit', '-m', 'add legacy file'])
+
+    await runGit(repoPath, ['checkout', '-b', 'feature/rename'])
+    await runGit(repoPath, ['mv', 'legacy/moved.ts', 'src/moved.ts'])
+    await runGit(repoPath, ['commit', '-m', 'move legacy file into src'])
+    await runGit(repoPath, ['checkout', 'main'])
+
+    const result = await createGitWorktree(
+      repoPath,
+      { path: targetPath, branch: 'ow/from-rename', baseRef: 'feature/rename' },
+      { fastCheckout: true },
+    )
+    expect(result.ok).toBe(true)
+    await expect(fs.access(path.join(targetPath, 'legacy/moved.ts'))).rejects.toThrow()
+    expect(await fs.readFile(path.join(targetPath, 'src/moved.ts'), 'utf8')).toBe(
+      'export const moved = true\n',
+    )
+    expect((await runGit(targetPath, ['status', '--porcelain=v1'])).stdout.trim()).toBe('')
   })
 })

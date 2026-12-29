@@ -15,7 +15,7 @@ import { lockSessionWorktree } from '../../adapters/git/worktree-session-lock'
 import { managedWorktreeRoots } from './session-worktree-path'
 
 const logger = createLogger('worktree-warm-pool')
-const PID_PREFIX_RE = /^(\d+)-[0-9a-f-]+$/iu
+const PID_PREFIX_RE = /^(\d+)-[0-9a-f]{8}-[0-9a-f]+$/iu
 const LEGACY_ORPHAN_MAX_AGE_MS = 5 * 60_000
 const CHECKOUT_COMPLETE_PERCENT = 100
 export const WARM_POOL_FALLBACK_RESULT = {

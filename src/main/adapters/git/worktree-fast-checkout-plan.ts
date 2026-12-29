@@ -134,7 +134,7 @@ export async function collectCloneableTopLevelEntries(
   if (headRes.stdout.trim() !== targetCommit) {
     const diffRes = await runWorktreeGit(
       projectPath,
-      ['diff', '--name-only', '-z', 'HEAD', targetCommit],
+      ['diff', '--no-renames', '--name-only', '-z', 'HEAD', targetCommit],
       signal,
     )
     throwIfGitAborted(signal, diffRes)
