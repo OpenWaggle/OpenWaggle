@@ -1,5 +1,6 @@
 import { WORKSPACE_EDITOR_PERFORMANCE } from '@shared/constants/workspace-editor-performance'
 import type {
+  WorkspaceFileEntry,
   WorkspaceFilePage,
   WorkspaceFileReadResult,
   WorkspaceUnavailableFileReadResult,
@@ -13,6 +14,12 @@ import { Button } from '@/shared/ui/Button'
 import { SourceView } from '@/shared/ui/SourceView'
 import { WorkspaceFileBlobPreview } from './WorkspaceFileBlobPreview'
 import { WorkspaceFileEditor } from './WorkspaceFileEditor'
+import {
+  WorkspaceFileAmbiguousMatches,
+  type WorkspaceFileOpenHandler,
+} from './WorkspaceFileMissingResolution'
+
+export type { WorkspaceFileOpenHandler }
 
 function PanelMessage({
   text,
@@ -228,12 +235,31 @@ export function WorkspaceFilePane({
   projectPath,
   relativePath,
   line,
+  requestedPath = relativePath,
+  resolving = false,
+  ambiguousMatches = null,
+  onOpenFile,
 }: {
   readonly projectPath: string | null
   readonly relativePath: string
   readonly line: number | null
+  readonly requestedPath?: string
+  readonly resolving?: boolean
+  readonly ambiguousMatches?: readonly WorkspaceFileEntry[] | null
+  readonly onOpenFile?: WorkspaceFileOpenHandler
 }) {
   const fileQuery = useQuery(workspaceFileQueryOptions(projectPath, relativePath))
+  if (resolving) return <PanelMessage text="Resolving file…" />
+  if (ambiguousMatches && ambiguousMatches.length > 1 && onOpenFile) {
+    return (
+      <WorkspaceFileAmbiguousMatches
+        requestedPath={requestedPath}
+        line={line}
+        matches={ambiguousMatches}
+        onSelect={(path) => onOpenFile(path, line, { replace: true })}
+      />
+    )
+  }
   if (fileQuery.isLoading) return <PanelMessage text="Loading file…" />
   if (fileQuery.error) return <PanelMessage text={ipcErrorMessage(fileQuery.error)} error />
   return <FilePreviewContent file={fileQuery.data} projectPath={projectPath} line={line} />

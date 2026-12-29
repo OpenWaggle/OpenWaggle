@@ -1,21 +1,23 @@
+import type { WorkspaceFileEntry } from '@shared/types/workspace-files'
 import { api } from '@/shared/lib/ipc'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { WorkspaceTreePanel } from '@/shared/ui/WorkspaceTreePanel'
 import { useUIStore } from '@/shell/ui-store'
+import { useResolvedWorkspaceFilePath } from '../hooks/useResolvedWorkspaceFilePath'
 import { useWorkspaceEntryMutations } from '../hooks/useWorkspaceEntryMutations'
 import { useWorkspaceFileNavigation } from '../hooks/useWorkspaceFileNavigation'
 import { useWorkspaceFileWatcher } from '../hooks/useWorkspaceFileWatcher'
 import { WorkspaceFileBrowser } from './WorkspaceFileBrowser'
 import { GoToLineDialog, WorkspaceMutationDialog } from './WorkspaceFileDialogs'
 import { WorkspaceFilePanelHeader } from './WorkspaceFilePanelHeader'
-import { WorkspaceFilePane } from './WorkspaceFilePreview'
+import { WorkspaceFilePane, type WorkspaceFileOpenHandler } from './WorkspaceFilePreview'
 
 interface WorkspaceFilePanelProps {
   readonly projectPath: string | null
   readonly relativePath: string
   readonly line: number | null
   readonly onClose: () => void
-  readonly onOpenFile: (path: string, line?: number | null) => void
+  readonly onOpenFile: WorkspaceFileOpenHandler
 }
 
 function WorkspaceFilePanelBody({
@@ -26,10 +28,13 @@ function WorkspaceFilePanelBody({
     readonly workspaceTreeOpen: boolean
     readonly projectPath: string | null
     readonly relativePath: string
+    readonly requestedPath: string
+    readonly resolving: boolean
+    readonly ambiguousMatches: readonly WorkspaceFileEntry[] | null
     readonly line: number | null
   }
   readonly actions: {
-    readonly onOpenFile: (path: string, line?: number | null) => void
+    readonly onOpenFile: WorkspaceFileOpenHandler
     readonly onMoveEntry: (sourcePath: string, targetPath: string) => void
   }
 }) {
@@ -40,7 +45,11 @@ function WorkspaceFilePanelBody({
           <WorkspaceFilePane
             projectPath={state.projectPath}
             relativePath={state.relativePath}
+            requestedPath={state.requestedPath}
+            resolving={state.resolving}
+            ambiguousMatches={state.ambiguousMatches}
             line={state.line}
+            onOpenFile={actions.onOpenFile}
           />
         </div>
       </div>
@@ -59,10 +68,15 @@ function WorkspaceFilePanelBody({
 }
 
 export function WorkspaceFilePanel(input: WorkspaceFilePanelProps) {
-  const navigation = useWorkspaceFileNavigation(input)
+  const resolved = useResolvedWorkspaceFilePath(input.projectPath, input.relativePath)
+  const activeRelativePath = resolved.effectivePath
+  const navigation = useWorkspaceFileNavigation({
+    ...input,
+    relativePath: activeRelativePath,
+  })
   const mutations = useWorkspaceEntryMutations({
     projectPath: input.projectPath,
-    relativePath: input.relativePath,
+    relativePath: activeRelativePath,
     onOpenFile: input.onOpenFile,
     onClose: input.onClose,
   })
@@ -88,7 +102,7 @@ export function WorkspaceFilePanel(input: WorkspaceFilePanelProps) {
       <WorkspaceFilePanelHeader
         state={{
           projectPath: input.projectPath,
-          relativePath: input.relativePath,
+          relativePath: activeRelativePath,
           line: input.line,
           workspaceTreeOpen,
         }}
@@ -97,11 +111,11 @@ export function WorkspaceFilePanel(input: WorkspaceFilePanelProps) {
           onExternalEditorError: (error: unknown) => showToast(ipcErrorMessage(error), 'error'),
           onGoToLine: openGoToLine,
           onBeginMutation: mutations.begin,
-          onCopyRelativePath: () => api.copyToClipboard(input.relativePath),
+          onCopyRelativePath: () => api.copyToClipboard(activeRelativePath),
           onReveal: () => {
             if (input.projectPath) {
               void api
-                .revealWorkspaceEntry(input.projectPath, input.relativePath)
+                .revealWorkspaceEntry(input.projectPath, activeRelativePath)
                 .catch((error: unknown) => showToast(ipcErrorMessage(error), 'error'))
             }
           },
@@ -112,7 +126,7 @@ export function WorkspaceFilePanel(input: WorkspaceFilePanelProps) {
         state={{
           action: mutations.action,
           path: mutations.path,
-          relativePath: input.relativePath,
+          relativePath: activeRelativePath,
         }}
         actions={{
           onPathChange: mutations.setPath,
@@ -131,7 +145,10 @@ export function WorkspaceFilePanel(input: WorkspaceFilePanelProps) {
         state={{
           workspaceTreeOpen,
           projectPath: input.projectPath,
-          relativePath: input.relativePath,
+          relativePath: activeRelativePath,
+          requestedPath: input.relativePath,
+          resolving: resolved.resolving,
+          ambiguousMatches: resolved.ambiguousMatches,
           line: input.line,
         }}
         actions={{ onOpenFile: input.onOpenFile, onMoveEntry: moveEntry }}
