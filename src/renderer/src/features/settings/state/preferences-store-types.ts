@@ -65,6 +65,7 @@ export interface PreferencesState {
   setDefaultAuthorizationMode: (mode: AgentAuthorizationMode) => Promise<void>
   setDefaultWorkspaceKind: (mode: WorkspaceKind) => Promise<void>
   setNewWorktreesStartFromOrigin: (enabled: boolean) => Promise<void>
+  setFastWorktreeCheckout: (enabled: boolean) => Promise<void>
   setWorktreeBranchNamingMode: (mode: WorktreeBranchNamingMode) => Promise<void>
   setWorktreeBranchPrefix: (prefix: string) => Promise<void>
   setWorktreeBranchCustomInstructions: (instructions: string) => Promise<void>

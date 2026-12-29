@@ -26,6 +26,7 @@ import { joinPendingGitRead, type PendingGitRead } from './pending-read'
 import { getGitBranchDiff, getGitDiff, getGitStatus } from './status-service'
 import { invalidateVcsStatus, readLocalVcsStatus, readRemoteVcsStatus } from './vcs-status-cache'
 import { stageAllGitChanges } from './working-tree-service'
+import { isWarmPoolWorktreePath } from '../../adapters/git/worktree-fast-checkout'
 import { listGitWorktrees } from './worktree-service'
 
 /*
@@ -134,7 +135,14 @@ export function stageAll(projectPath: string) {
 }
 
 export function listWorktrees(projectPath: string) {
-  return Effect.promise(() => boundGitRead(() => listGitWorktrees(projectPath)))
+  return Effect.promise(() =>
+    boundGitRead(async () => {
+      const listed = await listGitWorktrees(projectPath)
+      return {
+        worktrees: listed.worktrees.filter((wt) => !isWarmPoolWorktreePath(wt.path)),
+      }
+    }),
+  )
 }
 
 /*

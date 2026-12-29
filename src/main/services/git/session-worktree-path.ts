@@ -8,13 +8,20 @@ const ABSOLUTE_OR_HOME_PATH_RE = /^(?:~(?:[/\\].*)?|\/|[a-zA-Z]:[/\\]|\\\\)/u
 
 let initializedConfiguredWorktreesRoot = false
 let activeConfiguredWorktreesRoot: string | null = null
+let activeFastWorktreeCheckout = true
 onAuthoritativeSettingsChange((settings) => {
   const next = settings?.worktreesDirectory ?? null
   const changed = initializedConfiguredWorktreesRoot && next !== activeConfiguredWorktreesRoot
   initializedConfiguredWorktreesRoot = true
   activeConfiguredWorktreesRoot = next
+  activeFastWorktreeCheckout = settings?.fastWorktreeCheckout ?? true
   if (changed) invalidateGitStatusCache()
 })
+
+/** Whether Settings > Worktrees enables fast worktree checkout (APFS cloning + warm staging). */
+export function isFastWorktreeCheckoutEnabled() {
+  return activeFastWorktreeCheckout
+}
 
 function expandHomePrefix(value: string, home: string) {
   if (value === '~') return home

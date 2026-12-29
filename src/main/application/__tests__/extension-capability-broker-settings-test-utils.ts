@@ -114,6 +114,7 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.newWorktreesStartFromOrigin,
       partial.newWorktreesStartFromOrigin,
     ),
+    fastWorktreeCheckout: nextSetting(current.fastWorktreeCheckout, partial.fastWorktreeCheckout),
     worktreeBranchNamingMode: nextSetting(
       current.worktreeBranchNamingMode,
       partial.worktreeBranchNamingMode,

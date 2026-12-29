@@ -182,6 +182,11 @@ export const settingsWireFields = {
   defaultWorkspaceKind: Schema.Literals(WORKSPACE_KINDS),
   /** Whether new Session worktrees fetch and branch from the base branch's tracked remote tip. */
   newWorktreesStartFromOrigin: Schema.Boolean,
+  /**
+   * Whether new Session worktrees use copy-on-write cloning (APFS) and a bounded pre-warmed
+   * staging worktree when available, falling back to standard Git checkout otherwise.
+   */
+  fastWorktreeCheckout: Schema.Boolean,
   /** How new Session worktree branches are named: prefixed prompt slug, custom instructions, or off. */
   worktreeBranchNamingMode: Schema.Literals(WORKTREE_BRANCH_NAMING_MODES),
   /** Branch prefix applied in `prefix` worktree naming mode (default `ow`). */
