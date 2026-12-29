@@ -14,6 +14,7 @@
     "benchmark:session-embedding": "bun run prepare:semantic-model && bun scripts/benchmark-session-embedding.ts",
     "evaluate:agent-context": "bun scripts/evaluate-agent-context.ts",
     "evaluate:session-titles": "bun scripts/evaluate-session-titles.ts",
+    "evaluate:visualize": "bun scripts/evaluate-visualize.ts",
     "perf:bedrock-ttfb": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run -c vitest.integration.config.ts scripts/perf/bedrock-ttfb",
     "perf:first-turn-prefix": "VITE_CONFIG_NATIVE_IGNORE_WARNING=true vitest run -c vitest.integration.config.ts scripts/perf/first-turn-prefix",
     "perf:first-turn-prefix:packaged": "bun scripts/perf/first-turn-prefix-packaged.ts",

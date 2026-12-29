@@ -69,9 +69,17 @@ export function visibleMessageNodeIds(rows: readonly ChatRow[]) {
   return nodeIds
 }
 
-/** Whether a row is a prompt the user wrote; the Host's Hive wake notice is a user row too. */
+/**
+ * Whether a row is a prompt the user wrote; the Host's Hive wake notice and its failed
+ * Visualization check notice are user rows too.
+ */
 export function isPromptRow(row: ChatRow): row is MessageChatRow {
-  return row.type === 'message' && row.message.role === 'user' && !row.message.metadata?.hiveWake
+  return (
+    row.type === 'message' &&
+    row.message.role === 'user' &&
+    !row.message.metadata?.hiveWake &&
+    !row.message.metadata?.visualizationCheck
+  )
 }
 
 /** Whether the rows hold at least `count` prompts, without reading past the last one needed. */

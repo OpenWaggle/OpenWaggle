@@ -17,6 +17,7 @@ import {
   requireHeadlessBrowserTab,
 } from './headless-browser-tabs'
 import type { HostBrowserInstallShape } from './host-browser-install'
+import { acquireVisualizationBrowser } from './visualization-check-browser-lease'
 
 /** A browser no Session used for this long closes, with its tabs, to give its memory back. */
 export const HEADLESS_BROWSER_IDLE_CLOSE_MS = 10 * 60_000
@@ -87,6 +88,41 @@ function recordHeadlessBrowserAction(tab: HeadlessBrowserTab, action: string) {
 }
 
 /**
+ * Runs a page action on the tab, recorded in the tab's action timeline. Stop interrupts it: the
+ * call ends at once, its entry says so, and `signal` aborts, which keeps the action from taking
+ * its next step on the page (headless-browser-page-actions.ts).
+ */
+function runOnHeadlessBrowserTab<A>(
+  sessionOf: () => HeadlessBrowserSession | undefined,
+  touch: () => void,
+  target: { readonly tabId?: string },
+  action: string,
+  run: (
+    session: HeadlessBrowserSession,
+    tab: HeadlessBrowserTab,
+    signal: AbortSignal,
+  ) => Promise<A>,
+) {
+  return Effect.gen(function* () {
+    const found = yield* browserPreviewAutomationPrecondition(() =>
+      requireHeadlessBrowserTab(sessionOf(), target),
+    )
+    touch()
+    const settle = recordHeadlessBrowserAction(found.tab, action)
+    return yield* Effect.tryPromise({
+      try: (signal) => run(found.session, found.tab, signal),
+      catch: toError,
+    }).pipe(
+      Effect.tap(() => Effect.sync(() => settle('succeeded'))),
+      Effect.tapError((error) => Effect.sync(() => settle('failed', error.message))),
+      Effect.onInterrupt(() =>
+        Effect.sync(() => settle('interrupted', BROWSER_PREVIEW_ACTION_STOPPED)),
+      ),
+    )
+  })
+}
+
+/**
  * The Host's one headless browser, launched on first use (downloading it first, ADR 0094) and
  * closed after it sits idle, with one browser context per Session so Sessions share no cookies.
  */
@@ -139,6 +175,14 @@ export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
     return yield* launchedBrowser(executable.executablePath)
   })
 
+  const acquireWithoutWaiting = acquireVisualizationBrowser({
+    running: () => browser,
+    canLaunch: input.canLaunch,
+    begin: input.install.begin,
+    launch: launchedBrowser,
+    touch,
+  })
+
   const sessionFor = (scope: BrowserPreviewAutomationScope) =>
     Effect.gen(function* () {
       const key = headlessBrowserSessionKey(scope)
@@ -171,11 +215,6 @@ export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
       return session
     })
 
-  /**
-   * Runs a page action on the tab, recorded in the tab's action timeline. Stop interrupts it: the
-   * call ends at once, its entry says so, and `signal` aborts, which keeps the action from taking
-   * its next step on the page (headless-browser-page-actions.ts).
-   */
   const onTab = <A>(
     scope: BrowserPreviewAutomationScope,
     target: { readonly tabId?: string },
@@ -186,27 +225,18 @@ export function makeHeadlessBrowserPool(input: HeadlessBrowserPoolInput) {
       signal: AbortSignal,
     ) => Promise<A>,
   ) =>
-    Effect.gen(function* () {
-      const { session, tab } = yield* browserPreviewAutomationPrecondition(() =>
-        requireHeadlessBrowserTab(sessions.get(headlessBrowserSessionKey(scope)), target),
-      )
-      touch()
-      const settle = recordHeadlessBrowserAction(tab, action)
-      return yield* Effect.tryPromise({
-        try: (signal) => run(session, tab, signal),
-        catch: toError,
-      }).pipe(
-        Effect.tap(() => Effect.sync(() => settle('succeeded'))),
-        Effect.tapError((error) => Effect.sync(() => settle('failed', error.message))),
-        Effect.onInterrupt(() =>
-          Effect.sync(() => settle('interrupted', BROWSER_PREVIEW_ACTION_STOPPED)),
-        ),
-      )
-    })
+    runOnHeadlessBrowserTab(
+      () => sessions.get(headlessBrowserSessionKey(scope)),
+      touch,
+      target,
+      action,
+      run,
+    )
 
   return {
     find: (scope: BrowserPreviewAutomationScope) => sessions.get(headlessBrowserSessionKey(scope)),
     sessionFor,
+    acquireWithoutWaiting,
     touch,
     onTab,
     close: () =>

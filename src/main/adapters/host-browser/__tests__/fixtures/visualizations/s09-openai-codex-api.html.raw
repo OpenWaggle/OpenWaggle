@@ -1,0 +1,6 @@
+<div id="s09"><button class="btn" id="b">Ask</button></div>
+<script>
+const theme = window.openai.theme; // Codex-only field: undefined here
+document.getElementById('b').addEventListener('click', () => window.openai.callTool('x', {}));
+console.log('widget state', window.openai.widgetState.count);
+</script>

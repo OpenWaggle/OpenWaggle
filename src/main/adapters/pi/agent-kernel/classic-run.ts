@@ -244,6 +244,7 @@ export async function runPiSession(
         : promptPiSession(session, model, input.payload, {
             ...(input.scheduledTask ? { scheduledTask: input.scheduledTask } : {}),
             ...(input.changeRequestWatch ? { changeRequestWatch: input.changeRequestWatch } : {}),
+            ...(input.visualizationCheck ? { visualizationCheck: input.visualizationCheck } : {}),
           }),
     buildErrorMessages: (appended) => buildClassicRunMessages(input, appended),
     buildSuccessMessages: (appended) => buildClassicRunMessages(input, appended),

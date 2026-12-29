@@ -5,6 +5,7 @@ import {
   HOST_BROWSER_PEER_PACKAGES,
   HOST_BROWSER_PEER_SOURCES,
 } from '../../src/main/adapters/host-browser/host-browser-module-file'
+import { frameRuntimeImportPlugin } from './frame-runtime-import'
 import type { MainLazyModule } from './main-lazy-modules'
 
 /**
@@ -18,6 +19,8 @@ export const HOST_BROWSER_LAZY_MODULE: MainLazyModule = {
   entry: path.resolve('src/main/adapters/host-browser/host-browser-module-entry.ts'),
   fileName: HOST_BROWSER_MODULE_FILE_NAME,
   external: [...HOST_BROWSER_EXTERNAL_PACKAGES],
+  // The Visualization check's page script is built from typed source (`?frame-runtime`).
+  plugins: [frameRuntimeImportPlugin()],
   peers: {
     packages: HOST_BROWSER_PEER_PACKAGES,
     sources: HOST_BROWSER_PEER_SOURCES,

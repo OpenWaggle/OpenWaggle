@@ -71,10 +71,11 @@ export function loadAgentRunPreflight(input: AgentRunInput, memoryContext: Agent
     })
     if (attachmentRefusal !== null) return refusedAttachmentModel(attachmentRefusal)
     // An extension command is not the user's request: the title waits for the first real prompt.
-    // Neither is a Hive wake, whose prompt the Host wrote.
+    // Neither is a Hive wake or Visualization check fix, whose prompt the Host wrote.
     const invokesCommand =
       sessionTitleOwed(session) &&
       (input.hiveWake === true ||
+        input.visualizationCheck !== undefined ||
         (yield* invokesExtensionCommand({ session, model: input.model, payload: input.payload })))
     const assignedTitle = invokesCommand
       ? null

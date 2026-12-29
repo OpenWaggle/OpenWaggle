@@ -1,0 +1,46 @@
+# Interaction, state, tabs, tooltips and icons
+
+Read this when the visual has controls, reports a selection to the next message, asks the agent a question, or uses tabs, tooltips or icons.
+
+## Composition
+
+- Prefer interaction detail over permanent panels, toolbars, repeated legends or long stacks. Add only requested controls, use one mechanism per state, and never invent search, filter or reset controls.
+- Use visibly labeled buttons and inputs for small interactions. Keep presentation-only interaction local to the fragment.
+- Show only metrics that explain the requested behavior. Put live values in control headers or on the visual before cards. Treat maxima as ceilings, not targets. Never invent qualitative scores, status cards or secondary fact grids.
+- Explainer or simulation: compact controls or status, one compact dominant visual, at most one single-line selected-state detail. Default to no summary cards, at most three when changing metrics are central. Crop empty space. For step-throughs add only requested step controls and update one current visual. No parameter controls, formulas, metric cards or side-by-side steps unless asked.
+- Dense categorical grid: one compact horizontal selected-item summary, then a grid with exactly one readable identifier per cell, then one small legend. Put other metadata in an accessible label or the summary line, not in badges or fact grids. Allow only selection unless asked. Use `.viz-tile` on each selectable `.btn`.
+
+## Reporting state
+
+- Report meaningful current selections and control values with `window.openai.setVisualizationState(state)`. Call it after the initial render and after each meaningful change. Pass only the JSON needed to understand a later user message, never DOM, prose instructions, secrets or derived bulk data. The serialized state must stay at or below 16 KiB. Pass `null` when no state remains relevant. OpenWaggle treats it as untrusted context on the user's next message. Reporting does not send a message.
+- Restore reported state before the first render. OpenWaggle reloads a frame that scrolled far away, or that the user left and came back to, and passes the last reported state back as `window.openai.visualizationState` (`null` on first load). Apply only the values you recognize, ignore the rest, then report the restored state.
+- For a drill-down that asks the agent to investigate selected data, call `await window.openai.sendFollowUpMessage({ prompt, title })`. The optional `title` is a concise confirmation-dialog heading of up to 250 characters. Put the selected values and the requested investigation in the prompt, and label the action clearly.
+
+## Tabs
+
+- `.nav.nav-pills[role="tablist"]` groups content-width `.nav-link[role="tab"]` buttons and carries an `aria-label`. Add `.nav-justified` only when tabs should share the row equally.
+- Each tab is a `button` with a unique `id`, `type="button"`, `aria-controls` and `aria-selected`. Mark the initial tab `.active` with `aria-selected="true"`. Use `disabled` or `aria-disabled="true"` when needed.
+- Each `[role="tabpanel"]` has an `id` matching a tab's `aria-controls` and `aria-labelledby` set to that tab's `id`. Mark inactive panels `hidden`. Several tabs may point to one shared panel.
+- The runtime already implements tab behavior. Do not wire it.
+
+```html
+<div class="nav nav-pills" role="tablist" aria-label="Platform">
+  <button class="nav-link active" id="mac" role="tab" aria-controls="mac-panel" aria-selected="true" type="button">macOS</button>
+  <button class="nav-link" id="linux" role="tab" aria-controls="linux-panel" aria-selected="false" type="button">Linux</button>
+</div>
+<div id="mac-panel" role="tabpanel" aria-labelledby="mac">macOS content</div>
+<div id="linux-panel" role="tabpanel" aria-labelledby="linux" hidden>Linux content</div>
+```
+
+## Controls and tooltips
+
+- `.btn` is a content-sized secondary action. Add `.btn-primary` for one main action per group or `.btn-ghost` for low emphasis. Add `.btn-block` only when the action should fill the space. Use `<a>` for links, and `.btn` on it to look like a button.
+- Prefer a wrapping `<label class="form-check">` around the native `.form-check-input` and `.form-check-label` so the whole row is tappable. `.form-switch` goes on a `.form-check` around a checkbox. `.form-control` (with `.form-control-color` for a color input), `.form-select` and `.form-range` pair with a `.form-label`. Put a range's value and units immediately before it.
+- `[data-tooltip]` gives concise supplementary plain text on static or dynamic triggers. The host handles hover, focus and touch and creates the `.tooltip`. Keep essential content visible and triggers labeled. Never use `title`, custom markup or initialization. Example: `<button type="button" data-tooltip="Reset view">Reset</button>`. `[data-tooltip-placement]` prefers `top` (default), `right`, `bottom` or `left`.
+- On coarse pointers keep effective targets about 44px, and editable fields at 16px, which the base classes handle.
+
+## Icons
+
+- Use the host-provided global `lucide`. Add an icon by name: `<i data-lucide="search" aria-hidden="true"></i>`. Never author inline icon SVG or paths, and never load Lucide or another icon library from the network. Reserve authored SVG for charts and data marks.
+- Mark decorative icons `aria-hidden="true"`. Put action icons inside labeled controls, and give icon-only actions a visible label or `aria-label`.
+- The host initializes static icons after the fragment without blocking the first render. After adding icons dynamically, call `lucide.createIcons({ attrs: { width: 16, height: 16 } })`. A call made before the runtime loads is applied once it does. Use only `lucide.createIcons`, no other `lucide` member.

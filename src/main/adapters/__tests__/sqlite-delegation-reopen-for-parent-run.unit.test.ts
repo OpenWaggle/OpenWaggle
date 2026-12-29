@@ -1,11 +1,15 @@
 import fs from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
+import { SessionId } from '@shared/types/brand'
+import { SESSION_CONTROL_CONTRACT_VERSION } from '@shared/types/session-control'
 import * as SqlClient from 'effect/sql/SqlClient'
 import * as Effect from 'effect/Effect'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { queueSessionFollowUp } from '../../application/session-control-service'
 import type { SessionControlRunIntent } from '../../domain/session-control/message-aggregate'
 import { reopenAcceptedDelegationForParentRun } from '../sqlite-delegation-attention'
+import { loadWorkerDelegation } from '../sqlite-worker-delegation-row'
 import {
   makeSessionControlRunLifecycleTestLayer,
   prepareWorkerDelegation,
@@ -84,6 +88,13 @@ describe('reopenAcceptedDelegationForParentRun', () => {
     ['the person', 'person', intent({ callerId: 'gui:local-user' })],
     ['another Session’s agent', 'peer', intent({ callerId: 'session-agent:peer:run-peer' })],
     ['a Hive wake for the Worker’s own Workers', 'wake', intent({ hiveWake: true })],
+    [
+      'a Host-authored Visualization check fix',
+      'visualization-check',
+      intent({
+        visualizationCheck: { round: 1, sources: [{ sourcePath: '/tmp/chart.html' }] },
+      }),
+    ],
   ])('leaves it accepted for a Run %s started', async (_label, file, runIntent) => {
     const result = await reopen(`${file}.sqlite`, runIntent)
     expect(result.reopened).toBeUndefined()
@@ -99,4 +110,67 @@ describe('reopenAcceptedDelegationForParentRun', () => {
       expect(result.state).toBe(state)
     },
   )
+
+  it('keeps worker_request needs_attention and non-parent classification for visualizationCheck fix Runs', async () => {
+    const layer = makeSessionControlRunLifecycleTestLayer(
+      path.join(temporaryRoot, 'visualization-check-worker.sqlite'),
+    )
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        const sql = yield* SqlClient.SqlClient
+        yield* prepareWorkerDelegation(sql)
+        yield* sql`UPDATE sessions SET project_path = ${'/project'} WHERE id IN ('queen', 'worker')`
+        yield* sql`
+          INSERT INTO session_execution_profiles (
+            session_id, profile_json, authority_origin_caller_id,
+            authorization_ceiling, created_at, updated_at
+          ) VALUES
+            (${'queen'}, ${'{"modelId":"provider/model","thinkingLevel":"medium"}'},
+              ${'local-user'}, ${'ask-for-approval'}, ${1000}, ${1000}),
+            (${'worker'}, ${'{"modelId":"provider/model","thinkingLevel":"medium"}'},
+              ${'local-user'}, ${'ask-for-approval'}, ${1000}, ${1000})
+        `
+        yield* sql`
+          UPDATE delegation_contracts
+          SET state = ${'needs_attention'}, attention_cause = ${'worker_request'}
+          WHERE id = ${'delegation-worker'}
+        `
+        yield* sql`
+          INSERT INTO delegation_state_transitions (
+            delegation_id, from_state, to_state, reason, actor_session_id, authored_by, created_at
+          ) VALUES (
+            ${'delegation-worker'}, ${'working'}, ${'needs_attention'}, ${'Need approval.'},
+            ${'worker'}, ${'session-agent:worker:run-prev'}, ${500}
+          )
+        `
+        const followUp = yield* queueSessionFollowUp({
+          callerId: QUEEN_AGENT,
+          visualizationCheck: { round: 1, sources: [{ sourcePath: '/tmp/chart.html' }] },
+          request: {
+            contractVersion: SESSION_CONTROL_CONTRACT_VERSION,
+            requestId: 'visualization-check:run-prev',
+            idempotencyKey: 'visualization-check:run-prev',
+            command: {
+              operation: 'follow-up',
+              sessionId: 'worker',
+              input: { text: 'Visualization check failed: /tmp/chart.html', attachmentIds: [] },
+            },
+          },
+        })
+        const [contract] = yield* sql<{
+          readonly state: string
+          readonly attention_cause: string | null
+        }>`
+          SELECT state, attention_cause FROM delegation_contracts WHERE id = ${'delegation-worker'}
+        `
+        const row = yield* loadWorkerDelegation(sql, SessionId('worker'), 'run-next')
+        return { effect: followUp.outcome.effect, contract, row }
+      }).pipe(Effect.provide(layer)),
+    )
+
+    expect(result.effect).toBe('started-run')
+    expect(result.contract).toEqual({ state: 'needs_attention', attention_cause: 'worker_request' })
+    expect(result.row?.parent_sent_run).toBe(0)
+    expect(result.row?.explicit_needs_attention).toBe(1)
+  })
 })

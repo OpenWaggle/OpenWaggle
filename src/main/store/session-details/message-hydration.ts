@@ -1,6 +1,7 @@
 import { matchBy } from '@openwaggle/ts-match'
 import { Schema, type SchemaType, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
 import { messageChangeRequestWatchOriginSchema } from '@shared/schemas/change-request-watch'
+import { messageVisualizationCheckOriginSchema } from '@shared/schemas/visualization-check'
 import { messageScheduledTaskOriginSchema } from '@shared/schemas/message-scheduled-task-origin'
 import { attachmentKindSchema } from '@shared/schemas/validation'
 import { toolCallRequestSchema, toolCallResultSchema } from '@shared/schemas/message'
@@ -51,6 +52,7 @@ const messageMetadataSchema = Schema.Struct({
   ),
   scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
   changeRequestWatch: Schema.optionalKey(messageChangeRequestWatchOriginSchema),
+  visualizationCheck: Schema.optionalKey(messageVisualizationCheckOriginSchema),
   hiveWake: Schema.optionalKey(Schema.Literal(true)),
   visualizationSessionId: Schema.optionalKey(Schema.String),
   waggle: Schema.optionalKey(waggleMetadataSchema),

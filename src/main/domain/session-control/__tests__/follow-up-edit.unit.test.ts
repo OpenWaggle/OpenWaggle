@@ -84,6 +84,19 @@ describe('Follow-up edit', () => {
     })
   })
 
+  // Regression: Host-authored Visualization check fix Follow-ups carry the settled Run's callerId
+  // but must never be editable by the desktop user.
+  it('marks Host-authored visualizationCheck Follow-ups non-editable', () => {
+    const marker = { round: 1, sources: [{ sourcePath: '/work/chart.html' }] }
+    expect(canEditFollowUp({ callerId: USER, visualizationCheck: marker }, USER)).toBe(false)
+    expect(
+      begin(state([followUp('first', { callerId: USER, visualizationCheck: marker })])),
+    ).toMatchObject({
+      accepted: false,
+      code: 'follow_up_not_editable',
+    })
+  })
+
   it('refuses a second hold and a missing Follow-up', () => {
     expect(begin(state([followUp('first', {}, { editHold: HOLD })]))).toMatchObject({
       code: 'follow_up_edit_held',

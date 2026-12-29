@@ -29,16 +29,23 @@ export const HOST_BROWSER_PEER_SOURCES = [
   'src/main/cli-error.ts',
   'src/main/host-shell/child-runtime.ts',
   'src/main/env.ts',
+  'src/main/inline-visualization-frame-document.ts',
+  'src/main/platform/dns-lookup.ts',
+  'src/main/platform/local-network-request-check.ts',
   'src/main/logger.ts',
   'src/main/ports/browser-preview-automation-service.ts',
   'src/main/utils/asar-unpacked-path.ts',
   'src/shared/types/browser-preview-automation.ts',
+  'src/shared/utils/inline-visualization.ts',
+  'src/shared/utils/local-network-address.ts',
 ] as const
 
 /** The packages the browser module imports that the main bundle holds. */
 export const HOST_BROWSER_PEER_PACKAGES = [
+  '@effect/platform-node/NodeSocket',
   'effect/Deferred',
   'effect/Effect',
+  'effect/Exit',
   'effect/FileSystem',
   'effect/Option',
   'effect/Path',

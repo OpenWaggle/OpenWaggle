@@ -36,6 +36,7 @@ import { runProviderSignInChecksBackground } from './auth/provider-sign-in-opera
 import { runDesktopNotificationsBackground } from './session-host/desktop-notification-background'
 import { runHiveAncestorRefreshBackground } from './session-host/hive-ancestor-refresh-background'
 import { installHiveParentWake } from './session-host/hive-parent-wake-installer'
+import { installVisualizationCheck } from './session-host/visualization-check-installer'
 import { installChangeRequestPageSources } from './session-host/change-request-page-sources'
 import { installLinkedChangeRequestSources } from './session-host/linked-change-request-sources'
 import { runParallelWaggleBackground } from './session-host/parallel-waggle-background'
@@ -82,6 +83,8 @@ export function startHostBackgroundServices() {
     yield* installAppSessionToolGateway
     // Before the first Run settles: an idle parent whose Workers report gets a Run (Hive wake).
     yield* installHiveParentWake
+    // Before the first Run settles: the Host checks the visualizations a reply references (ADR 0111).
+    yield* installVisualizationCheck
     yield* runFollowUpEditHoldExpiryBackground
     yield* installSessionTitleWorker
     // Before any client: its first status read can find a branch's change request to link.

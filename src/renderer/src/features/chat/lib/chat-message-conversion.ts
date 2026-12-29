@@ -94,6 +94,7 @@ function hasUIMetadata(metadata: MessageMetadata) {
     !metadata.error &&
     !metadata.scheduledTask &&
     !metadata.changeRequestWatch &&
+    !metadata.visualizationCheck &&
     !metadata.hiveWake &&
     !metadata.memory
   )
@@ -116,6 +117,7 @@ export function messageMetadataToUI(metadata: MessageMetadata | undefined) {
     ...(metadata.error ? { error: metadata.error } : {}),
     ...(metadata.scheduledTask ? { scheduledTask: metadata.scheduledTask } : {}),
     ...(metadata.changeRequestWatch ? { changeRequestWatch: metadata.changeRequestWatch } : {}),
+    ...(metadata.visualizationCheck ? { visualizationCheck: metadata.visualizationCheck } : {}),
     ...(metadata.hiveWake ? { hiveWake: true as const } : {}),
     ...(metadata.memory ? { memory: metadata.memory } : {}),
   }

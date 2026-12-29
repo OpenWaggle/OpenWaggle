@@ -98,7 +98,12 @@ describe('runPiAgentKernel', () => {
       if (typeof factory === 'function') factory(pi)
     }
     expect(tools.map((tool) => tool.name)).toEqual(
-      expect.arrayContaining(['project_actions', 'source_control', 'openwaggle_docs']),
+      expect.arrayContaining([
+        'project_actions',
+        'source_control',
+        'openwaggle_docs',
+        'visualize_preview',
+      ]),
     )
     expect(tools.find(({ name }) => name === 'openwaggle_docs')?.description).toContain('/docs')
     // The Run holds its scratch directory until it ends, so an archive mid-Run cannot delete it.

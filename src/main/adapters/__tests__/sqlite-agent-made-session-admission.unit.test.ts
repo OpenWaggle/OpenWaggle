@@ -248,6 +248,12 @@ describe('isPersonStartedRun', () => {
     expect(isPersonStartedRun({ callerId: 'profile:ci' })).toBe(false)
     expect(isPersonStartedRun({ callerId: AGENT_CALLER })).toBe(false)
     expect(isPersonStartedRun({ callerId: 'gui:local-user', hiveWake: true })).toBe(false)
+    expect(
+      isPersonStartedRun({
+        callerId: 'gui:local-user',
+        visualizationCheck: { round: 1, sources: [{ sourcePath: '/work/chart.html' }] },
+      }),
+    ).toBe(false)
     const agentTask = scheduledTaskRunKey('run-1', true)
     expect(isPersonStartedRun({ callerId: 'local-user', idempotencyKey: agentTask })).toBe(false)
   })

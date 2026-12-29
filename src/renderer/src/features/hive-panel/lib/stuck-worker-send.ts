@@ -23,7 +23,11 @@ export type StuckWorkerSendResult =
 export function lastUserMessageText(messages: readonly Message[]) {
   const last = [...messages].reverse().find((message) => message.role === 'user')
   if (last === undefined) return null
-  if (last.metadata?.hiveWake === true || last.metadata?.changeRequestWatch !== undefined) {
+  if (
+    last.metadata?.hiveWake === true ||
+    last.metadata?.changeRequestWatch !== undefined ||
+    last.metadata?.visualizationCheck !== undefined
+  ) {
     return null
   }
   const text = last.parts

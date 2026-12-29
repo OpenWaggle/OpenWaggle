@@ -7,7 +7,7 @@ import {
   shouldBlockMcpAppFrameNavigation,
 } from '../../security/web-security-policy'
 import { shouldBlockSessionResourceRequest } from '../../session-resource-protocol'
-import { createLocalNetworkRequestCheck } from './visualization-local-network-guard'
+import { createLocalNetworkRequestCheck } from '../../platform/local-network-request-check'
 
 interface WindowGuardState {
   readonly webContents: WebContents

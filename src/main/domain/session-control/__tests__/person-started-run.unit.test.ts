@@ -22,6 +22,11 @@ describe('isAgentWorkRun', () => {
     ],
     // The Host's wake is judged by the Session it wakes, not counted as an agent's Run there.
     ['the Host waking a Queen', { callerId: AGENT, hiveWake: true as const }, false],
+    [
+      'the Host’s fix after a failed Visualization check',
+      { callerId: AGENT, visualizationCheck: { round: 1, sources: [{ sourcePath: '/w/a.html' }] } },
+      false,
+    ],
   ])('is %s', (_, intent, expected) => {
     expect(isAgentWorkRun(intent)).toBe(expected)
   })

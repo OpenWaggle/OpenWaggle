@@ -193,5 +193,7 @@ export function makeHeadlessBrowserPreviewAutomationService(
   return {
     service: shape,
     close: pool.close,
+    /** The browser for a Visualization check, which never waits for a download (ADR 0111). */
+    acquireVisualizationBrowser: () => Effect.runPromise(pool.acquireWithoutWaiting),
   }
 }

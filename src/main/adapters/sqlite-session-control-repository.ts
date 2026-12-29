@@ -136,6 +136,21 @@ function withCurrentHeadAuthorization(sql: SqlClient.SqlClient, state: SessionCo
   )
 }
 
+/** Whether this mutation queues or starts a Host-authored Visualization check fix Follow-up. */
+function isHostVisualizationCheckMutation(
+  state: SessionControlSessionState,
+  nextState: SessionControlSessionState,
+  startsNewRun: boolean,
+) {
+  if (startsNewRun && nextState.run.state === 'starting') {
+    if (nextState.run.intent.visualizationCheck !== undefined) return true
+  }
+  const previousIds = new Set(state.followUpQueue.items.map((item) => item.id))
+  return nextState.followUpQueue.items.some(
+    (item) => !previousIds.has(item.id) && item.intent.visualizationCheck !== undefined,
+  )
+}
+
 function executeMutation(
   sql: SqlClient.SqlClient,
   input: Parameters<SessionControlRepositoryShape['executeMutation']>[0],
@@ -196,8 +211,14 @@ function executeMutation(
         })
         if (admittedDecision.accepted) {
           yield* persistAndRecordStop(sql, state, admittedDecision.state, input.callerId, now)
-          // A Hive wake is the Host acting for the caller, not the parent answering a Worker.
-          if (!startsWake) {
+          // A Hive wake or Visualization check fix is the Host acting for the caller, not the
+          // parent answering a Worker.
+          const isHostVisualizationCheck = isHostVisualizationCheckMutation(
+            state,
+            admittedDecision.state,
+            startsNewRun,
+          )
+          if (!startsWake && !isHostVisualizationCheck) {
             yield* clearWorkerRequestOnAnswer(sql, {
               workerSessionId: targetScope,
               callerId: input.callerId,

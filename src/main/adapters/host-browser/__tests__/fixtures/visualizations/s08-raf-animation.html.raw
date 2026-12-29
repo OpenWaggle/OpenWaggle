@@ -1,0 +1,6 @@
+<div id="s08"><div class="dot" style="width:20px;height:20px;border-radius:50%;background:var(--viz-series-1);position:relative"></div></div>
+<script>
+const dot = document.querySelector('#s08 .dot'); let t = 0;
+function tick() { t += 1; dot.style.left = (Math.sin(t / 30) * 200 + 200) + 'px'; requestAnimationFrame(tick); }
+requestAnimationFrame(tick);
+</script>

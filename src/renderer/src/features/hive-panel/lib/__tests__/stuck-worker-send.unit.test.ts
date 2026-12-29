@@ -33,6 +33,17 @@ describe("the text a stuck Worker card's Retry sends again", () => {
     ).toBeNull()
   })
 
+  it('does not send the Host’s Visualization check fix message again', () => {
+    expect(
+      lastUserMessageText([
+        message('u1', 'user', 'Chart the revenue'),
+        message('fix-1', 'user', 'Visualization check failed: Chart', {
+          visualizationCheck: { sources: [{ sourcePath: '/work/chart.html' }] },
+        }),
+      ]),
+    ).toBeNull()
+  })
+
   it("is nothing when the last message is a Change request watch's", () => {
     expect(
       lastUserMessageText([

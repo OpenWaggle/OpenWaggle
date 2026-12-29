@@ -12,6 +12,7 @@ import type { AgentExtensionCommand } from '@shared/types/extension-command'
 import type { SupportedModelId } from '@shared/types/llm'
 import type { SessionDetail } from '@shared/types/session'
 import type { SessionCapability } from '@shared/types/session-capability'
+import type { MessageVisualizationCheckOrigin } from '@shared/types/visualization-check'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import type { WaggleConfig, WaggleStreamMetadata, WaggleTurnEvent } from '@shared/types/waggle'
 import { Context, type Effect } from 'effect'
@@ -71,6 +72,8 @@ export interface AgentKernelRunInput {
   readonly scheduledTask?: MessageScheduledTaskOrigin
   /** The Change request watch whose wake sent this Run's request, recorded with its prompt message. */
   readonly changeRequestWatch?: MessageChangeRequestWatchOrigin
+  /** The failed Visualization check whose automatic Follow-up sent this Run's request, recorded with its prompt message. */
+  readonly visualizationCheck?: MessageVisualizationCheckOrigin
   /** Prompt with the Host's Hive wake message instead of a user message (`hive-wake-prompt.ts`). */
   readonly hiveWake?: true
   readonly peerAgentReports?: readonly PeerAgentReportContext[]

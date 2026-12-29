@@ -226,4 +226,57 @@ describe('Follow-up edit holds in SQLite', () => {
       followUpId: FOLLOW_UP,
     })
   })
+
+  // Regression: queueListEditFields must decode visualizationCheck provenance and report
+  // Host-authored Visualization check fix Follow-ups as non-editable even for the desktop user.
+  it('reports visualizationCheck Follow-ups as non-editable in queue-list and rejects edit begin', async () => {
+    const result = await Effect.runPromise(
+      Effect.gen(function* () {
+        yield* activeRunWithQueuedFollowUp
+        const sql = yield* SqlClient.SqlClient
+        const marker = { round: 1, sources: [{ sourcePath: '/work/chart.html' }] }
+        const intent = {
+          text: 'Visualization check failed',
+          attachmentIds: [],
+          callerId: USER,
+          acceptedAt: 2,
+          idempotencyKey: 'visualization-check:run-1',
+          visualizationCheck: marker,
+        }
+        yield* sql`
+          INSERT INTO session_follow_ups (
+            id, session_id, position, delivery_state, intent_json, created_at, updated_at
+          ) VALUES (
+            ${'follow-up-viz'}, ${SESSION}, ${1}, ${'pending'}, ${JSON.stringify(intent)}, ${2}, ${2}
+          )
+        `
+        const queue = yield* readQueue(
+          sql,
+          {
+            contractVersion: 2,
+            requestId: 'queue-viz',
+            query: { operation: 'queue-list', sessionId: SESSION, includeBodies: true },
+          },
+          { callerId: USER, desktopUser: true },
+        )
+        const began = yield* edit({
+          operation: 'queue-edit-begin',
+          sessionId: SESSION,
+          followUpId: 'follow-up-viz',
+        })
+        return { queue, began }
+      }).pipe(Effect.provide(layer('viz-non-editable.sqlite'))),
+    )
+
+    expect(result.queue.outcome).toMatchObject({
+      operation: 'queue-list',
+      items: expect.arrayContaining([
+        expect.objectContaining({ followUpId: 'follow-up-viz', editable: false }),
+      ]),
+    })
+    expect(result.began.outcome).toMatchObject({
+      effect: 'rejected',
+      code: 'follow_up_not_editable',
+    })
+  })
 })

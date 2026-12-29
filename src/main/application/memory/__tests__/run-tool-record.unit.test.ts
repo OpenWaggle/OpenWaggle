@@ -59,6 +59,7 @@ describe('the record of what a Run used (#622 decision 15)', () => {
       sessionId: 'chat-1',
       hiveWake: false,
       changeRequestWatchWake: false,
+      visualizationCheckWake: false,
     })
     expect(record.outsideContent()).toBeNull()
     record.observe(toolStart('read', { path: 'a.md' }))
@@ -73,6 +74,7 @@ describe('the record of what a Run used (#622 decision 15)', () => {
       sessionId: 'chat-1',
       hiveWake: false,
       changeRequestWatchWake: false,
+      visualizationCheckWake: false,
     })
     const args = { action: 'search', query: 'Lisbon' }
     record.observe(toolStart('hive', args))
@@ -88,6 +90,7 @@ describe('the record of what a Run used (#622 decision 15)', () => {
       sessionId: 'chat-1',
       hiveWake: false,
       changeRequestWatchWake: false,
+      visualizationCheckWake: false,
     })
     delivered.resultsDelivered([])
     expect(delivered.outsideContent()).toBeNull()
@@ -98,6 +101,7 @@ describe('the record of what a Run used (#622 decision 15)', () => {
         sessionId: 'chat-1',
         hiveWake: true,
         changeRequestWatchWake: false,
+        visualizationCheckWake: false,
       }).outsideContent(),
     ).toEqual({ kind: 'worker-result' })
   })
@@ -158,6 +162,56 @@ describe('the record of what a Run used (#622 decision 15)', () => {
       watchWake ? ['This turn read from source control, so a save needs your OK.'] : [],
     )
     await expect(decided).resolves.toEqual(watchWake ? { kind: 'approved' } : { kind: 'go-ahead' })
+    observers.dispose()
+  })
+
+  // Regression: a Visualization check fix Run's prompt quotes untrusted errors and URLs from
+  // rendered pages, so save_note must require user approval from the start of the Run.
+  it('taints outsideContent and asks before saving a note on a visualizationCheck fix Run', async () => {
+    const sessionId = SessionId('project-viz')
+    const cards: AgentLoopConfirmInteraction[] = []
+    const observers = createAgentRunObservers(
+      {
+        sessionId,
+        runId: 'run-viz-fix',
+        visualizationCheck: {
+          sources: [{ sourcePath: '/work/chart.html', title: 'Chart' }],
+        },
+        onEvent: (event) => {
+          if (event.type !== 'agent_interaction_request') return
+          if (event.interaction.kind === 'confirm') cards.push(event.interaction)
+        },
+      },
+      [],
+    )
+    const approval = createNoteMutationApproval({
+      sessionId,
+      runId: 'run-viz-fix',
+      outsideContent: observers.toolRecord.outsideContent,
+      askEverySave: false,
+      onEvent: observers.onEvent,
+      signal: new AbortController().signal,
+    })
+
+    const decided = approval.decide({ kind: 'save', text: 'Remember this.' })
+    for (const card of cards) {
+      submitAgentLoopInteractionResponse(
+        {
+          sessionId,
+          runId: 'run-viz-fix',
+          interactionId: card.interactionId,
+          kind: 'confirm',
+          response: { kind: 'confirm', accepted: true },
+        },
+        { respondent: 'person' },
+      )
+    }
+
+    expect(observers.toolRecord.outsideContent()).toEqual({ kind: 'visualization-check' })
+    expect(cards.map((card) => card.note?.reason)).toEqual([
+      'This turn checked a visualization, so a save needs your OK.',
+    ])
+    await expect(decided).resolves.toEqual({ kind: 'approved' })
     observers.dispose()
   })
 })

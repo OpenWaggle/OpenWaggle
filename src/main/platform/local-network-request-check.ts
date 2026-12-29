@@ -9,7 +9,7 @@ import {
   isLocalNetworkAddress,
   isLocalNetworkHostname,
 } from '@shared/utils/local-network-address'
-import { type HostnameResolver, resolveHostname } from '../../platform/dns-lookup'
+import { type HostnameResolver, resolveHostname } from './dns-lookup'
 
 const CHECKED_PROTOCOLS = new Set(['http:', 'https:', 'ws:', 'wss:'])
 const VERDICT_TTL_MS = 30_000

@@ -9,7 +9,7 @@ export async function promptPiSession(
   model: PiModel,
   payload: HydratedAgentSendPayload,
   /**
-   * The Scheduled task or Change request watch whose wake sent this prompt, recorded with its
+   * The Scheduled task, Change request watch or failed Visualization check whose wake sent this prompt, recorded with its
    * display projection.
    */
   origin?: UserInputOrigin,

@@ -28,6 +28,7 @@ export function getVisibleForkTargets(workspace: SessionWorkspace | null) {
     // The Host's Hive wake notice is not a message the user wrote, and Pi cannot fork there.
     if (entry.node.kind !== 'user_message' || message?.role !== 'user') continue
     if (entry.node.hiveWake || message.metadata?.hiveWake) continue
+    if (message.metadata?.visualizationCheck) continue
 
     const text = messageText(message)
     if (text) {

@@ -31,6 +31,7 @@ export interface RunToolRecord {
 const WORKER_RESULT: OutsideContent = { kind: 'worker-result' }
 const PROVIDER_NOTES: OutsideContent = { kind: 'memory-provider' }
 const SOURCE_CONTROL: OutsideContent = { kind: 'source-control' }
+const VISUALIZATION_CHECK: OutsideContent = { kind: 'visualization-check' }
 
 function observedContent(event: AgentTransportEvent, ownSessionId: string) {
   if (event.type === 'tool_execution_start') {
@@ -51,9 +52,11 @@ function observedContent(event: AgentTransportEvent, ownSessionId: string) {
 function openingContent(input: {
   readonly hiveWake: boolean
   readonly changeRequestWatchWake: boolean
+  readonly visualizationCheckWake: boolean
 }) {
   if (input.hiveWake) return WORKER_RESULT
   if (input.changeRequestWatchWake) return SOURCE_CONTROL
+  if (input.visualizationCheckWake) return VISUALIZATION_CHECK
   return null
 }
 
@@ -67,6 +70,11 @@ export function createRunToolRecord(input: {
    * reviews and CI logs, which strangers may have written (ADR 0101).
    */
   readonly changeRequestWatchWake: boolean
+  /**
+   * A Host Visualization check fix Follow-up started the Run; its prompt quotes errors and URLs
+   * collected from rendered pages, which are untrusted data (ADR 0111).
+   */
+  readonly visualizationCheckWake: boolean
 }) {
   let first = openingContent(input)
   const record: RunToolRecord = {

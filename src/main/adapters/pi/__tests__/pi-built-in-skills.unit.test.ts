@@ -33,6 +33,10 @@ describe('OpenWaggle built-in skills and Usage statistics', () => {
     const skillPath = await ensurePiVisualizeSkill(agentDirectory)
 
     expect(piSkillReadIdentifier(skillPath)).toBe(VISUALIZE_SKILL_NAME)
+    // A reference read on demand is not a skill load, so it never counts as a second one.
+    expect(
+      piSkillReadIdentifier(path.join(path.dirname(skillPath), 'references', 'charts.md')),
+    ).toBeUndefined()
     expect(piSkillCommandIdentifier(`/skill:${VISUALIZE_SKILL_NAME} draw it`)).toBe(
       VISUALIZE_SKILL_NAME,
     )

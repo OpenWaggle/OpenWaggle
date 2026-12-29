@@ -38,6 +38,7 @@ function preflightTitle(
   text: string,
   messages: SessionDetail['messages'] = [],
   attachments: readonly PreparedAttachment[] = [],
+  extra: Partial<Parameters<typeof loadAgentRunPreflight>[0]> = {},
 ) {
   state.messages = messages
   const assignProvisionalTitle = vi.fn(() => Effect.succeed(true))
@@ -66,6 +67,7 @@ function preflightTitle(
         sessionId: SessionId('session-1'),
         model: SupportedModelId('fake/fake-model'),
         payload: { text, attachments },
+        ...extra,
       }),
       quietRunMemoryContext(),
     ).pipe(Effect.provide(layer)),
@@ -108,5 +110,15 @@ describe("a Session's first message and its title", () => {
     const { titled } = await preflightTitle('Now review the migration', commandTurn)
 
     expect(titled).toBe(true)
+  })
+
+  // Regression: a Host-authored Visualization check fix prompt must not title an untitled Session.
+  it('is not titled from a Host-authored visualizationCheck fix Run', async () => {
+    const { result, titled } = await preflightTitle('Visualization check failed: Chart', [], [], {
+      visualizationCheck: { sources: [{ sourcePath: '/work/chart.html', title: 'Chart' }] },
+    })
+
+    expect(result).toMatchObject({ ok: true })
+    expect(titled).toBe(false)
   })
 })

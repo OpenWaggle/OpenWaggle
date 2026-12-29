@@ -12,6 +12,7 @@ import {
 } from '@shared/types/brand'
 import { memoryTranscriptMarkerSchema } from './memory'
 import { messageChangeRequestWatchOriginSchema } from './change-request-watch'
+import { messageVisualizationCheckOriginSchema } from './visualization-check'
 import { messageScheduledTaskOriginSchema } from './message-scheduled-task-origin'
 import { nestedToolCallsSchema } from './nested-tool-calls'
 import { jsonValueSchema, preparedAttachmentSchema } from './validation'
@@ -113,6 +114,8 @@ export const messageMetadataSchema = Schema.Struct({
   scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
   /** A message a Change request watch delivered: the Host wrote it, not a person. */
   changeRequestWatch: Schema.optionalKey(messageChangeRequestWatchOriginSchema),
+  /** A message the Host sent after its own Visualization check of a reply failed (ADR 0111). */
+  visualizationCheck: Schema.optionalKey(messageVisualizationCheckOriginSchema),
   /**
    * The notice of a Hive wake: the Host started this Run because Worker updates reached an idle
    * parent. Its row holds the Host's notice text, never anything the user wrote.

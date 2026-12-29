@@ -1,0 +1,14 @@
+# App and UI mockups
+
+Read this to preview, explain or explore a proposed interface, an app screen, a dialog or a component.
+
+- "In the widget" means the in-conversation visualization, not a widget inside the product shown.
+- Use product and platform context already in the conversation. Do not search the project to render a mockup. Match the product's chrome, navigation, typography, colors and content. When its design is unavailable, infer one from the platform and request.
+- Never use the visualization CSS variables or classes inside a mockup (`--card`, `--font-size-base`, `.card`, `.btn`). Define root-scoped, product-specific colors, typography, surfaces and controls. This overrides the general theme guidance in the core skill.
+- Keep only the surrounding conversation surface transparent. Give product windows, cards, menus and popovers opaque backgrounds, and stack overlays above the product content.
+- Follow the host's active appearance with product-specific `light-dark(<light>, <dark>)` colors unless a fixed theme is requested.
+- Contained mockup: frame a component, dialog, small feature or mobile screen as a compact product surface at the normal width. Stack separate self-contained views vertically.
+- Full-page mockup: render a desktop window, application shell or page at full width, without an additional visualization card, and request `mode: "wide"` in `visualize_preview` so the reference carries it (up to 1,024px in an expandable inline surface).
+- Put app-wide navigation and pickers in the app chrome and local controls in their component. Omit single-option pickers. Show realistic states, not invented dashboards, filler cards or oversized icons.
+- Use semantic controls, realistic spacing and restrained chrome. Never fake product screenshots when inspectable UI is needed.
+- Icons: see Icons in `references/interaction.md`.
