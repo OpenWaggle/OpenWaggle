@@ -42,6 +42,20 @@ const SESSIONS = [
     id: SessionId('session-1'),
     title: 'Existing session',
     projectPath: OPENWAGGLE,
+    createdAt: 3,
+    updatedAt: 4,
+  },
+  {
+    id: SessionId('session-beta'),
+    title: 'Beta work',
+    projectPath: '/repo/zebra',
+    createdAt: 2,
+    updatedAt: 3,
+  },
+  {
+    id: SessionId('session-aardvark'),
+    title: 'Aardvark work',
+    projectPath: '/repo/aardvark',
     createdAt: 1,
     updatedAt: 2,
   },
@@ -49,7 +63,13 @@ const SESSIONS = [
 
 /** Beta's first session is newer than OpenWaggle's, so the date orders tell them apart. */
 const DATED_SESSIONS = [
-  ...SESSIONS,
+  {
+    id: SessionId('session-1'),
+    title: 'Existing session',
+    projectPath: OPENWAGGLE,
+    createdAt: 1,
+    updatedAt: 2,
+  },
   {
     id: SessionId('session-2'),
     title: 'Beta session',

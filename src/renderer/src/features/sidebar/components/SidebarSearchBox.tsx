@@ -1,9 +1,10 @@
 import type { ShortcutBinding } from '@shared/types/shortcuts'
-import { Search } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { useEffect, useRef } from 'react'
+import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
+import { Button } from '@/shared/ui/Button'
 import type { SidebarSearchKey } from '../model'
 import { useSidebarFilterStore } from '../state/sidebar-filter-store'
-import { SidebarActionRow, SidebarShortcutBadge } from './SidebarActionRow'
 
 /** Mod+F, registered directly by `useSidebarSearchShortcut` and reserved in `RESERVED_SHORTCUT_KEYS`. */
 const SEARCH_SHORTCUT: ShortcutBinding = { key: 'F', mod: true }
@@ -23,7 +24,7 @@ export interface SidebarSearchCombobox {
   readonly listboxId: string
   /** The DOM id of the highlighted option, or null when none is. */
   readonly activeOptionId: string | null
-  /** The search list is on screen in place of the sections. */
+  /** The search list is on screen in place of the session sections. */
   readonly expanded: boolean
   readonly onListKey: (key: SidebarSearchKey) => void
 }
@@ -37,87 +38,18 @@ export interface SidebarSearchFieldModel {
 }
 
 /**
- * The Search action row, which becomes the text field in place (ADR 0093, decision 10).
+ * Always-visible compact Search combobox inside the sidebar's one-line toolbar.
  *
- * The row, Mod+F or a State chip opens the field and focuses it. Escape clears the query and the
- * chip, closes the field and puts the row back with focus on it, which brings the sections back.
- * Leaving an empty field puts the row back too; a field holding a query or opened by a chip stays,
- * because its list is still on screen.
+ * Mod+F or a State chip focuses and selects it via `focusRequest`. While it holds a query or a
+ * State chip is active, the ranked search list replaces the session sections below the toolbar,
+ * and arrows, Enter and Escape act on that list. Escape clears the query and chip and blurs the
+ * field.
  */
-export function SidebarSearchRow({ search }: { readonly search: SidebarSearchFieldModel }) {
-  const searchOpen = useSidebarFilterStore((state) => state.searchOpen)
-  const requestFocus = useSidebarFilterStore((state) => state.requestFocus)
-  const closeSearch = useSidebarFilterStore((state) => state.closeSearch)
-  const clearSearch = useSidebarFilterStore((state) => state.clear)
-  const rowRef = useRef<HTMLButtonElement>(null)
-  // Escape returns focus to the row; a click elsewhere leaves focus where it went.
-  const focusRowOnClose = useRef(false)
-  const open = searchOpen || search.value !== '' || search.stateActive
-
-  useEffect(() => {
-    if (open || !focusRowOnClose.current) return
-    focusRowOnClose.current = false
-    rowRef.current?.focus()
-  }, [open])
-
-  if (!open) {
-    return (
-      <SidebarActionRow
-        ref={rowRef}
-        label="Search"
-        shortcut={SEARCH_SHORTCUT}
-        icon={Search}
-        onClick={requestFocus}
-      />
-    )
-  }
-
-  return (
-    <SidebarSearchField
-      value={search.value}
-      onChange={search.onChange}
-      combobox={search.combobox}
-      onEscape={() => {
-        focusRowOnClose.current = true
-        clearSearch()
-        closeSearch()
-      }}
-      onLeaveEmpty={closeSearch}
-    />
-  )
-}
-
-/**
- * The field: Sidebar search's text, through `sidebar-filter-store`. While it holds a query the
- * ranked list takes the place of the sections, and the arrows, Enter and Escape act on that list.
- *
- * Its metrics fit the row it replaces, a 30px field with the shortcut hint on the right, so
- * opening it moves nothing below it.
- */
-function SidebarSearchField({
-  value,
-  onChange,
-  combobox,
-  onEscape,
-  onLeaveEmpty,
-}: {
-  readonly value: string
-  readonly onChange: (value: string) => void
-  readonly combobox: SidebarSearchCombobox
-  readonly onEscape: () => void
-  readonly onLeaveEmpty: () => void
-}) {
+export function SidebarSearchInput({ search }: { readonly search: SidebarSearchFieldModel }) {
   const inputRef = useRef<HTMLInputElement>(null)
   const focusRequest = useSidebarFilterStore((state) => state.focusRequest)
+  const clearSearch = useSidebarFilterStore((state) => state.clear)
 
-  /*
-   * The field focuses itself when asked, rather than the shortcut reaching across the tree for it.
-   *
-   * The shortcut used to query the DOM inside a requestAnimationFrame, which raced the sidebar
-   * mounting and flaked under load. Owning focus here means the effect cannot run before the input
-   * exists, because the input is what runs it. The request that opened the field is the one it
-   * mounts with, so the field opens focused.
-   */
   useEffect(() => {
     if (focusRequest === 0) return
     inputRef.current?.focus()
@@ -127,41 +59,61 @@ function SidebarSearchField({
   return (
     <div
       data-qa="sidebar-search"
-      className="sidebar-search no-drag flex h-7.5 items-center gap-2 rounded-md border border-border-light bg-bg px-2 text-text-tertiary"
+      className="sidebar-search no-drag flex h-7.5 min-w-0 flex-1 items-center gap-1.5 rounded-md border border-transparent bg-bg-tertiary px-2 text-text-tertiary transition-colors focus-within:border-border-light focus-within:bg-bg focus-within:text-text-primary hover:bg-bg-hover"
     >
-      <Search className="size-3.5 flex-none" />
+      <Search aria-hidden="true" className="size-3.5 flex-none" />
       <input
         ref={inputRef}
         type="text"
         role="combobox"
         aria-autocomplete="list"
-        aria-expanded={combobox.expanded}
-        aria-controls={combobox.expanded ? combobox.listboxId : undefined}
-        aria-activedescendant={combobox.activeOptionId ?? undefined}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onBlur={(event) => {
-          if (event.currentTarget.value === '') onLeaveEmpty()
-        }}
+        aria-expanded={search.combobox.expanded}
+        aria-controls={search.combobox.expanded ? search.combobox.listboxId : undefined}
+        aria-activedescendant={search.combobox.activeOptionId ?? undefined}
+        value={search.value}
+        onChange={(event) => search.onChange(event.target.value)}
         onKeyDown={(event) => {
           // During an IME composition these keys pick and confirm the text, not a row.
           if (event.nativeEvent.isComposing) return
           if (isListKey(event.key)) {
-            if (!combobox.expanded) return
+            if (!search.combobox.expanded) return
             event.preventDefault()
-            combobox.onListKey(event.key)
+            search.combobox.onListKey(event.key)
             return
           }
           if (event.key !== 'Escape') return
           event.preventDefault()
           event.stopPropagation()
-          onEscape()
+          clearSearch()
+          inputRef.current?.blur()
         }}
         aria-label="Search sessions"
-        placeholder="Search sessions…"
-        className="min-w-0 flex-1 border-0 bg-transparent text-xs text-text-primary outline-none placeholder:text-text-tertiary"
+        placeholder="Search"
+        className="w-0 min-w-0 flex-1 border-0 bg-transparent text-xs text-text-primary outline-none placeholder:text-text-muted"
       />
-      <SidebarShortcutBadge shortcut={SEARCH_SHORTCUT} />
+      {search.value !== '' || search.stateActive ? (
+        <Button
+          variant="unstyled"
+          type="button"
+          aria-label="Clear search"
+          title="Clear search"
+          onClick={() => {
+            clearSearch()
+            inputRef.current?.focus()
+          }}
+          className="grid size-4 flex-none place-items-center rounded text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-primary"
+        >
+          <X aria-hidden="true" className="size-3" />
+        </Button>
+      ) : (
+        <span
+          data-qa="sidebar-kb"
+          aria-hidden="true"
+          className="flex-none rounded border border-border-light bg-bg-secondary px-1 py-0.5 font-mono text-xs text-text-muted leading-none"
+        >
+          {formatShortcutBinding(SEARCH_SHORTCUT)}
+        </span>
+      )}
     </div>
   )
 }

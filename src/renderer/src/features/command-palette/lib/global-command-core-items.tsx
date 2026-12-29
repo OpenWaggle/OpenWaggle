@@ -36,6 +36,7 @@ export interface CoreCommandActions {
   readonly openBuiltInPanel: (panel: 'diff' | 'session-tree') => void
   readonly openCommandSurface: (surface: 'content' | 'files') => void
   readonly openFeedbackModal: () => void
+  readonly openNewSessionModal: () => void
   readonly requestSessionCommand: (command: 'clone-session' | 'fork-session') => void
   readonly routeToSession: (id: string) => void
   /** Reads a Session ahead of opening it, for a highlighted Session item. */
@@ -94,7 +95,6 @@ function createFileSearchItems(
 }
 
 function createProjectItems(
-  projectPath: string | null,
   settings: Settings,
   actions: CoreCommandActions,
   workspace: CoreCommandWorkspace,
@@ -103,12 +103,11 @@ function createProjectItems(
     {
       id: 'new-session',
       label: 'New session',
-      // With no project open, New session starts a Chat (ADR 0076).
-      description: projectPath ? 'Start in the active project' : 'Start a chat',
+      description: 'Choose a project or start a chat',
       icon: <MessageSquarePlus className="size-3.5" />,
       section: 'Create',
       trailing: formatShortcutBinding(settings.shortcutBindings['chat.new']),
-      action: () => actions.finish(() => actions.newSession(projectPath)),
+      action: () => actions.finish(actions.openNewSessionModal),
     },
     {
       id: 'new-session-other-project',
@@ -257,14 +256,13 @@ function createViewAndOpenItems(settings: Settings, actions: CoreCommandActions)
 }
 
 export function createCoreCommandItems(
-  projectPath: string | null,
   settings: Settings,
   actions: CoreCommandActions,
   sessionLink: SessionLinkCommandContext = NO_SESSION_LINK,
   workspace: CoreCommandWorkspace = NOT_A_CHAT,
 ) {
   return [
-    ...createProjectItems(projectPath, settings, actions, workspace),
+    ...createProjectItems(settings, actions, workspace),
     ...createSessionItems(actions),
     ...createSessionLinkItems(sessionLink, settings, actions),
     ...createViewAndOpenItems(settings, actions),

@@ -74,13 +74,13 @@ export async function captureSidebar(context: CaptureContext) {
   }
 }
 
-/** Search with a word typed: the field in place of its row, and the ranked list below it. */
+/** Search with a word typed: the toolbar's always-visible field and the ranked list below it. */
 export async function captureSidebarSearch(context: CaptureContext) {
   const { page } = context
   const nav = sidebar(page)
-  await nav.getByRole('button', { name: 'Search', exact: true }).click()
   const field = nav.getByRole('combobox', { name: 'Search sessions' })
   await field.waitFor({ timeout: UI_TIMEOUT_MS })
+  await field.focus()
   await field.fill(SEARCH_QUERY)
   const list = nav.getByRole('listbox', { name: 'Sessions' })
   await list.getByRole('option').first().waitFor({ timeout: UI_TIMEOUT_MS })
@@ -89,16 +89,14 @@ export async function captureSidebarSearch(context: CaptureContext) {
     await shootRegion(context, 'sidebar-search.png', () =>
       sidebarSpan(
         page,
-        nav.getByRole('button', { name: 'New session', exact: true }),
+        nav.locator('[data-qa="sidebar-toolbar"]'),
         list.getByRole('option').last(),
       ),
     )
   } finally {
     await field.focus()
     await page.keyboard.press('Escape')
-    await nav
-      .getByRole('button', { name: 'Search', exact: true })
-      .waitFor({ timeout: UI_TIMEOUT_MS })
+    await list.waitFor({ state: 'hidden', timeout: UI_TIMEOUT_MS })
   }
 }
 

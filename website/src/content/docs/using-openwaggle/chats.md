@@ -18,14 +18,14 @@ OpenWaggle tells the agent in a chat to say what it changed outside the chat's f
 
 ## Start a chat
 
-1. Choose **New chat** at the top of the sidebar, under **New session**, or press `Cmd+Option+N` on macOS or `Ctrl+Alt+N` on Windows and Linux.
+1. Click **+** on the **Chats** heading, choose **No project (New chat)** in the **New session** picker, or press `Cmd+Option+N` on macOS or `Ctrl+Alt+N` on Windows and Linux.
 2. Type your message and send it.
 
 OpenWaggle doesn't ask for a folder. When you send the first message, it creates one for the chat in `~/.openwaggle/chats/`, named from the date, the first words of your message and a short code, such as `2026-12-04-split-the-rent-bill-3f9a2c1d`. A message with no Latin letters or digits gets the word `chat` instead. [Data locations](/docs/reference/data-locations#chat-folders) has the exact rule. The folder keeps that name when you rename the chat.
 
 The sidebar lists chats under **Chats**, below **Projects** unless you swap the two. A chat you pin moves to **Pinned**, like any session. [The sidebar](/docs/using-openwaggle/sidebar) explains how to swap the sections and how tall **Chats** grows. When no project is open, OpenWaggle starts on a new chat.
 
-While a chat is open, no project is open, so **New session** starts another chat. To start a session in a project, hover over the project's name in the sidebar and click its **+**, or choose **New session in a project** in the command palette.
+While a chat is open, no project is open, so Shift+clicking **New session** starts another chat. Clicking **New session** in the toolbar (or pressing `Cmd+N` on macOS or `Ctrl+N` on Windows and Linux) opens the project picker so you can choose any project or start a new chat.
 
 A chat uses your app-wide settings: the default model and access mode, and your global skills, MCP servers and Pi packages. Project settings and project instructions don't apply to it.
 

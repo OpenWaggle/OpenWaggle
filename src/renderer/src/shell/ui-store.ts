@@ -85,6 +85,7 @@ interface UIState {
   commandSurface: CommandSurface
   chatCommandRequest: ChatCommandRequest | null
   feedbackModalOpen: boolean
+  newSessionModalOpen: boolean
   feedbackErrorContext: AgentErrorInfo | null
   feedbackCooldownActive: boolean
   githubStarPromptPhase: GitHubStarPromptPhase
@@ -122,6 +123,8 @@ interface UIState {
   clearChatCommandRequest: (id: number) => void
   openFeedbackModal: (errorContext?: AgentErrorInfo) => void
   closeFeedbackModal: () => void
+  openNewSessionModal: () => void
+  closeNewSessionModal: () => void
   startFeedbackCooldown: () => void
   setGitHubStarPromptPhase: (phase: GitHubStarPromptPhase) => void
   setLastRightSidebarPanel: (panel: RightSidebarPanel) => void
@@ -180,11 +183,11 @@ function createSidebarActions(
   }
 }
 
-export const useUIStore = create<UIState>((set, get) => ({
+const INITIAL_UI_STATE = {
   sidebarOpen: true,
   sidebarMobileOpen: false,
   terminalOpen: false,
-  activeView: 'chat',
+  activeView: 'chat' as const,
   diffRefreshKey: 0,
   toastMessage: null,
   toastData: null,
@@ -192,12 +195,17 @@ export const useUIStore = create<UIState>((set, get) => ({
   commandSurface: null,
   chatCommandRequest: null,
   feedbackModalOpen: false,
+  newSessionModalOpen: false,
   feedbackErrorContext: null,
   feedbackCooldownActive: false,
-  githubStarPromptPhase: 'hidden',
-  lastRightSidebarPanel: 'diff',
+  githubStarPromptPhase: 'hidden' as const,
+  lastRightSidebarPanel: 'diff' as const,
   resourceViewer: null,
   workspaceTreeOpen: true,
+}
+
+export const useUIStore = create<UIState>((set, get) => ({
+  ...INITIAL_UI_STATE,
 
   ...createSidebarActions(set, get),
 
@@ -276,6 +284,14 @@ export const useUIStore = create<UIState>((set, get) => ({
 
   closeFeedbackModal() {
     set({ feedbackModalOpen: false, feedbackErrorContext: null })
+  },
+
+  openNewSessionModal() {
+    set({ newSessionModalOpen: true, commandSurface: null })
+  },
+
+  closeNewSessionModal() {
+    if (get().newSessionModalOpen) set({ newSessionModalOpen: false })
   },
 
   startFeedbackCooldown() {

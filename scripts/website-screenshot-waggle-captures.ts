@@ -174,7 +174,8 @@ export const WAGGLE_SCENARIO: ModelScenario = {
 }
 
 async function startWaggleRun(page: Page) {
-  await page.getByRole('button', { name: 'New session' }).first().click()
+  const newSession = page.getByRole('button', { name: 'New session' }).first()
+  await newSession.click({ modifiers: ['Shift'] })
   const input = page.getByRole('textbox', { name: 'Message input' })
   await input.click()
   await page.keyboard.type('/')

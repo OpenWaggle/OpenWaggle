@@ -142,7 +142,6 @@ export function GlobalCommandPalette({
   })
   const listed = [
     ...createCoreCommandItems(
-      projectPath,
       settings,
       actions,
       {

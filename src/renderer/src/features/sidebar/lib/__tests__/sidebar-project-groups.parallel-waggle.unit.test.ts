@@ -48,8 +48,6 @@ const groups = [
 function build(sortMode: 'recent' | 'name' = 'recent') {
   return buildSidebarProjectGroups({
     sessions,
-    currentProjectPath: PROJECT,
-    recentProjects: [],
     sortMode,
     parallelWaggleGroups: groups,
   })

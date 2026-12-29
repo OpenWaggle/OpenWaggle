@@ -18,11 +18,13 @@ import { CHATS_HEIGHT_STORED_MAX_PX } from '../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SidebarChatsResizeHandle } from './SidebarChatsResizeHandle'
 import { SidebarChatsSection } from './SidebarChatsSection'
-import { SidebarProjectsHeader } from './SidebarNavigation'
+import { SidebarProjectsHeader, SidebarToolbar } from './SidebarNavigation'
 import { SidebarPagesSection } from './SidebarPagesSection'
 import { SidebarPinnedSection } from './SidebarPinnedSection'
 import { SidebarProjectList } from './SidebarProjectList'
 import { SidebarScroller } from './SidebarScroller'
+import type { SidebarSearchFieldModel } from './SidebarSearchBox'
+import { type SidebarSearchListbox, SidebarSearchResults } from './SidebarSearchResults'
 
 type SidebarController = ReturnType<typeof useSidebarController>
 
@@ -36,19 +38,31 @@ interface SidebarSectionsProps {
   readonly controller: SidebarController
   readonly actions: SidebarSectionActions
   readonly renderState: SidebarProjectRenderState
+  readonly search: {
+    readonly field: SidebarSearchFieldModel
+    readonly listbox: SidebarSearchListbox
+  }
 }
 
 /**
- * The sidebar's sections between the action rows and Settings (ADR 0093): Pages, Pinned,
- * then Projects and Chats in the person's order. Each keeps its own height and scrolls inside
- * itself; Projects takes the spare height, and `useSidebarSectionLayout` decides how much the
- * others take, by the short-window rule. Folded Projects gives the spare height to Chats, which
- * then has no handle; the height dragged before stays stored for when Projects unfolds.
+ * The sidebar's sections between the title bar and Settings (ADR 0093): Pages on top, then the
+ * single-line Search + New session + Open project folder toolbar, then either the ranked Search
+ * results or Pinned, Projects and Chats in the person's order.
+ *
+ * Each list keeps its own height and scrolls inside itself; Projects takes the spare height, and
+ * `useSidebarSectionLayout` decides how much the others take by the short-window rule. Folded
+ * Projects gives the spare height to Chats, which then has no handle; the height dragged before
+ * stays stored for when Projects unfolds.
  *
  * This element takes the sidebar's spare height (`flex-1 min-h-0`) whatever it holds, which is
  * what makes measuring it safe: the sections it sizes cannot change the height it reports.
  */
-export function SidebarSections({ controller, actions, renderState }: SidebarSectionsProps) {
+export function SidebarSections({
+  controller,
+  actions,
+  renderState,
+  search,
+}: SidebarSectionsProps) {
   const sectionOrder = useSidebarViewStore((state) => state.sectionOrder)
   const chatsHeightPx = useSidebarViewStore((state) => state.chatsHeightPx)
   const setChatsHeightPx = useSidebarViewStore((state) => state.setChatsHeightPx)
@@ -77,8 +91,6 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
     hiveRootId: renderState.activeHiveRootId,
   }
   const minChatsPx = SIDEBAR_SQUEEZED_MIN_ROWS * rowPx.chats
-
-  // Keyed, so swapping the order moves the sections rather than remounting them.
   const projects = (
     <SidebarProjectsSection
       key="projects"
@@ -87,14 +99,12 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
       renderState={renderState}
     />
   )
-  // No handle with no Chat, a folded Chats, or a folded Projects: there is no height to drag.
   const handle = layout.chatsResizable ? (
     <SidebarChatsResizeHandle
       key="chats-resize"
       order={sectionOrder}
       heightPx={chatsHeightPx}
       minPx={minChatsPx}
-      // Before the sidebar is measured there is no room to keep, only the stored bound.
       maxPx={layout.chatsHeightLimitPx ?? CHATS_HEIGHT_STORED_MAX_PX}
       rowPx={rowPx.chats}
       onResize={setChatsHeightPx}
@@ -124,31 +134,60 @@ export function SidebarSections({ controller, actions, renderState }: SidebarSec
   return (
     <div ref={ref} data-qa="sidebar-sections" className="flex min-h-0 flex-1 flex-col">
       <SidebarPagesSection layout={layout} />
-      <SidebarPinnedSection
-        rows={controller.pinnedRows}
-        active={active}
-        visible={{ rows: layout.pinnedRows, rowPx: rowPx.pinned }}
-        sort={{
-          mode: controller.pinnedSortMode,
-          menuOpen: controller.pinnedSortMenuOpen,
-          onSetMenuOpen: controller.setPinnedSortMenuOpen,
-          onSetMode: controller.setPinnedSortMode,
+      <SidebarToolbar
+        search={search.field}
+        onNewSession={controller.handleNewSession}
+        onOpenProject={() => {
+          void controller.handleOpenProject()
         }}
-        displayProjectName={controller.displayProjectName}
-        sessionActions={actions.session}
-        workerAttentionOf={renderState.workerAttentionOf}
-        onReorder={controller.handleReorderPinnedSession}
       />
-      {sectionOrder === 'projects-first' ? [projects, handle, chats] : [chats, handle, projects]}
+      {/* While a query is set, one ranked list replaces only the session lists below the toolbar. */}
+      {controller.search.active ? (
+        <SidebarSearchResults
+          results={controller.search.results}
+          listbox={search.listbox}
+          activeSessionId={active.sessionId}
+          displayProjectName={controller.displayProjectName}
+          sessionActions={actions.session}
+          paging={{ hasMore: controller.search.hasMore, loadMore: controller.search.loadMore }}
+        />
+      ) : (
+        <>
+          <SidebarPinnedSection
+            rows={controller.pinnedRows}
+            active={active}
+            visible={{ rows: layout.pinnedRows, rowPx: rowPx.pinned }}
+            sort={{
+              mode: controller.pinnedSortMode,
+              menuOpen: controller.pinnedSortMenuOpen,
+              onSetMenuOpen: controller.setPinnedSortMenuOpen,
+              onSetMode: controller.setPinnedSortMode,
+            }}
+            displayProjectName={controller.displayProjectName}
+            sessionActions={actions.session}
+            workerAttentionOf={renderState.workerAttentionOf}
+            onReorder={controller.handleReorderPinnedSession}
+          />
+          {sectionOrder === 'projects-first'
+            ? [projects, handle, chats]
+            : [chats, handle, projects]}
+        </>
+      )}
     </div>
   )
+}
+
+interface SidebarProjectsSectionProps {
+  readonly controller: SidebarController
+  readonly actions: SidebarSectionActions
+  readonly renderState: SidebarProjectRenderState
 }
 
 /**
  * Projects: its heading, then the project groups, which take the spare height and scroll. Folded
  * by the person, it is its heading alone and takes no more height than that.
  */
-function SidebarProjectsSection({ controller, actions, renderState }: SidebarSectionsProps) {
+function SidebarProjectsSection({ controller, actions, renderState }: SidebarProjectsSectionProps) {
   const folded = useSidebarViewStore((state) => state.projectsFolded)
   const setFolded = useSidebarViewStore((state) => state.setProjectsFolded)
   const listId = useId()
@@ -163,9 +202,6 @@ function SidebarProjectsSection({ controller, actions, renderState }: SidebarSec
         fold={{ folded, onToggle: () => setFolded(!folded), controls: folded ? null : listId }}
         sortMenuOpen={controller.sortMenuOpen}
         sortMode={controller.sortMode}
-        onOpenProject={() => {
-          void controller.handleOpenProject()
-        }}
         onSetSortMenuOpen={controller.setSortMenuOpen}
         onSetSortMode={controller.setSortMode}
       />
@@ -186,7 +222,7 @@ function SidebarProjectsList({
   controller,
   actions,
   renderState,
-}: SidebarSectionsProps & { readonly listId: string }) {
+}: SidebarProjectsSectionProps & { readonly listId: string }) {
   return (
     <SidebarScroller
       id={listId}

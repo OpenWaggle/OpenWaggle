@@ -2,7 +2,7 @@ import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { SessionDeletionResult } from '@shared/types/chat-folder'
 import type { PinnedSession, SessionSummary } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
@@ -168,14 +168,10 @@ describe('Sidebar Chats (ADR 0076)', () => {
     expect(within(chatsSection()).queryByText('Fix provider scoping')).toBeNull()
   })
 
-  it('opens an empty Chat from New chat, with no project', async () => {
+  it('opens an empty Chat from the Chats heading New chat button, with no project', async () => {
     await renderSidebar()
 
-    // The action row. The Chats heading's "New chat" icon does the same (Sidebar.section-heads).
-    const actionRows = document.querySelectorAll<HTMLElement>('[data-qa="sidebar-primary-action"]')
-    const newChatRow = [...actionRows].find((row) => row.getAttribute('aria-label') === 'New chat')
-    expect(newChatRow).toBeDefined()
-    if (newChatRow !== undefined) await userEvent.click(newChatRow)
+    await userEvent.click(within(chatsSection()).getByRole('button', { name: 'New chat' }))
 
     expect(useChatStore.getState().draftSession).toEqual(
       expect.objectContaining({ projectPath: null }),
@@ -183,10 +179,10 @@ describe('Sidebar Chats (ADR 0076)', () => {
     expect(within(chatsSection()).getByRole('button', { name: 'Draft chat' })).toBeInTheDocument()
   })
 
-  // Decided in #577: while a Chat is open no project is open, so New session starts a Chat too,
-  // also while the saved project still names the project the person left (`composerProjectPath`).
+  // Clicking New session opens the project picker modal; Shift+click starts directly in the
+  // open context (a Chat while a Chat is open, whatever the saved project still names).
   it.each([null, PROJECT])(
-    'opens an empty Chat from New session while a Chat is open, with the saved project %s',
+    'opens an empty Chat on Shift+click of New session while a Chat is open, with the saved project %s',
     async (savedProjectPath) => {
       usePreferencesStore.setState((state) => ({
         settings: { ...state.settings, projectPath: savedProjectPath },
@@ -194,7 +190,7 @@ describe('Sidebar Chats (ADR 0076)', () => {
       useChatStore.setState({ activeSessionId: CHAT.id, activeSession: { ...CHAT, messages: [] } })
       await renderSidebar()
 
-      await userEvent.click(screen.getByRole('button', { name: 'New session' }))
+      fireEvent.click(screen.getByRole('button', { name: 'New session' }), { shiftKey: true })
 
       expect(useChatStore.getState().draftSession).toEqual(
         expect.objectContaining({ projectPath: null }),

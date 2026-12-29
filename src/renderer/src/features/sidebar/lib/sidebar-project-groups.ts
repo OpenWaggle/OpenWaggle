@@ -17,12 +17,6 @@ export interface SidebarProjectGroup {
   readonly firstSessionCreatedAt: number
   readonly latestUpdatedAt: number
   /**
-   * How many of this project's sessions are Pinned and therefore rendered in the
-   * Pinned section instead of here. Drives the group's empty-state hint when every
-   * session it has is pinned away (issue #97).
-   */
-  readonly hoistedPinnedCount: number
-  /**
    * Every session this project owns, whatever the sidebar is currently showing.
    *
    * `sessions` is what the tree renders: pinned rows hoisted into the Pinned section and hidden
@@ -52,8 +46,12 @@ export interface SidebarProjectGroups {
 
 interface BuildSidebarProjectGroupsInput {
   readonly sessions: readonly SessionSummary[]
-  readonly currentProjectPath: string | null
-  readonly recentProjects: readonly string[]
+  /**
+   * The project an open unsent draft targets, if any. A project with no unpinned sessions stays
+   * hidden from the sidebar unless it holds this draft, so picking a hidden project or adding a
+   * folder shows its Draft row until the person sends or leaves.
+   */
+  readonly draftProjectPath?: string | null
   readonly sortMode: SidebarSessionSortMode
   /**
    * Sessions rendered in the Pinned section, hoisted out of their project group so no
@@ -125,13 +123,16 @@ function addUniqueProjectPath(paths: string[], path: string | null) {
 }
 
 /**
- * Whether a Session is a Worker the sidebar leaves to the Hive panel. The window holds one only
- * when something read it by id, since the catalog page lists none (ADR 0051, amended 2026-12-22),
- * so a hidden Worker neither orders nor dates its project.
+ * Whether a Session is an unpinned Worker that the sidebar leaves to the Hive panel (ADR 0051).
+ * Shared with `new-session-projects.ts` so project row counts never drift from the sidebar.
  */
+export function isHiddenSidebarWorker(session: SessionSummary, pinned: ReadonlySet<string>) {
+  return session.lineage?.role === 'worker' && !pinned.has(String(session.id))
+}
+
 function hiddenWorkerRule(excludeUnpinnedWorkers: boolean, pinned: ReadonlySet<string>) {
   return (session: SessionSummary) =>
-    excludeUnpinnedWorkers && session.lineage?.role === 'worker' && !pinned.has(String(session.id))
+    excludeUnpinnedWorkers && isHiddenSidebarWorker(session, pinned)
 }
 
 /** Sessions by normalised project path; a Session in no project is left out. */
@@ -149,8 +150,7 @@ function groupByProject(sessions: readonly SessionSummary[]) {
 
 export function buildSidebarProjectGroups({
   sessions,
-  currentProjectPath,
-  recentProjects,
+  draftProjectPath = null,
   sortMode,
   pinnedSessionIds = [],
   allSessions,
@@ -162,15 +162,10 @@ export function buildSidebarProjectGroups({
   const hiddenWorker = hiddenWorkerRule(excludeUnpinnedWorkers, pinned)
   const sessionsByProject = groupByProject(sessions.filter((session) => !hiddenWorker(session)))
 
+  const normalizedDraftProjectPath = normalizedProjectPath(draftProjectPath)
   const sessionlessProjectPaths: string[] = []
-  for (const projectPath of recentProjects) {
-    if (!sessionsByProject.has(projectPath)) {
-      addUniqueProjectPath(sessionlessProjectPaths, projectPath)
-    }
-  }
-  const normalizedCurrentProjectPath = normalizedProjectPath(currentProjectPath)
-  if (normalizedCurrentProjectPath && !sessionsByProject.has(normalizedCurrentProjectPath)) {
-    addUniqueProjectPath(sessionlessProjectPaths, normalizedCurrentProjectPath)
+  if (normalizedDraftProjectPath && !sessionsByProject.has(normalizedDraftProjectPath)) {
+    addUniqueProjectPath(sessionlessProjectPaths, normalizedDraftProjectPath)
   }
 
   // The sort orders the projects as well as the sessions inside them (#516).
@@ -193,6 +188,36 @@ export function buildSidebarProjectGroups({
   const listed = (session: SessionSummary) =>
     !memberIds.has(String(session.id)) && !pinned.has(String(session.id)) && !hiddenWorker(session)
 
+  const projects: SidebarProjectGroup[] = []
+  for (const projectPath of projectPaths) {
+    const projectSessions = sessionsByProject.get(projectPath) ?? []
+    const unpinnedSessions = projectSessions.filter(listed)
+    const projectParallelWaggleGroups = sortGroups(
+      parallelWaggleGroups.filter(
+        (group) => normalizedProjectPath(group.projectPath) === projectPath,
+      ),
+    )
+    // Hide projects with no listed rows unless an unsent draft targets them.
+    if (
+      unpinnedSessions.length === 0 &&
+      projectParallelWaggleGroups.length === 0 &&
+      projectPath !== normalizedDraftProjectPath
+    ) {
+      continue
+    }
+    projects.push({
+      projectPath,
+      sessions: sortSessions(unpinnedSessions, sortMode),
+      firstSessionCreatedAt: firstSessionCreatedAt(projectSessions),
+      latestUpdatedAt: latestUpdatedAt(projectSessions),
+      allSessions: sortSessions(allByProject.get(projectPath) ?? projectSessions, sortMode),
+      parallelWaggleGroups: projectParallelWaggleGroups,
+      parallelWaggleMemberSessions: projectSessions.filter((session) =>
+        memberIds.has(String(session.id)),
+      ),
+    })
+  }
+
   return {
     chats: sortSessions(sessions.filter(isChatSession).filter(listed), sortMode),
     chatParallelWaggleGroups: sortGroups(
@@ -201,27 +226,6 @@ export function buildSidebarProjectGroups({
     chatParallelWaggleMemberSessions: sessions
       .filter(isChatSession)
       .filter((session) => !hiddenWorker(session) && memberIds.has(String(session.id))),
-    projects: projectPaths.map((projectPath) => {
-      const projectSessions = sessionsByProject.get(projectPath) ?? []
-      const unpinnedSessions = projectSessions.filter(listed)
-      return {
-        projectPath,
-        sessions: sortSessions(unpinnedSessions, sortMode),
-        firstSessionCreatedAt: firstSessionCreatedAt(projectSessions),
-        latestUpdatedAt: latestUpdatedAt(projectSessions),
-        // Only Pinned rows are "pinned above"; hidden Workers live in the Hive panel instead.
-        hoistedPinnedCount: projectSessions.filter((session) => pinned.has(String(session.id)))
-          .length,
-        allSessions: sortSessions(allByProject.get(projectPath) ?? projectSessions, sortMode),
-        parallelWaggleGroups: sortGroups(
-          parallelWaggleGroups.filter(
-            (group) => normalizedProjectPath(group.projectPath) === projectPath,
-          ),
-        ),
-        parallelWaggleMemberSessions: projectSessions.filter((session) =>
-          memberIds.has(String(session.id)),
-        ),
-      }
-    }),
+    projects,
   }
 }

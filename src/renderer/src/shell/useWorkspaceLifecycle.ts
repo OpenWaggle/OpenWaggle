@@ -206,6 +206,7 @@ export function useWorkspaceLifecycle() {
   const toggleSidebar = useUIStore((s) => s.toggleSidebar)
   const openCommandSurface = useUIStore((s) => s.openCommandSurface)
   const closeCommandSurface = useUIStore((s) => s.closeCommandSurface)
+  const openNewSessionModal = useUIStore((s) => s.openNewSessionModal)
   const commandSurface = useUIStore((s) => s.commandSurface)
   const showToast = useUIStore((s) => s.showToast)
   const shortcutRules = usePreferencesStore((s) => s.settings.shortcutRules)
@@ -278,7 +279,7 @@ export function useWorkspaceLifecycle() {
         commandSurface === 'commands' ? closeCommandSurface() : openCommandSurface('commands'),
       'filePicker.toggle': () =>
         commandSurface === 'files' ? closeCommandSurface() : openCommandSurface('files'),
-      'chat.new': () => startDraftSessionRoute(projectPath),
+      'chat.new': openNewSessionModal,
       // A draft with no project is a new Chat (ADR 0076).
       'chats.new': () => startDraftSessionRoute(null),
       'terminal.toggle': terminalCommands.toggleTerminal,

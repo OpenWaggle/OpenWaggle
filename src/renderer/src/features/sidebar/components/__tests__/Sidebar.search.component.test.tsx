@@ -47,7 +47,7 @@ beforeEach(() => {
 })
 
 describe('Sidebar search lists, it does not narrow (ADR 0093, decision 11)', () => {
-  it('takes the place of the sections while a query is set, and Escape brings them back', () => {
+  it('takes the place of the session sections while a query is set, keeping Pages, and Escape brings them back', () => {
     render(<Sidebar />)
     openSearch()
     expect(screen.getByRole('region', { name: 'Projects' })).toBeInTheDocument()
@@ -55,16 +55,18 @@ describe('Sidebar search lists, it does not narrow (ADR 0093, decision 11)', () 
     type('audit')
 
     expect(screen.getByRole('region', { name: 'Search results' })).toBeInTheDocument()
-    for (const section of ['Projects', 'Chats', 'Pages']) {
+    for (const section of ['Projects', 'Chats']) {
       expect(screen.queryByRole('region', { name: section })).toBeNull()
     }
+    // Pages and the toolbar stay in place while searching.
+    expect(screen.getByRole('region', { name: 'Pages' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'New session' })).toBeInTheDocument()
 
     fireEvent.keyDown(field(), { key: 'Escape' })
 
     expect(screen.queryByRole('region', { name: 'Search results' })).toBeNull()
     expect(screen.getByRole('region', { name: 'Projects' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus()
+    expect(field()).not.toHaveFocus()
     expect(useSidebarFilterStore.getState()).toMatchObject({ query: '' })
   })
 
