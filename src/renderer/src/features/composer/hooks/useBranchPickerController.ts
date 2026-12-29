@@ -27,10 +27,8 @@ export function useBranchPickerController({ onToast }: UseBranchPickerController
     git.repositoryPath !== null && git.branchesRepositoryPath === git.repositoryPath
   const currentBranch =
     git.status?.branch ?? (branchesMatchProject ? (git.branches?.currentBranch ?? null) : null)
-  const branches = filterBranches(
-    branchesMatchProject ? (git.branches?.branches ?? []) : [],
-    branchQuery,
-  )
+  const allBranches = branchesMatchProject ? (git.branches?.branches ?? []) : []
+  const branches = filterBranches(allBranches, branchQuery)
 
   async function checkoutBranch(name: string) {
     // Checkout runs in the tree this session uses; the branch list belongs to the repo.
@@ -61,6 +59,7 @@ export function useBranchPickerController({ onToast }: UseBranchPickerController
     branchQuery,
     currentBranch,
     isBranchActionRunning: git.isBranchActionRunning,
+    allBranches,
     filteredBranches: branches.filteredBranches,
     localBranches: branches.localBranches,
     remoteBranches: branches.remoteBranches,

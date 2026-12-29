@@ -24,6 +24,7 @@ vi.mock('../run-git', () => ({
 
 const {
   createGitWorktree,
+  defaultCheckoutWorkers,
   removeGitWorktree,
   validateGitWorktreeRemoval,
   listGitWorktrees,
@@ -125,8 +126,9 @@ describe('worktree service', () => {
       expect(result.ok).toBe(true)
       const addCall = runGitMock.mock.calls
         .map((call) => call[1])
-        .find((args: readonly string[]) => args[0] === 'worktree' && args[1] === 'add')
-      expect(addCall).toEqual(['worktree', 'add', '/wt/x', 'ow/session-abc'])
+        .find((args: readonly string[]) => args.includes('worktree') && args.includes('add'))
+      const workerArgs = ['-c', `checkout.workers=${defaultCheckoutWorkers()}`]
+      expect(addCall).toEqual([...workerArgs, 'worktree', 'add', '/wt/x', 'ow/session-abc'])
       expect(addCall).not.toContain('-b')
     })
 
@@ -140,8 +142,18 @@ describe('worktree service', () => {
 
       const addCall = runGitMock.mock.calls
         .map((call) => call[1])
-        .find((args: readonly string[]) => args[0] === 'worktree' && args[1] === 'add')
-      expect(addCall).toEqual(['worktree', 'add', '--no-track', '-b', 'ow/new', '/wt/x', 'main'])
+        .find((args: readonly string[]) => args.includes('worktree') && args.includes('add'))
+      const workerArgs = ['-c', `checkout.workers=${defaultCheckoutWorkers()}`]
+      expect(addCall).toEqual([
+        ...workerArgs,
+        'worktree',
+        'add',
+        '--no-track',
+        '-b',
+        'ow/new',
+        '/wt/x',
+        'main',
+      ])
     })
 
     it('rejects non-git repositories before running commands', async () => {
@@ -168,12 +180,14 @@ describe('worktree service', () => {
       const steps = runGitMock.mock.calls
         .map(([, args]) => args)
         .filter((args) => !(args[0] === 'worktree' && args[1] === 'list'))
-      // Verify the base ref, prune, probe the branch (absent, so create it), then add.
+      const workerArgs = ['-c', `checkout.workers=${defaultCheckoutWorkers()}`]
+      // Verify the base ref, read checkout.workers config, prune, probe the branch, then add.
       expect(steps).toEqual([
         ['rev-parse', '--verify', 'main^{commit}'],
+        ['config', '--get', 'checkout.workers'],
         ['worktree', 'prune'],
         ['show-ref', '--verify', '--quiet', 'refs/heads/feat'],
-        ['worktree', 'add', '--no-track', '-b', 'feat', '/wt/x', 'main'],
+        [...workerArgs, 'worktree', 'add', '--no-track', '-b', 'feat', '/wt/x', 'main'],
       ])
     })
 

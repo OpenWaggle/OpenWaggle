@@ -140,9 +140,39 @@ describe('RunTargetPicker', () => {
     expect(screen.getByRole('button', { name: 'Run target: main' })).toBeInTheDocument()
   })
 
-  it('shows the base ref as the run target in worktree mode', () => {
-    render(<RunTargetPicker strip={stripState({ baseRef: 'develop' })} />)
-    expect(screen.getByRole('button', { name: 'Run target: develop' })).toBeInTheDocument()
+  it('shows the base ref as "From <branch>" in worktree mode when startFromOrigin is off', () => {
+    render(<RunTargetPicker strip={stripState({ baseRef: 'develop', startFromOrigin: false })} />)
+    expect(screen.getByRole('button', { name: 'Run target: From develop' })).toBeInTheDocument()
+  })
+
+  it('shows "From <branch> (remote)" when startFromOrigin is on for a local base ref', () => {
+    render(<RunTargetPicker strip={stripState({ baseRef: 'main', startFromOrigin: true })} />)
+    expect(
+      screen.getByRole('button', { name: 'Run target: From main (remote)' }),
+    ).toBeInTheDocument()
+  })
+
+  it('omits "(remote)" when the selected base ref already names a remote branch', () => {
+    render(
+      <RunTargetPicker strip={stripState({ baseRef: 'origin/main', startFromOrigin: true })} />,
+    )
+    expect(screen.getByRole('button', { name: 'Run target: From origin/main' })).toBeInTheDocument()
+  })
+
+  it('renders the Start from remote switch in new-worktree mode and toggles it', () => {
+    const setStartFromOrigin = vi.fn()
+    useComposerStore.setState({ branchMenuOpen: true })
+    render(<RunTargetPicker strip={stripState({ startFromOrigin: true, setStartFromOrigin })} />)
+    const toggle = screen.getByRole('switch', { name: 'Start from remote' })
+    expect(toggle).toBeChecked()
+    fireEvent.click(toggle)
+    expect(setStartFromOrigin).toHaveBeenCalledWith(false)
+  })
+
+  it('hides the Start from remote switch in local mode', () => {
+    useComposerStore.setState({ branchMenuOpen: true })
+    render(<RunTargetPicker strip={stripState({ workspaceKind: 'local' })} />)
+    expect(screen.queryByRole('switch', { name: 'Start from remote' })).not.toBeInTheDocument()
   })
 
   it('flags a missing base ref on the trigger', () => {
@@ -258,7 +288,7 @@ describe('RunTargetPicker', () => {
     expect(setBaseRef).not.toHaveBeenCalled()
   })
 
-  it('only searches and selects existing refs', () => {
+  it('only searches and selects existing refs alongside Start from remote in worktree mode', () => {
     useComposerStore.setState({ branchMenuOpen: true })
     render(<RunTargetPicker strip={stripState()} />)
 
@@ -266,7 +296,7 @@ describe('RunTargetPicker', () => {
     expect(screen.getByRole('button', { name: /^develop/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'New branch…' })).not.toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Copy branch name' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('switch', { name: 'Start from origin' })).not.toBeInTheDocument()
+    expect(screen.getByRole('switch', { name: 'Start from remote' })).toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /checkout change request/i }),
     ).not.toBeInTheDocument()

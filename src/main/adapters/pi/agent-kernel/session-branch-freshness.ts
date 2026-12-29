@@ -5,11 +5,12 @@ import { createLogger } from '../../../logger'
 import type { AgentKernelRunInput } from '../../../ports/agent-kernel-service'
 import type { BoundWorkspaceResource } from '../../../store/session-details'
 import {
-  fetchRemoteBranch,
+  fetchWorktreeBaseRef,
   isLocalBranch,
   localBranchIsBehindRemote,
   pullCurrentBranchFastForward,
   resolveTrackedBranch,
+  resolveWorktreeBaseRemote,
 } from '../../git/remote-sync'
 import { runGit } from '../../git/run-git'
 
@@ -19,33 +20,54 @@ const logger = createLogger('session-branch-freshness')
  * Branch freshness for a Session's first run, so the agent starts from the selected branch's
  * latest state without the user pulling first:
  *
- * - Worktree birth resolves its base ref here: a chosen local branch (including slash-named
- *   ones) is fetched from `origin` and birth moves to `origin/<base>` when that keeps every
- *   local commit (the local branch is an ancestor of or equal to the remote tip). A local
- *   branch ahead of or diverged from the remote keeps its own tip. Network failures degrade
- *   to the recorded refs — birth never blocks on a fetch.
+ * - Worktree birth resolves its base ref according to `worktreeStartFromOrigin`:
+ *   - `false`: skips the network completely and starts from the local ref immediately.
+ *   - `true`: resolves the base ref's configured upstream remote (or primary remote for a local
+ *     branch), fetches that branch into its remote-tracking ref, and bases on `<remote>/<branch>`,
+ *     falling back to the local ref when offline or when no remote branch exists.
+ *   - `undefined` (legacy in-memory callers): fetches a local branch's resolved remote and moves
+ *     to `<remote>/<branch>` only when the local branch is behind or equal to it.
  * - Local-mode conversations pull the checkout's branch (`--ff-only`) once, on the first
  *   run; later runs never touch the tree mid-conversation.
  */
 
+interface FreshWorktreeBaseOptions {
+  readonly signal?: AbortSignal
+  /** Called just before the network fetch, so the launch can say what it is waiting for. */
+  readonly onFetch?: (base: string) => void
+}
+
+async function fetchResolvedRemoteBase(
+  projectPath: string,
+  base: string,
+  options: FreshWorktreeBaseOptions,
+) {
+  const target = await resolveWorktreeBaseRemote(projectPath, base)
+  if (!target) return null
+  options.onFetch?.(`${target.remoteName}/${target.branchName}`)
+  return fetchWorktreeBaseRef(projectPath, target, options.signal ? { signal: options.signal } : {})
+}
+
 export async function resolveFreshWorktreeBaseRef(
   workspace: Partial<Pick<BoundWorkspaceResource, 'worktreeBaseRef' | 'worktreeStartFromOrigin'>>,
   projectPath: string,
-  options: {
-    readonly signal?: AbortSignal
-    /** Called just before the network fetch, so the launch can say what it is waiting for. */
-    readonly onFetch?: (base: string) => void
-  } = {},
+  options: FreshWorktreeBaseOptions = {},
 ) {
   const chosen = workspace.worktreeBaseRef?.trim()
-  const base = chosen && chosen.length > 0 ? chosen : await resolveCurrentBranch(projectPath)
+  const base = chosen || (await resolveCurrentBranch(projectPath))
   if (!base) return null
-  if (await isLocalBranch(projectPath, base)) {
-    options.onFetch?.(base)
-    await fetchRemoteBranch(projectPath, base, options.signal ? { signal: options.signal } : {})
-    if (workspace.worktreeStartFromOrigin || (await localBranchIsBehindRemote(projectPath, base))) {
-      return `origin/${base}`
-    }
+  // Explicit local birth: skip the network completely so branching from a local ref is instant.
+  if (workspace.worktreeStartFromOrigin === false) return base
+
+  if (workspace.worktreeStartFromOrigin === true) {
+    return (await fetchResolvedRemoteBase(projectPath, base, options)) ?? base
+  }
+
+  // Legacy unspecified callers: fetch a local branch and advance to its remote tip if behind/equal.
+  if (!(await isLocalBranch(projectPath, base))) return base
+  const fetchedRef = await fetchResolvedRemoteBase(projectPath, base, options)
+  if (fetchedRef && (await localBranchIsBehindRemote(projectPath, base, fetchedRef))) {
+    return fetchedRef
   }
   return base
 }

@@ -114,9 +114,11 @@ export function createPreferencesMock() {
     settings: {
       projectPath: PROJECT,
       defaultWorkspaceKind: 'local',
+      newWorktreesStartFromOrigin: true,
       automaticWorktreeRemoval: rule,
     },
     setDefaultWorkspaceKind: vi.fn(async () => undefined),
+    setNewWorktreesStartFromOrigin: vi.fn(async () => undefined),
     setAutomaticWorktreeRemoval: vi.fn(async () => undefined),
   }
   return state

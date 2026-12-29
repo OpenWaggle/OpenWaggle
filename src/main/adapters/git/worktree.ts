@@ -4,6 +4,7 @@ import type {
   GitWorktreeMutationResult,
   GitWorktreeRemovePayload,
 } from '@shared/types/git'
+import { availableCpuCount, osPlatform } from '../platform/platform-info'
 import { isGitRepository, runGit } from './run-git'
 import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 import {
@@ -28,6 +29,32 @@ import {
 } from './workspace-handoff-module'
 
 export { listGitWorktrees, parseWorktreeList } from './worktree-list'
+
+/**
+ * On macOS, APFS serializes metadata writes in the kernel; `checkout.workers=0` spawns one worker
+ * per logical core and saturates the host on high-core Macs or concurrent worktree checkouts.
+ */
+const MACOS_DEFAULT_CHECKOUT_WORKERS_CAP = 6
+
+export function defaultCheckoutWorkers(
+  platform: NodeJS.Platform = osPlatform(),
+  parallelism = availableCpuCount(),
+) {
+  return platform === 'darwin'
+    ? String(Math.min(parallelism, MACOS_DEFAULT_CHECKOUT_WORKERS_CAP))
+    : '0'
+}
+
+async function resolveCheckoutWorkerArgs(projectPath: string, signal?: AbortSignal) {
+  const configured = await runWorktreeGit(
+    projectPath,
+    ['config', '--get', 'checkout.workers'],
+    signal,
+  )
+  throwIfGitAborted(signal, configured)
+  if (configured.code === 0 && configured.stdout.trim().length > 0) return []
+  return ['-c', `checkout.workers=${defaultCheckoutWorkers()}`]
+}
 
 /**
  * The handoff module, for a worktree added without its LFS bytes: undefined when the worktree
@@ -72,11 +99,10 @@ async function createGitWorktreeUnlocked(
   if (!branch) return worktreeFailure('unknown', 'A worktree branch name is required.')
   if (!worktreePath) return worktreeFailure('unknown', 'A worktree path is required.')
 
-  const verifyBase = await runWorktreeGit(
-    projectPath,
-    ['rev-parse', '--verify', `${baseRef}^{commit}`],
-    options.signal,
-  )
+  const [verifyBase, checkoutWorkerArgs] = await Promise.all([
+    runWorktreeGit(projectPath, ['rev-parse', '--verify', `${baseRef}^{commit}`], options.signal),
+    resolveCheckoutWorkerArgs(projectPath, options.signal),
+  ])
   throwIfGitAborted(options.signal, verifyBase)
   if (verifyBase.code !== 0) {
     return worktreeFailure('base-ref-not-found', `Base ref "${baseRef}" could not be resolved.`)
@@ -133,7 +159,11 @@ async function createGitWorktreeUnlocked(
 
   const result = await runWorktreeGit(
     projectPath,
-    [...(options.withoutLfsDownloads ? WITHOUT_LFS_DOWNLOADS : []), ...addArgs],
+    [
+      ...(options.withoutLfsDownloads ? WITHOUT_LFS_DOWNLOADS : []),
+      ...checkoutWorkerArgs,
+      ...addArgs,
+    ],
     options.signal,
   )
   throwIfGitAborted(options.signal, result)

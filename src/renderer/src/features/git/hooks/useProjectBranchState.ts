@@ -1,5 +1,6 @@
 import type { RepositoryPath } from '@shared/types/brand'
 import type { GitBranchListResult } from '@shared/types/git'
+import { resolveDefaultWorktreeBaseRef } from '@/features/git/lib/worktree-send-plan'
 import { useGitStore } from '@/features/git/state/git-store'
 
 export type ProjectBranchStatus = 'project-required' | 'loading' | 'ready' | 'empty' | 'error'
@@ -7,6 +8,7 @@ export type ProjectBranchStatus = 'project-required' | 'loading' | 'ready' | 'em
 interface ProjectBranchState {
   readonly names: readonly string[]
   readonly currentBranch: string | null
+  readonly defaultBranch: string | null
   readonly status: ProjectBranchStatus
 }
 
@@ -23,21 +25,37 @@ function resolveProjectBranchState(input: {
     const state: ProjectBranchState = {
       names: [],
       currentBranch: null,
+      defaultBranch: null,
       status: 'project-required',
     }
     return state
   }
   if (input.repositoryPath !== input.projectPath) {
     if (input.cachedBranches) return readyBranchState(input.cachedBranches)
-    const state: ProjectBranchState = { names: [], currentBranch: null, status: 'loading' }
+    const state: ProjectBranchState = {
+      names: [],
+      currentBranch: null,
+      defaultBranch: null,
+      status: 'loading',
+    }
     return state
   }
   if (input.error) {
-    const state: ProjectBranchState = { names: [], currentBranch: null, status: 'error' }
+    const state: ProjectBranchState = {
+      names: [],
+      currentBranch: null,
+      defaultBranch: null,
+      status: 'error',
+    }
     return state
   }
   if (!input.branches && input.isLoading) {
-    const state: ProjectBranchState = { names: [], currentBranch: null, status: 'loading' }
+    const state: ProjectBranchState = {
+      names: [],
+      currentBranch: null,
+      defaultBranch: null,
+      status: 'loading',
+    }
     return state
   }
 
@@ -47,9 +65,11 @@ function resolveProjectBranchState(input: {
 function readyBranchState(branches: GitBranchListResult | null) {
   const names = branches?.branches.flatMap((branch) => (branch.isRemote ? [] : [branch.name])) ?? []
   const currentBranch = branches?.currentBranch ?? null
+  const defaultBranch = resolveDefaultWorktreeBaseRef(branches)
   const state: ProjectBranchState = {
     names,
     currentBranch,
+    defaultBranch,
     status: currentBranch || (branches?.branches.length ?? 0) > 0 ? 'ready' : 'empty',
   }
   return state

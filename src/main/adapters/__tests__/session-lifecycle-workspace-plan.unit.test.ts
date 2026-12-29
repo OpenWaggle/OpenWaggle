@@ -94,4 +94,51 @@ describe('launch into the current Workspace', () => {
   it('does not treat a sibling directory with a shared prefix as inside a Workspace', async () => {
     expect(await plan(`${WORKTREE}-other`)).toEqual({ mode: 'existing', workspaceId: 'local-1' })
   })
+
+  it('inherits defaultStartFromOrigin for new-worktree plans unless explicitly overridden', async () => {
+    const runNewWorktreePlan = (
+      selection: { mode: 'new-worktree'; baseRef?: string; startFromOrigin?: boolean },
+      defaultStartFromOrigin?: boolean,
+    ) =>
+      Effect.runPromise(
+        Effect.gen(function* () {
+          const sql = yield* SqlClient.SqlClient
+          return yield* prepareLifecycleWorkspacePlan(
+            sql,
+            fromPartial({
+              identities: { workspaceId: 'workspace-new' },
+              request: {
+                command: { operation: 'create', projectPath: PROJECT, workspace: selection },
+              },
+            }) satisfies PrepareSessionLifecycleInput,
+            { rootPath: PROJECT, chat: false },
+            undefined,
+            defaultStartFromOrigin,
+          )
+        }).pipe(
+          Effect.provide(
+            SqliteClient.layer({
+              filename: path.join(root, `${String(Math.random())}.sqlite`),
+              prepareCacheSize: SQLITE_PREPARE_CACHE_SIZE,
+            }),
+          ),
+        ),
+      )
+
+    expect(await runNewWorktreePlan({ mode: 'new-worktree', baseRef: 'main' }, true)).toMatchObject(
+      {
+        mode: 'provisioned',
+        workspace: { worktreeBaseRef: 'main', worktreeStartFromOrigin: true },
+      },
+    )
+    expect(
+      await runNewWorktreePlan(
+        { mode: 'new-worktree', baseRef: 'main', startFromOrigin: false },
+        true,
+      ),
+    ).toMatchObject({
+      mode: 'provisioned',
+      workspace: { worktreeBaseRef: 'main', worktreeStartFromOrigin: false },
+    })
+  })
 })

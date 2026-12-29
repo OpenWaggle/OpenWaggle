@@ -9,6 +9,7 @@ type BrowserAndScalarActions = Pick<
   | 'setUsageStatisticsEnabled'
   | 'setDesktopNotifications'
   | 'setDefaultWorkspaceKind'
+  | 'setNewWorktreesStartFromOrigin'
   | 'setAutomaticWorktreeRemoval'
   | 'setMultiAgentEnabled'
   | 'setSessionHostParentConcurrencyLimit'
@@ -78,6 +79,7 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setDesktopNotifications: saves('desktopNotifications'),
     setDefaultAuthorizationMode: saves('defaultAuthorizationMode'),
     setDefaultWorkspaceKind: saves('defaultWorkspaceKind'),
+    setNewWorktreesStartFromOrigin: saves('newWorktreesStartFromOrigin'),
     setAutomaticWorktreeRemoval: saves('automaticWorktreeRemoval'),
     setMultiAgentEnabled: saves('multiAgentEnabled'),
     setSessionHostParentConcurrencyLimit: saves('sessionHostParentConcurrencyLimit'),

@@ -1,15 +1,13 @@
-import { WORKSPACE_KINDS, type WorkspaceKind } from '@shared/types/git'
 import type {
   WorktreeInventoryEntry,
   WorktreeInventoryGroup,
   WorktreeInventoryProject,
 } from '@shared/types/worktree-inventory'
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state/preferences-store'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
-import { Select } from '@/shared/ui/Select'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { AutomaticRemovalCard } from './worktrees/AutomaticRemovalCard'
 import { BulkWorktreeRemovalDialog } from './worktrees/BulkWorktreeRemovalDialog'
@@ -19,6 +17,7 @@ import {
   useWorktreeSpace,
 } from './worktrees/use-worktree-inventory'
 import { useWorktreeRemoval, type WorktreeRemovalRequest } from './worktrees/use-worktree-removal'
+import { WorktreeCreationCard } from './worktrees/WorktreeCreationCard'
 import { ALL_PROJECTS, WorktreeFilters } from './worktrees/WorktreeFilters'
 import { WorktreeGroup, type WorktreeRowContext } from './worktrees/WorktreeGroup'
 import { WorktreeRemovalDialog } from './worktrees/WorktreeRemovalDialog'
@@ -29,15 +28,6 @@ const logger = createRendererLogger('settings/worktrees')
 import { approximateSpace, worktreeEntryMatchesSearch } from './worktrees/worktree-inventory-format'
 
 const GROUPS: readonly WorktreeInventoryGroup[] = ['safe', 'decide', 'in-use']
-
-const MODE_LABELS: Record<WorkspaceKind, string> = {
-  local: 'Current checkout',
-  worktree: 'A new worktree',
-}
-
-function isWorkspaceKind(value: string): value is WorkspaceKind {
-  return WORKSPACE_KINDS.some((mode) => mode === value)
-}
 
 /** The opened project first, then by name; inside a project, the longest archived first. */
 function orderEntries(
@@ -55,41 +45,6 @@ function orderEntries(
   )
 }
 
-function NewSessionsRunIn() {
-  const id = useId()
-  const mode = usePreferencesStore((state) => state.settings.defaultWorkspaceKind)
-  const setMode = usePreferencesStore((state) => state.setDefaultWorkspaceKind)
-  return (
-    <div className="flex items-center gap-2 text-xs text-text-secondary">
-      <label htmlFor={id}>New Sessions run in</label>
-      <Select
-        id={id}
-        selectSize="xs"
-        value={mode}
-        onChange={(event) => {
-          /*
-           * The Select fires this Settings write with `void`, so a transient Settings IPC failure
-           * would otherwise float as an unhandled renderer rejection (Sentry issue OPENWAGGLE-6).
-           * The store keeps the previous mode, so the failure is only logged and a retry works.
-           */
-          if (!isWorkspaceKind(event.target.value)) return
-          void setMode(event.target.value).catch((error: unknown) => {
-            logger.warn('Failed to change the default Workspace kind', {
-              error: String(error),
-            })
-          })
-        }}
-      >
-        {WORKSPACE_KINDS.map((option) => (
-          <option key={option} value={option}>
-            {MODE_LABELS[option]}
-          </option>
-        ))}
-      </Select>
-    </div>
-  )
-}
-
 function WorktreesHeader(props: { readonly refreshing: boolean; readonly onRefresh: () => void }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
@@ -100,7 +55,6 @@ function WorktreesHeader(props: { readonly refreshing: boolean; readonly onRefre
         </p>
       </div>
       <div className="flex items-center gap-2">
-        <NewSessionsRunIn />
         <Button variant="secondary" size="xs" disabled={props.refreshing} onClick={props.onRefresh}>
           {props.refreshing ? 'Refreshing…' : 'Refresh'}
         </Button>
@@ -225,6 +179,7 @@ export function WorktreesSection() {
   return (
     <SettingsSectionContainer className="space-y-5">
       <WorktreesHeader refreshing={manual.refreshing} onRefresh={manual.refresh} />
+      <WorktreeCreationCard />
       <InventoryProblems
         error={inventory.isError ? inventory.error : null}
         problems={inventory.data?.problems ?? []}

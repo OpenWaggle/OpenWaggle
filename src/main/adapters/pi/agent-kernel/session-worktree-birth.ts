@@ -185,11 +185,11 @@ async function createSessionWorktree(input: {
   await input.options.onBeforeWorktreeCreate?.()
   const baseRef = await resolveFreshWorktreeBaseRef(input.workspace, input.primaryPath, {
     ...(input.options.signal ? { signal: input.options.signal } : {}),
-    onFetch: (base) =>
+    onFetch: (remoteRef) =>
       input.options.onProgress?.({
         stage: 'fetching-base',
-        label: `Pulling latest ${base} from origin`,
-        details: [`Fetching origin/${base}`],
+        label: `Pulling latest ${remoteRef}`,
+        details: [`Fetching ${remoteRef}`],
       }),
   })
   if (!baseRef) {

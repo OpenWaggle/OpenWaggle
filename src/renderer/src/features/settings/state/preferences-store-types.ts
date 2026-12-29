@@ -63,6 +63,7 @@ export interface PreferencesState {
   setDesktopNotifications: (value: DesktopNotificationSettings) => Promise<void>
   setDefaultAuthorizationMode: (mode: AgentAuthorizationMode) => Promise<void>
   setDefaultWorkspaceKind: (mode: WorkspaceKind) => Promise<void>
+  setNewWorktreesStartFromOrigin: (enabled: boolean) => Promise<void>
   /** Automatic worktree removal (ADR 0060), app-wide and off until the user turns it on. */
   setAutomaticWorktreeRemoval: (value: AutomaticWorktreeRemovalSettings) => Promise<void>
   setMultiAgentEnabled: (enabled: boolean) => Promise<void>
