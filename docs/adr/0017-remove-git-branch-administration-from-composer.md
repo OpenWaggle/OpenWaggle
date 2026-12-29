@@ -6,6 +6,8 @@ OpenWaggle's composer no longer offers Rename, Delete current, Set upstream, or 
 
 Amended 2026-08-26: the run-target chooser is now selection-only. Search and selection of existing refs remain; create-and-switch, copy-name, start-from-origin, and change-request checkout were removed from this popover so it answers exactly one question.
 
+Amended 2026-12-29: **Start from remote** returned to the `RunTargetPicker` footer for pending new-worktree sessions (PR #804) so users can toggle whether the selected base branch is fetched from its tracked remote before worktree birth, matching the persistent `newWorktreesStartFromOrigin` setting in **Settings > Worktrees**. Branch creation, copy-name, and change-request checkout remain outside this popover.
+
 ## Context
 
 Before this change the composer's branch popover offered, one click from the message box:

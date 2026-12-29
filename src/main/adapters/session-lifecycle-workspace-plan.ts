@@ -229,6 +229,7 @@ export function prepareLifecycleWorkspacePlan(
   input: PrepareSessionLifecycleInput,
   root: LifecycleRoot,
   definition: ResolvedAgentDefinitionSnapshot | undefined,
+  defaultStartFromOrigin?: boolean,
 ) {
   const command = input.request.command
   const projectPath = root.rootPath
@@ -251,6 +252,10 @@ export function prepareLifecycleWorkspacePlan(
     })
   }
   if (selection.mode === 'new-worktree') {
+    const startFromOrigin =
+      'startFromOrigin' in selection && selection.startFromOrigin !== undefined
+        ? selection.startFromOrigin
+        : defaultStartFromOrigin
     return Effect.succeed<SessionLifecycleWorkspacePlan>({
       mode: 'provisioned',
       workspace: {
@@ -263,9 +268,7 @@ export function prepareLifecycleWorkspacePlan(
         ...('baseRef' in selection && selection.baseRef
           ? { worktreeBaseRef: selection.baseRef }
           : {}),
-        ...('startFromOrigin' in selection && selection.startFromOrigin !== undefined
-          ? { worktreeStartFromOrigin: selection.startFromOrigin }
-          : {}),
+        ...(startFromOrigin !== undefined ? { worktreeStartFromOrigin: startFromOrigin } : {}),
       },
     })
   }

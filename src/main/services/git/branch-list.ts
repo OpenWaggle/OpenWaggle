@@ -39,10 +39,11 @@ function parseBranchRefLine(line: string, remoteNames: readonly string[]) {
   ] = line.split('\t')
   const { ahead, behind } = parseTrackCounts(track)
   const isRemote = fullName.startsWith('refs/remotes/')
+  // Real Git shortens `refs/remotes/<remote>/HEAD` to bare `<remote>`, so detect it via fullName.
   const tipCommittedAt = parseTipCommittedAt(
     timestamp,
     shortName || fullName,
-    isRemote && shortName.endsWith('/HEAD'),
+    isRemote && fullName.endsWith('/HEAD'),
   )
 
   const localName = isRemote
@@ -80,19 +81,24 @@ function resolveDefaultBranchName(
   primaryRemote: string | null,
 ) {
   if (primaryRemote !== null) {
-    const headName = `${primaryRemote}/HEAD`
+    const headFullName = `refs/remotes/${primaryRemote}/HEAD`
     const headEntry = entries.find(
-      (entry) => entry.branch.isRemote && entry.branch.name === headName,
+      (entry) => entry.branch.isRemote && entry.branch.fullName === headFullName,
     )
     if (headEntry?.symrefTarget) {
       const fullPrefix = `refs/remotes/${primaryRemote}/`
-      if (headEntry.symrefTarget.startsWith(fullPrefix)) {
-        return headEntry.symrefTarget.slice(fullPrefix.length)
-      }
       const shortPrefix = `${primaryRemote}/`
-      return headEntry.symrefTarget.startsWith(shortPrefix)
-        ? headEntry.symrefTarget.slice(shortPrefix.length)
-        : headEntry.symrefTarget
+      const target = headEntry.symrefTarget.startsWith(fullPrefix)
+        ? headEntry.symrefTarget.slice(fullPrefix.length)
+        : headEntry.symrefTarget.startsWith(shortPrefix)
+          ? headEntry.symrefTarget.slice(shortPrefix.length)
+          : headEntry.symrefTarget
+      const targetExists = entries.some(
+        (entry) =>
+          (!entry.branch.isRemote && entry.branch.name === target) ||
+          (entry.branch.isRemote && entry.branch.fullName === `${fullPrefix}${target}`),
+      )
+      if (targetExists) return target
     }
   }
   const localNames = new Set(
@@ -172,7 +178,9 @@ export async function listGitBranches(projectPath: string) {
     .map((line) => parseBranchRefLine(line, remoteNames))
 
   const defaultBranchName = resolveDefaultBranchName(parsedEntries, primaryRemote)
-  const visibleEntries = parsedEntries.filter((entry) => !entry.branch.name.endsWith('/HEAD'))
+  const visibleEntries = parsedEntries.filter(
+    (entry) => !(entry.branch.isRemote && entry.branch.fullName.endsWith('/HEAD')),
+  )
 
   return {
     currentBranch,

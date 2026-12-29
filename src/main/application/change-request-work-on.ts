@@ -82,7 +82,7 @@ function createSessionOnHost(input: NewChangeRequestSession) {
             operation: 'create',
             projectPath: input.projectPath,
             title: input.title,
-            workspace: { mode: 'new-worktree', baseRef: input.baseRef },
+            workspace: { mode: 'new-worktree', baseRef: input.baseRef, startFromOrigin: false },
           },
         },
       },

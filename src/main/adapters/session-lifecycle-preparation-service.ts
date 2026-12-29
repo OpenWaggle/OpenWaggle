@@ -188,7 +188,13 @@ function prepareLifecycleAttempt(
       )
       const plan = ownsChatFolder
         ? chatFolderWorkspacePlan(input.identities.workspaceId, projectPath)
-        : yield* prepareLifecycleWorkspacePlan(sql, input, root, definition)
+        : yield* prepareLifecycleWorkspacePlan(
+            sql,
+            input,
+            root,
+            definition,
+            settings.newWorktreesStartFromOrigin,
+          )
       const { profile, forkModelId } = yield* resolveSessionModels({
         command,
         parent,

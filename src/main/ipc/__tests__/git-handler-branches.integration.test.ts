@@ -42,7 +42,7 @@ describe('registerGitHandlers branches', () => {
                   'refs/heads/main\tmain\torigin/main\t*\t[ahead 2, behind 1]\t100\t',
                   'refs/remotes/origin/main\torigin/main\t\t\t\t500\t',
                   'refs/heads/newest\tnewest\torigin/newest\t\t\t300\t',
-                  'refs/remotes/origin/HEAD\torigin/HEAD\t\t\t\t600\trefs/remotes/origin/main',
+                  'refs/remotes/origin/HEAD\torigin\t\t\t\t600\trefs/remotes/origin/main',
                 ].join('\n'),
                 '',
               ),

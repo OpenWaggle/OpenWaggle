@@ -92,8 +92,8 @@ function parseRemoteQualifiedRef(refName: string, remoteNames: readonly string[]
  * 1. For a local branch, uses its configured upstream remote and merge branch (even if the remote
  *    is not `origin` or the remote branch name differs).
  * 2. For an already remote-qualified ref (`upstream/main`), uses that remote and branch.
- * 3. Otherwise falls back to `origin` (or the sole primary remote when `origin` is absent) with the
- *    same branch name.
+ * 3. For a local branch without a configured remote upstream, falls back to `origin` (or the first
+ *    configured remote in config order when `origin` is absent) with the same branch name.
  * Returns null when no matching remote exists or `refName` is not a fetchable branch name.
  */
 export async function resolveWorktreeBaseRemote(projectPath: string, refName: string) {

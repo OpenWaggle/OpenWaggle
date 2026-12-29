@@ -231,4 +231,10 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // menu, the merge controls and the workflow approval bar, all in lazy chunks (+31,926 bytes over
   // main 5c890df6e, which measures 21,539,496).
   { name: 'renderer.assets.bytes', from: 21_561_344, to: 21_626_880 },
+  // Worktree Phase 1 (#804): default repo base branch detection, Start from remote toggle footer
+  // and neutral ref badges in RunTargetPicker, and the Creation & branches card in Settings >
+  // Worktrees (+2,157 bytes in chat-surface and +759 bytes in renderer assets, crossing one quantum
+  // each; initial bytes and chat-ready counts stay unchanged).
+  { name: 'renderer.chat-surface.bytes', from: 929_792, to: 933_888 },
+  { name: 'renderer.assets.bytes', from: 21_626_880, to: 21_692_416 },
 ]
