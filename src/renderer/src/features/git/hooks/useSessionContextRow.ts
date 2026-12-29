@@ -137,17 +137,23 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     writeOverride(picked)
     if (!sessionId) return
     const pickId = beginPlanPick(sessionKey)
-    const write = writeSessionWorkspacePlan(sessionId, { ...previous, ...picked }).catch(
-      (error: unknown) => {
-        logger.warn('Failed to hand off Session Workspace', { error: String(error) })
-        if (!(error instanceof SessionWorkspacePlanRefusal)) return
-        const rollback = refusedPickRollback({ key: sessionKey, pick: pickId, picked, previous })
-        if (rollback) setOverride(sessionKey, rollback)
-        useUIStore
-          .getState()
-          .showToast(`Could not change where this Session runs: ${error.message}`, 'error')
-      },
+    const nextPlan = resolveEffectivePlan(
+      { ...override, ...picked },
+      session,
+      defaultWorkspaceKind,
+      branches.currentBranch,
+      branches.defaultBranch,
+      defaultStartFromOrigin,
     )
+    const write = writeSessionWorkspacePlan(sessionId, nextPlan).catch((error: unknown) => {
+      logger.warn('Failed to hand off Session Workspace', { error: String(error) })
+      if (!(error instanceof SessionWorkspacePlanRefusal)) return
+      const rollback = refusedPickRollback({ key: sessionKey, pick: pickId, picked, previous })
+      if (rollback) setOverride(sessionKey, rollback)
+      useUIStore
+        .getState()
+        .showToast(`Could not change where this Session runs: ${error.message}`, 'error')
+    })
     trackWorktreePlanWrite(sessionKey, write)
   }
 

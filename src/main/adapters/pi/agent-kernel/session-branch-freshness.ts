@@ -20,11 +20,13 @@ const logger = createLogger('session-branch-freshness')
  * Branch freshness for a Session's first run, so the agent starts from the selected branch's
  * latest state without the user pulling first:
  *
- * - Worktree birth resolves its base ref here: a chosen local branch (including slash-named
- *   ones) is fetched from `origin` and birth moves to `origin/<base>` when that keeps every
- *   local commit (the local branch is an ancestor of or equal to the remote tip). A local
- *   branch ahead of or diverged from the remote keeps its own tip. Network failures degrade
- *   to the recorded refs — birth never blocks on a fetch.
+ * - Worktree birth resolves its base ref according to `worktreeStartFromOrigin`:
+ *   - `false`: skips the network completely and starts from the local ref immediately.
+ *   - `true`: resolves the base ref's configured upstream remote (or primary remote for a local
+ *     branch), fetches that branch into its remote-tracking ref, and bases on `<remote>/<branch>`,
+ *     falling back to the local ref when offline or when no remote branch exists.
+ *   - `undefined` (legacy in-memory callers): fetches a local branch's resolved remote and moves
+ *     to `<remote>/<branch>` only when the local branch is behind or equal to it.
  * - Local-mode conversations pull the checkout's branch (`--ff-only`) once, on the first
  *   run; later runs never touch the tree mid-conversation.
  */

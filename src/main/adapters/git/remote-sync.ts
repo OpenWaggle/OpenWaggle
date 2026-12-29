@@ -106,10 +106,11 @@ export async function resolveWorktreeBaseRemote(projectPath: string, refName: st
     ]),
   ])
   if (remotesResult.code !== 0) return null
-  const remoteNames = parseConfiguredRemoteNames(remotesResult.stdout).sort(
+  const configuredRemotes = parseConfiguredRemoteNames(remotesResult.stdout)
+  if (configuredRemotes.length === 0) return null
+  const remotesLongestFirst = [...configuredRemotes].sort(
     (left, right) => right.length - left.length,
   )
-  if (remoteNames.length === 0) return null
 
   const exactLocal =
     localRefResult.code === 0
@@ -123,23 +124,24 @@ export async function resolveWorktreeBaseRemote(projectPath: string, refName: st
   if (exactLocal) {
     const [, upstreamRemote = '', upstreamMerge = ''] = exactLocal
     // A remote of "." tracks another local branch, not a network remote.
-    if (remoteNames.includes(upstreamRemote) && upstreamMerge.startsWith('refs/heads/')) {
+    if (configuredRemotes.includes(upstreamRemote) && upstreamMerge.startsWith('refs/heads/')) {
       target = {
         remoteName: upstreamRemote,
         branchName: upstreamMerge.slice('refs/heads/'.length),
       }
+    } else {
+      const fallbackRemote = configuredRemotes.includes('origin') ? 'origin' : configuredRemotes[0]
+      if (fallbackRemote) {
+        target = { remoteName: fallbackRemote, branchName: refName }
+      }
     }
   } else {
-    target = parseRemoteQualifiedRef(refName, remoteNames)
+    target = parseRemoteQualifiedRef(refName, remotesLongestFirst)
   }
 
-  if (target === null) {
-    const fallbackRemote = remoteNames.includes('origin') ? 'origin' : remoteNames[0]
-    if (!fallbackRemote) return null
-    target = { remoteName: fallbackRemote, branchName: refName }
-  }
-
-  return remoteNames.includes(target.remoteName) && isValidRemoteBranchName(target.branchName)
+  return target !== null &&
+    configuredRemotes.includes(target.remoteName) &&
+    isValidRemoteBranchName(target.branchName)
     ? target
     : null
 }

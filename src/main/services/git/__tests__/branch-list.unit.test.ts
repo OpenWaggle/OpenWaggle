@@ -32,7 +32,7 @@ describe('listGitBranches', () => {
           stdout: [
             'refs/heads/feat/wip\tfeat/wip\torigin/feat/wip\t*\t\t200\t',
             'refs/heads/develop\tdevelop\torigin/develop\t \t\t100\t',
-            'refs/remotes/origin/HEAD\torigin/HEAD\t\t \t\t100\torigin/develop',
+            'refs/remotes/origin/HEAD\torigin/HEAD\t\t \t\t\trefs/remotes/origin/develop',
             'refs/remotes/origin/develop\torigin/develop\t\t \t\t100\t',
           ].join('\n'),
           stderr: '',

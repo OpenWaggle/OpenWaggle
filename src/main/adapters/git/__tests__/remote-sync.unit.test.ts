@@ -71,12 +71,31 @@ describe('resolveWorktreeBaseRemote', () => {
     })
   })
 
-  it('returns null for non-branch revisions or repositories without remotes', async () => {
+  it('falls back to the first configured remote in config order when origin is absent', async () => {
+    runGitMock.mockImplementation(async (_cwd: string, args: readonly string[]) => {
+      if (args[0] === 'remote') return { code: 0, stdout: 'upstream\npersonal-fork\n', stderr: '' }
+      if (args[0] === 'for-each-ref') {
+        return { code: 0, stdout: 'refs/heads/main\t\t\n', stderr: '' }
+      }
+      return { code: 0, stdout: '', stderr: '' }
+    })
+
+    await expect(resolveWorktreeBaseRemote('/repo', 'main')).resolves.toEqual({
+      remoteName: 'upstream',
+      branchName: 'main',
+    })
+  })
+
+  it('returns null for commit SHAs, tags, non-branch revisions, or repositories without remotes', async () => {
     runGitMock.mockImplementation(async (_cwd: string, args: readonly string[]) => {
       if (args[0] === 'remote') return { code: 0, stdout: 'origin\n', stderr: '' }
       return { code: 0, stdout: '', stderr: '' }
     })
 
+    await expect(
+      resolveWorktreeBaseRemote('/repo', '0123456789abcdef0123456789abcdef01234567'),
+    ).resolves.toBeNull()
+    await expect(resolveWorktreeBaseRemote('/repo', 'v1.0.0')).resolves.toBeNull()
     await expect(resolveWorktreeBaseRemote('/repo', 'HEAD')).resolves.toBeNull()
     await expect(resolveWorktreeBaseRemote('/repo', 'main~1')).resolves.toBeNull()
     await expect(resolveWorktreeBaseRemote('/repo', '-bad')).resolves.toBeNull()

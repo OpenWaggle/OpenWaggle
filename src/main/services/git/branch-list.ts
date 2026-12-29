@@ -20,6 +20,13 @@ function parseTrackCounts(track: string) {
   }
 }
 
+function parseTipCommittedAt(timestamp: string, refLabel: string, allowEmpty: boolean) {
+  const parsed = Number.parseInt(timestamp, PARSE_INT_RADIX)
+  if (Number.isFinite(parsed)) return parsed
+  if (allowEmpty) return 0
+  throw new Error(`Git returned an invalid commit timestamp for ${refLabel}.`)
+}
+
 function parseBranchRefLine(line: string, remoteNames: readonly string[]) {
   const [
     fullName = '',
@@ -31,12 +38,13 @@ function parseBranchRefLine(line: string, remoteNames: readonly string[]) {
     symrefTarget = '',
   ] = line.split('\t')
   const { ahead, behind } = parseTrackCounts(track)
-  const tipCommittedAt = Number.parseInt(timestamp, PARSE_INT_RADIX)
-  if (!Number.isFinite(tipCommittedAt)) {
-    throw new Error(`Git returned an invalid commit timestamp for ${shortName || fullName}.`)
-  }
-
   const isRemote = fullName.startsWith('refs/remotes/')
+  const tipCommittedAt = parseTipCommittedAt(
+    timestamp,
+    shortName || fullName,
+    isRemote && shortName.endsWith('/HEAD'),
+  )
+
   const localName = isRemote
     ? (resolveRemoteBranchLocalName(shortName, remoteNames) ?? shortName)
     : shortName
@@ -77,9 +85,13 @@ function resolveDefaultBranchName(
       (entry) => entry.branch.isRemote && entry.branch.name === headName,
     )
     if (headEntry?.symrefTarget) {
-      const prefix = `${primaryRemote}/`
-      return headEntry.symrefTarget.startsWith(prefix)
-        ? headEntry.symrefTarget.slice(prefix.length)
+      const fullPrefix = `refs/remotes/${primaryRemote}/`
+      if (headEntry.symrefTarget.startsWith(fullPrefix)) {
+        return headEntry.symrefTarget.slice(fullPrefix.length)
+      }
+      const shortPrefix = `${primaryRemote}/`
+      return headEntry.symrefTarget.startsWith(shortPrefix)
+        ? headEntry.symrefTarget.slice(shortPrefix.length)
         : headEntry.symrefTarget
     }
   }
@@ -138,7 +150,7 @@ export async function listGitBranches(projectPath: string) {
     runGit(projectPath, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(projectPath, [
       'for-each-ref',
-      '--format=%(refname)%09%(refname:short)%09%(upstream:short)%09%(HEAD)%09%(upstream:track)%09%(committerdate:unix)%09%(symref:short)',
+      '--format=%(refname)%09%(refname:short)%09%(upstream:short)%09%(HEAD)%09%(upstream:track)%09%(committerdate:unix)%09%(symref)',
       'refs/heads',
       'refs/remotes',
     ]),

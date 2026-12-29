@@ -113,8 +113,8 @@ function RefRow({ branch, isSelected, onSelectRef }: RefRowProps) {
             className={cn(
               'rounded-full border px-1.5 py-0.5 text-xs leading-none',
               badge.prominent
-                ? 'border-border bg-bg-tertiary font-medium text-text-secondary'
-                : 'border-border-light bg-bg-tertiary text-text-tertiary',
+                ? 'border-border-light bg-bg-tertiary font-medium text-text-secondary'
+                : 'border-border bg-bg-tertiary text-text-tertiary',
             )}
           >
             {badge.label}

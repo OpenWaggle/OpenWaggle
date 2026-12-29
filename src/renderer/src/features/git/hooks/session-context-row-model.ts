@@ -60,10 +60,13 @@ export function resolveEffectivePlan(
       ? override.baseRef
       : resolveDefaultBaseRef(session, workspaceKind, currentBranch, defaultBaseBranch)
   const fallbackStartFromOrigin = workspaceKind === 'worktree' ? defaultStartFromOrigin : false
+  // SQLite stores worktree_start_from_origin as 0 on local Sessions; only treat it as a saved
+  // choice when the Session itself is already in worktree mode.
+  const sessionStartFromOrigin =
+    session?.workspaceKind === 'worktree' ? session.worktreeStartFromOrigin : undefined
   return {
     workspaceKind,
     baseRef,
-    startFromOrigin:
-      override?.startFromOrigin ?? session?.worktreeStartFromOrigin ?? fallbackStartFromOrigin,
+    startFromOrigin: override?.startFromOrigin ?? sessionStartFromOrigin ?? fallbackStartFromOrigin,
   }
 }

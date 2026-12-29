@@ -133,7 +133,7 @@ In **Browser**, **Let agents open and drive the preview browser** decides whethe
 
 **Worktrees** lists the session worktrees of every project, how much space each takes, and which ones you can remove. Removing a worktree deletes its folder, including ignored files such as `.env` and `node_modules`. Its branch is always kept.
 
-**New Sessions run in** sets where new sessions work. **Current checkout**, the default, edits the project folder you opened. **A new worktree** gives the session its own Git checkout. You can still change it for one session before its first message. See [Reviewing changes and Git](/docs/developer-workflow/git-integration).
+**Creation & branches** sets how new worktrees start. **New Sessions run in** sets where new sessions work. **Current checkout**, the default, edits the project folder you opened. **A new worktree** gives the session its own Git checkout. **Start new worktrees from remote by default** fetches the base branch's tracked remote tip before creating each new worktree, falling back to the local branch when offline. You can override both for one session before its first message. See [Reviewing changes and Git](/docs/developer-workflow/git-integration).
 
 ![Settings > Worktrees with the storage summary, the Automatic cleanup setting, and two worktrees In use, each with its session, branch, size and Archive & remove](/screenshots/settings-worktrees.png)
 
