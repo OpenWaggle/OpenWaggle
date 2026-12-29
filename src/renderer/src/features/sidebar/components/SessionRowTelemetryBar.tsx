@@ -59,6 +59,7 @@ function TelemetryTail({
   prefs,
   terminalCount,
   showTerminals,
+  suppressQueenAttention,
   workerAttention,
   workers,
   shortcutIndex,
@@ -67,6 +68,7 @@ function TelemetryTail({
   readonly prefs: SidebarRowDisplayPrefs
   readonly terminalCount: number
   readonly showTerminals: boolean
+  readonly suppressQueenAttention: boolean
   readonly workerAttention: QueenWorkerAttention
   readonly workers: SessionRowTelemetryWorkers
   readonly shortcutIndex: number | null
@@ -96,6 +98,7 @@ function TelemetryTail({
           attention={workerAttention}
           expanded={workers.expanded}
           onToggle={workers.onToggle}
+          suppressAttention={suppressQueenAttention}
         />
       ) : null}
       {prefs.showChangeRequest ? <SessionRowChangeRequest session={session} detailed /> : null}
@@ -123,6 +126,7 @@ function resolveTelemetryFlags(
     showEditWait: session.followUpEditHeldAt !== undefined && promoted !== 'edit-wait',
     showUnsentDraft: (idleSignals?.hasUnsentDraft ?? false) && promoted !== 'unsent-draft',
     showTerminals: terminalCount > 0 && promoted !== 'terminals-running',
+    suppressQueenAttention: promoted === 'workers-need-you',
   }
 }
 
@@ -151,12 +155,8 @@ export function SessionRowTelemetryBar({
     (state) => state.rows.has(session.id) || state.linked?.has(session.id) === true,
   )
   const visibleBranches = useShownBranchCount(session)
-  const { showPoppedOut, showEditWait, showUnsentDraft, showTerminals } = resolveTelemetryFlags(
-    session,
-    poppedOut,
-    terminalCount,
-    idleSignals,
-  )
+  const { showPoppedOut, showEditWait, showUnsentDraft, showTerminals, suppressQueenAttention } =
+    resolveTelemetryFlags(session, poppedOut, terminalCount, idleSignals)
 
   const visible = [
     prefs.showBranch && gitBranch !== null,
@@ -227,6 +227,7 @@ export function SessionRowTelemetryBar({
         prefs={prefs}
         terminalCount={terminalCount}
         showTerminals={showTerminals}
+        suppressQueenAttention={suppressQueenAttention}
         workerAttention={workerAttention}
         workers={workers}
         shortcutIndex={shortcutIndex}

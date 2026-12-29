@@ -23,15 +23,18 @@ export function QueenSummaryPill({
   attention,
   expanded,
   onToggle,
+  suppressAttention = false,
 }: {
   readonly workerCount: number
   readonly lineageTitle: string
   readonly attention: QueenWorkerAttention
   readonly expanded: boolean
   readonly onToggle: (() => void) | null
+  readonly suppressAttention?: boolean
 }) {
   const needYou = attention.needYou
   const waiting = attention.waiting
+  const showNeedYou = needYou > 0 && !suppressAttention
   const details = [
     needYou > 0 ? `${String(needYou)} need you` : null,
     waiting > 0 ? `${String(waiting)} waiting` : null,
@@ -39,7 +42,7 @@ export function QueenSummaryPill({
   const label = details.length > 0 ? `${lineageTitle} · ${details.join(', ')}` : lineageTitle
   const pillClass = cn(
     'relative z-10 inline-flex h-4.5 shrink-0 items-center gap-1 rounded border px-1 text-xs tabular-nums transition-colors',
-    needYou > 0
+    showNeedYou
       ? 'border-[color-mix(in_srgb,var(--color-warning)_50%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_15%,transparent)] font-semibold text-warning'
       : 'border-border-light bg-bg-tertiary text-text-secondary hover:text-text-primary',
     expanded && 'ring-1 ring-border-light',
@@ -49,7 +52,7 @@ export function QueenSummaryPill({
     <>
       <ChessQueen aria-hidden="true" className="size-2.5" />
       {workerCount > 0 ? <span>{workerCount}</span> : null}
-      {needYou > 0 ? (
+      {showNeedYou ? (
         <span data-qa="sidebar-row-worker-attention">{`· ● ${String(needYou)}`}</span>
       ) : null}
     </>
