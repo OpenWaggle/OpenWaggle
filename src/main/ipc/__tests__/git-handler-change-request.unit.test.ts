@@ -137,6 +137,8 @@ describe('change request adoption', () => {
     expect(commands).toEqual([
       'rev-parse --path-format=absolute --git-common-dir',
       'remote get-url origin',
+      'rev-parse --path-format=absolute --git-common-dir',
+      'remote',
     ])
   })
 

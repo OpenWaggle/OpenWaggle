@@ -12,6 +12,7 @@ vi.mock('../../../adapters/source-control', () => ({
 vi.mock('../../../services/git/primary-remote', () => ({
   resolvePrimaryRemote: providerMocks.resolvePrimaryRemote,
   resolvePrimaryRemoteUrl: vi.fn(),
+  listGitRemotes: vi.fn(async () => []),
 }))
 
 const { resolveSourceControlProvider } =
