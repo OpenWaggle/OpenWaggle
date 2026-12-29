@@ -10,6 +10,7 @@ import { SIDEBAR_PAGE_IDS } from '@/shared/lib/sidebar-pages'
 import { useUIStore } from '@/shell/ui-store'
 import { usePinnedSessionsStore } from '../../state/pinned-sessions-store'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
+import { SIDEBAR_DEFAULT_WIDTH_PX } from '../../lib/sidebar-width'
 import { DEFAULT_CHATS_HEIGHT_PX, DEFAULT_DETAILED_ROWS } from '../../state/sidebar-view-fields'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
 
@@ -70,7 +71,11 @@ export function resetSidebarStores() {
     lastVisitedAt: new Map(),
     phases: new Map(),
   })
-  useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
+  useUIStore.setState({
+    ...useUIStore.getInitialState(),
+    sidebarOpen: true,
+    sidebarMobileOpen: false,
+  })
   usePinnedSessionsStore.setState({ pins: [], sortMode: 'manual' })
   useSidebarFilterStore.setState(useSidebarFilterStore.getInitialState())
   useSidebarViewStore.setState({
@@ -78,6 +83,7 @@ export function resetSidebarStores() {
     projectExpandedByPath: {},
     sectionOrder: 'projects-first',
     chatsHeightPx: DEFAULT_CHATS_HEIGHT_PX,
+    sidebarWidthPx: SIDEBAR_DEFAULT_WIDTH_PX,
     pageOrder: SIDEBAR_PAGE_IDS,
     pagesFolded: false,
     projectsFolded: false,

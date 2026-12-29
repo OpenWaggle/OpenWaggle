@@ -5,6 +5,7 @@
  * @vitest-environment jsdom
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SIDEBAR_DEFAULT_WIDTH_PX } from '../../lib/sidebar-width'
 import {
   DEFAULT_SESSION_SORT_MODE,
   isProjectExpanded,
@@ -43,6 +44,7 @@ describe('sidebar view store', () => {
     useSidebarViewStore.setState({
       sessionSortMode: DEFAULT_SESSION_SORT_MODE,
       projectExpandedByPath: {},
+      sidebarWidthPx: SIDEBAR_DEFAULT_WIDTH_PX,
     })
     await vi.advanceTimersByTimeAsync(WRITE_DRAIN_MS)
     window.localStorage.clear()
@@ -88,6 +90,7 @@ describe('sidebar view store', () => {
     useSidebarViewStore.setState({
       sessionSortMode: DEFAULT_SESSION_SORT_MODE,
       projectExpandedByPath: {},
+      sidebarWidthPx: SIDEBAR_DEFAULT_WIDTH_PX,
     })
     await vi.advanceTimersByTimeAsync(WRITE_DRAIN_MS)
     window.localStorage.setItem(STORAGE_KEY, onDisk ?? '')
@@ -235,6 +238,7 @@ describe('sidebar view store', () => {
       'rowDisplayPrefs',
       'sectionOrder',
       'sessionSortMode',
+      'sidebarWidthPx',
     ])
   })
 

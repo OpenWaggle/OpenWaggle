@@ -7,6 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SIDEBAR_PAGE_IDS } from '@/shared/lib/sidebar-pages'
 import { SIDEBAR_ROW_PX } from '../../constants/sidebar-layout'
 import {
+  SIDEBAR_DEFAULT_WIDTH_PX,
+  SIDEBAR_MIN_WIDTH_PX,
+  SIDEBAR_STORED_MAX_WIDTH_PX,
+} from '../../lib/sidebar-width'
+import {
   DEFAULT_CHATS_HEIGHT_PX,
   DEFAULT_ROW_DENSITY,
   DEFAULT_ROW_DISPLAY_PREFS,
@@ -22,6 +27,7 @@ function resetSections() {
   useSidebarViewStore.setState({
     sectionOrder: 'projects-first',
     chatsHeightPx: DEFAULT_CHATS_HEIGHT_PX,
+    sidebarWidthPx: SIDEBAR_DEFAULT_WIDTH_PX,
     pageOrder: SIDEBAR_PAGE_IDS,
     pagesFolded: false,
     projectsFolded: false,
@@ -145,6 +151,28 @@ describe('sidebar view store: section preferences', () => {
   it('keeps a stored Chats height within bounds', async () => {
     expect((await relaunchWith({ chatsHeightPx: -40 })).chatsHeightPx).toBe(0)
     expect((await relaunchWith({ chatsHeightPx: 1e9 })).chatsHeightPx).toBe(4000)
+  })
+
+  it('persists, resets, and sanitizes sidebarWidthPx across relaunches', async () => {
+    useSidebarViewStore.getState().setSidebarWidthPx(460)
+    await vi.advanceTimersByTimeAsync(WRITE_DRAIN_MS)
+    const onDisk = window.localStorage.getItem(STORAGE_KEY)
+
+    useSidebarViewStore.getState().resetSidebarWidthPx()
+    expect(useSidebarViewStore.getState().sidebarWidthPx).toBe(SIDEBAR_DEFAULT_WIDTH_PX)
+    await vi.advanceTimersByTimeAsync(WRITE_DRAIN_MS)
+
+    window.localStorage.setItem(STORAGE_KEY, onDisk ?? '')
+    await useSidebarViewStore.persist.rehydrate()
+    expect(useSidebarViewStore.getState().sidebarWidthPx).toBe(460)
+
+    expect((await relaunchWith({ sidebarWidthPx: 40 })).sidebarWidthPx).toBe(SIDEBAR_MIN_WIDTH_PX)
+    expect((await relaunchWith({ sidebarWidthPx: 99_999 })).sidebarWidthPx).toBe(
+      SIDEBAR_STORED_MAX_WIDTH_PX,
+    )
+    expect((await relaunchWith({ sidebarWidthPx: 'corrupt' })).sidebarWidthPx).toBe(
+      SIDEBAR_DEFAULT_WIDTH_PX,
+    )
   })
 
   it('cannot be given a page order that drops or repeats a page', () => {

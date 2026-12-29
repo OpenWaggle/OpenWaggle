@@ -52,4 +52,21 @@ describe('SidebarPageFrame', () => {
     expect(await screen.findByRole('button', { name: 'Show sidebar' })).toBeInTheDocument()
     expect(bar).not.toHaveClass('pl-20')
   })
+
+  it('shows Show sidebar on narrow viewports even when desktop sidebarOpen is true', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('max-width: 767px'),
+      media: query,
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }))
+    try {
+      const bar = renderFrame(MAC, true)
+
+      expect(await screen.findByRole('button', { name: 'Show sidebar' })).toBeInTheDocument()
+      expect(bar).toHaveClass('pl-20')
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
 })
