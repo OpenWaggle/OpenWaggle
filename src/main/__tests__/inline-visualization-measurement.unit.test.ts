@@ -3,6 +3,7 @@ import type {
   InlineVisualizationOutcomeReport,
   InlineVisualizationReadResult,
 } from '@shared/types/inline-visualization'
+import { USAGE_STATISTICS_CURRENT_VISUALIZE_SKILL_VERSION } from '@shared/usage-statistics/contract'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { handleMock, reportErrorMock, recordMock, enabledMock } = vi.hoisted(() => ({
@@ -122,7 +123,7 @@ describe('Inline visualization measurement in the window main process (ADR 0111)
         packages: ['d3'],
         provider: 'anthropic',
         model: 'claude-opus-4-7',
-        skill_version: '1',
+        skill_version: USAGE_STATISTICS_CURRENT_VISUALIZE_SKILL_VERSION,
       },
     })
     const serialized = JSON.stringify(observation)
@@ -146,7 +147,10 @@ describe('Inline visualization measurement in the window main process (ADR 0111)
     // Served while off, so no summary was kept: the outcome has no library, host or package.
     expect(recordMock.mock.calls[0]?.[0]).toEqual({
       kind: 'visualization-shown',
-      properties: { outcome: 'ok', skill_version: '1' },
+      properties: {
+        outcome: 'ok',
+        skill_version: USAGE_STATISTICS_CURRENT_VISUALIZE_SKILL_VERSION,
+      },
     })
     recordMock.mockReset()
     enabledMock.mockReturnValue(false)
@@ -169,7 +173,11 @@ describe('Inline visualization measurement in the window main process (ADR 0111)
 
     expect(recordMock.mock.calls[0]?.[0]).toEqual({
       kind: 'visualization-shown',
-      properties: { outcome: 'unavailable', unavailable_reason: 'missing', skill_version: '1' },
+      properties: {
+        outcome: 'unavailable',
+        unavailable_reason: 'missing',
+        skill_version: USAGE_STATISTICS_CURRENT_VISUALIZE_SKILL_VERSION,
+      },
     })
   })
 
