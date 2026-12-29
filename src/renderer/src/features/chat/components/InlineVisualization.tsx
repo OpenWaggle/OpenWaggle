@@ -156,7 +156,7 @@ export function InlineVisualization({
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const [stateInstanceId] = useState(() => crypto.randomUUID())
   const stateScope = `${interactionSessionId ?? ''}\u0000${reference.path}\u0000${title}`
-  const checkStatus = useVisualizationCheckStatus(sessionId, reference.path)
+  const checkStatus = useVisualizationCheckStatus(interactionSessionId, reference.path)
   const { expanded, expand, dismiss } = useInlineVisualizationFocusLayer(sectionRef)
   const { pinned, pin, unpin } = useInlineVisualizationPin(stateInstanceId)
   const { registration, registrationError, releaseRegistration, retryRegistration } =

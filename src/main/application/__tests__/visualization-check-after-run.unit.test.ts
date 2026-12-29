@@ -1,10 +1,12 @@
 import { VISUALIZATION_CHECK_STATUS_EVENT } from '@shared/constants/visualization-check'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
+import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import * as Layer from 'effect/Layer'
 import { afterEach, describe, expect, it } from 'vitest'
 import { sha256 } from '../../adapters/platform/hashing'
 import { InlineVisualizationCheck } from '../../ports/inline-visualization-check'
+import { InlineVisualizationService } from '../../ports/inline-visualization-service'
 import { installSessionHostEventPublisher } from '../../session-host/session-host-events'
 import { activeRuns } from '../active-session-runs'
 import { checkVisualizationsAfterRun } from '../visualization-check-after-run'
@@ -226,5 +228,32 @@ describe('Host Visualization check after a Run', () => {
       { sourcePath: SOURCE, state: 'checking' },
       { sourcePath: SOURCE, state: 'idle' },
     ])
+  })
+
+  it('clears “Fixing…” when reading the source dies on a fix Run', async () => {
+    releases.push(installSessionHostEventPublisher((payload) => published.push(payload)))
+    const subject = harness()
+    const failingRead = Layer.succeed(
+      InlineVisualizationService,
+      fromPartial({
+        prepareSession: () => Effect.succeed('/store'),
+        readSource: () => Effect.die(new Error('disk offline')),
+      }),
+    )
+
+    await Effect.runPromise(
+      checkVisualizationsAfterRun(
+        {
+          sessionId: SESSION,
+          runId: 'run-fix',
+          callerId: 'local-user',
+          finalResponse: REPLY,
+          fixRun: { round: 1, sources: [{ sourcePath: SOURCE }] },
+        },
+        allowed,
+      ).pipe(Effect.provide(Layer.provideMerge(failingRead, subject.layer))),
+    )
+
+    expect(statuses()).toEqual([{ sourcePath: SOURCE, state: 'idle' }])
   })
 })

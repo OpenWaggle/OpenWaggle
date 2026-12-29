@@ -86,4 +86,33 @@ describe('InlineVisualization Host check status', () => {
 
     expect(screen.queryByRole('status')).toBeNull()
   })
+
+  it('keys check status on interactionSessionId for forked Sessions and hides it when null', async () => {
+    cleanup()
+    const ancestorSessionId = SessionId('session-ancestor')
+    const forkedSessionId = SessionId('session-forked')
+    const { rerender } = render(
+      <InlineVisualization
+        sessionId={ancestorSessionId}
+        interactionSessionId={forkedSessionId}
+        reference={{ path: PATH, title: TITLE }}
+      />,
+    )
+    await visualizationFrame(TITLE)
+
+    setStatus('checking', ancestorSessionId)
+    expect(screen.queryByRole('status')).toBeNull()
+
+    setStatus('fixing', forkedSessionId)
+    expect(screen.getByText('Fixing…')).toBeInTheDocument()
+
+    rerender(
+      <InlineVisualization
+        sessionId={ancestorSessionId}
+        interactionSessionId={null}
+        reference={{ path: PATH, title: TITLE }}
+      />,
+    )
+    expect(screen.queryByRole('status')).toBeNull()
+  })
 })

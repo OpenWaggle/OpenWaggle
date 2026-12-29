@@ -178,6 +178,7 @@ export function checkVisualizationsAfterRun(
   }
   // The sources a fix Run was asked to fix still say "Fixing…" until this settles them.
   const fixed = request.fixRun?.sources ?? []
+  const requeued = new Set<string>()
   for (const source of fixed) shown.set(source.sourcePath, 'fixing')
 
   return Effect.gen(function* () {
@@ -200,6 +201,7 @@ export function checkVisualizationsAfterRun(
     if (failures.length === 0) return
     const queued = yield* queueFix(request, failures, authority)
     for (const failure of failures) {
+      if (queued) requeued.add(failure.source.sourcePath)
       setStatus(failure.source.sourcePath, queued ? 'fixing' : 'idle')
     }
   }).pipe(
@@ -212,11 +214,14 @@ export function checkVisualizationsAfterRun(
         })
       }),
     ),
-    // A check that ended early leaves no source stuck on "Checking…".
+    // A check that ended early leaves no source stuck on "Checking…" or prior "Fixing…".
     Effect.ensuring(
       Effect.sync(() => {
         for (const [sourcePath, state] of shown) {
           if (state === 'checking') setStatus(sourcePath, 'idle')
+        }
+        for (const source of fixed) {
+          if (!requeued.has(source.sourcePath)) setStatus(source.sourcePath, 'idle')
         }
       }),
     ),

@@ -54,8 +54,8 @@ export function trackVisualizationCheckStatus(sessionId: SessionId, event: Agent
 }
 
 /** The status over one visualization, or undefined when the Host is doing nothing with it. */
-export function useVisualizationCheckStatus(sessionId: SessionId, sourcePath: string) {
+export function useVisualizationCheckStatus(sessionId: SessionId | null, sourcePath: string) {
   return useVisualizationCheckStatusStore((state) =>
-    state.byKey.get(statusKey(sessionId, sourcePath)),
+    sessionId === null ? undefined : state.byKey.get(statusKey(sessionId, sourcePath)),
   )
 }
