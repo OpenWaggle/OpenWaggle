@@ -11,6 +11,7 @@ const EVENT_CAPABILITY = {
   'session-list-changed': 'sessions:discover',
   // Names the Session only: its links are read through a Host UI channel.
   'session-change-requests-changed': 'sessions:discover',
+  'session-issues-changed': 'sessions:discover',
   'semantic-discovery-readiness-changed': 'sessions:discover',
   'default-thinking-level-changed': 'sessions:discover',
   'session-title-model-refused': 'sessions:discover',
@@ -28,6 +29,7 @@ const EVENT_CAPABILITY = {
   'memory-providers-changed': 'sessions:discover',
   // Names a request by its address; desktop-only, as its repository may be private.
   'change-requests-changed': 'sessions:discover',
+  'issues-changed': 'sessions:discover',
   // A group summary quotes the start of each member's reply.
   'parallel-waggle-group-changed': 'sessions:read',
 } as const satisfies Record<SessionHostEventPayload['kind'], SessionCapability>

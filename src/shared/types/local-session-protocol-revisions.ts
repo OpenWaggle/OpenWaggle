@@ -1,4 +1,5 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 41 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 42 as const
+export const LOCAL_SESSION_ISSUES_REVISION = 42 as const
 export const LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION = 41 as const
 export const LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION = 41 as const
 export const LOCAL_SESSION_HOST_RESTART_REVISION = 41 as const
@@ -271,6 +272,14 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * Actions, and the stop's `purpose: 'restart'`, which interrupts the Host's Runs at once as
  * `local-user:host-restart` and answers with its process id. A revision-40 Host decodes the
  * request exactly and would reject both, and a revision-40 client would reject the status answer.
+ * Revision 42 adds linked issues and the Issues page channels (issue #702 PR 6a/6b); revision 41
+ * shipped in v1.0.0-beta.59 without them. Its Host UI channels (`HOST_UI_REVISION_42_REQUIRED_CHANNELS`)
+ * manage Session-linked issues (`linked-issues:list|summaries|link|unlink`), read an issue's
+ * sections (`issue:read`), list issues across hosts (`issues:list`), write and create issues
+ * (`issues:write`, `issues:create`), read repository templates (`issues:templates`), and read
+ * linked Sessions (`issues:linked-sessions`). The Host also publishes `session-issues-changed` and
+ * the desktop-only `issues-changed` event. A revision-41 Host decodes channel names and event kinds
+ * strictly and would reject them.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

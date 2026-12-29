@@ -13,6 +13,7 @@ import { usageLimitResumeSettingRevision } from '@shared/schemas/local-session-a
 import { HOST_UI_REVISION_37_FIRST_RUN_CHANNELS } from '@shared/types/host-ui-protocol'
 import {
   LOCAL_SESSION_EXTENSION_INSTALL_REVISION,
+  LOCAL_SESSION_ISSUES_REVISION,
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
   LOCAL_SESSION_MEMORY_PROVIDERS_REVISION,
   LOCAL_SESSION_MEMORY_REVISION,
@@ -87,6 +88,9 @@ function unsupportedHostUiFeature(request: HostUiPayload['request']) {
     return 'resuming Runs when a usage limit resets'
   }
   const revision = requiredHostUiRevision(request)
+  if (revision === LOCAL_SESSION_ISSUES_REVISION) {
+    return 'issues and linked issues'
+  }
   if (revision === LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION) {
     return 'the Pull requests page'
   }

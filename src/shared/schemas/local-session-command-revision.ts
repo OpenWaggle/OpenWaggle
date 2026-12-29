@@ -31,6 +31,7 @@ import {
   HOST_UI_REVISION_38_REQUIRED_CHANNELS,
   HOST_UI_REVISION_39_REQUIRED_CHANNELS,
   HOST_UI_REVISION_40_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_42_REQUIRED_CHANNELS,
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
@@ -44,6 +45,7 @@ import {
   LOCAL_SESSION_DESKTOP_SERVICE_REVISION,
   LOCAL_SESSION_FOLLOW_UP_EDIT_REVISION,
   LOCAL_SESSION_HOST_CONTROL_REVISION,
+  LOCAL_SESSION_ISSUES_REVISION,
   LOCAL_SESSION_EXTENSION_INSTALL_REVISION,
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
   LOCAL_SESSION_LEGACY_HOST_UI_REVISION,
@@ -118,6 +120,9 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
  * more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
+  if (includesChannel(HOST_UI_REVISION_42_REQUIRED_CHANNELS, request.channel)) {
+    return LOCAL_SESSION_ISSUES_REVISION
+  }
   const pullRequestsPage = pullRequestsPageRevision(request)
   if (pullRequestsPage !== null) return pullRequestsPage
   if (includesChannel(HOST_UI_REVISION_40_REQUIRED_CHANNELS, request.channel)) {

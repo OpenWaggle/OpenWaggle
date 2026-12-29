@@ -2,6 +2,7 @@ import type { SchemaType } from '@shared/schema'
 import type { sessionHostEventCursorSchema } from '@shared/schemas/session-host-event-cursor'
 import type { OAuthFlowStatus } from './auth'
 import type { ChangeRequestsChangedEvent } from './change-request-page'
+import type { IssuesChangedEvent } from './issue-page'
 import type { RunMode, WorktreeLaunchProgress } from './background-run'
 import type { SupportedModelId } from './brand'
 import type { DesktopNotification } from './desktop-notification'
@@ -188,6 +189,15 @@ export type SessionHostEventPayload =
   | ChangeRequestsChangedEvent
   | {
       /**
+       * A Session's linked issues changed: one was linked or unlinked, or the Host read a new
+       * snapshot of one. Windows read the Session's linked issues again.
+       */
+      readonly kind: 'session-issues-changed'
+      readonly sessionId: string
+    }
+  | IssuesChangedEvent
+  | {
+      /**
        * A Parallel Waggle group changed (ADR 0100): the Host publishes its whole summary on every
        * change of a member, of the rolled-up status or of a diff stat, and says when a group is
        * gone. A group spans Sessions, so the event is sessionless.
@@ -221,6 +231,7 @@ export type SessionlessHostEventPayload = Extract<
       | 'memory-providers-changed'
       | 'parallel-waggle-group-changed'
       | 'change-requests-changed'
+      | 'issues-changed'
   }
 >
 
@@ -238,6 +249,7 @@ const sessionlessHostEventKinds: ReadonlySet<string> = new Set([
   'memory-providers-changed',
   'parallel-waggle-group-changed',
   'change-requests-changed',
+  'issues-changed',
 ] satisfies readonly SessionlessHostEventPayload['kind'][])
 
 export function isSessionlessHostEvent(
@@ -265,6 +277,7 @@ export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
   'worktree-inventory-changed',
   'parallel-waggle-group-changed',
   'change-requests-changed',
+  'issues-changed',
 ] as const satisfies readonly SessionlessHostEventPayload['kind'][]
 
 const desktopOnlyKinds: ReadonlySet<string> = new Set(DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS)
@@ -281,36 +294,9 @@ export function receivesSessionlessHostEvent(
   return !desktopOnlyKinds.has(payload.kind) || caller.callerId === DESKTOP_APP_CALLER_ID
 }
 
-export interface SessionHostEventEnvelope {
-  readonly cursor: SessionHostEventCursor
-  readonly timestamp: number
-  readonly payload: SessionHostEventPayload
-}
-
-export type SessionHostEventResyncReason =
-  | 'host-restarted'
-  | 'cursor-expired'
-  | 'cursor-ahead'
-  | 'slow-consumer'
-
-export type SessionHostEventReplayResult =
-  | {
-      readonly status: 'ready'
-      readonly events: readonly SessionHostEventEnvelope[]
-      readonly cursor: SessionHostEventCursor
-    }
-  | {
-      readonly status: 'resync-required'
-      readonly reason: SessionHostEventResyncReason
-      readonly cursor: SessionHostEventCursor
-    }
-
-export type SessionHostEventDelivery =
-  | { readonly status: 'event'; readonly event: SessionHostEventEnvelope }
-  | { readonly status: 'cursor-advanced'; readonly cursor: SessionHostEventCursor }
-  | {
-      readonly status: 'resync-required'
-      readonly reason: SessionHostEventResyncReason
-      readonly cursor: SessionHostEventCursor
-    }
-  | { readonly status: 'closed' }
+export type {
+  SessionHostEventDelivery,
+  SessionHostEventEnvelope,
+  SessionHostEventReplayResult,
+  SessionHostEventResyncReason,
+} from './session-host-event-delivery'
