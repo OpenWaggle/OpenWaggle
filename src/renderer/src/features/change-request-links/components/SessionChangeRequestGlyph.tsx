@@ -124,7 +124,7 @@ function ChangeRequestGlyphButton({
           {...triggerProps}
           variant="unstyled"
           aria-label={label}
-          aria-description={`Shows the ${changeRequestNoun(main.provider)}s and issues linked to this session`}
+          aria-description={`Shows the ${changeRequestNoun(main.provider)}s${issueCount > 0 ? ' and issues' : ''} linked to this session`}
           data-qa="sidebar-row-change-request"
           data-one-line-glyph={detailed ? undefined : ''}
           data-state={plainLink ? 'link' : (main.state ?? 'unread')}

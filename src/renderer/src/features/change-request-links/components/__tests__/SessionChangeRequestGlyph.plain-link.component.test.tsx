@@ -13,6 +13,16 @@ vi.mock('@/queries/linked-change-requests', () => ({
   useLinkedChangeRequestSummaries: () => ({ rows: new Map(), truncated: false, loaded: false }),
 }))
 
+vi.mock('@/queries/linked-issues', () => ({
+  useSessionLinkedIssues: () => ({ issues: [], loaded: true, error: null }),
+  useLinkedIssueSummaries: () => ({
+    rows: new Map(),
+    truncated: false,
+    loaded: false,
+    failed: false,
+  }),
+}))
+
 // A request keyed `throws` fails to render, as a glyph with a bug would.
 vi.mock('../../lib/change-request-glyph', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../lib/change-request-glyph')>()

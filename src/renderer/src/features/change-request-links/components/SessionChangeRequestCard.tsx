@@ -99,7 +99,7 @@ export function SessionChangeRequestCard({
 }) {
   const sessionId = row?.sessionId ?? issueRow?.sessionId ?? null
   const { requests, error } = useSessionLinkedChangeRequests(sessionId)
-  const { issues: fullIssues } = useSessionLinkedIssues(sessionId)
+  const { issues: fullIssues } = useSessionLinkedIssues(issueRow === null ? sessionId : null)
   const views = new Map(requests.map((view) => [view.key, view]))
   const openers = useCardOpeners(sessionId ?? SessionId(''), projectPath, onClose)
   const merged = row?.main.state === 'merged'
