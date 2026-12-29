@@ -1,5 +1,6 @@
-import { type RefObject, useEffect, useRef, useState } from 'react'
+import { useRef } from 'react'
 import { useChangeRequestImage } from '@/queries/change-request-page-sections'
+import { useNearViewport } from '@/shared/hooks/useNearViewport'
 import type { MarkdownImages, MarkdownSubject } from './inspector-markdown'
 
 /*
@@ -8,29 +9,6 @@ import type { MarkdownImages, MarkdownSubject } from './inspector-markdown'
  * Markdown's own chunk reaching the read hooks or the Markdown link made the chat surface load
  * more (renderer.chat-surface.bytes), so this file imports neither.
  */
-
-/** An image starts reading this far before it scrolls into view. */
-const NEAR_VIEW_MARGIN = '200px'
-
-/** True once the element came near the view; without an observer, at once. */
-function useNearView(element: RefObject<HTMLElement | null>) {
-  const [near, setNear] = useState(() => typeof IntersectionObserver === 'undefined')
-  useEffect(() => {
-    const target = element.current
-    if (near || target === null) return
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (!entries.some((entry) => entry.isIntersecting)) return
-        setNear(true)
-        observer.disconnect()
-      },
-      { rootMargin: NEAR_VIEW_MARGIN },
-    )
-    observer.observe(target)
-    return () => observer.disconnect()
-  }, [element, near])
-  return near
-}
 
 function ImageRefusal({
   alt,
@@ -71,7 +49,7 @@ function SubjectImage({
   readonly alt: string
 }) {
   const place = useRef<HTMLSpanElement>(null)
-  const near = useNearView(place)
+  const near = useNearViewport(place)
   const { outcome } = useChangeRequestImage(subject.url, near ? source : null, subject.subjectId)
   if (outcome === null) {
     return (

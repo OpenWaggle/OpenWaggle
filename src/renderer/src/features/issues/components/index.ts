@@ -1,0 +1,1 @@
+export { IssuesPageBody } from './IssuesPageBody'

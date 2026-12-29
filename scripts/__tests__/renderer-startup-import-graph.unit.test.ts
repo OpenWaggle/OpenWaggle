@@ -118,6 +118,8 @@ const DEFERRED_SHELL_SURFACES = [
   'features/pull-requests/components/PullRequestsPage.tsx',
   'features/pull-requests/components/PullRequestsFigure.tsx',
   'features/change-request-detail/index.ts',
+  // The Issues page (#702): loads lazily through `IssuesPageBody` inside `SidebarPageContent`.
+  'features/issues/components/IssuesPage.tsx',
   // Sidebar deferred surfaces (Queen Worker drawer, Hover Inspector, Display popover, merged
   // cleanup banner/auto-archive, row dialogs, and parallel Waggle group rows) load lazily on
   // interaction or when their data arrives (ADR 0093).

@@ -9,6 +9,7 @@
  */
 export const SIDEBAR_PAGE_IDS = [
   'pull-requests',
+  'issues',
   'scheduled',
   'memory',
   'usage',
@@ -24,6 +25,7 @@ export type SidebarPageId = (typeof SIDEBAR_PAGE_IDS)[number]
 
 export const SIDEBAR_PAGE_LABELS: Readonly<Record<SidebarPageId, string>> = {
   'pull-requests': 'Pull requests',
+  issues: 'Issues',
   scheduled: 'Scheduled tasks',
   memory: 'Memory',
   usage: 'Usage & Cost',

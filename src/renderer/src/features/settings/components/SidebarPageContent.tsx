@@ -1,4 +1,5 @@
 import { match } from '@openwaggle/ts-match'
+import { IssuesPageBody } from '@/features/issues/components'
 import { PullRequestsPageBody } from '@/features/pull-requests/components'
 import { ScheduledTasksPage } from '@/features/scheduled-tasks/components'
 import { SkillsPanel } from '@/features/skills/components'
@@ -20,6 +21,7 @@ import { WaggleSection } from './sections/WaggleSection'
 export function SidebarPageContent({ page }: { readonly page: SidebarPageId }) {
   return match(page)
     .with('pull-requests', () => <PullRequestsPageBody />)
+    .with('issues', () => <IssuesPageBody />)
     .with('scheduled', () => <ScheduledTasksPage />)
     .with('memory', () => <MemorySection />)
     .with('usage', () => <UsageCostPageView />)
