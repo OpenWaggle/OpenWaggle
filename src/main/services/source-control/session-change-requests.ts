@@ -96,23 +96,16 @@ export async function serviceDetails(
 }
 
 export function verifiedDetails(bound: BoundRequest, result: ChangeRequestDetailsResult) {
-  if (!result.ok) {
-    const value: ChangeRequestDetailsResult = withAttention(result, bound.binding.info)
-    return value
-  }
+  if (!result.ok) return withAttention(result, bound.binding.info)
   const identity = resolveRepositoryChangeRequestIdentity(
     bound.binding.repository,
     result.changeRequest.url,
   )
-  if (!identity || identity.url !== bound.identity.url) {
-    const value: ChangeRequestDetailsResult = SESSION_CHANGE_REQUEST_MISMATCH
-    return value
-  }
-  const value: ChangeRequestDetailsResult = {
+  if (!identity || identity.url !== bound.identity.url) return SESSION_CHANGE_REQUEST_MISMATCH
+  return {
     ok: true,
     changeRequest: { ...result.changeRequest, url: identity.url },
-  }
-  return value
+  } satisfies ChangeRequestDetailsResult
 }
 
 function addBranchOwnedChangeRequests(
@@ -126,8 +119,14 @@ function addBranchOwnedChangeRequests(
     const { resolved, primary, bindings } = context
     let account: string | null = null
     // On a cold fork (before `sourceControlChangeRequestRepositories` is recorded), `resolved`
-    // matched `upstream` while the fork's head lookup must ask `primary` (`origin`).
-    const candidates = resolved !== primary && primary !== null ? [resolved, primary] : [resolved]
+    // matched `upstream` while the fork's head lookup must ask `primary` (`origin`). Forks and
+    // parents share a provider and host, so never probe a cross-host `primary`.
+    const sameHostPrimary =
+      primary !== null &&
+      resolved !== primary &&
+      primary.repository.provider === resolved.repository.provider &&
+      primary.repository.host.toLowerCase() === resolved.repository.host.toLowerCase()
+    const candidates = sameHostPrimary ? [resolved, primary] : [resolved]
     for (const candidate of candidates) {
       const current = yield* Effect.promise(() =>
         findCurrentChangeRequest(

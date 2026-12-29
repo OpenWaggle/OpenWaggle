@@ -89,6 +89,16 @@ describe('session change request inspector and merge on multi-remote checkouts',
       repository: githubRepo,
     })
     const runAction = vi.fn(async () => ok({ ...githubPull, state: 'merged' as const }))
+    const githubFindForBranch = vi.fn(async () => ({
+      ok: false as const,
+      code: 'no-change-request' as const,
+      message: 'none',
+    }))
+    const sourceFindForBranch = vi.fn(async () => ({
+      ok: false as const,
+      code: 'no-change-request' as const,
+      message: 'none',
+    }))
     configureChangeRequestDrivers(
       [
         fakeDriver(
@@ -96,7 +106,15 @@ describe('session change request inspector and merge on multi-remote checkouts',
             id: 'github',
             detail: async () => ok(githubPull),
             list: async () => ok({ items: [githubPull], nextCursor: null }),
+            findForBranch: githubFindForBranch,
             runAction,
+          },
+          { branchLookup: true },
+        ),
+        fakeDriver(
+          {
+            id: 'tanstack-source',
+            findForBranch: sourceFindForBranch,
           },
           { branchLookup: true },
         ),
@@ -109,6 +127,7 @@ describe('session change request inspector and merge on multi-remote checkouts',
         readPrimaryRemote: async () => SOURCE_REMOTE,
         readRemotes: async () => [SOURCE_REMOTE, githubRemote],
       })
+    live.branch = 'local-feature'
     const githubOutput = fromPartial<SessionResourceRepository['Service']>({
       listPage: () => Effect.succeed(fromPartial({ resources: [] })),
       findByLocator: () => Effect.succeed(fromPartial({ isOutput: true, locator: githubUrl })),
@@ -125,6 +144,8 @@ describe('session change request inspector and merge on multi-remote checkouts',
         selected: { url: githubUrl, headRef: 'feature' },
       },
     })
+    expect(githubFindForBranch).toHaveBeenCalledTimes(1)
+    expect(sourceFindForBranch).not.toHaveBeenCalled()
 
     const merged = await run(
       mergeConfirmedSessionChangeRequest(SESSION, WORKING_PATH, {
