@@ -168,8 +168,8 @@ describe('the card opens the inspector at a place, and copies a link', () => {
     expect(cardClosed()).toBe(true)
   })
 
-  // Review 1: every button was named "Copy link" (`aria-label="Copy link"`), so a screen reader
-  // could not tell one request's from another's.
+  // Fails when every button is named "Copy link" (`aria-label="Copy link"`), so a screen reader
+  // cannot tell one request's from another's.
   it("copies each request's own link, named by its number, and keeps the card open", () => {
     renderLoadedCard()
     fireEvent.click(screen.getByRole('button', { name: 'Copy link to #10400' }))
@@ -179,7 +179,7 @@ describe('the card opens the inspector at a place, and copies a link', () => {
     expect(cardClosed()).toBe(false)
   })
 
-  // Review 1: two failed jobs of one name gave two siblings `key={name}`, so React warned and could
+  // Fails when two failed jobs of one name give two siblings `key={name}`, so React warns and can
   // drop or reuse one of them.
   it('lists two failed checks that share a name, each its own link', () => {
     const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
@@ -190,8 +190,8 @@ describe('the card opens the inspector at a place, and copies a link', () => {
     errors.mockRestore()
   })
 
-  // Review 1: the ask stayed set when the inspector never opened (`.catch(failed)` only), so the
-  // next open of that request jumped to the place again.
+  // Fails when the ask stays set while the inspector never opens (`.catch(failed)` only), so the
+  // next open of that request jumps to the place again.
   it('takes the ask back when the inspector does not open', async () => {
     host.openInApp.mockRejectedValueOnce(new Error('navigation failed'))
     renderLoadedCard()

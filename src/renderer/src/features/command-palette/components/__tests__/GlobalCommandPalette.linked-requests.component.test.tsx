@@ -76,10 +76,11 @@ function link(target: SessionSummary, requests: readonly LinkedChangeRequestGlyp
 
 async function renderPalette(query: string) {
   const { GlobalCommandPalette } = await import('../GlobalCommandPalette')
-  renderWithQueryClient(<GlobalCommandPalette />)
+  const view = renderWithQueryClient(<GlobalCommandPalette />)
   fireEvent.change(screen.getByRole('combobox', { name: 'Search commands' }), {
     target: { value: query },
   })
+  return view
 }
 
 /** The options of the two Sessions with linked requests, title then description. */
@@ -139,8 +140,19 @@ describe('GlobalCommandPalette finds a Session by its linked change request (iss
     expect(sessionOptions()).toEqual(shown)
   })
 
-  // Before review 1 the palette matched only the window's loaded Sessions
-  // (`createLinkedRequestSessionItems({ sessions, ... })`), so the Host's find never reached it.
+  // Fails without the unmount effect (`useEffect(() => () => setPaletteQuery(''), …)`): the sidebar
+  // would go on searching the Host and reading requests for a palette that is gone.
+  it('takes its query back from the sidebar when it closes', async () => {
+    const view = await renderPalette('#24680')
+    expect(useSidebarChangeRequestStore.getState().paletteQuery).toBe('#24680')
+
+    view.unmount()
+
+    expect(useSidebarChangeRequestStore.getState().paletteQuery).toBe('')
+  })
+
+  // Fails when the palette matches only the window's loaded Sessions
+  // (`createLinkedRequestSessionItems({ sessions, ... })`), so the Host's find never reaches it.
   it('lists a Session only the Host found, by the requests the sidebar read for it', async () => {
     await renderPalette('#24680')
 

@@ -31,9 +31,9 @@ function PanelOpenedAtAPlace() {
 }
 
 describe('RightSidebarSheet', () => {
-  // Review 1: the open effect sampled the opener after the panel's mount effect had moved focus
-  // inside (`!aside.contains(document.activeElement) ? document.activeElement : null`), so it kept
-  // none and closing focused `focusFallback`.
+  // Fails when the open effect samples the opener after the panel's mount effect has moved focus
+  // inside (`!aside.contains(document.activeElement) ? document.activeElement : null`), so it keeps
+  // none and closing focuses `focusFallback`.
   it('keeps focus its panel moved inside as it opened, and gives it back to the opener', async () => {
     function sheetAtAPlace(open: boolean) {
       return (

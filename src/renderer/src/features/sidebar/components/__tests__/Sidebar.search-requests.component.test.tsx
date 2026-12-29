@@ -143,8 +143,8 @@ describe('Sidebar search finds a Session by its linked change request (issue 702
     expect(await screen.findByText('Unloaded work')).toBeInTheDocument()
   })
 
-  // Before review 1 the reader read only the listed Sessions (`Sidebar.tsx`,
-  // `sessions={controller.listedSessions}`), so a Session only the Host found had no row to show.
+  // Fails when the reader reads only the listed Sessions (`Sidebar.tsx`,
+  // `sessions={controller.listedSessions}`), so a Session only the Host found has no row to show.
   it('shows the request a Session the sidebar has not loaded was found by', async () => {
     const older = session('older', 'Unloaded work', ALPHA, 1)
     host.byId.set(String(older.id), older)
@@ -159,7 +159,7 @@ describe('Sidebar search finds a Session by its linked change request (issue 702
     expect(badge()).toHaveAttribute('title', '#12345 Fix the login flow')
   })
 
-  // Before review 1 nothing searched the Host for the command palette's query, and the reader read
+  // Fails when nothing searches the Host for the command palette's query, or the reader reads
   // only the listed Sessions (`sessions={controller.listedSessions}`).
   it("searches the Host for the command palette's query and reads what it found", async () => {
     const older = session('older', 'Unloaded work', ALPHA, 1)
