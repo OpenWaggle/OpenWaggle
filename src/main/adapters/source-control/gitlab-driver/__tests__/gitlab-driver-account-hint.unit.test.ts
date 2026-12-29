@@ -81,7 +81,7 @@ describe('a GitLab failure the account may explain', () => {
     expect(calls).toHaveLength(1)
   })
 
-  // Review 1a of #702 PR 5c: every unmapped REST 404 got the account hint and a second glab run.
+  // Fails when every unmapped REST 404 gets the account hint and a second glab run.
   it.each([
     { what: 'a ref already deleted', message: '404 Branch Not Found', named: false },
     { what: 'a job GitLab no longer has', message: '404 Job Not Found', named: false },
@@ -106,8 +106,8 @@ describe('a GitLab failure the account may explain', () => {
     },
   )
 
-  // Short review s1a of #702 PR 5c: `known` was set after the await, so two failures on one host
-  // before glab answered each ran their own viewer query.
+  // Fails when the namer stores the answer only after the await: two failures on one host before
+  // glab answers would each run their own viewer query.
   it('asks glab who is signed in once for failures that arrive together', async () => {
     const fake = fakeGlab([NO_PROJECT, NO_PROJECT, MONA, MONA])
     const { driver } = createGitlabChangeRequests({ glab: fake.glab })
@@ -120,7 +120,7 @@ describe('a GitLab failure the account may explain', () => {
     expect(fake.calls.filter((call) => queryOf(call).includes('currentUser'))).toHaveLength(1)
   })
 
-  // Review 1a of #702 PR 5c: a watch on a hidden project asked glab who it is on each failed read.
+  // Fails when a watch on a hidden project asks glab who it is on each failed read.
   it('asks glab who is signed in once per host for five minutes', async () => {
     let now = Date.UTC(2027, 0, 1)
     const fake = fakeGlab([NO_PROJECT, MONA, NO_PROJECT, NO_PROJECT, MONA])
