@@ -6,7 +6,7 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import { createGitlabApi, type GitlabApi } from './gitlab-api-client'
-import { namedAccount } from './gitlab-api-refusal'
+import { createAccountNamer } from './gitlab-api-refusal'
 import { createHostFields } from './gitlab-api-fields'
 import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from './gitlab-capabilities'
 import { runAction } from './gitlab-driver-actions'
@@ -47,7 +47,7 @@ import {
  * The GitLab driver of the change-request contract (ADR 0098), with every call through `glab api`:
  * GraphQL where one document answers what several REST calls would, REST v4 for the rest. The
  * sign-in is glab's own for the host; OpenWaggle passes no token. Wording is "merge request". A
- * call that ends in a failure the account may explain names that account (`namedAccount`).
+ * call that ends in a failure the account may explain names that account (`createAccountNamer`).
  *
  * `hostWideList` reads `currentUser`'s lists (`gitlab-driver-host-list.ts`).
  *
@@ -68,6 +68,7 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
     ...given,
     hostFields: given.hostFields ?? createHostFields(),
   }
+  const namedAccount = createAccountNamer(options.glab, options.now)
   /** A call on the target's host, which never throws. */
   const on =
     <A extends unknown[], T, G extends ChangeRequestRepositoryTarget>(
@@ -76,11 +77,7 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
     ) =>
     (target: G, ...args: A) =>
       guarded(name, async () =>
-        namedAccount(
-          await run(apiFor(options, target), target, ...args),
-          target.repository.host,
-          options.glab,
-        ),
+        namedAccount(await run(apiFor(options, target), target, ...args), target.repository.host),
       )()
 
   // Which list arguments each host refused, so an older host is asked once in the long form.
@@ -95,7 +92,6 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
         namedAccount(
           await readProjectList(apiFor(options, input.target), input),
           input.target.repository.host,
-          options.glab,
         ),
       )(),
     listInvolvingViewer: (input) =>
@@ -107,7 +103,6 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
             input,
           ),
           input.target.host,
-          options.glab,
         ),
       )(),
     summary: on('summary', readSummary),

@@ -1,4 +1,7 @@
+import { Schema } from '@shared/schema'
 import { describe, expect, it } from 'vitest'
+import { createGitlabApi } from '../gitlab-api-client'
+import { createAccountNamer, VIEWER_MEMORY_MS } from '../gitlab-api-refusal'
 import { createGitlabChangeRequests } from '../gitlab-change-request-driver'
 import {
   data,
@@ -6,13 +9,14 @@ import {
   type GlabReply,
   HOST,
   http,
+  PROJECT,
   queryOf,
   ranWithout,
   TARGET,
 } from './gitlab-driver-fixtures'
 
 /*
- * gitlab-api-refusal.ts `namedAccount`, issue #702 story 5. A GitLab failure the signed-in account
+ * gitlab-api-refusal.ts `createAccountNamer`, issue #702 story 5. A GitLab failure the signed-in account
  * may explain (a project GitLab does not show, a bare 403) said "the glab account" and named
  * nobody, while GitHub's names its credential and account (`providerCredentialAccessHint`). The
  * driver now asks glab who it is once and says how to use another account. The bodies are
@@ -76,4 +80,46 @@ describe('a GitLab failure the account may explain', () => {
     expect(await driver.summary?.(TARGET)).toMatchObject({ ok: false, code: 'no-change-request' })
     expect(calls).toHaveLength(1)
   })
+
+  // Review 1a of #702 PR 5c: every unmapped REST 404 got the account hint and a second glab run.
+  it.each([
+    { what: 'a ref already deleted', message: '404 Branch Not Found', named: false },
+    { what: 'a job GitLab no longer has', message: '404 Job Not Found', named: false },
+    // GitLab answers this for a private project the caller may not see.
+    { what: 'a project the account may not see', message: '404 Project Not Found', named: true },
+  ])(
+    'names the account for a REST 404 only when it is $what that the account explains',
+    async ({ message, named }) => {
+      const { glab, calls } = fakeGlab([http(404, { message }), MONA])
+      const nameAccount = createAccountNamer(glab)
+      const read = await createGitlabApi(glab, HOST).rest(
+        { path: `${PROJECT}/jobs/91` },
+        Schema.Unknown,
+      )
+      const outcome = await nameAccount(read, HOST)
+      expect(outcome).toEqual({
+        ok: false,
+        code: 'not-found',
+        message: named ? `${message} ${SIGNED_IN_HINT}` : message,
+      })
+      expect(calls).toHaveLength(named ? 2 : 1)
+    },
+  )
+
+  // Review 1a of #702 PR 5c: a watch on a hidden project asked glab who it is on each failed read.
+  it('asks glab who is signed in once per host for five minutes', async () => {
+    let now = Date.UTC(2027, 0, 1)
+    const fake = fakeGlab([NO_PROJECT, MONA, NO_PROJECT, NO_PROJECT, MONA])
+    const { driver } = createGitlabChangeRequests({ glab: fake.glab, now: () => now })
+    await driver.defaultBranch?.(TARGET)
+    now += VIEWER_MEMORY_MS - 1
+    expect(messageOf(await driver.defaultBranch?.(TARGET))).toBe(`${NOT_SHOWN} ${SIGNED_IN_HINT}`)
+    now += 1
+    await driver.defaultBranch?.(TARGET)
+    expect(fake.calls.filter((call) => queryOf(call).includes('currentUser'))).toHaveLength(2)
+  })
 })
+
+function messageOf(outcome: { readonly ok: boolean; readonly message?: string } | undefined) {
+  return outcome?.message ?? ''
+}

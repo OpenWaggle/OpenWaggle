@@ -55,25 +55,43 @@ export async function writeUnauthorized(
   )
 }
 
+/** How long the driver keeps who glab said it is signed in as on a host, as the resolver keeps a CLI token. */
+export const VIEWER_MEMORY_MS = 5 * 60_000
+
+type ViewerRun = (
+  args: readonly string[],
+  options: { readonly input: string },
+) => Promise<ViewerAnswer>
+
 /**
- * A call that ended in an access failure (`accessFailure`) names the account glab is signed in as
- * and how to use another, as a GitHub refusal names its credential (ADR 0098). It asks glab once,
- * after the call; any other outcome passes as it is.
+ * Names the account glab is signed in as in a call that ended in an access failure
+ * (`accessFailure`), and how to use another, as a GitHub refusal names its credential (ADR 0098).
+ * Any other outcome passes as it is. The account is asked once per host for `VIEWER_MEMORY_MS`,
+ * so a watch whose reads keep failing, or a page of failures, runs one more `glab` at most.
  */
-export async function namedAccount<T>(
-  outcome: ChangeRequestOutcome<T>,
-  host: string,
-  glab: (args: readonly string[], options: { readonly input: string }) => Promise<ViewerAnswer>,
-) {
-  if (outcome.ok || !isAccessFailure(outcome)) return outcome
-  const login = await glab(graphqlArgs(host), { input: VIEWER_DOCUMENT }).then(loginOf, () => null)
-  const hint = providerCredentialAccessHint({
-    provider: 'gitlab',
-    host,
-    source: 'cli',
-    account: login,
-    environmentVariable: null,
-  })
-  const named: ChangeRequestOutcome<T> = { ...outcome, message: `${outcome.message} ${hint}` }
-  return named
+export function createAccountNamer(glab: ViewerRun, now: () => number = Date.now) {
+  const known = new Map<string, { readonly login: string | null; readonly at: number }>()
+  async function loginFor(host: string) {
+    const key = host.toLowerCase()
+    const held = known.get(key)
+    if (held !== undefined && now() - held.at < VIEWER_MEMORY_MS) return held.login
+    const login = await glab(graphqlArgs(host), { input: VIEWER_DOCUMENT }).then(
+      loginOf,
+      () => null,
+    )
+    known.set(key, { login, at: now() })
+    return login
+  }
+  return async <T>(outcome: ChangeRequestOutcome<T>, host: string) => {
+    if (outcome.ok || !isAccessFailure(outcome)) return outcome
+    const hint = providerCredentialAccessHint({
+      provider: 'gitlab',
+      host,
+      source: 'cli',
+      account: await loginFor(host),
+      environmentVariable: null,
+    })
+    const named: ChangeRequestOutcome<T> = { ...outcome, message: `${outcome.message} ${hint}` }
+    return named
+  }
 }
