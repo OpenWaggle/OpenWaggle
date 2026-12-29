@@ -7,9 +7,7 @@ import {
   type LocalSessionObservationAdmission,
 } from './local-session-mutation-admission'
 import {
-  dispatchSessionRepositoryQuery,
-  dispatchSessionRequestsListQuery,
-  dispatchSessionWaitQuery,
+  dispatchSessionQuery,
   observeSessionQueryWithSignal,
 } from './local-session-query-dispatcher'
 
@@ -38,29 +36,7 @@ export function dispatchObservedLocalSessionQuery(input: {
       if (payload.contract !== 'session-query-v2') {
         return yield* Effect.die('Session query canonicalization changed its contract.')
       }
-      const query = payload.request.query
-      if (query.operation === 'wait' || query.operation === 'exports-wait') {
-        return yield* dispatchSessionWaitQuery(
-          admission.caller,
-          payload,
-          signal,
-          admission.refreshCaller,
-        )
-      }
-      if (query.operation === 'requests-list') {
-        return yield* dispatchSessionRequestsListQuery(
-          admission.caller,
-          payload,
-          signal,
-          admission.refreshCaller,
-        )
-      }
-      return yield* dispatchSessionRepositoryQuery(
-        admission.caller,
-        payload,
-        signal,
-        admission.refreshCaller,
-      )
+      return yield* dispatchSessionQuery(admission.caller, payload, signal, admission.refreshCaller)
     })
     return yield* observeSessionQueryWithSignal(observation, signal).pipe(
       Effect.ensuring(Effect.sync(admission.release)),
