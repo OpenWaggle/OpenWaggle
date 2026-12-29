@@ -5,6 +5,7 @@ import { Maximize2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import type { ActiveSessionForVisualizationReporting } from '../state/inline-visualization-outcome-reporter'
 import {
   clearInlineVisualizationState,
   reportInlineVisualizationState,
@@ -113,15 +114,19 @@ function VisualizationSurface({
   )
 }
 
+interface InlineVisualizationProps {
+  readonly sessionId: SessionId
+  readonly interactionSessionId: SessionId | null
+  readonly reference: InlineVisualizationReference
+  readonly readActiveSession?: () => ActiveSessionForVisualizationReporting | null
+}
+
 export function InlineVisualization({
   sessionId,
   interactionSessionId,
   reference,
-}: {
-  readonly sessionId: SessionId
-  readonly interactionSessionId: SessionId | null
-  readonly reference: InlineVisualizationReference
-}) {
+  readActiveSession,
+}: InlineVisualizationProps) {
   const title = reference.title ?? 'Interactive visualization'
   const sectionRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -175,6 +180,7 @@ export function InlineVisualization({
     sessionId,
     sourcePath: reference.path,
     registrationFailed: registrationError !== null,
+    ...(readActiveSession ? { readActiveSession } : {}),
   })
 
   useEffect(() => {
@@ -220,12 +226,8 @@ export function InlineVisualization({
             ? {
                 reason: unavailableReason,
                 hasSavedState,
-                onRetry: () => {
-                  restart(false)
-                },
-                onStartFresh: () => {
-                  restart(true)
-                },
+                onRetry: () => restart(false),
+                onStartFresh: () => restart(true),
               }
             : null
         }

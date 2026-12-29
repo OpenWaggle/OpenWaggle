@@ -1,17 +1,21 @@
+import { decodeInlineVisualizationUnregisterInput } from '@shared/schemas/inline-visualization'
 import { SessionId } from '@shared/types/brand'
 import type { InlineVisualizationFrameError } from '@shared/types/inline-visualization'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { apiMock, chatState } = vi.hoisted(() => {
-  const chatState: { activeSession: unknown } = { activeSession: null }
-  return { apiMock: { unregisterInlineVisualizationFrame: vi.fn() }, chatState }
-})
+const apiMock = vi.hoisted(() => ({ unregisterInlineVisualizationFrame: vi.fn() }))
 
 vi.mock('@/shared/lib/ipc', () => ({ api: apiMock }))
-vi.mock('../chat-store', () => ({ useChatStore: { getState: () => chatState } }))
 
 import { reportInlineVisualizationDiagnostics } from '../inline-visualization-diagnostics'
-import { startInlineVisualizationOutcomeReporting } from '../inline-visualization-outcome-reporter'
+import {
+  type ActiveSessionForVisualizationReporting,
+  startInlineVisualizationOutcomeReporting,
+} from '../inline-visualization-outcome-reporter'
+
+const chatState: { activeSession: ActiveSessionForVisualizationReporting | null } = {
+  activeSession: null,
+}
 
 const SESSION_ID = SessionId('session-1')
 const SOURCE_PATH = '/Users/someone/project/.openwaggle/visualizations/chart.html'
@@ -46,7 +50,7 @@ describe('inline visualization outcome reporting (ADR 0111)', () => {
     apiMock.unregisterInlineVisualizationFrame.mockReset()
     apiMock.unregisterInlineVisualizationFrame.mockResolvedValue(undefined)
     chatState.activeSession = null
-    stop = startInlineVisualizationOutcomeReporting()
+    stop = startInlineVisualizationOutcomeReporting(() => chatState.activeSession)
   })
 
   afterEach(() => {
@@ -192,6 +196,90 @@ describe('inline visualization outcome reporting (ADR 0111)', () => {
     reportInlineVisualizationDiagnostics({ kind: 'unmounted', instanceId: 'instance-1' })
 
     expect(sentReports()[0]?.outcome).not.toHaveProperty('model')
+  })
+
+  describe('what main decodes', () => {
+    function decodedReports() {
+      return sentReports().map((input) => decodeInlineVisualizationUnregisterInput(input))
+    }
+
+    it.each([
+      [
+        'a message and a URL over the limit',
+        failure({ message: 'm'.repeat(10_000), url: `https://x.test/${'u'.repeat(10_000)}` }),
+      ],
+      ['an error type over the limit', failure({ errorType: 'E'.repeat(1_000) })],
+      ['a line and a column', failure({ line: 12, column: 3 })],
+      ['a kind that has a URL', failure({ kind: 'request-refused', url: 'http://127.0.0.1:9/' })],
+    ])('accepts a report with %s', (_label, error) => {
+      chatState.activeSession = {
+        id: SESSION_ID,
+        messages: [
+          {
+            role: 'assistant',
+            model: `provider/${'m'.repeat(500)}`,
+            parts: [{ type: 'text', text: `visualize${JSON.stringify({ path: SOURCE_PATH })}` }],
+          },
+        ],
+      }
+      mount()
+      reportInlineVisualizationDiagnostics({ kind: 'ready', instanceId: 'instance-1' })
+      reportInlineVisualizationDiagnostics({ kind: 'error', instanceId: 'instance-1', error })
+
+      reportInlineVisualizationDiagnostics({ kind: 'unmounted', instanceId: 'instance-1' })
+
+      expect(decodedReports()).toEqual([{ success: true, data: sentReports()[0] }])
+    })
+
+    it('accepts every shape one frame sends, whatever ended it', () => {
+      const endings = [
+        { kind: 'ended', instanceId: 'a', reason: 'navigated' },
+        { kind: 'ended', instanceId: 'b', reason: 'protocol-lost' },
+        { kind: 'ended', instanceId: 'c', reason: 'unresponsive' },
+        { kind: 'source-unavailable', instanceId: 'd', reason: 'session-missing' },
+        { kind: 'unmounted', instanceId: 'e' },
+      ] as const
+      for (const event of endings) {
+        mount(event.instanceId)
+        reportInlineVisualizationDiagnostics(event)
+      }
+
+      const decoded = decodedReports()
+
+      expect(decoded).toHaveLength(endings.length)
+      expect(decoded.every((result) => result.success)).toBe(true)
+    })
+
+    it('keeps the start of a text it cut', () => {
+      mount()
+      reportInlineVisualizationDiagnostics({
+        kind: 'error',
+        instanceId: 'instance-1',
+        error: failure({ message: `start-${'m'.repeat(10_000)}` }),
+      })
+
+      reportInlineVisualizationDiagnostics({ kind: 'unmounted', instanceId: 'instance-1' })
+
+      const message = sentReports()[0]?.outcome.errors[0]?.message ?? ''
+      expect(message).toHaveLength(4096)
+      expect(message.startsWith('start-')).toBe(true)
+    })
+
+    it('accepts a report whose sessionId or sourcePath exceeds main limits', () => {
+      reportInlineVisualizationDiagnostics({
+        kind: 'mounted',
+        instanceId: 'oversized-id',
+        sessionId: SessionId('s'.repeat(1_000)),
+        sourcePath: `/${'p'.repeat(40_000)}.html`,
+      })
+      reportInlineVisualizationDiagnostics({
+        kind: 'source-unavailable',
+        instanceId: 'oversized-id',
+        reason: 'read-failed',
+      })
+
+      expect(decodedReports()).toEqual([{ success: true, data: sentReports()[0] }])
+    })
   })
 
   it('survives a rejected report and reports nothing after it stops', async () => {

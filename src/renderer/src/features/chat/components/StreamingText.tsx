@@ -17,7 +17,7 @@ import {
 } from '../lib/transcript-quote-parts'
 import { countLines } from '../lib/transcript-quote-source-lines'
 import { IncrementalMarkdown } from './IncrementalMarkdown'
-import { InlineVisualization } from './InlineVisualization'
+import { InlineVisualizationSlot } from './InlineVisualizationSlot'
 
 /** Sanitize plugin tuple — never changes, hoisted to module scope. */
 const SANITIZE_PLUGIN_TUPLE: RehypePlugins[number] = [rehypeSanitize, chatMarkdownSanitizeSchema]
@@ -136,7 +136,7 @@ export function StreamingText({
     if (segment.type === 'visualization') {
       if (!visualizationSessionId) return null
       return (
-        <InlineVisualization
+        <InlineVisualizationSlot
           key={`visualization-${String(segment.sourceOffset)}`}
           sessionId={visualizationSessionId}
           interactionSessionId={visualizationInteractionSessionId ?? null}

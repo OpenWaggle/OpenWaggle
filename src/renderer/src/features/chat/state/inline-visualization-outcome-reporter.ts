@@ -1,17 +1,32 @@
 import { matchBy } from '@openwaggle/ts-match'
-import { getMessageText, type Message } from '@shared/types/agent'
+import {
+  MAX_INLINE_VISUALIZATION_OUTCOME_ERRORS,
+  MAX_INLINE_VISUALIZATION_OUTCOME_IDENTIFIER_LENGTH,
+  MAX_INLINE_VISUALIZATION_OUTCOME_TEXT_LENGTH,
+  MAX_INLINE_VISUALIZATION_PATH_LENGTH,
+} from '@shared/constants/inline-visualization'
+import type { Message } from '@shared/types/agent'
 import type {
   InlineVisualizationFrameEndReason,
   InlineVisualizationFrameError,
   InlineVisualizationOutcomeReport,
   InlineVisualizationUnavailableReason,
 } from '@shared/types/inline-visualization'
+import { isInlineVisualizationOutcomeReportingEnabled } from '@/shared/lib/inline-visualization-reporting'
 import { api } from '@/shared/lib/ipc'
-import { useChatStore } from './chat-store'
 import { subscribeInlineVisualizationDiagnostics } from './inline-visualization-diagnostics'
 
+export interface ActiveSessionForVisualizationReporting {
+  readonly id: string
+  readonly messages: readonly {
+    readonly role: Message['role']
+    readonly parts: Message['parts']
+    readonly model?: string
+  }[]
+}
+
 /** The errors one visualization's report keeps; the first ones say what went wrong. */
-const MAX_REPORTED_ERRORS = 32
+const MAX_REPORTED_ERRORS = MAX_INLINE_VISUALIZATION_OUTCOME_ERRORS
 
 interface TrackedVisualization {
   readonly sessionId: string
@@ -23,8 +38,15 @@ interface TrackedVisualization {
   reported: boolean
 }
 
-function isReplyNaming(message: Message, quotedPath: string) {
-  return message.role === 'assistant' && getMessageText(message).includes(quotedPath)
+function messageTextOf(message: Pick<Message, 'parts'>) {
+  return message.parts.reduce((text, part) => (part.type === 'text' ? text + part.text : text), '')
+}
+
+function isReplyNaming(
+  message: ActiveSessionForVisualizationReporting['messages'][number],
+  quotedPath: string,
+) {
+  return message.role === 'assistant' && messageTextOf(message).includes(quotedPath)
 }
 
 /**
@@ -32,8 +54,11 @@ function isReplyNaming(message: Message, quotedPath: string) {
  * message of the open Session whose text names the source's path. Undefined when that Session is
  * not the one open or no reply names it.
  */
-function modelOfReply(sessionId: string, sourcePath: string) {
-  const session = useChatStore.getState().activeSession
+function modelOfReply(
+  session: ActiveSessionForVisualizationReporting | null,
+  sessionId: string,
+  sourcePath: string,
+) {
   if (session?.id !== sessionId) return undefined
   // The reference is JSON in the reply's text, so a path with backslashes is escaped there.
   const quotedPath = JSON.stringify(sourcePath).slice(1, -1)
@@ -43,18 +68,51 @@ function modelOfReply(sessionId: string, sourcePath: string) {
   return reply?.model
 }
 
+/** Main refuses a text over its limit; a report is worth more cut short than refused. */
+function capped(text: string, limit: number) {
+  return text.length > limit ? text.slice(0, limit) : text
+}
+
+/** One error as main accepts it: texts cut to their limits, no key without a value. */
+function reportedError(error: InlineVisualizationFrameError) {
+  return {
+    kind: error.kind,
+    phase: error.phase,
+    errorType: capped(error.errorType, MAX_INLINE_VISUALIZATION_OUTCOME_IDENTIFIER_LENGTH),
+    message: capped(error.message, MAX_INLINE_VISUALIZATION_OUTCOME_TEXT_LENGTH),
+    ...(error.line === undefined ? {} : { line: error.line }),
+    ...(error.column === undefined ? {} : { column: error.column }),
+    ...(error.url === undefined
+      ? {}
+      : { url: capped(error.url, MAX_INLINE_VISUALIZATION_OUTCOME_TEXT_LENGTH) }),
+  } satisfies InlineVisualizationFrameError
+}
+
 function outcomeReport(tracked: TrackedVisualization, model: string | undefined) {
   return {
-    sessionId: tracked.sessionId,
-    sourcePath: tracked.sourcePath,
+    sessionId: capped(tracked.sessionId, MAX_INLINE_VISUALIZATION_OUTCOME_IDENTIFIER_LENGTH),
+    sourcePath: capped(tracked.sourcePath, MAX_INLINE_VISUALIZATION_PATH_LENGTH),
     ready: tracked.ready,
-    errors: tracked.errors,
-    ...(model === undefined ? {} : { model }),
+    errors: tracked.errors.map(reportedError),
+    ...(model === undefined
+      ? {}
+      : { model: capped(model, MAX_INLINE_VISUALIZATION_OUTCOME_IDENTIFIER_LENGTH) }),
     ...(tracked.endReason === undefined ? {} : { endReason: tracked.endReason }),
     ...(tracked.unavailableReason === undefined
       ? {}
       : { unavailableReason: tracked.unavailableReason }),
   } satisfies InlineVisualizationOutcomeReport
+}
+
+let reportingStarted = false
+
+/** Starts the outcome reporter once per window, only when `main.tsx` enabled it. */
+export function ensureInlineVisualizationOutcomeReporting(
+  readActiveSession: () => ActiveSessionForVisualizationReporting | null,
+) {
+  if (reportingStarted || !isInlineVisualizationOutcomeReportingEnabled()) return
+  reportingStarted = true
+  startInlineVisualizationOutcomeReporting(readActiveSession)
 }
 
 /**
@@ -64,12 +122,18 @@ function outcomeReport(tracked: TrackedVisualization, model: string | undefined)
  * `visualization.shown` summary under the Usage statistics setting, and drops the messages.
  * Returns the unsubscribe function.
  */
-export function startInlineVisualizationOutcomeReporting() {
+export function startInlineVisualizationOutcomeReporting(
+  readActiveSession: () => ActiveSessionForVisualizationReporting | null,
+) {
   const tracked = new Map<string, TrackedVisualization>()
   const report = (visualization: TrackedVisualization) => {
     if (visualization.reported) return
     visualization.reported = true
-    const model = modelOfReply(visualization.sessionId, visualization.sourcePath)
+    const model = modelOfReply(
+      readActiveSession(),
+      visualization.sessionId,
+      visualization.sourcePath,
+    )
     void api
       .unregisterInlineVisualizationFrame({ outcome: outcomeReport(visualization, model) })
       .catch(() => undefined)

@@ -153,6 +153,8 @@ const DEFERRED_CHAT_SURFACES = [
   'features/workspace-files/components/index.ts',
   'features/hive-panel/components/index.ts',
   'features/composer/components/VoiceModelDownloadProgress.tsx',
+  'features/chat/components/InlineVisualization.tsx',
+  'features/chat/state/inline-visualization-outcome-reporter.ts',
 ] as const
 
 describe('renderer startup import graph', () => {

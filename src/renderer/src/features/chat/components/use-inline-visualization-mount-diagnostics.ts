@@ -1,6 +1,10 @@
 import type { SessionId } from '@shared/types/brand'
 import { useEffect } from 'react'
 import { reportInlineVisualizationDiagnostics } from '../state/inline-visualization-diagnostics'
+import {
+  type ActiveSessionForVisualizationReporting,
+  ensureInlineVisualizationOutcomeReporting,
+} from '../state/inline-visualization-outcome-reporter'
 
 /**
  * Reports a visualization's mount and unmount to the diagnostics contract, and a source the host
@@ -11,14 +15,16 @@ export function useInlineVisualizationMountDiagnostics(input: {
   readonly sessionId: SessionId
   readonly sourcePath: string
   readonly registrationFailed: boolean
+  readonly readActiveSession?: () => ActiveSessionForVisualizationReporting | null
 }) {
-  const { instanceId, sessionId, sourcePath, registrationFailed } = input
+  const { instanceId, sessionId, sourcePath, registrationFailed, readActiveSession } = input
   useEffect(() => {
+    if (readActiveSession) ensureInlineVisualizationOutcomeReporting(readActiveSession)
     reportInlineVisualizationDiagnostics({ kind: 'mounted', instanceId, sessionId, sourcePath })
     return () => {
       reportInlineVisualizationDiagnostics({ kind: 'unmounted', instanceId })
     }
-  }, [instanceId, sessionId, sourcePath])
+  }, [instanceId, readActiveSession, sessionId, sourcePath])
   useEffect(() => {
     if (!registrationFailed) return
     reportInlineVisualizationDiagnostics({

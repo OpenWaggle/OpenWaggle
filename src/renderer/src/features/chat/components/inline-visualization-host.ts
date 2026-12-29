@@ -1,8 +1,9 @@
-import type { AgentSendPayload } from '@shared/types/agent'
 import type { SessionId } from '@shared/types/brand'
 import { api } from '@/shared/lib/ipc'
-import { refusalSummary, sendRefusalOf } from '../lib/message-delivery'
-import { withInlineVisualizationContext } from '../state/inline-visualization-state'
+import {
+  dispatchVisualizationFollowUp,
+  withInlineVisualizationContext,
+} from '../state/inline-visualization-state'
 
 const MAX_EXTERNAL_LINK_LENGTH = 8_192
 const MAX_FOLLOW_UP_LENGTH = 50_000
@@ -10,37 +11,6 @@ const MAX_FOLLOW_UP_TITLE_LENGTH = 250
 const MAX_DOWNLOAD_NAME_LENGTH = 250
 const MAX_DOWNLOAD_MIME_TYPE_LENGTH = 250
 const MAX_DOWNLOAD_BASE64_LENGTH = 7_000_000
-type VisualizationFollowUpDispatcher = (payload: AgentSendPayload) => Promise<boolean>
-const followUpDispatchers = new Map<SessionId, VisualizationFollowUpDispatcher>()
-
-export function registerVisualizationFollowUpDispatcher(
-  sessionId: SessionId,
-  dispatcher: VisualizationFollowUpDispatcher,
-) {
-  followUpDispatchers.set(sessionId, dispatcher)
-  return () => {
-    if (followUpDispatchers.get(sessionId) === dispatcher) followUpDispatchers.delete(sessionId)
-  }
-}
-
-export async function deliverVisualizationFollowUp(input: {
-  readonly isIdle: boolean
-  readonly payload: AgentSendPayload
-  readonly send: (payload: AgentSendPayload) => Promise<void>
-  readonly enqueue: (payload: AgentSendPayload) => Promise<void>
-  readonly showToast: (message: string) => void
-}) {
-  try {
-    await (input.isIdle ? input.send(input.payload) : input.enqueue(input.payload))
-    return true
-  } catch (error) {
-    // A refusal says why, as a starter prompt's or a Retry's does; the visualization is still told
-    // only that the follow-up did not go.
-    const refusal = sendRefusalOf(error)
-    if (refusal) input.showToast(refusalSummary(refusal, 'Follow-up not sent'))
-    return false
-  }
-}
 
 const THEME_TOKEN_SOURCES = [
   ['--background', '--color-bg'],
@@ -143,8 +113,7 @@ export async function sendBrokeredVisualizationFollowUp(input: {
     text: prompt,
     attachments: [],
   })
-  const dispatcher = followUpDispatchers.get(input.sessionId)
-  return dispatcher ? dispatcher(payload) : false
+  return dispatchVisualizationFollowUp(input.sessionId, payload)
 }
 
 export async function saveBrokeredVisualizationDownload(input: {

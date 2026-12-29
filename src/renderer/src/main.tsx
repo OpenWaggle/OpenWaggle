@@ -5,8 +5,8 @@ import { lazyTooltipHost } from '@/shared/lib/lazy-tooltip-host'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { windowRole } from '@/shared/lib/window-role'
 import { AppErrorBoundary } from '@/shared/ui/AppErrorBoundary'
+import { enableInlineVisualizationOutcomeReporting } from '@/shared/lib/inline-visualization-reporting'
 import { App } from './App'
-import { startInlineVisualizationOutcomeReporting } from './features/chat/state/inline-visualization-outcome-reporter'
 import { startInitialRouteLoad } from './router'
 import { restoreCachedAppearancePreferences } from './shared/lib/appearance-preferences-runtime'
 import './styles/globals.css'
@@ -39,8 +39,8 @@ function startApp() {
 
   // Off the first render, and off until this window's Settings have Usage statistics on.
   startWindowErrorReporting()
-  // Measures the visualizations this window shows; main records them under the same setting.
-  startInlineVisualizationOutcomeReporting()
+  // Measures the visualizations this window shows once one mounts; main records them under the same setting.
+  enableInlineVisualizationOutcomeReporting()
 }
 
 const role = windowRole()
