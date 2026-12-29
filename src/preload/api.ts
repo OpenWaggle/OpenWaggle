@@ -268,6 +268,7 @@ export const api: OpenWaggleApi = {
   getNetworkProxy: invoke('network-proxy:get'),
   saveNetworkProxy: invoke('network-proxy:save'),
   openExternal: invoke('shell:open-external'),
+  fetchFavicon: invoke('shell:fetch-favicon'),
 
   // Composer
   suggestFiles: invoke('composer:file-suggest'),

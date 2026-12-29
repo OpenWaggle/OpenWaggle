@@ -922,6 +922,19 @@
     --brand-gitlab-dark: #e24329;
     --brand-gitlab-mid: #fc6d26;
     --brand-gitlab-light: #fca326;
+    --brand-atlassian-primary: #2684ff;
+    --brand-atlassian-accent: #4c9aff;
+    --brand-atlassian-soft: #85b8ff;
+    --brand-linear-primary: #7e8ce0;
+    --brand-figma-red: #f24e1e;
+    --brand-figma-coral: #ff7262;
+    --brand-figma-purple: #a259ff;
+    --brand-figma-blue: #1abcfe;
+    --brand-figma-green: #0acf83;
+    --brand-slack-blue: #36c5f0;
+    --brand-slack-green: #2eb67d;
+    --brand-slack-yellow: #ecb22e;
+    --brand-slack-red: #e01e5a;
   }
 
   .file-icon-blue { color: var(--file-icon-blue); }
@@ -939,6 +952,19 @@
   .brand-gitlab-dark { fill: var(--brand-gitlab-dark); }
   .brand-gitlab-mid { fill: var(--brand-gitlab-mid); }
   .brand-gitlab-light { fill: var(--brand-gitlab-light); }
+  .brand-atlassian-primary { fill: var(--brand-atlassian-primary); }
+  .brand-atlassian-accent { fill: var(--brand-atlassian-accent); }
+  .brand-atlassian-soft { fill: var(--brand-atlassian-soft); }
+  .brand-linear-primary { fill: var(--brand-linear-primary); }
+  .brand-figma-red { fill: var(--brand-figma-red); }
+  .brand-figma-coral { fill: var(--brand-figma-coral); }
+  .brand-figma-purple { fill: var(--brand-figma-purple); }
+  .brand-figma-blue { fill: var(--brand-figma-blue); }
+  .brand-figma-green { fill: var(--brand-figma-green); }
+  .brand-slack-blue { fill: var(--brand-slack-blue); }
+  .brand-slack-green { fill: var(--brand-slack-green); }
+  .brand-slack-yellow { fill: var(--brand-slack-yellow); }
+  .brand-slack-red { fill: var(--brand-slack-red); }
 
   /* Headings */
   .prose h1,
@@ -1792,6 +1818,10 @@
   --file-icon-red: #d52c36;
   --file-icon-teal: #17a5af;
   --file-icon-yellow: #c4980a;
+  --brand-atlassian-primary: #0052cc;
+  --brand-atlassian-accent: #2684ff;
+  --brand-atlassian-soft: #4c9aff;
+  --brand-linear-primary: #5e6ad2;
 }
 
 /*

@@ -8,6 +8,7 @@ import { PRELOAD_AGENT_DEFINITION_METHODS } from './preload-agent-definition-met
 import { PRELOAD_ARCHIVED_ITEMS_METHODS } from './preload-archived-items-methods'
 import { PRELOAD_ATTACHMENT_METHODS } from './preload-attachment-methods'
 import { PRELOAD_DESKTOP_NOTIFICATIONS_METHODS } from './preload-desktop-notifications-methods'
+import { PRELOAD_FEEDBACK_METHODS } from './preload-feedback-methods'
 import { PRELOAD_SETTINGS_METHODS } from './preload-settings-methods'
 import { PRELOAD_LINKED_CHANGE_REQUEST_METHODS } from './preload-linked-change-requests-methods'
 import { PRELOAD_MCP_METHODS } from './preload-mcp-methods'
@@ -287,14 +288,7 @@ export const PRELOAD_API_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'onOAuthStatus',
   // Waggle presets
   // Feedback
-  'checkGhCli',
-  'collectDiagnostics',
-  'getRecentLogs',
-  'submitFeedback',
-  'generateFeedbackMarkdown',
-  'checkGithubStar',
-  'starOpenWaggleRepo',
-  'openExternal',
+  ...PRELOAD_FEEDBACK_METHODS,
   // Composer
   'suggestFiles',
   ...PRELOAD_UPDATE_METHODS,

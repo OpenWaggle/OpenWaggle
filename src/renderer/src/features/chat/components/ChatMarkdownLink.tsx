@@ -20,7 +20,6 @@ import {
 import type { ExtraProps } from 'react-markdown'
 import { cn } from '@/shared/lib/cn'
 import { FileTypeIcon } from '@/shared/ui/icons/FileTypeIcon'
-import { WebsiteFavicon } from '@/shared/ui/icons/WebsiteFavicon'
 import { isAllowedChatMarkdownUrl } from '../lib/chat-markdown-safety'
 import { extractMarkdownFileLinkPaths } from '../lib/markdown-hast'
 import {
@@ -29,9 +28,8 @@ import {
   useChatOpenWorkspaceFile,
   useChatWorkspaceRelativePath,
 } from './ChatDisplayPathContext'
+import { ChatExternalWebLink } from './ChatExternalWebLink'
 
-/** GitHub's and TanStack Source's `/pull/12`, GitLab's `/-/merge_requests/12`. */
-const CHANGE_REQUEST_LINK = /^https?:\/\/[^/]+\/.+\/(?:pull|-\/merge_requests)\/\d+(?:[/?#]|$)/u
 const PROTOCOL_PREFIX_PATTERN = /^(?:https?:\/\/)/iu
 const LONG_WORD_BREAK_MIN_LENGTH = 16
 const MAX_DISAMBIGUATION_CACHE_ENTRIES = 64
@@ -216,7 +214,7 @@ function ChatFileLink({
 /**
  * Conversation Markdown link renderer with T3 Code parity:
  * - File links show their colored file-type icon, basename disambiguation, and open in Files.
- * - External web links show known source-control brand marks, website favicons, or Globe fallback.
+ * - External web links show known source-control/tool brand marks, website favicons, or Globe.
  * - Session links show a conversation icon; mailto/tel links show Mail/Phone icons.
  */
 export function ChatMarkdownLink({
@@ -248,25 +246,22 @@ export function ChatMarkdownLink({
     const hasText = extractPlainText(children).trim().length > 0
     return (
       <InsideMarkdownLinkContext value>
-        <a
+        <ChatExternalWebLink
           href={href}
-          target="_blank"
-          rel="noopener noreferrer nofollow"
-          // Marks a pull or merge request: the transcript previews it (`ChangeRequestLinkScope`).
-          data-change-request-link={CHANGE_REQUEST_LINK.test(href) || undefined}
-        >
-          {hasText ? (
+          webHost={webHost}
+          hasText={hasText}
+          renderContent={(icon) => (
             <InlineIconLinkContent
-              icon={<WebsiteFavicon host={webHost} />}
+              icon={icon}
               iconWrapperClassName="markdown-link-icon-web"
               breakLongWords
             >
               {children}
             </InlineIconLinkContent>
-          ) : (
-            children
           )}
-        </a>
+        >
+          {children}
+        </ChatExternalWebLink>
       </InsideMarkdownLinkContext>
     )
   }

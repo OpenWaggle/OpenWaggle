@@ -2,63 +2,12 @@
  * The addresses an MCP hostname resolves to, and the networks it may not reach: the system resolver
  * through Effect's `Dns` (ADR 0089), and the private and reserved networks the SSRF check refuses.
  */
-import * as NodeDns from '@effect/platform-node/NodeDns'
-import * as Cause from 'effect/Cause'
-import * as Effect from 'effect/Effect'
-import * as Exit from 'effect/Exit'
-import * as Dns from 'effect/net/Dns'
 import * as IpNetwork from 'effect/net/IpNetwork'
 import * as NetAddress from 'effect/net/NetAddress'
-import * as Scope from 'effect/Scope'
+import { type HostnameResolver, resolveHostname } from '../../../platform/dns-lookup'
 import { ipFamily, parseIpAddress } from './secure-fetch-loopback'
 
-const IP_FAMILY_V4 = 4
-const IP_FAMILY_V6 = 6
-
-export type HostnameResolver = (
-  hostname: string,
-  options: { readonly all: true; readonly verbatim: true },
-) => Promise<readonly { readonly address: string; readonly family: number }[]>
-
-/**
- * The system resolver (`getaddrinfo`, the hosts file included) through Effect's `Dns`, made once:
- * its lookups keep the order the system gives. Its resolver for record queries is never used here.
- */
-let systemDns: ReturnType<typeof makeSystemDns> | undefined
-
-function makeSystemDns() {
-  return Effect.runPromise(
-    Effect.flatMap(Scope.make(), (scope) =>
-      Effect.provideService(NodeDns.make(), Scope.Scope, scope),
-    ),
-  )
-}
-
-/**
- * The addresses `hostname` resolves to, as `dns.lookup(hostname, { all: true, verbatim: true })`
- * gave them: an IP literal is its own answer, and a failure rejects with the system's error
- * (`getaddrinfo ENOTFOUND …`). A name with no address, or that is no host name, answers none.
- */
-export const resolveHostname: HostnameResolver = async (hostname) => {
-  const family = ipFamily(hostname)
-  if (family !== 0) return [{ address: hostname, family }]
-  systemDns ??= makeSystemDns()
-  const dns = await systemDns
-  const exit = await Effect.runPromiseExit(dns.lookup(hostname))
-  if (Exit.isSuccess(exit)) {
-    return exit.value.map((address) => ({
-      address: NetAddress.formatIp(address),
-      family: NetAddress.isIpv4Address(address) ? IP_FAMILY_V4 : IP_FAMILY_V6,
-    }))
-  }
-  const error = Cause.squash(exit.cause)
-  if (!(error instanceof Dns.DnsError)) throw error
-  // A name that is not a host name (a bracketed IPv6 literal from a URL) resolves to nothing.
-  if (error.reason === 'BadName') return []
-  if (error.cause instanceof Error) throw error.cause
-  if (error.reason === 'NotFound') return []
-  throw error
-}
+export type { HostnameResolver } from '../../../platform/dns-lookup'
 
 /**
  * The addresses an MCP target's host (`mcpHost`, an IPv6 literal without brackets) is checked

@@ -240,6 +240,17 @@ describe('shell-handler', () => {
     })
   })
 
+  describe('shell:fetch-favicon', () => {
+    it('returns null for disallowed protocols and blocked metadata hosts without throwing', async () => {
+      registerShellHandlers()
+      const handler = handlers.get('shell:fetch-favicon')
+
+      expect(handler).toBeDefined()
+      await expect(handler?.({}, 'file:///etc/passwd')).resolves.toBeNull()
+      await expect(handler?.({}, 'http://169.254.169.254')).resolves.toBeNull()
+    })
+  })
+
   describe('shell:open-path', () => {
     it('opens local paths through shell.openPath', async () => {
       registerShellHandlers()

@@ -12,6 +12,7 @@ import { appPaths } from '../desktop-shell/app-paths'
 import { clipboard } from '../desktop-shell/clipboard'
 import { AutomationDesktopUiError, openExternal, openPath, revealPath } from '../desktop-ui'
 import { sessionHostConnectionState } from '../session-host/gui-session-host-reachability'
+import { fetchFaviconForOrigin } from '../services/favicon-fetch-service'
 import { usageStatisticsEnv } from '../usage-statistics-env'
 import { createLogger } from '../logger'
 import { typedHandle, typedOn } from './typed-ipc'
@@ -181,5 +182,11 @@ export function registerShellHandlers() {
         catch: (cause) => userFacingFailure(cause, BROWSER_REFUSED, { channel: 'open-external' }),
       })
     }),
+  )
+
+  typedHandle('shell:fetch-favicon', (_event, origin) =>
+    Effect.promise(() =>
+      typeof origin === 'string' ? fetchFaviconForOrigin(origin) : Promise.resolve(null),
+    ),
   )
 }

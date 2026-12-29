@@ -20,6 +20,7 @@ import type { GuiStartupStatus } from './gui-startup'
 import type { SessionHostConnectionState } from './session-host-connection'
 import type { IpcAttachmentInvokeChannelMap } from './ipc-invoke-attachments'
 import type { IpcGitInvokeChannelMap } from './ipc-invoke-git'
+import type { IpcShellInvokeChannelMap } from './ipc-invoke-shell'
 import type { IpcTerminalInvokeChannelMap } from './ipc-invoke-terminal'
 import type { IpcVoiceInvokeChannelMap } from './ipc-invoke-voice'
 import type { IpcWorkspaceFileInvokeChannelMap } from './ipc-invoke-workspace-files'
@@ -45,6 +46,7 @@ export interface IpcIntegrationInvokeChannelMap
     IpcAttachmentInvokeChannelMap,
     IpcWorkspaceFileInvokeChannelMap,
     IpcGitInvokeChannelMap,
+    IpcShellInvokeChannelMap,
     IpcTerminalInvokeChannelMap,
     IpcVoiceInvokeChannelMap {
   'agent:get-phase': {
@@ -242,18 +244,6 @@ export interface IpcIntegrationInvokeChannelMap
   'github-star:star': {
     args: []
     return: { readonly starred: boolean }
-  }
-  'shell:open-external': {
-    args: [url: string]
-    return: undefined
-  }
-  'shell:open-path': {
-    args: [path: string]
-    return: undefined
-  }
-  'shell:reveal-path': {
-    args: [path: string]
-    return: undefined
   }
   // Composer
   'composer:file-suggest': {
