@@ -107,21 +107,35 @@ function WorktreeTargetFooter({
   )
 }
 
+const CHANGE_REQUEST_REF_PREFIX = 'refs/openwaggle/change-requests/'
+
+function isPendingChangeRequestBranch(strip: SessionContextRowState | null) {
+  return (
+    strip?.workspaceKind === 'worktree' &&
+    strip.worktreePath == null &&
+    !strip.existingWorkspaceId &&
+    Boolean(strip.worktreeBranch) &&
+    !strip.customBranch &&
+    strip.baseRef?.startsWith(CHANGE_REQUEST_REF_PREFIX) === true
+  )
+}
+
 function resolveSelectedRunRef(
   strip: SessionContextRowState | null,
   isWorktree: boolean,
   isExistingWorktree: boolean,
+  isWorktreeBase: boolean,
   worktreeBranch: string | null,
   currentBranch: string | null,
 ) {
-  if (!isWorktree) return currentBranch
+  if (!isWorktree || !strip) return currentBranch
   if (isExistingWorktree) {
-    const selected = strip?.reusableWorktrees?.find(
+    const selected = strip.reusableWorktrees?.find(
       (worktree) => worktree.workspaceId === strip.existingWorkspaceId,
     )
-    return selected?.branch ?? worktreeBranch ?? strip?.baseRef ?? null
+    return selected?.branch ?? worktreeBranch ?? strip.baseRef ?? null
   }
-  return worktreeBranch ?? strip?.baseRef ?? null
+  return worktreeBranch ?? (isWorktreeBase ? null : strip.worktreeBranch) ?? strip.baseRef ?? null
 }
 
 function resolveRunTargetView(input: {
@@ -130,24 +144,29 @@ function resolveRunTargetView(input: {
   readonly currentBranch: string | null
   readonly allBranches: readonly { readonly name: string; readonly isRemote: boolean }[]
 }) {
-  const isWorktree = input.strip?.workspaceKind === 'worktree'
-  const isExistingWorktree = isWorktree && Boolean(input.strip?.existingWorkspaceId)
-  const isWorktreeBase = isWorktree && input.strip?.worktreePath == null && !isExistingWorktree
+  const { strip } = input
+  const isWorktree = strip?.workspaceKind === 'worktree'
+  const isExistingWorktree = isWorktree && Boolean(strip.existingWorkspaceId)
+  const isWorktreeBase =
+    isWorktree &&
+    strip.worktreePath == null &&
+    !isExistingWorktree &&
+    !isPendingChangeRequestBranch(strip)
   const selectedRef = resolveSelectedRunRef(
-    input.strip,
+    strip,
     isWorktree,
     isExistingWorktree,
+    isWorktreeBase,
     input.worktreeBranch,
     input.currentBranch,
   )
   const selectedRefIsRemote =
-    selectedRef !== null &&
-    input.allBranches.some((branch) => branch.name === selectedRef && branch.isRemote)
+    selectedRef !== null && input.allBranches.some((b) => b.name === selectedRef && b.isRemote)
   const displayLabel = worktreeTriggerLabel({
     isWorktreeBase,
     selectedRef,
     selectedRefIsRemote,
-    startFromOrigin: input.strip?.startFromOrigin === true,
+    startFromOrigin: strip?.startFromOrigin === true,
   })
   return {
     isWorktree,
@@ -155,7 +174,7 @@ function resolveRunTargetView(input: {
     isWorktreeBase,
     selectedRef,
     displayLabel,
-    isMissing: isWorktreeBase && input.strip?.baseRef == null,
+    isMissing: isWorktreeBase && strip.baseRef == null,
   }
 }
 
@@ -181,6 +200,13 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
 
   if (!controller.projectPath) return null
 
+  /*
+   * Once a worktree exists, the run target is the branch actually checked out inside
+   * it, which `controller.currentBranch` reports because status is keyed to this
+   * session's working path (ADR 0018). Before it exists there is no such branch yet,
+   * so the chip shows its named branch (e.g. from "Work on this") or the base ref
+   * the worktree will be forked from.
+   */
   const target = resolveRunTargetView({
     strip,
     worktreeBranch,

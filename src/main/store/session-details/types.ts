@@ -39,6 +39,8 @@ export const sessionRowSchema = Schema.Struct({
   pi_cwd: Schema.optionalKey(nullableStringSchema),
   /** The Chat folder the Session is bound to; null for a Session in a project (ADR 0076). */
   chat_folder_path: Schema.optionalKey(nullableStringSchema),
+  /** Named branch of a managed worktree (e.g. from "Work on this"), or null. */
+  worktree_branch: Schema.optionalKey(nullableStringSchema),
   /** For a Chat moved to a project (ADR 0076): the project, when, and where in its transcript. */
   moved_to_project_path: Schema.optionalKey(nullableStringSchema),
   moved_at: Schema.optionalKey(Schema.NullOr(sqliteIntegerSchema)),

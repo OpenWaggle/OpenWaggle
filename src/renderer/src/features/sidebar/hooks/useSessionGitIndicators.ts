@@ -62,11 +62,21 @@ export function sessionWorkingPath(session: SessionSummary) {
   )
 }
 
+function namedWorktreeBranch(session: SessionSummary) {
+  return session.workspaceKind === 'worktree' ? session.worktreeBranch?.trim() || null : null
+}
+
+function useSessionWorkingTreeStatus(session: SessionSummary) {
+  const workingPath = sessionWorkingPath(session)
+  return useGitStore((s) => selectWorkingTreeStatus(s, workingPath).status)
+}
+
 /** One session's working-tree indicator, empty until its status is known. */
 export function useSessionGitIndicator(session: SessionSummary) {
-  const workingPath = sessionWorkingPath(session)
-  const status = useGitStore((s) => selectWorkingTreeStatus(s, workingPath).status)
-  return buildSessionGitIndicator(status)
+  const status = useSessionWorkingTreeStatus(session)
+  return buildSessionGitIndicator(
+    !session.worktreePath && namedWorktreeBranch(session) ? null : status,
+  )
 }
 
 /**
@@ -78,8 +88,8 @@ export function useSessionGitIndicator(session: SessionSummary) {
 export function useSessionGitBranch(session: SessionSummary) {
   const workingPath = sessionWorkingPath(session)
   const branch = useGitStore((s) => selectWorkingTreeStatus(s, workingPath).status?.branch)
-  const trimmed = branch?.trim()
-  return trimmed !== undefined && trimmed.length > 0 ? trimmed : null
+  const named = namedWorktreeBranch(session)
+  return (!session.worktreePath && named) || branch?.trim() || named
 }
 
 /**
@@ -87,7 +97,5 @@ export function useSessionGitBranch(session: SessionSummary) {
  * clean worktrees.
  */
 export function useSessionWorktreeDiff(session: SessionSummary) {
-  const workingPath = sessionWorkingPath(session)
-  const status = useGitStore((s) => selectWorkingTreeStatus(s, workingPath).status)
-  return buildSessionWorktreeDiff(status, session.workspaceKind)
+  return buildSessionWorktreeDiff(useSessionWorkingTreeStatus(session), session.workspaceKind)
 }
