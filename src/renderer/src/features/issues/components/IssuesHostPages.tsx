@@ -1,11 +1,14 @@
 import type { IssueListQuery } from '@shared/types/issue-page'
+import { useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useIssueHostPage, useIssueLinkedSessions } from '@/queries/issue-page'
+import { issuePageKeys } from '@/queries/issue-page-keys'
 import { Button } from '@/shared/ui/Button'
 import { issueKeyOf } from '../lib/issue-presentation'
 import { IssueRow } from './IssueRow'
 import { IssuesHostFailureRow } from './IssuesHostFailure'
+import { ISSUE_ROW_SELECTOR } from './issue-rows-focus'
 
 export interface IssueRowFocusProps {
   readonly selected: string | null
@@ -21,21 +24,35 @@ export interface IssueHostPageCursor {
   readonly named: boolean
 }
 
-function LoadedIssueHostPage({
+function useFocusOpenedPage(loaded: boolean) {
+  const frame = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const node = frame.current
+    if (node === null) return
+    const focused = document.activeElement
+    if (focused !== null && focused !== document.body && focused !== node) return
+    const first = loaded ? node.querySelector<HTMLElement>(`${ISSUE_ROW_SELECTOR}, button`) : null
+    ;(first ?? node).focus()
+  }, [loaded])
+  return frame
+}
+
+function LoadedIssueHostPageBody({
   query,
   pageCursor,
   seenUrls,
   focus,
-  onRetry,
+  page,
+  onRetryPage,
 }: {
   readonly query: IssueListQuery
   readonly pageCursor: IssueHostPageCursor
   readonly seenUrls: ReadonlySet<string>
   readonly focus: IssueRowFocusProps
-  readonly onRetry: () => void
+  readonly page: ReturnType<typeof useIssueHostPage>
+  readonly onRetryPage: () => void
 }) {
-  const { host, tracker, cursor, named } = pageCursor
-  const page = useIssueHostPage(query, host, tracker, cursor)
+  const { host, tracker, named } = pageCursor
   const part = page.result?.hosts.find((entry) => entry.host === host && entry.tracker === tracker)
   const items =
     part?.outcome.ok === true
@@ -48,7 +65,7 @@ function LoadedIssueHostPage({
     return (
       <div className="px-2.5 py-2 text-xs text-text-tertiary">
         Could not load more from {host}.{' '}
-        <Button variant="link" size="none" className="text-xs" onClick={onRetry}>
+        <Button variant="link" size="none" className="text-xs" onClick={onRetryPage}>
           Retry
         </Button>
       </div>
@@ -69,7 +86,7 @@ function LoadedIssueHostPage({
 
   if (part === undefined) return null
   if (!part.outcome.ok) {
-    return <IssuesHostFailureRow entry={{ host, failure: part.outcome }} onRetry={onRetry} />
+    return <IssuesHostFailureRow entry={{ host, failure: part.outcome }} onRetry={onRetryPage} />
   }
 
   const nextCursor = part.outcome.value.nextCursor
@@ -100,10 +117,45 @@ function LoadedIssueHostPage({
           pageCursor={{ host, tracker, cursor: nextCursor, named }}
           seenUrls={nextSeen}
           focus={focus}
-          onRetry={onRetry}
         />
       )}
     </>
+  )
+}
+
+function LoadedIssueHostPage({
+  query,
+  pageCursor,
+  seenUrls,
+  focus,
+}: {
+  readonly query: IssueListQuery
+  readonly pageCursor: IssueHostPageCursor
+  readonly seenUrls: ReadonlySet<string>
+  readonly focus: IssueRowFocusProps
+}) {
+  const { host, tracker, cursor } = pageCursor
+  const queryClient = useQueryClient()
+  const page = useIssueHostPage(query, host, tracker, cursor)
+  const frame = useFocusOpenedPage(page.result !== null || page.error !== null)
+  const retryPage = () => {
+    void queryClient.invalidateQueries({
+      queryKey: issuePageKeys.hostPage(query, host, tracker, cursor),
+    })
+    void page.refetch()
+  }
+
+  return (
+    <div ref={frame} tabIndex={-1} className="focus:outline-none">
+      <LoadedIssueHostPageBody
+        query={query}
+        pageCursor={pageCursor}
+        seenUrls={seenUrls}
+        focus={focus}
+        page={page}
+        onRetryPage={retryPage}
+      />
+    </div>
   )
 }
 
@@ -112,13 +164,11 @@ export function IssuesHostMore({
   pageCursor,
   seenUrls,
   focus,
-  onRetry,
 }: {
   readonly query: IssueListQuery
   readonly pageCursor: IssueHostPageCursor
   readonly seenUrls: ReadonlySet<string>
   readonly focus: IssueRowFocusProps
-  readonly onRetry: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
 
@@ -129,7 +179,6 @@ export function IssuesHostMore({
         pageCursor={pageCursor}
         seenUrls={seenUrls}
         focus={focus}
-        onRetry={onRetry}
       />
     )
   }

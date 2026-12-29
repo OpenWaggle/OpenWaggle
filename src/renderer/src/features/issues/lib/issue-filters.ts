@@ -40,12 +40,20 @@ export function hasIssueFilters(choice: IssueFilterChoice) {
   return setIssueFilterCount(choice) > 0
 }
 
+/** Strips leading `@` prefixes and surrounding whitespace from an author/assignee handle. */
+export function normalizeIssueHandle(raw: string) {
+  const cleaned = raw.trim().replace(/^@+/u, '').trim()
+  return cleaned === '' || /\s/u.test(cleaned) ? null : cleaned
+}
+
 export function toHostIssueFilters(choice: IssueFilterChoice) {
+  const author = choice.author === null ? null : normalizeIssueHandle(choice.author)
+  const assignee = choice.assignee === null ? null : normalizeIssueHandle(choice.assignee)
   const filters: IssueListFilters = {
     ...(choice.repository === null ? {} : { repositories: [choice.repository] }),
     ...(choice.label === null ? {} : { labels: [choice.label] }),
-    ...(choice.author === null ? {} : { author: choice.author }),
-    ...(choice.assignee === null ? {} : { assignee: choice.assignee }),
+    ...(author === null ? {} : { author }),
+    ...(assignee === null ? {} : { assignee }),
     ...(choice.search === null ? {} : { search: choice.search }),
   }
   return Object.keys(filters).length === 0 ? undefined : filters

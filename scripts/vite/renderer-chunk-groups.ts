@@ -69,7 +69,7 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'lazy-shared-ui',
-    test: /(?:src[\\/]shared[\\/]utils[\\/](?:change-request-url|issue-url)\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup|SidebarPageHeaderActions)\.tsx$|shared[\\/]lib[\\/]composer-keys\.ts$|shell[\\/]open-workspace-web-link\.ts$|queries[\\/](?:linked-change-request-keys|session-saved-notes|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:face-slightly-smiling-plus|lock|mail|message-square-plus|panel-left-open|plug-zap|star)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/](?:change-request-url|issue-url)\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]hooks[\\/]useNearViewport\.ts$|shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup|SidebarPageHeaderActions)\.tsx$|shared[\\/]lib[\\/]composer-keys\.ts$|shell[\\/]open-workspace-web-link\.ts$|queries[\\/](?:linked-change-request-keys|session-saved-notes|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:face-slightly-smiling-plus|lock|mail|message-square-plus|panel-left-open|plug-zap|star)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**

@@ -1,7 +1,13 @@
 import type { IssueHostList } from '@shared/types/issue-page'
 import type { IssueTemplateFormField } from '@shared/types/issue-tracker'
 import { describe, expect, it } from 'vitest'
-import { NO_ISSUE_FILTERS, offersIssueFilter } from '../issue-filters'
+import {
+  NO_ISSUE_FILTERS,
+  normalizeIssueHandle,
+  offersIssueFilter,
+  toHostIssueFilters,
+} from '../issue-filters'
+import { httpsUrlOrNull } from '../issue-presentation'
 import {
   buildIssueSavedViewQuery,
   openIssueSavedView,
@@ -12,8 +18,10 @@ import {
   compileIssueFormBody,
   initialIssueFormValues,
   parseCommaSeparatedList,
+  parseHandleList,
   validateIssueForm,
 } from '../issue-template-form'
+import { MAX_ISSUE_SAVED_VIEWS, useIssueSavedViewsStore } from '../../state/issue-saved-views-store'
 
 const BUG_FORM_FIELDS: readonly IssueTemplateFormField[] = [
   { kind: 'markdown', id: 'intro', value: 'Thanks for reporting a bug!' },
@@ -132,8 +140,45 @@ describe('issue template form helpers', () => {
     )
   })
 
-  it('parses and deduplicates comma-separated lists', () => {
+  it('parses and deduplicates comma-separated lists and strips leading @ on handles', () => {
     expect(parseCommaSeparatedList(' bug , triage, bug ,  ')).toEqual(['bug', 'triage'])
+    expect(parseHandleList(' @mona , @@alex , mona , bad user , ')).toEqual(['mona', 'alex'])
+    expect(normalizeIssueHandle('  @mona ')).toBe('mona')
+    expect(normalizeIssueHandle('@@@')).toBeNull()
+    expect(normalizeIssueHandle('mona octocat')).toBeNull()
+    expect(
+      toHostIssueFilters({ ...NO_ISSUE_FILTERS, author: '@mona', assignee: '@@alex' }),
+    ).toEqual({ author: 'mona', assignee: 'alex' })
+  })
+
+  it('validates strict https URLs without credentials', () => {
+    expect(httpsUrlOrNull('https://github.com/acme/widgets/issues/1')).toBe(
+      'https://github.com/acme/widgets/issues/1',
+    )
+    expect(httpsUrlOrNull('http://github.com/acme/widgets/issues/1')).toBeNull()
+    expect(httpsUrlOrNull('javascript:alert(1)')).toBeNull()
+    expect(httpsUrlOrNull('https://user:pass@github.com/acme/widgets/issues/1')).toBeNull()
+    expect(httpsUrlOrNull('https://user@github.com/acme/widgets/issues/1')).toBeNull()
+    expect(httpsUrlOrNull('not-a-url')).toBeNull()
+  })
+
+  it('normalizes names and caps hydrated saved views at MAX_ISSUE_SAVED_VIEWS', async () => {
+    const rawViews = Array.from({ length: MAX_ISSUE_SAVED_VIEWS + 5 }, (_, idx) => ({
+      id: `v-${String(idx)}`,
+      name: idx === 0 ? '   ' : `  View ${String(idx)}  `,
+      query: { view: 'assigned' as const, state: 'open' as const },
+    }))
+    const storage = useIssueSavedViewsStore.persist.getOptions().storage
+    await storage?.setItem('openwaggle:issue-saved-views:v1', {
+      state: { views: rawViews },
+      version: 1,
+    })
+    await useIssueSavedViewsStore.persist.rehydrate()
+    const views = useIssueSavedViewsStore.getState().views
+    expect(views).toHaveLength(MAX_ISSUE_SAVED_VIEWS)
+    expect(views[0]?.name).toBe('View 1')
+    await storage?.removeItem('openwaggle:issue-saved-views:v1')
+    useIssueSavedViewsStore.setState({ views: [] })
   })
 })
 

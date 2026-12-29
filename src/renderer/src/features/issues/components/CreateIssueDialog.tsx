@@ -5,17 +5,27 @@ import type {
 } from '@shared/types/issue-page'
 import type { IssueTemplate, IssueTemplatesResult } from '@shared/types/issue-tracker'
 import { Loader2, X } from 'lucide-react'
-import { useId, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { useIssueTemplates } from '@/queries/issue-page'
+import { useIssueCreate } from '@/queries/issue-page-writes'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { Select } from '@/shared/ui/Select'
 import { TextInput } from '@/shared/ui/TextInput'
 import { creatableProjects } from '../lib/issue-list-model'
-import { CreateIssueEditor } from './CreateIssueEditor'
+import { CreateIssueEditor, type IssueCreateSubmission } from './CreateIssueEditor'
 import { IssueTemplateChooser } from './IssueTemplateChooser'
 
 const CUSTOM_REPO_VALUE = '__custom__'
+const CUSTOM_REPO_DEBOUNCE_MS = 400
+const MIN_REPO_SEGMENTS = 2
+
+function isValidRepoSlug(value: string) {
+  const trimmed = value.trim()
+  if (trimmed === '' || /\s/u.test(trimmed)) return false
+  const segments = trimmed.split('/')
+  return segments.length >= MIN_REPO_SEGMENTS && segments.every((segment) => segment.length > 0)
+}
 
 interface TargetSelection {
   readonly key: string
@@ -50,7 +60,7 @@ function resolveTarget(
     (entry) => `${entry.tracker}:${entry.host}` === customHostKey,
   )
   const repo = customRepo.trim()
-  if (hostEntry === undefined || !repo.includes('/')) {
+  if (hostEntry === undefined || !isValidRepoSlug(repo)) {
     const none: TargetSelection = { key: CUSTOM_REPO_VALUE, target: null }
     return none
   }
@@ -63,10 +73,12 @@ function resolveTarget(
 
 function RepositoryTemplatesStep({
   target,
+  submission,
   onCancel,
   onCreated,
 }: {
   readonly target: IssueRepositoryReadTarget
+  readonly submission: IssueCreateSubmission
   readonly onCancel: () => void
   readonly onCreated: (url: string) => void
 }) {
@@ -113,10 +125,62 @@ function RepositoryTemplatesStep({
       target={target}
       template={selectedTemplate}
       hasTemplates={hasTemplates}
+      submission={submission}
       onChangeTemplate={() => setChoice({ kind: 'choosing' })}
       onCancel={onCancel}
       onCreated={onCreated}
     />
+  )
+}
+
+function CustomRepositoryInputs({
+  hosts,
+  hostKey,
+  repoDraft,
+  pending,
+  onHostChange,
+  onDraftChange,
+  onCommit,
+}: {
+  readonly hosts: readonly { readonly tracker: string; readonly host: string }[]
+  readonly hostKey: string
+  readonly repoDraft: string
+  readonly pending: boolean
+  readonly onHostChange: (next: string) => void
+  readonly onDraftChange: (next: string) => void
+  readonly onCommit: () => void
+}) {
+  return (
+    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+      <Select
+        aria-label="Host"
+        value={hostKey}
+        onChange={(event) => onHostChange(event.target.value)}
+      >
+        {hosts.map((entry) => {
+          const key = `${entry.tracker}:${entry.host}`
+          return (
+            <option key={key} value={key}>
+              {entry.host}
+            </option>
+          )
+        })}
+      </Select>
+      <TextInput
+        aria-label="Repository owner and name"
+        inputSize="sm"
+        placeholder="owner/repository"
+        value={repoDraft}
+        readOnly={pending}
+        onChange={(event) => onDraftChange(event.target.value)}
+        onBlur={onCommit}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter') return
+          event.preventDefault()
+          onCommit()
+        }}
+      />
+    </div>
   )
 }
 
@@ -131,6 +195,7 @@ export function CreateIssueDialog({
 }) {
   const titleId = useId()
   const repoSelectId = useId()
+  const submission = useIssueCreate()
   const projects = creatableProjects(result)
   const creatableHosts = (result?.hosts ?? [])
     .filter((part) => part.capabilities?.create !== false)
@@ -145,13 +210,24 @@ export function CreateIssueDialog({
 
   const [selectedProjectKey, setSelectedProjectKey] = useState(initialProjectKey)
   const [customHostKey, setCustomHostKey] = useState(initialHostKey)
-  const [customRepo, setCustomRepo] = useState('')
+  const [customRepoDraft, setCustomRepoDraft] = useState('')
+  const [committedCustomRepo, setCommittedCustomRepo] = useState('')
+
+  useEffect(() => {
+    if (selectedProjectKey !== CUSTOM_REPO_VALUE) return
+    const trimmed = customRepoDraft.trim()
+    if (trimmed === committedCustomRepo) return
+    const timer = window.setTimeout(() => {
+      setCommittedCustomRepo(trimmed)
+    }, CUSTOM_REPO_DEBOUNCE_MS)
+    return () => window.clearTimeout(timer)
+  }, [selectedProjectKey, customRepoDraft, committedCustomRepo])
 
   const resolved = resolveTarget(
     projects,
     selectedProjectKey,
     customHostKey,
-    customRepo,
+    committedCustomRepo,
     creatableHosts,
   )
 
@@ -159,13 +235,21 @@ export function CreateIssueDialog({
     <ModalDialog
       labelledBy={titleId}
       onClose={onClose}
+      dismissible={!submission.pending}
       className="flex max-w-170 flex-col overflow-hidden p-0"
     >
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
         <h2 id={titleId} className="text-sm font-semibold text-text-primary">
           New issue
         </h2>
-        <Button variant="ghost" size="icon-sm" aria-label="Close" title="Close" onClick={onClose}>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          disabled={submission.pending}
+          aria-label="Close"
+          title="Close"
+          onClick={onClose}
+        >
           <X className="size-4" aria-hidden="true" />
         </Button>
       </div>
@@ -194,29 +278,15 @@ export function CreateIssueDialog({
           </Select>
 
           {selectedProjectKey === CUSTOM_REPO_VALUE && creatableHosts.length > 0 ? (
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-              <Select
-                aria-label="Host"
-                value={customHostKey}
-                onChange={(event) => setCustomHostKey(event.target.value)}
-              >
-                {creatableHosts.map((entry) => {
-                  const key = `${entry.tracker}:${entry.host}`
-                  return (
-                    <option key={key} value={key}>
-                      {entry.host}
-                    </option>
-                  )
-                })}
-              </Select>
-              <TextInput
-                aria-label="Repository owner and name"
-                inputSize="sm"
-                placeholder="owner/repository"
-                value={customRepo}
-                onChange={(event) => setCustomRepo(event.target.value)}
-              />
-            </div>
+            <CustomRepositoryInputs
+              hosts={creatableHosts}
+              hostKey={customHostKey}
+              repoDraft={customRepoDraft}
+              pending={submission.pending}
+              onHostChange={setCustomHostKey}
+              onDraftChange={setCustomRepoDraft}
+              onCommit={() => setCommittedCustomRepo(customRepoDraft.trim())}
+            />
           ) : null}
         </div>
 
@@ -229,6 +299,7 @@ export function CreateIssueDialog({
           <RepositoryTemplatesStep
             key={resolved.key}
             target={resolved.target}
+            submission={submission}
             onCancel={onClose}
             onCreated={(url) => {
               onClose()

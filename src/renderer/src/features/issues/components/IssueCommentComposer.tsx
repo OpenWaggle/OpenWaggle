@@ -2,9 +2,9 @@ import { useId, useState } from 'react'
 import { useIssueWrite } from '@/queries/issue-page-writes'
 import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { Button } from '@/shared/ui/Button'
-import { MarkdownDocument } from '@/shared/ui/MarkdownDocument'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import { Textarea } from '@/shared/ui/Textarea'
+import { IssueMarkdown } from './IssueMarkdown'
 
 const COMPOSER_ROWS = 3
 const MAX_COMMENT_LENGTH = 65_536
@@ -73,7 +73,7 @@ export function IssueCommentComposer({ url }: { readonly url: string }) {
           {body.trim() === '' ? (
             <p className="text-xs text-text-tertiary">Nothing to preview.</p>
           ) : (
-            <MarkdownDocument className="max-w-none">{body}</MarkdownDocument>
+            <IssueMarkdown className="max-w-none">{body}</IssueMarkdown>
           )}
         </div>
       )}

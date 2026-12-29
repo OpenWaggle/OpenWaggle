@@ -59,8 +59,12 @@ function decodeIssueViews(persisted: unknown) {
   if (!Array.isArray(persisted.views)) return []
   const valid: IssueSavedView[] = []
   for (const entry of persisted.views) {
+    if (valid.length >= MAX_ISSUE_SAVED_VIEWS) break
     const decoded = safeDecodeUnknown(storedViewSchema, entry)
-    if (decoded.success) valid.push(decoded.data)
+    if (!decoded.success) continue
+    const name = normalizeViewName(decoded.data.name)
+    if (name === null) continue
+    valid.push({ ...decoded.data, name })
   }
   return valid
 }

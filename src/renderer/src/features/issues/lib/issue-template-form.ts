@@ -148,3 +148,14 @@ export function parseCommaSeparatedList(value: string) {
     ),
   ]
 }
+
+export function parseHandleList(value: string) {
+  return [
+    ...new Set(
+      value
+        .split(',')
+        .map((entry) => entry.trim().replace(/^@+/u, '').trim())
+        .filter((entry) => entry.length > 0 && !/\s/u.test(entry)),
+    ),
+  ]
+}

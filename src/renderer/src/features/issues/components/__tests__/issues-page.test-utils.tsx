@@ -30,13 +30,13 @@ import {
   RouterProvider,
 } from '@tanstack/react-router'
 import { type RenderResult, render, waitFor } from '@testing-library/react'
-import { vi } from 'vitest'
+import { expect, vi } from 'vitest'
 import { createRendererQueryClient } from '@/queries/query-client'
 import { SidebarPageFrame } from '@/shell'
 import { NO_ISSUE_FILTERS } from '../../lib/issue-filters'
 import { useIssueSavedViewsStore } from '../../state/issue-saved-views-store'
 import { useIssuesViewStore } from '../../state/issues-view-store'
-import { IssuesPageBody } from '../IssuesPageBody'
+import { IssuesPage } from '../IssuesPage'
 
 export const FULL_LIST_CAPABILITIES: IssueListCapabilities = {
   listStates: ['open', 'closed', 'all'],
@@ -283,7 +283,7 @@ export async function renderIssuesPage(search = '') {
       path: '/pages/$page',
       component: () => (
         <SidebarPageFrame title="Issues">
-          <IssuesPageBody />
+          <IssuesPage />
         </SidebarPageFrame>
       ),
     }),
@@ -294,17 +294,17 @@ export async function renderIssuesPage(search = '') {
     history: createMemoryHistory({ initialEntries: [`/pages/issues${search}`] }),
     scrollRestoration: () => false,
   })
+  await router.load()
   const client = createRendererQueryClient()
   const view = render(
     <QueryClientProvider client={client}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
-  await waitFor(() => {
-    if (document.querySelector('section[aria-label="Issues"]') === null) {
-      throw new Error('Waiting for Issues page')
-    }
-  })
+  await waitFor(
+    () => expect(document.querySelector('section[aria-label="Issues"]')).not.toBeNull(),
+    { timeout: 5000 },
+  )
   const page: IssuesPageView = { ...view, router, client }
   return page
 }

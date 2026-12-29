@@ -7,10 +7,10 @@ import { useIssueWrite } from '@/queries/issue-page-writes'
 import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { MarkdownDocument } from '@/shared/ui/MarkdownDocument'
 import { Textarea } from '@/shared/ui/Textarea'
-import { formatIssueUpdatedAt } from '../lib/issue-presentation'
+import { formatIssueUpdatedAt, trackerDisplayName } from '../lib/issue-presentation'
 import { IssueCommentComposer } from './IssueCommentComposer'
+import { IssueMarkdown } from './IssueMarkdown'
 import { IssueReactions } from './IssueReactions'
 
 const EDIT_ROWS = 3
@@ -87,14 +87,18 @@ function IssueCommentEditForm({
 
 function IssueCommentCard({
   url,
+  site,
   comment,
   canEditComment,
   canReact,
+  canReadImages,
 }: {
   readonly url: string
+  readonly site: string
   readonly comment: IssueComment
   readonly canEditComment: boolean
   readonly canReact: boolean
+  readonly canReadImages: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const created = formatIssueUpdatedAt(comment.createdAt)
@@ -130,7 +134,17 @@ function IssueCommentCard({
         <IssueCommentEditForm url={url} comment={comment} onClose={() => setEditing(false)} />
       ) : (
         <>
-          <MarkdownDocument className="max-w-none">{comment.body}</MarkdownDocument>
+          <IssueMarkdown
+            className="max-w-none"
+            imageSubject={{
+              url,
+              site,
+              subjectId: comment.id,
+              readable: canReadImages,
+            }}
+          >
+            {comment.body}
+          </IssueMarkdown>
           <div className="mt-2.5">
             <IssueReactions
               url={url}
@@ -147,14 +161,18 @@ function IssueCommentCard({
 
 function IssueCommentsPageBlock({
   url,
+  site,
   cursor,
   canEditComment,
   canReact,
+  canReadImages,
 }: {
   readonly url: string
+  readonly site: string
   readonly cursor: string | null
   readonly canEditComment: boolean
   readonly canReact: boolean
+  readonly canReadImages: boolean
 }) {
   const { outcome } = useIssueComments(url, cursor, true)
   const [loadMore, setLoadMore] = useState(false)
@@ -187,18 +205,22 @@ function IssueCommentsPageBlock({
         <IssueCommentCard
           key={comment.id}
           url={url}
+          site={site}
           comment={comment}
           canEditComment={canEditComment}
           canReact={canReact}
+          canReadImages={canReadImages}
         />
       ))}
       {nextCursor !== null ? (
         loadMore ? (
           <IssueCommentsPageBlock
             url={url}
+            site={site}
             cursor={nextCursor}
             canEditComment={canEditComment}
             canReact={canReact}
+            canReadImages={canReadImages}
           />
         ) : (
           <div className="flex justify-center pt-1">
@@ -224,9 +246,11 @@ export function IssueCommentsTimeline({ page }: { readonly page: IssuePageDetail
       </h3>
       <IssueCommentsPageBlock
         url={detail.url}
+        site={trackerDisplayName(detail.tracker)}
         cursor={null}
         canEditComment={capabilities.editComment}
         canReact={capabilities.reactions}
+        canReadImages={capabilities.images}
       />
       {canComment && !detail.locked ? <IssueCommentComposer url={detail.url} /> : null}
       {detail.locked ? (

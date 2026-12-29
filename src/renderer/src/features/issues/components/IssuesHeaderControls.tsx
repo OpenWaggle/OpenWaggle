@@ -3,17 +3,19 @@ import { useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, Filter, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { refreshIssuesPage } from '@/queries/issue-page'
+import { useKnownIssueHosts } from '@/queries/issue-page-cache'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 import { SidebarPageHeaderActions } from '@/shared/ui/SidebarPageHeaderActions'
-import { canCreateAnyIssue, collectSuggestions } from '../lib/issue-list-model'
+import { canCreateAnyIssue } from '../lib/issue-list-model'
 import { useIssuesViewStore } from '../state/issues-view-store'
 
-function HostFilterMenu({ hosts }: { readonly hosts: readonly string[] }) {
+function HostFilterMenu({ result }: { readonly result: IssuePageList | null }) {
   const [open, setOpen] = useState(false)
   const chosen = useIssuesViewStore((state) => state.filters.host)
   const setFilter = useIssuesViewStore((state) => state.setFilter)
+  const hosts = useKnownIssueHosts(result, chosen)
 
   function choose(host: string | null) {
     setFilter('host', host)
@@ -32,7 +34,8 @@ function HostFilterMenu({ hosts }: { readonly hosts: readonly string[] }) {
         <Button
           variant="secondary"
           size="xs"
-          disabled={hosts.length === 0}
+          disabled={hosts.length === 0 && chosen === null}
+          title={chosen ?? 'All hosts'}
           leftIcon={<Filter aria-hidden="true" className="size-3" />}
           rightIcon={<ChevronDown aria-hidden="true" className="size-3" />}
           onClick={() => setOpen(!open)}
@@ -48,6 +51,7 @@ function HostFilterMenu({ hosts }: { readonly hosts: readonly string[] }) {
         radius="none"
         role="menuitemradio"
         aria-checked={chosen === null}
+        title="All hosts"
         onClick={() => choose(null)}
         className={cn('min-h-7 gap-2 px-3 text-xs', chosen === null && 'text-accent')}
       >
@@ -62,6 +66,7 @@ function HostFilterMenu({ hosts }: { readonly hosts: readonly string[] }) {
           radius="none"
           role="menuitemradio"
           aria-checked={chosen === host}
+          title={host}
           onClick={() => choose(host)}
           className={cn('min-h-7 gap-2 px-3 text-xs', chosen === host && 'text-accent')}
         >
@@ -86,7 +91,6 @@ export function IssuesHeaderControls({
 }) {
   const queryClient = useQueryClient()
   const [manualRefreshing, setManualRefreshing] = useState(false)
-  const hosts = collectSuggestions(result).hosts
   const canCreate = canCreateAnyIssue(result)
   const busy = manualRefreshing || refreshing
 
@@ -102,7 +106,7 @@ export function IssuesHeaderControls({
 
   return (
     <SidebarPageHeaderActions>
-      <HostFilterMenu hosts={hosts} />
+      <HostFilterMenu result={result} />
       <Button
         variant="secondary"
         size="icon-md"

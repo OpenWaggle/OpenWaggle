@@ -5,10 +5,10 @@ import { useIssueWrite } from '@/queries/issue-page-writes'
 import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
-import { MarkdownDocument } from '@/shared/ui/MarkdownDocument'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import { Textarea } from '@/shared/ui/Textarea'
-import { formatIssueUpdatedAt } from '../lib/issue-presentation'
+import { formatIssueUpdatedAt, trackerDisplayName } from '../lib/issue-presentation'
+import { IssueMarkdown } from './IssueMarkdown'
 import { IssueReactions } from './IssueReactions'
 
 const BODY_ROWS = 6
@@ -89,7 +89,7 @@ function IssueBodyEditor({
           {body.trim() === '' ? (
             <p className="text-xs text-text-tertiary">Nothing to preview.</p>
           ) : (
-            <MarkdownDocument className="max-w-none">{body}</MarkdownDocument>
+            <IssueMarkdown className="max-w-none">{body}</IssueMarkdown>
           )}
         </div>
       )}
@@ -154,7 +154,17 @@ export function IssueBodyCard({ page }: { readonly page: IssuePageDetail }) {
       ) : detail.body.trim() === '' ? (
         <p className="text-sm text-text-tertiary italic">No description provided.</p>
       ) : (
-        <MarkdownDocument className="max-w-none">{detail.body}</MarkdownDocument>
+        <IssueMarkdown
+          className="max-w-none"
+          imageSubject={{
+            url: detail.url,
+            site: trackerDisplayName(detail.tracker),
+            subjectId: null,
+            readable: capabilities.images,
+          }}
+        >
+          {detail.body}
+        </IssueMarkdown>
       )}
 
       {!editing ? (

@@ -4,6 +4,7 @@ import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { openWorkspaceWebLink } from '@/shell/open-workspace-web-link'
 import { useUIStore } from '@/shell/ui-store'
+import { httpsUrlOrNull } from '../lib/issue-presentation'
 
 export function IssueTemplateChooser({
   result,
@@ -15,9 +16,15 @@ export function IssueTemplateChooser({
   readonly onSelectBlank: () => void
 }) {
   const showToast = useUIStore((state) => state.showToast)
+  const contactLinks = result.contactLinks.flatMap((link) => {
+    const safeUrl = httpsUrlOrNull(link.url)
+    return safeUrl === null ? [] : [{ ...link, url: safeUrl }]
+  })
 
   function openContactLink(url: string) {
-    void openWorkspaceWebLink('issues-page', url).catch((cause: unknown) => {
+    const safeUrl = httpsUrlOrNull(url)
+    if (safeUrl === null) return
+    void openWorkspaceWebLink('', safeUrl).catch((cause: unknown) => {
       showToast(ipcFailureMessage(cause, 'Could not open this link.'), 'error')
     })
   }
@@ -66,12 +73,12 @@ export function IssueTemplateChooser({
         ))}
       </ul>
 
-      {result.contactLinks.length > 0 ? (
+      {contactLinks.length > 0 ? (
         <div className="flex flex-col gap-1.5 border-t border-border-light pt-3">
           <p className="text-xs font-medium text-text-secondary">Other resources</p>
-          {result.contactLinks.map((link) => (
+          {contactLinks.map((link) => (
             <Button
-              key={link.url}
+              key={`${link.name}:${link.url}`}
               variant="secondary"
               size="sm"
               align="between"

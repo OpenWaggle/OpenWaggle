@@ -17,37 +17,45 @@ const ISSUE_CANDIDATES_STALE_MS = 60_000
 const ISSUE_TEMPLATES_STALE_MS = 5 * 60_000
 const MAX_LINKED_SESSION_KEYS = 100
 
-let freshLists = false
-const freshIssueUrls = new Set<string>()
+let freshListsCount = 0
+const freshIssueUrlCounts = new Map<string, number>()
+
+function beginFreshIssueUrl(url: string) {
+  freshIssueUrlCounts.set(url, (freshIssueUrlCounts.get(url) ?? 0) + 1)
+}
+
+function endFreshIssueUrl(url: string) {
+  const next = (freshIssueUrlCounts.get(url) ?? 0) - 1
+  if (next <= 0) freshIssueUrlCounts.delete(url)
+  else freshIssueUrlCounts.set(url, next)
+}
 
 function freshListOptions() {
-  const options: readonly [ChangeRequestWindowReadOptions] | readonly [] = freshLists
-    ? [{ fresh: true }]
-    : []
+  const options: readonly [ChangeRequestWindowReadOptions] | readonly [] =
+    freshListsCount > 0 ? [{ fresh: true }] : []
   return options
 }
 
 function freshReadOptions(url: string) {
-  const options: readonly [ChangeRequestWindowReadOptions] | readonly [] = freshIssueUrls.has(url)
-    ? [{ fresh: true }]
-    : []
+  const options: readonly [ChangeRequestWindowReadOptions] | readonly [] =
+    (freshIssueUrlCounts.get(url) ?? 0) > 0 ? [{ fresh: true }] : []
   return options
 }
 
 /** Refreshes one issue's queries past the Host cache. */
 export async function refetchIssueFresh(queryClient: QueryClient, url: string) {
-  freshIssueUrls.add(url)
+  beginFreshIssueUrl(url)
   try {
     await queryClient.refetchQueries({ queryKey: issuePageKeys.issueRoot(url), type: 'active' })
   } finally {
-    freshIssueUrls.delete(url)
+    endFreshIssueUrl(url)
   }
 }
 
 /** Refreshes the Issues list and, when open, the selected issue past the Host cache. */
 export async function refreshIssuesPage(queryClient: QueryClient, selectedUrl: string | null) {
-  freshLists = true
-  if (selectedUrl !== null) freshIssueUrls.add(selectedUrl)
+  freshListsCount += 1
+  if (selectedUrl !== null) beginFreshIssueUrl(selectedUrl)
   try {
     await Promise.all([
       queryClient.refetchQueries({ queryKey: issuePageKeys.lists, type: 'active' }),
@@ -62,8 +70,8 @@ export async function refreshIssuesPage(queryClient: QueryClient, selectedUrl: s
           ]),
     ])
   } finally {
-    freshLists = false
-    if (selectedUrl !== null) freshIssueUrls.delete(selectedUrl)
+    freshListsCount = Math.max(0, freshListsCount - 1)
+    if (selectedUrl !== null) endFreshIssueUrl(selectedUrl)
   }
 }
 
@@ -111,6 +119,7 @@ export function useIssueHostPage(
     result: read.data ?? null,
     refreshing: read.isFetching,
     error: read.error,
+    refetch: () => read.refetch(),
   }
 }
 

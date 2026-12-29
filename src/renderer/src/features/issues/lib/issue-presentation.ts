@@ -98,6 +98,19 @@ export function issueKeyOf(
   })
 }
 
+/** Valid `https:` URL with no embedded credentials, or null for unsafe/malformed URLs. */
+export function httpsUrlOrNull(raw: string) {
+  try {
+    const parsed = new URL(raw)
+    if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '') {
+      return null
+    }
+    return parsed.href
+  } catch {
+    return null
+  }
+}
+
 /** Valid 6-digit hex color string (without leading `#`), or null for invalid host data. */
 export function validHexColor(color: string | null | undefined) {
   if (color === null || color === undefined) return null

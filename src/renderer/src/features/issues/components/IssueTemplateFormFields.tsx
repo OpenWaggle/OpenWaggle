@@ -1,7 +1,6 @@
 import { matchBy } from '@openwaggle/ts-match'
 import type { IssueTemplateFormField } from '@shared/types/issue-tracker'
 import { useId } from 'react'
-import { MarkdownDocument } from '@/shared/ui/MarkdownDocument'
 import { Textarea } from '@/shared/ui/Textarea'
 import { TextInput } from '@/shared/ui/TextInput'
 import {
@@ -9,6 +8,7 @@ import {
   type IssueFormValues,
   stringValueOf,
 } from '../lib/issue-template-form'
+import { IssueMarkdown } from './IssueMarkdown'
 import { CheckboxesFormField, DropdownFormField, FormFieldError } from './IssueTemplateChoiceFields'
 
 const TEXTAREA_ROWS = 4
@@ -124,7 +124,7 @@ export function IssueTemplateFormFields({
               key={item.id ?? `markdown:${item.value}`}
               className="rounded-lg border border-border-light bg-bg-card px-3 py-2.5"
             >
-              <MarkdownDocument className="max-w-none">{item.value}</MarkdownDocument>
+              <IssueMarkdown className="max-w-none">{item.value}</IssueMarkdown>
             </div>
           ))
           .with('input', (item) => (

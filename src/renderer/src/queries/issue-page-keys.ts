@@ -13,6 +13,8 @@ export const issuePageKeys = {
   issueRoot: (url: string) => ['issueReads', url] as const,
   section: (url: string, section: string, param: string | null = null) =>
     ['issueReads', url, section, param] as const,
+  image: (url: string, source: string, subjectId: string | null) =>
+    ['issueReads', url, 'image', subjectId, source] as const,
   templates: (target: IssueRepositoryReadTarget) =>
     ['issueTemplates', target.tracker, target.host, target.repository] as const,
   linkedSessionsRoot: ['issueLinkedSessions'] as const,

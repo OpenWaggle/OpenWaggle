@@ -54,6 +54,17 @@ function SavedViewRenameInput({
   )
 }
 
+function focusAfterRemoval(nameButton: HTMLElement | null) {
+  const pill = nameButton?.closest('[data-saved-view]')
+  const next = pill?.nextElementSibling
+  const prev = pill?.previousElementSibling
+  const nextView = next?.matches('[data-saved-view]') ? next.querySelector('button') : null
+  const prevView = prev?.matches('[data-saved-view]') ? prev.querySelector('button') : null
+  const section = nameButton?.closest('section')
+  const saveView = section?.querySelector<HTMLElement>('[data-save-view]') ?? null
+  ;(nextView ?? prevView ?? saveView)?.focus()
+}
+
 function SavedIssueViewPill({
   view,
   index,
@@ -144,6 +155,7 @@ function SavedIssueViewPill({
           role="menuitem"
           onClick={() => {
             setMenuOpen(false)
+            focusAfterRemoval(pillRef.current)
             remove(view.id)
             setRemovedView({ view, index })
           }}

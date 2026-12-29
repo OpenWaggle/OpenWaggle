@@ -1,7 +1,10 @@
-import type { IssueRepositoryReadTarget } from '@shared/types/issue-page'
+import type {
+  IssueCreateRequest,
+  IssueCreateResult,
+  IssueRepositoryReadTarget,
+} from '@shared/types/issue-page'
 import type { IssueTemplate } from '@shared/types/issue-tracker'
 import { useId, useState } from 'react'
-import { useIssueCreate } from '@/queries/issue-page-writes'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import {
   compileIssueFormBody,
@@ -9,6 +12,7 @@ import {
   type IssueFormFieldValue,
   type IssueFormValues,
   parseCommaSeparatedList,
+  parseHandleList,
   validateIssueForm,
 } from '../lib/issue-template-form'
 import {
@@ -35,7 +39,7 @@ function buildCreateIssueRequest(input: {
       ? compileIssueFormBody(input.template.fields, input.formValues)
       : input.body
   const labels = parseCommaSeparatedList(input.labelsText)
-  const assignees = parseCommaSeparatedList(input.assigneesText)
+  const assignees = parseHandleList(input.assigneesText)
   return {
     target: input.target,
     title: input.title.trim(),
@@ -45,10 +49,40 @@ function buildCreateIssueRequest(input: {
   }
 }
 
+export interface IssueCreateSubmission {
+  readonly create: (request: IssueCreateRequest) => Promise<IssueCreateResult>
+  readonly pending: boolean
+}
+
+function CreateIssueModeHeader({
+  isForm,
+  mode,
+  onSelect,
+}: {
+  readonly isForm: boolean
+  readonly mode: CreateIssueBodyMode
+  readonly onSelect: (next: CreateIssueBodyMode) => void
+}) {
+  return (
+    <div className="flex items-center justify-between gap-2">
+      <span className="text-xs font-medium text-text-primary">
+        {isForm ? 'Form fields' : 'Description'}
+      </span>
+      <SegmentedRadioGroup
+        label="Issue body mode"
+        options={CREATE_ISSUE_BODY_MODES}
+        value={mode}
+        onSelect={onSelect}
+      />
+    </div>
+  )
+}
+
 export function CreateIssueEditor({
   target,
   template,
   hasTemplates,
+  submission,
   onChangeTemplate,
   onCancel,
   onCreated,
@@ -56,11 +90,12 @@ export function CreateIssueEditor({
   readonly target: IssueRepositoryReadTarget
   readonly template: IssueTemplate | null
   readonly hasTemplates: boolean
+  readonly submission: IssueCreateSubmission
   readonly onChangeTemplate: () => void
   readonly onCancel: () => void
   readonly onCreated: (url: string) => void
 }) {
-  const { create, pending } = useIssueCreate()
+  const { create, pending } = submission
   const [title, setTitle] = useState(template?.title ?? '')
   const [body, setBody] = useState(template?.body ?? '')
   const [formValues, setFormValues] = useState<IssueFormValues>(() =>
@@ -92,7 +127,12 @@ export function CreateIssueEditor({
     const check = validateIssueForm(title, fields, formValues)
     setTitleError(check.titleError)
     setFieldErrors(check.fieldErrors)
-    if (!check.valid) return
+    if (!check.valid) {
+      if (Object.keys(check.fieldErrors).length > 0 && mode !== 'write') {
+        setMode('write')
+      }
+      return
+    }
 
     const result = await create(
       buildCreateIssueRequest({
@@ -135,17 +175,7 @@ export function CreateIssueEditor({
           if (titleError !== null) setTitleError(null)
         }}
       />
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-text-primary">
-          {isForm ? 'Form fields' : 'Description'}
-        </span>
-        <SegmentedRadioGroup
-          label="Issue body mode"
-          options={CREATE_ISSUE_BODY_MODES}
-          value={mode}
-          onSelect={setMode}
-        />
-      </div>
+      <CreateIssueModeHeader isForm={isForm} mode={mode} onSelect={setMode} />
       <CreateIssueBodySection
         mode={mode}
         template={template}

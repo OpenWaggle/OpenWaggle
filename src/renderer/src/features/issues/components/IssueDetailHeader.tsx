@@ -24,6 +24,7 @@ import { openWorkspaceWebLink } from '@/shell/open-workspace-web-link'
 import { useUIStore } from '@/shell/ui-store'
 import {
   formatIssueUpdatedAt,
+  httpsUrlOrNull,
   issueNumberText,
   issueStateVisual,
   trackerDisplayName,
@@ -117,6 +118,8 @@ function IssueHeaderToolbar({ page }: { readonly page: IssuePageDetail }) {
   const { detail } = page
   const site = trackerDisplayName(detail.tracker)
 
+  const safeExternalUrl = httpsUrlOrNull(detail.url)
+
   function copyLink() {
     api.copyToClipboard(detail.url)
     setCopied(true)
@@ -124,7 +127,11 @@ function IssueHeaderToolbar({ page }: { readonly page: IssuePageDetail }) {
   }
 
   function openExternal() {
-    void openWorkspaceWebLink('issues-page', detail.url).catch((cause: unknown) => {
+    if (safeExternalUrl === null) {
+      showToast('This issue link is not a valid https URL.', 'error')
+      return
+    }
+    void openWorkspaceWebLink('', safeExternalUrl).catch((cause: unknown) => {
       showToast(ipcFailureMessage(cause, 'Could not open this link.'), 'error')
     })
   }
@@ -157,6 +164,7 @@ function IssueHeaderToolbar({ page }: { readonly page: IssuePageDetail }) {
       <Button
         variant="ghost"
         size="icon-sm"
+        disabled={safeExternalUrl === null}
         aria-label={`Open on ${site}`}
         title={`Open on ${site}`}
         onClick={openExternal}

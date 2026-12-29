@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useIssueLinkedSessions } from '@/queries/issue-page'
+import { useReadIssueHostPageUrls } from '@/queries/issue-page-cache'
 import type { useIssuesListQuery } from '../hooks/useIssuesListQuery'
 import { hasIssueFilters } from '../lib/issue-filters'
 import { collectIssueListContent } from '../lib/issue-list-model'
@@ -47,8 +48,10 @@ export function IssuesList({
   const linkedByKey = useIssueLinkedSessions(rowKeys)
   const rowUrls = rows.map((row) => row.url)
   const seenUrls = new Set(rowUrls)
+  const laterPageUrls = useReadIssueHostPageUrls(list.query)
+  const shownUrls = new Set([...rowUrls, ...laterPageUrls])
   const tabStop =
-    [focused, selected].find((url) => url !== null && seenUrls.has(url)) ?? rowUrls[0] ?? null
+    [focused, selected].find((url) => url !== null && shownUrls.has(url)) ?? rowUrls[0] ?? null
   const showStale =
     list.result !== null && list.error !== null && list.error !== undefined && list.readAt > 0
   const retry = () => {
@@ -111,7 +114,6 @@ export function IssuesList({
               }}
               seenUrls={seenUrls}
               focus={{ selected, tabStop, onOpen, onFocus: setFocused }}
-              onRetry={retry}
             />
           ))}
         </>

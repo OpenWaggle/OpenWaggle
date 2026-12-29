@@ -1,6 +1,5 @@
 import type { IssueTemplate } from '@shared/types/issue-tracker'
 import { Button } from '@/shared/ui/Button'
-import { MarkdownDocument } from '@/shared/ui/MarkdownDocument'
 import { Textarea } from '@/shared/ui/Textarea'
 import { TextInput } from '@/shared/ui/TextInput'
 import {
@@ -8,6 +7,7 @@ import {
   type IssueFormFieldValue,
   type IssueFormValues,
 } from '../lib/issue-template-form'
+import { IssueMarkdown } from './IssueMarkdown'
 import { IssueTemplateFormFields } from './IssueTemplateFormFields'
 
 const BODY_ROWS = 7
@@ -112,7 +112,7 @@ export function CreateIssueBodySection({
         {previewMarkdown.trim() === '' ? (
           <p className="text-xs text-text-tertiary">Nothing to preview.</p>
         ) : (
-          <MarkdownDocument className="max-w-none">{previewMarkdown}</MarkdownDocument>
+          <IssueMarkdown className="max-w-none">{previewMarkdown}</IssueMarkdown>
         )}
       </div>
     )

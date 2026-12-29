@@ -9,6 +9,7 @@ import {
   ISSUE_FILTER_NAMES,
   type IssueFilterChip,
   issueChipValue,
+  normalizeIssueHandle,
   offersIssueFilter,
   setIssueFilterCount,
 } from '../lib/issue-filters'
@@ -150,7 +151,11 @@ export function IssuesFilterBar({ result }: { readonly result: IssuePageList | n
               suggestions={suggestionsForChip(chip, suggestions)}
               placeholder={FILTER_PLACEHOLDERS[chip]}
               onCommit={(value) => {
-                setFilter(chip, value)
+                const normalized =
+                  value !== null && (chip === 'author' || chip === 'assignee')
+                    ? normalizeIssueHandle(value)
+                    : value
+                setFilter(chip, normalized)
                 closeChip(chip)
               }}
             />

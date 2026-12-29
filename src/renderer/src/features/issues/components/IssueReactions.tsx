@@ -41,6 +41,10 @@ function canonicalReaction(content: string) {
   return ALIAS_TO_CANONICAL[content] ?? null
 }
 
+function reactionKey(content: string) {
+  return canonicalReaction(content) ?? content
+}
+
 function reactionMeta(content: string) {
   const canonical = canonicalReaction(content)
   const standard =
@@ -56,12 +60,22 @@ interface OptimisticToggle {
 }
 
 function mergeReactions(reactions: readonly IssueReactionGroup[], toggle: OptimisticToggle | null) {
-  const byContent = new Map(reactions.map((item) => [item.content, item]))
+  const byContent = new Map<string, IssueReactionGroup>()
+  for (const item of reactions) {
+    const key = reactionKey(item.content)
+    const prev = byContent.get(key)
+    byContent.set(key, {
+      content: key,
+      count: (prev?.count ?? 0) + item.count,
+      viewerHasReacted: (prev?.viewerHasReacted ?? false) || item.viewerHasReacted,
+    })
+  }
   if (toggle !== null) {
-    const existing = byContent.get(toggle.content)
+    const key = reactionKey(toggle.content)
+    const existing = byContent.get(key)
     if ((existing?.viewerHasReacted ?? false) !== toggle.reacted) {
-      byContent.set(toggle.content, {
-        content: toggle.content,
+      byContent.set(key, {
+        content: key,
         count: (existing?.count ?? 0) + (toggle.reacted ? 1 : -1),
         viewerHasReacted: toggle.reacted,
       })
@@ -137,7 +151,9 @@ export function IssueReactions({
   const [error, setError] = useState<string | null>(null)
 
   const shown = mergeReactions(reactions, toggle?.base === reactions ? toggle : null)
-  const mine = new Set(shown.filter((item) => item.viewerHasReacted).map((item) => item.content))
+  const mine = new Set(
+    shown.filter((item) => item.viewerHasReacted).map((item) => reactionKey(item.content)),
+  )
 
   if (shown.length === 0 && !canReact) return null
 
