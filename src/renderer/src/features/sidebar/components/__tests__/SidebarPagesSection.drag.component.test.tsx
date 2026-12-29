@@ -28,7 +28,7 @@ vi.mock('@/features/usage-cost', () => ({
 vi.mock('@/features/scheduled-tasks', () => ({ useScheduledTasksNeedAttention: () => false }))
 vi.mock('@/features/pull-requests', () => ({
   PullRequestsSidebarFigure: () => null,
-  usePullRequestsPagePrefetchIntent: () => ({}),
+  pullRequestsPagePrefetchHandlers: {},
 }))
 
 beforeEach(() => {

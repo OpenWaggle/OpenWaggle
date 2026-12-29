@@ -10,7 +10,7 @@ import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 import { hostRows, pageList, pageRow } from '../../lib/__tests__/pull-requests.test-utils'
 import {
   PULL_REQUESTS_PREFETCH_INTENT_MS,
-  usePullRequestsPagePrefetchIntent,
+  pullRequestsPagePrefetchHandlers,
 } from '../../pull-requests-loaders'
 import {
   resetPullRequestRowPrefetchForTests,
@@ -244,9 +244,8 @@ describe('row detail hover and focus prefetch', () => {
 })
 
 function SidebarHoverHarness() {
-  const intent = usePullRequestsPagePrefetchIntent()
   return (
-    <Button type="button" {...intent}>
+    <Button type="button" {...pullRequestsPagePrefetchHandlers}>
       Pull requests
     </Button>
   )

@@ -1,4 +1,4 @@
-import { type FocusEvent, lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense } from 'react'
 import type { PullRequestsFigureProps } from './components/PullRequestsFigure'
 
 /*
@@ -18,46 +18,35 @@ const LoadedPullRequestsFigure = lazy(() =>
 /** Dwell time before hover or keyboard focus on the Pull requests sidebar entry starts preloading. */
 export const PULL_REQUESTS_PREFETCH_INTENT_MS = 100
 
+let prefetchTimer: ReturnType<typeof setTimeout> | null = null
+
+function cancelPullRequestsPrefetch() {
+  if (prefetchTimer === null) return
+  clearTimeout(prefetchTimer)
+  prefetchTimer = null
+}
+
+function schedulePullRequestsPrefetch() {
+  cancelPullRequestsPrefetch()
+  prefetchTimer = setTimeout(() => {
+    prefetchTimer = null
+    void loadPullRequestsFigure()
+      .then((module) => module.prefetchPullRequestsPage())
+      .catch(() => undefined)
+  }, PULL_REQUESTS_PREFETCH_INTENT_MS)
+}
+
 /**
  * Handlers for the Pull requests sidebar entry: resting the pointer or keyboard focus for 100 ms
  * preloads the lazy Pull requests page chunks and prefetches the initial list queries. Leaving or
  * blurring before 100 ms cancels cleanly with zero Host traffic.
  */
-export function usePullRequestsPagePrefetchIntent() {
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
-
-  useEffect(
-    () => () => {
-      if (timer.current !== null) clearTimeout(timer.current)
-    },
-    [],
-  )
-
-  function cancel() {
-    if (timer.current === null) return
-    clearTimeout(timer.current)
-    timer.current = null
-  }
-
-  function schedule() {
-    cancel()
-    timer.current = setTimeout(() => {
-      timer.current = null
-      void loadPullRequestsFigure()
-        .then((module) => module.prefetchPullRequestsPage())
-        .catch(() => undefined)
-    }, PULL_REQUESTS_PREFETCH_INTENT_MS)
-  }
-
-  return {
-    onPointerEnter: schedule,
-    onPointerLeave: cancel,
-    onFocus: (event: FocusEvent<HTMLElement>) => {
-      if (event.target instanceof Node && event.currentTarget.contains(event.target)) schedule()
-    },
-    onBlur: cancel,
-  }
-}
+export const pullRequestsPagePrefetchHandlers = {
+  onPointerEnter: schedulePullRequestsPrefetch,
+  onPointerLeave: cancelPullRequestsPrefetch,
+  onFocus: schedulePullRequestsPrefetch,
+  onBlur: cancelPullRequestsPrefetch,
+} as const
 
 /**
  * The figure after the page's name in the Sidebar, with the page's glyph before it where `glyph`

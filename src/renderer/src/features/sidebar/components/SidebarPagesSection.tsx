@@ -1,7 +1,6 @@
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { useId, useRef, useState } from 'react'
-import { usePullRequestsPagePrefetchIntent } from '@/features/pull-requests'
 import { useScheduledTasksNeedAttention } from '@/features/scheduled-tasks'
 import { usePrefetchUsageCostPage, useTodaySpend } from '@/features/usage-cost'
 import { cn } from '@/shared/lib/cn'
@@ -20,6 +19,7 @@ import { useSidebarViewStore } from '../state/sidebar-view-store'
 import {
   PAGE_DRAG_CLASS,
   PAGE_ROW_CLASS,
+  pagePrefetchHandlers,
   pageRowLabel,
   type SidebarPageFigures,
   SidebarPageFigure,
@@ -172,13 +172,7 @@ function SidebarPageRow({
   const Icon = SIDEBAR_PAGE_ICONS[page]
   // Pointing at Usage & Cost starts its scan; resting on Pull requests preloads chunks & lists.
   const prefetchUsage = usePrefetchUsageCostPage()
-  const prefetchPullRequests = usePullRequestsPagePrefetchIntent()
-  const prefetchHandlers =
-    page === 'usage'
-      ? { onPointerEnter: prefetchUsage, onFocus: prefetchUsage }
-      : page === 'pull-requests'
-        ? prefetchPullRequests
-        : {}
+  const prefetchHandlers = pagePrefetchHandlers(page, prefetchUsage)
 
   function onKeyDown(event: React.KeyboardEvent<HTMLButtonElement>) {
     if (!event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return

@@ -2,5 +2,5 @@
 // preloader. The page's body is in `components`, which the Sidebar pages' chunk imports.
 export {
   PullRequestsSidebarFigure,
-  usePullRequestsPagePrefetchIntent,
+  pullRequestsPagePrefetchHandlers,
 } from './pull-requests-loaders'
