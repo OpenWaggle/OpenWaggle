@@ -105,7 +105,11 @@ export function useIssueLinkActions() {
       await queryClient.invalidateQueries({ queryKey: issuePageKeys.linkedSessionsRoot })
       return result
     } catch (error) {
-      const refused: LinkIssueResult = { status: 'refused', message: ipcErrorMessage(error) }
+      const refused: LinkIssueResult = {
+        status: 'refused',
+        reason: 'invalid-url',
+        message: ipcErrorMessage(error),
+      }
       return refused
     }
   }

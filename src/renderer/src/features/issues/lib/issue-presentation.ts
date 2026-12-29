@@ -5,6 +5,7 @@ import type {
   IssueSummary,
   IssueTrackerId,
 } from '@shared/types/issue-tracker'
+import { linkedIssueIdentityFromUrl, linkedIssueKey } from '@shared/utils/issue-url'
 import { CheckCircle2, CircleDot, CircleSlash, type LucideIcon } from 'lucide-react'
 
 const HEX_COLOR = /^[0-9a-f]{6}$/iu
@@ -76,13 +77,25 @@ export function trackerDisplayName(tracker: IssueTrackerId) {
     .otherwise((other) => other)
 }
 
-/** Canonical issue key matching Host linked-session lookup keys. */
+/** Canonical issue key delegating to the shared `linkedIssueKey` contract helper. */
 export function issueKeyOf(
-  issue: Pick<IssueSummary, 'tracker' | 'host' | 'repository' | 'number'>,
+  issue: Pick<IssueSummary, 'tracker' | 'host' | 'repository' | 'number' | 'url'>,
 ) {
-  const host = issue.host.toLowerCase()
-  const repo = issue.tracker === 'gitlab' ? issue.repository : issue.repository.toLowerCase()
-  return `${issue.tracker}:${host}/${repo}#${String(issue.number)}`
+  const parsed = linkedIssueIdentityFromUrl(issue.url)
+  if (parsed !== null) {
+    return linkedIssueKey({ ...parsed, tracker: parsed.tracker ?? issue.tracker })
+  }
+  const slash = issue.repository.lastIndexOf('/')
+  const owner = slash > 0 ? issue.repository.slice(0, slash) : issue.repository
+  const repo = slash > 0 ? issue.repository.slice(slash + 1) : issue.repository
+  return linkedIssueKey({
+    tracker: issue.tracker,
+    host: issue.host.toLowerCase(),
+    owner,
+    repository: repo,
+    number: issue.number,
+    url: issue.url,
+  })
 }
 
 /** Valid 6-digit hex color string (without leading `#`), or null for invalid host data. */

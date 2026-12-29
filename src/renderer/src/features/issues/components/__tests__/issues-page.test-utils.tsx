@@ -174,6 +174,7 @@ export function createIssuesMockApi(handlers?: {
   readonly writeIssue?: () => Promise<IssueWriteResult>
   readonly createIssue?: () => Promise<IssueCreateResult>
   readonly readIssueTemplates?: () => Promise<IssueOutcome<IssueTemplatesResult>>
+  readonly onSessionHostEvent?: OpenWaggleApi['onSessionHostEvent']
 }) {
   return {
     listHostIssues: vi.fn<OpenWaggleApi['listHostIssues']>(
@@ -242,12 +243,19 @@ export function createIssuesMockApi(handlers?: {
     })),
     linkIssue: vi.fn<OpenWaggleApi['linkIssue']>(async () => ({
       status: 'refused' as const,
+      reason: 'invalid-url' as const,
       message: 'Not configured',
     })),
     unlinkIssue: vi.fn<OpenWaggleApi['unlinkIssue']>(async () => ({
       status: 'not-linked' as const,
     })),
     copyToClipboard: vi.fn<OpenWaggleApi['copyToClipboard']>(),
+    onSessionHostEvent: vi.fn<OpenWaggleApi['onSessionHostEvent']>(
+      handlers?.onSessionHostEvent ?? (() => () => undefined),
+    ),
+    onSessionHostResyncRequired: vi.fn<OpenWaggleApi['onSessionHostResyncRequired']>(
+      () => () => undefined,
+    ),
   }
 }
 

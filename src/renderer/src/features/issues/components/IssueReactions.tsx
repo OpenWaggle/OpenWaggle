@@ -1,3 +1,4 @@
+import type { IssueReactionContent } from '@shared/types/issue-page'
 import type { IssueReactionGroup } from '@shared/types/issue-tracker'
 import { SmilePlus } from 'lucide-react'
 import { useState } from 'react'
@@ -6,7 +7,11 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 
-const STANDARD_REACTIONS = [
+const STANDARD_REACTIONS: readonly {
+  readonly content: IssueReactionContent
+  readonly emoji: string
+  readonly name: string
+}[] = [
   { content: 'thumbs-up', emoji: '👍', name: 'Thumbs up' },
   { content: 'thumbs-down', emoji: '👎', name: 'Thumbs down' },
   { content: 'laugh', emoji: '😄', name: 'Laugh' },
@@ -15,27 +20,33 @@ const STANDARD_REACTIONS = [
   { content: 'heart', emoji: '❤️', name: 'Heart' },
   { content: 'rocket', emoji: '🚀', name: 'Rocket' },
   { content: 'eyes', emoji: '👀', name: 'Eyes' },
-] as const
+]
 
-const ALIAS_MAP: Readonly<Record<string, { readonly emoji: string; readonly name: string }>> = {
-  '+1': { emoji: '👍', name: 'Thumbs up' },
-  THUMBS_UP: { emoji: '👍', name: 'Thumbs up' },
-  '-1': { emoji: '👎', name: 'Thumbs down' },
-  THUMBS_DOWN: { emoji: '👎', name: 'Thumbs down' },
-  LAUGH: { emoji: '😄', name: 'Laugh' },
-  HOORAY: { emoji: '🎉', name: 'Hooray' },
-  CONFUSED: { emoji: '😕', name: 'Confused' },
-  HEART: { emoji: '❤️', name: 'Heart' },
-  ROCKET: { emoji: '🚀', name: 'Rocket' },
-  EYES: { emoji: '👀', name: 'Eyes' },
+const ALIAS_TO_CANONICAL: Readonly<Record<string, IssueReactionContent>> = {
+  '+1': 'thumbs-up',
+  THUMBS_UP: 'thumbs-up',
+  '-1': 'thumbs-down',
+  THUMBS_DOWN: 'thumbs-down',
+  LAUGH: 'laugh',
+  HOORAY: 'hooray',
+  CONFUSED: 'confused',
+  HEART: 'heart',
+  ROCKET: 'rocket',
+  EYES: 'eyes',
+}
+
+function canonicalReaction(content: string) {
+  const direct = STANDARD_REACTIONS.find((entry) => entry.content === content)
+  if (direct !== undefined) return direct.content
+  return ALIAS_TO_CANONICAL[content] ?? null
 }
 
 function reactionMeta(content: string) {
-  const standard = STANDARD_REACTIONS.find((entry) => entry.content === content)
-  if (standard !== undefined) return standard
-  const alias = ALIAS_MAP[content]
-  if (alias !== undefined) return { content, ...alias }
-  return { content, emoji: content, name: content }
+  const canonical = canonicalReaction(content)
+  const standard =
+    canonical === null ? undefined : STANDARD_REACTIONS.find((entry) => entry.content === canonical)
+  if (standard !== undefined) return { ...standard, canonical }
+  return { content, emoji: content, name: content, canonical: null }
 }
 
 interface OptimisticToggle {
@@ -64,7 +75,7 @@ function IssueReactionPicker({
   onPick,
 }: {
   readonly mine: ReadonlySet<string>
-  readonly onPick: (content: string, reacted: boolean) => void
+  readonly onPick: (content: IssueReactionContent, reacted: boolean) => void
 }) {
   const [open, setOpen] = useState(false)
   return (
@@ -130,7 +141,7 @@ export function IssueReactions({
 
   if (shown.length === 0 && !canReact) return null
 
-  async function handleReact(content: string, reacted: boolean) {
+  async function handleReact(content: IssueReactionContent, reacted: boolean) {
     if (pending) return
     setError(null)
     setToggle({ base: reactions, content, reacted })
@@ -158,7 +169,8 @@ export function IssueReactions({
               ? 'border-accent text-text-primary'
               : 'border-border text-text-secondary',
           )
-          if (!canReact) {
+          const targetContent = meta.canonical
+          if (!canReact || targetContent === null) {
             return (
               <span
                 key={reaction.content}
@@ -178,7 +190,7 @@ export function IssueReactions({
               aria-pressed={reaction.viewerHasReacted}
               aria-label={label}
               title={reaction.viewerHasReacted ? `${meta.name}: remove reaction` : meta.name}
-              onClick={() => void handleReact(reaction.content, !reaction.viewerHasReacted)}
+              onClick={() => void handleReact(targetContent, !reaction.viewerHasReacted)}
               className={cn(classes, 'hover:bg-bg-hover')}
             >
               {meta.emoji} {reaction.count}

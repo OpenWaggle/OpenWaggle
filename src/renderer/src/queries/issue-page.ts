@@ -1,13 +1,14 @@
+import type { ChangeRequestWindowReadOptions } from '@shared/types/change-request-page'
 import type {
   IssueListQuery,
   IssuePageDetail,
   IssueRepositoryReadTarget,
   IssueSectionRead,
-  IssueWindowReadOptions,
 } from '@shared/types/issue-page'
 import type { IssueOutcome, IssueTemplatesResult } from '@shared/types/issue-tracker'
 import { type QueryClient, queryOptions, skipToken, useQuery } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
+import { useIssuePageEvents } from './issue-page-events'
 import { issuePageKeys } from './issue-page-keys'
 
 const ISSUE_LIST_STALE_MS = 30_000
@@ -20,14 +21,14 @@ let freshLists = false
 const freshIssueUrls = new Set<string>()
 
 function freshListOptions() {
-  const options: readonly [IssueWindowReadOptions] | readonly [] = freshLists
+  const options: readonly [ChangeRequestWindowReadOptions] | readonly [] = freshLists
     ? [{ fresh: true }]
     : []
   return options
 }
 
 function freshReadOptions(url: string) {
-  const options: readonly [IssueWindowReadOptions] | readonly [] = freshIssueUrls.has(url)
+  const options: readonly [ChangeRequestWindowReadOptions] | readonly [] = freshIssueUrls.has(url)
     ? [{ fresh: true }]
     : []
   return options
@@ -67,6 +68,7 @@ export async function refreshIssuesPage(queryClient: QueryClient, selectedUrl: s
 }
 
 export function useIssueList(query: IssueListQuery | null) {
+  useIssuePageEvents()
   const read = useQuery(
     queryOptions({
       queryKey: issuePageKeys.list(query ?? { view: 'assigned', state: 'open' }),
@@ -90,6 +92,7 @@ export function useIssueHostPage(
   tracker: string,
   cursor: string | null,
 ) {
+  useIssuePageEvents()
   const read = useQuery(
     queryOptions({
       queryKey: issuePageKeys.hostPage(query, host, tracker, cursor ?? ''),
@@ -121,6 +124,7 @@ function detailOutcome(read: IssueSectionRead | undefined) {
 }
 
 export function useIssueDetail(url: string) {
+  useIssuePageEvents()
   const read = useQuery(
     queryOptions({
       queryKey: issuePageKeys.section(url, 'detail'),
@@ -138,6 +142,7 @@ export function useIssueDetail(url: string) {
 }
 
 export function useIssueComments(url: string, cursor: string | null, enabled: boolean) {
+  useIssuePageEvents()
   const read = useQuery(
     queryOptions({
       queryKey: issuePageKeys.section(url, 'comments', cursor),

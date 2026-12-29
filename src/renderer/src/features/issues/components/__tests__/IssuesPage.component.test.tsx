@@ -1,3 +1,4 @@
+import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
@@ -173,5 +174,42 @@ describe('IssuesPage list, filters, saved views, and keyboard navigation', () =>
     await renderIssuesPage()
     expect(await screen.findByText('Issues could not be loaded')).toBeVisible()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeVisible()
+  })
+
+  it('refreshes the issue list immediately on an issues-changed create event', async () => {
+    let listener: Parameters<OpenWaggleApi['onSessionHostEvent']>[0] | undefined
+    let listCalls = 0
+    const created = makeIssueRow(19, { title: 'Live created issue' })
+    bridge.api = createIssuesMockApi({
+      listHostIssues: async () => {
+        listCalls += 1
+        return makePageList([makeHostList(listCalls === 1 ? [ISSUE_GH] : [created, ISSUE_GH])])
+      },
+      onSessionHostEvent: (cb) => {
+        listener = cb
+        return () => {
+          listener = undefined
+        }
+      },
+    })
+
+    await renderIssuesPage()
+    expect(await screen.findByRole('button', { name: /Fix sidebar scrolling/ })).toBeVisible()
+    expect(listener).toBeDefined()
+
+    act(() => {
+      listener?.({
+        cursor: { hostInstanceId: 'host-1', sequence: 1 },
+        timestamp: 1,
+        payload: {
+          kind: 'issues-changed',
+          key: 'github:github.com:acme/widgets#19',
+          url: created.url,
+          change: 'create',
+        },
+      })
+    })
+
+    expect(await screen.findByRole('button', { name: /Live created issue/ })).toBeVisible()
   })
 })
