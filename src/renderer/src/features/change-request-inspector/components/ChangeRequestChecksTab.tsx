@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useId } from 'react'
 import { useChangeRequestChecks } from '@/queries/change-request-reads'
 import { changeRequestQueryKeys } from '@/queries/linked-change-request-keys'
+import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
 import { useNow } from '@/shared/hooks/useNow'
 import { CHECK_GROUP_LABEL, checkGroupOf, groupChecks } from '../model/change-request-check-groups'
 import { RerunFailedButton, useCheckRerun } from './ChangeRequestCheckRerun'
@@ -14,6 +15,19 @@ import { type InspectorContext, TabReading, TruncatedNote } from './inspector-li
 import { useChangeRequestAbilities } from './use-change-request-abilities'
 
 const HEAD_DISPLAY_LENGTH = 12
+
+/**
+ * The loaded list. A control that goes with what it did (Approve and run once no run waits, Re-run
+ * failed once none failed) would drop focus to the page; it goes to the first group's heading.
+ */
+function ChecksList({ children }: { readonly children: ReactNode }) {
+  const ref = useFocusHandoff<HTMLDivElement>({ target: '[data-checks-group-heading]' })
+  return (
+    <div ref={ref} className="pb-3">
+      {children}
+    </div>
+  )
+}
 
 /**
  * The list beside the open log: side by side in a wide container, the log under the list in a
@@ -94,7 +108,7 @@ export function ChangeRequestChecksTab({
     .filter((check) => checkGroupOf(check.status) === 'failed' && offersRerun(check, rerunChecks))
     .map((c) => c.id)
   const list = (
-    <div className="pb-3">
+    <ChecksList>
       <p className="flex min-h-8 items-center gap-1 px-4 text-xs text-text-tertiary">
         <span className="truncate">
           {headCommit ? `On ${headCommit.slice(0, HEAD_DISPLAY_LENGTH)}` : 'On the head commit'}
@@ -125,6 +139,8 @@ export function ChangeRequestChecksTab({
           <section key={group.id} aria-labelledby={`${idPrefix}-${group.id}`}>
             <h3
               id={`${idPrefix}-${group.id}`}
+              data-checks-group-heading=""
+              tabIndex={-1}
               className="sticky top-0 z-10 border-y border-border bg-diff-bg px-4 py-1.5 text-xs font-semibold text-text-secondary"
             >
               {CHECK_GROUP_LABEL[group.id]} · {group.checks.length}
@@ -137,7 +153,7 @@ export function ChangeRequestChecksTab({
           </section>
         ))
       )}
-    </div>
+    </ChecksList>
   )
   if (log === undefined) return list
   return <ChecksWithLog list={list} log={log} checks={checks} paneId={paneId} />

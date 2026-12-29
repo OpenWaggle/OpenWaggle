@@ -1,5 +1,5 @@
 import type { ChangeRequestCheck } from '@shared/types/change-request-hosted'
-import { screen, within } from '@testing-library/react'
+import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
@@ -40,7 +40,7 @@ const RUNNING: ChangeRequestCheck = {
 }
 
 /** `olderHost`: capabilities with no `approveWorkflowRuns` key, as a Host from before it sends. */
-function show(checks: readonly ChangeRequestCheck[], olderHost = false) {
+function answerChecks(checks: readonly ChangeRequestCheck[], olderHost = false) {
   const detail = pageDetail({ checks: true, checkLogs: true, rerunChecks: true })
   if (detail.ok) {
     const capabilities = { ...detail.value.capabilities, approveWorkflowRuns: true }
@@ -50,6 +50,10 @@ function show(checks: readonly ChangeRequestCheck[], olderHost = false) {
       detail: { ...detail, value: { ...detail.value, capabilities } },
     })
   }
+}
+
+function show(checks: readonly ChangeRequestCheck[], olderHost = false) {
+  answerChecks(checks, olderHost)
   renderWithQueryClient(<ChangeRequestChecksPane url={REQUEST_URL} context={CONTEXT} logs />)
 }
 
@@ -88,6 +92,21 @@ describe('Approve and run', () => {
       { url: REQUEST_URL },
       { action: 'approve-workflow-runs', expectedHeadCommit: 'abc1234' },
     )
+  })
+
+  // The bar returned null once no run waited, and the focused button went with it: focus fell to
+  // the page body.
+  it('moves focus to the first group of checks once the approved runs no longer wait', async () => {
+    inspectorApi.writeChangeRequest.mockImplementation(async () => {
+      answerChecks([{ ...RUNNING, name: 'Performance Gate' }])
+      return { status: 'done', detail: null }
+    })
+    const user = userEvent.setup()
+    show([WAITING_RUN])
+
+    await user.click(await screen.findByRole('button', { name: 'Approve and run' }))
+
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Running · 1' })).toHaveFocus())
   })
 
   it("shows the host's refusal under the control", async () => {
