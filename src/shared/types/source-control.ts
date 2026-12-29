@@ -169,11 +169,12 @@ export const PUBLIC_SOURCE_CONTROL_HOSTS: Readonly<Record<string, SourceControlP
   'source.tanstack.com': 'tanstack-source',
 }
 
-/** github.com, gitlab.com, and GitHub Enterprise Cloud data-residency hosts (`*.ghe.com`). */
+/** github.com, gitlab.com, source.tanstack.com, and GitHub Enterprise Cloud (`*.ghe.com`). */
 export function publicSourceControlProvider(host: string) {
   const key = sourceControlHostKey(host)
-  return (PUBLIC_SOURCE_CONTROL_HOSTS[key] ??
-    (key.endsWith('.ghe.com') ? 'github' : undefined)) satisfies SourceControlProviderId | undefined
+  if (Object.hasOwn(PUBLIC_SOURCE_CONTROL_HOSTS, key)) return PUBLIC_SOURCE_CONTROL_HOSTS[key]
+  const ghe = key.length > '.ghe.com'.length && key.endsWith('.ghe.com') ? 'github' : undefined
+  return ghe satisfies SourceControlProviderId | undefined
 }
 
 export function sourceControlCliForProvider(provider: SourceControlProviderId) {
