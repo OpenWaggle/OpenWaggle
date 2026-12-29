@@ -120,12 +120,6 @@ function isPendingChangeRequestBranch(strip: SessionContextRowState | null) {
   )
 }
 
-function resolvePersistedBranch(strip: SessionContextRowState | null) {
-  if (!strip) return ''
-  if (strip.customBranch != null) return strip.customBranch
-  return isPendingChangeRequestBranch(strip) ? '' : (strip.worktreeBranch ?? '')
-}
-
 function resolveSelectedRunRef(
   strip: SessionContextRowState | null,
   isWorktree: boolean,
@@ -195,7 +189,7 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
       ? null
       : (selectWorkingTreeStatus(state, strip.worktreePath).status?.branch ?? null),
   )
-  const persistedBranch = resolvePersistedBranch(strip)
+  const persistedBranch = strip?.customBranch ?? ''
   const [draftState, setDraftState] = useState<{
     readonly synced: string
     readonly value: string

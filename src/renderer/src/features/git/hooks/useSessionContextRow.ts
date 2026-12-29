@@ -7,7 +7,6 @@ import {
   beginPlanPick,
   confirmPlanPick,
   refusedPickRollback,
-  type SessionWorkspacePlan,
   SessionWorkspacePlanRefusal,
   settlePlanPick,
   writeSessionWorkspacePlan,
@@ -46,11 +45,19 @@ export interface SessionContextRowState extends SessionContextRowCoreState {
   readonly branchStatus: ProjectBranchStatus
 }
 
-function mergePlanOverrides(
-  projectless: WorktreePlanOverride | undefined,
-  scoped: WorktreePlanOverride | undefined,
+function resolveRowPlan(
+  override: WorktreePlanOverride | undefined,
+  input: UseSessionContextRowInput,
+  branches: { readonly currentBranch: string | null; readonly defaultBranch: string | null },
 ) {
-  return projectless ? { ...scoped, ...projectless } : scoped
+  return resolveEffectivePlan(
+    override,
+    input.session,
+    input.defaultWorkspaceKind,
+    branches.currentBranch,
+    branches.defaultBranch,
+    input.defaultStartFromOrigin ?? false,
+  )
 }
 
 /**
@@ -60,14 +67,7 @@ function mergePlanOverrides(
  * them.
  */
 export function useSessionContextRow(input: UseSessionContextRowInput) {
-  const {
-    sessionId,
-    projectPath,
-    isFirstMessage,
-    session,
-    defaultWorkspaceKind,
-    defaultStartFromOrigin = false,
-  } = input
+  const { sessionId, projectPath, isFirstMessage, session } = input
   const hasWorktree = Boolean(session?.worktreePath?.trim())
   // Sessions are created lazily on first send, so before that key the plan on a
   // draft key derived from the project; the send path flushes it onto the new
@@ -80,7 +80,9 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   const projectlessOverride = useWorktreePlanStore((state) =>
     !sessionId && projectPath ? state.bySessionId[PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY] : undefined,
   )
-  const override = mergePlanOverrides(projectlessOverride, scopedOverride)
+  const override = projectlessOverride
+    ? { ...scopedOverride, ...projectlessOverride }
+    : scopedOverride
   const setOverride = useWorktreePlanStore((s) => s.setOverride)
   const writeOverride = (patch: WorktreePlanOverride) => {
     if (!sessionKey) return
@@ -98,27 +100,14 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   const worktreePresence = useRecordedWorktreeExists(recordedWorktreePath)
   const worktreeExists = worktreePresence.exists
 
-  const effectivePlan = resolveEffectivePlan(
-    override,
-    session,
-    defaultWorkspaceKind,
-    branches.currentBranch,
-    branches.defaultBranch,
-    defaultStartFromOrigin,
-  )
-  const {
-    workspaceKind,
-    baseRef,
-    startFromOrigin,
-    customBranch,
-    worktreeBranch: namedWorktreeBranch,
-  } = effectivePlan
+  const effectivePlan = resolveRowPlan(override, input, branches)
+  const { workspaceKind, baseRef, startFromOrigin } = effectivePlan
   const { existingWorkspaceId, existingWorktreePath } = resolveActiveExistingWorktree(
     effectivePlan,
     projectWorktrees,
   )
 
-  const previous: SessionWorkspacePlan = {
+  const previous = {
     ...effectivePlan,
     existingWorkspaceId,
     existingWorktreePath,
@@ -128,14 +117,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     writeOverride(picked)
     if (!sessionId) return
     const latestOverride = useWorktreePlanStore.getState().bySessionId[sessionKey]
-    const resolvedNext = resolveEffectivePlan(
-      { ...latestOverride, ...picked },
-      session,
-      defaultWorkspaceKind,
-      branches.currentBranch,
-      branches.defaultBranch,
-      defaultStartFromOrigin,
-    )
+    const resolvedNext = resolveRowPlan({ ...latestOverride, ...picked }, input, branches)
     const nextPlan = {
       ...resolvedNext,
       ...resolveActiveExistingWorktree(resolvedNext, projectWorktrees),
@@ -273,16 +255,10 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
      * is nothing left to choose. A vanished worktree is the exception: the row has to
      * come back to carry the message and the recover/switch actions.
      */
+    ...previous,
     visible: sessionKey !== '',
     editable: isFirstMessage && sendPlan.kind !== 'worktree-missing',
-    workspaceKind,
-    baseRef,
-    ...(namedWorktreeBranch === undefined ? {} : { worktreeBranch: namedWorktreeBranch }),
     worktreePath: recordedWorktreePath,
-    startFromOrigin,
-    customBranch,
-    existingWorkspaceId,
-    existingWorktreePath,
     reusableWorktrees,
     branchNames: branches.names,
     branchStatus: branches.status,

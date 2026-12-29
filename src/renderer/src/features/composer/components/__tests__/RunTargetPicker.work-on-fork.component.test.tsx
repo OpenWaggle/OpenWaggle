@@ -10,12 +10,16 @@ import { useGitStore } from '@/features/git/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { RunTargetPicker } from '../RunTargetPicker'
 
+const { mutateSessionControlMock } = vi.hoisted(() => ({
+  mutateSessionControlMock: vi.fn().mockResolvedValue({
+    outcome: { effect: 'session-handed-off' },
+  }),
+}))
+
 vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi({
     checkSessionWorktree: vi.fn().mockResolvedValue({ exists: true }),
-    mutateSessionControl: vi.fn().mockResolvedValue({
-      outcome: { effect: 'session-handed-off' },
-    }),
+    mutateSessionControl: mutateSessionControlMock,
     onGitWorkingTreeChanged: vi.fn(() => () => {}),
   }),
 }))
@@ -50,6 +54,7 @@ function SessionRunTargetPicker({
 // `refs/openwaggle/change-requests/<n>` instead of the named local branch the agent commits to.
 describe('RunTargetPicker fork pull request branch', () => {
   beforeEach(() => {
+    mutateSessionControlMock.mockClear()
     useComposerStore.setState(useComposerStore.getInitialState())
     useComposerActionStore.setState(useComposerActionStore.getInitialState())
     usePreferencesStore.setState({
@@ -176,7 +181,7 @@ describe('RunTargetPicker fork pull request branch', () => {
     expect(screen.getByRole('switch', { name: 'Start from remote' })).toBeInTheDocument()
   })
 
-  it('hydrates customBranch and keeps WorktreeTargetFooter visible after reload', () => {
+  it('hydrates customBranch and preserves it across Start from remote, base-ref change, and single clear after reload', async () => {
     render(
       <SessionRunTargetPicker
         sessionId={SessionId('session-custom-branch-reloaded')}
@@ -192,7 +197,48 @@ describe('RunTargetPicker fork pull request branch', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Run target: From main' }))
     expect(screen.getByLabelText('New worktree branch name')).toHaveValue('feat/reloaded-name')
-    expect(screen.getByRole('switch', { name: 'Start from remote' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Start from remote' }))
+    await vi.waitFor(() => {
+      expect(mutateSessionControlMock).toHaveBeenCalledTimes(1)
+    })
+    expect(mutateSessionControlMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: expect.objectContaining({
+          workspace: expect.objectContaining({
+            branch: 'feat/reloaded-name',
+            startFromOrigin: true,
+          }),
+        }),
+      }),
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^develop/ }))
+    await vi.waitFor(() => {
+      expect(mutateSessionControlMock).toHaveBeenCalledTimes(2)
+    })
+    expect(mutateSessionControlMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        command: expect.objectContaining({
+          workspace: expect.objectContaining({
+            baseRef: 'develop',
+            branch: 'feat/reloaded-name',
+          }),
+        }),
+      }),
+    )
+
+    const updated = screen.getByRole('button', { name: 'Run target: From develop (remote)' })
+    fireEvent.click(updated)
+    expect(screen.getByLabelText('New worktree branch name')).toHaveValue('feat/reloaded-name')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear custom branch name' }))
+    await vi.waitFor(() => {
+      expect(mutateSessionControlMock).toHaveBeenCalledTimes(3)
+    })
+    fireEvent.click(updated)
+    await Promise.resolve()
+    expect(mutateSessionControlMock).toHaveBeenCalledTimes(3)
   })
 
   it('falls back to the named branch on a born worktree before Git status loads', () => {

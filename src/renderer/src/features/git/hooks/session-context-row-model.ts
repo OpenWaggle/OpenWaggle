@@ -53,21 +53,34 @@ function resolveDefaultBaseRef(
   currentBranch: string | null,
   defaultBaseBranch: string | null,
 ) {
-  if (session?.worktreeBaseRef) return session.worktreeBaseRef
-  const preferred = workspaceKind === 'worktree' ? defaultBaseBranch : currentBranch
-  return preferred ?? resolveDefaultWorktreeBaseRef({ currentBranch })
+  return (
+    session?.worktreeBaseRef ||
+    (workspaceKind === 'worktree' ? defaultBaseBranch : currentBranch) ||
+    resolveDefaultWorktreeBaseRef({ currentBranch })
+  )
 }
+
+const CR_REF = 'refs/openwaggle/change-requests/'
 
 function resolveWorktreeFields(
   workspaceKind: WorkspaceKind,
   override: WorktreePlanOverride | undefined,
+  session: UseSessionContextRowInput['session'],
 ) {
   if (workspaceKind !== 'worktree') {
     return { customBranch: null, existingWorkspaceId: null, existingWorktreePath: null }
   }
+  const existingWorkspaceId = override?.existingWorkspaceId ?? null
+  const hydratedBranch =
+    !existingWorkspaceId &&
+    session &&
+    session.worktreePath == null &&
+    !session.worktreeBaseRef?.startsWith(CR_REF)
+      ? (session.worktreeBranch ?? null)
+      : null
   return {
-    customBranch: override?.customBranch ?? null,
-    existingWorkspaceId: override?.existingWorkspaceId ?? null,
+    customBranch: override?.customBranch !== undefined ? override.customBranch : hydratedBranch,
+    existingWorkspaceId,
     existingWorktreePath: override?.existingWorktreePath ?? null,
   }
 }
@@ -78,11 +91,11 @@ function resolveEffectiveStartFromOrigin(
   session: UseSessionContextRowInput['session'],
   defaultStartFromOrigin: boolean,
 ) {
-  if (override?.startFromOrigin !== undefined) return override.startFromOrigin
-  if (session?.workspaceKind === 'worktree' && session.worktreeStartFromOrigin !== undefined) {
-    return session.worktreeStartFromOrigin
-  }
-  return workspaceKind === 'worktree' ? defaultStartFromOrigin : false
+  return (
+    override?.startFromOrigin ??
+    (session?.workspaceKind === 'worktree' ? session.worktreeStartFromOrigin : undefined) ??
+    (workspaceKind === 'worktree' ? defaultStartFromOrigin : false)
+  )
 }
 
 export function existingWorktreeClearPatch(override: WorktreePlanOverride | undefined) {
@@ -104,13 +117,9 @@ export function resolveActiveExistingWorktree(
   },
 ) {
   const { existingWorkspaceId, existingWorktreePath } = effectivePlan
-  if (!existingWorkspaceId || !projectWorktrees.loaded) {
-    return { existingWorkspaceId, existingWorktreePath }
-  }
-  const stillPresent = projectWorktrees.worktrees.some(
-    (wt) => wt.workspaceId === existingWorkspaceId,
-  )
-  return stillPresent
+  return !existingWorkspaceId ||
+    !projectWorktrees.loaded ||
+    projectWorktrees.worktrees.some((wt) => wt.workspaceId === existingWorkspaceId)
     ? { existingWorkspaceId, existingWorktreePath }
     : { existingWorkspaceId: null, existingWorktreePath: null }
 }
@@ -141,7 +150,7 @@ export function resolveEffectivePlan(
       session,
       defaultStartFromOrigin,
     ),
-    ...resolveWorktreeFields(workspaceKind, override),
+    ...resolveWorktreeFields(workspaceKind, override, session),
     ...(worktreeBranch === undefined ? {} : { worktreeBranch }),
   }
 }
