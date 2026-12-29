@@ -17,6 +17,7 @@ import { requestHiveWorkerCleanup } from './hive-worker-cleanup-request'
 import { reportRunExecutorFailure } from './host-error-report'
 import { publishHostDelegationChange } from './session-control-event-projection'
 import { acquireSessionHostRunLease, type SessionHostRunLease } from './session-host-run-admission'
+import { requestVisualizationCheckForRun } from './visualization-check-request'
 import { settleWithUndeliveredSteers } from './undelivered-steering-settlement'
 import { signalWorkerSettlement } from './worker-settlement-signals'
 import {
@@ -61,6 +62,7 @@ function coordinateLiveSessionRuns(input: CoordinateSessionRunsInput) {
       initialReservation = undefined
       let settledExecution: SessionControlRunExecutionResult | undefined
       let hiveWake = false
+      let finishedRun: Parameters<typeof requestVisualizationCheckForRun>[0] | undefined
       const settlement = yield* Effect.gen(function* () {
         const activation = yield* lifecycle.activate({ sessionId: input.sessionId, runId })
         if (!activation.accepted && !reservation.controller.signal.aborted) return undefined
@@ -106,6 +108,7 @@ function coordinateLiveSessionRuns(input: CoordinateSessionRunsInput) {
             intent: activation.intent,
             terminalStatus: execution.terminalStatus,
           })
+          finishedRun = { sessionId: input.sessionId, runId, intent: activation.intent, execution }
         }
 
         const nextRunId = yield* identities.nextRunId
@@ -145,6 +148,10 @@ function coordinateLiveSessionRuns(input: CoordinateSessionRunsInput) {
           ...(hiveWake ? { hiveWake: true as const } : {}),
         })
         yield* signalWorkerSettlement(settlement)
+        // After settlement, so the check never delays the Run or the queue (ADR 0111): the Host
+        // checks the visualizations the reply references, and ends the "Fixing…" of an automatic
+        // fix Run's sources.
+        if (finishedRun) yield* requestVisualizationCheckForRun(finishedRun)
       }
       if (!settlement.accepted) return results
       if (!settlement.scheduled) {

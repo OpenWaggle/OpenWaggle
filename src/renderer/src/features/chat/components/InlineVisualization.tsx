@@ -11,7 +11,12 @@ import {
   reportInlineVisualizationState,
   retainInlineVisualizationState,
 } from '../state/inline-visualization-state'
-import { InlineVisualizationContent } from './InlineVisualizationContent'
+import { useVisualizationCheckStatus } from '../state/visualization-check-status-store'
+import { InlineVisualizationCheckStatus } from './InlineVisualizationCheckStatus'
+import {
+  InlineVisualizationContent,
+  type InlineVisualizationRecovery,
+} from './InlineVisualizationContent'
 import { InlineVisualizationErrorBadge } from './InlineVisualizationErrorBadge'
 import { useInlineVisualizationFocusLayer } from './use-inline-visualization-focus-layer'
 import { useInlineVisualizationFrame } from './use-inline-visualization-frame'
@@ -121,6 +126,25 @@ interface InlineVisualizationProps {
   readonly readSession?: VisualizationReportingSessionReader
 }
 
+/** What the fallback card offers when the visualization cannot be shown, or null when it can. */
+function recoveryOf(
+  reason: string | null,
+  hasSavedState: boolean,
+  restart: (fresh: boolean) => void,
+) {
+  if (reason === null) return null
+  return {
+    reason,
+    hasSavedState,
+    onRetry: () => {
+      restart(false)
+    },
+    onStartFresh: () => {
+      restart(true)
+    },
+  } satisfies InlineVisualizationRecovery
+}
+
 export function InlineVisualization({
   sessionId,
   interactionSessionId,
@@ -132,6 +156,7 @@ export function InlineVisualization({
   const closeButtonRef = useRef<HTMLButtonElement>(null)
   const [stateInstanceId] = useState(() => crypto.randomUUID())
   const stateScope = `${interactionSessionId ?? ''}\u0000${reference.path}\u0000${title}`
+  const checkStatus = useVisualizationCheckStatus(sessionId, reference.path)
   const { expanded, expand, dismiss } = useInlineVisualizationFocusLayer(sectionRef)
   const { pinned, pin, unpin } = useInlineVisualizationPin(stateInstanceId)
   const { registration, registrationError, releaseRegistration, retryRegistration } =
@@ -219,18 +244,10 @@ export function InlineVisualization({
           onToggle={expanded ? dismiss : expand}
         />
       ) : null}
+      <InlineVisualizationCheckStatus status={checkStatus} />
       <InlineVisualizationContent
         registration={registration}
-        recovery={
-          unavailableReason
-            ? {
-                reason: unavailableReason,
-                hasSavedState,
-                onRetry: () => restart(false),
-                onStartFresh: () => restart(true),
-              }
-            : null
-        }
+        recovery={recoveryOf(unavailableReason, hasSavedState, restart)}
         frameRef={frameRef}
         title={title}
         mode={reference.mode}

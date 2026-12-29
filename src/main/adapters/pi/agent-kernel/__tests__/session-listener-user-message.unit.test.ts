@@ -167,7 +167,20 @@ describe('createSessionListener user messages', () => {
     },
   )
 
-  it('publishes the Scheduled task a Run prompt came from, as its user node projects it', () => {
+  it.each([
+    {
+      name: 'the Scheduled task a Run prompt came from',
+      origin: {
+        scheduledTask: { taskId: 'task-1', name: 'Morning triage', kind: 'heartbeat' as const },
+      },
+    },
+    {
+      name: 'the failed Visualization check a Run prompt answers',
+      origin: {
+        visualizationCheck: { sources: [{ sourcePath: '/work/chart.html', title: 'Chart' }] },
+      },
+    },
+  ])('publishes $name, as its user node projects it', ({ origin }) => {
     const session = createFakePiSession()
     const emitted: AgentTransportEvent[] = []
     session.subscribe(
@@ -180,18 +193,15 @@ describe('createSessionListener user messages', () => {
         'run-1',
       ),
     )
-    const scheduledTask = { taskId: 'task-1', name: 'Morning triage', kind: 'heartbeat' as const }
-    enqueueUserInputProjection(session, { text: 'Check CI', attachments: [] }, undefined, {
-      scheduledTask,
-    })
+    enqueueUserInputProjection(session, { text: 'Check CI', attachments: [] }, undefined, origin)
 
     session.deliverMessage({ role: 'user', content: 'Check CI', timestamp: 1 })
 
-    expect(userMessageStarts(emitted)[0]?.userMessage).toMatchObject({ scheduledTask })
+    expect(userMessageStarts(emitted)[0]?.userMessage).toMatchObject(origin)
     const userNode = projectPiSessionSnapshot({ sessionManager: session.sessionManager }).nodes.at(
       -1,
     )
-    expect(JSON.parse(userNode?.metadataJson ?? '{}')).toMatchObject({ scheduledTask })
+    expect(JSON.parse(userNode?.metadataJson ?? '{}')).toMatchObject(origin)
   })
 
   it('falls back to the typed text alone when no display projection was recorded', () => {

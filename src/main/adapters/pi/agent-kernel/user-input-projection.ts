@@ -4,9 +4,11 @@ import { ATTACHMENT } from '@shared/constants/resource-limits'
 import { Schema, type SchemaType, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
 import { messageChangeRequestWatchOriginSchema } from '@shared/schemas/change-request-watch'
 import { messageScheduledTaskOriginSchema } from '@shared/schemas/message-scheduled-task-origin'
+import { messageVisualizationCheckOriginSchema } from '@shared/schemas/visualization-check'
 import { preparedAttachmentSchema } from '@shared/schemas/validation'
 import type { MessageScheduledTaskOrigin } from '@shared/types/agent'
 import type { MessageChangeRequestWatchOrigin } from '@shared/types/change-request-watch'
+import type { MessageVisualizationCheckOrigin } from '@shared/types/visualization-check'
 import { boundedAttachmentText } from '@shared/utils/attachment-text'
 import {
   buildPersistedUserMessageParts,
@@ -40,12 +42,15 @@ const userInputProjectionSchema = Schema.Struct({
   scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
   /** The Change request watch whose wake sent this message, recorded by the Host. */
   changeRequestWatch: Schema.optionalKey(messageChangeRequestWatchOriginSchema),
+  /** The failed Visualization check whose automatic Follow-up sent this message, recorded by the Host. */
+  visualizationCheck: Schema.optionalKey(messageVisualizationCheckOriginSchema),
 })
 
 /** Who sent a prompt the person did not type, as the Host's own records say. */
 export interface UserInputOrigin {
   readonly scheduledTask?: MessageScheduledTaskOrigin
   readonly changeRequestWatch?: MessageChangeRequestWatchOrigin
+  readonly visualizationCheck?: MessageVisualizationCheckOrigin
 }
 
 interface ProjectionSession {
@@ -76,6 +81,7 @@ export function buildUserInputProjection(
     parts: buildPersistedUserMessageParts(payload),
     ...(origin?.scheduledTask ? { scheduledTask: origin.scheduledTask } : {}),
     ...(origin?.changeRequestWatch ? { changeRequestWatch: origin.changeRequestWatch } : {}),
+    ...(origin?.visualizationCheck ? { visualizationCheck: origin.visualizationCheck } : {}),
     ...(durableText === undefined
       ? {}
       : {
@@ -194,6 +200,7 @@ export function findUserInputProjection(
             durableTextSha256: projection.durableTextSha256 ?? null,
             scheduledTask: projection.scheduledTask ?? null,
             changeRequestWatch: projection.changeRequestWatch ?? null,
+            visualizationCheck: projection.visualizationCheck ?? null,
           }
         : null
     }

@@ -1,6 +1,7 @@
 import { MAX_NODE_TIMER_DELAY_MS } from '@shared/constants/time'
 import { decodeUnknownExactOrThrow, parseJsonUnknown, Schema, SchemaCheck } from '@shared/schema'
 import { inlineVisualizationContextSchema } from '@shared/schemas/validation'
+import { visualizationCheckFollowUpMarkerSchema } from '@shared/schemas/visualization-check'
 import { toWaggleInvocation, waggleInvocationSchema } from '@shared/schemas/waggle'
 import { AGENT_AUTHORIZATION_MODES } from '@shared/types/agent-authorization'
 import { SupportedModelId } from '@shared/types/brand'
@@ -24,6 +25,7 @@ const followUpIntentFields = {
   ),
   idempotencyKey: Schema.String,
   returnedSteer: Schema.optionalKey(Schema.Struct({ runId: Schema.String })),
+  visualizationCheck: Schema.optionalKey(visualizationCheckFollowUpMarkerSchema),
 }
 
 /**

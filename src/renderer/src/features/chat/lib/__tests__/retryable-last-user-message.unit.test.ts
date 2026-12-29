@@ -51,4 +51,16 @@ describe('retryableLastUserMessage', () => {
       ]),
     ).toBeNull()
   })
+
+  it("offers nothing when the failed Run was a failed Visualization check's automatic fix", () => {
+    expect(
+      retryableLastUserMessage([
+        message('u1', 'user', 'Chart the revenue'),
+        message('a1', 'assistant', 'Here it is.'),
+        message('fix-1', 'user', 'Visualization check failed: Chart', {
+          visualizationCheck: { sources: [{ sourcePath: '/work/chart.html', title: 'Chart' }] },
+        }),
+      ]),
+    ).toBeNull()
+  })
 })

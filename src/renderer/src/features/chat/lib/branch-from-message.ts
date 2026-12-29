@@ -101,12 +101,20 @@ export function findAssistantMessageNode(input: CreateBranchDraftSelectionInput)
 }
 
 /**
- * Whether the Host wrote the row: a Hive wake notice or a Change request watch's message.
+ * Whether the Host wrote the row: a Hive wake notice, a Change request watch's message or a failed Visualization check's.
  * Branching there must not offer its text as the user's; a watch's message quotes strangers, and
  * sent as the person's it would start a Run that does not know so (ADR 0101).
  */
-function hostWroteMessage(metadata: { hiveWake?: true; changeRequestWatch?: object } | undefined) {
-  return metadata?.hiveWake === true || metadata?.changeRequestWatch !== undefined
+function hostWroteMessage(
+  metadata:
+    | { hiveWake?: true; changeRequestWatch?: object; visualizationCheck?: object }
+    | undefined,
+) {
+  return (
+    metadata?.hiveWake === true ||
+    metadata?.changeRequestWatch !== undefined ||
+    metadata?.visualizationCheck !== undefined
+  )
 }
 
 export function createBranchDraftSelectionFromNode(node: SessionTranscriptNode) {

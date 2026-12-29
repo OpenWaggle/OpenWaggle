@@ -4,6 +4,7 @@ import type { AgentTransportCustomEvent, AgentTransportEvent } from '@shared/typ
 import { create } from 'zustand'
 import { capAgentInteractionEvents } from '@/features/chat/lib/notification-stack-model'
 import type { AgentInteractionEvent } from '@/features/chat/lib/types-chat-row'
+import { isVisualizationCheckStatusEvent } from './visualization-check-status-store'
 
 const CUSTOM_MESSAGE_LIMIT = 20
 const SESSION_STATE_LIMIT = 50
@@ -78,6 +79,8 @@ function applySessionEvent(current: AgentLoopSessionState, event: AgentTransport
   }
 
   if (event.type === 'custom') {
+    // The Host's visualization check status is a live label over a frame, not a transcript card.
+    if (isVisualizationCheckStatusEvent(event)) return null
     return {
       ...current,
       customMessages: [...current.customMessages, event].slice(-CUSTOM_MESSAGE_LIMIT),

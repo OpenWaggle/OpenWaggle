@@ -1,3 +1,4 @@
+import { VISUALIZATION_CHECK_STATUS_EVENT } from '@shared/constants/visualization-check'
 import { SessionId } from '@shared/types/brand'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useAgentLoopEventStore } from '../agent-loop-event-store'
@@ -127,5 +128,20 @@ describe('agent loop event store', () => {
     expect(
       useAgentLoopEventStore.getState().sessionsById.get(SESSION_ID)?.interactionEvents,
     ).toEqual([])
+  })
+
+  it('keeps the Host’s visualization check status out of the transcript’s custom cards', () => {
+    const store = useAgentLoopEventStore.getState()
+    store.applyEvent(SESSION_ID, {
+      type: 'custom',
+      name: VISUALIZATION_CHECK_STATUS_EVENT,
+      value: { sourcePath: '/work/chart.html', state: 'checking' },
+      timestamp: 1,
+    })
+    store.applyEvent(SESSION_ID, { type: 'custom', name: 'worktree', timestamp: 2 })
+
+    expect(useAgentLoopEventStore.getState().sessionsById.get(SESSION_ID)?.customMessages).toEqual([
+      { type: 'custom', name: 'worktree', timestamp: 2 },
+    ])
   })
 })

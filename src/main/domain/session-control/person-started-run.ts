@@ -1,3 +1,4 @@
+import type { VisualizationCheckFollowUpMarker } from '@shared/types/visualization-check'
 import { isAgentScheduledRunKey } from '../scheduled-tasks/scheduled-task-run-key'
 import { isLocalUserCallerId } from './root-session-project-reach'
 
@@ -8,6 +9,8 @@ export interface StartingRunCaller {
   readonly idempotencyKey?: string
   /** A Host-authored Hive wake: the Host acts, even when it acts for the person. */
   readonly hiveWake?: true
+  /** A Host-authored fix Follow-up after a failed Visualization check: the Host acts too. */
+  readonly visualizationCheck?: VisualizationCheckFollowUpMarker
   /** The person's own queue action (Resume, Withdraw, an edit) delivers this Run. */
   readonly personActed?: true
 }
@@ -15,13 +18,14 @@ export interface StartingRunCaller {
 /**
  * Whether the person started this Run: from the app, the CLI or another local-user client, or by
  * a queue action of their own. The Host never refuses such a Run for capacity, so a busy Hive can
- * never stop the person working in any Session (ADR 0030, amended 2026-11-09). A Hive wake is the
- * Host acting, and a Scheduled task firing an agent's work runs as its owner but is the agent's:
+ * never stop the person working in any Session (ADR 0030, amended 2026-11-09). A Hive wake and the
+ * fix Follow-up of a failed Visualization check (ADR 0111) are the Host acting, and a Scheduled task firing an agent's work runs as its owner but is the agent's:
  * neither is the person's.
  */
 export function isPersonStartedRun(caller: StartingRunCaller) {
   if (caller.personActed) return true
-  if (caller.hiveWake || isAgentScheduledRunKey(caller.idempotencyKey)) return false
+  if (caller.hiveWake || caller.visualizationCheck) return false
+  if (isAgentScheduledRunKey(caller.idempotencyKey)) return false
   return isLocalUserCallerId(caller.callerId)
 }
 
@@ -31,9 +35,10 @@ export function isPersonStartedRun(caller: StartingRunCaller) {
  * a Session the person made, so agents cannot fan out over the person's Sessions uncounted (ADR
  * 0030, amended 2026-11-10). A Hive wake is the Host's and is judged by the Session it wakes, and
  * the person's own queue action delivering an agent's Follow-up does not change whose work it is.
+ * A failed Visualization check's fix Follow-up is the Host's, judged by the Session it runs in too.
  */
 export function isAgentWorkRun(intent: Omit<StartingRunCaller, 'personActed'>) {
-  if (intent.hiveWake) return false
+  if (intent.hiveWake || intent.visualizationCheck) return false
   return !isPersonStartedRun({
     callerId: intent.callerId,
     ...(intent.idempotencyKey === undefined ? {} : { idempotencyKey: intent.idempotencyKey }),

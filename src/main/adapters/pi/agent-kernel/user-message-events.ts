@@ -54,6 +54,9 @@ export function incorporatedUserMessageDisplay(
     ...(projection?.changeRequestWatch
       ? { changeRequestWatch: projection.changeRequestWatch }
       : {}),
+    ...(projection?.visualizationCheck
+      ? { visualizationCheck: projection.visualizationCheck }
+      : {}),
   }
   return result
 }

@@ -3,8 +3,9 @@ import { isObjectValue } from '@shared/utils/object-shape'
 import type { UserInputOrigin } from './user-input-projection'
 
 /**
- * Adds to a user message's metadata the Scheduled task or Change request watch whose wake sent
- * it, as the Host recorded it with the message, so the transcript marks it Host-written.
+ * Adds to a user message's metadata the Scheduled task, Change request watch or failed
+ * Visualization check whose wake sent it, as the Host recorded it with the message, so the
+ * transcript marks it Host-written.
  */
 export function mergeMetadataJsonWithUserInputOrigin(
   rawMetadataJson: string,
@@ -12,11 +13,13 @@ export function mergeMetadataJsonWithUserInputOrigin(
 ) {
   const scheduledTask = origin?.scheduledTask ?? null
   const changeRequestWatch = origin?.changeRequestWatch ?? null
-  if (!scheduledTask && !changeRequestWatch) return rawMetadataJson
+  const visualizationCheck = origin?.visualizationCheck ?? null
+  if (!scheduledTask && !changeRequestWatch && !visualizationCheck) return rawMetadataJson
   const parsed = parseJsonUnknown(rawMetadataJson)
   return JSON.stringify({
     ...(isObjectValue(parsed) ? parsed : {}),
     ...(scheduledTask ? { scheduledTask } : {}),
     ...(changeRequestWatch ? { changeRequestWatch } : {}),
+    ...(visualizationCheck ? { visualizationCheck } : {}),
   })
 }

@@ -1,0 +1,12 @@
+# Host Visualization check
+
+The Session Host's own Visualization check of a reply's visualizations and its automatic fix Follow-up
+(ADR 0111, #805): the settlement hook, the Host-authored marker and its transcript notice, the round
+limit, and the live "Checking…" / "Fixing…" status.
+Load when touching `visualization-check-*`, the check engine's port, or a Host-authored Follow-up.
+
+- Run settlement asks (`requestVisualizationCheckForRun`, after `lifecycle.settle`, never awaited by the queue); the Host handler (`session-host/visualization-check-installer.ts`, installed with the Hive wake) runs `checkVisualizationsAfterRun`. It reads each referenced source (`readInlineVisualizationSourceOperation`), asks `InlineVisualizationCheck.wasChecked` with SHA-256 of the UTF-8 `contents`, and checks the rest. No engine layer installed means no check.
+- A `failed` result queues one `follow-up` as the settled Run's caller (`visualizationCheckBlockReason` first: Session unarchived, `messageCallerBlockReason`, and no fix when the checked Run was narrowed to ask-for-approval, since a Follow-up carries no Run mode), keyed `visualization-check:<runId>`. Its intent carries `visualizationCheck: { round, sources }`, set only by the Host (`executeSessionControlMutation({ visualizationCheck })`, no client command field). The marker makes `isPersonStartedRun` and `isAgentWorkRun` false, like `hiveWake`, but it rides a queueable intent, so it survives the queue and the stored intent schema. The Run prints it on its prompt message as `metadata.visualizationCheck` (`UserInputOrigin`, as `changeRequestWatch`), which the renderer shows as `VisualizationCheckNotice`.
+- Rounds: `nextVisualizationCheckRound(settledRun.visualizationCheck)`; no marker on the settled Run (person or agent started) means round 1, a marker on round 2 means none. The fix Run's settlement asks again with `fixRun` to end its "Fixing…".
+- The status is a live `custom` stream event named `openwaggle.visualization-check-status` (`{ sourcePath, state: checking | fixing | idle }`) published as `session-transport` after settlement. Renderer: `visualization-check-status-store.ts`, fed by `useBackgroundRunMonitor`; `agent-loop-event-store` drops it so it never becomes a card. Nothing persists it, and a Follow-up the person withdraws before it runs leaves "Fixing…" until reload.
+- The failure text is delimited as untrusted data and escapes `<`, so a page message cannot close the block (`visualization-check-follow-up.ts`).

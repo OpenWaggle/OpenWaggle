@@ -76,7 +76,7 @@ export function newRunAdmissionRefusal(
 /** Who the starting Run acts for; a state with no starting Run is held to the Worker rule. */
 function startingRunCaller(state: SessionControlSessionState, actor: MutationActor | undefined) {
   if (state.run.state !== 'starting') return { callerId: '' } satisfies StartingRunCaller
-  const { callerId, idempotencyKey, hiveWake } = state.run.intent
+  const { callerId, idempotencyKey, hiveWake, visualizationCheck } = state.run.intent
   // The Host's release of an edit hold (expired, or its window gone) is sent as the person who
   // held it, but it is not their action.
   const personActed =
@@ -88,6 +88,7 @@ function startingRunCaller(state: SessionControlSessionState, actor: MutationAct
     callerId,
     idempotencyKey,
     ...(hiveWake ? { hiveWake } : {}),
+    ...(visualizationCheck ? { visualizationCheck } : {}),
     ...(personActed ? { personActed } : {}),
   } satisfies StartingRunCaller
 }
