@@ -293,8 +293,13 @@ describe('Pull requests snapshot concurrency, merging, and epoch fences', () => 
 
   it('does not overwrite an in-memory or cold on-disk snapshot with a Source row missing headCommit', async () => {
     const dir = makeTempDir()
-    const seed = createChangeRequestListSnapshotStore({ directory: () => dir, now: () => 10_000 })
+    let seedTime = 10_000
+    const seed = createChangeRequestListSnapshotStore({
+      directory: () => dir,
+      now: () => seedTime,
+    })
     seed.rememberHostList('review-requested', 'open', sourceDraftPart('abc123'))
+    seedTime = 15_000
     seed.rememberFigure(sourceDraftPart(null), true, { githubConnected: true })
     await seed.flush()
 
