@@ -5,11 +5,12 @@ import { createLogger } from '../../../logger'
 import type { AgentKernelRunInput } from '../../../ports/agent-kernel-service'
 import type { BoundWorkspaceResource } from '../../../store/session-details'
 import {
-  fetchRemoteBranch,
+  fetchWorktreeBaseRef,
   isLocalBranch,
   localBranchIsBehindRemote,
   pullCurrentBranchFastForward,
   resolveTrackedBranch,
+  resolveWorktreeBaseRemote,
 } from '../../git/remote-sync'
 import { runGit } from '../../git/run-git'
 
@@ -28,24 +29,43 @@ const logger = createLogger('session-branch-freshness')
  *   run; later runs never touch the tree mid-conversation.
  */
 
+interface FreshWorktreeBaseOptions {
+  readonly signal?: AbortSignal
+  /** Called just before the network fetch, so the launch can say what it is waiting for. */
+  readonly onFetch?: (base: string) => void
+}
+
+async function fetchResolvedRemoteBase(
+  projectPath: string,
+  base: string,
+  options: FreshWorktreeBaseOptions,
+) {
+  const target = await resolveWorktreeBaseRemote(projectPath, base)
+  if (!target) return null
+  options.onFetch?.(`${target.remoteName}/${target.branchName}`)
+  return fetchWorktreeBaseRef(projectPath, target, options.signal ? { signal: options.signal } : {})
+}
+
 export async function resolveFreshWorktreeBaseRef(
   workspace: Partial<Pick<BoundWorkspaceResource, 'worktreeBaseRef' | 'worktreeStartFromOrigin'>>,
   projectPath: string,
-  options: {
-    readonly signal?: AbortSignal
-    /** Called just before the network fetch, so the launch can say what it is waiting for. */
-    readonly onFetch?: (base: string) => void
-  } = {},
+  options: FreshWorktreeBaseOptions = {},
 ) {
   const chosen = workspace.worktreeBaseRef?.trim()
-  const base = chosen && chosen.length > 0 ? chosen : await resolveCurrentBranch(projectPath)
+  const base = chosen || (await resolveCurrentBranch(projectPath))
   if (!base) return null
-  if (await isLocalBranch(projectPath, base)) {
-    options.onFetch?.(base)
-    await fetchRemoteBranch(projectPath, base, options.signal ? { signal: options.signal } : {})
-    if (workspace.worktreeStartFromOrigin || (await localBranchIsBehindRemote(projectPath, base))) {
-      return `origin/${base}`
-    }
+  // Explicit local birth: skip the network completely so branching from a local ref is instant.
+  if (workspace.worktreeStartFromOrigin === false) return base
+
+  if (workspace.worktreeStartFromOrigin === true) {
+    return (await fetchResolvedRemoteBase(projectPath, base, options)) ?? base
+  }
+
+  // Legacy unspecified callers: fetch a local branch and advance to its remote tip if behind/equal.
+  if (!(await isLocalBranch(projectPath, base))) return base
+  const fetchedRef = await fetchResolvedRemoteBase(projectPath, base, options)
+  if (fetchedRef && (await localBranchIsBehindRemote(projectPath, base, fetchedRef))) {
+    return fetchedRef
   }
   return base
 }

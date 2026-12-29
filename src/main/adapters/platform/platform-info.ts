@@ -31,6 +31,11 @@ export function osPlatform() {
   return os.platform()
 }
 
+/** Available hardware concurrency, read here so main code stays off `node:os` (ADR 0089). */
+export function availableCpuCount() {
+  return os.availableParallelism()
+}
+
 /**
  * What separates the folders of a PATH-like list on `platform` (this system by default): `;` on
  * Windows, `:` elsewhere. `environment-paths.ts` writes it out once more, because the boot shim
