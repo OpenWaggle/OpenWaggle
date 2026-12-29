@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { beginPlanPick, refusedPickRollback } from '../session-workspace-plan-write'
+import {
+  beginPlanPick,
+  confirmPlanPick,
+  refusedPickRollback,
+  settlePlanPick,
+} from '../session-workspace-plan-write'
 
 describe('refusedPickRollback', () => {
   it('restores customBranch, existingWorkspaceId, and existingWorktreePath on handoff refusal', () => {
@@ -68,5 +73,41 @@ describe('refusedPickRollback', () => {
       customBranch: null,
       baseRef: 'main',
     })
+  })
+
+  it('preserves an already-confirmed earlier pick when a queued later pick is refused', () => {
+    const key = 'session-partial-confirm'
+    const baseline = {
+      workspaceKind: 'worktree' as const,
+      baseRef: 'main',
+      startFromOrigin: true,
+      customBranch: null,
+      existingWorkspaceId: null,
+      existingWorktreePath: null,
+    }
+    const afterPick1 = { ...baseline, customBranch: 'feat/confirmed' }
+    const afterPick2 = { ...afterPick1, baseRef: 'develop' }
+    const pick1 = beginPlanPick(key, { customBranch: 'feat/confirmed' }, baseline, afterPick1)
+    const pick2 = beginPlanPick(key, { baseRef: 'develop' }, baseline, afterPick2)
+
+    confirmPlanPick(key, pick1)
+    expect(
+      refusedPickRollback({ key, pick: pick2, picked: { baseRef: 'develop' }, previous: baseline }),
+    ).toEqual({ baseRef: 'main' })
+  })
+
+  it('clears transport-failed picks with settlePlanPick so they do not leak into later rollbacks', () => {
+    const key = 'session-transport-err'
+    const baseline = {
+      workspaceKind: 'worktree' as const,
+      baseRef: 'main',
+      startFromOrigin: true,
+    }
+    const failed = beginPlanPick(key, { customBranch: 'feat/lost' }, baseline)
+    settlePlanPick(key, failed)
+    const later = beginPlanPick(key, { baseRef: 'develop' }, baseline)
+    expect(
+      refusedPickRollback({ key, pick: later, picked: { baseRef: 'develop' }, previous: baseline }),
+    ).toEqual({ baseRef: 'main' })
   })
 })

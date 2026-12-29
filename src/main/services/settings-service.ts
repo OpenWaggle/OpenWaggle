@@ -2,7 +2,6 @@ import type { Settings } from '@shared/types/settings'
 import { Context, Effect, Layer } from 'effect'
 import { SettingsStoreReadError } from '../errors'
 import { isAppDatabaseClientIsolated } from './database-access-mode'
-import { setActiveConfiguredWorktreesRoot } from './git/session-worktree-path'
 
 export interface SettingsServiceShape {
   readonly get: () => Effect.Effect<Settings, SettingsStoreReadError>
@@ -113,9 +112,7 @@ export class SettingsService extends Context.Service<SettingsService, SettingsSe
         await initializeSettingsStore()
         await refreshSettingsStore()
       }
-      const current = getSettings()
-      setActiveConfiguredWorktreesRoot(current.worktreesDirectory)
-      return current
+      return getSettings()
     }
     return Layer.succeed(SettingsService, {
       get: () => Effect.tryPromise({ try: readSettings, catch: toSettingsReadError }),
@@ -124,7 +121,6 @@ export class SettingsService extends Context.Service<SettingsService, SettingsSe
           try: async () => {
             await readSettings()
             await updateSettingsDurably(partial)
-            setActiveConfiguredWorktreesRoot(getSettings().worktreesDirectory)
           },
           catch: toError,
         }),
@@ -165,18 +161,12 @@ export class SettingsService extends Context.Service<SettingsService, SettingsSe
         Effect.tryPromise({
           try: async () => {
             if (!isAppDatabaseClientIsolated()) await initializeSettingsStore()
-            setActiveConfiguredWorktreesRoot(getSettings().worktreesDirectory)
+            getSettings()
           },
           catch: toSettingsReadError,
         }),
       flushForTests: () =>
-        Effect.tryPromise({
-          try: async () => {
-            await flushSettingsStoreForTests()
-            setActiveConfiguredWorktreesRoot(null)
-          },
-          catch: toError,
-        }),
+        Effect.tryPromise({ try: () => flushSettingsStoreForTests(), catch: toError }),
     } satisfies SettingsServiceShape)
   }).pipe(Layer.unwrap)
 }

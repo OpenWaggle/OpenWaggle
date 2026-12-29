@@ -40,40 +40,85 @@ export async function writeSessionWorkspacePlan(sessionId: SessionId, plan: Sess
   if (refusal !== null) throw new SessionWorkspacePlanRefusal(refusal)
 }
 
-interface PendingPickBatch {
-  readonly latest: symbol
-  readonly baseline: SessionWorkspacePlan | undefined
-  readonly keys: Set<keyof WorktreePlanOverride>
+interface PendingPickEntry {
+  readonly pick: symbol
+  readonly picked: WorktreePlanOverride | undefined
+  readonly nextPlan: SessionWorkspacePlan | undefined
 }
 
-/** Unconfirmed pick batches per plan key, so queued picks roll back atomically if all fail. */
+interface PendingPickBatch {
+  readonly baseline: SessionWorkspacePlan | undefined
+  readonly entries: readonly PendingPickEntry[]
+}
+
+/** Ordered unconfirmed pick batches per plan key so confirmed earlier picks are never reverted. */
 const pendingBatches = new Map<string, PendingPickBatch>()
 
-/** Names a pick on `key` as the newest one and records its unconfirmed keys in the current batch. */
+const PLAN_KEYS: readonly (keyof WorktreePlanOverride)[] = [
+  'workspaceKind',
+  'baseRef',
+  'startFromOrigin',
+  'customBranch',
+  'existingWorkspaceId',
+  'existingWorktreePath',
+]
+
+function collectPickedKeys(entries: readonly PendingPickEntry[], extra?: WorktreePlanOverride) {
+  const keys = new Set<keyof WorktreePlanOverride>()
+  for (const entry of entries) {
+    if (!entry.picked) continue
+    for (const key of PLAN_KEYS) {
+      if (Object.hasOwn(entry.picked, key)) keys.add(key)
+    }
+  }
+  if (extra) {
+    for (const key of PLAN_KEYS) {
+      if (Object.hasOwn(extra, key)) keys.add(key)
+    }
+  }
+  return keys
+}
+
+/** Names a pick on `key` as the newest one and appends it to the unconfirmed batch. */
 export function beginPlanPick(
   key: string,
   picked?: WorktreePlanOverride,
   previous?: SessionWorkspacePlan,
+  nextPlan?: SessionWorkspacePlan,
 ) {
   const pick = Symbol(key)
   const existing = pendingBatches.get(key)
-  const keys = existing ? new Set(existing.keys) : new Set<keyof WorktreePlanOverride>()
-  if (picked) {
-    if (Object.hasOwn(picked, 'workspaceKind')) keys.add('workspaceKind')
-    if (Object.hasOwn(picked, 'baseRef')) keys.add('baseRef')
-    if (Object.hasOwn(picked, 'startFromOrigin')) keys.add('startFromOrigin')
-    if (Object.hasOwn(picked, 'customBranch')) keys.add('customBranch')
-    if (Object.hasOwn(picked, 'existingWorkspaceId')) keys.add('existingWorkspaceId')
-    if (Object.hasOwn(picked, 'existingWorktreePath')) keys.add('existingWorktreePath')
-  }
-  pendingBatches.set(key, { latest: pick, baseline: existing?.baseline ?? previous, keys })
+  pendingBatches.set(key, {
+    baseline: existing?.baseline ?? previous,
+    entries: [...(existing?.entries ?? []), { pick, picked, nextPlan }],
+  })
   return pick
 }
 
-/** Clears the unconfirmed batch once a handoff lands on the Host. */
+/** Advances the batch past a confirmed pick so later refusals never undo already-persisted picks. */
 export function confirmPlanPick(key: string, pick: symbol) {
   const batch = pendingBatches.get(key)
-  if (batch?.latest === pick) pendingBatches.delete(key)
+  if (!batch) return
+  const index = batch.entries.findIndex((entry) => entry.pick === pick)
+  if (index === -1) return
+  const remaining = batch.entries.slice(index + 1)
+  if (remaining.length === 0) {
+    pendingBatches.delete(key)
+    return
+  }
+  pendingBatches.set(key, {
+    baseline: batch.entries[index]?.nextPlan ?? batch.baseline,
+    entries: remaining,
+  })
+}
+
+/** Drops a pick that failed with a non-refusal transport error so it cannot leak into later rollbacks. */
+export function settlePlanPick(key: string, pick: symbol) {
+  const batch = pendingBatches.get(key)
+  if (!batch) return
+  const remaining = batch.entries.filter((entry) => entry.pick !== pick)
+  if (remaining.length === 0) pendingBatches.delete(key)
+  else pendingBatches.set(key, { baseline: batch.baseline, entries: remaining })
 }
 
 function rollbackForKeys(
@@ -95,8 +140,8 @@ function rollbackForKeys(
 }
 
 /**
- * The override that undoes a refused pick (and any earlier unconfirmed picks in the same queued
- * batch). Null when the person picked again since, so a refusal arriving late never undoes a newer pick.
+ * The override that undoes a refused pick and any earlier unconfirmed picks in the same batch.
+ * Null when a newer pick is still in flight so a late refusal never reverts a newer choice.
  */
 export function refusedPickRollback(input: {
   readonly key: string
@@ -105,14 +150,8 @@ export function refusedPickRollback(input: {
   readonly previous: SessionWorkspacePlan
 }) {
   const batch = pendingBatches.get(input.key)
-  if (batch?.latest !== input.pick) return null
+  if (!batch || batch.entries.at(-1)?.pick !== input.pick) return null
   pendingBatches.delete(input.key)
-  const keys = new Set(batch.keys)
-  if (Object.hasOwn(input.picked, 'workspaceKind')) keys.add('workspaceKind')
-  if (Object.hasOwn(input.picked, 'baseRef')) keys.add('baseRef')
-  if (Object.hasOwn(input.picked, 'startFromOrigin')) keys.add('startFromOrigin')
-  if (Object.hasOwn(input.picked, 'customBranch')) keys.add('customBranch')
-  if (Object.hasOwn(input.picked, 'existingWorkspaceId')) keys.add('existingWorkspaceId')
-  if (Object.hasOwn(input.picked, 'existingWorktreePath')) keys.add('existingWorktreePath')
+  const keys = collectPickedKeys(batch.entries, input.picked)
   return rollbackForKeys(keys, batch.baseline ?? input.previous)
 }

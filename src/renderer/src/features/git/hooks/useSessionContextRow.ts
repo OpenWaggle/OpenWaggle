@@ -2,13 +2,14 @@ import { RepositoryPath } from '@shared/types/brand'
 import type { WorkspaceKind, VcsChangeRequest } from '@shared/types/git'
 import type { ChangeRequestAdoption } from '@shared/types/ipc-invoke-git'
 import { sessionWorktreeBranch } from '@shared/utils/worktree'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   beginPlanPick,
   confirmPlanPick,
   refusedPickRollback,
   type SessionWorkspacePlan,
   SessionWorkspacePlanRefusal,
+  settlePlanPick,
   writeSessionWorkspacePlan,
 } from '@/features/git/lib/session-workspace-plan-write'
 import { resolveWorktreeSendPlan } from '@/features/git/lib/worktree-send-plan'
@@ -25,7 +26,11 @@ import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { useUIStore } from '@/shell/ui-store'
 import { type ProjectBranchStatus, useProjectBranchState } from './useProjectBranchState'
-import { type ReusableProjectWorktree, useProjectWorktrees } from './useProjectWorktrees'
+import {
+  type ReusableProjectWorktree,
+  useProjectWorktrees,
+  useRecordedWorktreeExists,
+} from './useProjectWorktrees'
 
 const logger = createRendererLogger('composer-context-strip')
 
@@ -89,42 +94,9 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   const projectWorktrees = useProjectWorktrees(projectPath, isFirstMessage)
   const reusableWorktrees = projectWorktrees.worktrees
   const [changeRequests, setChangeRequests] = useState<readonly VcsChangeRequest[]>([])
-  const [worktreeCheck, setWorktreeCheck] = useState<{
-    readonly path: string
-    readonly exists: boolean
-  } | null>(null)
-
-  /*
-   * A recorded worktree can vanish out-of-band, and the send must stop rather than the
-   * agent silently receiving a fresh empty tree. Re-checked when the recorded path
-   * changes and whenever this session's working tree is reported as changed.
-   */
   const recordedWorktreePath = session?.worktreePath?.trim() ?? null
-  // undefined = not yet checked for this path, so a send is never blocked on an unknown.
-  const worktreeExists =
-    worktreeCheck?.path === recordedWorktreePath ? worktreeCheck.exists : undefined
-  useEffect(() => {
-    if (recordedWorktreePath === null) return
-    let cancelled = false
-    const check = () => {
-      void api
-        .checkSessionWorktree(recordedWorktreePath)
-        .then((result) => {
-          if (!cancelled) setWorktreeCheck({ path: recordedWorktreePath, exists: result.exists })
-        })
-        .catch((error: unknown) =>
-          logger.warn('Failed to check Session worktree', { error: String(error) }),
-        )
-    }
-    check()
-    const unsubscribe = api.onGitWorkingTreeChanged(({ workingPath }) => {
-      if (workingPath === recordedWorktreePath) check()
-    })
-    return () => {
-      cancelled = true
-      unsubscribe()
-    }
-  }, [recordedWorktreePath])
+  const worktreePresence = useRecordedWorktreeExists(recordedWorktreePath)
+  const worktreeExists = worktreePresence.exists
 
   const effectivePlan = resolveEffectivePlan(
     override,
@@ -149,7 +121,6 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     if (!sessionKey) return
     writeOverride(picked)
     if (!sessionId) return
-    const pickId = beginPlanPick(sessionKey, picked, previous)
     const latestOverride = useWorktreePlanStore.getState().bySessionId[sessionKey]
     const resolvedNext = resolveEffectivePlan(
       { ...latestOverride, ...picked },
@@ -159,13 +130,20 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
       branches.defaultBranch,
       defaultStartFromOrigin,
     )
-    const active = resolveActiveExistingWorktree(resolvedNext, projectWorktrees)
+    const nextPlan = {
+      ...resolvedNext,
+      ...resolveActiveExistingWorktree(resolvedNext, projectWorktrees),
+    }
+    const pickId = beginPlanPick(sessionKey, picked, previous, nextPlan)
     void enqueueWorktreePlanWrite(sessionKey, () =>
-      writeSessionWorkspacePlan(sessionId, { ...resolvedNext, ...active }).then(
+      writeSessionWorkspacePlan(sessionId, nextPlan).then(
         () => confirmPlanPick(sessionKey, pickId),
         (error: unknown) => {
           logger.warn('Failed to hand off Session Workspace', { error: String(error) })
-          if (!(error instanceof SessionWorkspacePlanRefusal)) return
+          if (!(error instanceof SessionWorkspacePlanRefusal)) {
+            settlePlanPick(sessionKey, pickId)
+            return
+          }
           const rollback = refusedPickRollback({ key: sessionKey, pick: pickId, picked, previous })
           if (rollback) setOverride(sessionKey, rollback)
           useUIStore
@@ -264,7 +242,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
         baseRef: forkPoint,
         sessionId: String(sessionId),
       })
-      if (result.ok) setWorktreeCheck({ path: recordedWorktreePath, exists: true })
+      if (result.ok) worktreePresence.markExists(recordedWorktreePath)
       return result.ok
     } catch (error) {
       logger.warn('Failed to recreate Session worktree', { error: String(error) })

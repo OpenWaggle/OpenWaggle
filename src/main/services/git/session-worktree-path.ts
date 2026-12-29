@@ -1,15 +1,14 @@
 import { homeDirectory } from '../../adapters/platform/platform-info'
 import { platformPath } from '../../platform/platform-services'
+import { onAuthoritativeSettingsChange } from '../../store/authoritative-settings'
 
 const HOME_PREFIX_LENGTH = 2
 const ABSOLUTE_OR_HOME_PATH_RE = /^(?:~(?:[/\\].*)?|\/|[a-zA-Z]:[/\\]|\\\\)/u
 
 let activeConfiguredWorktreesRoot: string | null = null
-
-/** Records the latest configured `worktreesDirectory` setting for sync/helper lookups. */
-export function setActiveConfiguredWorktreesRoot(root: string | null) {
-  activeConfiguredWorktreesRoot = root
-}
+onAuthoritativeSettingsChange((settings) => {
+  activeConfiguredWorktreesRoot = settings?.worktreesDirectory ?? null
+})
 
 function expandHomePrefix(value: string, home: string) {
   if (value === '~') return home

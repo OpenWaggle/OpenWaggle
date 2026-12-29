@@ -75,3 +75,35 @@ export function useProjectWorktrees(projectPath: string | null, enabled: boolean
     loaded: isCurrent && state.loaded,
   }
 }
+
+/** Tracks whether a session's recorded worktree folder still exists on disk. */
+export function useRecordedWorktreeExists(recordedWorktreePath: string | null) {
+  const [check, setCheck] = useState<{ path: string; exists: boolean } | null>(null)
+  useEffect(() => {
+    if (recordedWorktreePath === null) return
+    let cancelled = false
+    const run = () => {
+      void api
+        .checkSessionWorktree(recordedWorktreePath)
+        .then((result) => {
+          if (!cancelled) setCheck({ path: recordedWorktreePath, exists: result.exists })
+        })
+        .catch((error: unknown) =>
+          logger.warn('Failed to check Session worktree', { error: String(error) }),
+        )
+    }
+    run()
+    const unsubscribe = api.onGitWorkingTreeChanged(({ workingPath }) => {
+      if (workingPath === recordedWorktreePath) run()
+    })
+    return () => {
+      cancelled = true
+      unsubscribe()
+    }
+  }, [recordedWorktreePath])
+
+  return {
+    exists: check?.path === recordedWorktreePath ? check.exists : undefined,
+    markExists: (path: string) => setCheck({ path, exists: true }),
+  }
+}
