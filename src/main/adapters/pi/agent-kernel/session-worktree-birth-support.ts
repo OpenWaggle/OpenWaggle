@@ -146,28 +146,28 @@ export async function createWorktreeFor(
         })
     : undefined
   const fastCheckout = isFastWorktreeCheckoutEnabled()
+  const useFastCheckout = fastCheckout && workspace.handoffSeedState !== 'pending'
   const onBranch = (created: boolean) => {
     createdBranch = created
   }
-  const claimedWarm =
-    fastCheckout && workspace.handoffSeedState !== 'pending'
-      ? await claimWarmWorktree({
-          projectPath: primaryPath,
-          targetPath: payload.path,
-          branch: payload.branch,
-          baseRef: payload.baseRef,
-          ...(signal ? { signal } : {}),
-          onBranch,
-          ...(onCheckoutProgress ? { onCheckoutProgress } : {}),
-        })
-      : null
+  const claimedWarm = useFastCheckout
+    ? await claimWarmWorktree({
+        projectPath: primaryPath,
+        targetPath: payload.path,
+        branch: payload.branch,
+        baseRef: payload.baseRef,
+        ...(signal ? { signal } : {}),
+        onBranch,
+        ...(onCheckoutProgress ? { onCheckoutProgress } : {}),
+      })
+    : null
   const result =
     claimedWarm ??
     (await createGitWorktree(primaryPath, payload, {
       ...(signal ? { signal } : {}),
       withoutLfsDownloads: workspace.handoffSeedState === 'pending',
       ...(requireNewBranch ? { requireNewBranch: true } : {}),
-      ...(fastCheckout ? { fastCheckout: true } : {}),
+      ...(useFastCheckout ? { fastCheckout: true } : {}),
       onBranch,
       ...(onCheckoutProgress ? { onCheckoutProgress } : {}),
     }))
