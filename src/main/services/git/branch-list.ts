@@ -36,6 +36,7 @@ function parseBranchRefLine(line: string, remoteNames: readonly string[]) {
     track = '',
     timestamp = '',
     symrefTarget = '',
+    worktreePath = '',
   ] = line.split('\t')
   const { ahead, behind } = parseTrackCounts(track)
   const isRemote = fullName.startsWith('refs/remotes/')
@@ -49,6 +50,7 @@ function parseBranchRefLine(line: string, remoteNames: readonly string[]) {
   const localName = isRemote
     ? (resolveRemoteBranchLocalName(shortName, remoteNames) ?? shortName)
     : shortName
+  const trimmedWorktreePath = worktreePath.trim()
   return {
     branch: {
       fullName,
@@ -57,6 +59,7 @@ function parseBranchRefLine(line: string, remoteNames: readonly string[]) {
       isRemote,
       isCurrent: headMark.trim() === '*',
       isDefault: false,
+      ...(trimmedWorktreePath ? { worktreePath: trimmedWorktreePath } : {}),
       upstream: upstream || null,
       ahead,
       behind,
@@ -158,7 +161,7 @@ export async function listGitBranches(projectPath: string) {
     runGit(projectPath, ['rev-parse', '--abbrev-ref', 'HEAD']),
     runGit(projectPath, [
       'for-each-ref',
-      '--format=%(refname)%09%(refname:short)%09%(upstream:short)%09%(HEAD)%09%(upstream:track)%09%(committerdate:unix)%09%(symref)',
+      '--format=%(refname)%09%(refname:short)%09%(upstream:short)%09%(HEAD)%09%(upstream:track)%09%(committerdate:unix)%09%(symref)%09%(worktreepath)',
       'refs/heads',
       'refs/remotes',
     ]),

@@ -2,11 +2,13 @@ import { isChatSession } from '@shared/domain/chat-session'
 import type { WorktreeLaunchProgress } from '@shared/types/background-run'
 import type { WorkspacePreparation } from '@shared/types/workspace-preparation'
 import * as Effect from 'effect/Effect'
+import { generateSemanticWorktreeBranch } from '../../application/worktree-branch-naming-service'
 import type { PreparedEnvironment } from '../../domain/prepared-environment'
 import type { ActionRunWorkspace } from '../../ports/action-run-service'
 import type { AgentKernelRunInput } from '../../ports/agent-kernel-service'
 import type { SessionWorkspaceResourceRepositoryShape } from '../../ports/session-workspace-resource-repository'
 import type { WorkspacePreparationServiceShape } from '../../ports/workspace-preparation-service'
+import { SettingsService } from '../../services/settings-service'
 import { readPreparedWorkspaceEnvironment } from '../project-actions/action-workspace-environment'
 import { runsSetupOnSend } from '../project-actions/preparation-review-commit'
 import {
@@ -84,10 +86,33 @@ export function prepareActionWorkspace(
         yield* services.preparation.requireSetup(workspace)
         if (reportsSetup) input.onWorktreeLaunch?.(SETUP_FINISHED)
       })
+    const settingsServiceOption = yield* Effect.serviceOption(SettingsService)
+    const namingSettings =
+      settingsServiceOption._tag === 'Some'
+        ? yield* settingsServiceOption.value.get().pipe(Effect.orElseSucceed(() => null))
+        : null
+    const runtimeServices = yield* Effect.context()
+    const branchNaming =
+      namingSettings && !input.session.worktreePath
+        ? {
+            mode: namingSettings.worktreeBranchNamingMode,
+            prefix: namingSettings.worktreeBranchPrefix,
+            promptText: input.payload.text,
+            resolveSemanticBranch: () =>
+              Effect.runPromise(
+                generateSemanticWorktreeBranch({
+                  projectPath,
+                  sessionModel: input.model,
+                  promptText: input.payload.text,
+                }).pipe(Effect.provideContext(runtimeServices)),
+              ),
+          }
+        : undefined
     const executionPath = yield* Effect.tryPromise({
       try: () =>
         ensureSessionWorktreeProjectPath(input.session, {
           ...(input.onWorktreeLaunch ? { onProgress: input.onWorktreeLaunch } : {}),
+          ...(branchNaming ? { branchNaming } : {}),
           onBeforeWorktreeCreate: () =>
             Effect.runPromise(
               resolveWorkspace().pipe(

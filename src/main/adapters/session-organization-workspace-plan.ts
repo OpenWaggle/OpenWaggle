@@ -27,6 +27,42 @@ function resolveHandoffStartFromOrigin(
   return defaultStartFromOrigin === true ? 1 : 0
 }
 
+function resolveHandoffBranch(
+  prepared: ReturnType<typeof deferredHandoff>,
+  requestedBranch: string | undefined,
+  workspaceId: string,
+) {
+  if (prepared?.worktreeBranch) return prepared.worktreeBranch
+  const trimmed = requestedBranch?.trim()
+  return trimmed || sessionWorktreeBranchForId(workspaceId)
+}
+
+function newWorktreeHandoffPlan(
+  input: ResolveHandoffWorkspaceInput,
+  workspace: Extract<SessionHandoffWorkspaceSelection, { mode: 'new-worktree' }>,
+  prepared: ReturnType<typeof deferredHandoff>,
+) {
+  const id = prepared?.workspaceId ?? `workspace-${globalThis.crypto.randomUUID()}`
+  const seedRef = prepared?.snapshotRef ?? null
+  const seedBaseRef = prepared?.sourceHead ?? null
+  return {
+    id,
+    kind: 'managed-worktree' as const,
+    workingPath: prepared?.workingPath ?? resolveWorkspaceWorktreePath(input.projectPath, id),
+    lifecycleState: 'pending' as const,
+    worktreeBranch: resolveHandoffBranch(prepared, workspace.branch, id),
+    worktreeBaseRef: seedBaseRef ?? workspace.baseRef ?? null,
+    seedRef,
+    seedBaseRef,
+    seedState: seedRef ? ('pending' as const) : ('none' as const),
+    startFromOrigin: resolveHandoffStartFromOrigin(
+      workspace.startFromOrigin,
+      seedRef,
+      input.defaultStartFromOrigin,
+    ),
+  }
+}
+
 export function newWorkspacePlan(input: ResolveHandoffWorkspaceInput) {
   const prepared = deferredHandoff(input.preparedHandoff)
   return matchBy(input.workspace, 'mode')
@@ -42,27 +78,7 @@ export function newWorkspacePlan(input: ResolveHandoffWorkspaceInput) {
       seedState: 'none' as const,
       startFromOrigin: 0,
     }))
-    .with('new-worktree', (workspace) => {
-      const id = prepared?.workspaceId ?? `workspace-${globalThis.crypto.randomUUID()}`
-      const seedRef = prepared?.snapshotRef ?? null
-      const seedBaseRef = prepared?.sourceHead ?? null
-      return {
-        id,
-        kind: 'managed-worktree' as const,
-        workingPath: prepared?.workingPath ?? resolveWorkspaceWorktreePath(input.projectPath, id),
-        lifecycleState: 'pending' as const,
-        worktreeBranch: prepared?.worktreeBranch ?? sessionWorktreeBranchForId(id),
-        worktreeBaseRef: seedBaseRef ?? workspace.baseRef ?? null,
-        seedRef,
-        seedBaseRef,
-        seedState: seedRef ? ('pending' as const) : ('none' as const),
-        startFromOrigin: resolveHandoffStartFromOrigin(
-          workspace.startFromOrigin,
-          seedRef,
-          input.defaultStartFromOrigin,
-        ),
-      }
-    })
+    .with('new-worktree', (workspace) => newWorktreeHandoffPlan(input, workspace, prepared))
     .with('existing', () => {
       throw new Error('An existing Workspace must be loaded rather than planned.')
     })

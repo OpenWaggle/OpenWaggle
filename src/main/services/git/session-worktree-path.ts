@@ -1,13 +1,46 @@
-import { platformPath } from '../../platform/platform-services'
 import { homeDirectory } from '../../adapters/platform/platform-info'
+import { platformPath } from '../../platform/platform-services'
 
-/** The folder every OpenWaggle-managed worktree is created under. */
-export function managedWorktreeRoot(home = homeDirectory()) {
+const HOME_PREFIX_LENGTH = 2
+
+function expandHomePrefix(value: string, home: string) {
+  if (value === '~') return home
+  if (value.startsWith('~/') || value.startsWith('~\\')) {
+    return platformPath().join(home, value.slice(HOME_PREFIX_LENGTH))
+  }
+  return value
+}
+
+/**
+ * The folder OpenWaggle creates new managed worktrees under: the user's configured
+ * `worktreesDirectory` when set, otherwise `~/.openwaggle/worktrees`.
+ */
+export function managedWorktreeRoot(home = homeDirectory(), configuredRoot?: string | null) {
+  const custom = configuredRoot?.trim()
+  if (custom) {
+    return platformPath().resolve(expandHomePrefix(custom, home))
+  }
   return platformPath().join(home, '.openwaggle', 'worktrees')
 }
 
-/** Stable managed-worktree path keyed by Workspace identity, not by one member Session. */
-export function resolveWorkspaceWorktreePath(primaryPath: string, workspaceId: string) {
+/** All roots that may hold managed worktrees (always includes default plus any configured folder). */
+export function managedWorktreeRoots(home = homeDirectory(), configuredRoot?: string | null) {
+  const defaultRoot = managedWorktreeRoot(home, null)
+  const activeRoot = managedWorktreeRoot(home, configuredRoot)
+  return activeRoot === defaultRoot ? [defaultRoot] : [activeRoot, defaultRoot]
+}
+
+/** Stable managed-worktree path keyed by Workspace identity (or a deterministic folder slug). */
+export function resolveWorkspaceWorktreePath(
+  primaryPath: string,
+  workspaceId: string,
+  options: { readonly configuredRoot?: string | null; readonly folderName?: string } = {},
+) {
   const repoName = platformPath().basename(primaryPath.replace(/\/+$/, '')) || 'repo'
-  return platformPath().join(managedWorktreeRoot(), repoName, workspaceId)
+  const leaf = options.folderName?.trim() || workspaceId
+  return platformPath().join(
+    managedWorktreeRoot(homeDirectory(), options.configuredRoot),
+    repoName,
+    leaf,
+  )
 }
