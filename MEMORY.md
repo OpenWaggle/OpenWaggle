@@ -6,7 +6,7 @@ Durable OpenWaggle project memory (technical only). Load only matching `.agents/
 
 - [`architecture-and-conventions`](.agents/memory/architecture-and-conventions.md): before any non-trivial change: process boundaries, Pi SDK imports, dirty-tree rule.
 - [`pi-runtime`](.agents/memory/pi-runtime.md): touching `src/main/adapters/pi/`, `packages/pi-*`, Pi upgrades, Pi extensions, Pi session files or tool schemas.
-- [`web-search`](.agents/memory/web-search.md): `@openwaggle/web-access` fork/pin, `src/main/adapters/pi/web-access/`, Settings > Web search, search limits, web tool rows.
+- [`web-search`](.agents/memory/web-search.md): `@openwaggle/web-access` fork/pin, `src/main/adapters/pi/web-access/`, Settings > Web search, limits, web tool rows.
 - [`compaction`](.agents/memory/compaction.md): touching compaction (automatic, manual `/compact`, native checkpoints) or the context meter.
 - [`providers-and-models`](.agents/memory/providers-and-models.md): touching provider auth, model selection, thinking levels or provider credentials.
 - [`mcp`](.agents/memory/mcp.md): touching `src/main/adapters/mcp/`, MCP config, OAuth, approval or the MCP pool.
@@ -36,15 +36,16 @@ Durable OpenWaggle project memory (technical only). Load only matching `.agents/
 - [`git-and-worktrees`](.agents/memory/git-and-worktrees.md): Git operations, managed worktrees, handoff.
 - [`source-control`](.agents/memory/source-control.md): Provider credentials, change-request service/drivers, `pull_request_*`, watch, chunk-order guard.
 - [`change-request-detail`](.agents/memory/change-request-detail.md): Pull requests detail (`features/change-request-detail`), writes, Code tab, inspector menu, QA.
+- [`issues`](.agents/memory/issues.md): Issue tracker registry/drivers, `session_issue_links` (Migration 107), rev 42, `issue_*`, linked-issue UI.
 - [`settings-worktrees`](.agents/memory/settings-worktrees.md): Settings > Worktrees inventory, space cache/warmer, Automatic removal.
 - [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): Changes panel diffs, Status counts, untracked files, clean-filter retry, diff notes.
 - [`project-actions`](.agents/memory/project-actions.md): Project Actions, Setup/cleanup preparation, bindings, output.
-- [`terminals-and-browser-preview`](.agents/memory/terminals-and-browser-preview.md): touching Session-bound terminals, node-pty/xterm, or the Session-owned Browser preview.
-- [`extensions`](.agents/memory/extensions.md): touching extension discovery or lifecycle.
-- [`session-resources`](.agents/memory/session-resources.md): touching Session resources, captured images, the resource protocol or extension resource contributions.
+- [`terminals-and-browser-preview`](.agents/memory/terminals-and-browser-preview.md): Session terminals, node-pty/xterm, Session Browser preview.
+- [`extensions`](.agents/memory/extensions.md): extension discovery or lifecycle.
+- [`session-resources`](.agents/memory/session-resources.md): Session resources, captured images, resource protocol, extension resources.
 - [`session-pop-out`](.agents/memory/session-pop-out.md): Session pop-out (ADR 0082): second window, `PopOutShell`, draft handover, held close.
 - [`visualization-check`](.agents/memory/visualization-check.md): Host Visualization check and fix (ADR 0111).
-- [`electron-shell`](.agents/memory/electron-shell.md): Electron main startup, desktop shell ports/adapters, packaging, native addons, hidden QA, visualizations, `dev:debug`.
+- [`electron-shell`](.agents/memory/electron-shell.md): Electron startup, shell ports/adapters, packaging, native addons, hidden QA, visualizations, `dev:debug`.
 - [`persistence-and-migrations`](.agents/memory/persistence-and-migrations.md): adding a migration or touching SQLite schemas, settings keys or `src/main/services/database-*`.
 - [`release-and-ci`](.agents/memory/release-and-ci.md): touching `.github/workflows/`, release scripts, signing, updater artifacts or the commit policy.
 - [`ci-reliability`](.agents/memory/ci-reliability.md): a nightly, release or CI run is red or slow, or before changing a runner, cache, required check or the `main` ruleset: failure causes, flaky tests.

@@ -1,0 +1,40 @@
+# Issues
+
+Issue tracker contract, registry seam, built-in GitHub/GitLab/TanStack Source issue drivers,
+linked issues persistence, `issue_*` agent tools, and renderer linked-issue UI (#702).
+Load when touching issue tracker drivers, `session_issue_links`, Local Session revision 42,
+`issue_*` tools, or linked-issue views across sidebar, Summary, composer `#`, and transcript links.
+
+## Contract and URL parsing
+
+- Shared types live in `src/shared/types/issue-tracker.ts`, `src/shared/types/issue-page.ts`, and `src/shared/types/linked-issue.ts`, with Effect schemas in `src/shared/schemas/issue-page.ts` and `src/shared/schemas/linked-issue.ts`.
+- `IssueTrackerId` is an open `string` (built-ins `'github' | 'gitlab' | 'tanstack-source'`) so an extension can register a tracker later (#702 story 66).
+- `src/shared/utils/issue-url.ts` parses GitHub (`/owner/repo/issues/N`), GitLab (`/group/.../repo/-/issues/N` and `/issues/N` on GitLab hosts), and TanStack Source (`/@owner/repo/issues/N` or `/issues/N` on TanStack Source hosts), falling back to plain URL links for unknown hosts.
+- Never trust a URL path shape (`/-/issues/`, `/@owner/repo/issues/`) on an untrusted host: both `issue-tool-handlers.ts` and `issue-page-api.ts` resolve the host through `resolveRemoteRepository` / `trackerForHost`, reject guessed sources (`host-name`, `repository-path`), and require the resolved provider to match any path-implied tracker. Background refresh (`linked-issue-refresh.ts`) checks `isTrustedIssueHostTarget` before calling drivers.
+
+## Local Session revision 42 and Migration 107
+
+- `v1.0.0-beta.59` already shipped revision 41; adding the 10 issue IPC channels (`linked-issues:{list,summaries,link,unlink}`, `issue:read`, `issues:{list,write,create,templates,linked-sessions}`) and `session-issues-changed` / `issues-changed` events required bumping `LOCAL_SESSION_CURRENT_REVISION` to `42` (`LOCAL_SESSION_ISSUES_REVISION` in `src/shared/types/host-ui-revision-42.ts`).
+- Migration 107 (`src/main/services/issue-link-migration.ts`) creates `session_issue_links` with `idx_session_issue_links_issue` (FK cascade on `sessions(id)`) for many-to-many Session <-> Issue links, dismissal tombstones (`dismissed_at`), and cached snapshots (`snapshot_json`).
+- `sqlite-session-issue-link-copy.ts` copies active links on `operation === 'fork'`, which covers both Session fork and `sessions:clone-to-new`.
+
+## Registry seam, service, and lazy drivers
+
+- `src/main/ports/issue-tracker-driver.ts` defines the `IssueTrackerDriver` port (capability flags, never throws, returns `IssueOutcome<T>`).
+- `src/main/services/source-control/issue-tracker-registry.ts` provides the runtime registry seam (`registerIssueTrackerDriver`, `unregisterIssueTrackerDriver`, `getIssueTrackerDriver`, `listIssueTrackerDrivers`).
+- `issue-tracker-service.ts` caches reads (10s TTL, in-flight coalescing, `fresh` invalidation) and emits `issues-changed` notifications for both UI channels and agent tools.
+- The three built-in drivers stay inside the existing source-control lazy modules (`github-change-requests-module.js`, `gitlab-module.js`, `tanstack-source-module.js`) and reuse `resolveProviderCredential`:
+  - GitHub: GraphQL + REST, plus `.github/ISSUE_TEMPLATE` YAML forms, Markdown templates, `config.yml` (`contact_links[].url` strictly filtered to `https:` via `httpsLink` and `issueContactLinkSchema`), and legacy `.github/ISSUE_TEMPLATE.md`.
+  - GitLab: `glab api` GraphQL/REST and `.gitlab/issue_templates/*.md`.
+  - TanStack Source: `/api/v1` REST endpoints with `isHeld` moderation screening on reads and all writes (create, comment, update, state changes per ADR 0109).
+
+## Agent tools (`issue_*`)
+
+- Registered on demand under `src/main/adapters/pi/issue-tools/` and loaded lazily inside `pull-request-tools-module.js` (excluded from chats alongside `pull_request_*`).
+- Seven tools with strict flat TypeBox schemas (`additionalProperties: false`): `issue_list`, `issue_read`, `issue_create` (auto-links to the Session), `issue_comment`, `issue_update`, `issue_link`, `issue_unlink`.
+- `issue_update` checks authorization per mutated grant (`edit`, `labels`, `assignees`, `close`/`reopen`) before executing any write, and previews every changed field so a `close` grant cannot silently cover edits, labels, or assignees. `issue_create` previews title, labels, assignees, and body.
+
+## Renderer linked-issue UI
+
+- All linked-issue components live inside the existing lazy `change-request-links` and `session-summary` chunks to protect `renderer.initial.bytes` and `renderer.chat-surface.bytes`.
+- State colour tokens follow ADR 0021 / ADR 0105: `text-success` for open, `text-review` for closed (completed), `text-neutral` for closed as `not-planned`, and `text-text-tertiary` for unread or plain links. Never use `text-accent` for issue state.
