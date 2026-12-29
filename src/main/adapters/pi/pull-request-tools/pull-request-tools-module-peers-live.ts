@@ -66,7 +66,10 @@ import {
   resolutionPreferences,
   settingsGitHubHostTest,
 } from '../../../services/source-control/source-control-settings-access'
-import { changeRequestProjectPaths } from '../../../session-host/change-request-page-sources'
+import {
+  changeRequestProjectPaths,
+  publishChangeRequestSessionUpdated,
+} from '../../../session-host/change-request-page-sources'
 import { isGitRepository, networkGitOptions, runGit } from '../../git/run-git'
 import { isSameFolder } from '../../git/worktree-failures'
 import { branchWorktreeHolder } from '../../git/worktree-git'
@@ -148,7 +151,10 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     resolutionPreferences,
     settingsGitHubHostTest,
   },
-  'src/main/session-host/change-request-page-sources.ts': { changeRequestProjectPaths },
+  'src/main/session-host/change-request-page-sources.ts': {
+    changeRequestProjectPaths,
+    publishChangeRequestSessionUpdated,
+  },
   'src/shared/schema.ts': {
     parseJsonUnknown,
     safeDecodeUnknown,

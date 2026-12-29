@@ -98,7 +98,7 @@ interface SessionWorkspaceFields {
   readonly workspaceKind?: WorkspaceKind
   /** Path of this session's Session worktree when in worktree mode. */
   readonly worktreePath?: string | null
-  /** Named branch a managed worktree will be born on (e.g. from "Work on this"), when set. */
+  /** Named branch of a managed worktree (e.g. from "Work on this"); omitted when auto-named. */
   readonly worktreeBranch?: string
   /** The Chat folder this Session works in; present only for a Chat (ADR 0076). */
   readonly chatFolderPath?: string
