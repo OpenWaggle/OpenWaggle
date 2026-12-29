@@ -1,0 +1,137 @@
+import { fromPartial } from '@total-typescript/shoehorn'
+import { describe, expect, it, vi } from 'vitest'
+import type { GitlabApi } from '../gitlab-api-client'
+import {
+  readGitlabHostIssues,
+  readGitlabIssueComments,
+  readGitlabIssueDetail,
+  readGitlabIssueTemplates,
+  readGitlabRepoIssues,
+} from '../gitlab-issue-driver-reads'
+import { createGitlabIssue, setGitlabIssueState } from '../gitlab-issue-driver-writes'
+
+const TARGET = {
+  tracker: 'gitlab',
+  host: 'gitlab.example.test',
+  owner: 'acme',
+  repository: 'widgets',
+  number: 7,
+} as const
+
+const RAW_ISSUE = {
+  iid: 7,
+  title: 'Support self-managed issues',
+  description: 'Body text',
+  state: 'opened',
+  web_url: 'https://gitlab.example.test/acme/widgets/-/issues/7',
+  author: { username: 'mona', name: 'Mona', avatar_url: null },
+  assignees: [{ username: 'mona', name: 'Mona', avatar_url: null }],
+  labels: ['backend'],
+  user_notes_count: 2,
+  discussion_locked: false,
+  created_at: '2026-12-01T00:00:00Z',
+  updated_at: '2026-12-02T00:00:00Z',
+  closed_at: null,
+  references: { full: 'acme/widgets#7' },
+}
+
+function fakeGitlabApi(
+  restImpl: (req: { readonly path: string; readonly method?: string }) => Promise<unknown>,
+) {
+  return fromPartial<GitlabApi>({
+    host: 'gitlab.example.test',
+    rest: restImpl,
+    graphql: vi.fn(async () => ({ ok: false, code: 'unknown', message: 'unused' })),
+  })
+}
+
+describe('GitLab issue driver', () => {
+  it('reads repo issues, host issues, detail, comments, and templates', async () => {
+    const rest = vi.fn(async ({ path }) => {
+      if (path === 'issues' || path.endsWith('/issues')) {
+        return { ok: true as const, value: [RAW_ISSUE], nextPage: '2', total: 1 }
+      }
+      if (path.endsWith('/issues/7')) {
+        return { ok: true as const, value: RAW_ISSUE, nextPage: null, total: null }
+      }
+      if (path.endsWith('/notes')) {
+        return {
+          ok: true as const,
+          value: [
+            {
+              id: 101,
+              body: 'System change',
+              system: true,
+              author: { username: 'mona', name: 'Mona', avatar_url: null },
+              created_at: '2026-12-02T00:00:00Z',
+              updated_at: '2026-12-02T00:00:00Z',
+            },
+            {
+              id: 102,
+              body: 'Human comment',
+              system: false,
+              author: { username: 'mona', name: 'Mona', avatar_url: null },
+              created_at: '2026-12-02T01:00:00Z',
+              updated_at: '2026-12-02T01:00:00Z',
+            },
+          ],
+          nextPage: null,
+          total: 1,
+        }
+      }
+      if (path.endsWith('/templates/issues')) {
+        return {
+          ok: true as const,
+          value: [{ key: 'bug', name: 'Bug' }],
+          nextPage: null,
+          total: null,
+        }
+      }
+      return {
+        ok: true as const,
+        value: { name: 'Bug', content: '## Steps' },
+        nextPage: null,
+        total: null,
+      }
+    })
+
+    const api = fakeGitlabApi(rest)
+    const repoList = await readGitlabRepoIssues(api, { target: TARGET, state: 'open', limit: 10 })
+    expect(repoList.ok && repoList.value.items[0]?.repository).toBe('acme/widgets')
+    expect(repoList.ok && repoList.value.nextCursor).toBe('2')
+
+    const hostList = await readGitlabHostIssues(api, {
+      target: { tracker: 'gitlab', host: 'gitlab.example.test' },
+      involvement: 'assigned',
+      state: 'open',
+      limit: 10,
+    })
+    expect(hostList.ok && hostList.value.items[0]?.number).toBe(7)
+
+    const detail = await readGitlabIssueDetail(api, TARGET)
+    expect(detail.ok && detail.value.body).toBe('Body text')
+
+    const comments = await readGitlabIssueComments(api, TARGET, null)
+    expect(comments.ok && comments.value.items).toHaveLength(1)
+    expect(comments.ok && comments.value.items[0]?.body).toBe('Human comment')
+
+    const templates = await readGitlabIssueTemplates(api, TARGET)
+    expect(templates.ok && templates.value.templates[0]?.body).toBe('## Steps')
+  })
+
+  it('creates and closes issues on self-managed GitLab', async () => {
+    const rest = vi.fn(async ({ method }) => ({
+      ok: true as const,
+      value: { ...RAW_ISSUE, state: method === 'PUT' ? 'closed' : 'opened' },
+      nextPage: null,
+      total: null,
+    }))
+    const api = fakeGitlabApi(rest)
+
+    const created = await createGitlabIssue(api, TARGET, { title: 'New GL issue' })
+    expect(created.ok && created.value.state).toBe('open')
+
+    const closed = await setGitlabIssueState(api, TARGET, { state: 'closed' })
+    expect(closed.ok && closed.value?.state).toBe('closed')
+  })
+})

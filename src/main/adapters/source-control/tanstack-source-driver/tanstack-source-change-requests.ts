@@ -2,6 +2,7 @@ import { createSourceApiClient } from './source-api-client'
 import type { TanstackSourceDriverOptions } from './source-driver-context'
 import { UserSchema } from './source-driver-schemas'
 import { createTanstackSourceChangeRequestDriver } from './tanstack-source-change-request-driver'
+import { createTanstackSourceIssueDriver } from './tanstack-source-issue-driver'
 import { decodeUnknownResult } from '@shared/schema'
 import * as Result from 'effect/Result'
 import { parseJsonBody } from '../github-api/github-api-response'
@@ -19,6 +20,7 @@ export type TanstackSourceTokenLogin =
 export function createTanstackSourceChangeRequests(options: TanstackSourceDriverOptions) {
   const client = createSourceApiClient(options)
   const driver = createTanstackSourceChangeRequestDriver(options, client)
+  const issueDriver = createTanstackSourceIssueDriver(options, client)
   /** The Settings check of a token: one `GET /user` with it. */
   const tokenLogin = async (host: string, token: string) => {
     const sent = await client.send({ host, token }, { path: '/user' })
@@ -37,5 +39,5 @@ export function createTanstackSourceChangeRequests(options: TanstackSourceDriver
     }
     return { ok: true, login: decoded.success.username } satisfies TanstackSourceTokenLogin
   }
-  return { driver, tokenLogin }
+  return { driver, issueDriver, tokenLogin }
 }

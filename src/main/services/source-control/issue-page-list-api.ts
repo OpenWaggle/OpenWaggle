@@ -1,0 +1,209 @@
+import { safeDecodeUnknown } from '@shared/schema'
+import { changeRequestReadOptionsSchema } from '@shared/schemas/change-request-page'
+import { issueListQuerySchema } from '@shared/schemas/issue-page'
+import type {
+  IssueHostList,
+  IssueListCapabilities,
+  IssueListView,
+  IssuePageList,
+  IssuePageRow,
+  IssueProjectRepository,
+} from '@shared/types/issue-page'
+import type {
+  IssueListFilters,
+  IssueRepositoryTarget,
+  IssueSummary,
+} from '@shared/types/issue-tracker'
+import { sourceControlHostKey } from '@shared/types/source-control'
+import type { IssueTrackerService } from './issue-tracker-service'
+import type { IssuePageBackend, IssueWindowAnswer } from './issue-page-api'
+
+const DEFAULT_LIST_LIMIT = 30
+
+function viewToInvolvement(view: IssueListView) {
+  if (view === 'assigned') return 'assigned' as const
+  if (view === 'authored') return 'authored' as const
+  if (view === 'involved') return 'involved' as const
+  return 'all' as const
+}
+
+function toListCapabilities(caps: ReturnType<IssueTrackerService['capabilities']>) {
+  if (caps === null) return null
+  const subset: IssueListCapabilities = {
+    listStates: caps.listStates,
+    hostWideList: caps.hostWideList,
+    hostListFilters: caps.hostListFilters,
+    labels: caps.labels,
+    assignees: caps.assignees,
+    create: caps.create,
+    templates: caps.templates,
+  }
+  return subset
+}
+
+export function projectPathForIssue(
+  projects: readonly IssueProjectRepository[],
+  tracker: string,
+  host: string,
+  repository: string,
+) {
+  const hostKey = sourceControlHostKey(host)
+  const repoLower = repository.toLowerCase()
+  const found = projects.find(
+    (p) =>
+      p.tracker === tracker &&
+      sourceControlHostKey(p.host) === hostKey &&
+      p.repository.toLowerCase() === repoLower,
+  )
+  return found?.projectPath ?? null
+}
+
+export function splitIssueRepository(full: string) {
+  const slash = full.lastIndexOf('/')
+  if (slash <= 0 || slash >= full.length - 1) return null
+  return { owner: full.slice(0, slash), repository: full.slice(slash + 1) }
+}
+
+function matchesRepositoryAndLabels(row: IssueSummary, filters: IssueListFilters) {
+  if (filters.repositories && filters.repositories.length > 0) {
+    const repoLower = row.repository.toLowerCase()
+    if (!filters.repositories.some((r) => r.toLowerCase() === repoLower)) return false
+  }
+  if (filters.labels && filters.labels.length > 0) {
+    const carried = new Set(row.labels.map((l) => l.name.toLowerCase()))
+    if (!filters.labels.every((l) => carried.has(l.toLowerCase()))) return false
+  }
+  return true
+}
+
+function matchesPeopleAndSearch(row: IssueSummary, filters: IssueListFilters) {
+  if (filters.author) {
+    if ((row.author?.login.toLowerCase() ?? '') !== filters.author.toLowerCase()) return false
+  }
+  if (filters.assignee) {
+    const want = filters.assignee.toLowerCase()
+    if (!row.assignees.some((a) => a.login.toLowerCase() === want)) return false
+  }
+  if (filters.search) {
+    const needle = filters.search.toLowerCase()
+    if (!row.title.toLowerCase().includes(needle) && !String(row.number).includes(needle)) {
+      return false
+    }
+  }
+  return true
+}
+
+function matchesRow(row: IssueSummary, filters: IssueListFilters) {
+  return matchesRepositoryAndLabels(row, filters) && matchesPeopleAndSearch(row, filters)
+}
+
+function filterRows(rows: readonly IssueSummary[], filters: IssueListFilters | undefined) {
+  if (filters === undefined) return rows
+  return rows.filter((row) => matchesRow(row, filters))
+}
+
+export async function listIssuesFromWindow(
+  rawQuery: unknown,
+  backend: IssuePageBackend,
+  rawOptions?: unknown,
+) {
+  const decodedQuery = safeDecodeUnknown(issueListQuerySchema, rawQuery)
+  if (!decodedQuery.success) {
+    const invalid: IssueWindowAnswer<IssuePageList> = {
+      ok: false,
+      invalid: 'Invalid issue list query.',
+    }
+    return invalid
+  }
+  const decodedOptions =
+    rawOptions === undefined
+      ? { success: true as const, data: {} }
+      : safeDecodeUnknown(changeRequestReadOptionsSchema, rawOptions)
+  if (!decodedOptions.success) {
+    const invalid: IssueWindowAnswer<IssuePageList> = {
+      ok: false,
+      invalid: 'Invalid issue read options.',
+    }
+    return invalid
+  }
+
+  const query = decodedQuery.data
+  const fresh = decodedOptions.data.fresh === true
+  const [allHosts, projects] = await Promise.all([backend.hosts(), backend.projects()])
+  const targetHosts = query.page
+    ? [{ tracker: query.page.tracker, host: query.page.host }]
+    : query.host
+      ? allHosts.filter(
+          (h) => sourceControlHostKey(h.host) === sourceControlHostKey(query.host ?? ''),
+        )
+      : allHosts
+
+  const limit = query.limit ?? DEFAULT_LIST_LIMIT
+  const hosts: IssueHostList[] = await Promise.all(
+    targetHosts.map(async (entry) => {
+      const state: { capabilities: IssueListCapabilities | null } = { capabilities: null }
+      const outcome = await backend.service(async (service) => {
+        if (fresh) service.forgetHostLists(entry.tracker, entry.host)
+        const caps = service.capabilities(entry.tracker)
+        state.capabilities = toListCapabilities(caps)
+        if (caps?.hostWideList) {
+          const page = await service.listInvolvingViewer({
+            target: { tracker: entry.tracker, host: entry.host },
+            involvement: viewToInvolvement(query.view),
+            state: query.state,
+            limit,
+            ...(query.page === undefined ? {} : { cursor: query.page.cursor }),
+            ...(query.filters === undefined ? {} : { filters: query.filters }),
+          })
+          if (!page.ok) return page
+          const items: IssuePageRow[] = filterRows(page.value.items, query.filters).map((item) => ({
+            ...item,
+            projectPath: projectPathForIssue(projects, item.tracker, item.host, item.repository),
+          }))
+          return { ok: true, value: { items, nextCursor: page.value.nextCursor } }
+        }
+        const hostProjects = projects.filter(
+          (p) =>
+            p.tracker === entry.tracker &&
+            sourceControlHostKey(p.host) === sourceControlHostKey(entry.host),
+        )
+        const pages = await Promise.all(
+          hostProjects.map(async (project) => {
+            const split = splitIssueRepository(project.repository)
+            if (split === null) return []
+            const repoTarget: IssueRepositoryTarget = {
+              tracker: project.tracker,
+              host: project.host,
+              owner: split.owner,
+              repository: split.repository,
+            }
+            const page = await service.list({
+              target: repoTarget,
+              state: query.state,
+              limit,
+              ...(query.filters === undefined ? {} : { filters: query.filters }),
+            })
+            if (!page.ok) return []
+            return filterRows(page.value.items, query.filters).map((item) => ({
+              ...item,
+              projectPath: project.projectPath,
+            }))
+          }),
+        )
+        const collected: IssuePageRow[] = pages.flat()
+        collected.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        return { ok: true, value: { items: collected.slice(0, limit), nextCursor: null } }
+      })
+      return {
+        tracker: entry.tracker,
+        host: entry.host,
+        scope: state.capabilities?.hostWideList === true ? 'host' : 'projects',
+        capabilities: state.capabilities,
+        outcome,
+      }
+    }),
+  )
+
+  const answer: IssueWindowAnswer<IssuePageList> = { ok: true, value: { hosts, projects } }
+  return answer
+}
