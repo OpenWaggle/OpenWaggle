@@ -156,8 +156,12 @@ export function CreateIssueDialog({
   )
 
   return (
-    <ModalDialog labelledBy={titleId} onClose={onClose} className="max-w-170 p-0">
-      <div className="flex h-12 items-center justify-between border-b border-border px-4">
+    <ModalDialog
+      labelledBy={titleId}
+      onClose={onClose}
+      className="flex max-w-170 flex-col overflow-hidden p-0"
+    >
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border px-4">
         <h2 id={titleId} className="text-sm font-semibold text-text-primary">
           New issue
         </h2>
@@ -166,7 +170,7 @@ export function CreateIssueDialog({
         </Button>
       </div>
 
-      <div className="flex flex-col gap-4 p-4">
+      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         <div className="flex flex-col gap-2">
           <label htmlFor={repoSelectId} className="text-xs font-medium text-text-secondary">
             Repository
