@@ -123,6 +123,27 @@ export const sessionWorktreePlanSchema = Schema.Struct({
   startFromOrigin: Schema.Boolean.annotate({
     message: 'Session Worktree origin selection must be a boolean.',
   }),
+  customBranch: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.String.annotate({
+        message: 'Session Worktree custom branch must be a string or null.',
+      }),
+    ),
+  ),
+  existingWorkspaceId: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.String.annotate({
+        message: 'Session existing workspace ID must be a string or null.',
+      }),
+    ),
+  ),
+  folderHint: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.String.annotate({
+        message: 'Session worktree folder hint must be a string or null.',
+      }),
+    ),
+  ),
 }).annotate({ message: 'Session worktree plan must be an object.' })
 
 /** How the desktop user deletes a Session. */

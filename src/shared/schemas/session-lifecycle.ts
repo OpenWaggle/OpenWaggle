@@ -33,6 +33,8 @@ const newWorktreeSchema = Schema.Struct({
   mode: Schema.Literal('new-worktree'),
   baseRef: Schema.optionalKey(sessionInputItemTextSchema),
   startFromOrigin: Schema.optionalKey(Schema.Boolean),
+  branch: Schema.optionalKey(sessionInputItemTextSchema),
+  folderHint: Schema.optionalKey(sessionInputItemTextSchema),
 })
 
 export const launchWorkspaceSchema = Schema.Union([

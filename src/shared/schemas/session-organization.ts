@@ -25,6 +25,7 @@ export const sessionHandoffWorkspaceSchema = Schema.Union([
     mode: Schema.Literal('new-worktree'),
     baseRef: Schema.optionalKey(sessionInputItemTextSchema),
     startFromOrigin: Schema.optionalKey(Schema.Boolean),
+    branch: Schema.optionalKey(sessionInputItemTextSchema),
   }),
 ])
 

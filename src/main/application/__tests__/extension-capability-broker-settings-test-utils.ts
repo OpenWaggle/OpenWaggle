@@ -114,6 +114,16 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.newWorktreesStartFromOrigin,
       partial.newWorktreesStartFromOrigin,
     ),
+    worktreeBranchNamingMode: nextSetting(
+      current.worktreeBranchNamingMode,
+      partial.worktreeBranchNamingMode,
+    ),
+    worktreeBranchPrefix: nextSetting(current.worktreeBranchPrefix, partial.worktreeBranchPrefix),
+    worktreeBranchCustomInstructions: nextSetting(
+      current.worktreeBranchCustomInstructions,
+      partial.worktreeBranchCustomInstructions,
+    ),
+    worktreesDirectory: nextSetting(current.worktreesDirectory, partial.worktreesDirectory),
     browserLinkTarget: nextSetting(current.browserLinkTarget, partial.browserLinkTarget),
     browserProfiles: nextSetting(current.browserProfiles, partial.browserProfiles),
     browserDefaultProfileId: nextSetting(
