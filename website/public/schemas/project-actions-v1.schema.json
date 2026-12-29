@@ -406,6 +406,10 @@
               }
             ],
             "description": "What it runs: a command you typed (command) or a project script (task)."
+          },
+          "runInBackground": {
+            "type": "boolean",
+            "description": "Optional. When true on setup, starts setup in the background so the agent begins its first turn without waiting."
           }
         },
         "additionalProperties": false

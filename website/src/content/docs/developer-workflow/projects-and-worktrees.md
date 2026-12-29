@@ -67,18 +67,19 @@ When the first message creates a worktree, the conversation lists each step as i
 4. **Running project setup** appears only when the project has setup to run.
 5. **Starting task** sends your message to the agent.
 
-A finished step gets a check mark, and the running one a spinner. Until the first step or the agent reports, the conversation shows **Starting session**.
+A finished step gets a check mark, and the running one a spinner. Each step shows its elapsed time, and the checkout step displays live percentage progress while Git writes files. While **Running project setup** is active, the card shows the last four lines of setup output live. Until the first step or the agent reports, the conversation shows **Starting session**.
 
-While Git creates the worktree, the conversation shows a **Creating a worktree** card with **More details**, **Work locally** and **Cancel**:
+While Git creates the worktree, the conversation shows a **Creating a worktree** card with **More details**, **Open terminal** (once the worktree path exists), **Work locally** and **Cancel**:
 
+- **Open terminal** opens a terminal directly inside the new worktree.
 - **Work locally** stops the setup, switches the session to your current checkout, and sends the same message there once. The agent can then change your existing files.
-- **Cancel** removes the message from the conversation and puts its text, attachments, skill and Waggle pair back in the message box.
+- **Cancel** stops the launch, cleans up any half-created worktree and branch from that attempt, removes the message from the conversation, and puts its text, attachments, skill and Waggle pair back in the message box.
 
-If creating the worktree fails, the card keeps your message, adds **Retry**, and shows the Git command and its error under **More details**. Fix the problem, then retry.
+If creating the worktree fails, the card keeps your message, adds **Retry**, and shows the structured base, branch, folder and error details under **More details**. Fix the problem, then retry.
 
 A first message in **Current checkout** shows a **Starting session** card for the same wait. It shows **Pulling latest changes for** and the branch name when the branch tracks an upstream. It has no **Work locally**, and it disappears once the agent starts.
 
-Once the agent starts, the worktree card shrinks to a **Worktree created** row that you can expand. The row stays in the conversation after a reload, as a record of where the session began. Sessions in your current checkout, and worktree launches you cancelled, do not get one.
+Once the agent starts, the worktree card shrinks to a **Worktree created** row showing the branch name and elapsed time. You can expand it to view the base branch, branch, folder, and step log. The row stays in the conversation after a reload, as a record of where the session began. Sessions in your current checkout, and worktree launches you cancelled, do not get one.
 
 ![A first message sent in New worktree mode, with the Worktree created row expanded to list each step, from fetching origin/main to starting the task](/screenshots/worktree-first-send.png)
 
@@ -86,7 +87,7 @@ Expand **Worktree created** to see what each step did, such as the branch it fet
 
 ## Run setup in a new worktree
 
-A project can have setup commands, such as installing dependencies, that run in each new worktree after Git creates it. The conversation shows this step as **Running project setup**. Setup must succeed before the agent's first turn.
+A project can have setup commands, such as installing dependencies, that run in each new worktree after Git creates it. The conversation shows this step as **Running project setup** along with the last four lines of live output. By default, setup must succeed before the agent's first turn. You can also set **When should the agent start?** to **Start immediately in background** in **Settings > Project actions** so the agent starts its first turn right away while setup runs in the worktree.
 
 If setup fails or is waiting for your review, open the **Workspace setup** section at the top of the Project Actions panel, or in Session Summary. Read the output, then choose **Retry setup**, **Check the setup**, or **Continue anyway**. The first message's card then says where setup stands, and **Retry** on the card starts the task. If you chose **Check the setup** and **Turn on this version**, **Retry** runs setup first. If you chose **Keep it off**, it starts without setup. A session in your existing checkout runs setup only when you choose **Run setup** there. Keep development servers as project actions, not setup commands. The Project actions guide explains [how to configure setup](/docs/configuration/project-actions#set-up-new-worktrees).
 
