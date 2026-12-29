@@ -155,7 +155,7 @@ export function PickerNote({
 }
 
 /** Rows the size of the options, while they load, so the panel does not jump. */
-function PickerSkeleton({ label }: { readonly label: string }) {
+export function PickerSkeleton({ label }: { readonly label: string }) {
   return (
     <div role="status" aria-label={label}>
       {SKELETON_ROWS.map((width) => (

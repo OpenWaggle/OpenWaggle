@@ -1,28 +1,29 @@
 import { SessionId } from '@shared/types/brand'
-import type { SessionSummary } from '@shared/types/session'
 import { describe, expect, it } from 'vitest'
-import { sessionLinkChoices } from '../session-link-choices'
+import { type FoundSession, sessionLinkChoices } from '../session-link-choices'
 
 /* Which Sessions "Link to session…" offers (story 21). */
 
 const PROJECT = '/work/tools'
 
-function session(id: string, updatedAt: number, extra: Partial<SessionSummary> = {}) {
-  const value: SessionSummary = {
-    id: SessionId(id),
-    title: `Session ${id}`,
-    projectPath: PROJECT,
-    createdAt: 1,
-    updatedAt,
-    ...extra,
-  }
-  return value
-}
-
-function linked(id: string, extra: { projectPath?: string; archived?: boolean } = {}) {
-  return {
+function found(id: string, extra: Partial<FoundSession> = {}) {
+  const session: FoundSession = {
     sessionId: SessionId(id),
     title: `Session ${id}`,
+    projectPath: PROJECT,
+    archived: false,
+    ...extra,
+  }
+  return session
+}
+
+function linked(
+  id: string,
+  extra: { projectPath?: string; archived?: boolean; title?: string } = {},
+) {
+  return {
+    sessionId: SessionId(id),
+    title: extra.title ?? `Session ${id}`,
     projectPath: extra.projectPath ?? PROJECT,
     watching: false,
     archived: extra.archived ?? false,
@@ -30,32 +31,36 @@ function linked(id: string, extra: { projectPath?: string; archived?: boolean } 
   }
 }
 
+function ids(choices: readonly { readonly sessionId: SessionId }[]) {
+  return choices.map((choice) => String(choice.sessionId))
+}
+
 describe('sessionLinkChoices', () => {
-  // Checked against the `.sort(...)` and the `archived` filter in session-link-choices.ts.
-  it("keeps the project's unarchived Sessions, newest first, and marks the linked ones", () => {
+  // Checked against the `found` filter in session-link-choices.ts: the Host's order is kept.
+  it("keeps the Host's order, drops archived, other projects and repeats, marks the linked", () => {
     const choices = sessionLinkChoices({
       projectPath: PROJECT,
-      sessions: [
-        session('a', 1),
-        session('b', 3),
-        session('c', 2, { archived: true }),
-        session('d', 4, { projectPath: '/elsewhere' }),
-        session('e', 5, { projectPath: null }),
+      found: [
+        found('b'),
+        found('a'),
+        found('c', { archived: true }),
+        found('d', { projectPath: '/elsewhere' }),
+        found('b'),
       ],
       linked: [linked('a')],
       typed: '',
     })
 
-    expect(choices.map((choice) => [choice.sessionId, choice.linked])).toEqual([
-      ['b', false],
-      ['a', true],
+    expect(choices.map((choice) => [choice.sessionId, choice.linked, choice.fromHost])).toEqual([
+      ['b', false, true],
+      ['a', true, true],
     ])
   })
 
-  it('lists a linked Session the window has not loaded last, but not an archived one', () => {
+  it('lists a linked Session the pages lack last, but not an archived or foreign one', () => {
     const choices = sessionLinkChoices({
       projectPath: PROJECT,
-      sessions: [session('a', 1)],
+      found: [found('a')],
       linked: [
         linked('paged-out'),
         linked('gone', { archived: true }),
@@ -64,17 +69,19 @@ describe('sessionLinkChoices', () => {
       typed: '',
     })
 
-    expect(choices.map((choice) => choice.sessionId)).toEqual(['a', 'paged-out'])
+    expect(ids(choices)).toEqual(['a', 'paged-out'])
+    expect(choices.at(-1)?.fromHost).toBe(false)
   })
 
-  it('matches what was typed anywhere in the title, in any case', () => {
+  // The Host matched `found` already; only the linked Sessions it did not return are checked.
+  it('keeps a linked Session the pages lack only when its title holds what was typed', () => {
     const choices = sessionLinkChoices({
       projectPath: PROJECT,
-      sessions: [session('glab', 2, { title: 'Bound GLAB calls' }), session('ui', 1)],
-      linked: [],
+      found: [found('host-match', { title: 'Anything the Host matched' })],
+      linked: [linked('glab', { title: 'Bound GLAB calls' }), linked('ui', { title: 'UI pass' })],
       typed: '  glab ',
     })
 
-    expect(choices.map((choice) => choice.sessionId)).toEqual(['glab'])
+    expect(ids(choices)).toEqual(['host-match', 'glab'])
   })
 })

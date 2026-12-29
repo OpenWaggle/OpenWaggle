@@ -156,7 +156,7 @@ A control shows only when the host can make that change and, where the host says
 
 The **…** button at the end of the actions, **More actions for this pull request**, holds the actions a narrow detail moved out of the line, then the rest:
 
-- **Link to session…**, when the repository is a project here. It lists the project's sessions, newest first, without archived ones. Type in **Search Sessions** to find one by its title, then click it to link the request to it. A session that already links the request is checked and offers **Unlink** instead. The list stays open, so you can link several. Press `Escape` to close it.
+- **Link to session…**, when the repository is a project here. It lists every session of the project, newest first, without archived ones, 50 at a time. **Load more sessions** at the end of the list shows the next 50. Type in **Search Sessions** to search all of them by title or by a request they link, as the [sidebar's search](/docs/using-openwaggle/sidebar#search) does. Text from the project's folder path matches every session. Click a session to link the request to it. A session that already links the request is checked and offers **Unlink** instead. The list stays open, so you can link several. Press `Escape` to close it.
 - **Mark ready for review** on a draft, and **Convert to draft** on an open request.
 - **Update branch with a merge** and **Update branch by rebase**, when the base branch has commits the request lacks.
 - **Close pull request**, and **Reopen pull request** once it is closed.
