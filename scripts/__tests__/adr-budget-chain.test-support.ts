@@ -274,10 +274,12 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // and main startup/lazy-module budgets are unchanged).
   { name: 'renderer.assets.files', from: 568, to: 572 },
   // Inline visualizations Phase 2 (#808, ADR 0111): the Session Host automatic Visualization check,
-  // deferred `visualize_preview` Pi tool, and four visualize-skill reference files add Host startup
-  // modules (`main.startup.modules`), while the headless check engine adds to the lazy
-  // `host-browser` module (`main.lazy-modules.bytes`); renderer, preload, and CLI startup budgets
-  // stay unchanged.
+  // deferred `visualize_preview` Pi tool, four visualize-skill reference files, and live check
+  // status/notice UI add Host startup modules (`main.startup.modules`), one CLI startup quantum
+  // (`main.startup.cli-node.bytes`), one lazy `host-browser` quantum (`main.lazy-modules.bytes`),
+  // and one `renderer.chat-surface.bytes` quantum (still 4 KiB below pre-Phase-1 main's 942,080).
+  { name: 'main.startup.cli-node.bytes', from: 9_502_720, to: 9_568_256 },
   { name: 'main.lazy-modules.bytes', from: 11_993_088, to: 12_058_624 },
   { name: 'main.startup.modules', from: 5_424, to: 5_440 },
+  { name: 'renderer.chat-surface.bytes', from: 933_888, to: 937_984 },
 ]

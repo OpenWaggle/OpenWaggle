@@ -38,7 +38,7 @@
       "quantum": 65536
     },
     "main.startup.cli-node.bytes": {
-      "value": 9502720,
+      "value": 9568256,
       "quantum": 65536
     },
     "main.startup.hive.bytes": {
@@ -82,7 +82,7 @@
       "quantum": 8192
     },
     "renderer.chat-surface.bytes": {
-      "value": 933888,
+      "value": 937984,
       "quantum": 4096
     },
     "renderer.syntax-worker.bytes": {

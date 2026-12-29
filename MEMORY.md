@@ -6,7 +6,7 @@ Durable OpenWaggle project memory (technical only). Load only matching `.agents/
 
 - [`architecture-and-conventions`](.agents/memory/architecture-and-conventions.md): before any non-trivial change: process boundaries, Pi SDK imports, dirty-tree rule.
 - [`pi-runtime`](.agents/memory/pi-runtime.md): touching `src/main/adapters/pi/`, `packages/pi-*`, Pi upgrades, Pi extensions, Pi session files or tool schemas.
-- [`web-search`](.agents/memory/web-search.md): touching web search: the `@openwaggle/web-access` fork and its pin, `src/main/adapters/pi/web-access/`, Settings > Web search, search limits, or web tool rows.
+- [`web-search`](.agents/memory/web-search.md): `@openwaggle/web-access` fork/pin, `src/main/adapters/pi/web-access/`, Settings > Web search, search limits, web tool rows.
 - [`compaction`](.agents/memory/compaction.md): touching compaction (automatic, manual `/compact`, native checkpoints) or the context meter.
 - [`providers-and-models`](.agents/memory/providers-and-models.md): touching provider auth, model selection, thinking levels or provider credentials.
 - [`mcp`](.agents/memory/mcp.md): touching `src/main/adapters/mcp/`, MCP config, OAuth, approval or the MCP pool.
@@ -42,9 +42,9 @@ Durable OpenWaggle project memory (technical only). Load only matching `.agents/
 - [`terminals-and-browser-preview`](.agents/memory/terminals-and-browser-preview.md): touching Session-bound terminals, node-pty/xterm, or the Session-owned Browser preview.
 - [`extensions`](.agents/memory/extensions.md): touching extension discovery or lifecycle.
 - [`session-resources`](.agents/memory/session-resources.md): touching Session resources, captured images, the resource protocol or extension resource contributions.
-- [`session-pop-out`](.agents/memory/session-pop-out.md): touching the Session pop-out (ADR 0082): the second window, `PopOutShell`, the draft handover, the held close, or anything that assumes one window.
-- [`visualization-check`](.agents/memory/visualization-check.md): the Host's Visualization check and fix (ADR 0111).
-- [`electron-shell`](.agents/memory/electron-shell.md): touching Electron main-process startup, the desktop shell ports and Electron adapters, packaging, native addons, hidden QA, visualizations or `bun run dev:debug`.
+- [`session-pop-out`](.agents/memory/session-pop-out.md): Session pop-out (ADR 0082): second window, `PopOutShell`, draft handover, held close.
+- [`visualization-check`](.agents/memory/visualization-check.md): Host Visualization check and fix (ADR 0111).
+- [`electron-shell`](.agents/memory/electron-shell.md): Electron main startup, desktop shell ports/adapters, packaging, native addons, hidden QA, visualizations, `dev:debug`.
 - [`persistence-and-migrations`](.agents/memory/persistence-and-migrations.md): adding a migration or touching SQLite schemas, settings keys or `src/main/services/database-*`.
 - [`release-and-ci`](.agents/memory/release-and-ci.md): touching `.github/workflows/`, release scripts, signing, updater artifacts or the commit policy.
 - [`ci-reliability`](.agents/memory/ci-reliability.md): a nightly, release or CI run is red or slow, or before changing a runner, cache, required check or the `main` ruleset: failure causes, flaky tests.
