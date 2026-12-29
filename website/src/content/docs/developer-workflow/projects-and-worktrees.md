@@ -10,7 +10,7 @@ A project is a folder you open in OpenWaggle, and a session is a conversation ab
 
 ## Choose where a session works
 
-The row above the message box has two controls. The left one picks the workspace kind, **Current checkout** or **New worktree**. The right one picks the branch. They are separate, so changing the workspace kind never changes the branch you chose.
+The row above the message box has two controls. The left one picks where the session works: **Current checkout**, **New worktree**, **Previous worktree**, or another ready entry under **Existing worktrees**. The right one picks the branch or shows the branch of the selected worktree. They are separate, so changing between **Current checkout** and **New worktree** never changes the branch you chose.
 
 Both are editable until you send the first message, and read-only after that. To work somewhere else, start another session. An agent or the CLI can still move a session with `handoff`. New sessions start with the default from **Settings > Worktrees**, which is **Current checkout** unless you change it.
 
@@ -42,8 +42,8 @@ Two sessions in the same checkout share its files and its branch. Separate conve
 A Git worktree is another checkout of the same repository, in its own folder, with its own files and checked-out branch. It shares the repository's history.
 
 1. Start a new session in your project.
-2. Choose **New worktree** above the message box.
-3. Open the branch control next to it to pick a base branch or toggle **Start from remote**. By default, OpenWaggle selects the repository's default branch with **Start from remote** turned on, following **Start new worktrees from remote by default** in **Settings > Worktrees**. Uncommitted changes in your checkout are not copied into the worktree.
+2. Choose **New worktree** above the message box, or pick **Previous worktree** or another entry under **Existing worktrees** to continue in a ready worktree you already have.
+3. For a new worktree, open the branch control next to it to pick a base branch, toggle **Start from remote**, or type an optional branch name. By default, OpenWaggle selects the repository's default branch with **Start from remote** turned on, following **Start new worktrees from remote by default** in **Settings > Worktrees**. Branches already checked out in a linked worktree show a **worktree** badge. Uncommitted changes in your checkout are not copied into the worktree.
 4. If the project has several setup profiles, choose one for this worktree.
 5. Send your first message. OpenWaggle creates the worktree and its branch, then starts the agent.
 
@@ -53,7 +53,7 @@ Until a base branch is picked, sending stops with:
 
 When **Start from remote** is on, OpenWaggle fetches the base branch from its tracked remote (or `origin`, or the first configured remote) and starts the worktree from that remote tip. If you are offline or the remote branch does not exist, OpenWaggle falls back to the local branch so worktree creation still succeeds. When **Start from remote** is off, OpenWaggle skips the network fetch and starts immediately from the local branch.
 
-OpenWaggle creates each worktree in a folder outside your project, on a branch named `ow/session-<workspace ID>`. Its folder is named after the same workspace ID. The workspace ID is not the session ID, and several sessions can share one workspace. Worktrees that already exist keep the names they were created with. [Data locations](/docs/reference/data-locations#managed-worktrees) lists where the folders live, and **Session Summary > Workspace** shows a session's real path and branch.
+When you leave the branch name blank, OpenWaggle names the branch from your opening message while the worktree is created, using **Branch naming** in **Settings > Worktrees** (default `<prefix>/<slug>`, with `ow` as the prefix, or `ow/session-<workspace ID>` when set to **Off (session ID)**). If the title model is unavailable or offline, OpenWaggle falls back to a deterministic slug from your prompt, and appends `-2`, `-3` on branch name collisions. Worktree folders live under your configured **Worktrees folder** (default `~/.openwaggle/worktrees`) with readable names like `<slug>-<short-id>` derived from your prompt or custom branch name. Existing worktrees keep the names and folders they were created with. [Data locations](/docs/reference/data-locations#managed-worktrees) lists where the folders live, and **Session Summary > Workspace** shows a session's real path and branch.
 
 See [Push a session branch](/docs/developer-workflow/git-integration#push-a-session-branch) for where the branch goes when you push it.
 
