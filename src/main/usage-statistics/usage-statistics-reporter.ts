@@ -57,6 +57,10 @@ export type UsageStatisticsReportOutcome =
   | { readonly status: 'done'; readonly sentDays: number }
   | { readonly status: 'retry'; readonly sentDays: number; readonly reason: string }
 
+function isOpenEndedEvent(event: UsageStatisticsEvent | undefined) {
+  return event?.name.startsWith('run.') === true || event?.name === 'visualization.shown'
+}
+
 function withinRequestLimit(
   events: readonly UsageStatisticsEvent[],
   context: UsageStatisticsContext,
@@ -66,8 +70,8 @@ function withinRequestLimit(
     Buffer.byteLength(
       JSON.stringify({ schema: USAGE_STATISTICS_SCHEMA_VERSION, context, events: fitted }),
     )
-  // Run events are the only open-ended part of a day; drop the latest ones first.
-  while (size() > USAGE_STATISTICS_MAX_REQUEST_BYTES && fitted.at(-1)?.name.startsWith('run.')) {
+  // Run and visualization events are the only open-ended part of a day; drop the latest first.
+  while (size() > USAGE_STATISTICS_MAX_REQUEST_BYTES && isOpenEndedEvent(fitted.at(-1))) {
     fitted.pop()
   }
   return fitted

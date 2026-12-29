@@ -7,9 +7,12 @@ import {
 import * as Effect from 'effect/Effect'
 import { decodeInlineVisualizationDownload } from '../application/inline-visualization-download'
 import { browserWindowFromWebContents, showSaveDialog } from '../desktop-ui'
+import { reportError } from '../error-reporting'
 import { shouldPurgeVisualizationFramesForNavigation } from '../inline-visualization-owner-lifecycle'
+import { recordInlineVisualizationOutcome } from '../inline-visualization-outcome'
 import {
   registerInlineVisualizationFrame,
+  RESTORED_STATE_REFUSAL,
   unregisterInlineVisualizationFrame,
   unregisterInlineVisualizationFramesForOwner,
 } from '../inline-visualization-protocol'
@@ -48,6 +51,11 @@ function monitorRendererOwner(sender: RendererSurface) {
   sender.once('destroyed', onDestroyed)
 }
 
+/** OpenWaggle's own code refused a registration: a fixed message, never the input (ADR 0111). */
+function reportRegistrationFailure() {
+  reportError(new Error('Inline visualization frame registration failed'), 'application')
+}
+
 function decodeDownload(value: unknown) {
   const decoded = safeDecodeUnknown(inlineVisualizationDownloadInputSchema, value)
   if (!decoded.success) throw new Error(decoded.issues.join('; '))
@@ -58,16 +66,31 @@ export function registerInlineVisualizationFrameHandlers() {
   typedHandle('visualizations:register-frame', (event, input: unknown) =>
     Effect.gen(function* () {
       const decoded = safeDecodeUnknown(inlineVisualizationFrameRegisterInputSchema, input)
-      if (!decoded.success) return yield* Effect.fail(new Error(decoded.issues.join('; ')))
+      if (!decoded.success) {
+        reportRegistrationFailure()
+        return yield* Effect.fail(new Error(decoded.issues.join('; ')))
+      }
       monitorRendererOwner(event.sender)
-      return registerInlineVisualizationFrame(decoded.data, event.sender.id)
+      return yield* Effect.try({
+        try: () => registerInlineVisualizationFrame(decoded.data, event.sender.id),
+        catch: (cause) => {
+          // A state the page reported that was too large is the page's doing, not OpenWaggle's.
+          if (!(cause instanceof Error && cause.message === RESTORED_STATE_REFUSAL)) {
+            reportRegistrationFailure()
+          }
+          return cause instanceof Error ? cause : new Error(String(cause))
+        },
+      })
     }),
   )
   typedHandle('visualizations:unregister-frame', (event, input: unknown) =>
     Effect.gen(function* () {
       const decoded = safeDecodeUnknown(inlineVisualizationFrameUnregisterInputSchema, input)
       if (!decoded.success) return yield* Effect.fail(new Error(decoded.issues.join('; ')))
-      unregisterInlineVisualizationFrame(decoded.data, event.sender.id)
+      // The same call carries the outcome of a visualization that stopped being shown (ADR 0111),
+      // so the preload needs no method of its own.
+      if ('outcome' in decoded.data) recordInlineVisualizationOutcome(decoded.data.outcome)
+      else unregisterInlineVisualizationFrame(decoded.data, event.sender.id)
     }),
   )
   typedHandle('visualizations:save-download', (event, input: unknown) =>

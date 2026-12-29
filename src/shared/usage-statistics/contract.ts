@@ -6,8 +6,16 @@
  * docs/specs/usage-statistics-fields.md; a change here must change that document.
  *
  * It is deliberately dependency-free and uses no path aliases, because the Cloudflare Pages
- * Function under functions/ bundles it directly.
+ * Function under functions/ bundles it directly. The lists of `visualization.shown` live in
+ * ./visualization-contract.ts, and this module re-exports them.
  */
+import {
+  VISUALIZATION_SHOWN_CONDITIONS,
+  visualizationShownFields,
+  visualizationShownOptionalFields,
+} from './visualization-contract'
+
+export * from './visualization-contract'
 
 export const USAGE_STATISTICS_SCHEMA_VERSION = 1
 
@@ -18,8 +26,12 @@ export const USAGE_STATISTICS_ERROR_TUNNEL_PATH = '/api/v1/errors'
 export const USAGE_STATISTICS_WEB_PATH = '/api/v1/web'
 export const USAGE_STATISTICS_SNAPSHOT_PATH = '/api/v1/snapshot'
 
-/** Upper bound on events in one request; the app batches below it. */
-export const USAGE_STATISTICS_MAX_EVENTS_PER_REQUEST = 200
+/**
+ * Upper bound on events in one request; the app batches below it. One completed day is at most
+ * 1 `install.active`, 1 `install.new`, 1 `install.onboarding`, 20 `app.opened`, 5
+ * `update.installed`, 150 Run events and 100 `visualization.shown`: 278 events.
+ */
+export const USAGE_STATISTICS_MAX_EVENTS_PER_REQUEST = 300
 /** Upper bound on one request body in bytes. */
 export const USAGE_STATISTICS_MAX_REQUEST_BYTES = 262_144
 /** Oldest day, relative to the endpoint's current UTC day, that it still accepts. */
@@ -140,6 +152,8 @@ export type UsageStatisticsFieldSpec =
   | { readonly kind: 'enum-list'; readonly values: readonly string[] }
   | { readonly kind: 'identifier' }
   | { readonly kind: 'identifier-list' }
+  /** Public package names with an optional exact version: `d3@7.9.0`, `chart.js`, `scope/name@1.2`. */
+  | { readonly kind: 'package-list' }
   | { readonly kind: 'integer'; readonly min: number; readonly max: number }
   | { readonly kind: 'version' }
 
@@ -233,6 +247,7 @@ export const USAGE_STATISTICS_EVENT_FIELDS = {
     output_tokens: { kind: 'integer', min: 0, max: MAX_TOKEN_TOTAL },
   },
   'run.compacted': { mechanism: enumField(USAGE_STATISTICS_COMPACTION_MECHANISMS) },
+  'visualization.shown': /* @__PURE__ */ visualizationShownFields(),
 } as const satisfies Record<string, Record<string, UsageStatisticsFieldSpec>>
 
 export type UsageStatisticsEventName = keyof typeof USAGE_STATISTICS_EVENT_FIELDS
@@ -251,8 +266,10 @@ function installActiveOptionalFields() {
  * Fields an event may leave out: `install.active` feature flags and catalog lists, its Memory
  * fields, absent from builds before Memory, on a day no Run read the Memory settings, and (for
  * the counts) when they could not be read, the `install.onboarding` answer, absent when the
- * question was skipped or declined, and `run.finished` `failure_code`, absent unless the Run
- * failed and from builds before it existed.
+ * question was skipped or declined, `run.finished` `failure_code`, absent unless the Run
+ * failed and from builds before it existed, and all of `visualization.shown` but its outcome and
+ * skill version: a list is sent only when it has items, the reasons only for their outcome, and
+ * the model only when the reply that showed the visualization is known.
  */
 export const USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS: Readonly<
   Partial<Record<UsageStatisticsEventName, ReadonlySet<string>>>
@@ -260,6 +277,7 @@ export const USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS: Readonly<
   'install.active': /* @__PURE__ */ installActiveOptionalFields(),
   'install.onboarding': new Set(['heard_from']),
   'run.finished': new Set(['failure_code']),
+  'visualization.shown': /* @__PURE__ */ visualizationShownOptionalFields(),
 }
 
 /** A field allowed only when another field of the same event has one value. */
@@ -268,11 +286,15 @@ export interface UsageStatisticsFieldCondition {
   readonly value: string
 }
 
-/** `failure_code` describes a failed Run only. */
+/**
+ * `failure_code` describes a failed Run only; `end_reason` an ended frame, `unavailable_reason`
+ * an unavailable source.
+ */
 export const USAGE_STATISTICS_CONDITIONAL_EVENT_FIELDS: Readonly<
   Partial<Record<UsageStatisticsEventName, Readonly<Record<string, UsageStatisticsFieldCondition>>>>
 > = {
   'run.finished': { failure_code: { field: 'result', value: 'failed' } },
+  'visualization.shown': VISUALIZATION_SHOWN_CONDITIONS,
 }
 
 export type UsageStatisticsValue = boolean | number | string | readonly string[]

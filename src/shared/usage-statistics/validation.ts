@@ -10,7 +10,6 @@ import {
   USAGE_STATISTICS_EVENT_FIELDS,
   USAGE_STATISTICS_MAX_EVENT_AGE_DAYS,
   USAGE_STATISTICS_MAX_IDENTIFIER_LENGTH,
-  USAGE_STATISTICS_MAX_LIST_ITEMS,
   USAGE_STATISTICS_MAX_VERSION_LENGTH,
   USAGE_STATISTICS_OPERATING_SYSTEMS,
   USAGE_STATISTICS_OPTIONAL_EVENT_FIELDS,
@@ -21,6 +20,7 @@ import {
   type UsageStatisticsFieldSpec,
   type UsageStatisticsValue,
 } from './contract'
+import { isStringList, packageListError } from './validation-lists'
 
 export type UsageStatisticsValidation<T> =
   | { readonly ok: true; readonly value: T }
@@ -43,15 +43,6 @@ function isIdentifier(value: unknown): value is string {
     typeof value === 'string' &&
     value.length <= USAGE_STATISTICS_MAX_IDENTIFIER_LENGTH &&
     IDENTIFIER_PATTERN.test(value)
-  )
-}
-
-function isStringList(value: unknown): value is readonly string[] {
-  return (
-    Array.isArray(value) &&
-    value.length <= USAGE_STATISTICS_MAX_LIST_ITEMS &&
-    value.every((item) => typeof item === 'string') &&
-    new Set(value).size === value.length
   )
 }
 
@@ -98,6 +89,7 @@ const FIELD_CHECKS: Readonly<Record<UsageStatisticsFieldSpec['kind'], FieldCheck
     isStringList(value) && value.every(isIdentifier)
       ? undefined
       : 'expected a list of catalog identifiers',
+  'package-list': (_spec, value) => packageListError(value),
   integer: (spec, value) =>
     integerInRange(spec, value) ? undefined : 'integer is outside the allowed range',
   version: (_spec, value) => (isVersion(value) ? undefined : 'expected a version'),

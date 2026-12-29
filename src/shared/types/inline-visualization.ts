@@ -29,6 +29,36 @@ export interface InlineVisualizationFrameUnregisterInput {
   readonly registrationId: string
 }
 
+/** Why a visualization's source could not be read. */
+export type InlineVisualizationUnavailableReason = Extract<
+  InlineVisualizationReadResult,
+  { readonly status: 'unavailable' }
+>['reason']
+
+/**
+ * What the window saw of one visualization it showed, sent once when it stops showing it (ADR
+ * 0111). It crosses to the desktop's main process only, which reduces it to the structured
+ * `visualization.shown` summary and drops the rest: `errors` keep the fragment's own messages and
+ * URLs, so nothing here may be stored or sent on.
+ */
+export interface InlineVisualizationOutcomeReport {
+  readonly sessionId: string
+  readonly sourcePath: string
+  /** The `provider/model` reference of the reply that showed it, when the window knows it. */
+  readonly model?: string
+  /** The frame finished its first render. */
+  readonly ready: boolean
+  /** The errors it reported without ending, the first ones when there were many. */
+  readonly errors: readonly InlineVisualizationFrameError[]
+  readonly endReason?: InlineVisualizationFrameEndReason
+  readonly unavailableReason?: InlineVisualizationUnavailableReason
+}
+
+/** The report call: it shares `visualizations:unregister-frame`, which the preload already carries. */
+export interface InlineVisualizationOutcomeInput {
+  readonly outcome: InlineVisualizationOutcomeReport
+}
+
 export interface InlineVisualizationDownloadInput {
   readonly suggestedName: string
   readonly mimeType: string

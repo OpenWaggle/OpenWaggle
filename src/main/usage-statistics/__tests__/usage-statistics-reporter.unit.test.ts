@@ -217,4 +217,44 @@ describe('Usage statistics reporter', () => {
     ])
     expectValidRequests(requests)
   })
+
+  it('sends visualization.shown and drops the latest ones first when a day would not fit a request', async () => {
+    const packages = (shown: number) =>
+      Array.from(
+        { length: 32 },
+        (_, index) => `shown${String(shown)}-package-${String(index)}-${'x'.repeat(44)}@1.2.3`,
+      )
+    const RUN = {
+      entry_point: 'app',
+      provider: 'anthropic',
+      model: 'claude-sonnet-4-5',
+      thinking_level: 'medium',
+      access_mode: 'yolo',
+      waggle: false,
+      result: 'completed',
+      duration_s: 12,
+      input_tokens: 1200,
+      output_tokens: 300,
+    } as const
+    const observed = day([
+      ...Array.from({ length: 150 }, () => ({ kind: 'run-finished' as const, properties: RUN })),
+      ...Array.from({ length: 100 }, (_, shown) => ({
+        kind: 'visualization-shown' as const,
+        properties: { outcome: 'ok', packages: packages(shown), skill_version: '1' },
+      })),
+    ])
+    const { requests, dependencies } = harness({
+      state: hostState({ install: REPORTED, days: { '2026-10-02': observed } }),
+    })
+
+    expect(await report(dependencies)).toEqual({ status: 'done', sentDays: 1 })
+
+    const [request] = requests
+    const sent = request?.events.map((event) => event.name) ?? []
+    expect(sent.filter((name) => name === 'run.finished')).toHaveLength(150)
+    expect(sent.filter((name) => name === 'visualization.shown').length).toBeGreaterThan(0)
+    expect(sent.filter((name) => name === 'visualization.shown').length).toBeLessThan(100)
+    expect(Buffer.byteLength(JSON.stringify(request))).toBeLessThanOrEqual(262_144)
+    expectValidRequests(requests)
+  })
 })
