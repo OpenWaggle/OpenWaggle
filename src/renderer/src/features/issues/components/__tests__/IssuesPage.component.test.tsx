@@ -1,6 +1,7 @@
 import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { issueKeyOf } from '../../lib/issue-presentation'
 import {
   createIssuesMockApi,
   FULL_LIST_CAPABILITIES,
@@ -203,7 +204,7 @@ describe('IssuesPage list, filters, saved views, and keyboard navigation', () =>
         timestamp: 1,
         payload: {
           kind: 'issues-changed',
-          key: 'github:github.com:acme/widgets#19',
+          key: issueKeyOf(created),
           url: created.url,
           change: 'create',
         },
