@@ -1,6 +1,6 @@
-import { queryOptions, useQueryClient } from '@tanstack/react-query'
+import { QueryClientContext, queryOptions } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
-import { useEffect } from 'react'
+import { useContext, useEffect } from 'react'
 import type { useChatPanelSections } from '@/features/chat/hooks'
 import type { SessionResourceBrowserTarget } from '@/features/session-summary'
 import { queryKeys } from '@/queries/query-keys'
@@ -37,10 +37,10 @@ export function useChatWorkspaceFilePrefetch(
   workingPath: string | null,
   preloadSidebar: () => void,
 ) {
-  const queryClient = useQueryClient()
+  const queryClient = useContext(QueryClientContext)
   return (relativePath: string) => {
     preloadSidebar()
-    if (!workingPath || !relativePath) return
+    if (!queryClient || !workingPath || !relativePath) return
     void queryClient.query(workspaceFilePrefetchOptions(workingPath, relativePath)).catch(() => {
       // Missing or unreadable files are surfaced by WorkspaceFilePane if the user clicks through.
     })

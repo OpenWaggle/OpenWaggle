@@ -1,5 +1,5 @@
 import { render } from '@testing-library/react'
-import { Profiler } from 'react'
+import { Profiler, type ReactNode } from 'react'
 import { type Mock, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
 import { useRightSidebarAutoFocus } from '@/shared/ui/right-sidebar-auto-focus'
@@ -72,6 +72,7 @@ vi.mock('@/features/chat/hooks', () => ({
 
 // The chat panel and lazy diff pane are heavy surfaces with their own tests; these expose the route's props.
 vi.mock('@/features/chat/components', () => ({
+  ChatPrefetchWorkspaceFileProvider: ({ children }: { readonly children: ReactNode }) => children,
   ChatPanelContent: ({
     onOpenSessionTree,
     rightSidebarOpen,
@@ -261,7 +262,7 @@ function routeProps(
     onWorkspaceFileOpenChange: vi.fn(),
     ...actions,
   }
-  const props: ChatRouteProps = {
+  return {
     workspace,
     rightSidebar: {
       diffOpen: false,
@@ -273,8 +274,7 @@ function routeProps(
       ...rightSidebar,
     },
     rightSidebarActions,
-  }
-  return props
+  } satisfies ChatRouteProps
 }
 
 type RouteSidebar = Partial<ChatRouteProps['rightSidebar']>
