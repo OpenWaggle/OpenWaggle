@@ -37,7 +37,6 @@ interface SidebarFramePresentation {
   readonly outerInert?: true
   readonly outerClassName: string
   readonly outerStyle?: CSSProperties
-  readonly innerInert?: true
   readonly innerClassName: string
   readonly innerStyle?: CSSProperties
   readonly innerRole?: 'dialog'
@@ -74,12 +73,15 @@ function buildSidebarFramePresentation(input: {
           'flex h-full w-full shrink-0 flex-col justify-between border-r border-border bg-bg-secondary text-sm leading-normal tracking-normal shadow-2xl shadow-bg/30',
       }
     : {
-        outerClassName: 'relative shrink-0 transition-[width] duration-200 ease-out',
+        ...(input.isVisible ? {} : { outerInert: true }),
+        outerClassName: cn(
+          'relative shrink-0 transition-[width] duration-200 ease-out',
+          !input.isVisible && 'pointer-events-none w-0',
+        ),
         outerStyle: {
           width: input.isVisible ? `${String(input.clampedWidth)}px` : '0px',
         },
-        ...(input.isVisible ? {} : { innerInert: true }),
-        innerClassName: cn('h-full overflow-hidden', !input.isVisible && 'pointer-events-none'),
+        innerClassName: 'h-full overflow-hidden',
         navStyle: { width: `${String(input.clampedWidth)}px` },
         navClassName:
           'flex h-full shrink-0 flex-col justify-between border-r border-border bg-bg-secondary text-sm leading-normal tracking-normal',
@@ -219,7 +221,6 @@ export function SidebarFrame({ sidebarOpen, settingsView, children, trailing }: 
           role={frame.innerRole}
           aria-modal={frame.innerModal}
           aria-label={frame.innerLabel}
-          inert={frame.innerInert}
           className={frame.innerClassName}
           style={frame.innerStyle}
         >
