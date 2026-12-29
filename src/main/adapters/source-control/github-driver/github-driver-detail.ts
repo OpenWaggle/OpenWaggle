@@ -215,6 +215,8 @@ function unresolvedThreads(detail: GithubDetail) {
 export function toDetail(repository: SourceControlRepositoryIdentity, detail: GithubDetail) {
   const summary = toSummary(repository, detail)
   const rollup = rollupOf(detail)
+  // A detail has no flag for a cut list: past the first suites a waiting run is missed here, and
+  // the checks read, which the Checks tab and the merge verdict use, says it is truncated.
   const waiting = waitingRunChecks(
     nodesOf(detail.commits)[0]?.commit.checkSuites,
     workflowAuthorOf(detail),

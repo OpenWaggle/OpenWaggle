@@ -44,7 +44,8 @@ export function useChangeRequestAbilities(url: string) {
     reactions: capabilities.reactions,
     rerunChecks: capabilities.rerunChecks,
     // A Host from before it sends no such key: undefined, so it offers no approval.
-    approveWorkflowRuns: capabilities.approveWorkflowRuns,
+    // An older Host sends no such key.
+    approveWorkflowRuns: capabilities.approveWorkflowRuns ?? false,
     checkLogs: capabilities.checkLogs,
     images: capabilities.images,
   }

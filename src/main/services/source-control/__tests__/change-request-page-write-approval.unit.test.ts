@@ -47,6 +47,7 @@ async function answer(
 
 describe('Approve and run on the page', () => {
   // CONFIRMED_CHANGE_REQUEST_WRITES and confirmationOf had no approval: the write went out unasked.
+  // approvalDetail then said "code that mona pushed", wrong when the fork is an organisation's.
   it("asks first, naming the runs and whose fork's code they run, then approves at that head", async () => {
     const { backend, approveWorkflowRuns } = backendWith()
 
@@ -59,7 +60,7 @@ describe('Approve and run on the page', () => {
         title: 'Approve and run workflows',
         message: 'Run 2 workflows on code from mona?',
         detail:
-          "acme/app#7\nHead: abc1234\n\nThese workflows will run code that mona pushed from their fork (mona:fix), with this repository's GitHub Actions. Read the changes before you approve.\n\n- CI\n- Lint",
+          "acme/app#7\nHead: abc1234\n\nThese workflows will run code from mona's fork (mona:fix), with this repository's GitHub Actions. Read the changes before you approve.\n\n- CI\n- Lint",
         confirmLabel: 'Approve and run',
       },
     })
@@ -100,6 +101,36 @@ describe('Approve and run on the page', () => {
     const { backend, approveWorkflowRuns } = backendWith(checks)
 
     await expect(answer(write, 'candidate', backend)).resolves.toMatchObject(expected)
+    expect(approveWorkflowRuns).not.toHaveBeenCalled()
+  })
+
+  it('approves nothing when new commits arrive between the dialog and the approval', async () => {
+    const approveWorkflowRuns = vi.fn(async () => ok(null))
+    const reads = [HEAD, 'def5678']
+    const driver = fakeDriver(
+      {
+        detail: vi.fn(async () =>
+          ok(
+            detail({
+              headCommit: reads.shift() ?? 'def5678',
+              crossRepository: true,
+              headOwner: 'mona',
+              checks: [{ name: 'CI', status: 'pending' as const, url: null, waitingOn }],
+            }),
+          ),
+        ),
+        approveWorkflowRuns,
+      },
+      { approveWorkflowRuns: true },
+    )
+    const { backend } = pageBackend([driver])
+
+    await expect(answer(APPROVE, 'candidate', backend)).resolves.toMatchObject({
+      status: 'confirm',
+    })
+    await expect(answer(APPROVE, 'apply', backend)).resolves.toMatchObject({
+      status: 'head-moved',
+    })
     expect(approveWorkflowRuns).not.toHaveBeenCalled()
   })
 

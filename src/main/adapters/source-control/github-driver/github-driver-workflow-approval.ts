@@ -11,6 +11,7 @@ import { IgnoredBody, nodesOf } from './github-driver-schemas'
 import {
   CHECK_SUITES_SELECTION,
   CheckSuitesSchema,
+  suitesCut,
   type WaitingWorkflowRun,
   waitingWorkflowRuns,
 } from './github-driver-workflow-runs'
@@ -30,7 +31,9 @@ const HeadSuitesReply = pullRequestReply(
       nodes: Schema.NullOr(
         Schema.Array(
           Schema.NullOr(
-            Schema.Struct({ commit: Schema.Struct({ checkSuites: CheckSuitesSchema }) }),
+            Schema.Struct({
+              commit: Schema.Struct({ oid: Schema.String, checkSuites: CheckSuitesSchema }),
+            }),
           ),
         ),
       ),
@@ -41,6 +44,8 @@ const HeadSuitesReply = pullRequestReply(
 const HEAD_MOVED =
   'New commits were pushed since you read this request, so no workflow run was approved. Look at them, then approve again.'
 const NOTHING_WAITS = 'No workflow run of this head waits for approval any more.'
+const SUITES_CUT =
+  'This head has more check suites than OpenWaggle reads, so look on GitHub for any other run that waits.'
 
 async function readWaitingRuns(session: GithubSession, target: ChangeRequestTarget) {
   const reply = await session.query({
@@ -48,7 +53,7 @@ async function readWaitingRuns(session: GithubSession, target: ChangeRequestTarg
     query: pullRequestQuery(
       'PullRequestWaitingRuns',
       '$number: Int!',
-      `headRefOid commits(last: 1) { nodes { commit { ${CHECK_SUITES_SELECTION} } } }`,
+      `headRefOid commits(last: 1) { nodes { commit { oid ${CHECK_SUITES_SELECTION} } } }`,
     ),
     variables: { ...repoVariables(target.repository), number: target.number },
     schema: HeadSuitesReply,
@@ -60,7 +65,10 @@ async function readWaitingRuns(session: GithubSession, target: ChangeRequestTarg
   return {
     ok: true as const,
     headCommit: pullRequest.value.headRefOid,
+    /** The commit the suites belong to, which a push can move apart from `headCommit`. */
+    suitesCommit: commit?.oid ?? null,
     runs: waitingWorkflowRuns(commit?.checkSuites),
+    cut: suitesCut(commit?.checkSuites),
   }
 }
 
@@ -105,6 +113,26 @@ function answerOf(runs: readonly WaitingWorkflowRun[], refused: readonly Refusal
   return outcome
 }
 
+/** A failure that stopped the approvals partway, naming the runs GitHub had approved before it. */
+function stoppedAfter(failure: ChangeRequestFailure, approved: readonly string[]) {
+  if (approved.length === 0) return failure
+  const value: ChangeRequestFailure = {
+    ...failure,
+    message: `${failure.message} GitHub had already approved ${namesOf(approved)}.`,
+  }
+  return value
+}
+
+/** Past the suites read, a waiting run may be missed: the answer says to look on GitHub. */
+function withCutNotice(outcome: ChangeRequestOutcome<null>, cut: boolean) {
+  if (!cut || !outcome.ok) return outcome
+  const value: ChangeRequestOutcome<null> = {
+    ...outcome,
+    notice: [outcome.notice, SUITES_CUT].filter((part) => part !== undefined).join(' '),
+  }
+  return value
+}
+
 export async function approveWorkflowRuns(
   session: GithubSession,
   target: ChangeRequestTarget,
@@ -112,20 +140,24 @@ export async function approveWorkflowRuns(
 ) {
   const read = await readWaitingRuns(session, target)
   if (!read.ok) return read
-  if (read.headCommit !== input.expectedHeadCommit) return driverFailure('head-moved', HEAD_MOVED)
+  const pinned =
+    read.headCommit === input.expectedHeadCommit && read.suitesCommit === input.expectedHeadCommit
+  if (!pinned) return driverFailure('head-moved', HEAD_MOVED)
   if (read.runs.length === 0) {
     const outcome: ChangeRequestOutcome<null> = { ok: true, value: null, notice: NOTHING_WAITS }
     return outcome
   }
   const refused: Refusal[] = []
+  const approved: string[] = []
   for (const run of read.runs) {
     const reply = await session.rest({
       method: 'POST',
       path: `${repoPath(target.repository)}/actions/runs/${String(run.runId)}/approve`,
       schema: IgnoredBody,
     })
-    if (!reply.ok && ACCOUNT_FAILURES.has(reply.code)) return reply
-    if (!reply.ok) refused.push({ run, failure: reply })
+    if (!reply.ok && ACCOUNT_FAILURES.has(reply.code)) return stoppedAfter(reply, approved)
+    if (reply.ok) approved.push(run.name)
+    else refused.push({ run, failure: reply })
   }
-  return answerOf(read.runs, refused)
+  return withCutNotice(answerOf(read.runs, refused), read.cut)
 }

@@ -43,11 +43,15 @@ function contributorOf(detail: ChangeRequestDetail) {
 function approvalDetail(detail: ChangeRequestDetail, name: string, head: string) {
   const runs = waitingWorkflowRuns(detail)
   const who = contributorOf(detail)
-  const where = detail.crossRepository === true ? ` from their fork (${who}:${detail.headRef})` : ''
+  // A fork's owner can be an organisation, so a fork's code is named by the fork, not a pusher.
+  const code =
+    detail.crossRepository === true
+      ? `code from ${who}'s fork (${who}:${detail.headRef})`
+      : `code that ${who} pushed`
   const listed = runs.map((run) => `- ${run.name}`).join('\n')
   return [
     `${name}\nHead: ${head}`,
-    `${runs.length === 1 ? 'This workflow' : 'These workflows'} will run code that ${who} pushed${where}, with this repository's GitHub Actions. Read the changes before you approve.`,
+    `${runs.length === 1 ? 'This workflow' : 'These workflows'} will run ${code}, with this repository's GitHub Actions. Read the changes before you approve.`,
     listed,
   ].join('\n\n')
 }

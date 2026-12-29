@@ -1,4 +1,4 @@
-import { Schema } from '@shared/schema'
+import { Schema, type SchemaType } from '@shared/schema'
 import type { ChangeRequestOutcome, ChangeRequestTarget } from '@shared/types/change-request-driver'
 import type {
   ChangeRequestCheckLog,
@@ -18,9 +18,10 @@ import { checksStateOfRollup } from './github-driver-pull-request'
 import { pullRequestOf, pullRequestQuery, pullRequestReply } from './github-driver-reads'
 import { nodesOf, PAGE_INFO, PageInfoSchema } from './github-driver-schemas'
 import {
-  CHECK_SUITES_SELECTION,
+  checkSuitesSelection,
   WAITING_RUN_NOTE,
   CheckSuitesSchema,
+  suitesCut,
   waitingRunChecks,
   withWaitingRuns,
   workflowAuthorOf,
@@ -37,47 +38,47 @@ const MAX_LOGS = 10
 /** Bytes read from the end of a log before cutting it to the asked lines. */
 const LOG_TAIL_BYTES = 512 * 1024
 
-const ChecksReply = pullRequestReply(
-  Schema.Struct({
-    headRefOid: Schema.NullOr(Schema.String),
-    isCrossRepository: Schema.optionalKey(Schema.Boolean),
-    headRepositoryOwner: Schema.optionalKey(Schema.NullOr(Schema.Struct({ login: Schema.String }))),
-    author: Schema.optionalKey(Schema.NullOr(Schema.Struct({ login: Schema.String }))),
-    headRef: Schema.optionalKey(
-      Schema.NullOr(
-        Schema.Struct({ target: Schema.NullOr(Schema.Struct({ oid: Schema.String })) }),
-      ),
-    ),
-    commits: Schema.Struct({
-      nodes: Schema.NullOr(
-        Schema.Array(
-          Schema.NullOr(
-            Schema.Struct({
-              commit: Schema.Struct({
-                checkSuites: CheckSuitesSchema,
-                statusCheckRollup: Schema.NullOr(
-                  Schema.Struct({
-                    state: Schema.String,
-                    contexts: Schema.Struct({
-                      pageInfo: PageInfoSchema,
-                      nodes: Schema.NullOr(Schema.Array(Schema.NullOr(CheckContextSchema))),
-                    }),
+const ChecksPullRequestSchema = Schema.Struct({
+  headRefOid: Schema.NullOr(Schema.String),
+  isCrossRepository: Schema.optionalKey(Schema.Boolean),
+  headRepositoryOwner: Schema.optionalKey(Schema.NullOr(Schema.Struct({ login: Schema.String }))),
+  author: Schema.optionalKey(Schema.NullOr(Schema.Struct({ login: Schema.String }))),
+  headRef: Schema.optionalKey(
+    Schema.NullOr(Schema.Struct({ target: Schema.NullOr(Schema.Struct({ oid: Schema.String })) })),
+  ),
+  commits: Schema.Struct({
+    nodes: Schema.NullOr(
+      Schema.Array(
+        Schema.NullOr(
+          Schema.Struct({
+            commit: Schema.Struct({
+              checkSuites: CheckSuitesSchema,
+              statusCheckRollup: Schema.NullOr(
+                Schema.Struct({
+                  state: Schema.String,
+                  contexts: Schema.Struct({
+                    pageInfo: PageInfoSchema,
+                    nodes: Schema.NullOr(Schema.Array(Schema.NullOr(CheckContextSchema))),
                   }),
-                ),
-              }),
+                }),
+              ),
             }),
-          ),
+          }),
         ),
       ),
-    }),
+    ),
   }),
-)
+})
 
-/** Each page names the head's check suites again; only the first page's are read. */
+const ChecksReply = pullRequestReply(ChecksPullRequestSchema)
+
+type ChecksPullRequest = SchemaType<typeof ChecksPullRequestSchema>
+
+/** The head's check suites come with the first page only (`$suites`). */
 function checksSelection(cloud: boolean) {
   return `headRefOid headRef { target { oid } } isCrossRepository headRepositoryOwner { login }
   author { login } commits(last: 1) { nodes { commit {
-    ${CHECK_SUITES_SELECTION}
+    ${checkSuitesSelection(' @include(if: $suites)')}
     statusCheckRollup { state
       contexts(first: ${CHECKS_PAGE}, after: $after) { ${PAGE_INFO} nodes { ${checkContextSelection(cloud)} } }
     }
@@ -90,7 +91,7 @@ export interface GithubChecksRead {
   readonly branchCommit: string | null
   readonly rollupState: string | null
   readonly checks: readonly GithubCheck[]
-  /** The rollup holds more contexts than `MAX_CHECK_PAGES` pages read. */
+  /** The rollup holds more contexts than `MAX_CHECK_PAGES` pages read, or the head more suites. */
   readonly truncated: boolean
 }
 
@@ -99,18 +100,32 @@ function readChecksPage(session: GithubSession, target: ChangeRequestTarget, aft
     name: 'PullRequestChecks',
     query: pullRequestQuery(
       'PullRequestChecks',
-      '$number: Int!, $after: String',
+      '$number: Int!, $after: String, $suites: Boolean!',
       checksSelection(session.cloud),
     ),
-    variables: { ...repoVariables(target.repository), number: target.number, after },
+    variables: {
+      ...repoVariables(target.repository),
+      number: target.number,
+      after,
+      suites: after === null,
+    },
     schema: ChecksReply,
   })
+}
+
+/** The head's waiting runs, and whether its suites were cut, from the first page's suites. */
+function waitingOfFirstPage(pullRequest: ChecksPullRequest) {
+  const suites = nodesOf(pullRequest.commits)[0]?.commit.checkSuites
+  return {
+    checks: waitingRunChecks(suites, workflowAuthorOf(pullRequest)),
+    cut: suitesCut(suites),
+  }
 }
 
 /** Every check of the head commit, up to `MAX_CHECK_PAGES` pages of the rollup, then its waiting runs. */
 export async function readGithubChecks(session: GithubSession, target: ChangeRequestTarget) {
   const checks: GithubCheck[] = []
-  let waiting: readonly GithubCheck[] = []
+  let waiting: ReturnType<typeof waitingOfFirstPage> = { checks: [], cut: false }
   let after: string | null = null
   let headCommit: string | null = null
   let branchCommit: string | null = null
@@ -123,11 +138,9 @@ export async function readGithubChecks(session: GithubSession, target: ChangeReq
     if (!pullRequest.ok) return pullRequest
     headCommit = pullRequest.value.headRefOid
     branchCommit = pullRequest.value.headRef?.target?.oid ?? null
-    const commit = nodesOf(pullRequest.value.commits)[0]?.commit ?? null
-    if (page === 0) {
-      waiting = waitingRunChecks(commit?.checkSuites, workflowAuthorOf(pullRequest.value))
-    }
-    const rollup = commit?.statusCheckRollup ?? null
+    // Only the first page asks for the suites (`$suites`).
+    if (page === 0) waiting = waitingOfFirstPage(pullRequest.value)
+    const rollup = nodesOf(pullRequest.value.commits)[0]?.commit.statusCheckRollup ?? null
     if (rollup === null) break
     rollupState = rollup.state
     checks.push(...toGithubChecks(nodesOf(rollup.contexts)))
@@ -135,8 +148,14 @@ export async function readGithubChecks(session: GithubSession, target: ChangeReq
     if (!truncated) break
     after = rollup.contexts.pageInfo.endCursor
   }
-  checks.push(...waiting)
-  const read: GithubChecksRead = { headCommit, branchCommit, rollupState, checks, truncated }
+  checks.push(...waiting.checks)
+  const read: GithubChecksRead = {
+    headCommit,
+    branchCommit,
+    rollupState,
+    checks,
+    truncated: truncated || waiting.cut,
+  }
   return ok(read)
 }
 

@@ -26,11 +26,18 @@ const CHECK_SUITES = 100
 
 /**
  * The head commit's check suites, filtered by app slug rather than `filterBy: { appId }`, since
- * GitHub Actions has another app id on an Enterprise Server.
+ * GitHub Actions has another app id on an Enterprise Server. Past the first `CHECK_SUITES` a
+ * waiting run is not seen: `hasNextPage` says so (`suitesCut`), and the checks read is then
+ * `truncated`. `directive` is a GraphQL directive, such as the checks read's `@include` that reads
+ * the suites on its first page only.
  */
-export const CHECK_SUITES_SELECTION = `checkSuites(first: ${CHECK_SUITES}) { nodes {
+export function checkSuitesSelection(directive = '') {
+  return `checkSuites(first: ${CHECK_SUITES})${directive} { pageInfo { hasNextPage } nodes {
   conclusion app { slug } workflowRun { databaseId url workflow { name } }
 } }`
+}
+
+export const CHECK_SUITES_SELECTION = checkSuitesSelection()
 
 const CheckSuiteSchema = Schema.Struct({
   conclusion: Schema.NullOr(Schema.String),
@@ -46,11 +53,19 @@ const CheckSuiteSchema = Schema.Struct({
 
 export const CheckSuitesSchema = Schema.optionalKey(
   Schema.NullOr(
-    Schema.Struct({ nodes: Schema.NullOr(Schema.Array(Schema.NullOr(CheckSuiteSchema))) }),
+    Schema.Struct({
+      pageInfo: Schema.optionalKey(Schema.Struct({ hasNextPage: Schema.Boolean })),
+      nodes: Schema.NullOr(Schema.Array(Schema.NullOr(CheckSuiteSchema))),
+    }),
   ),
 )
 
 type GithubCheckSuites = SchemaType<typeof CheckSuitesSchema>
+
+/** The head has more check suites than were read, so a waiting run may be among the rest. */
+export function suitesCut(suites: GithubCheckSuites | undefined) {
+  return suites?.pageInfo?.hasNextPage === true
+}
 
 /** Why a waiting run has no log and no re-run. */
 export const WAITING_RUN_NOTE =

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { json } from '../../github-api/__tests__/github-api-fake-server'
+import { json, quotaHeaders, T0 } from '../../github-api/__tests__/github-api-fake-server'
 import { data, githubDriver, HEAD, TARGET } from './github-driver-fixtures'
 
 /*
@@ -25,7 +25,7 @@ function suite(
   }
 }
 
-function headSuites(headRefOid = HEAD) {
+function headSuites(headRefOid = HEAD, suitesOid = headRefOid, more = false) {
   return data({
     repository: {
       pullRequest: {
@@ -34,7 +34,9 @@ function headSuites(headRefOid = HEAD) {
           nodes: [
             {
               commit: {
+                oid: suitesOid,
                 checkSuites: {
+                  pageInfo: { hasNextPage: more },
                   nodes: [
                     suite(10, 'CI'),
                     suite(11, 'Lint'),
@@ -109,5 +111,51 @@ describe('approving the workflow runs that wait', () => {
 
     const message = outcome?.ok === false ? outcome.message : ''
     expect(message).toMatch(/^GitHub did not approve CI: .* GitHub did not approve Lint: /u)
+  })
+
+  // readWaitingRuns compared only headRefOid: suites read from commits(last: 1) of a newer push
+  // could be approved under the pin of the head the person saw.
+  it('approves nothing when the suites belong to another commit than the head', async () => {
+    const { driver, requests } = githubDriver([headSuites(HEAD, 'e'.repeat(40))])
+
+    const outcome = await driver.approveWorkflowRuns?.(TARGET, { expectedHeadCommit: HEAD })
+
+    expect(outcome).toMatchObject({ ok: false, code: 'head-moved' })
+    expect(requests).toHaveLength(1)
+  })
+
+  // A rate limit partway returned only GitHub's failure: the person never heard CI had started.
+  it('names the runs GitHub approved before a rate limit stopped it', async () => {
+    const spent = () =>
+      json(
+        { message: 'API rate limit exceeded for user ID 1.' },
+        {
+          status: 403,
+          headers: quotaHeaders({
+            resource: 'core',
+            limit: 5000,
+            remaining: 0,
+            resetAt: T0 + 60_000,
+          }),
+        },
+      )
+    const { driver, requests } = githubDriver([headSuites(), APPROVED, spent])
+
+    const outcome = await driver.approveWorkflowRuns?.(TARGET, { expectedHeadCommit: HEAD })
+
+    expect(outcome).toMatchObject({ ok: false, code: 'rate-limited' })
+    expect(outcome?.ok === false ? outcome.message : '').toMatch(
+      /GitHub had already approved CI\.$/u,
+    )
+    expect(requests).toHaveLength(3)
+  })
+
+  // checkSuites(first: 100) carried no page info, so a run past the first 100 suites went unsaid.
+  it('says to look on GitHub when the head has more suites than were read', async () => {
+    const { driver } = githubDriver([headSuites(HEAD, HEAD, true), APPROVED, APPROVED])
+
+    const outcome = await driver.approveWorkflowRuns?.(TARGET, { expectedHeadCommit: HEAD })
+
+    expect(outcome).toMatchObject({ ok: true, notice: expect.stringContaining('look on GitHub') })
   })
 })

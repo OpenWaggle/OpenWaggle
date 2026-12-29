@@ -186,4 +186,38 @@ describe('GitHub workflow runs waiting for approval', () => {
       requests.every((request) => request.method === 'POST' && request.url.endsWith('/graphql')),
     ).toBe(true)
   })
+
+  // Pages after the first asked for the suites again; a cut list of suites was not flagged.
+  it('reads the suites with the first page only, and flags a head with more of them', async () => {
+    const more = { pageInfo: { hasNextPage: true }, nodes: SUITES.nodes }
+    const firstPage = {
+      state: 'SUCCESS',
+      contexts: { pageInfo: { hasNextPage: true, endCursor: 'c1' }, nodes: [checkRun()] },
+    }
+    const pullRequest = (commit: object) =>
+      data({
+        repository: {
+          pullRequest: {
+            headRefOid: HEAD,
+            isCrossRepository: true,
+            headRepositoryOwner: { login: 'mona-fork' },
+            author: { login: 'mona' },
+            commits: { nodes: [{ commit }] },
+          },
+        },
+      })
+    const { driver, requests } = githubDriver([
+      pullRequest({ checkSuites: more, statusCheckRollup: firstPage }),
+      pullRequest({ statusCheckRollup: rollup([]) }),
+    ])
+
+    const checks = await driver.checks?.(TARGET)
+
+    expect(checks).toMatchObject({ ok: true, value: { truncated: true } })
+    expect(graphqlBody(requests[0]).variables).toMatchObject({ suites: true, after: null })
+    expect(graphqlBody(requests[1]).variables).toMatchObject({ suites: false, after: 'c1' })
+    expect(graphqlBody(requests[0]).query).toContain(
+      'checkSuites(first: 100) @include(if: $suites)',
+    )
+  })
 })
