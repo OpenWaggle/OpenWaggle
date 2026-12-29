@@ -18,6 +18,7 @@ import type { ChatRow } from './types-chat-row'
 const decodeWorktreeCreatedValue = Schema.decodeUnknownOption(
   Schema.Struct({
     details: lenientArray(Schema.String),
+    durationMs: lenientExactOptional(Schema.Number),
     worktreePath: lenientExactOptional(Schema.NonEmptyString),
     branch: lenientExactOptional(Schema.NonEmptyString),
     baseRef: lenientExactOptional(Schema.NonEmptyString),

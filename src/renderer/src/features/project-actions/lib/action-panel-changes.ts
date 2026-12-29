@@ -84,6 +84,11 @@ export function preparationChanges(
       invocationDirectory(before.invocation),
       invocationDirectory(after.invocation),
     ),
+    ...change(
+      'When agent starts',
+      before.runInBackground ? 'Run in background' : 'Wait for setup',
+      after.runInBackground ? 'Run in background' : 'Wait for setup',
+    ),
   ] satisfies readonly DefinitionChange[]
 }
 

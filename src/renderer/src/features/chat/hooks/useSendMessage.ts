@@ -120,10 +120,12 @@ export function createSendHandlers(deps: SendMessageDeps) {
       )
       await withForegroundSend(sessionId, async () => {
         try {
-          await flushDraftAuthorizationModeToSession(draftProjectPath, sessionId)
-          if (preparationProfileId) {
-            await selectDraftWorkspacePreparation(draftProjectPath, sessionId, preparationProfileId)
-          }
+          await Promise.all([
+            flushDraftAuthorizationModeToSession(draftProjectPath, sessionId),
+            ...(preparationProfileId
+              ? [selectDraftWorkspacePreparation(draftProjectPath, sessionId, preparationProfileId)]
+              : []),
+          ])
         } catch (error) {
           throw firstSendFailure(error, sessionId)
         }

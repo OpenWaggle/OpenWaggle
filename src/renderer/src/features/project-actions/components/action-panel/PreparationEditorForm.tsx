@@ -1,5 +1,4 @@
 import type { ActionCatalog } from '@shared/types/action-definitions'
-import { useState } from 'react'
 import { useActionDiscovery } from '../../hooks/useNativeActions'
 import { useSavePreparationDraft } from '../../hooks/useSavePreparationDraft'
 import {
@@ -10,9 +9,6 @@ import {
 } from '../../lib/action-draft-edits'
 import { preparationChanges, preparationSummarySentence } from '../../lib/action-panel-changes'
 import {
-  capitalized,
-  FOLDER_QUESTION,
-  folderLabel,
   PREPARATION_COPY,
   preparationStorageCopy,
   SHARED_PREPARATION_SAVE_NOTE,
@@ -24,13 +20,11 @@ import {
   type PreparationDraft,
 } from '../../lib/action-panel-drafts'
 import type { ActionPanelRequest } from '../../state/action-panel-store'
-import { FolderField } from './ActionOptionalRows'
 import { ActionPanelChrome, type ActionPanelChromeFrame, PanelQuestion } from './ActionPanelChrome'
-import { ChoiceCards } from './ChoiceCards'
-import { OptionalSettingRow, OptionalSettings } from './OptionalSettings'
 import { PanelFooter } from './PanelFooter'
 import { ChangedSinceNotice, RemovedSinceNotice } from './PanelNotices'
 import { PanelSummary } from './PanelSummary'
+import { PreparationOptionalRows } from './PreparationOptionalRows'
 import { RemovalSection } from './RemovalSection'
 import { SourceQuestion } from './SourceQuestion'
 
@@ -226,51 +220,5 @@ function PendingReviewNotice(props: { readonly entry: Entry | undefined; readonl
         version on as it is, use Check it in Settings.
       </p>
     </section>
-  )
-}
-
-function PreparationOptionalRows(props: {
-  readonly draft: PreparationDraft
-  readonly sharedEdit: boolean
-  readonly onChange: (draft: PreparationDraft) => void
-}) {
-  const [open, setOpen] = useState<'storage' | 'folder' | null>(null)
-  const { draft, onChange } = props
-  const invocation = draft.definition.invocation
-  const storageCopy = preparationStorageCopy(draft.definition.phase, props.sharedEdit)
-  const toggle = (key: 'storage' | 'folder') => ({
-    open: open === key,
-    onToggle: () => setOpen(open === key ? null : key),
-  })
-  return (
-    <OptionalSettings>
-      <OptionalSettingRow
-        question={storageCopy.question}
-        answer={storageCopy.options[draft.storage].short}
-        {...toggle('storage')}
-      >
-        <ChoiceCards
-          label={storageCopy.question}
-          value={draft.storage}
-          onChange={(storage) => onChange({ ...draft, storage })}
-          choices={(['local', 'project'] as const).map((value) => ({
-            value,
-            ...storageCopy.options[value],
-          }))}
-        />
-      </OptionalSettingRow>
-      <OptionalSettingRow
-        question={FOLDER_QUESTION}
-        answer={capitalized(folderLabel(invocationFolder(invocation)))}
-        {...toggle('folder')}
-      >
-        <FolderField
-          invocation={invocation}
-          onChange={(next) =>
-            onChange({ ...draft, definition: { ...draft.definition, invocation: next } })
-          }
-        />
-      </OptionalSettingRow>
-    </OptionalSettings>
   )
 }
