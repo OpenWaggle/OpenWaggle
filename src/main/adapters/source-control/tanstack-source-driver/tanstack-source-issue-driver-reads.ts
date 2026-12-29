@@ -120,6 +120,24 @@ export function mapSourceIssueDetail(
 export const HELD_ISSUE_MESSAGE =
   'This issue is held for moderation on TanStack Source. Review it on TanStack Source.'
 
+function matchesRepoIssueFilters(issue: IssueSummary, filters: IssueListFilters | undefined) {
+  if (filters === undefined) return true
+  const labelsOk =
+    !filters.labels?.length ||
+    filters.labels.every((want) =>
+      issue.labels.some((l) => l.name.toLowerCase() === want.toLowerCase()),
+    )
+  const authorOk =
+    !filters.author || (issue.author?.login.toLowerCase() ?? '') === filters.author.toLowerCase()
+  const assigneeOk =
+    !filters.assignee ||
+    issue.assignees.some((a) => a.login.toLowerCase() === filters.assignee?.toLowerCase())
+  const needle = filters.search?.toLowerCase()
+  const searchOk =
+    !needle || issue.title.toLowerCase().includes(needle) || String(issue.number).includes(needle)
+  return labelsOk && authorOk && assigneeOk && searchOk
+}
+
 export async function readSourceRepoIssues(session: SourceSession, input: IssueListInput) {
   const pageNum = pageNumberOf(input.cursor ?? null)
   if (pageNum === null) {
@@ -137,6 +155,7 @@ export async function readSourceRepoIssues(session: SourceSession, input: IssueL
   const items = reply.value
     .filter((row) => !isHeld(row))
     .map((row) => mapSourceIssueSummary(session.host, repoName, row))
+    .filter((issue) => matchesRepoIssueFilters(issue, input.filters))
   return ok({
     items,
     nextCursor: reply.value.length >= limit ? String(page + 1) : null,

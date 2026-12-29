@@ -127,10 +127,12 @@ export async function handleIssueUpdate(env: IssueToolEnv, params: IssueUpdatePa
     if (denied !== null) return denied
   }
   const applied: string[] = []
+  const notices: string[] = []
   for (const change of changes) {
     const outcome = await change.run(env, resolved.target)
     if (!outcome.ok) {
       if (applied.length === 0) return outcome
+      const notice = notices.length > 0 ? [...new Set(notices)].join(' ') : undefined
       return answered({
         tracker: resolved.target.tracker,
         issue: resolved.label,
@@ -138,14 +140,18 @@ export async function handleIssueUpdate(env: IssueToolEnv, params: IssueUpdatePa
         failed: change.name,
         error: outcome.message,
         code: outcome.code,
+        ...(notice === undefined ? {} : { notice }),
       })
     }
     applied.push(change.name)
+    if (outcome.notice !== undefined) notices.push(outcome.notice)
   }
+  const notice = notices.length > 0 ? [...new Set(notices)].join(' ') : undefined
   return answered({
     tracker: resolved.target.tracker,
     issue: resolved.label,
     updated: true,
     applied,
+    ...(notice === undefined ? {} : { notice }),
   })
 }

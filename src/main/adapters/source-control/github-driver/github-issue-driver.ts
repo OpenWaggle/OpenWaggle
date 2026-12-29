@@ -6,11 +6,11 @@ import {
   withGithubWrite,
 } from './github-driver-context'
 import { GITHUB_ISSUE_CAPABILITIES } from './github-issue-capabilities'
+import { readGithubIssueImage } from './github-issue-driver-images'
 import {
   readGithubHostIssues,
   readGithubIssueComments,
   readGithubIssueDetail,
-  readGithubIssueImage,
   readGithubIssuePermissions,
   readGithubRepoIssues,
 } from './github-issue-driver-reads'

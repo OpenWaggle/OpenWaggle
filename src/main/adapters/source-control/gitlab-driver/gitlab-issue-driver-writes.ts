@@ -11,6 +11,7 @@ import type {
 } from '../../../ports/issue-tracker-driver'
 import { type GitlabApi, projectSegment } from './gitlab-api-client'
 import { ok } from './gitlab-driver-context'
+import { readViewer } from './gitlab-driver-reads'
 import {
   GitlabIssueSchema,
   mapGitlabIssueDetail,
@@ -18,7 +19,11 @@ import {
 } from './gitlab-issue-driver-reads'
 
 const UserIdSchema = Schema.Struct({ id: Schema.Number, username: Schema.String })
-const AwardEmojiSchema = Schema.Struct({ id: Schema.Number, name: Schema.String })
+const AwardEmojiSchema = Schema.Struct({
+  id: Schema.Number,
+  name: Schema.String,
+  user: Schema.optionalKey(Schema.Struct({ username: Schema.String })),
+})
 
 async function resolveGitlabUserIds(api: GitlabApi, usernames: readonly string[]) {
   const ids: number[] = []
@@ -200,9 +205,14 @@ export async function setGitlabIssueReaction(
     )
     return reply.ok ? ok(null) : reply
   }
+  const viewer = await readViewer(api)
+  if (!viewer.ok) return viewer
   const existing = await api.rest({ path: basePath }, Schema.Array(AwardEmojiSchema))
   if (!existing.ok) return existing
-  const match = existing.value.find((entry) => entry.name === emojiName)
+  const viewerLower = viewer.value.login.toLowerCase()
+  const match = existing.value.find(
+    (entry) => entry.name === emojiName && entry.user?.username.toLowerCase() === viewerLower,
+  )
   if (match === undefined) return ok(null)
   const removed = await api.rest(
     { method: 'DELETE', path: `${basePath}/${match.id}` },

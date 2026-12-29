@@ -1,5 +1,5 @@
 import type { SourceControlProviderSource } from '@shared/types/source-control'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { configureIssueTrackerDrivers } from '../../../../services/source-control/issue-tracker-service-runtime'
 import { makeIssueToolSetup, SAMPLE_ISSUE } from './issue-tools.test-harness'
 
@@ -182,5 +182,34 @@ describe('issue_* agent tools', () => {
       (await headlessYolo.callTool('issue_comment', { number: 42, body: 'YOLO' })).details,
     ).toMatchObject({ tracker: 'github', commented: true })
     expect(headlessYolo.driver.comment).toHaveBeenCalledOnce()
+  })
+
+  it('preserves outcome.notice on issue_update for both full success and partial failure', async () => {
+    const setup = makeIssueToolSetup({ mode: 'yolo' })
+    const { update, setState } = setup.driver
+    if (!update || !setState) throw new Error('Expected update and setState spies.')
+    vi.mocked(update).mockResolvedValue({
+      ok: true as const,
+      value: SAMPLE_ISSUE,
+      notice: 'Held for moderation.',
+    })
+    const full = await setup.callTool('issue_update', { number: 42, title: 'Moderated edit' })
+    expect(full.details).toMatchObject({ updated: true, notice: 'Held for moderation.' })
+
+    vi.mocked(setState).mockResolvedValue({
+      ok: false as const,
+      code: 'forbidden' as const,
+      message: 'Cannot close',
+    })
+    const partial = await setup.callTool('issue_update', {
+      number: 42,
+      title: 'Moderated edit',
+      state: 'closed',
+    })
+    expect(partial.details).toMatchObject({
+      applied: ['fields'],
+      failed: 'state',
+      notice: 'Held for moderation.',
+    })
   })
 })

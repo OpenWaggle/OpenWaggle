@@ -8,7 +8,11 @@ import {
   readGitlabIssueTemplates,
   readGitlabRepoIssues,
 } from '../gitlab-issue-driver-reads'
-import { createGitlabIssue, setGitlabIssueState } from '../gitlab-issue-driver-writes'
+import {
+  createGitlabIssue,
+  setGitlabIssueReaction,
+  setGitlabIssueState,
+} from '../gitlab-issue-driver-writes'
 
 const TARGET = {
   tracker: 'gitlab',
@@ -37,11 +41,12 @@ const RAW_ISSUE = {
 
 function fakeGitlabApi(
   restImpl: (req: { readonly path: string; readonly method?: string }) => Promise<unknown>,
+  graphqlImpl?: () => Promise<unknown>,
 ) {
   return fromPartial<GitlabApi>({
     host: 'gitlab.example.test',
     rest: restImpl,
-    graphql: vi.fn(async () => ({ ok: false, code: 'unknown', message: 'unused' })),
+    graphql: graphqlImpl ?? vi.fn(async () => ({ ok: false, code: 'unknown', message: 'unused' })),
   })
 }
 
@@ -133,5 +138,44 @@ describe('GitLab issue driver', () => {
 
     const closed = await setGitlabIssueState(api, TARGET, { state: 'closed' })
     expect(closed.ok && closed.value?.state).toBe('closed')
+  })
+
+  it('removes only the signed-in viewer award emoji and leaves other users intact', async () => {
+    const rest = vi.fn(async ({ method }: { readonly path: string; readonly method?: string }) => {
+      if (method === 'DELETE') {
+        return { ok: true as const, value: null, nextPage: null, total: null }
+      }
+      return {
+        ok: true as const,
+        value: [
+          { id: 10, name: 'thumbsup', user: { username: 'teammate' } },
+          { id: 11, name: 'thumbsup', user: { username: 'Mona' } },
+        ],
+        nextPage: null,
+        total: null,
+      }
+    })
+    const graphql = vi.fn(async () => ({
+      ok: true as const,
+      value: { currentUser: { username: 'mona', name: 'Mona' } },
+    }))
+    const api = fakeGitlabApi(rest, graphql)
+
+    const removed = await setGitlabIssueReaction(api, TARGET, {
+      content: 'thumbs-up',
+      reacted: false,
+    })
+    expect(removed.ok).toBe(true)
+    expect(rest).toHaveBeenCalledWith(
+      expect.objectContaining({
+        method: 'DELETE',
+        path: 'projects/acme%2Fwidgets/issues/7/award_emoji/11',
+      }),
+      expect.anything(),
+    )
+    expect(rest).not.toHaveBeenCalledWith(
+      expect.objectContaining({ path: expect.stringContaining('/10') }),
+      expect.anything(),
+    )
   })
 })

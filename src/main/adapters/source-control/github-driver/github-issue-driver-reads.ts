@@ -1,19 +1,13 @@
-import type { ChangeRequestImage } from '@shared/types/change-request-page'
 import type { IssueComment, IssueTarget } from '@shared/types/issue-tracker'
 import type { IssueHostListInput, IssueListInput } from '../../../ports/issue-tracker-driver'
 import { driverFailure, pageSize } from '../change-request-driver-support'
-import type { GithubApiClient } from '../github-api/github-api-client'
 import { type GithubSession, ok, repoVariables } from './github-driver-context'
 import { repositoryNotVisible } from './github-driver-failure'
-import { imageAddressIn, imageHostAllowed } from './github-driver-image-address'
-import { imageTypeOf } from './github-driver-images'
 import { PAGE_INFO } from './github-driver-schemas'
 import {
   buildSearchQuery,
-  CommentHtmlReply,
   CommentsReply,
   DetailReply,
-  IssueHtmlReply,
   mapAuthor,
   mapReactions,
   mapSummary,
@@ -25,8 +19,6 @@ import {
 } from './github-issue-driver-mappers'
 
 const MAX_COMMENTS_PAGE = 50
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024
-const IMAGE_TIMEOUT_MS = 20_000
 
 function repoTarget(target: {
   readonly host: string
@@ -41,13 +33,38 @@ function repoTarget(target: {
   }
 }
 
+function buildRepoFilterBy(filters: IssueListInput['filters']) {
+  if (filters === undefined) return null
+  const labels = filters.labels && filters.labels.length > 0 ? [...filters.labels] : null
+  const createdBy = filters.author || null
+  const assignee = filters.assignee || null
+  if (labels === null && createdBy === null && assignee === null) return null
+  return {
+    ...(labels === null ? {} : { labels }),
+    ...(createdBy === null ? {} : { createdBy }),
+    ...(assignee === null ? {} : { assignee }),
+  }
+}
+
 export async function readGithubRepoIssues(session: GithubSession, input: IssueListInput) {
+  const repoFull = `${input.target.owner}/${input.target.repository}`
+  if (input.filters?.search) {
+    return readGithubHostIssues(session, {
+      target: { tracker: 'github', host: input.target.host },
+      involvement: 'all',
+      state: input.state,
+      limit: input.limit,
+      ...(input.cursor === undefined ? {} : { cursor: input.cursor }),
+      filters: { ...input.filters, repositories: [repoFull] },
+    })
+  }
   const repo = repoTarget(input.target)
+  const filterBy = buildRepoFilterBy(input.filters)
   const reply = await session.query({
     name: 'RepositoryIssues',
-    query: `query RepositoryIssues($owner: String!, $name: String!, $states: [IssueState!], $first: Int!, $after: String) {
+    query: `query RepositoryIssues($owner: String!, $name: String!, $states: [IssueState!], $filterBy: IssueFilters, $first: Int!, $after: String) {
       repository(owner: $owner, name: $name) {
-        issues(states: $states, first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
+        issues(states: $states, filterBy: $filterBy, first: $first, after: $after, orderBy: { field: UPDATED_AT, direction: DESC }) {
           ${PAGE_INFO}
           nodes { ${SUMMARY_SELECTION} }
         }
@@ -56,6 +73,7 @@ export async function readGithubRepoIssues(session: GithubSession, input: IssueL
     variables: {
       ...repoVariables(repo),
       states: [...STATES_FOR[input.state]],
+      filterBy,
       first: pageSize(input.limit),
       after: input.cursor ?? null,
     },
@@ -63,9 +81,8 @@ export async function readGithubRepoIssues(session: GithubSession, input: IssueL
   })
   if (!reply.ok) return reply
   if (reply.value.repository === null) return repositoryNotVisible(session.credential, repo)
-  const fallbackRepo = `${input.target.owner}/${input.target.repository}`
   const items = (reply.value.repository.issues.nodes ?? []).flatMap((node) =>
-    node === null ? [] : [mapSummary(session.host, fallbackRepo, node)],
+    node === null ? [] : [mapSummary(session.host, repoFull, node)],
   )
   const { pageInfo } = reply.value.repository.issues
   return ok({
@@ -223,83 +240,5 @@ export async function readGithubIssuePermissions(session: GithubSession, target:
     canEditLabels: triageOrHigher,
     canEditAssignees: triageOrHigher,
     canCreate: true,
-  })
-}
-
-async function readIssueBodyHtml(
-  session: GithubSession,
-  target: IssueTarget,
-  subjectId: string | null,
-) {
-  if (subjectId === null) {
-    const reply = await session.query({
-      name: 'IssueDescriptionHtml',
-      query: `query IssueDescriptionHtml($owner: String!, $name: String!, $number: Int!) {
-        repository(owner: $owner, name: $name) { issue(number: $number) { bodyHTML } }
-      }`,
-      variables: { ...repoVariables(repoTarget(target)), number: target.number },
-      schema: IssueHtmlReply,
-    })
-    return reply.ok ? ok(reply.value.repository?.issue?.bodyHTML ?? null) : reply
-  }
-  const reply = await session.query({
-    name: 'IssueCommentHtml',
-    query: `query IssueCommentHtml($id: ID!) {
-      node(id: $id) { ... on IssueComment { bodyHTML issue { number repository { nameWithOwner } } } }
-    }`,
-    variables: { id: subjectId },
-    schema: CommentHtmlReply,
-  })
-  if (!reply.ok) return reply
-  const node = reply.value.node
-  const expectedRepo = `${target.owner}/${target.repository}`.toLowerCase()
-  const matches =
-    node?.issue?.number === target.number &&
-    node.issue.repository.nameWithOwner.toLowerCase() === expectedRepo
-  return ok(matches ? (node.bodyHTML ?? null) : null)
-}
-
-export async function readGithubIssueImage(
-  session: GithubSession,
-  client: GithubApiClient,
-  target: IssueTarget,
-  input: { readonly source: string; readonly subjectId: string | null },
-) {
-  const htmlReply = await readIssueBodyHtml(session, target, input.subjectId)
-  if (!htmlReply.ok) return htmlReply
-  const address = htmlReply.value === null ? null : imageAddressIn(htmlReply.value, input.source)
-  if (address === null) {
-    return ok<ChangeRequestImage>({
-      status: 'refused',
-      reason: 'not-in-item',
-      message: 'This image is not in the description or comment any more.',
-    })
-  }
-  const fetched = await client.media({
-    url: address,
-    allows: imageHostAllowed(session.host),
-    maxBytes: MAX_IMAGE_BYTES,
-    timeoutMs: IMAGE_TIMEOUT_MS,
-  })
-  if (!fetched.ok) {
-    return ok<ChangeRequestImage>({
-      status: 'refused',
-      reason: fetched.reason,
-      message: 'GitHub did not send this image.',
-    })
-  }
-  const mimeType = imageTypeOf(fetched.bytes)
-  if (mimeType === null) {
-    return ok<ChangeRequestImage>({
-      status: 'refused',
-      reason: 'not-an-image',
-      message: 'OpenWaggle shows PNG, JPEG, GIF and WebP images; this file is something else.',
-    })
-  }
-  return ok<ChangeRequestImage>({
-    status: 'image',
-    dataUrl: `data:${mimeType};base64,${Buffer.from(fetched.bytes).toString('base64')}`,
-    mimeType,
-    bytes: fetched.bytes.byteLength,
   })
 }

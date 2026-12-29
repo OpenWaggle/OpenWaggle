@@ -58,6 +58,18 @@ describe('TanStack Source issue driver', () => {
               title: 'Visible issue',
               state: 'open',
               author: 'mona',
+              assignees: ['alex'],
+              labels: ['bug'],
+              createdAt: 1_700_000_000_000,
+              updatedAt: 1_700_000_100_000,
+            },
+            {
+              number: 7,
+              title: 'Other feature',
+              state: 'open',
+              author: 'other',
+              assignees: ['other'],
+              labels: ['docs'],
               createdAt: 1_700_000_000_000,
               updatedAt: 1_700_000_100_000,
             },
@@ -78,7 +90,15 @@ describe('TanStack Source issue driver', () => {
     const session = fakeSourceSession(json)
 
     const list = await readSourceRepoIssues(session, { target: TARGET, state: 'open', limit: 20 })
-    expect(list.ok && list.value.items.map((i) => i.number)).toEqual([5])
+    expect(list.ok && list.value.items.map((i) => i.number)).toEqual([5, 7])
+
+    const filtered = await readSourceRepoIssues(session, {
+      target: TARGET,
+      state: 'open',
+      limit: 20,
+      filters: { labels: ['bug'], author: 'mona', assignee: 'alex', search: 'visible' },
+    })
+    expect(filtered.ok && filtered.value.items.map((i) => i.number)).toEqual([5])
 
     const hostList = await readSourceHostIssues(session, {
       target: { tracker: 'tanstack-source', host: 'source.tanstack.com' },
