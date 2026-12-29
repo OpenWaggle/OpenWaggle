@@ -63,10 +63,10 @@ describe('BranchPickerList', () => {
       />,
     )
 
-    const mainRow = screen.getByRole('button', { name: /^main/ })
-    const activeRow = screen.getByRole('button', { name: /^feat\/active/ })
-    const worktreeRow = screen.getByRole('button', { name: /^feat\/worktree-branch/ })
-    const remoteRow = screen.getByRole('button', { name: /^origin\/release/ })
+    const mainRow = screen.getByRole('option', { name: /^main/ })
+    const activeRow = screen.getByRole('option', { name: /^feat\/active/ })
+    const worktreeRow = screen.getByRole('option', { name: /^feat\/worktree-branch/ })
+    const remoteRow = screen.getByRole('option', { name: /^origin\/release/ })
     expect(mainRow).toHaveTextContent('default')
     expect(mainRow).not.toHaveTextContent('current')
     expect(activeRow).toHaveTextContent('current')
