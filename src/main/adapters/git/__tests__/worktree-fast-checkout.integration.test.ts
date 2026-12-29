@@ -39,7 +39,7 @@ describe('fast worktree checkout and warm staging pool', () => {
 
   afterEach(async () => {
     await disposeWarmWorktreePool()
-    activateWarmWorktreePool()
+    activateWarmWorktreePool({ sweep: false })
     if (root) {
       await fs.rm(root, { recursive: true, force: true })
       root = ''
@@ -246,5 +246,27 @@ describe('fast worktree checkout and warm staging pool', () => {
       }),
     ).rejects.toThrow()
     expect(warmWorktreePoolSize()).toBe(0)
+  })
+
+  it('skips fast APFS checkout when targetCommit introduces .gitattributes filters', async () => {
+    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-fast-attrs-')))
+    const repoPath = path.join(root, 'repo')
+    const targetPath = path.join(root, 'wt-attrs')
+    await initRepo(repoPath)
+    await runGit(repoPath, ['checkout', '-b', 'feature/attrs'])
+    await fs.writeFile(path.join(repoPath, '.gitattributes'), '*.bin filter=custom\n')
+    await runGit(repoPath, ['add', '.gitattributes'])
+    await runGit(repoPath, ['commit', '-m', 'add gitattributes filter'])
+    await runGit(repoPath, ['checkout', 'main'])
+
+    const gitSpy = vi.spyOn(worktreeGit, 'runWorktreeGit')
+    const result = await createGitWorktree(
+      repoPath,
+      { path: targetPath, branch: 'ow/from-attrs', baseRef: 'feature/attrs' },
+      { fastCheckout: true },
+    )
+    expect(result.ok).toBe(true)
+    expect(gitSpy.mock.calls.map((call) => call[1])).not.toContainEqual(['read-tree', 'HEAD'])
+    gitSpy.mockRestore()
   })
 })

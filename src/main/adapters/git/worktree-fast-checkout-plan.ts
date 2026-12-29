@@ -139,6 +139,13 @@ export async function collectCloneableTopLevelEntries(
     )
     throwIfGitAborted(signal, diffRes)
     if (diffRes.code !== 0) return null
+    const diffPaths = diffRes.stdout.split('\0').filter((entry) => entry.length > 0)
+    // A target commit that adds or changes `.gitattributes` may introduce custom/LFS filters.
+    if (
+      diffPaths.some((entry) => entry === '.gitattributes' || entry.endsWith('/.gitattributes'))
+    ) {
+      return null
+    }
     const changed = parseNullSeparatedTopLevels(diffRes.stdout, false)
     hasDiffChanges = changed.size > 0
     for (const entry of changed) excluded.add(entry)

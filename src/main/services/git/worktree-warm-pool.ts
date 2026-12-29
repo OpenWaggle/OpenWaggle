@@ -11,26 +11,23 @@ import {
   runWorktreeGit,
   throwIfGitAborted,
 } from '../../adapters/git/worktree-git'
-import { lockSessionWorktree } from '../../adapters/git/worktree-session-lock'
 import { managedWorktreeRoot } from './session-worktree-path'
 import {
+  type ClaimWarmWorktreeInput,
+  checkoutMovedWarmEntry,
   removePoolDirectory,
   removePoolDirectoryUnlocked,
   resolveRootForPrewarm,
+  resolveWarmClaimTargetCommit,
   sweepOrphanedWarmPool,
   waitForInFlightPrewarm,
+  WARM_POOL_FALLBACK_RESULT,
 } from './worktree-warm-pool-cleanup'
 
 const logger = createLogger('worktree-warm-pool')
 const MAX_WARM_ENTRIES_GLOBAL = 3
 const WARM_ENTRY_IDLE_TTL_MS = 5 * 60_000
 const PROJECT_HASH_LENGTH = 12
-const CHECKOUT_COMPLETE_PERCENT = 100
-const FALLBACK_RESULT = {
-  ok: false,
-  code: 'unknown',
-  message: 'fallback',
-} as const satisfies GitWorktreeMutationResult
 
 interface WarmWorktreeEntry {
   readonly projectPath: string
@@ -40,29 +37,33 @@ interface WarmWorktreeEntry {
   timer?: ReturnType<typeof setTimeout>
 }
 
-interface ClaimWarmWorktreeInput {
-  readonly projectPath: string
-  readonly targetPath: string
-  readonly branch: string
-  readonly baseRef: string
-  readonly signal?: AbortSignal
-  readonly onBranch?: (created: boolean) => void
-  readonly onCheckoutProgress?: (percentage: number) => void
-}
-
 const readyEntries = new Map<string, WarmWorktreeEntry>()
 const prewarmInFlight = new Map<string, Promise<void>>()
+const inFlightPoolPaths = new Set<string>()
 let poolDisposed = false
 
 function projectKey(projectPath: string) {
   return platformPath().resolve(projectPath)
 }
 
+function isActiveWarmPoolPath(candidate: string) {
+  if (inFlightPoolPaths.has(candidate)) return true
+  for (const entry of readyEntries.values()) {
+    if (entry.poolPath === candidate) return true
+  }
+  return false
+}
+
 function buildWarmPoolPath(projectPath: string, configuredRoot?: string | null) {
   const path = platformPath()
   const hash = sha256(projectKey(projectPath), 'hex').slice(0, PROJECT_HASH_LENGTH)
   const id = globalThis.crypto.randomUUID().slice(0, PROJECT_HASH_LENGTH)
-  return path.join(managedWorktreeRoot(undefined, configuredRoot), '.warm-pool', hash, id)
+  return path.join(
+    managedWorktreeRoot(undefined, configuredRoot),
+    '.warm-pool',
+    hash,
+    `${String(process.pid)}-${id}`,
+  )
 }
 
 function scheduleEviction(entry: WarmWorktreeEntry) {
@@ -138,95 +139,48 @@ async function prewarmProjectWorktree(
   await evictOldestIfFull()
   if (poolDisposed) return
   const poolPath = buildWarmPoolPath(projectPath, configuredRoot)
-  const workerArgs = await resolveCheckoutWorkerArgs(projectPath)
-  await runPlatformEffect(
-    FileSystem.FileSystem.use((fs) =>
-      fs.makeDirectory(platformPath().dirname(poolPath), { recursive: true }),
-    ),
-  )
-  const added = await asWorktreeMutation([projectPath], async () => {
-    if (poolDisposed) return FALLBACK_RESULT
-    const res = await runGit(projectPath, [
-      ...workerArgs,
-      'worktree',
-      'add',
-      '--detach',
-      poolPath,
-      targetCommit,
-    ])
-    if (res.code !== 0) {
-      await removePoolDirectoryUnlocked(projectPath, poolPath)
-      return FALLBACK_RESULT
-    }
-    if (poolDisposed) {
-      await removePoolDirectoryUnlocked(projectPath, poolPath)
-      return FALLBACK_RESULT
-    }
-    return {
-      ok: true,
-      message: 'Pre-warmed worktree.',
-      path: poolPath,
-    } satisfies GitWorktreeMutationResult
-  })
-  if (!added.ok) return
-
-  await evictOldestIfFull()
-  const entry: WarmWorktreeEntry = {
-    projectPath,
-    poolPath,
-    commit: targetCommit,
-    createdAt: Date.now(),
-  }
-  scheduleEviction(entry)
-  readyEntries.set(projectPath, entry)
-}
-
-async function resolveWarmClaimTargetCommit(key: string, input: ClaimWarmWorktreeInput) {
-  throwIfGitAborted(input.signal)
-  const [branchExists, targetExists, resolvedBase] = await Promise.all([
-    runWorktreeGit(
-      key,
-      ['show-ref', '--verify', '--quiet', `refs/heads/${input.branch}`],
-      input.signal,
-    ),
-    runPlatformEffect(
-      FileSystem.FileSystem.use((fs) => fs.exists(input.targetPath)).pipe(
-        Effect.catch(() => Effect.succeed(true)),
+  inFlightPoolPaths.add(poolPath)
+  try {
+    const workerArgs = await resolveCheckoutWorkerArgs(projectPath)
+    await runPlatformEffect(
+      FileSystem.FileSystem.use((fs) =>
+        fs.makeDirectory(platformPath().dirname(poolPath), { recursive: true }),
       ),
-    ),
-    runWorktreeGit(key, ['rev-parse', '--verify', `${input.baseRef}^{commit}`], input.signal),
-  ])
-  throwIfGitAborted(input.signal, branchExists)
-  throwIfGitAborted(input.signal, resolvedBase)
-  if (branchExists.code === 0 || targetExists || resolvedBase.code !== 0) return null
-  return resolvedBase.stdout.trim()
-}
+    )
+    const added = await asWorktreeMutation([projectPath], async () => {
+      if (poolDisposed) return WARM_POOL_FALLBACK_RESULT
+      const res = await runGit(projectPath, [
+        ...workerArgs,
+        'worktree',
+        'add',
+        '--detach',
+        poolPath,
+        targetCommit,
+      ])
+      if (res.code !== 0 || poolDisposed) {
+        await removePoolDirectoryUnlocked(projectPath, poolPath)
+        return WARM_POOL_FALLBACK_RESULT
+      }
+      return {
+        ok: true,
+        message: 'Pre-warmed worktree.',
+        path: poolPath,
+      } satisfies GitWorktreeMutationResult
+    })
+    if (!added.ok) return
 
-async function checkoutMovedWarmEntry(
-  key: string,
-  entryCommit: string,
-  targetCommit: string,
-  input: ClaimWarmWorktreeInput,
-) {
-  input.onBranch?.(true)
-  const checkoutArgs =
-    targetCommit === entryCommit
-      ? ['checkout', '-b', input.branch]
-      : ['checkout', '--no-track', '-b', input.branch, input.baseRef]
-  const checkedOut = await runWorktreeGit(input.targetPath, checkoutArgs, input.signal)
-  if (checkedOut.aborted || input.signal?.aborted || checkedOut.code !== 0) {
-    await removePoolDirectoryUnlocked(key, input.targetPath)
-    await runGit(key, ['update-ref', '-d', `refs/heads/${input.branch}`])
-    throwIfGitAborted(input.signal, checkedOut)
-    return FALLBACK_RESULT
+    await evictOldestIfFull()
+    const entry: WarmWorktreeEntry = {
+      projectPath,
+      poolPath,
+      commit: targetCommit,
+      createdAt: Date.now(),
+    }
+    scheduleEviction(entry)
+    readyEntries.set(projectPath, entry)
+  } finally {
+    inFlightPoolPaths.delete(poolPath)
   }
-  await lockSessionWorktree(key, input.targetPath)
-  input.onCheckoutProgress?.(CHECKOUT_COMPLETE_PERCENT)
-  return {
-    ok: true,
-    message: `Created worktree on ${input.branch}.`,
-    path: input.targetPath,
-  } satisfies GitWorktreeMutationResult
 }
 
 async function moveAndCheckoutWarmEntry(
@@ -239,13 +193,21 @@ async function moveAndCheckoutWarmEntry(
   if (!targetCommit) {
     await removePoolDirectoryUnlocked(key, entry.poolPath)
     markHandled()
-    return FALLBACK_RESULT
+    return WARM_POOL_FALLBACK_RESULT
   }
-  await runPlatformEffect(
+  const targetDirReady = await runPlatformEffect(
     FileSystem.FileSystem.use((fs) =>
       fs.makeDirectory(platformPath().dirname(input.targetPath), { recursive: true }),
+    ).pipe(
+      Effect.as(true),
+      Effect.catch(() => Effect.succeed(false)),
     ),
   )
+  if (!targetDirReady) {
+    await removePoolDirectoryUnlocked(key, entry.poolPath)
+    markHandled()
+    return WARM_POOL_FALLBACK_RESULT
+  }
   const moved = await runWorktreeGit(
     key,
     ['worktree', 'move', entry.poolPath, input.targetPath],
@@ -257,7 +219,7 @@ async function moveAndCheckoutWarmEntry(
     if (aborted) await removePoolDirectoryUnlocked(key, input.targetPath)
     markHandled()
     throwIfGitAborted(input.signal, moved)
-    return FALLBACK_RESULT
+    return WARM_POOL_FALLBACK_RESULT
   }
   markHandled()
   return checkoutMovedWarmEntry(key, entry.commit, targetCommit, input)
@@ -289,11 +251,14 @@ export async function claimWarmWorktree(input: ClaimWarmWorktreeInput) {
   }
 }
 
-/** Enables the warm pool on Session Host startup and cleans up any `.warm-pool` orphans from prior crashes. */
-export function activateWarmWorktreePool(configuredRoot?: string | null) {
+/** Enables the warm pool on Session Host startup and cleans up `.warm-pool` orphans from dead processes. */
+export function activateWarmWorktreePool(
+  options: { readonly configuredRoot?: string | null; readonly sweep?: boolean } = {},
+) {
   poolDisposed = false
-  const active = new Set([...readyEntries.values()].map((entry) => entry.poolPath))
-  void sweepOrphanedWarmPool(active, configuredRoot)
+  if (options.sweep !== false) {
+    void sweepOrphanedWarmPool(isActiveWarmPoolPath, options.configuredRoot)
+  }
 }
 
 /** Disposes every active warm worktree entry (used on Session Host shutdown and in tests). */

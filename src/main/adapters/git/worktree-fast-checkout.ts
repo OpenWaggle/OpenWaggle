@@ -41,15 +41,15 @@ async function materializeCheckoutIndex(
     return fallback
   }
   if (!hasRemaining) return OK_GIT_RESULT
-  const missing = await runWorktreeGit(resolvedWorktree, ['ls-files', '--deleted', '-z'], signal)
-  throwIfGitAborted(signal, missing)
-  if (missing.code !== 0 || missing.stdout.length === 0) return missing
-  const remainder = await runGit(resolvedWorktree, ['checkout-index', '--stdin', '-z'], {
-    ...(signal ? { signal } : {}),
-    input: missing.stdout,
-  })
+  // `checkout-index -a -q` skips already-cloned files in C without piping paths through stdout/stdin.
+  // Git still returns exit code 1 whenever any entry already exists, so real errors surface via
+  // stderr/timeout/execution failure or missing files caught by `git status` below.
+  const remainder = await runWorktreeGit(resolvedWorktree, ['checkout-index', '-a', '-q'], signal)
   throwIfGitAborted(signal, remainder)
-  return remainder
+  if (remainder.timedOut || remainder.executionFailed || remainder.stderr.trim().length > 0) {
+    return remainder.code === 0 ? { ...remainder, code: 1 } : remainder
+  }
+  return OK_GIT_RESULT
 }
 
 async function finalizeFastCheckoutTree(
@@ -99,12 +99,12 @@ async function populateFastCheckoutTree(input: {
     cleanupAbortedWorktree({ projectPath, worktreePath, branch, createdBranch: true })
   try {
     // `--no-checkout` leaves the new worktree without an index; populate it from HEAD so
-    // `checkout-index -a`, `update-index --refresh`, and `status` compare against the real tree.
+    // `checkout-index`, `update-index --refresh`, and `status` compare against the real tree.
     const readTree = await runWorktreeGit(resolvedWorktree, ['read-tree', 'HEAD'], options.signal)
     throwIfGitAborted(options.signal, readTree)
     if (readTree.code !== 0) {
       await cleanup()
-      return readTree
+      return null
     }
     const cloneSucceeded = await copyEntriesWithApfsClone(
       projectPath,
@@ -129,8 +129,13 @@ async function populateFastCheckoutTree(input: {
       options.onCheckoutProgress?.(CHECKOUT_COMPLETE_PERCENT)
       return finalized
     }
+    logger.debug('Fast APFS worktree finalization failed; falling back to standard checkout', {
+      projectPath,
+      worktreePath,
+      code: finalized.code,
+    })
     await cleanup()
-    return finalized
+    return null
   } catch (error) {
     if (options.signal?.aborted || (error instanceof Error && error.name === 'AbortError')) {
       await cleanup()
@@ -142,14 +147,15 @@ async function populateFastCheckoutTree(input: {
       return fallback
     }
     await cleanup()
-    return fallback
+    return null
   }
 }
 
 /**
  * Accelerates brand-new worktree creation on macOS APFS by registering the worktree with
  * `--no-checkout`, copy-on-write cloning clean tracked top-level entries from `projectPath`,
- * and materializing only excluded or changed files via `git checkout-index -a`.
+ * and materializing only excluded or changed files via `git checkout-index -a -q`.
+ * Returns `null` when the fast path cannot complete so callers fall back to standard checkout.
  */
 export async function tryFastApfsWorktreeAdd(input: {
   readonly projectPath: string

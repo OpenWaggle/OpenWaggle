@@ -76,8 +76,10 @@ export function handleBranchSearchKeyDown(
     readonly onClose: () => void
   },
 ) {
+  if (event.nativeEvent.isComposing) return
   if (event.key === 'Escape') {
     event.preventDefault()
+    event.stopPropagation()
     input.onClose()
     return
   }

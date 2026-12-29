@@ -1,14 +1,48 @@
 import type { GitWorktreeMutationResult } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
 import { createLogger } from '../../logger'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { runGit } from '../../adapters/git/run-git'
 import { hasSubmodulesOrCustomFilters } from '../../adapters/git/worktree-fast-checkout-plan'
-import { asWorktreeMutation, throwIfGitAborted } from '../../adapters/git/worktree-git'
+import {
+  asWorktreeMutation,
+  runWorktreeGit,
+  throwIfGitAborted,
+} from '../../adapters/git/worktree-git'
+import { lockSessionWorktree } from '../../adapters/git/worktree-session-lock'
 import { managedWorktreeRoots } from './session-worktree-path'
 
 const logger = createLogger('worktree-warm-pool')
+const PID_PREFIX_RE = /^(\d+)-[0-9a-f-]+$/iu
+const LEGACY_ORPHAN_MAX_AGE_MS = 5 * 60_000
+const CHECKOUT_COMPLETE_PERCENT = 100
+export const WARM_POOL_FALLBACK_RESULT = {
+  ok: false,
+  code: 'unknown',
+  message: 'fallback',
+} as const satisfies GitWorktreeMutationResult
+
+export interface ClaimWarmWorktreeInput {
+  readonly projectPath: string
+  readonly targetPath: string
+  readonly branch: string
+  readonly baseRef: string
+  readonly signal?: AbortSignal
+  readonly onBranch?: (created: boolean) => void
+  readonly onCheckoutProgress?: (percentage: number) => void
+}
+
+function isProcessAlive(pid: number) {
+  if (!Number.isInteger(pid) || pid <= 0) return false
+  try {
+    process.kill(pid, 0)
+    return true
+  } catch (error) {
+    return error instanceof Error && 'code' in error && error.code === 'EPERM'
+  }
+}
 
 /** Returns the repository top-level when eligible for warm staging (no submodules or custom filters). */
 export async function resolveRootForPrewarm(projectPath: string, targetCommit: string) {
@@ -99,9 +133,80 @@ async function pruneOrphanGitDir(gitDir: string) {
   }).catch(() => undefined)
 }
 
-/** Sweeps any orphaned `.warm-pool` worktrees across default and custom managed roots. */
+function shouldKeepWarmCandidate(
+  fs: FileSystem.FileSystem,
+  candidate: string,
+  entryName: string,
+  isActivePath: (candidate: string) => boolean,
+) {
+  return Effect.gen(function* () {
+    if (isActivePath(candidate)) return true
+    const pidMatch = PID_PREFIX_RE.exec(entryName)
+    if (pidMatch?.[1]) {
+      const ownerPid = Number(pidMatch[1])
+      if (ownerPid === process.pid || isProcessAlive(ownerPid)) return true
+      return false
+    }
+    const stat = yield* fs.stat(candidate).pipe(Effect.catch(() => Effect.succeed(null)))
+    if (!stat) return true
+    const mtime = Option.getOrNull(stat.mtime)
+    return mtime !== null && Date.now() - mtime.getTime() < LEGACY_ORPHAN_MAX_AGE_MS
+  })
+}
+
+/** Validates claim prerequisites (branch free, target path free, base commit valid). */
+export async function resolveWarmClaimTargetCommit(key: string, input: ClaimWarmWorktreeInput) {
+  throwIfGitAborted(input.signal)
+  const [branchExists, targetExists, resolvedBase] = await Promise.all([
+    runWorktreeGit(
+      key,
+      ['show-ref', '--verify', '--quiet', `refs/heads/${input.branch}`],
+      input.signal,
+    ),
+    runPlatformEffect(
+      FileSystem.FileSystem.use((fs) => fs.exists(input.targetPath)).pipe(
+        Effect.catch(() => Effect.succeed(true)),
+      ),
+    ),
+    runWorktreeGit(key, ['rev-parse', '--verify', `${input.baseRef}^{commit}`], input.signal),
+  ])
+  throwIfGitAborted(input.signal, branchExists)
+  throwIfGitAborted(input.signal, resolvedBase)
+  if (branchExists.code === 0 || targetExists || resolvedBase.code !== 0) return null
+  return resolvedBase.stdout.trim()
+}
+
+/** Switches a moved warm worktree onto `branch` and locks it for the Session. */
+export async function checkoutMovedWarmEntry(
+  key: string,
+  entryCommit: string,
+  targetCommit: string,
+  input: ClaimWarmWorktreeInput,
+) {
+  input.onBranch?.(true)
+  const checkoutArgs =
+    targetCommit === entryCommit
+      ? ['checkout', '-b', input.branch]
+      : ['checkout', '--no-track', '-b', input.branch, input.baseRef]
+  const checkedOut = await runWorktreeGit(input.targetPath, checkoutArgs, input.signal)
+  if (checkedOut.aborted || input.signal?.aborted || checkedOut.code !== 0) {
+    await removePoolDirectoryUnlocked(key, input.targetPath)
+    await runGit(key, ['update-ref', '-d', `refs/heads/${input.branch}`])
+    throwIfGitAborted(input.signal, checkedOut)
+    return WARM_POOL_FALLBACK_RESULT
+  }
+  await lockSessionWorktree(key, input.targetPath)
+  input.onCheckoutProgress?.(CHECKOUT_COMPLETE_PERCENT)
+  return {
+    ok: true,
+    message: `Created worktree on ${input.branch}.`,
+    path: input.targetPath,
+  } satisfies GitWorktreeMutationResult
+}
+
+/** Sweeps orphaned `.warm-pool` worktrees owned by dead processes across managed roots. */
 export async function sweepOrphanedWarmPool(
-  activePaths: ReadonlySet<string>,
+  isActivePath: (candidate: string) => boolean,
   configuredRoot?: string | null,
 ) {
   const path = platformPath()
@@ -119,7 +224,7 @@ export async function sweepOrphanedWarmPool(
               .pipe(Effect.catch(() => Effect.succeed([])))
             for (const name of entries) {
               const candidate = path.join(dir, name)
-              if (activePaths.has(candidate)) continue
+              if (yield* shouldKeepWarmCandidate(fs, candidate, name, isActivePath)) continue
               const dotGit = yield* fs
                 .readFileString(path.join(candidate, '.git'))
                 .pipe(Effect.catch(() => Effect.succeed('')))
