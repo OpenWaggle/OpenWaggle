@@ -60,16 +60,16 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'chat-shared-ui',
-    test: /(?:src[\\/]shared[\\/]utils[\\/]source-control-presentation\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]terminal-shell\.ts$|features[\\/]session-summary[\\/]model[\\/]session-summary-layout\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-right|circle-exclamation-point|heart-pulse|link-horizontal|minus|radio|rotate-cw|send|shield-check|square-arrow-up-right-exit|square-pen|upload)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/]source-control-presentation\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]terminal-shell\.ts$|features[\\/]session-summary[\\/]model[\\/]session-summary-layout\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-right|circle-exclamation-point|circle-slash|file-spreadsheet|file-text|heart-pulse|link-horizontal|minus|radio|rotate-cw|send|shield-check|square-arrow-up-right-exit|square-pen|upload|user)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**
    * Small non-initial UI primitives, helpers, and icons shared across secondary pages and dialogs
-   * (Settings, Onboarding, Hive, Pull Requests) without touching the initial or chat bundles.
+   * (Settings, Onboarding, Hive, Pull Requests, Issues) without touching the initial or chat bundles.
    */
   {
     name: 'lazy-shared-ui',
-    test: /(?:src[\\/]shared[\\/]utils[\\/]change-request-url\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|queries[\\/](?:linked-change-request-keys|session-saved-notes|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|mail|message-square-plus|plug-zap|star)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/](?:change-request-url|issue-url)\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup|SidebarPageHeaderActions)\.tsx$|shared[\\/]lib[\\/]composer-keys\.ts$|shell[\\/]open-workspace-web-link\.ts$|queries[\\/](?:linked-change-request-keys|session-saved-notes|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:face-slightly-smiling-plus|lock|mail|message-square-plus|panel-left-open|plug-zap|star)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**
