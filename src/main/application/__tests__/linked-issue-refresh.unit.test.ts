@@ -88,7 +88,7 @@ describe('linked-issue refresh', () => {
       list: vi.fn(async () => ({ ok: true as const, value: { items: [], nextCursor: null } })),
       detail,
     }
-    configureIssueTrackerDrivers([driver])
+    configureIssueTrackerDrivers([driver], { ttlMs: 0 })
 
     const linkedKeys = new Set(['issue:github.com/acme/widgets#42'])
     const repo = fromPartial<LinkedIssueRepositoryShape>({
@@ -143,6 +143,9 @@ describe('linked-issue refresh', () => {
               expect(detail).toHaveBeenCalledTimes(1)
             }),
           )
+          // Drain the refresher's `.finally()` so `pending.has(key)` is clear before step 3.
+          yield* Effect.promise(flushTimers)
+          expect(repo.sessionsLinking).toHaveBeenCalledTimes(2)
 
           // 3. A read notice followed immediately by a write notice is deduplicated.
           reportIssueNotice({
@@ -154,6 +157,7 @@ describe('linked-issue refresh', () => {
             change: { target: TARGET_REPO, number: 42, url: SAMPLE_DETAIL.url, reason: 'write' },
           })
           yield* Effect.promise(flushTimers)
+          expect(repo.sessionsLinking).toHaveBeenCalledTimes(2)
           expect(detail).toHaveBeenCalledTimes(1)
         }),
       ).pipe(Effect.provide(Layer.succeed(LinkedIssueRepository, repo))),

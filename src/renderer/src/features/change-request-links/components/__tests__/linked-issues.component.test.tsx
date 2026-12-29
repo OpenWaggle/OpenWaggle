@@ -1,10 +1,9 @@
 import { SessionId } from '@shared/types/brand'
 import type { LinkedIssue, LinkedIssueGlyph } from '@shared/types/linked-issue'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import { api } from '@/shared/lib/ipc'
 import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
 import { useChangeRequestMentions } from '../../hooks/useChangeRequestMentions'
 import { changeRequestMentionItems } from '../../lib/change-request-mention-items'
@@ -13,8 +12,8 @@ import { IssuePreviewCard } from '../IssuePreviewCard'
 import { SessionChangeRequestCard } from '../SessionChangeRequestCard'
 import { SessionChangeRequestGlyph } from '../SessionChangeRequestGlyph'
 
-vi.mock('@/shared/lib/ipc', () => ({
-  api: {
+vi.mock('@/shared/lib/ipc', async () => ({
+  api: (await import('@/test-utils/preload-api')).preloadApi({
     onSessionHostEvent: vi.fn(() => () => undefined),
     onSessionHostResyncRequired: vi.fn(() => () => undefined),
     listLinkedChangeRequests: vi.fn(async () => []),
@@ -31,6 +30,24 @@ vi.mock('@/shared/lib/ipc', () => ({
             ok: true,
             value: {
               items: [
+                {
+                  tracker: 'github',
+                  host: 'github.com',
+                  repository: 'acme/widgets',
+                  number: 41,
+                  url: 'https://github.com/acme/widgets/issues/41',
+                  title: 'Current repo issue',
+                  state: 'open',
+                  stateReason: null,
+                  author: { login: 'mona', name: 'Mona', avatarUrl: null },
+                  assignees: [],
+                  labels: [],
+                  commentCount: 0,
+                  createdAt: '2026-12-01T00:00:00Z',
+                  updatedAt: '2026-12-03T00:00:00Z',
+                  closedAt: null,
+                  projectPath: '/repo',
+                },
                 {
                   tracker: 'github',
                   host: 'github.com',
@@ -89,7 +106,7 @@ vi.mock('@/shared/lib/ipc', () => ({
       },
     })),
     copyToClipboard: vi.fn(),
-  },
+  }),
 }))
 
 const SESSION = SessionId('session-1')
@@ -263,11 +280,8 @@ describe('linked issues UI components', () => {
   })
 
   it('excludes issues belonging to unrelated project paths from # composer mentions', async () => {
-    const { container } = renderWithQuery(<MentionProbe projectPath="/repo" />)
-    await waitFor(() => {
-      expect(container.querySelector('[data-status="ready"]')).toBeTruthy()
-      expect(api.listHostIssues).toHaveBeenCalled()
-    })
+    renderWithQuery(<MentionProbe projectPath="/repo" />)
+    expect(await screen.findByText('Current repo issue')).toBeTruthy()
     expect(screen.queryByText('Unrelated repo issue')).toBeNull()
   })
 })
