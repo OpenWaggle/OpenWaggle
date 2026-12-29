@@ -228,6 +228,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **source-control:** resolve four source-control and redaction faults ([#797](https://github.com/OpenWaggle/OpenWaggle/pull/797))
 - **hive:** answer worktrees_list in the query path the app uses ([#809](https://github.com/OpenWaggle/OpenWaggle/pull/809))
 - **workspace-files:** resolve bare chat file mentions and speed up file opens ([#793](https://github.com/OpenWaggle/OpenWaggle/pull/793))
 
