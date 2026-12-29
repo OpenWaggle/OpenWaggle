@@ -10,6 +10,7 @@ import {
 import { usePreferencesStore } from '@/features/settings/state'
 import { useChatStore } from '../state/chat-store'
 import { useComposerProjectPathFrom } from '../state/composer-project-path'
+import { isDraftFirstSendLocked } from '../state/draft-first-send-lock'
 import { withInlineVisualizationContext } from '../state/inline-visualization-state'
 
 interface UseComposerSendGateInput {
@@ -51,7 +52,10 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
       input.onToast(sendBlockedReason)
       return false
     }
-    if (input.activeSessionId === null && useChatStore.getState().draftSession?.isMaterializing) {
+    if (
+      input.activeSessionId === null &&
+      (useChatStore.getState().draftSession?.isMaterializing || isDraftFirstSendLocked(projectPath))
+    ) {
       return false
     }
     // Persist the resolved plan onto the draft key so the lazily-created session

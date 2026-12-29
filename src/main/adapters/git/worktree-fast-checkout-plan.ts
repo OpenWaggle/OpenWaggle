@@ -1,6 +1,7 @@
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
+import { realPathOf } from './platform-files'
 import { worktreePathExists } from './worktree-add'
 import { runWorktreeGit, throwIfGitAborted } from './worktree-git'
 
@@ -40,11 +41,7 @@ function parseNullSeparatedTopLevels(stdout: string, skipStatusPrefix: boolean) 
 }
 
 function readRealPath(targetPath: string) {
-  return runPlatformEffect(
-    FileSystem.FileSystem.use((fs) => fs.realPath(targetPath)).pipe(
-      Effect.catch(() => Effect.succeed(platformPath().resolve(targetPath))),
-    ),
-  )
+  return realPathOf(targetPath).catch(() => platformPath().resolve(targetPath))
 }
 
 function readTextIfPresent(filePath: string) {
@@ -67,7 +64,8 @@ async function isRepositoryRootCheckout(projectPath: string, signal?: AbortSigna
   return resolvedProject === resolvedTop
 }
 
-async function hasSubmodulesOrCustomFilters(
+/** Whether `projectPath` or `targetCommit` uses submodules or custom `.gitattributes` filters (e.g. LFS). */
+export async function hasSubmodulesOrCustomFilters(
   projectPath: string,
   targetCommit: string,
   signal?: AbortSignal,

@@ -3,8 +3,9 @@ import os from 'node:os'
 import path from 'node:path'
 import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { listWorktrees } from '../../../services/git/git-host-operations'
+import { isWarmPoolWorktreePath } from '../../../services/git/session-worktree-path'
 import {
   activateWarmWorktreePool,
   claimWarmWorktree,
@@ -18,7 +19,7 @@ import {
 } from '../../session-lifecycle-new-worktree-plan'
 import { runGit } from '../run-git'
 import { createGitWorktree } from '../worktree'
-import { isWarmPoolWorktreePath } from '../worktree-fast-checkout'
+import * as worktreeGit from '../worktree-git'
 
 async function initRepo(repoPath: string) {
   await fs.mkdir(path.join(repoPath, 'src'), { recursive: true })
@@ -63,6 +64,7 @@ describe('fast worktree checkout and warm staging pool', () => {
     await fs.writeFile(path.join(repoPath, '.env'), 'SECRET=1\n')
     await fs.writeFile(path.join(repoPath, 'src/index.ts'), 'export const value = 999\n')
 
+    const gitSpy = vi.spyOn(worktreeGit, 'runWorktreeGit')
     const progressValues: number[] = []
     const result = await createGitWorktree(
       repoPath,
@@ -74,6 +76,12 @@ describe('fast worktree checkout and warm staging pool', () => {
     )
 
     expect(result.ok).toBe(true)
+    if (process.platform === 'darwin') {
+      const gitCommands = gitSpy.mock.calls.map((call) => call[1])
+      expect(gitCommands).toContainEqual(['read-tree', 'HEAD'])
+      expect(gitCommands).not.toContainEqual(['reset', '--hard', 'HEAD'])
+    }
+    gitSpy.mockRestore()
     expect(await fs.readFile(path.join(targetPath, 'src/index.ts'), 'utf8')).toBe(
       'export const value = 1\n',
     )

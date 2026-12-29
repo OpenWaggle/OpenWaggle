@@ -10,13 +10,7 @@ import { runWorktreeGit, throwIfGitAborted, type WorktreeCreateOptions } from '.
 const logger = createLogger('worktree-fast-checkout')
 const CHECKOUT_COMPLETE_PERCENT = 100
 const CLONE_TIMEOUT_MS = 30_000
-const WARM_POOL_SEGMENT_RE = /(?:^|\/)\.warm-pool(?:\/|$)/u
 const OK_GIT_RESULT = { code: 0, stdout: '', stderr: '' } as const satisfies GitExecResult
-
-/** Whether `worktreePath` lives inside OpenWaggle's internal pre-warmed worktree staging folder. */
-export function isWarmPoolWorktreePath(worktreePath: string) {
-  return WARM_POOL_SEGMENT_RE.test(worktreePath.replaceAll('\\', '/'))
-}
 
 async function copyEntriesWithApfsClone(
   projectPath: string,
@@ -47,7 +41,13 @@ async function materializeCheckoutIndex(
     return fallback
   }
   if (!hasRemaining) return OK_GIT_RESULT
-  const remainder = await runWorktreeGit(resolvedWorktree, ['checkout-index', '-a'], signal)
+  const missing = await runWorktreeGit(resolvedWorktree, ['ls-files', '--deleted', '-z'], signal)
+  throwIfGitAborted(signal, missing)
+  if (missing.code !== 0 || missing.stdout.length === 0) return missing
+  const remainder = await runGit(resolvedWorktree, ['checkout-index', '--stdin', '-z'], {
+    ...(signal ? { signal } : {}),
+    input: missing.stdout,
+  })
   throwIfGitAborted(signal, remainder)
   return remainder
 }
@@ -98,6 +98,14 @@ async function populateFastCheckoutTree(input: {
   const cleanup = () =>
     cleanupAbortedWorktree({ projectPath, worktreePath, branch, createdBranch: true })
   try {
+    // `--no-checkout` leaves the new worktree without an index; populate it from HEAD so
+    // `checkout-index -a`, `update-index --refresh`, and `status` compare against the real tree.
+    const readTree = await runWorktreeGit(resolvedWorktree, ['read-tree', 'HEAD'], options.signal)
+    throwIfGitAborted(options.signal, readTree)
+    if (readTree.code !== 0) {
+      await cleanup()
+      return readTree
+    }
     const cloneSucceeded = await copyEntriesWithApfsClone(
       projectPath,
       worktreePath,

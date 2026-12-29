@@ -26,7 +26,7 @@ import { joinPendingGitRead, type PendingGitRead } from './pending-read'
 import { getGitBranchDiff, getGitDiff, getGitStatus } from './status-service'
 import { invalidateVcsStatus, readLocalVcsStatus, readRemoteVcsStatus } from './vcs-status-cache'
 import { stageAllGitChanges } from './working-tree-service'
-import { isWarmPoolWorktreePath } from '../../adapters/git/worktree-fast-checkout'
+import { isWarmPoolWorktreePath } from './session-worktree-path'
 import { listGitWorktrees } from './worktree-service'
 
 /*

@@ -46,7 +46,7 @@ export function defaultCheckoutWorkers(
     : '0'
 }
 
-async function resolveCheckoutWorkerArgs(projectPath: string, signal?: AbortSignal) {
+export async function resolveCheckoutWorkerArgs(projectPath: string, signal?: AbortSignal) {
   const configured = await runWorktreeGit(
     projectPath,
     ['config', '--get', 'checkout.workers'],

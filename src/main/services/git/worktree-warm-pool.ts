@@ -5,6 +5,7 @@ import { createLogger } from '../../logger'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { sha256 } from '../../adapters/platform/hashing'
 import { runGit } from '../../adapters/git/run-git'
+import { resolveCheckoutWorkerArgs } from '../../adapters/git/worktree'
 import {
   asWorktreeMutation,
   runWorktreeGit,
@@ -25,7 +26,6 @@ const MAX_WARM_ENTRIES_GLOBAL = 3
 const WARM_ENTRY_IDLE_TTL_MS = 5 * 60_000
 const PROJECT_HASH_LENGTH = 12
 const CHECKOUT_COMPLETE_PERCENT = 100
-const PREWARM_CHECKOUT_WORKERS_ARGS = ['-c', 'checkout.workers=0'] as const
 const FALLBACK_RESULT = {
   ok: false,
   code: 'unknown',
@@ -37,7 +37,7 @@ interface WarmWorktreeEntry {
   readonly poolPath: string
   readonly commit: string
   readonly createdAt: number
-  timer: ReturnType<typeof setTimeout>
+  timer?: ReturnType<typeof setTimeout>
 }
 
 interface ClaimWarmWorktreeInput {
@@ -66,7 +66,7 @@ function buildWarmPoolPath(projectPath: string, configuredRoot?: string | null) 
 }
 
 function scheduleEviction(entry: WarmWorktreeEntry) {
-  clearTimeout(entry.timer)
+  if (entry.timer) clearTimeout(entry.timer)
   entry.timer = setTimeout(() => {
     if (readyEntries.get(entry.projectPath)?.poolPath !== entry.poolPath) return
     readyEntries.delete(entry.projectPath)
@@ -76,15 +76,16 @@ function scheduleEviction(entry: WarmWorktreeEntry) {
 }
 
 async function evictOldestIfFull() {
-  if (readyEntries.size < MAX_WARM_ENTRIES_GLOBAL) return
-  let oldest: WarmWorktreeEntry | undefined
-  for (const candidate of readyEntries.values()) {
-    if (!oldest || candidate.createdAt < oldest.createdAt) oldest = candidate
+  while (readyEntries.size >= MAX_WARM_ENTRIES_GLOBAL) {
+    let oldest: WarmWorktreeEntry | undefined
+    for (const candidate of readyEntries.values()) {
+      if (!oldest || candidate.createdAt < oldest.createdAt) oldest = candidate
+    }
+    if (!oldest) return
+    readyEntries.delete(oldest.projectPath)
+    if (oldest.timer) clearTimeout(oldest.timer)
+    await removePoolDirectory(oldest.projectPath, oldest.poolPath)
   }
-  if (!oldest) return
-  readyEntries.delete(oldest.projectPath)
-  clearTimeout(oldest.timer)
-  await removePoolDirectory(oldest.projectPath, oldest.poolPath)
 }
 
 /**
@@ -118,10 +119,11 @@ async function prewarmProjectWorktree(
   baseRef: string,
   configuredRoot?: string | null,
 ) {
-  if (poolDisposed || !(await resolveRootForPrewarm(projectPath)) || poolDisposed) return
+  if (poolDisposed) return
   const resolved = await runGit(projectPath, ['rev-parse', '--verify', `${baseRef}^{commit}`])
   if (resolved.code !== 0 || poolDisposed) return
   const targetCommit = resolved.stdout.trim()
+  if (!(await resolveRootForPrewarm(projectPath, targetCommit)) || poolDisposed) return
   const existing = readyEntries.get(projectPath)
   if (existing) {
     if (existing.commit === targetCommit) {
@@ -129,13 +131,14 @@ async function prewarmProjectWorktree(
       return
     }
     readyEntries.delete(projectPath)
-    clearTimeout(existing.timer)
+    if (existing.timer) clearTimeout(existing.timer)
     await removePoolDirectory(projectPath, existing.poolPath)
   }
 
   await evictOldestIfFull()
   if (poolDisposed) return
   const poolPath = buildWarmPoolPath(projectPath, configuredRoot)
+  const workerArgs = await resolveCheckoutWorkerArgs(projectPath)
   await runPlatformEffect(
     FileSystem.FileSystem.use((fs) =>
       fs.makeDirectory(platformPath().dirname(poolPath), { recursive: true }),
@@ -144,14 +147,17 @@ async function prewarmProjectWorktree(
   const added = await asWorktreeMutation([projectPath], async () => {
     if (poolDisposed) return FALLBACK_RESULT
     const res = await runGit(projectPath, [
-      ...PREWARM_CHECKOUT_WORKERS_ARGS,
+      ...workerArgs,
       'worktree',
       'add',
       '--detach',
       poolPath,
       targetCommit,
     ])
-    if (res.code !== 0) return FALLBACK_RESULT
+    if (res.code !== 0) {
+      await removePoolDirectoryUnlocked(projectPath, poolPath)
+      return FALLBACK_RESULT
+    }
     if (poolDisposed) {
       await removePoolDirectoryUnlocked(projectPath, poolPath)
       return FALLBACK_RESULT
@@ -164,12 +170,12 @@ async function prewarmProjectWorktree(
   })
   if (!added.ok) return
 
+  await evictOldestIfFull()
   const entry: WarmWorktreeEntry = {
     projectPath,
     poolPath,
     commit: targetCommit,
     createdAt: Date.now(),
-    timer: setTimeout(() => undefined, WARM_ENTRY_IDLE_TTL_MS),
   }
   scheduleEviction(entry)
   readyEntries.set(projectPath, entry)
@@ -268,7 +274,7 @@ export async function claimWarmWorktree(input: ClaimWarmWorktreeInput) {
   const entry = readyEntries.get(key)
   if (!entry) return null
   readyEntries.delete(key)
-  clearTimeout(entry.timer)
+  if (entry.timer) clearTimeout(entry.timer)
 
   let poolEntryHandled = false
   try {
@@ -299,7 +305,7 @@ export async function disposeWarmWorktreePool() {
   readyEntries.clear()
   await Promise.all(
     snapshot.map((entry) => {
-      clearTimeout(entry.timer)
+      if (entry.timer) clearTimeout(entry.timer)
       return removePoolDirectory(entry.projectPath, entry.poolPath)
     }),
   )

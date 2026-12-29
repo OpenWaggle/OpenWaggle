@@ -1,6 +1,10 @@
 import { SessionId } from '@shared/types/brand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  isDraftFirstSendLocked,
+  lockDraftForFirstSend,
+} from '@/features/chat/state/draft-first-send-lock'
+import {
   prepareDraftWorktreePlan,
   snapshotDraftWorktreePlan,
   stashDraftWorktreePlan,
@@ -133,5 +137,13 @@ describe('Phase 4 worktree plan carry-changes and background first-send', () => 
       startInBackground: false,
     })
     expect(snapshotDraftWorktreePlan('/repo')?.plan.startInBackground).toBe(false)
+  })
+
+  it('tracks draft first-send lock even when draftSession is null', () => {
+    expect(isDraftFirstSendLocked('/repo')).toBe(false)
+    const release = lockDraftForFirstSend('/repo')
+    expect(isDraftFirstSendLocked('/repo')).toBe(true)
+    release()
+    expect(isDraftFirstSendLocked('/repo')).toBe(false)
   })
 })

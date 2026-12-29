@@ -4,17 +4,17 @@ import * as FileSystem from 'effect/FileSystem'
 import { createLogger } from '../../logger'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { runGit } from '../../adapters/git/run-git'
-import { worktreePathExists } from '../../adapters/git/worktree-add'
+import { hasSubmodulesOrCustomFilters } from '../../adapters/git/worktree-fast-checkout-plan'
 import { asWorktreeMutation, throwIfGitAborted } from '../../adapters/git/worktree-git'
-import { managedWorktreeRoot } from './session-worktree-path'
+import { managedWorktreeRoots } from './session-worktree-path'
 
 const logger = createLogger('worktree-warm-pool')
 
-/** Returns the repository top-level when eligible for warm staging (no `.gitmodules`). */
-export async function resolveRootForPrewarm(projectPath: string) {
+/** Returns the repository top-level when eligible for warm staging (no submodules or custom filters). */
+export async function resolveRootForPrewarm(projectPath: string, targetCommit: string) {
   const topRes = await runGit(projectPath, ['rev-parse', '--show-toplevel'])
   const topLevel = topRes.code === 0 ? topRes.stdout.trim() : ''
-  if (!topLevel || (await worktreePathExists(topLevel, '.gitmodules'))) return null
+  if (!topLevel || (await hasSubmodulesOrCustomFilters(topLevel, targetCommit))) return null
   return topLevel
 }
 
@@ -88,35 +88,49 @@ export async function removePoolDirectory(projectPath: string, poolPath: string)
   }).catch(() => undefined)
 }
 
-/** Sweeps any orphaned `.warm-pool` worktrees left behind by an earlier process crash. */
+async function pruneOrphanGitDir(gitDir: string) {
+  await asWorktreeMutation([gitDir], async () => {
+    await runGit(gitDir, ['worktree', 'prune'])
+    return {
+      ok: true,
+      message: 'Pruned warm worktree.',
+      path: gitDir,
+    } satisfies GitWorktreeMutationResult
+  }).catch(() => undefined)
+}
+
+/** Sweeps any orphaned `.warm-pool` worktrees across default and custom managed roots. */
 export async function sweepOrphanedWarmPool(
   activePaths: ReadonlySet<string>,
   configuredRoot?: string | null,
 ) {
   const path = platformPath()
-  const warmRoot = path.join(managedWorktreeRoot(undefined, configuredRoot), '.warm-pool')
+  const roots = managedWorktreeRoots(undefined, configuredRoot)
   await runPlatformEffect(
     FileSystem.FileSystem.use((fs) =>
       Effect.gen(function* () {
-        if (!(yield* fs.exists(warmRoot))) return
-        for (const bucket of yield* fs.readDirectory(warmRoot)) {
-          const dir = path.join(warmRoot, bucket)
-          const entries = yield* fs.readDirectory(dir).pipe(Effect.catch(() => Effect.succeed([])))
-          for (const name of entries) {
-            const candidate = path.join(dir, name)
-            if (activePaths.has(candidate)) continue
-            const dotGit = yield* fs
-              .readFileString(path.join(candidate, '.git'))
-              .pipe(Effect.catch(() => Effect.succeed('')))
-            const match = /^gitdir:\s*(.+)$/mu.exec(dotGit)
-            yield* fs
-              .remove(candidate, { recursive: true, force: true })
-              .pipe(Effect.catch(() => Effect.void))
-            if (match?.[1]) {
-              const gitDir = path.resolve(match[1].trim(), '../..')
-              yield* Effect.promise(() => runGit(gitDir, ['worktree', 'prune'])).pipe(
-                Effect.catch(() => Effect.void),
-              )
+        for (const root of roots) {
+          const warmRoot = path.join(root, '.warm-pool')
+          if (!(yield* fs.exists(warmRoot))) continue
+          for (const bucket of yield* fs.readDirectory(warmRoot)) {
+            const dir = path.join(warmRoot, bucket)
+            const entries = yield* fs
+              .readDirectory(dir)
+              .pipe(Effect.catch(() => Effect.succeed([])))
+            for (const name of entries) {
+              const candidate = path.join(dir, name)
+              if (activePaths.has(candidate)) continue
+              const dotGit = yield* fs
+                .readFileString(path.join(candidate, '.git'))
+                .pipe(Effect.catch(() => Effect.succeed('')))
+              const match = /^gitdir:\s*(.+)$/mu.exec(dotGit)
+              yield* fs
+                .remove(candidate, { recursive: true, force: true })
+                .pipe(Effect.catch(() => Effect.void))
+              if (match?.[1]) {
+                const gitDir = path.resolve(candidate, match[1].trim(), '../..')
+                yield* Effect.promise(() => pruneOrphanGitDir(gitDir))
+              }
             }
           }
         }
