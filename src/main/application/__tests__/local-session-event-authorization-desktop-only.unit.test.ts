@@ -49,6 +49,13 @@ const DESKTOP_ONLY_EVENTS = [
     url: 'https://github.com/acme/app/pull/7',
     change: 'write',
   },
+  // #702: names an issue of a repository that may be private.
+  {
+    kind: 'issues-changed',
+    key: 'github:github.com/acme/app#42',
+    url: 'https://github.com/acme/app/issues/42',
+    change: 'write',
+  },
 ] satisfies readonly SessionHostEventEnvelope['payload'][]
 
 function envelope(payload: SessionHostEventEnvelope['payload']) {

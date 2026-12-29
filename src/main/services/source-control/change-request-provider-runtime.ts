@@ -79,6 +79,11 @@ export async function loadTanstackSourceDriver() {
   return (await liveTanstackSourceChangeRequests()).driver
 }
 
+/** The TanStack Source issue driver, loaded lazily with the same client. */
+export async function loadTanstackSourceIssueDriver() {
+  return (await liveTanstackSourceChangeRequests()).issueDriver
+}
+
 /** The account a TanStack Source token signs in as (`GET /api/v1/user`), or the host's refusal. */
 export async function tanstackSourceTokenLogin(
   host: string,
@@ -127,6 +132,19 @@ export async function loadGitlabDriver() {
         },
       )
   return (await liveGitlab).driver
+}
+
+export async function loadGitlabIssueDriver() {
+  liveGitlab ??= STANDALONE_CHANGE_REQUESTS
+    ? standaloneRefusal()
+    : loadGitlab().then(
+        (api) => api.createGitlabChangeRequests({ glab: runGlab }),
+        (error: unknown) => {
+          liveGitlab = null
+          throw error
+        },
+      )
+  return (await liveGitlab).issueDriver
 }
 
 /*

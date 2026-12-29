@@ -5,6 +5,7 @@ import { bumpChangeRequestCredentialEpoch } from '../../session-host/change-requ
 import { invalidateVcsStatus } from '../git/vcs-status-cache'
 import { tanstackSourceTokenLogin } from './change-request-provider-runtime'
 import { changeRequestService, githubTokenLogin } from './change-request-service-runtime'
+import { issueTrackerService } from './issue-tracker-service-runtime'
 import {
   type HostCredentialOverviewDeps,
   LIVE_HOST_CREDENTIAL_OVERVIEW_DEPS,
@@ -93,6 +94,7 @@ function forgettingChangeRequests<A extends { readonly ok: boolean }, E, R>(
         if (!result.ok) return
         bumpChangeRequestCredentialEpoch()
         changeRequestService().invalidateAll()
+        issueTrackerService().invalidateAll()
         invalidateVcsStatus()
       }),
     ),
@@ -122,6 +124,7 @@ export function refreshSourceControlStatus(workingPath: string) {
     forgetRemoteRefProbes()
     bumpChangeRequestCredentialEpoch()
     changeRequestService().invalidateAll()
+    issueTrackerService().invalidateAll()
     invalidateVcsStatus(workingPath)
     return undefined
   })
@@ -142,6 +145,7 @@ export function configureSourceControlOperation(request: SourceControlConfigureR
       bumpChangeRequestCredentialEpoch()
       invalidateVcsStatus()
       changeRequestService().invalidateAll()
+      issueTrackerService().invalidateAll()
     }
     return result
   }).pipe(Effect.uninterruptible)

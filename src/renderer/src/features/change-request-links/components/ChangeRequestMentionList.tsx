@@ -1,4 +1,6 @@
+import type { IssueStateReason } from '@shared/types/issue-tracker'
 import type { LinkedChangeRequestProviderId } from '@shared/types/linked-change-request'
+import { CheckCircle2, CircleDot } from 'lucide-react'
 import type { ComponentType } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -30,6 +32,45 @@ interface ChangeRequestMentionListProps {
   readonly onClose: () => void
 }
 
+function IssueGlyph({
+  state,
+  stateReason,
+}: {
+  readonly state: 'open' | 'closed' | null
+  readonly stateReason: IssueStateReason
+}) {
+  if (state === 'closed') {
+    const tone = stateReason === 'not-planned' ? 'text-neutral' : 'text-review'
+    return <CheckCircle2 aria-label="Closed issue" className={cn('size-3.5 shrink-0', tone)} />
+  }
+  return (
+    <CircleDot
+      aria-label={state === 'open' ? 'Open issue' : 'Issue'}
+      className={cn('size-3.5 shrink-0', state === 'open' ? 'text-success' : 'text-text-tertiary')}
+    />
+  )
+}
+
+function describeMentionRow(item: MentionCandidate) {
+  const isIssue = item.kind === 'issue'
+  const state = isIssue
+    ? item.state === 'closed'
+      ? 'Closed'
+      : item.state === 'open'
+        ? 'Open'
+        : null
+    : changeRequestStateLabel(item.state)
+  const numberLabel =
+    item.number === null
+      ? null
+      : isIssue
+        ? `#${String(item.number)}`
+        : changeRequestNumber(item.provider, item.number)
+  const trailing = item.linked ? 'Linked' : isIssue ? 'Issue' : item.author
+  const titleText = [item.title, state, item.author].filter(Boolean).join(' · ')
+  return { isIssue, state, numberLabel, trailing, titleText }
+}
+
 function MentionRow({
   item,
   highlighted,
@@ -39,13 +80,14 @@ function MentionRow({
   readonly highlighted: boolean
   readonly onSelect: (item: MentionCandidate) => void
 }) {
-  const state = changeRequestStateLabel(item.state)
+  const row = describeMentionRow(item)
   return (
     <Button
       variant="unstyled"
       type="button"
       data-highlighted={highlighted}
-      title={[item.title, state, item.author].filter(Boolean).join(' · ')}
+      data-mention-kind={item.kind}
+      title={row.titleText}
       className={cn(
         'flex min-h-8 w-full min-w-0 items-center gap-2 px-3 py-1.5 text-left text-sm',
         highlighted ? 'bg-bg-hover' : 'hover:bg-bg-hover',
@@ -55,17 +97,19 @@ function MentionRow({
         onSelect(item)
       }}
     >
-      <ChangeRequestStateGlyph state={item.state} {...(state ? { label: state } : {})} />
-      {item.number === null ? null : (
-        <span className="shrink-0 tabular-nums text-text-tertiary">
-          {changeRequestNumber(item.provider, item.number)}
-        </span>
+      {item.kind === 'issue' ? (
+        <IssueGlyph state={item.state} stateReason={item.stateReason} />
+      ) : (
+        <ChangeRequestStateGlyph state={item.state} {...(row.state ? { label: row.state } : {})} />
+      )}
+      {row.numberLabel === null ? null : (
+        <span className="shrink-0 tabular-nums text-text-tertiary">{row.numberLabel}</span>
       )}
       <span className="min-w-0 flex-1 truncate text-text-primary">{item.title}</span>
-      {item.linked ? (
-        <span className="shrink-0 text-xs text-text-tertiary">Linked</span>
-      ) : item.author === null ? null : (
-        <span className="max-w-24 shrink-0 truncate text-xs text-text-tertiary">{item.author}</span>
+      {row.trailing === null ? null : (
+        <span className="max-w-24 shrink-0 truncate text-xs text-text-tertiary">
+          {row.trailing}
+        </span>
       )}
     </Button>
   )

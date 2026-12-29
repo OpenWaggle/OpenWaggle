@@ -26,6 +26,7 @@ import {
   installChangeRequestSnapshotFollower,
   installLinkedChangeRequestRefresh,
 } from './application/linked-change-request-refresh'
+import { installLinkedIssueRefresh } from './application/linked-issue-refresh'
 import {
   type DiscoveredSessionCreator,
   runPiSessionDiscoveryBackground,
@@ -95,6 +96,7 @@ export function startHostBackgroundServices() {
     yield* installChangeRequestSnapshotFollower
     // Before any client: a new link is read once, and a window's list reads its stale links.
     yield* installLinkedChangeRequestRefresh
+    yield* installLinkedIssueRefresh
     // Before any client: its first readiness read can start the model download, which holds the
     // Host while it runs, long before the indexers' quiet start.
     yield* installSessionModelDownloadHold

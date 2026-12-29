@@ -5,6 +5,7 @@ import { browserPreviewApi } from './browser-preview-api'
 import { desktopNotificationsApi } from './desktop-notifications-api'
 import { invoke, on, scopedInvoke, send } from './electron-transport'
 import { linkedChangeRequestsApi } from './linked-change-requests-api'
+import { linkedIssuesApi } from './linked-issues-api'
 import { mcpApi } from './mcp-api'
 import { onboardingApi } from './onboarding-api'
 import { parallelWaggleApi } from './parallel-waggle-api'
@@ -203,6 +204,7 @@ export const api: OpenWaggleApi = {
   validateGitBranchName: git('branches:validate-name'),
   ...worktreesApi,
   ...linkedChangeRequestsApi,
+  ...linkedIssuesApi,
   getLocalVcsStatus: git('vcs-status:local'),
   getRemoteVcsStatus: git('vcs-status:remote'),
   runStackedGitAction: git('stacked-action:run'),

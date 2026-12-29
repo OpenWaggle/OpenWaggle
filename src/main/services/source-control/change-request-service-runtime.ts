@@ -116,6 +116,11 @@ export async function liveChangeRequestDrivers(api: GithubChangeRequestsApi) {
   return drivers
 }
 
+/** The live GitHub issue driver, sharing the same GitHub API client and credential resolver. */
+export async function liveGithubIssueDriver() {
+  return (await liveGithubChangeRequests()).issueDriver
+}
+
 /** The account a GitHub token signs in as, or GitHub's refusal; one request, never the token. */
 export async function githubTokenLogin(
   host: string,

@@ -14,7 +14,7 @@ import type { IdleCardSignalKind } from '../lib/idle-card-signal'
 import { PINNED_SHORTCUT_LIMIT } from '../lib/pinned-sessions'
 import { sessionLineagePresentation } from '../lib/session-lineage'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
-import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
+import { hasSessionLinkedRow, useSidebarChangeRequestStore } from '../state'
 import type { SidebarRowDisplayPrefs } from '../state/sidebar-view-fields'
 import { SessionRowChangeRequest } from './SessionRowChangeRequest'
 import { QueenSummaryPill, TelemetryGitLead, TelemetryLeadMarks } from './SessionRowTelemetryParts'
@@ -151,9 +151,7 @@ export function SessionRowTelemetryBar({
   const scheduledTaskName = useScheduledTaskLaunchedBy(String(session.id))
   const poppedOut = useIsSessionPoppedOut(session.id)
   const { muted } = useSessionNotificationMute(String(session.id))
-  const hasChangeRequest = useSidebarChangeRequestStore(
-    (state) => state.rows.has(session.id) || state.linked?.has(session.id) === true,
-  )
+  const hasChangeRequest = useSidebarChangeRequestStore((s) => hasSessionLinkedRow(s, session.id))
   const visibleBranches = useShownBranchCount(session)
   const { showPoppedOut, showEditWait, showUnsentDraft, showTerminals, suppressQueenAttention } =
     resolveTelemetryFlags(session, poppedOut, terminalCount, idleSignals)

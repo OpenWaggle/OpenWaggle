@@ -282,4 +282,16 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'main.lazy-modules.bytes', from: 11_993_088, to: 12_058_624 },
   { name: 'main.startup.modules', from: 5_424, to: 5_440 },
   { name: 'renderer.chat-surface.bytes', from: 933_888, to: 937_984 },
+  // Issue tracker foundation (#702 PR 6a): issue tracker registry seam, GitHub/GitLab/TanStack
+  // Source issue drivers (in the existing lazy driver modules), Migration 107 (`session_issue_links`),
+  // Local Session protocol revision 42 (`linked-issues:*`, `issue:*`, `issues:*`), deferred `issue_*`
+  // agent tools (in `pull-request-tools-module.js`), and lazy Session-side linked-issue UI. Initial
+  // bytes, chat-surface bytes, chat-ready counts, GUI/CLI startup bytes, and first-turn prefix stay
+  // unchanged; `renderer.assets.files` drops one quantum (572 -> 568).
+  { name: 'main.startup.host-node.bytes', from: 9_830_400, to: 9_895_936 },
+  { name: 'main.startup.modules', from: 5_440, to: 5_456 },
+  { name: 'main.lazy-modules.bytes', from: 12_058_624, to: 12_189_696 },
+  { name: 'preload.bytes', from: 28_416, to: 28_928 },
+  { name: 'renderer.assets.files', from: 572, to: 568 },
+  { name: 'renderer.assets.bytes', from: 21_692_416, to: 21_757_952 },
 ]

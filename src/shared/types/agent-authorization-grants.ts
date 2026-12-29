@@ -57,6 +57,17 @@ export interface AgentAuthorizationScopeKey {
  */
 export const PULL_REQUEST_REQUESTER_ID = 'openwaggle:pull-requests'
 
+/**
+ * The requester every issue write asks under. Like pull request writes, its standing approvals are
+ * kept on this machine only (ADR 0101), never in the project's shared settings file.
+ */
+export const ISSUE_REQUESTER_ID = 'openwaggle:issues'
+
+/** Requesters whose standing approvals are kept on this machine only (ADR 0101). */
+export function isMachineOnlyAuthorizationRequester(requesterId: string) {
+  return requesterId === PULL_REQUEST_REQUESTER_ID || requesterId === ISSUE_REQUESTER_ID
+}
+
 /** A persisted grant, with the moment it was given so Settings can show it. */
 export interface ScopedAuthorizationGrant extends AgentAuthorizationScopeKey {
   readonly grantedAt: number

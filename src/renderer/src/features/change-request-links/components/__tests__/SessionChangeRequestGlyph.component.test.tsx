@@ -24,6 +24,16 @@ vi.mock('@/queries/linked-change-requests', () => ({
   useLinkedChangeRequestSummaries: () => ({ rows: new Map(), truncated: false, loaded: false }),
 }))
 
+vi.mock('@/queries/linked-issues', () => ({
+  useSessionLinkedIssues: () => ({ issues: [], loaded: true, error: null }),
+  useLinkedIssueSummaries: () => ({
+    rows: new Map(),
+    truncated: false,
+    loaded: false,
+    failed: false,
+  }),
+}))
+
 vi.mock('@/features/session-summary/components', () => ({
   openChangeRequestAtDestination: openAtDestination,
 }))

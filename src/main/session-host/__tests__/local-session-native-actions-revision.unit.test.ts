@@ -21,7 +21,7 @@ describe('native actions wire contract', () => {
         ],
       },
     })
-    expect(supportedRevisionsForCommand(payload)).toEqual([41])
+    expect(supportedRevisionsForCommand(payload)).toEqual([42])
     expect(() => decodeLocalSessionCommandPayloadForRevision(payload, 16)).toThrow(/revision 17/)
     expect(decodeLocalSessionCommandPayloadForRevision(payload, 17)).toEqual(payload)
   })

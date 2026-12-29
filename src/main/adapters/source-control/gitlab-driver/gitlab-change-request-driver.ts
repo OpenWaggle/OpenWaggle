@@ -9,6 +9,7 @@ import { createGitlabApi, type GitlabApi } from './gitlab-api-client'
 import { createAccountNamer } from './gitlab-api-refusal'
 import { createHostFields } from './gitlab-api-fields'
 import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from './gitlab-capabilities'
+import { createGitlabIssueDriver } from './gitlab-issue-driver'
 import { runAction } from './gitlab-driver-actions'
 import { readActivity } from './gitlab-driver-activity'
 import { readCheckLogs, rerunChecks } from './gitlab-driver-check-runs'
@@ -140,5 +141,6 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
     forkParent: on('forkParent', readForkParent),
     findForForkHead: on('findForForkHead', findForForkHead),
   }
-  return { driver }
+  const issueDriver = createGitlabIssueDriver(options)
+  return { driver, issueDriver }
 }

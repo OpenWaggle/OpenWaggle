@@ -143,6 +143,12 @@ const eventPayloadSchema = Schema.Union([
     change: Schema.Literals(['read', 'write']),
   }),
   Schema.Struct({
+    kind: Schema.Literal('issues-changed'),
+    key: Schema.String,
+    url: Schema.String,
+    change: Schema.Literals(['read', 'write', 'create']),
+  }),
+  Schema.Struct({
     kind: Schema.Literal('parallel-waggle-group-changed'),
     event: parallelWaggleGroupEventExactSchema,
   }),
@@ -167,6 +173,7 @@ const eventPayloadSchema = Schema.Union([
     operation: Schema.String,
   }),
   sessionEvent('session-change-requests-changed', {}),
+  sessionEvent('session-issues-changed', {}),
   sessionEvent('session-list-changed', {
     change: Schema.Literals(['created', 'updated', 'archived', 'unarchived', 'deleted']),
   }),

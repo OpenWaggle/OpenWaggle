@@ -1,12 +1,6 @@
 import { match } from '@openwaggle/ts-match'
-import type { Static, TSchema } from 'typebox'
-import { Check, Errors } from 'typebox/value'
 import { pullRequestChecks } from './pull-request-tool-checks'
-import type {
-  PullRequestToolAnswer,
-  PullRequestToolCall,
-  PullRequestToolEnv,
-} from './pull-request-tool-context'
+import type { PullRequestToolCall, PullRequestToolEnv } from './pull-request-tool-context'
 import { createPullRequest } from './pull-request-tool-create'
 import { listPullRequests } from './pull-request-tool-list'
 import { mergePullRequest } from './pull-request-tool-merge'
@@ -14,6 +8,11 @@ import { readPullRequest } from './pull-request-tool-read'
 import { respondOnPullRequest, reviewPullRequest } from './pull-request-tool-respond'
 import { failed, toolOutput } from './pull-request-tool-result'
 import { updatePullRequest } from './pull-request-tool-update'
+import {
+  checkedToolArgs as checked,
+  validateToolArgs,
+  withoutNulls,
+} from './pull-request-tool-validation'
 import { watchPullRequest } from './pull-request-tool-watch'
 import { PULL_REQUEST_TOOL_PARAMETERS as SCHEMAS } from './pull-request-tools-parameters'
 
@@ -22,39 +21,6 @@ import { PULL_REQUEST_TOOL_PARAMETERS as SCHEMAS } from './pull-request-tools-pa
  * one entry for every tool. It checks the arguments, finds the Session's Workspace and runs the
  * tool's handler over the change-request service.
  */
-
-/**
- * Optional arguments some providers send as `null` mean "not given", at any depth: an object's
- * `null` properties are dropped, inside arrays too. An array keeps every element, so a `null` in a
- * list still fails the schema.
- */
-function withoutNulls(params: unknown): unknown {
-  if (Array.isArray(params)) return params.map(withoutNulls)
-  if (typeof params !== 'object' || params === null) return params
-  return Object.fromEntries(
-    Object.entries(params).flatMap(([key, value]) =>
-      value === null ? [] : [[key, withoutNulls(value)]],
-    ),
-  )
-}
-
-function invalidArguments(name: string, schema: TSchema, params: unknown) {
-  const details = [...Errors(schema, params)]
-    .map((error) => `${error.instancePath || 'arguments'}: ${error.message}`)
-    .join('; ')
-  return failed('invalid-target', `Invalid ${name} arguments: ${details}`)
-}
-
-/** Runs a handler with the arguments once they pass its tool's schema. */
-function checked<S extends TSchema>(
-  name: string,
-  schema: S,
-  params: unknown,
-  handler: (params: Static<S>) => Promise<PullRequestToolAnswer>,
-) {
-  if (!Check(schema, params)) return Promise.resolve(invalidArguments(name, schema, params))
-  return handler(params)
-}
 
 function handle(env: PullRequestToolEnv, params: unknown) {
   const { name } = env.call
@@ -93,8 +59,8 @@ function handle(env: PullRequestToolEnv, params: unknown) {
 
 async function answer(call: PullRequestToolCall) {
   const params = withoutNulls(call.params)
-  const schema: TSchema = SCHEMAS[call.name]
-  if (!Check(schema, params)) return invalidArguments(call.name, schema, params)
+  const invalid = validateToolArgs(call.name, SCHEMAS[call.name], params)
+  if (invalid !== null) return invalid
   const workspace = await call.workspace()
   if (!workspace) return failed('invalid-target', 'The Session no longer has an active Workspace.')
   const projectRoot =
@@ -146,3 +112,7 @@ export { checkoutChangeRequestWithGit } from '../../../services/git/change-reque
 export { fetchChangeRequestRef } from '../../../services/git/change-request-ref-fetch'
 /** The routing check of a push that presents a token (push-service.ts `pushResolvedRef`). */
 export { pushRoutingRefusal } from '../../../services/git/git-token-fetch'
+
+/** The agent's deferred `issue_*` tools and the Issues page's Host UI channels (#702 PR 6a). */
+export { runIssueTool } from '../issue-tools/issue-tools-api'
+export { runIssuePageChannel } from '../../../application/issue-page-channels'
