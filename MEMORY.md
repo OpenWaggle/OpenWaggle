@@ -46,19 +46,19 @@ Durable OpenWaggle project memory (technical only). Load only matching `.agents/
 - [`session-pop-out`](.agents/memory/session-pop-out.md): Session pop-out (ADR 0082): second window, `PopOutShell`, draft handover, held close.
 - [`visualization-check`](.agents/memory/visualization-check.md): Host Visualization check and fix (ADR 0111).
 - [`electron-shell`](.agents/memory/electron-shell.md): Electron startup, shell ports/adapters, packaging, native addons, hidden QA, visualizations, `dev:debug`.
-- [`persistence-and-migrations`](.agents/memory/persistence-and-migrations.md): adding a migration or touching SQLite schemas, settings keys or `src/main/services/database-*`.
-- [`release-and-ci`](.agents/memory/release-and-ci.md): touching `.github/workflows/`, release scripts, signing, updater artifacts or the commit policy.
-- [`ci-reliability`](.agents/memory/ci-reliability.md): a nightly, release or CI run is red or slow, or before changing a runner, cache, required check or the `main` ruleset: failure causes, flaky tests.
-- [`tooling`](.agents/memory/tooling.md): touching lint, format, TypeScript config, dependencies, repository standards or scripts.
-- [`testing`](.agents/memory/testing.md): writing or debugging tests: tiers, timeouts, fixtures, temp files, component tests.
-- [`main-bundle`](.agents/memory/main-bundle.md): main bundle: lazy modules (`scripts/vite/main-lazy-modules.ts`), Pi stand-ins, `check:main-bundle`, bundle smoke.
-- [`host-memory`](.agents/memory/host-memory.md): reading a Session's nodes, messages or Pi entries in the Host, touching the Pi session-file patch, or diagnosing Host memory.
-- [`performance`](.agents/memory/performance.md): measuring or budgeting performance: first-turn prefix, startup, benchmarks, probes.
-- [`website-and-docs`](.agents/memory/website-and-docs.md): touching `website/`, docs routing, screenshots, diagrams, schemas or SEO.
-- [`telemetry`](.agents/memory/telemetry.md): touching usage statistics, Sentry reports, provider attribution or Usage & Cost.
-- [`product-and-ux`](.agents/memory/product-and-ux.md): making product or UX decisions: Summary default, sidebar sections and pages (ADR 0093), naming Pi, Waggle scope.
-- [`windows`](.agents/memory/windows.md): touching Windows process startup (agent bash through Git Bash, `cmd.exe` lines, package runners) or startup paths.
-- [`memory-feature`](.agents/memory/memory-feature.md): touching Memory (#622): Notes, the provider port, Comb, `save_note`, or a Run's opening notes.
+- [`persistence-and-migrations`](.agents/memory/persistence-and-migrations.md): migrations, SQLite schemas, settings keys, `src/main/services/database-*`.
+- [`release-and-ci`](.agents/memory/release-and-ci.md): `.github/workflows/`, release scripts, signing, updater artifacts, commit policy.
+- [`ci-reliability`](.agents/memory/ci-reliability.md): red/slow CI or nightly/release runs, runners, caches, required checks, `main` ruleset, flaky tests.
+- [`tooling`](.agents/memory/tooling.md): lint, format, TypeScript config, dependencies, repository standards, scripts.
+- [`testing`](.agents/memory/testing.md): tests: tiers, timeouts, fixtures, temp files, component tests.
+- [`main-bundle`](.agents/memory/main-bundle.md): lazy modules (`scripts/vite/main-lazy-modules.ts`), Pi stand-ins, `check:main-bundle`, bundle smoke.
+- [`host-memory`](.agents/memory/host-memory.md): Session nodes/messages/Pi entries in Host, Pi session-file patch, Host memory.
+- [`performance`](.agents/memory/performance.md): budgets, first-turn prefix, startup, benchmarks, probes.
+- [`website-and-docs`](.agents/memory/website-and-docs.md): `website/`, docs routing, screenshots, diagrams, schemas, SEO.
+- [`telemetry`](.agents/memory/telemetry.md): usage statistics, Sentry reports, provider attribution, Usage & Cost.
+- [`product-and-ux`](.agents/memory/product-and-ux.md): Summary default, sidebar sections/pages (ADR 0093), naming Pi, Waggle scope.
+- [`windows`](.agents/memory/windows.md): Windows process startup (Git Bash, `cmd.exe`, package runners) and startup paths.
+- [`memory-feature`](.agents/memory/memory-feature.md): Memory (#622): Notes, provider port, Comb, `save_note`, Run opening notes.
 - [`archive`](.agents/memory/archive.md): never by default; only for history of removed code paths.
 
 ## Adding memory
