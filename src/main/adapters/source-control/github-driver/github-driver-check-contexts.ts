@@ -14,15 +14,20 @@ const STATUS_PREFIX = 'status:'
 const ACTIONS_APP = 'github-actions'
 
 /**
- * `isRequired` is asked for on github.com and `*.ghe.com` only: an Enterprise Server that lacks
- * it would refuse the whole query. The query must declare `$number`.
+ * `isRequired` and `pendingDeploymentRequest` are asked for on github.com and `*.ghe.com` only:
+ * an Enterprise Server that lacks one would refuse the whole query. The query must declare
+ * `$number`.
  */
 export function checkContextSelection(cloud: boolean) {
   const required = cloud ? 'isRequired(pullRequestNumber: $number)' : ''
+  const deployment = cloud
+    ? 'pendingDeploymentRequest { environment { name } reviewers { totalCount } }'
+    : ''
   return `
     __typename
     ... on CheckRun {
       databaseId name status conclusion detailsUrl startedAt completedAt title ${required}
+      ${deployment}
       checkSuite { app { slug } workflowRun { databaseId workflow { name } } }
     }
     ... on StatusContext { context state targetUrl description createdAt ${required} }`
@@ -41,6 +46,14 @@ export const CheckContextSchema = Schema.Struct({
   completedAt: nullableString,
   title: nullableString,
   isRequired: Schema.optionalKey(Schema.Boolean),
+  pendingDeploymentRequest: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.Struct({
+        environment: Schema.NullOr(Schema.Struct({ name: Schema.String })),
+        reviewers: Schema.NullOr(Schema.Struct({ totalCount: Schema.Number })),
+      }),
+    ),
+  ),
   checkSuite: Schema.optionalKey(
     Schema.NullOr(
       Schema.Struct({
@@ -65,7 +78,8 @@ export type GithubCheckContext = SchemaType<typeof CheckContextSchema>
 /** One check with what re-runs and logs need beside the contract's fields. */
 export interface GithubCheck {
   readonly check: ChangeRequestCheck
-  readonly kind: 'check-run' | 'status'
+  /** `workflow-run`: a run that waits for approval and has no check run yet (github-driver-workflow-runs.ts). */
+  readonly kind: 'check-run' | 'status' | 'workflow-run'
   /** The check run's id, which for GitHub Actions is also the job's id. */
   readonly checkRunId: number | null
   /** The Actions workflow run, when GitHub Actions ran the check. */
@@ -82,6 +96,8 @@ const CONCLUSIONS: ReadonlyMap<string, ChangeRequestCheckStatus> = new Map([
   ['CANCELLED', 'cancelled'],
   ['FAILURE', 'failed'],
   ['TIMED_OUT', 'failed'],
+  // An app asking for action on its own page (`detailsUrl`), not a workflow run waiting for a
+  // maintainer's approval: that run has no check run (github-driver-workflow-runs.ts).
   ['ACTION_REQUIRED', 'failed'],
   ['STARTUP_FAILURE', 'failed'],
   ['STALE', 'failed'],
@@ -100,6 +116,22 @@ function checkRunStatus(context: GithubCheckContext) {
     ? 'pending'
     : (CONCLUSIONS.get(context.conclusion ?? '') ?? 'unknown')
   return status
+}
+
+/**
+ * A job GitHub holds for a reviewer of its deployment environment: `WAITING` with reviewers. A
+ * `WAITING` job with none waits on the environment's timer, which ends on its own, so it runs.
+ */
+function environmentReview(context: GithubCheckContext) {
+  const request = context.pendingDeploymentRequest ?? null
+  if (context.status !== 'WAITING' || request === null) return {}
+  if ((request.reviewers?.totalCount ?? 0) === 0) return {}
+  return {
+    waitingOn: {
+      kind: 'environment-review' as const,
+      environment: request.environment?.name ?? null,
+    },
+  }
 }
 
 function optionalText(key: string, value: string | null | undefined) {
@@ -132,6 +164,7 @@ function fromCheckRun(context: GithubCheckContext) {
     ...optionalText('description', context.title),
     ...optionalText('startedAt', context.startedAt),
     ...optionalText('completedAt', context.completedAt),
+    ...environmentReview(context),
     hasLog: actions,
     rerunnable: actions && workflowRunId !== null,
   }

@@ -42,6 +42,15 @@ describe('the Provider credential access hint', () => {
       use: credential({ source: 'environment', account: null, environmentVariable: 'GH_TOKEN' }),
       hint: "OpenWaggle used GH_TOKEN from the Session Host's environment for github.com, which outranks the account picked for this repository in Settings > Connections > Source control. If another account can see it, change or unset GH_TOKEN.",
     },
+    // GitLab runs on glab's own sign-in: Settings picks no GitLab account (ADR 0109).
+    {
+      use: credential({ provider: 'gitlab', host: 'gitlab.example.test', account: 'mona' }),
+      hint: "OpenWaggle used the glab account mona for gitlab.example.test. GitLab calls use glab's own sign-in, which Settings does not change: if another account has access, run `glab auth login --hostname gitlab.example.test` as that account.",
+    },
+    {
+      use: credential({ provider: 'gitlab', host: 'gitlab.example.test', account: null }),
+      hint: 'glab named no account signed in to gitlab.example.test, so GitLab may have answered an anonymous caller. Run `glab auth login --hostname gitlab.example.test` as an account that has access.',
+    },
   ])('names the $use.source source and its account', ({ use, hint }) => {
     expect(providerCredentialAccessHint(use)).toBe(hint)
     expect(providerCredentialAccessHint(use)).not.toContain('gho_secret')

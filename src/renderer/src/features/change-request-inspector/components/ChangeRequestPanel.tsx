@@ -4,7 +4,7 @@ import {
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
 import { GitPullRequest, RefreshCw, X } from 'lucide-react'
-import { useState } from 'react'
+import { useRef } from 'react'
 import {
   ChangeRequestWatchToggle,
   SourceControlAttentionNotice,
@@ -18,8 +18,16 @@ import { retryTime } from '../model/change-request-time'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestPanelContent } from './ChangeRequestPanelContent'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
+import { InspectorFocusContext } from './inspector-focus-landing'
 import { openOnLabel, providerName, providerOfUrl, requestNoun } from './inspector-links'
 import { type InspectorMarkdown, InspectorMarkdownContext } from './inspector-markdown'
+import { type InspectorUnlink, useInspectorUnlink } from './use-inspector-unlink'
+import {
+  type PendingTitleFocus,
+  usePendingTitleFocus,
+  useTitleFocusOnArrival,
+} from './use-pending-title-focus'
+import { useInspectorTab } from './use-inspector-tab'
 import { useReadRateLimit } from './use-read-rate-limit'
 import {
   type ChangeRequestPanelController,
@@ -179,6 +187,7 @@ interface BodyProps {
   readonly onTabChange: (tab: InspectorTab) => void
   readonly onSelectRequest: (url: string) => void
   readonly onOpenDiff: () => void
+  readonly unlink: InspectorUnlink | null
 }
 
 function ChangeRequestPanelBody({ controller, plainLink, ...content }: BodyProps) {
@@ -221,9 +230,11 @@ function useLinkedRequest(sessionId: string | null, requestUrl: string | null) {
 type BoundPanelProps = ChangeRequestPanelProps & {
   readonly tab: InspectorTab
   readonly onTabChange: (tab: InspectorTab) => void
+  /** Set when a switch from inside the panel should focus the next request's title. */
+  readonly titleFocus: PendingTitleFocus
 }
 
-function BoundChangeRequestPanel({ onClose, ...props }: BoundPanelProps) {
+function BoundChangeRequestPanel({ onClose, titleFocus, ...props }: BoundPanelProps) {
   const linked = useLinkedRequest(props.sessionId, props.requestUrl)
   // A plain link: no driver reads its host, so nothing is read.
   const plainLink = linked?.provider === null
@@ -234,10 +245,26 @@ function BoundChangeRequestPanel({ onClose, ...props }: BoundPanelProps) {
     open: props.open,
     plainLink,
   })
+  const unlink = useInspectorUnlink({
+    sessionId: props.sessionId,
+    linked,
+    panelOrder: controller.requests,
+    onSelectRequest: (url) => {
+      titleFocus.expect(url)
+      props.onSelectRequest(url)
+    },
+    onClose,
+  })
+  const section = useRef<HTMLElement>(null)
+  useTitleFocusOnArrival(section, props.requestUrl, titleFocus)
   // A source-control fix replaces the focused notice with the request itself.
   const bodyFocus = useFocusHandoff<HTMLDivElement>({ target: REQUEST_TITLE_SELECTOR })
   return (
-    <section className="flex size-full min-h-0 flex-col bg-diff-bg" aria-label="Change request">
+    <section
+      ref={section}
+      className="flex size-full min-h-0 flex-col bg-diff-bg"
+      aria-label="Change request"
+    >
       <ChangeRequestPanelHeader
         controller={controller}
         sessionId={props.sessionId}
@@ -253,6 +280,7 @@ function BoundChangeRequestPanel({ onClose, ...props }: BoundPanelProps) {
           onTabChange={props.onTabChange}
           onSelectRequest={props.onSelectRequest}
           onOpenDiff={props.onOpenDiff}
+          unlink={unlink}
         />
       </div>
     </section>
@@ -260,22 +288,24 @@ function BoundChangeRequestPanel({ onClose, ...props }: BoundPanelProps) {
 }
 
 /**
- * The Change request inspector. The tab chosen for each request in each Session is kept while the
- * panel stays mounted, so switching requests and back returns to it, and another Session that
- * links the same request keeps its own.
+ * The Change request inspector. Its tab per request and Session, and a place it was asked to open
+ * at, live in `useInspectorTab`.
  */
 export function ChangeRequestPanel(props: ChangeRequestPanelProps) {
-  const [tabs, setTabs] = useState<ReadonlyMap<string, InspectorTab>>(() => new Map())
   const identity = JSON.stringify([props.sessionId, props.workingPath, props.requestUrl])
-  const tabKey = JSON.stringify([props.sessionId, props.requestUrl])
+  const titleFocus = usePendingTitleFocus()
+  const { focus, tab, onTabChange } = useInspectorTab(props.sessionId, props.requestUrl)
   return (
     <InspectorMarkdownContext value={props.markdown}>
-      <BoundChangeRequestPanel
-        key={identity}
-        {...props}
-        tab={tabs.get(tabKey) ?? 'overview'}
-        onTabChange={(tab) => setTabs(new Map([...tabs, [tabKey, tab]]))}
-      />
+      <InspectorFocusContext value={focus}>
+        <BoundChangeRequestPanel
+          key={identity}
+          {...props}
+          titleFocus={titleFocus}
+          tab={tab}
+          onTabChange={onTabChange}
+        />
+      </InspectorFocusContext>
     </InspectorMarkdownContext>
   )
 }

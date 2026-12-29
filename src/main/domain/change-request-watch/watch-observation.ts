@@ -7,6 +7,7 @@ import type {
   ChangeRequestTarget,
 } from '@shared/types/change-request-driver'
 import type {
+  ChangeRequestCheck,
   ChangeRequestCheckLog,
   ChangeRequestChecks,
   ChangeRequestDetail,
@@ -65,6 +66,8 @@ export interface WatchCheck {
   readonly url: string | null
   /** Null when the host did not say. */
   readonly required: boolean | null
+  /** Set when the check waits on a person, not on a runner. */
+  readonly waitingOn?: NonNullable<ChangeRequestCheck['waitingOn']>
 }
 
 export interface WatchComment {
@@ -145,6 +148,7 @@ async function readChecks(reads: WatchReads, target: ChangeRequestTarget, fresh:
           status: check.status,
           url: check.url,
           required: check.required ?? null,
+          ...(check.waitingOn === undefined ? {} : { waitingOn: check.waitingOn }),
         }
         return value
       }),

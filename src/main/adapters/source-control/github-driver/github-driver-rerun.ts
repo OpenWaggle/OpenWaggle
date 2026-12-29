@@ -6,6 +6,7 @@ import { readGithubChecks, selectChecks } from './github-driver-checks'
 import { ACCOUNT_FAILURES } from '../change-request-driver-support'
 import { type GithubSession, ok, repoPath } from './github-driver-context'
 import { IgnoredBody } from './github-driver-schemas'
+import { WAITING_RUN_NOTE } from './github-driver-workflow-runs'
 
 /*
  * Re-runs of GitHub Actions jobs. Selected jobs that failed are re-run as their workflow run's
@@ -25,6 +26,7 @@ function notRerunnable(entry: GithubCheck) {
   if (entry.kind === 'status') {
     return 'A commit status is set by an outside service; re-run it there.'
   }
+  if (entry.kind === 'workflow-run') return WAITING_RUN_NOTE
   if (!entry.actions || entry.workflowRunId === null || entry.checkRunId === null) {
     return 'This check did not run on GitHub Actions; re-run it from its own page.'
   }

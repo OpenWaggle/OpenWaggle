@@ -73,7 +73,7 @@ function view(request: LinkedChangeRequestGlyph, overrides: Partial<LinkedChange
     title: request.title,
     state: request.state,
     draft: false,
-    checks: { state: 'none', passed: 0, failed: 0, pending: 0, failedNames: [] },
+    checks: { state: 'none', passed: 0, failed: 0, pending: 0, waiting: 0, failedNames: [] },
     reviewDecision: request.reviewDecision,
     unresolvedCommentCount: 0,
     source: 'person',
@@ -86,7 +86,7 @@ function view(request: LinkedChangeRequestGlyph, overrides: Partial<LinkedChange
   return result
 }
 
-const host = { openInApp: vi.fn(async () => undefined), showError: vi.fn() }
+const host = { openInApp: vi.fn(async () => undefined), copyLink: vi.fn(), showError: vi.fn() }
 
 function renderGlyph(row: SessionChangeRequestRow, detailed = false) {
   useSidebarChangeRequestStore.getState().setRows(new Map([[SESSION, row]]), host)
@@ -133,11 +133,33 @@ describe('SessionChangeRequestGlyph', () => {
     expect(document.querySelector('[data-qa="sidebar-row-change-request-mark"]')).not.toBeNull()
   })
 
+  // SessionChangeRequestCardDetails.tsx said "2 checks running" of a run waiting for approval.
+  it('says in the card which checks wait for approval, with no mark on the row', () => {
+    const main = glyph()
+    linked.requests = [
+      view(main, {
+        checks: { state: 'pending', passed: 3, failed: 0, pending: 2, waiting: 1, failedNames: [] },
+      }),
+    ]
+    renderGlyph(changeRequestRow(main))
+
+    expect(document.querySelector('[data-qa="sidebar-row-change-request-mark"]')).toBeNull()
+    const card = openCard()
+    expect(card.textContent).toContain('1 check waiting for approval, 1 running')
+  })
+
   it('says nothing of the failed checks of a merged request, on the row or in the card', () => {
     const merged = glyph({ state: 'merged', failedChecks: 2 })
     linked.requests = [
       view(merged, {
-        checks: { state: 'failing', passed: 3, failed: 2, pending: 0, failedNames: ['lint'] },
+        checks: {
+          state: 'failing',
+          passed: 3,
+          failed: 2,
+          pending: 0,
+          waiting: 0,
+          failedNames: ['lint'],
+        },
       }),
     ]
     renderGlyph(changeRequestRow(merged))
@@ -158,7 +180,14 @@ describe('SessionChangeRequestGlyph', () => {
     })
     linked.requests = [
       view(main, {
-        checks: { state: 'failing', passed: 4, failed: 1, pending: 0, failedNames: ['lint'] },
+        checks: {
+          state: 'failing',
+          passed: 4,
+          failed: 1,
+          pending: 0,
+          waiting: 0,
+          failedNames: ['lint'],
+        },
         unresolvedCommentCount: 3,
       }),
     ]
@@ -177,7 +206,7 @@ describe('SessionChangeRequestGlyph', () => {
     ).toBeVisible()
     expect(first.getByText('Changes requested')).toBeVisible()
     expect(first.getByText('1 of 5 checks failed')).toBeVisible()
-    expect(first.getByText(': lint')).toBeVisible()
+    expect(first.getByRole('button', { name: 'lint' })).toBeVisible()
     expect(first.getByText('3 unresolved comments')).toBeVisible()
 
     const second = within(secondItem)

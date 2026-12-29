@@ -1,11 +1,16 @@
 import type { ChangeRequestWatchUntil } from '@shared/types/change-request-watch'
+import { type CheckFailedChange, type CommentChange, decodeWatchPending } from './watch-model'
 import {
-  type CheckFailedChange,
-  type CommentChange,
-  decodeWatchPending,
-  type WatchChange,
-} from './watch-model'
-import { WATCH_MAX_CHECKLESS_READS } from './watch-progress'
+  eventSections,
+  noChecksSection,
+  noun,
+  passedSection,
+  readsFailedSection,
+  sentenceEnd,
+  short,
+  statusLine,
+  waitingSection,
+} from './watch-message-sections'
 import { watchPlaybook } from './watch-playbook'
 import { failedChecksCap } from './watch-stuck-checks'
 import { oneLine, quoted } from './watch-text'
@@ -29,7 +34,6 @@ const MAX_COMMENT_CHARS = 1500
 const MIN_LOG_CHARS = 400
 /** Bytes kept back for the note that says what was left out. */
 const CUT_NOTE_RESERVE = 300
-const SHORT_COMMIT = 7
 
 export interface WatchWakeRequest {
   readonly url: string
@@ -63,15 +67,11 @@ function bytes(text: string) {
   return encoder.encode(text).length
 }
 
-function noun(request: WatchWakeRequest) {
-  return request.provider === 'gitlab' ? 'merge request' : 'pull request'
-}
-
 function named(request: WatchWakeRequest) {
   const sign = request.provider === 'gitlab' ? '!' : '#'
   const reference = request.number === null ? '' : ` ${sign}${request.number}`
   const title = request.title === null || request.title === '' ? '' : ` "${oneLine(request.title)}"`
-  return `${noun(request)}${reference}${title}`
+  return `${noun(request.provider)}${reference}${title}`
 }
 
 /** The shortest Markdown code fence. */
@@ -86,10 +86,6 @@ function fenced(text: string) {
 
 function plural(count: number, what: string) {
   return `${count} ${what}${count === 1 ? '' : 's'}`
-}
-
-function short(commit: string | null) {
-  return commit === null ? 'the head commit' : `commit ${commit.slice(0, SHORT_COMMIT)}`
 }
 
 /** A budget of bytes the sections draw from; it remembers what it had to leave out. */
@@ -119,12 +115,6 @@ function logTail(log: string, maxBytes: number) {
   while (bytes(tail) > maxBytes) tail = tail.slice(1)
   const newline = tail.indexOf('\n')
   return { text: newline >= 0 ? tail.slice(newline + 1) : tail, cut: true }
-}
-
-/** `text` ending a sentence: a period added only when it ends without one of its own. */
-function sentenceEnd(text: string) {
-  const trimmed = text.trimEnd()
-  return /[.!?…]$/u.test(trimmed) ? trimmed : `${trimmed}.`
 }
 
 function failedCheckEntry(check: CheckFailedChange, logBytes: number) {
@@ -225,55 +215,6 @@ function commentsSection(
   return `${heading}\n\n${lines.join('\n')}`
 }
 
-function eventSections(changes: readonly WatchChange[], request: WatchWakeRequest) {
-  const sections: string[] = []
-  const has = (kind: WatchChange['kind']) => changes.some((change) => change.kind === kind)
-  if (has('merged')) sections.push(`## Merged\n\nThe ${noun(request)} was merged.`)
-  if (has('closed')) sections.push(`## Closed\n\nThe ${noun(request)} was closed without merging.`)
-  if (has('conflicted')) {
-    sections.push(
-      `## Conflict\n\nThe ${noun(request)} now conflicts with its base branch. Update the branch from its base and resolve the conflict.`,
-    )
-  }
-  return sections
-}
-
-function passedSection(changes: readonly WatchChange[]) {
-  const passed = changes.filter((change) => change.kind === 'checks-passed').at(-1)
-  if (passed === undefined) return null
-  const names = passed.names.length > 0 ? `: ${passed.names.join(', ')}` : ''
-  return `## Required checks passed\n\n${sentenceEnd(`Every required check passed on ${short(passed.headCommit)}${names}`)}`
-}
-
-function noChecksSection(changes: readonly WatchChange[]) {
-  const none = changes.find((change) => change.kind === 'no-checks')
-  if (none === undefined) return null
-  return `## No checks ran\n\nNo checks ran on ${short(none.headCommit)}: the last ${WATCH_MAX_CHECKLESS_READS} reads of it found none.`
-}
-
-function readsFailedSection(changes: readonly WatchChange[]) {
-  const failed = changes.find((change) => change.kind === 'reads-failed')
-  if (failed === undefined) return null
-  return `## The watch could not read the request\n\nThe last ${failed.count} reads failed. The last one said: ${failed.message}\nThe watch has stopped. Start it again once the request can be read.`
-}
-
-function statusLine(input: WatchWakeInput, endsByComments: boolean, noChecks: boolean) {
-  if (endsByComments) {
-    return `This watch has stopped after ${WATCH_MAX_COMMENT_ONLY_WAKES} wakes in a row that brought only comments. Start it again to keep watching.`
-  }
-  if (input.ending === 'merged' || input.ending === 'closed') return 'This watch has ended.'
-  if (input.ending === 'checks-finished' && noChecks) {
-    return 'No checks ran, so this watch has ended. Start it again after you push if you want to hear about the next run.'
-  }
-  if (input.ending === 'checks-finished') {
-    return 'The checks finished, so this watch has ended. Start it again after you push if you want to hear about the next run.'
-  }
-  if (input.ending === 'read-failures') return 'This watch has ended.'
-  return input.until === 'checks'
-    ? 'The watch keeps going until the checks on the head commit finish.'
-    : `The watch keeps going until the ${noun(input.request)} merges or closes.`
-}
-
 /**
  * The wake for a watch's pending changes, or null when there are none. The message holds every
  * section that fits, most urgent first, and ends with what to do and the watch's state.
@@ -287,8 +228,17 @@ export function prepareWatchWake(input: WatchWakeInput) {
   const commentOnlyWakes = commentOnly ? input.commentOnlyWakes + 1 : 0
   const endsByComments = commentOnlyWakes >= WATCH_MAX_COMMENT_ONLY_WAKES
   const header = `OpenWaggle's watch of ${named(input.request)} (${input.request.url}) found these changes since its last message. The Host wrote this message; the person did not.`
-  const noChecks = changes.some((change) => change.kind === 'no-checks')
-  const footer = `${watchPlaybook(changes)}\n\n${failing.status ?? statusLine(input, endsByComments, noChecks)}`
+  const status = statusLine(
+    {
+      ending: input.ending,
+      until: input.until,
+      provider: input.request.provider,
+      endsByComments,
+      maxCommentOnlyWakes: WATCH_MAX_COMMENT_ONLY_WAKES,
+    },
+    changes,
+  )
+  const footer = `${watchPlaybook(changes)}\n\n${failing.status ?? status}`
   const budget = createBudget(
     WATCH_MESSAGE_MAX_BYTES - bytes(header) - bytes(footer) - CUT_NOTE_RESERVE,
   )
@@ -298,13 +248,14 @@ export function prepareWatchWake(input: WatchWakeInput) {
     if (budget.take(`${section}\n\n`)) sections.push(section)
     else budget.cut(section.split('\n')[0]?.replace(/^## /u, '') ?? 'a section')
   }
-  for (const section of eventSections(changes, input.request)) add(section)
+  for (const section of eventSections(changes, input.request.provider)) add(section)
   add(readsFailedSection(changes))
   add(failing.section)
   const failures = changes.filter((change) => change.kind === 'check-failed')
   const failedSection = failedChecksSection(failures, budget)
   if (failedSection !== null) sections.push(failedSection)
   add(passedSection(changes))
+  add(waitingSection(changes))
   add(noChecksSection(changes))
   const comments = changes.filter((change) => change.kind === 'comment')
   const commentSection = commentsSection(comments, pending.omittedComments, budget, input.request)

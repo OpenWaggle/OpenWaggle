@@ -129,6 +129,13 @@ export interface ChangeRequestCapabilities {
   readonly listChecks: boolean
   readonly checkLogs: boolean
   readonly rerunChecks: boolean
+  /**
+   * A person can approve the head's workflow runs that wait for a maintainer (a fork's, say), so
+   * they run. Only a window offers it; the agent never approves a run. Every driver declares it,
+   * but a Host from before it sends no such key, so a window reads it as optional
+   * (`use-change-request-abilities.ts`) and offers no approval then.
+   */
+  readonly approveWorkflowRuns: boolean
   /** Changed files with line counts, and one file's patch. */
   readonly diff: boolean
   /**
@@ -187,6 +194,7 @@ export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   listChecks: false,
   checkLogs: false,
   rerunChecks: false,
+  approveWorkflowRuns: false,
   diff: false,
   diffAtCommit: false,
   images: false,

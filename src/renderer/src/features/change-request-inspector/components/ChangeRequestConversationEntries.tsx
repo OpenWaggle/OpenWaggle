@@ -73,6 +73,8 @@ export function ConversationThread(
           variant="unstyled"
           className="flex min-h-9 min-w-0 flex-1 items-center gap-2 rounded-lg px-3 py-1.5 text-left text-xs hover:bg-bg-hover"
           aria-expanded={open}
+          data-thread-toggle={thread.id}
+          data-unresolved={thread.resolved ? undefined : ''}
           onClick={() => setOpen(!open)}
         >
           <ChevronRight

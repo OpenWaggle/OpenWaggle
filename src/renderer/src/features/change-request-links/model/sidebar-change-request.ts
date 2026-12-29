@@ -13,5 +13,7 @@ export interface SessionChangeRequestGlyphProps {
 export interface SidebarChangeRequestHost {
   /** Selects the Session with the request open in the Change request inspector. */
   readonly openInApp: (sessionId: SessionId, url: string) => Promise<unknown>
+  /** Copies the request's address, with the toast the Summary's "Copy link" shows. */
+  readonly copyLink: (url: string) => void
   readonly showError: (message: string) => void
 }

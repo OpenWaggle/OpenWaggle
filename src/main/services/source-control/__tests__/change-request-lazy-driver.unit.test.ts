@@ -43,6 +43,21 @@ describe('a driver registered before its module loads', () => {
     expect(checks).toHaveBeenCalledWith(TARGET)
   })
 
+  // The proxy had no approveWorkflowRuns, so effectiveCapabilities turned a declared approval off.
+  it('passes an approval of waiting workflow runs to the loaded driver', async () => {
+    const approveWorkflowRuns = vi.fn(async () => ok(null))
+    const capabilities = { ...DECLARED, approveWorkflowRuns: true }
+    const driver = lazyChangeRequestDriver({ id: 'gitlab', capabilities }, async () =>
+      fakeDriver({ id: 'gitlab', approveWorkflowRuns }),
+    )
+
+    expect(effectiveCapabilities(driver).approveWorkflowRuns).toBe(true)
+    await expect(
+      driver.approveWorkflowRuns?.(TARGET, { expectedHeadCommit: 'abc' }),
+    ).resolves.toEqual(ok(null))
+    expect(approveWorkflowRuns).toHaveBeenCalledWith(TARGET, { expectedHeadCommit: 'abc' })
+  })
+
   it('answers a failure when the module does not load, and tries again on the next call', async () => {
     const load = vi
       .fn<() => Promise<ReturnType<typeof fakeDriver>>>()

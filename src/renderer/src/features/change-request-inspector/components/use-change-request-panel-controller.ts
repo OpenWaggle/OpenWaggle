@@ -219,6 +219,8 @@ export function useChangeRequestPanelController(input: ChangeRequestPanelControl
     ...view,
     recheckSourceControl,
     refresh,
+    /** The Session the inspector belongs to, whose Composer "Ask the agent" adds a comment to. */
+    sessionId: input.sessionId,
     /** Session web-link owner, so the provider page opens wherever the user's links open. */
     ownerKey: input.sessionId ?? '',
     requestUrl: input.requestUrl,

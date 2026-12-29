@@ -189,8 +189,9 @@ describe.each(MODULES)('the emitted %s module', (_name, module, githubFiles) => 
 })
 
 describe('what the TanStack Source module takes from the startup graphs', () => {
-  // Its driver reads no credential text: the hint a refused request carries loads with the GitHub
-  // module (provider-credential-hint.ts), so the main bundle keeps no texts for it at start.
+  // Its driver reads no credential text: the hint a refused request carries
+  // (provider-credential-hint.ts) is copied into each driver module, so the main bundle keeps no
+  // texts for it at start.
   it('takes no credential texts from the main bundle', () => {
     expect(TANSTACK_SOURCE_LAZY_MODULE.peers?.sources).not.toContain(
       'src/main/services/source-control/provider-credential-text.ts',

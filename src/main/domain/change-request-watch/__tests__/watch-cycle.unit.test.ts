@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { WATCH_NO_CHECKS_MS } from '../watch-check-findings'
 import { prepareWatchWake } from '../watch-message'
 import { readWatchedChangeRequest } from '../watch-observation'
 import { WATCH_MAX_FAILED_READS, WATCH_POLL_MS } from '../watch-progress'
@@ -142,20 +143,25 @@ describe('Change request watch wakes', () => {
   })
 
   // Regression: a request with no checks kept a watch until checks reading for ever.
-  it('ends a watch until checks after four reads of one head find no checks', async () => {
+  it('ends a watch until checks once one head shows no checks for ten minutes', async () => {
     const request = fakeRequest()
     const harness = watchHarness('checks', request)
     expect((await harness.poll()).ending).toBeNull()
+    harness.advance(WATCH_NO_CHECKS_MS / 2)
     expect((await harness.poll()).ending).toBeNull()
+    // A new head starts the clock again.
     request.headCommit = 'bbbbbbb2'
     expect((await harness.poll()).ending).toBeNull()
+    harness.advance(WATCH_NO_CHECKS_MS - 1)
     expect((await harness.poll()).ending).toBeNull()
-    expect((await harness.poll()).ending).toBeNull()
+    harness.advance(1)
     expect((await harness.poll()).ending).toBe('checks-finished')
     const wake = harness.wake()
     expect(wake?.ends).toBe(true)
-    expect(wake?.text).toContain('## No checks ran\n\nNo checks ran on commit bbbbbbb')
-    expect(wake?.text).toContain('No checks ran, so this watch has ended.')
+    expect(wake?.text).toContain(
+      '## No checks started\n\nNo checks started on commit bbbbbbb in the 10 minutes after the watch first found it without any.',
+    )
+    expect(wake?.text).toContain('No checks started on the head commit, so this watch has ended.')
   })
 
   // Regression: CI log tails reached the message with the tokens pull_request_checks removes.

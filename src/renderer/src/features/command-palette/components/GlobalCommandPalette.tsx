@@ -12,7 +12,6 @@ import {
   useRunProjectAction,
 } from '@/features/project-actions'
 import { useSessionProjectPath } from '@/features/sessions/hooks'
-import { useRunningTerminalCounts } from '@/features/terminal'
 import { extensionContributionsQueryOptions } from '@/queries/extensions'
 import type { RightPanelSurfaceId } from '@/shared/lib/right-panel-surfaces'
 import { CommandDialog } from '@/shared/ui/CommandDialog'
@@ -20,6 +19,7 @@ import { TextInput } from '@/shared/ui/TextInput'
 import { useCommandListHighlight } from '../hooks/useCommandListHighlight'
 import { useGlobalCommandActions } from '../hooks/useGlobalCommandActions'
 import { useGlobalExtensionActions } from '../hooks/useGlobalExtensionActions'
+import { useSessionCommandItems } from '../hooks/useSessionCommandItems'
 import { usePopOutCommandItems } from '../hooks/usePopOutCommandItems'
 import { nextEnabledCommandIndex } from '../lib/command-palette-navigation'
 import {
@@ -32,7 +32,6 @@ import {
   type RightPanelSurfaceDisabledReason,
   showPanelSurface,
 } from '../lib/global-command-panel-items'
-import { createRecentSessionItems } from '../lib/recent-session-items'
 import type { CommandPaletteItem } from '../model'
 import { CommandPaletteListbox } from './CommandPaletteListbox'
 
@@ -108,9 +107,9 @@ export function GlobalCommandPalette({
     useGlobalCommandActions()
   const extensionActions = useGlobalExtensionActions({ projectPath, sessionId })
   const projectActionItems = useProjectActionItems(settings.shortcutRules, close)
-  const runningTerminalCounts = useRunningTerminalCounts()
   const popOutItems = usePopOutCommandItems(viewedSessionId, settings, actions.finish)
   const [query, setQuery] = useState('')
+  const sessionItems = useSessionCommandItems(sessions, actions, query)
   const { data: extensionContributions = null } = useQuery(
     extensionContributionsQueryOptions(projectPath ? [projectPath] : [], { sessionId }),
   )
@@ -141,7 +140,7 @@ export function GlobalCommandPalette({
       })
     },
   })
-  const items = [
+  const listed = [
     ...createCoreCommandItems(
       projectPath,
       settings,
@@ -156,9 +155,13 @@ export function GlobalCommandPalette({
     ...panelItems,
     ...projectActionItems,
     ...createRecentProjectItems(settings, sessions, actions),
-    ...createRecentSessionItems(sessions, actions, runningTerminalCounts),
-    ...extensionItems,
+    ...sessionItems.recent,
   ].filter((item) => itemMatches(item, query))
+  const items = [
+    ...listed,
+    ...sessionItems.linkedRequests(listed),
+    ...extensionItems.filter((item) => itemMatches(item, query)),
+  ]
   const { activeOptionId, boundedHighlightIndex, listboxId, listRef, setHighlightIndex } =
     useCommandListHighlight(items)
 

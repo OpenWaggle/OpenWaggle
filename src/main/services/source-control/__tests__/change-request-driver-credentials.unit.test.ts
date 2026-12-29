@@ -62,6 +62,24 @@ describe("the TanStack Source driver's credential", () => {
     expect(answer).toEqual({ ok: true, token: TOKEN, account: 'jdoe', source: 'cli' })
   })
 
+  // Issue #702 story 5: a 403 or 404 says which remembered account a read stood in for.
+  it('passes on the remembered account a read on the active src account stood in for', async () => {
+    const fellBack = credential('cli', null)
+    const { resolve } = resolving(
+      fellBack.ok
+        ? { ...fellBack, credential: { ...fellBack.credential, fellBackFrom: 'jdoe-acme' } }
+        : fellBack,
+    )
+
+    const answer = await tanstackSourceCredentialFor(resolve)({
+      host: HOST,
+      repository: REPOSITORY,
+      operation: 'read',
+    })
+
+    expect(answer).toMatchObject({ ok: true, account: 'jdoe', fellBackFrom: 'jdoe-acme' })
+  })
+
   it('names SRC_TOKEN, and learns the account of an environment token', async () => {
     const { resolve } = resolving(credential('environment', 'SRC_TOKEN'))
     const nameToken = vi.fn(async () => 'jdoe')

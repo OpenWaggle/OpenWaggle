@@ -2,7 +2,7 @@ import type {
   LinkedChangeRequestIdentity,
   LinkedChangeRequestProviderId,
 } from '@shared/types/linked-change-request'
-import { CircleCheck, CircleDashed, CircleX, Link2, MessageSquare } from 'lucide-react'
+import { CircleCheck, CircleDashed, CirclePause, CircleX, Link2, MessageSquare } from 'lucide-react'
 import type { ReactNode } from 'react'
 import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 import {
@@ -94,6 +94,18 @@ const CHECK_ICONS: Record<ChecksState, ReactNode> = {
   unknown: <CircleDashed aria-hidden="true" className={`${FACT_ICON} text-text-tertiary`} />,
 }
 
+const WAITING_ICON = <CirclePause aria-hidden="true" className={`${FACT_ICON} text-warning`} />
+
+/** Running checks, and those that wait for a person's approval (a workflow run's, say). */
+function pendingText(checks: LinkedChangeRequestView['checks']) {
+  const running = checks.pending - checks.waiting
+  return [
+    ...(checks.waiting > 0 ? [`${checks.waiting} waiting for approval`] : []),
+    ...(running > 0 ? [`${running} ${running === 1 ? 'check' : 'checks'} running`] : []),
+    `${checks.passed} passed`,
+  ].join(', ')
+}
+
 function checksText(checks: LinkedChangeRequestView['checks']) {
   const texts: Record<ChecksState, () => string> = {
     failing: () => {
@@ -101,7 +113,7 @@ function checksText(checks: LinkedChangeRequestView['checks']) {
       const names = checks.failedNames.length > 0 ? `: ${checks.failedNames.join(', ')}` : ''
       return `${checks.failed} of ${total} checks failed${names}`
     },
-    pending: () => `${checks.pending} checks running, ${checks.passed} passed`,
+    pending: () => pendingText(checks),
     passing: () => `${checks.passed} checks passed`,
     none: () => 'No checks',
     unknown: () => 'Checks not read yet',
@@ -150,7 +162,15 @@ export function LinkedRequestPreview({ view }: { readonly view: LinkedChangeRequ
       </p>
       <ul className="mt-2 flex flex-col gap-1 text-xs text-text-secondary">
         {checks === null ? null : (
-          <Fact icon={CHECK_ICONS[checks.state]}>{checksText(checks)}</Fact>
+          <Fact
+            icon={
+              checks.state === 'pending' && checks.waiting > 0
+                ? WAITING_ICON
+                : CHECK_ICONS[checks.state]
+            }
+          >
+            {checksText(checks)}
+          </Fact>
         )}
         {review === null ? null : (
           <Fact

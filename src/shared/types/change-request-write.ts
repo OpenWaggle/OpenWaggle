@@ -6,7 +6,8 @@ import type { SourceControlAttention } from './source-control'
 
 /*
  * The Pull requests page's writes (ADR 0108). The person is the actor: there is no approval card.
- * A write that cannot be undone (a merge, closing the request, deleting its branch) asks through
+ * A write that cannot be undone (a merge, closing the request, deleting its branch, approving
+ * workflow runs that run a contributor's code) asks through
  * a native confirmation in the desktop app's main process, after the Host checked it against a
  * fresh read. A merge and a review stay pinned to the head commit the person saw.
  */
@@ -19,6 +20,7 @@ export const CONFIRMED_CHANGE_REQUEST_WRITES = [
   'merge',
   'close',
   'delete-branch',
+  'approve-workflow-runs',
 ] as const satisfies readonly ChangeRequestWrite['action'][]
 
 /** A selected check the host did not re-run, and the host's reason. */

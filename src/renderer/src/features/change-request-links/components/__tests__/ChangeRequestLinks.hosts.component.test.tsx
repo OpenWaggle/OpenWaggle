@@ -33,7 +33,7 @@ function linkedView(url: string, provider: LinkedChangeRequestView['provider'], 
     title: 'Fix the widget',
     state: 'open',
     draft: false,
-    checks: { state: 'unknown', passed: 0, failed: 0, pending: 0, failedNames: [] },
+    checks: { state: 'unknown', passed: 0, failed: 0, pending: 0, waiting: 0, failedNames: [] },
     reviewDecision: null,
     unresolvedCommentCount: null,
     source: 'person',
@@ -117,5 +117,22 @@ describe('a request on each host', () => {
 
     expect(screen.getByTitle('acme/app')).toBeInTheDocument()
     expect(screen.getByTitle('src.acme.io/acme/api')).toBeInTheDocument()
+  })
+
+  // ChangeRequestPreviewCard.tsx said "2 checks running" of a run waiting for approval.
+  it('says which checks wait for approval apart from the running ones', () => {
+    const checks = {
+      state: 'pending',
+      passed: 3,
+      failed: 0,
+      pending: 2,
+      waiting: 1,
+      failedNames: [],
+    } as const
+    render(<LinkedRequestPreview view={{ ...linkedView(GITHUB_URL, 'github', 7), checks }} />)
+
+    expect(
+      screen.getByText('1 waiting for approval, 1 check running, 3 passed'),
+    ).toBeInTheDocument()
   })
 })

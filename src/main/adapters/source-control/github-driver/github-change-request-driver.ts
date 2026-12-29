@@ -43,6 +43,7 @@ import { findForForkHead, readDefaultBranch, readForkParent } from './github-dri
 import { rerunChecks } from './github-driver-rerun'
 import { readInvolvingViewer } from './github-driver-search'
 import { readViewedFiles, writeViewedFiles } from './github-driver-viewed'
+import { approveWorkflowRuns } from './github-driver-workflow-approval'
 
 /*
  * The GitHub driver of the change-request contract (ADR 0098), over the GitHub API client: GraphQL
@@ -64,6 +65,7 @@ export const GITHUB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   listChecks: true,
   checkLogs: true,
   rerunChecks: true,
+  approveWorkflowRuns: true,
   diff: true,
   diffAtCommit: true,
   commits: true,
@@ -152,6 +154,7 @@ export function createGithubChangeRequestDriver(given: GithubChangeRequestDriver
     checks: read(readChecks),
     checkLogs: read(readCheckLogs),
     rerunChecks: write(rerunChecks),
+    approveWorkflowRuns: write(approveWorkflowRuns),
     diffFiles: read(readDiffFiles),
     diffFilesAtCommit: read(atCommit.diffFiles),
     filePatchAtCommit: read(atCommit.filePatch),

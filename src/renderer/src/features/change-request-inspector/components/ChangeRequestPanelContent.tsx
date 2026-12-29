@@ -10,14 +10,15 @@ import { Select } from '@/shared/ui/Select'
 import { headBranchLabel } from '../model/head-branch'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestChecksPane } from './ChangeRequestChecksPane'
-import { ChangeRequestConversationTab } from './ChangeRequestConversationTab'
 import { ChangeRequestInspectorTabs } from './ChangeRequestInspectorTabs'
 import { ChangeRequestMergeControls } from './ChangeRequestMergeControls'
 import { ChangeRequestOverviewTab } from './ChangeRequestOverviewTab'
+import { InspectorConversation } from './InspectorConversation'
 import type { InspectorContext } from './inspector-links'
 import { useChangeRequestDetail } from '@/queries/change-request-page-sections'
 import { useChangeRequestAbilities } from './use-change-request-abilities'
 import type { ChangeRequestPanelController } from './use-change-request-panel-controller'
+import type { InspectorUnlink } from './use-inspector-unlink'
 
 /** The head branch of the request the inspector shows, with a fork's owner once its detail says. */
 function useHeadBranchLabel(details: VcsChangeRequestDetails) {
@@ -124,12 +125,15 @@ export function ChangeRequestPanelContent({
   onTabChange,
   onSelectRequest,
   onOpenDiff,
+  unlink,
 }: {
   readonly controller: ChangeRequestPanelController
   readonly tab: InspectorTab
   readonly onTabChange: (tab: InspectorTab) => void
   readonly onSelectRequest: (url: string) => void
   readonly onOpenDiff: () => void
+  /** "Unlink from session" for a request the Session links; null for any other. */
+  readonly unlink: InspectorUnlink | null
 }) {
   const selected = controller.selected
   if (!selected) return null
@@ -159,7 +163,13 @@ export function ChangeRequestPanelContent({
             return <InspectorChecks url={selected.url} context={context} />
           }
           if (shown === 'conversation') {
-            return <ChangeRequestConversationTab url={selected.url} context={context} />
+            return (
+              <InspectorConversation
+                url={selected.url}
+                context={context}
+                sessionId={controller.sessionId}
+              />
+            )
           }
           return (
             <ChangeRequestOverviewTab
@@ -168,7 +178,11 @@ export function ChangeRequestPanelContent({
               context={context}
               currentRef={controller.snapshot?.currentRef ?? null}
               mergeControls={(verdictId) => (
-                <ChangeRequestMergeControls controller={controller} verdictId={verdictId} />
+                <ChangeRequestMergeControls
+                  controller={controller}
+                  verdictId={verdictId}
+                  unlink={unlink}
+                />
               )}
               onOpenDiff={onOpenDiff}
             />

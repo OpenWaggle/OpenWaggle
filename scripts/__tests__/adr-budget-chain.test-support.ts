@@ -227,4 +227,8 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
     to: 10_354_688,
   })),
   { name: 'main.startup.modules', from: 5_392, to: 5_408 },
+  // Parity fixes (#792, part of #702): the Session picker that pages the Host, the inspector's ⋯
+  // menu, the merge controls and the workflow approval bar, all in lazy chunks (+31,926 bytes over
+  // main 5c890df6e, which measures 21,539,496).
+  { name: 'renderer.assets.bytes', from: 21_561_344, to: 21_626_880 },
 ]

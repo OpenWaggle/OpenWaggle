@@ -59,3 +59,42 @@ describe('the header’s Reviewers', () => {
     expect(screen.getByText('None')).toBeInTheDocument()
   })
 })
+
+describe('the header’s Merge line', () => {
+  // DetailFacts drew a clear verdict as "Nothing blocks a merge." alone and dropped its notes,
+  // so two runs waiting for approval went unsaid.
+  it('notes the workflow runs that wait for approval beside a clear verdict', async () => {
+    const waitingOn = { kind: 'workflow-approval' as const, author: 'mona' }
+    const page: ChangeRequestPageDetail = {
+      ...PAGE_DETAIL,
+      capabilities: { ...PAGE_DETAIL.capabilities, activity: false, checks: false },
+      detail: {
+        ...PAGE_DETAIL.detail,
+        reviewDecision: 'approved',
+        merge: { allowed: true, reason: null, methods: ['squash'] },
+        checks: [
+          { name: 'CI', status: 'pending', url: null, waitingOn },
+          { name: 'Performance Gate', status: 'pending', url: null, waitingOn },
+        ],
+      },
+    }
+    mocks.readChangeRequest.mockImplementation(answerSectionWith(page))
+    await renderInMemoryRouter(
+      <QueryClientProvider client={createRendererQueryClient()}>
+        <ChangeRequestDetail
+          url={REQUEST_URL}
+          onClose={vi.fn()}
+          listHidden={false}
+          onToggleList={vi.fn()}
+        />
+      </QueryClientProvider>,
+    )
+
+    expect(await screen.findByText('Nothing blocks a merge.')).toBeInTheDocument()
+    expect(
+      screen.getByText(
+        '2 workflow runs wait for approval; the checks they start are not counted yet.',
+      ),
+    ).toBeInTheDocument()
+  })
+})

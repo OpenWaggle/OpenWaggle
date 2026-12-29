@@ -80,6 +80,36 @@ describe('The Session Summary pull requests', () => {
     expect(open.openInInspector).toHaveBeenCalledOnce()
   })
 
+  // linked-change-request-presentation.ts counted a run waiting for approval as running.
+  it('says how many checks wait for approval apart from the running ones', async () => {
+    const snapshot = link().snapshot
+    if (snapshot === null) throw new Error('the fixture has a snapshot')
+    const checks = { passed: 3, failed: 0, pending: 2, waiting: 1, failedNames: [] }
+    mocks.listLinkedChangeRequests.mockResolvedValue([link({ snapshot: { ...snapshot, checks } })])
+    renderSection()
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Fix flaky worktree removal test, #52, Open, 1 check waiting for approval, 1 check running, 3 checks passed, Review required, 1 unresolved comment',
+      }),
+    ).toBeInTheDocument()
+  })
+
+  // linked-change-request-presentation.ts drew the running fact's short text from pending, so
+  // the narrow row showed 5 running beside 2 waiting when 3 were running.
+  it('draws the running count without the waiting checks on the narrow row', async () => {
+    const snapshot = link().snapshot
+    if (snapshot === null) throw new Error('the fixture has a snapshot')
+    const checks = { passed: 4, failed: 0, pending: 5, waiting: 2, failedNames: [] }
+    mocks.listLinkedChangeRequests.mockResolvedValue([link({ snapshot: { ...snapshot, checks } })])
+    renderSection()
+
+    const row = await screen.findByRole('button', { name: /3 checks running/u })
+    expect(within(row).getByText('2')).toBeInTheDocument()
+    expect(within(row).getByText('3')).toBeInTheDocument()
+    expect(within(row).queryByText('5')).toBeNull()
+  })
+
   it("starts a watch from the eye and shows the Host's refusal beside it", async () => {
     const user = userEvent.setup()
     const refusal = 'This request already merged, so there is nothing to watch.'

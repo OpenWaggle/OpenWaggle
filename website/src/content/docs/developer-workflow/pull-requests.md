@@ -32,13 +32,26 @@ Click the request's row under **Pull requests** in the Summary, or in the **Link
 
 A tab shows only when the request's host can read that part. **Overview** is always there.
 
-- **Overview** says what blocks a merge, one sentence each: conflicts, a required check that failed or is still running, a missing approval or a request for changes, and draft status. A check that fails but is not required does not block the merge, and the Overview says so. When the host refuses a merge, the Overview gives the host's reason, or says the host has not given one, and **Merge** stays off. If the host does not say which checks are required, a failed check may block the merge, and the Overview says that only when nothing else explains the refusal. Below are the merge controls, the author, the review state and the head commit, and the changed files with **Open in Changes**, which shows the branch diff in the Changes panel when the session has that branch checked out.
-- **Checks** lists every check on the head commit, grouped as failed, running, passed and skipped, with failed checks first and their summary in full. Each check says whether it is required and how long it took, and its icon opens it on the provider's site. Where the host keeps them, you can read the end of a check's log and re-run checks, as in the page's [Checks tab](/docs/using-openwaggle/pull-requests-page#checks-and-commits). The tab's label counts the failed checks.
+- **Overview** says what blocks a merge, one sentence each: conflicts, a required check that failed, is still running or waits for an environment's reviewer, a missing approval or a request for changes, and draft status. Workflow runs that wait for approval get a note, since the checks they start are not counted yet. A check that fails but is not required does not block the merge, and the Overview says so. When the host refuses a merge, the Overview gives the host's reason, or says the host has not given one, and **Merge** stays off. If the host does not say which checks are required, a failed check may block the merge, and the Overview says that only when nothing else explains the refusal. Below are the merge controls, the author, the review state and the head commit, and the changed files with **Open in Changes**, which shows the branch diff in the Changes panel when the session has that branch checked out.
+- **Checks** lists every check on the head commit, grouped as failed, waiting for approval, running, passed and skipped, with failed checks first and their summary in full. Each check says whether it is required and how long it took, and its icon opens it on the provider's site. Where the host keeps them, you can read the end of a check's log and re-run checks and approve workflow runs that wait for a maintainer, as in the page's [Checks tab](/docs/using-openwaggle/pull-requests-page#checks-and-commits). The tab's label counts the failed checks.
 - **Conversation** lists comments, reviews and review threads, oldest first, with their Markdown text. Resolved threads start folded. Each entry opens on the provider's site. You can also comment, reply, resolve threads, react and edit your own comments there, as [the conversation](/docs/using-openwaggle/pull-requests-page#the-conversation) on the page describes. TanStack Source has no reactions. The tab's label counts the unresolved threads.
 
 The checks and the conversation update when OpenWaggle learns the request changed. The rest of the inspector does not refresh by itself, so refresh it when you want the latest state. When the host limits how often OpenWaggle reads, the tab says when you can try again and shows **Try again** from that time on. Until then the refresh button is off, and hovering it shows the time.
 
 **Open on GitHub**, **Open on GitLab** or **Open on TanStack Source** opens the request on the provider's site. When the provider says the request can merge, the **Overview** offers its merge methods: on GitHub, those of merge, squash and rebase that the repository allows; on GitLab, merge or squash as the project allows. On TanStack Source it offers all three, since Source does not say which the repository takes, and a method the repository refuses, such as a merge commit where history must stay linear, gets Source's refusal when you merge. OpenWaggle asks you to confirm, checks the request and its head commit again, and then sends the merge to the provider. When the merge is off, the **Overview** says what blocks it, such as a provider rule that the checks and reviews do not explain. A merged or closed request shows no merge controls and no mergeability.
+
+The **…** button beside **Merge**, **More actions for this pull request** (**More actions for this merge request**), holds the request's other changes. When the request cannot merge, or is merged or closed, it sits beside the button that opens the request on the provider's site. It offers what the host and your permissions allow, as [on the Pull requests page](/docs/using-openwaggle/pull-requests-page#change-a-request):
+
+- **Merge when checks pass** when the repository allows auto-merge, and **Turn off auto-merge** once it is on. If someone pushed since the inspector read the request, OpenWaggle turns nothing on and tells you to look at the new commits on the provider's site.
+- **Mark ready for review** on a draft, and **Convert to draft** on an open request.
+- **Update branch with a merge** and **Update branch by rebase**, when the base branch has commits the request lacks.
+- **Close pull request**, and **Reopen pull request** once it is closed.
+- **Delete branch**, once the request is merged or closed.
+- **Unlink from session**, or **Unlink and stop watching** when the session [watches the request](#watch-a-request). It asks nothing. The inspector then shows the session's next request, or closes when none is left.
+
+OpenWaggle asks you to confirm before it closes a request or deletes its branch. When the host refuses a change, the inspector shows the host's reason above the buttons. After a change, the inspector reads the request again.
+
+In **Conversation**, a review comment on a line offers **Ask the agent**. It adds the comment, with its code, to this session's composer. Nothing is sent until you send it.
 
 The inspector names the account that read the request, for example **via @jdoe_acme**.
 
@@ -50,11 +63,15 @@ OpenWaggle reads the request every 2 minutes. It sends the session a message whe
 
 - a check failed,
 - every required check passed,
+- a check waits for a person to approve it, such as a GitHub deployment waiting for a reviewer of its environment,
+- no checks started on a new head commit within 10 minutes, if checks ran on the request before. It says so once for each commit. A push that only changes files your workflows skip, such as a docs-only change, can bring this message too,
 - someone other than the session's account commented or reviewed,
 - the request now conflicts with its base branch,
 - the request merged or closed.
 
 Your own comments and pushes, checks that are still running and changes it already reported send nothing.
+
+A bot's notice that asks for nothing sends nothing either: a CodeRabbit summary, its note that a review started, or its note that it reached its review limit, and a Vercel table where every deployment is ready, building or skipped. A CodeRabbit summary that lists a failed pre-merge check, a failed Vercel deployment, and any bot's review or comment on a line still send a message.
 
 After a push, GitHub can take a few seconds to show the new commit on the request. Until it does, the watch says nothing about checks and reads the request again about every 30 seconds, for at most 5 minutes. While it waits, it does not report the checks of the commit your push replaced. After 5 minutes it reports what GitHub shows.
 
@@ -65,8 +82,8 @@ In the transcript the message has a **Watch** line above it with the request's n
 A watch stops by itself:
 
 - after its message about the merge or close,
-- once the checks finish, if it was watching the checks,
-- after 4 reads in a row of the same head commit find no checks, if it was watching the checks. The second read comes 30 seconds after the first and the others 2 minutes apart, so a new commit gets about 4 and a half minutes to start its checks. Its last message says no checks ran on that commit,
+- once the checks finish, if it was watching the checks. A check that waits for a person does not keep the watch going, and the last message names it,
+- when a head commit shows no checks for 10 minutes after the first read that found it without any, if it was watching the checks. Its last message says no checks started on that commit,
 - when you archive or delete the session,
 - after 10 messages in a row that held only comments,
 - after 10 messages in a row that each brought a failed check. A message that says the required checks passed, and brings no failed check, starts the count again. Its last message says the checks keep failing, and asks the agent to tell you instead of trying another fix,
@@ -82,7 +99,7 @@ In a project session, the agent has its own pull request tools, so it reads and 
 | --- | --- |
 | `pull_request_read` | Reads a request: summary, conversation, review threads, checks, changed files or the diff |
 | `pull_request_list` | Lists a repository's requests, or yours across the host |
-| `pull_request_checks` | Lists checks, reads the end of failed logs, or re-runs failed checks |
+| `pull_request_checks` | Lists checks, reads the end of failed logs, or re-runs failed checks. Says which workflow runs wait for a maintainer's approval, which only you can give |
 | `pull_request_create` | Opens a request for a branch that is already pushed |
 | `pull_request_update` | Changes the title, description, base, draft state, labels or reviewers, or closes or reopens it |
 | `pull_request_respond` | Comments, replies in a review thread, or resolves a thread |

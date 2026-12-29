@@ -123,6 +123,7 @@ type PassedThrough =
   | 'listInvolvingViewer'
   | 'subscribeEvents'
   | 'rerunChecks'
+  | 'approveWorkflowRuns'
   | 'setViewedFiles'
   | 'runAction'
   | 'update'

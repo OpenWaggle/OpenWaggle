@@ -2,6 +2,7 @@ import type { SessionId } from '@shared/types/brand'
 import { type UseNavigateResult, useNavigate } from '@tanstack/react-router'
 import { useBranchSummaryStore, useChatStore } from '@/features/chat/state'
 import { useSessionStore } from '@/features/sessions/state'
+import { api } from '@/shared/lib/ipc'
 import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
 import { useUIStore } from '@/shell/ui-store'
 import type { SidebarChangeRequestHost } from '../model/sidebar-change-request'
@@ -51,6 +52,10 @@ export function useSidebarChangeRequestHost() {
   const showToast = useUIStore((state) => state.showToast)
   const host: SidebarChangeRequestHost = {
     openInApp: (sessionId, url) => openSessionChangeRequestInApp(navigate, sessionId, url),
+    copyLink: (url) => {
+      api.copyToClipboard(url)
+      showToast(`Copied ${url}`, 'success')
+    },
     showError: (message) => showToast(message, 'error'),
   }
   return host

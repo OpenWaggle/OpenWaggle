@@ -19,6 +19,8 @@ const HTTP_CONFLICT = 409
 const HTTP_UNPROCESSABLE = 422
 const HTTP_TOO_MANY_REQUESTS = 429
 const MILLISECONDS_PER_SECOND = 1000
+/** GitLab's 404 for a project the caller may not see (lib/api/helpers.rb `not_found!('Project')`). */
+const PROJECT_NOT_FOUND = '404 Project Not Found'
 /** GitLab's 403 with its own reason (lib/api/helpers.rb `forbidden!(reason)`). */
 const FORBIDDEN_REASON = /^403 Forbidden - \S/u
 /** A `RateLimit-Reset` above this is an epoch time in seconds, not a delay. */
@@ -38,6 +40,26 @@ export function gitlabFailure(
 ) {
   const failure: ChangeRequestFailure = { ok: false, code, message, ...extra }
   return failure
+}
+
+/*
+ * Failures the account glab is signed in as may explain: a bare 403, and a project GitLab does not
+ * show (GraphQL's null project, REST's "404 Project Not Found", which GitLab answers for a private
+ * project the caller may not see). Any other 404, such as a ref or a job already deleted, is about
+ * the thing asked for, not the account, and is not marked. The driver names the account once such
+ * a failure ends a call (`createAccountNamer` in gitlab-api-refusal.ts). A failure made from one is
+ * a new object and is not marked.
+ */
+const accessFailures = new WeakSet<ChangeRequestFailure>()
+
+/** Marks `failure` as one the signed-in account may explain. */
+export function accessFailure(failure: ChangeRequestFailure) {
+  accessFailures.add(failure)
+  return failure
+}
+
+export function isAccessFailure(failure: ChangeRequestFailure) {
+  return accessFailures.has(failure)
 }
 
 export function glabMissing(host: string) {
@@ -96,6 +118,18 @@ export interface GitlabCallContext {
   readonly now: number
 }
 
+/** A 403 or a 404, marked when the signed-in account may explain it. */
+function refusalOf(status: number, message: string | null, said: string) {
+  if (status === HTTP_NOT_FOUND) {
+    const failure = gitlabFailure('not-found', said)
+    return message === PROJECT_NOT_FOUND ? accessFailure(failure) : failure
+  }
+  // `forbidden!(reason)` writes "403 Forbidden - <reason>", such as "Job is not retryable", a
+  // refusal of the request's state; only a bare 403 (`authorize!`) is about the account.
+  if (message !== null && FORBIDDEN_REASON.test(message)) return gitlabFailure('forbidden', said)
+  return accessFailure(gitlabFailure('forbidden', `${said} The account may not do this.`))
+}
+
 /** An HTTP answer GitLab gave with a status of 400 or more. */
 export function gitlabStatusFailure(
   status: number,
@@ -105,13 +139,9 @@ export function gitlabStatusFailure(
 ) {
   const said = message === null ? `GitLab at ${context.host} answered ${status}.` : message
   if (status === HTTP_UNAUTHORIZED) return glabSignedOut(context.host)
-  if (status === HTTP_FORBIDDEN) {
-    // `forbidden!(reason)` writes "403 Forbidden - <reason>", such as "Job is not retryable", a
-    // refusal of the request's state; only a bare 403 (`authorize!`) is about the account.
-    const reasoned = message !== null && FORBIDDEN_REASON.test(message)
-    return gitlabFailure('forbidden', reasoned ? said : `${said} The glab account may not do this.`)
+  if (status === HTTP_FORBIDDEN || status === HTTP_NOT_FOUND) {
+    return refusalOf(status, message, said)
   }
-  if (status === HTTP_NOT_FOUND) return gitlabFailure('not-found', said)
   if (status === HTTP_TOO_MANY_REQUESTS) {
     const retryAt = retryAtOf(headers, context.now)
     return gitlabFailure(

@@ -155,7 +155,7 @@ describe('Linked change request queries', () => {
         title: 'Add links',
         state: 'draft',
         draft: true,
-        checks: { state: 'pending', passed: 2, failed: 0, pending: 1, failedNames: [] },
+        checks: { state: 'pending', passed: 2, failed: 0, pending: 1, waiting: 0, failedNames: [] },
         reviewDecision: 'review-required',
         watched: true,
       }),

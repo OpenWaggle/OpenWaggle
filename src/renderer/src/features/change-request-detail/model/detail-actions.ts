@@ -59,23 +59,28 @@ export function newCommitsSeen(
 
 /**
  * What a write's answer says. A merge or an auto-merge the Host did not run because new commits
- * arrived names what the person can look at, and the head the Host saw where it says one.
+ * arrived names what the person can look at (`lookAt`: the page's Commits and Code tabs by
+ * default; the inspector, which has neither, names the host), and the head the Host saw where it
+ * says one.
  */
-export function answerSentence({
-  action,
-  result,
-}: {
-  readonly action: ChangeRequestWrite['action']
-  readonly result: ChangeRequestWriteResult
-}) {
+export function answerSentence(
+  {
+    action,
+    result,
+  }: {
+    readonly action: ChangeRequestWrite['action']
+    readonly result: ChangeRequestWriteResult
+  },
+  lookAt = 'in Commits or Code',
+) {
   if (result.status !== 'head-moved') return writeFailure(result)
   const head =
     result.headCommit === null ? '' : ` (now at ${result.headCommit.slice(0, SHORT_COMMIT)})`
   if (action === 'merge') {
-    return `New commits arrived${head}, so this was not merged. Look at them in Commits or Code, then merge again.`
+    return `New commits arrived${head}, so this was not merged. Look at them ${lookAt}, then merge again.`
   }
   if (action === 'enable-auto-merge') {
-    return `New commits arrived${head}, so auto-merge was not turned on. Look at them in Commits or Code, then try again.`
+    return `New commits arrived${head}, so auto-merge was not turned on. Look at them ${lookAt}, then try again.`
   }
   return writeFailure(result)
 }

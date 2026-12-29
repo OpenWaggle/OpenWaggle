@@ -20,6 +20,13 @@ import {
   toSummary,
 } from './github-driver-pull-request'
 import { connectionSchema, nodesOf } from './github-driver-schemas'
+import {
+  CHECK_SUITES_SELECTION,
+  CheckSuitesSchema,
+  waitingRunChecks,
+  withWaitingRuns,
+  workflowAuthorOf,
+} from './github-driver-workflow-runs'
 
 /*
  * The detail of one pull request: the row plus its body, counts, files, checks, reviewers,
@@ -78,7 +85,7 @@ export function detailSelection(cloud: boolean) {
     reviewRequests(first: ${DETAIL_REVIEWERS}) { nodes { ${REQUESTED_REVIEWER} } }
     autoMergeRequest { mergeMethod }
     ${cloud ? 'baseRef { compare(headRef: $headRef) { behindBy } }' : ''}
-    commits(last: 1) { nodes { commit { statusCheckRollup { state
+    commits(last: 1) { nodes { commit { ${CHECK_SUITES_SELECTION} statusCheckRollup { state
       contexts(first: ${DETAIL_CHECKS}) { nodes { ${checkContextSelection(cloud)} } }
     } } } }`
 }
@@ -129,6 +136,7 @@ export const DetailSchema = Schema.Struct({
         Schema.NullOr(
           Schema.Struct({
             commit: Schema.Struct({
+              checkSuites: CheckSuitesSchema,
               statusCheckRollup: Schema.NullOr(
                 Schema.Struct({
                   state: Schema.String,
@@ -207,7 +215,15 @@ function unresolvedThreads(detail: GithubDetail) {
 export function toDetail(repository: SourceControlRepositoryIdentity, detail: GithubDetail) {
   const summary = toSummary(repository, detail)
   const rollup = rollupOf(detail)
-  const checks = toGithubChecks(nodesOf(rollup?.contexts ?? null)).map((entry) => entry.check)
+  // A detail has no flag for a cut list: past the first suites a waiting run is missed here, and
+  // the checks read, which the Checks tab and the merge verdict use, says it is truncated.
+  const waiting = waitingRunChecks(
+    nodesOf(detail.commits)[0]?.commit.checkSuites,
+    workflowAuthorOf(detail),
+  )
+  const checks = [...toGithubChecks(nodesOf(rollup?.contexts ?? null)), ...waiting].map(
+    (entry) => entry.check,
+  )
   const methods = allowedMergeMethods(detail.repository)
   const files: readonly VcsChangeRequestFile[] = nodesOf(detail.files)
   const behindBy = detail.baseRef?.compare?.behindBy
@@ -229,7 +245,10 @@ export function toDetail(repository: SourceControlRepositoryIdentity, detail: Gi
     additions: detail.additions,
     deletions: detail.deletions,
     files,
-    checks: checks.map((check) => ({ name: check.name, status: check.status, url: check.url })),
+    checksState: withWaitingRuns(summary.checksState, checks),
+    checks: checks.map(({ name, status, url, waitingOn }) =>
+      waitingOn === undefined ? { name, status, url } : { name, status, url, waitingOn },
+    ),
     commentsCount: detail.comments.totalCount,
     reviewsCount: detail.reviews?.totalCount ?? null,
     reviewThreadsCount: detail.reviewThreads.totalCount,

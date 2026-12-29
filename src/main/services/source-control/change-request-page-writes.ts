@@ -9,7 +9,11 @@ import type {
 import { createLogger } from '../../logger'
 import { mergeRefusal } from './session-change-request-merge'
 import { type AppliedWrite, applyWrite } from './change-request-page-write-calls'
-import { confirmationOf, needsConfirmation } from './change-request-page-write-confirmation'
+import {
+  confirmationOf,
+  needsConfirmation,
+  waitingWorkflowRuns,
+} from './change-request-page-write-confirmation'
 import type { ChangeRequestService } from './change-request-service'
 import { type ChangeRequestUrlReadBackend, requestTarget } from './change-request-url-target'
 
@@ -27,14 +31,15 @@ import { type ChangeRequestUrlReadBackend, requestTarget } from './change-reques
 
 type Pinned = Extract<
   ChangeRequestWrite,
-  { action: 'merge' | 'enable-auto-merge' | 'submit-review' }
+  { action: 'merge' | 'enable-auto-merge' | 'submit-review' | 'approve-workflow-runs' }
 >
 
 function isPinned(write: ChangeRequestWrite): write is Pinned {
   return (
     write.action === 'merge' ||
     write.action === 'enable-auto-merge' ||
-    write.action === 'submit-review'
+    write.action === 'submit-review' ||
+    write.action === 'approve-workflow-runs'
   )
 }
 
@@ -72,6 +77,18 @@ function resultOfFailure(failure: ChangeRequestFailure, headCommit: string | nul
   return failed
 }
 
+/** An approval with nothing left to approve: someone approved the runs, or they were cancelled. */
+function approvalRefusal(write: Pinned, detail: ChangeRequestDetail) {
+  if (write.action !== 'approve-workflow-runs') return null
+  if (waitingWorkflowRuns(detail).length > 0) return null
+  const refused: WriteRefusal = {
+    status: 'refused',
+    code: 'rejected',
+    message: 'No workflow run of this head waits for approval any more.',
+  }
+  return refused
+}
+
 /** Why a pinned write cannot go ahead on the request as just read, or null. */
 function pinRefusal(write: Pinned, detail: ChangeRequestDetail) {
   if (write.action === 'merge') {
@@ -84,7 +101,7 @@ function pinRefusal(write: Pinned, detail: ChangeRequestDetail) {
     if (refused === null) return null
     return resultOfFailure({ ok: false, ...refused }, detail.headCommit)
   }
-  if (detail.headCommit === write.expectedHeadCommit) return null
+  if (detail.headCommit === write.expectedHeadCommit) return approvalRefusal(write, detail)
   return resultOfFailure(
     {
       ok: false,
@@ -104,6 +121,8 @@ const HEAD_MOVED_SENTENCES: Partial<Record<ChangeRequestWrite['action'], string>
     'New commits arrived, so this was not merged. Look at them in Commits or Code, then merge again.',
   'enable-auto-merge':
     'New commits arrived, so auto-merge was not turned on. Look at them in Commits or Code, then try again.',
+  'approve-workflow-runs':
+    'New commits arrived, so no workflow run was approved. Look at them in Commits or Code, then approve again.',
 }
 
 function worded(write: ChangeRequestWrite, result: ChangeRequestWriteResult) {

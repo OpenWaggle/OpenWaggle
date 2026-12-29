@@ -110,6 +110,11 @@ export const changeRequestWriteSchema = Schema.Union([
     expectedHeadCommit: headCommit,
   }),
   Schema.Struct({ action: Schema.Literal('rerun-checks'), checkIds: list(id) }),
+  // The head's workflow runs that wait for a maintainer; only a person sends it, from a window.
+  Schema.Struct({
+    action: Schema.Literal('approve-workflow-runs'),
+    expectedHeadCommit: headCommit,
+  }),
   Schema.Struct({
     action: Schema.Literal('set-viewed-files'),
     files: list(Schema.Struct({ path: text(MAX_PATH_LENGTH), viewed: Schema.Boolean }), MAX_FILES),

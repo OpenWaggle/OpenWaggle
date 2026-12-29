@@ -6,6 +6,7 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
 import { createGitlabApi, type GitlabApi } from './gitlab-api-client'
+import { createAccountNamer } from './gitlab-api-refusal'
 import { createHostFields } from './gitlab-api-fields'
 import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from './gitlab-capabilities'
 import { runAction } from './gitlab-driver-actions'
@@ -45,7 +46,8 @@ import {
 /*
  * The GitLab driver of the change-request contract (ADR 0098), with every call through `glab api`:
  * GraphQL where one document answers what several REST calls would, REST v4 for the rest. The
- * sign-in is glab's own for the host; OpenWaggle passes no token. Wording is "merge request".
+ * sign-in is glab's own for the host; OpenWaggle passes no token. Wording is "merge request". A
+ * call that ends in a failure the account may explain names that account (`createAccountNamer`).
  *
  * `hostWideList` reads `currentUser`'s lists (`gitlab-driver-host-list.ts`).
  *
@@ -66,6 +68,7 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
     ...given,
     hostFields: given.hostFields ?? createHostFields(),
   }
+  const namedAccount = createAccountNamer(options.glab, options.now)
   /** A call on the target's host, which never throws. */
   const on =
     <A extends unknown[], T, G extends ChangeRequestRepositoryTarget>(
@@ -73,7 +76,9 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
       run: (api: GitlabApi, target: G, ...args: A) => Promise<ChangeRequestOutcome<T>>,
     ) =>
     (target: G, ...args: A) =>
-      guarded(name, () => run(apiFor(options, target), target, ...args))()
+      guarded(name, async () =>
+        namedAccount(await run(apiFor(options, target), target, ...args), target.repository.host),
+      )()
 
   // Which list arguments each host refused, so an older host is asked once in the long form.
   const hostListForms = createHostListForms()
@@ -82,13 +87,22 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
     id: 'gitlab',
     capabilities: GITLAB_CHANGE_REQUEST_CAPABILITIES,
     viewer: on('viewer', (api) => readViewer(api)),
-    list: (input) => guarded('list', () => readProjectList(apiFor(options, input.target), input))(),
+    list: (input) =>
+      guarded('list', async () =>
+        namedAccount(
+          await readProjectList(apiFor(options, input.target), input),
+          input.target.repository.host,
+        ),
+      )(),
     listInvolvingViewer: (input) =>
-      guarded('listInvolvingViewer', () =>
-        readInvolvingViewer(
-          createGitlabApi(options.glab, input.target.host, options.now, options.hostFields),
-          hostListForms,
-          input,
+      guarded('listInvolvingViewer', async () =>
+        namedAccount(
+          await readInvolvingViewer(
+            createGitlabApi(options.glab, input.target.host, options.now, options.hostFields),
+            hostListForms,
+            input,
+          ),
+          input.target.host,
         ),
       )(),
     summary: on('summary', readSummary),

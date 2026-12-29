@@ -112,6 +112,8 @@ export function lazyChangeRequestDriver(
     checks: (...args) => call('checks', (d) => d.checks?.(...args)),
     checkLogs: (...args) => call('check logs', (d) => d.checkLogs?.(...args)),
     rerunChecks: (...args) => call('check re-run', (d) => d.rerunChecks?.(...args)),
+    approveWorkflowRuns: (...args) =>
+      call('workflow approval', (d) => d.approveWorkflowRuns?.(...args)),
     diffFiles: (...args) => call('diff', (d) => d.diffFiles?.(...args)),
     diffFilesAtCommit: (...args) => call('diff at a commit', (d) => d.diffFilesAtCommit?.(...args)),
     filePatchAtCommit: (...args) =>
