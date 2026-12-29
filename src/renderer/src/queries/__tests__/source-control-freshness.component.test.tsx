@@ -3,14 +3,26 @@ import { act, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHookWithQueryClient } from '@/test-utils/query-test-utils'
 import { queryKeys } from '../query-keys'
-import { useSourceControlQueryFreshness } from '../source-control'
+import {
+  configureSourceControl,
+  saveSourceControlHostToken,
+  useSourceControlQueryFreshness,
+} from '../source-control'
 
 const mocks = vi.hoisted(() => ({
   onRunCompleted: vi.fn(),
   unsubscribe: vi.fn(),
+  configureSourceControl: vi.fn(),
+  saveSourceControlHostToken: vi.fn(),
 }))
 
-vi.mock('@/shared/lib/ipc', () => ({ api: { onRunCompleted: mocks.onRunCompleted } }))
+vi.mock('@/shared/lib/ipc', () => ({
+  api: {
+    onRunCompleted: mocks.onRunCompleted,
+    configureSourceControl: mocks.configureSourceControl,
+    saveSourceControlHostToken: mocks.saveSourceControlHostToken,
+  },
+}))
 
 describe('useSourceControlQueryFreshness', () => {
   beforeEach(() => {
@@ -47,5 +59,39 @@ describe('useSourceControlQueryFreshness', () => {
       window.dispatchEvent(new Event('focus'))
     })
     expect(invalidate).not.toHaveBeenCalled()
+  })
+
+  it('clears inactive Pull requests cached snapshots, lists and figure on credential or config changes', async () => {
+    mocks.configureSourceControl.mockResolvedValue({ ok: true })
+    mocks.saveSourceControlHostToken.mockResolvedValue({ ok: true })
+    const { client } = renderHookWithQueryClient(() => useSourceControlQueryFreshness())
+    const cachedKey = ['changeRequestCachedList', { view: 'mine', state: 'open', filters: {} }]
+    const listKey = ['changeRequestList', { view: 'mine', state: 'open', filters: {} }]
+    const figureKey = ['changeRequestFigure']
+    const seedInactive = () => {
+      client.setQueryData(cachedKey, { hosts: [{ host: 'github.com' }] })
+      client.setQueryData(listKey, { hosts: [{ host: 'github.com' }] })
+      client.setQueryData(figureKey, { count: 2, capped: false, hosts: [] })
+    }
+
+    seedInactive()
+    await configureSourceControl(client, {
+      kind: 'set-host-provider',
+      host: 'gitlab.example.test',
+      provider: 'gitlab',
+    })
+    expect(client.getQueryData(cachedKey)).toBeUndefined()
+    expect(client.getQueryData(listKey)).toBeUndefined()
+    expect(client.getQueryData(figureKey)).toBeUndefined()
+
+    seedInactive()
+    await saveSourceControlHostToken(client, {
+      provider: 'github',
+      host: 'github.com',
+      token: 'ghp_example_token_value',
+    })
+    expect(client.getQueryData(cachedKey)).toBeUndefined()
+    expect(client.getQueryData(listKey)).toBeUndefined()
+    expect(client.getQueryData(figureKey)).toBeUndefined()
   })
 })

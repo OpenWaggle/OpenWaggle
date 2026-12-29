@@ -1,6 +1,7 @@
 import type {
   ChangeRequestListQuery,
   ChangeRequestPageList,
+  ChangeRequestWindowReadOptions,
 } from '@shared/types/change-request-page'
 import type { OpenWaggleApi } from '@shared/types/ipc'
 import type { SessionHostEventPayload } from '@shared/types/session-host-event'
@@ -45,7 +46,11 @@ export const host = {
 }
 
 /** `listHostChangeRequests` answering from `host`; a view with nothing set stays unanswered. */
-function listHostChangeRequests(query: ChangeRequestListQuery) {
+function listHostChangeRequests(
+  query: ChangeRequestListQuery,
+  options?: ChangeRequestWindowReadOptions,
+) {
+  if (options?.cached) return Promise.resolve({ hosts: [] })
   const answer =
     query.page === undefined
       ? host.lists.get(query.view)
@@ -58,7 +63,11 @@ function listHostChangeRequests(query: ChangeRequestListQuery) {
 export function hostApi() {
   return {
     listHostChangeRequests: vi.fn(listHostChangeRequests),
-    readChangeRequestFigure: vi.fn(async () => ({ count: 0, capped: false, hosts: [] })),
+    readChangeRequestFigure: vi.fn<OpenWaggleApi['readChangeRequestFigure']>(async () => ({
+      count: 0,
+      capped: false,
+      hosts: [],
+    })),
     readChangeRequestLinkedSessions: vi.fn<OpenWaggleApi['readChangeRequestLinkedSessions']>(
       async () => ({ requests: [] }),
     ),

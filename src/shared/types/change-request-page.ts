@@ -85,6 +85,8 @@ export interface ChangeRequestHostList {
 /** `change-requests:list`: every host's part, or only the one host whose next page was asked. */
 export interface ChangeRequestPageList {
   readonly hosts: readonly ChangeRequestHostList[]
+  /** Epoch milliseconds when a `{ cached: true }` snapshot was saved; absent on live reads. */
+  readonly cachedAt?: number
 }
 
 /** One host's open requests that wait on the person's review. */

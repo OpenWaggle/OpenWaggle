@@ -14,6 +14,7 @@ import {
   PAGE_DRAG_CLASS,
   PAGE_ROW_CLASS,
   PageAttentionDot,
+  pagePrefetchHandlers,
   pageRowLabel,
   type SidebarPageFigures,
   SidebarPageFigure,
@@ -92,7 +93,7 @@ export function SidebarPagesMore({
   const holdsActive = activePage !== null && pages.includes(activePage)
   const reviewFigureId = useId()
   const holdsReview = pages.includes('pull-requests')
-  // Pointing at Usage & Cost starts its scan, so the page opens on numbers.
+  // Pointing at Usage & Cost starts its scan; resting on Pull requests preloads chunks & lists.
   const prefetchUsage = usePrefetchUsageCostPage()
 
   return (
@@ -150,8 +151,7 @@ export function SidebarPagesMore({
                 setMenuOpen(false)
                 onOpen(page)
               }}
-              onPointerEnter={page === 'usage' ? prefetchUsage : undefined}
-              onFocus={page === 'usage' ? prefetchUsage : undefined}
+              {...pagePrefetchHandlers(page, prefetchUsage)}
               className={cn(
                 'gap-2 px-3 text-xs',
                 PAGE_DRAG_CLASS,

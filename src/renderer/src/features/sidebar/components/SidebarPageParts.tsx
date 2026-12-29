@@ -1,4 +1,7 @@
-import { PullRequestsSidebarFigure } from '@/features/pull-requests'
+import {
+  PullRequestsSidebarFigure,
+  pullRequestsPagePrefetchHandlers,
+} from '@/features/pull-requests'
 import { SIDEBAR_PAGE_LABELS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
 
 /** A dragged page dims where it started. */
@@ -27,6 +30,13 @@ export function pageRowLabel(page: SidebarPageId, figures: SidebarPageFigures) {
     return `${SIDEBAR_PAGE_LABELS.usage}, ${figures.todaySpend} today`
   }
   return undefined
+}
+
+/** Prefetch handlers for a Sidebar page button: Usage starts its scan; Pull requests preloads after dwell. */
+export function pagePrefetchHandlers(page: SidebarPageId, prefetchUsage: () => void) {
+  if (page === 'usage') return { onPointerEnter: prefetchUsage, onFocus: prefetchUsage }
+  if (page === 'pull-requests') return pullRequestsPagePrefetchHandlers
+  return {}
 }
 
 /** The dot the Settings tab showed, with its name: colour alone says nothing to a screen reader. */

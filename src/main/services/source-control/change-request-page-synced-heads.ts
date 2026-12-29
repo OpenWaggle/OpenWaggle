@@ -55,13 +55,17 @@ function repositoriesToRead(parts: readonly HostRows[]) {
 async function openHeads(
   service: ChangeRequestService,
   repository: SourceControlRepositoryIdentity,
+  fresh: boolean,
 ) {
-  const page = await service.list({
-    target: { repository },
-    state: 'open',
-    // The open list's first page, the most the service reads: a request past it keeps no head.
-    limit: CHANGE_REQUEST_LIST_LIMIT,
-  })
+  const page = await service.list(
+    {
+      target: { repository },
+      state: 'open',
+      // The open list's first page, the most the service reads: a request past it keeps no head.
+      limit: CHANGE_REQUEST_LIST_LIMIT,
+    },
+    fresh ? { fresh: true } : {},
+  )
   const heads: [string, string][] = []
   if (!page.ok) return heads
   for (const row of page.value.items) {
@@ -76,11 +80,12 @@ async function readInTurns(
   repositories: readonly SourceControlRepositoryIdentity[],
   known: Map<string, string>,
   ended: () => boolean,
+  fresh: boolean,
 ) {
   const queue = [...repositories]
   async function reader() {
     for (let next = queue.shift(); next !== undefined && !ended(); next = queue.shift()) {
-      for (const [key, head] of await openHeads(service, next)) known.set(key, head)
+      for (const [key, head] of await openHeads(service, next, fresh)) known.set(key, head)
     }
   }
   const readers = Math.min(SYNCED_HEADS_PARALLEL, queue.length)
@@ -98,6 +103,7 @@ export async function syncedHeads(
   service: ChangeRequestService,
   input: { readonly parts: readonly HostRows[]; readonly githubConnected: boolean },
   waitMs = SYNCED_HEADS_WAIT_MS,
+  fresh = false,
 ) {
   const repositories = input.githubConnected ? repositoriesToRead(input.parts) : []
   if (repositories.length === 0) return NO_HEADS
@@ -109,7 +115,7 @@ export async function syncedHeads(
   })
   try {
     // The service turns a driver's throw into a failure, so a read never rejects here.
-    await Promise.race([readInTurns(service, repositories, known, () => ended), late])
+    await Promise.race([readInTurns(service, repositories, known, () => ended, fresh), late])
   } finally {
     ended = true
     clearTimeout(timer)

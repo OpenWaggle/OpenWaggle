@@ -1,6 +1,7 @@
 import { Schema, SchemaCheck } from '@shared/schema'
 import type { SourceControlConfigureRequest } from '@shared/types/source-control'
 import * as Effect from 'effect/Effect'
+import { bumpChangeRequestCredentialEpoch } from '../../session-host/change-request-page-sources'
 import { invalidateVcsStatus } from '../git/vcs-status-cache'
 import { tanstackSourceTokenLogin } from './change-request-provider-runtime'
 import { changeRequestService, githubTokenLogin } from './change-request-service-runtime'
@@ -90,6 +91,7 @@ function forgettingChangeRequests<A extends { readonly ok: boolean }, E, R>(
     Effect.tap((result) =>
       Effect.sync(() => {
         if (!result.ok) return
+        bumpChangeRequestCredentialEpoch()
         changeRequestService().invalidateAll()
         invalidateVcsStatus()
       }),
@@ -118,6 +120,7 @@ export function readChangeRequestOpenDestination(projectPath: string | null) {
 export function refreshSourceControlStatus(workingPath: string) {
   return Effect.sync(() => {
     forgetRemoteRefProbes()
+    bumpChangeRequestCredentialEpoch()
     changeRequestService().invalidateAll()
     invalidateVcsStatus(workingPath)
     return undefined
@@ -136,6 +139,7 @@ export function configureSourceControlOperation(request: SourceControlConfigureR
     // Provider choices and declarations change what every status shows, and a repository's
     // account choice changes which credential the change-request service reads with.
     if (result.ok) {
+      bumpChangeRequestCredentialEpoch()
       invalidateVcsStatus()
       changeRequestService().invalidateAll()
     }

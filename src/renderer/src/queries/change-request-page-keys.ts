@@ -14,9 +14,14 @@ export const changeRequestPageKeys = {
   lists: ['changeRequestList'] as const,
   /** The first page of every host for a view, state and filters. */
   list: (query: ChangeRequestListQuery) => ['changeRequestList', query] as const,
+  /** The first page of one host for a view, state and filters (per-host progressive reads). */
+  hostList: (query: ChangeRequestListQuery, host: string) =>
+    ['changeRequestList', 'host', query, host] as const,
   /** One host's next page after `cursor`. */
   hostPage: (query: ChangeRequestListQuery, host: string, cursor: string) =>
     ['changeRequestList', query, host, cursor] as const,
+  /** The Host's last-known snapshot for a view, read once without asking providers. */
+  cachedList: (query: ChangeRequestListQuery) => ['changeRequestCachedList', query] as const,
   figure: ['changeRequestFigure'] as const,
   /** Prefix of every read of the Sessions linking a list's rows. */
   linkedSessionsRoot: ['changeRequestLinkedSessions'] as const,

@@ -1,11 +1,25 @@
+import type {
+  ChangeRequestListQuery,
+  ChangeRequestReviewFigure,
+} from '@shared/types/change-request-page'
+import type { QueryClient } from '@tanstack/react-query'
 import { GitPullRequest } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
+import {
+  changeRequestCachedListQueryOptions,
+  changeRequestHostListQueryOptions,
+  changeRequestListQueryOptions,
+} from '@/queries/change-request-page'
+import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
+import { rendererQueryClient } from '@/queries/query-client'
 import { isEscapeOutsideTextEntry, useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { cn } from '@/shared/lib/cn'
 import { usePageLayout } from '../hooks/usePageLayout'
 import { usePullRequestLists } from '../hooks/usePullRequestLists'
 import { usePullRequestSelection } from '../hooks/usePullRequestSelection'
 import { useShownCopies } from '../hooks/useShownCopies'
+import { hostFilters } from '../lib/pull-request-filters'
+import type { PullRequestListView } from '../lib/pull-request-list-model'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { ChangeRequestDetailSlot } from './ChangeRequestDetailSlot'
 import { PullRequestSavedViews } from './PullRequestSavedViews'
@@ -15,6 +29,38 @@ import type { OpenedHostPages } from './PullRequestHostPages'
 import { PullRequestsList } from './PullRequestsList'
 import { PullRequestsViewTabs } from './PullRequestsViewTabs'
 import { focusRowOf } from './pull-request-rows-focus'
+
+const ALL_LIST_VIEWS: readonly PullRequestListView[] = ['review-requested', 'mine', 'involved']
+const MULTI_HOST_MIN = 2
+
+/** Prefetches the active tab's list queries before click (fanned out per host when multi-host). */
+export function prefetchPullRequestsLists(queryClient: QueryClient = rendererQueryClient) {
+  const { tab, filters: choice } = usePullRequestsViewStore.getState()
+  const filters = hostFilters(choice)
+  const views: readonly PullRequestListView[] = tab === 'all' ? ALL_LIST_VIEWS : [tab]
+  const figure = queryClient.getQueryData<ChangeRequestReviewFigure>(changeRequestPageKeys.figure)
+  const connectedHosts = figure?.hosts.map((entry) => entry.host) ?? []
+  const splitHosts =
+    filters.hosts === undefined && connectedHosts.length >= MULTI_HOST_MIN ? connectedHosts : null
+  const unfiltered = Object.keys(filters).length === 0
+  for (const view of views) {
+    const query: ChangeRequestListQuery = { view, state: 'open', filters }
+    if (unfiltered) {
+      void queryClient
+        .query(changeRequestCachedListQueryOptions(query, true))
+        .catch(() => undefined)
+    }
+    if (splitHosts === null) {
+      void queryClient.query(changeRequestListQueryOptions(query)).catch(() => undefined)
+    } else {
+      for (const host of splitHosts) {
+        void queryClient
+          .query(changeRequestHostListQueryOptions(query, host))
+          .catch(() => undefined)
+      }
+    }
+  }
+}
 
 function NothingOpen() {
   return (
