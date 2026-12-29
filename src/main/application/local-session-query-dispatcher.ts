@@ -278,6 +278,7 @@ export function dispatchSessionRepositoryQuery(
   return observeSessionQueryWithSignal(operation, signal)
 }
 
+/** Answers any Session query, on the path that serves it. */
 export function dispatchSessionQuery(
   caller: LocalSessionCallerIdentity,
   payload: Extract<LocalSessionCommandPayload, { contract: 'session-query-v2' }>,
@@ -291,7 +292,9 @@ export function dispatchSessionQuery(
   if (worktrees) {
     const operation = Effect.gen(function* () {
       yield* resolveAuthorizedSessionQueryCaller(caller, payload, resolveLiveCaller)
-      return yield* worktrees
+      const response = yield* worktrees
+      yield* resolveAuthorizedSessionQueryCaller(caller, payload, resolveLiveCaller)
+      return response
     })
     return observeSessionQueryWithSignal(operation, signal)
   }
