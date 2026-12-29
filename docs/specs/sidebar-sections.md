@@ -147,14 +147,28 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
     session and New chat action rows, their shortcuts and the palette's new-session commands, which
     belong to no section. Rejected: no action
     unfolds, which left a new draft or a moved Chat shown nowhere in the sidebar.
+25. **Pages on top, one-line toolbar, hidden empty projects, and New session modal** (2026-12-29,
+    Variant A from interactive prototype). **Pages** moves above the actions directly under the
+    title bar strip (keeping its 5-row default and short-window rule). Below Pages sits one 44px
+    toolbar holding an always-visible Search input (`⌘F`), **New session** (`⌘N`), and **Open
+    project folder**. Typing in Search replaces only the session lists below the toolbar, keeping
+    Pages and the toolbar visible. Projects with 0 unpinned Sessions (and 0 Parallel Waggle groups)
+    and no open draft hide from Projects automatically, including all-pinned projects; the Projects
+    heading shows only the listed project count, drops its duplicate **Open project folder** button,
+    and per-project headings drop their hover `+` button. Clicking **New session** or pressing
+    `⌘N` opens `NewSessionModal` (lazy-loaded in `WorkspaceShell`), listing **No project (New
+    chat)**, every known project (active and hidden) with inline `...` management actions (Open in
+    Finder, Rename, Mute, Remove), and **Add project folder…** in the footer. Shift+clicking **New
+    session** skips the modal and starts directly in the open project (or a Chat).
 
 ## As built
 
 - **Where it lives.** `src/renderer/src/features/sidebar/`. `components/Sidebar.tsx` stacks the
-  title bar strip, the action rows, the sections or the search list, the State strip
-  (`SidebarStatusChips`) and the footer. `components/SidebarSections.tsx` lays out Pages, Pinned,
-  Projects and Chats; `lib/sidebar-section-layout.ts` is the short-window rule as a pure function,
-  fed by a `ResizeObserver` (`hooks/useSidebarSectionLayout.ts`).
+  title bar strip, `SidebarSections`, the State strip (`SidebarStatusChips`) and the footer.
+  `components/SidebarSections.tsx` lays out Pages on top, `SidebarToolbar` (Search, New session,
+  Open project folder), and either `SidebarSearchResults` or Pinned, Projects and Chats;
+  `lib/sidebar-section-layout.ts` is the short-window rule as a pure function, fed by a
+  `ResizeObserver` (`hooks/useSidebarSectionLayout.ts`).
 - **Pages.** `/pages/<id>` (`routes/pages.$page.tsx`) shows a page in `SidebarPageFrame`, and
   `/settings/<moved tab>`, `/usage`, `/skills` and `/agents` redirect to it. Only `/settings` hides
   the sidebar (`activeViewFromPathname`). The chat store still names the Session the reader left
@@ -172,7 +186,7 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   tasks row its dot from `useScheduledTasksNeedAttention`, once each for the Pages section. Both
   show in the More menu, and the More row carries the dot while Scheduled tasks is behind it.
 - **Search.** `sidebar-filter-store.ts` keeps its file name and holds the search (`query`,
-  `activeState`, `searchOpen`); nothing narrows in place. Ranking is
+  `activeState`, `focusRequest`); nothing narrows in place. Ranking is
   `lib/sidebar-search-ranking.ts`. Text-only searches read unloaded Sessions from the Host in pages
   (`useRemoteSidebarSessions`: three characters, 150ms); a State chip filters only the listed
   sidebar rows so its count always matches its list and hidden Workers never appear. A page that
