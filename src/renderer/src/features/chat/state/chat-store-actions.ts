@@ -11,6 +11,8 @@ import { api } from '@/shared/lib/ipc'
 import { useBackgroundRunStore } from './background-run-store'
 import { customBranchSummaryDraft } from './branch-summary-store'
 import {
+  clearDraftMaterializing,
+  finishCreatedSession,
   handleStoreError,
   isSameSessionId,
   mergeSummary,
@@ -37,7 +39,6 @@ import type { ChatActions, ChatState } from './chat-store-types'
 import {
   draftMaterializationGeneration,
   invalidateDraftMaterialization,
-  recordDraftMaterialization,
 } from './draft-session-materialization'
 import { draftSessionAllowed, sessionSelectionAllowed } from './session-selection-guard'
 
@@ -96,6 +97,7 @@ async function createSession(
   get: ChatGet,
   worktreePlan?: SessionWorktreePlan,
   thinkingLevel?: ThinkingLevel,
+  options?: { readonly activate?: boolean },
 ) {
   const initial = get()
   const generation = draftMaterializationGeneration()
@@ -108,35 +110,22 @@ async function createSession(
   }
   try {
     const session = await requestSession(projectPath, worktreePlan, selectedModel, thinkingLevel)
+    const stayInBackground = options?.activate === false
     const shouldActivate =
+      !stayInBackground &&
       generation === draftMaterializationGeneration() &&
       get().activeSessionId === initial.activeSessionId
-    if (createsCurrentDraft && shouldActivate) {
-      recordDraftMaterialization(projectPath, session.id, generation)
-    }
-    get().upsertSession(session)
-    if (!shouldActivate) {
-      void useSessionStore.getState().loadSessions()
-      return session.id
-    }
-    set({
-      activeSessionId: session.id,
-      activeSession: session,
-      draftSession: null,
-      missingSessionIds: new Set(
-        [...get().missingSessionIds].filter((missingId) => missingId !== session.id),
-      ),
-      error: null,
+    finishCreatedSession(set, get, session, {
+      projectPath,
+      createsCurrentDraft,
+      shouldActivate,
+      stayInBackground,
+      generation,
     })
-    void useSessionStore.getState().refreshSessionsAndTree(toSessionId(session.id))
     return session.id
   } catch (err) {
     if (generation === draftMaterializationGeneration()) {
-      set((state) => {
-        if (state.draftSession?.projectPath !== projectPath) return {}
-        const { isMaterializing: _materializing, ...draftSession } = state.draftSession
-        return { draftSession }
-      })
+      clearDraftMaterializing(set, projectPath)
     }
     handleStoreError(err, 'create session', setError(set))
     throw err
@@ -279,8 +268,8 @@ function updateSessionTitle(id: SessionId, title: string, set: ChatSet, get: Cha
 export function createChatActions(set: ChatSet, get: ChatGet) {
   return {
     loadSessions: () => loadSessions(set, get),
-    createSession: (projectPath, worktreePlan, thinkingLevel) =>
-      createSession(projectPath, set, get, worktreePlan, thinkingLevel),
+    createSession: (projectPath, worktreePlan, thinkingLevel, options) =>
+      createSession(projectPath, set, get, worktreePlan, thinkingLevel, options),
     startDraftSession: (projectPath = null) => {
       if (!draftSessionAllowed()) return
       invalidateDraftMaterialization()

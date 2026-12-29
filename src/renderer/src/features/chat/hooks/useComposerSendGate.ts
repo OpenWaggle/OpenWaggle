@@ -45,7 +45,7 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
     (strip.sendPlan.kind === 'blocked' || strip.sendPlan.kind === 'worktree-missing')
       ? strip.sendPlan.reason
       : null
-  const guardedSend = (payload: AgentSendPayload) => {
+  const sendWithPlan = (payload: AgentSendPayload, startInBackground: boolean) => {
     if (sendBlockedReason !== null) {
       input.onToast(sendBlockedReason)
       return false
@@ -60,6 +60,8 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
         customBranch: strip.customBranch ?? null,
         existingWorkspaceId: strip.existingWorkspaceId ?? null,
         existingWorktreePath: strip.existingWorktreePath ?? null,
+        carryUncommittedChanges: strip.carryUncommittedChanges,
+        ...(startInBackground ? { startInBackground: true } : {}),
       })
     }
     const send = () =>
@@ -85,5 +87,10 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
     )
     return pendingPick ? pendingPick.then(send) : send()
   }
-  return { strip, guardedSend, sendBlockedReason }
+  const guardedSend = (payload: AgentSendPayload) => sendWithPlan(payload, false)
+  const guardedSendInBackground =
+    input.activeSessionId === null && projectPath !== null
+      ? (payload: AgentSendPayload) => sendWithPlan(payload, true)
+      : undefined
+  return { strip, guardedSend, guardedSendInBackground, sendBlockedReason }
 }

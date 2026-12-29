@@ -23,13 +23,36 @@ function $isCaretAtEnd(anchor: PointType) {
 
 interface KeyboardPluginProps {
   onSubmit: (text: string) => void
+  onSubmitInBackground?: (text: string) => void
   /** Escape not taken by a menu above the input (they register at higher priority). */
   onEscape?: () => void
 }
 
-export function KeyboardPlugin({ onSubmit, onEscape }: KeyboardPluginProps) {
+function handleEnterKey(
+  event: KeyboardEvent,
+  readText: () => string,
+  submit: (text: string) => void,
+  submitInBackground: ((text: string) => void) | null,
+) {
+  if (event.key !== 'Enter') return false
+  if (event.shiftKey && (event.metaKey || event.ctrlKey) && submitInBackground) {
+    event.preventDefault()
+    submitInBackground(readText())
+    return true
+  }
+  if (!event.shiftKey) {
+    event.preventDefault()
+    submit(readText())
+    return true
+  }
+  return false
+}
+
+export function KeyboardPlugin({ onSubmit, onSubmitInBackground, onEscape }: KeyboardPluginProps) {
   const [editor] = useLexicalComposerContext()
   const submit = useEffectEvent(onSubmit)
+  const hasSubmitInBackground = onSubmitInBackground !== undefined
+  const submitInBackground = useEffectEvent((text: string) => onSubmitInBackground?.(text))
   const hasEscape = onEscape !== undefined
   const cancelOnEscape = useEffectEvent(() => onEscape?.())
 
@@ -37,11 +60,14 @@ export function KeyboardPlugin({ onSubmit, onEscape }: KeyboardPluginProps) {
     return editor.registerCommand<KeyboardEvent>(
       KEY_DOWN_COMMAND,
       (event) => {
-        // Enter without modifier → submit
-        if (event.key === 'Enter' && !event.shiftKey) {
-          event.preventDefault()
-          const text = editor.getEditorState().read(() => $getRoot().getTextContent())
-          submit(text)
+        if (
+          handleEnterKey(
+            event,
+            () => editor.getEditorState().read(() => $getRoot().getTextContent()),
+            submit,
+            hasSubmitInBackground ? submitInBackground : null,
+          )
+        ) {
           return true
         }
 
@@ -100,7 +126,7 @@ export function KeyboardPlugin({ onSubmit, onEscape }: KeyboardPluginProps) {
       },
       COMMAND_PRIORITY_NORMAL,
     )
-  }, [editor, hasEscape])
+  }, [editor, hasEscape, hasSubmitInBackground])
 
   return null
 }

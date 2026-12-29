@@ -1,7 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { UIMessage } from '@shared/types/chat-ui'
 import type { WaggleConfig } from '@shared/types/waggle'
-import { MessageNotDelivered } from '@/features/chat/lib'
+import { FirstSendFailed, MessageNotDelivered } from '@/features/chat/lib'
 import { useBackgroundRunStore } from '@/features/chat/state/background-run-store'
 import { useFirstSendPendingStore } from '@/features/chat/state/first-send-pending-store'
 import { useOptimisticUserMessageStore } from '@/features/chat/state/optimistic-user-message-store'
@@ -10,6 +10,15 @@ import { createRendererLogger } from '@/shared/lib/logger'
 import { refusalLeavesNothingToRecover } from './useAgentChat.send-without-run'
 
 const logger = createRendererLogger('use-send-message')
+
+export function firstSendFailure(error: unknown, sessionId: SessionId) {
+  return error instanceof FirstSendFailed
+    ? error
+    : new FirstSendFailed(
+        error instanceof Error ? error : new Error(String(error)),
+        String(sessionId),
+      )
+}
 
 /** Ends a first send that failed, before its failure goes back to the caller. */
 export function endFailedFirstSend(
