@@ -22,6 +22,7 @@ import { releaseLiveStreamMessage } from '@/features/chat/state/live-stream-mess
 import { useOptimisticSteerStore } from '@/features/chat/state/optimistic-steer-store'
 import { useQueuedRunStartStore } from '@/features/chat/state/queued-run-start-store'
 import { trackRunFinishing, useRunFinishingStore } from '@/features/chat/state/run-finishing-store'
+import { trackVisualizationCheckStatus } from '@/features/chat/state/visualization-check-status-store'
 import { subscribeAgentEvents } from '@/shared/lib/agent-event-hub'
 import { api } from '@/shared/lib/ipc'
 
@@ -73,6 +74,7 @@ export function useBackgroundRunMonitor() {
       applyAgentLoopEvent(payload.sessionId, payload.event)
       trackRunFinishing(payload.sessionId, payload.event)
       trackExtensionStatus(payload.sessionId, payload.event)
+      trackVisualizationCheckStatus(payload.sessionId, payload.event)
       if (payload.event.type === 'agent_start') {
         compactionOnlySessionIds.delete(payload.sessionId)
         startlessSessionIds.delete(payload.sessionId)

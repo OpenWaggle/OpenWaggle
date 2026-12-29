@@ -1,5 +1,6 @@
 import type * as SqlClient from 'effect/sql/SqlClient'
 import { decodeUnknownOrThrow, parseJsonUnknown, Schema } from '@shared/schema'
+import { visualizationCheckFollowUpMarkerSchema } from '@shared/schemas/visualization-check'
 import type { AttachmentKind, AttachmentOrigin } from '@shared/types/agent'
 import {
   FOLLOW_UP_EDIT_CALLER_ID,
@@ -16,6 +17,7 @@ const intentProvenanceSchema = Schema.Struct({
   callerId: Schema.String,
   authorCallerId: Schema.optionalKey(Schema.String),
   attachmentIds: Schema.Array(Schema.String),
+  visualizationCheck: Schema.optionalKey(visualizationCheckFollowUpMarkerSchema),
 })
 
 interface AttachmentRow {

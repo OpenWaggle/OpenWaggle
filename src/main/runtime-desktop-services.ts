@@ -2,7 +2,10 @@ import type * as SqlClient from 'effect/sql/SqlClient'
 import { Effect, Layer } from 'effect'
 import { FirstRunSetupLive } from './adapters/first-run/first-run-setup-live'
 import { HostBrowserDirectoryLive } from './adapters/host-browser/host-browser-directory-live'
-import { makeHostBrowserPreviewAutomation } from './adapters/host-browser/host-browser-preview-automation-live'
+import {
+  makeHostBrowserPreviewAutomation,
+  makeHostHeadlessBrowserService,
+} from './adapters/host-browser/host-browser-preview-automation-live'
 import { NodePtyTerminalServiceLive } from './adapters/node-pty-terminal-service'
 import { makeOfflineDesktopCleanupExecutor } from './adapters/offline-desktop-cleanup'
 import { SqliteDesktopFenceRepositoryLive } from './adapters/sqlite-desktop-fence-repository'
@@ -11,6 +14,7 @@ import { SqliteTerminalOwnershipJournalLive } from './adapters/sqlite-terminal-o
 import { makeDesktopServiceBroker } from './application/desktop-service-broker'
 import { DesktopFenceRepository } from './ports/desktop-fence-repository'
 import { BrowserPreviewAutomationService } from './ports/browser-preview-automation-service'
+import { HostHeadlessBrowser } from './ports/host-headless-browser'
 import { DesktopOwnerRepository } from './ports/desktop-owner-repository'
 import { DesktopServiceBroker } from './ports/desktop-service-broker'
 import { PlatformServicesLive } from './platform/platform-services'
@@ -53,20 +57,25 @@ export function makeHostTerminalsLive<E, R>(database: Layer.Layer<SqlClient.SqlC
 
 const HostTerminalsLive = makeHostTerminalsLive(AppDatabaseLive)
 
-/** The agent's browser tools (ADR 0094), on the Host's own broker, settings and browser folder. */
-const HostBrowserPreviewAutomationLive = Layer.effect(
-  BrowserPreviewAutomationService,
-  Effect.map(makeHostBrowserPreviewAutomation(), BrowserPreviewAutomationService.of),
+/** The Host's one headless browser (ADR 0094), on its own settings and browser folder. */
+export const HostHeadlessBrowserLive = Layer.effect(
+  HostHeadlessBrowser,
+  makeHostHeadlessBrowserService(),
 ).pipe(
   Layer.provide(
     Layer.mergeAll(
-      DesktopServiceBrokerLive,
       SettingsService.Live,
       HostBrowserDirectoryLive.pipe(Layer.provide(PlatformServicesLive)),
       PlatformServicesLive,
     ),
   ),
 )
+
+/** The agent's browser tools (ADR 0094), on the Host's own broker and its headless browser. */
+const HostBrowserPreviewAutomationLive = Layer.effect(
+  BrowserPreviewAutomationService,
+  Effect.map(makeHostBrowserPreviewAutomation(), BrowserPreviewAutomationService.of),
+).pipe(Layer.provide(Layer.mergeAll(DesktopServiceBrokerLive, HostHeadlessBrowserLive)))
 
 /**
  * The Session Host's desktop services. It owns terminals itself; the desktop app's browser tabs
@@ -77,6 +86,7 @@ const HostBrowserPreviewAutomationLive = Layer.effect(
 export const DesktopServicesLive = Layer.mergeAll(
   DesktopServiceBrokerLive,
   HostTerminalsLive,
+  HostHeadlessBrowserLive,
   HostBrowserPreviewAutomationLive,
   FirstRunSetupLive,
 )

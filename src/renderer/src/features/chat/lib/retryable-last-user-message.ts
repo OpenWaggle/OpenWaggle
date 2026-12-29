@@ -18,7 +18,11 @@ export function retryableLastUserMessage(messages: readonly UIMessage[]) {
   if (!lastUserMessage) {
     return null
   }
-  if (lastUserMessage.metadata?.hiveWake || lastUserMessage.metadata?.changeRequestWatch) {
+  if (
+    lastUserMessage.metadata?.hiveWake ||
+    lastUserMessage.metadata?.changeRequestWatch ||
+    lastUserMessage.metadata?.visualizationCheck
+  ) {
     return null
   }
 

@@ -20,6 +20,7 @@ export function kernelRunDependencies(visualizationDirectory: string | undefined
     runtimeExtensionIsolation: {},
     mcpPool: new McpSessionConnectionPool(),
     docs: stubDocsToolServices('/docs-bundle'),
+    visualizationCheck: fromPartial({}),
     projectActions: fromPartial({
       workspaces: {
         getBound: () =>

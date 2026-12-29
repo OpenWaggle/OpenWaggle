@@ -47,18 +47,14 @@ import { SessionWaitServiceLive } from './application/session-wait-service'
 import { makeSourceControlSettingsAccess } from './application/source-control-settings-access'
 import { installHostIdleSlim } from './host-idle-slim'
 import { startMcpHostServices } from './mcp-host-start'
-import {
-  closeHostMcpConnections,
-  HostPiAgentKernelLive,
-  McpServicesLive,
-} from './mcp-runtime-layers'
+import { closeHostMcpConnections, McpServicesLive } from './mcp-runtime-layers'
 import { OperationAdapterLive } from './operation-adapter-layer'
 import {
-  ActionKernelServicesLive,
   ActionServicesLive,
   SessionProjectionWithActionsLive as SqliteSessionProjectionRepositoryLive,
 } from './runtime-action-services'
 import { DesktopServicesLive } from './runtime-desktop-services'
+import { makeAgentKernelServicesLive } from './runtime-agent-kernel-services'
 import { ExtensionRuntimeSelectionLive } from './runtime-extension-selection'
 import {
   ExtensionHostServicesLive,
@@ -102,18 +98,10 @@ const ProviderServiceWithExtensionSelectionLive = ProviderServiceLive.pipe(
 const PiProviderProbeWithExtensionSelectionLive = PiProviderProbeLive.pipe(
   Layer.provide(ExtensionRuntimeSelectionLive),
 )
-const PiAgentKernelWithExtensionSelectionLive = HostPiAgentKernelLive.pipe(
-  Layer.provide(
-    Layer.mergeAll(
-      ExtensionRuntimeSelectionLive,
-      ActionKernelServicesLive,
-      FilesystemInlineVisualizationLive,
-      FilesystemDocsBundleLive,
-      DesktopServicesLive,
-      SettingsService.Live,
-    ),
-  ),
-)
+const {
+  check: InlineVisualizationCheckWithDependenciesLive,
+  kernel: PiAgentKernelWithExtensionSelectionLive,
+} = makeAgentKernelServicesLive(SqliteSessionRepositoryLive)
 const ActiveProjectChangeDependenciesLive = Layer.mergeAll(
   AppLogger.Live,
   SettingsService.Live,
@@ -252,6 +240,7 @@ const AppLayer = Layer.mergeAll(
   WorkspaceProjectAuthorizationLive,
   FilesystemInlineVisualizationLive,
   DesktopServicesLive,
+  InlineVisualizationCheckWithDependenciesLive,
   UsageStatisticsServicesLive,
   // Memory's Host UI channels; the Run executor's layer too, one instance.
   MemoryWithExtensionProvidersLive,

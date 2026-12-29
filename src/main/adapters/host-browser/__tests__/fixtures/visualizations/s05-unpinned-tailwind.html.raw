@@ -1,0 +1,2 @@
+<script src="https://cdn.tailwindcss.com"></script>
+<div id="s05" class="p-4 grid grid-cols-3 gap-2"><div class="rounded bg-slate-100 p-2">A</div><div class="rounded bg-slate-100 p-2">B</div><div class="rounded bg-slate-100 p-2">C</div></div>

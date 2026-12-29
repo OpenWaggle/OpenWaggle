@@ -235,7 +235,9 @@ export function reopenAcceptedDelegationForParentRun(
   },
 ) {
   return Effect.gen(function* () {
-    if (input.intent.hiveWake === true) return undefined
+    if (input.intent.hiveWake === true || input.intent.visualizationCheck !== undefined) {
+      return undefined
+    }
     const author = input.intent.authorCallerId ?? input.intent.callerId
     const parentSessionId = parseSessionAgentCallerId(author)?.sessionId
     if (parentSessionId === undefined) return undefined

@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import {
   formatSessionTitleContext,
   type SessionTitleContextMessage,
+  titleSourceMessages,
   toSessionTitleContextMessage,
 } from '../session-title-context'
 
@@ -84,5 +85,47 @@ describe('toSessionTitleContextMessage', () => {
       text: 'Answer',
       attachments: [{ id: 'a1', name: 'shot.png', mimeType: 'image/png' }],
     })
+  })
+})
+
+describe('titleSourceMessages', () => {
+  // Regression: Host-authored Hive wake and Visualization check fix messages sit in user turns
+  // but must never be used to name the Session.
+  it('excludes hiveWake and visualizationCheck Host-authored messages', () => {
+    const messages: Message[] = [
+      {
+        id: MessageId('m-user'),
+        role: 'user',
+        createdAt: 1,
+        parts: [{ type: 'text', text: 'Chart quarterly revenue' }],
+      },
+      {
+        id: MessageId('m-hive'),
+        role: 'user',
+        createdAt: 2,
+        parts: [{ type: 'text', text: 'Worker finished' }],
+        metadata: { hiveWake: true },
+      },
+      {
+        id: MessageId('m-viz'),
+        role: 'user',
+        createdAt: 3,
+        parts: [{ type: 'text', text: 'Visualization check failed' }],
+        metadata: {
+          visualizationCheck: { sources: [{ sourcePath: '/work/chart.html' }] },
+        },
+      },
+      {
+        id: MessageId('m-assistant'),
+        role: 'assistant',
+        createdAt: 4,
+        parts: [{ type: 'text', text: 'Fixed the chart.' }],
+      },
+    ]
+
+    expect(titleSourceMessages(messages).map((item) => item.id)).toEqual([
+      MessageId('m-user'),
+      MessageId('m-assistant'),
+    ])
   })
 })

@@ -8,6 +8,7 @@ export function quietRunMemoryContext() {
       sessionId: 'session-1',
       hiveWake: false,
       changeRequestWatchWake: false,
+      visualizationCheckWake: false,
     }),
     onEvent: () => {},
   }

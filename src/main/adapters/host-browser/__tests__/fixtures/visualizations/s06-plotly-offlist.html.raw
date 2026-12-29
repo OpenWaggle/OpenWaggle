@@ -1,0 +1,3 @@
+<div id="s06" style="height:300px"></div>
+<script src="https://cdn.plot.ly/plotly-2.27.0.min.js"></script>
+<script>Plotly.newPlot('s06', [{ x: [1,2,3], y: [2,6,3], type: 'scatter' }]);</script>

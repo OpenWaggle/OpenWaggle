@@ -47,6 +47,7 @@ function harness(options: { vaultLoad: 'always' | 'on-demand' | null; destinatio
     sessionId: 'chat-1',
     hiveWake: false,
     changeRequestWatchWake: false,
+    visualizationCheckWake: false,
   })
   const asked: unknown[] = []
   const approval: NoteMutationApproval = {
@@ -142,6 +143,7 @@ describe('notes from an extension’s Memory provider are outside content (ADR 0
       sessionId: 'chat-1',
       hiveWake: true,
       changeRequestWatchWake: false,
+      visualizationCheckWake: false,
     })
 
     record.providerNotesRead()

@@ -9,6 +9,7 @@ import type {
   SessionControlMutationResponse,
   SessionTargetedControlMutationRequest,
 } from '@shared/types/session-control'
+import type { VisualizationCheckFollowUpMarker } from '@shared/types/visualization-check'
 import * as Effect from 'effect/Effect'
 import type { SessionControlIdentityService } from '../ports/session-control-identity-service'
 import type { SessionControlRunExecutor } from '../ports/session-control-run-executor'
@@ -205,6 +206,8 @@ export function executeSessionControlMutation(input: {
   readonly hiveWake?: true
   /** A `start` the desktop user triggered to read pending reports (`sessions:wake-for-pending-reports`). */
   readonly manualReportWake?: true
+  /** A `follow-up` the Host queues after its own Visualization check failed (`visualization-check-after-run.ts`). */
+  readonly visualizationCheck?: VisualizationCheckFollowUpMarker
 }) {
   if (isSessionControlInterruption(input.request.command)) {
     const effect: Effect.Effect<
@@ -268,6 +271,7 @@ export function executeSessionControlMutation(input: {
     const {
       hiveWake: _hiveWake,
       manualReportWake: _manualReportWake,
+      visualizationCheck: _visualizationCheck,
       request: review,
       ...reviewer
     } = input

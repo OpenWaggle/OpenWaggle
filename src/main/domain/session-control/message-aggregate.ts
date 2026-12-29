@@ -2,6 +2,7 @@ import { matchBy } from '@openwaggle/ts-match'
 import type { InlineVisualizationContext } from '@shared/types/agent'
 import type { FollowUpId, RunId, SessionId } from '@shared/types/brand'
 import type { FollowUpQueuePauseReason } from '@shared/types/session-control-queue'
+import type { VisualizationCheckFollowUpMarker } from '@shared/types/visualization-check'
 import type { WaggleInvocation } from '@shared/types/waggle'
 import { appendPendingFollowUp } from './follow-up-append'
 import type { FollowUpQueue, FollowUpQueueItem } from './follow-up-queue'
@@ -34,6 +35,13 @@ export interface SessionControlIntentSnapshot {
   readonly authorCallerId?: string
   readonly acceptedAt: number
   readonly idempotencyKey: string
+  /**
+   * Set only by the Host, on the Follow-up it queues after its own Visualization check of a reply
+   * failed (ADR 0111), and kept on the Run that Follow-up starts. The Follow-up's text is
+   * Host-authored, so no Run it starts is the person's work, and its `round` bounds the chain of
+   * automatic fixes. No client command can set it.
+   */
+  readonly visualizationCheck?: VisualizationCheckFollowUpMarker
   /**
    * Set on a Follow-up that a direct Steering message became when its Run stopped before
    * incorporating it: the Run it was steered into. `idempotencyKey` and `callerId` are the steer's,

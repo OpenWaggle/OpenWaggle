@@ -10,6 +10,7 @@ import type { WorktreeLaunchProgress } from '@shared/types/background-run'
 import type { SessionId } from '@shared/types/brand'
 import type { SupportedModelId } from '@shared/types/llm'
 import type { SessionCapability } from '@shared/types/session-capability'
+import type { MessageVisualizationCheckOrigin } from '@shared/types/visualization-check'
 import type { ThinkingLevel } from '@shared/types/settings'
 import type { AgentTransportEvent } from '@shared/types/stream'
 import type {
@@ -39,6 +40,8 @@ export interface AgentRunInput {
   readonly scheduledTask?: MessageScheduledTaskOrigin
   /** The Change request watch whose wake sent this Run's request, recorded with its prompt message. */
   readonly changeRequestWatch?: MessageChangeRequestWatchOrigin
+  /** The failed Visualization check whose automatic Follow-up started this Run, recorded with its prompt message. */
+  readonly visualizationCheck?: MessageVisualizationCheckOrigin
   /** The Run's Session is a Worker: it has a parent Session. */
   readonly worker?: true
   /** The Session's Agent definition says `memory: false`: the Run gets no notes (#622). */

@@ -146,6 +146,8 @@ describe('isLocalNetworkAddress for text that is not an address', () => {
     '1.2.3',
     '1.2.3.4.5',
     '256.1.1.1',
+    '012.0.0.1',
+    '0177.0.0.1',
     '1.2.3.-4',
     ':::',
     '1::2::3',
@@ -170,9 +172,10 @@ describe('isIpAddressLiteral', () => {
     expect(isIpAddressLiteral('fe80::1%en0')).toBe(true)
   })
 
-  it('knows a name is not a literal', () => {
+  it('knows a name or leading-zero IPv4 is not a decimal IP literal', () => {
     expect(isIpAddressLiteral('example.com')).toBe(false)
     expect(isIpAddressLiteral('1.2.3.4.example.com')).toBe(false)
+    expect(isIpAddressLiteral('012.0.0.1')).toBe(false)
     expect(isIpAddressLiteral('')).toBe(false)
   })
 })

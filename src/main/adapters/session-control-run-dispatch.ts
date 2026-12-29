@@ -213,6 +213,9 @@ function runClassic(input: RegisteredRunInput, context: RegisteredRunContext) {
         : {}),
       ...(input.execution.worker ? { worker: true } : {}),
       ...(input.request.intent.hiveWake ? { hiveWake: true } : {}),
+      ...(input.request.intent.visualizationCheck
+        ? { visualizationCheck: { sources: input.request.intent.visualizationCheck.sources } }
+        : {}),
       signal: input.controller.signal,
       onEvent: (event) => {
         terminal.observe(event)

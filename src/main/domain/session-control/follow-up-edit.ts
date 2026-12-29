@@ -20,6 +20,7 @@
  */
 import type { InlineVisualizationContext } from '@shared/types/agent'
 import type { FollowUpId } from '@shared/types/brand'
+import type { VisualizationCheckFollowUpMarker } from '@shared/types/visualization-check'
 import type { WaggleInvocation } from '@shared/types/waggle'
 import { isFollowUpEditHeld } from './follow-up-delivery'
 import { MAX_FOLLOW_UP_QUEUE_BYTES, serializedBytes } from './follow-up-queue'
@@ -92,15 +93,21 @@ export type ReleaseFollowUpEditResult =
 export interface FollowUpEditProvenance {
   readonly callerId: string
   readonly authorCallerId?: string
+  readonly visualizationCheck?: VisualizationCheckFollowUpMarker
 }
 
 /**
  * Only the caller that queued a Follow-up can edit it: attachments are owned by that caller. An
  * adopted Follow-up (`queue-adopt`) is not editable: its content and attachments stay its
- * author's, so the adopter can send or dismiss it but not rewrite it.
+ * author's, so the adopter can send or dismiss it but not rewrite it. A Host-authored
+ * Visualization check fix Follow-up is not editable either.
  */
 export function canEditFollowUp(intent: FollowUpEditProvenance, callerId: string) {
-  return intent.callerId === callerId && intent.authorCallerId === undefined
+  return (
+    intent.callerId === callerId &&
+    intent.authorCallerId === undefined &&
+    intent.visualizationCheck === undefined
+  )
 }
 
 function rejection(state: SessionControlSessionState, code: FollowUpEditRejectionCode) {

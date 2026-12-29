@@ -126,6 +126,23 @@ describe('createBranchDraftSelection', () => {
     })
   })
 
+  it("branches before a failed Visualization check's fix message without offering its text as the user's", () => {
+    const result = createBranchDraftSelection({
+      messages: [
+        message('fix-1', 'user', 'Visualization check failed: Chart', {
+          visualizationCheck: { sources: [{ sourcePath: '/work/chart.html', title: 'Chart' }] },
+        }),
+      ],
+      workspace: workspace(node('fix-1', 'assistant-parent')),
+      messageId: 'fix-1',
+    })
+
+    expect(result).toEqual({
+      sourceNodeId: SessionNodeId('assistant-parent'),
+      routeNodeId: SessionNodeId('assistant-parent'),
+    })
+  })
+
   it('branches directly from assistant messages without composer prefill', () => {
     const result = createBranchDraftSelection({
       messages: [message('assistant-1', 'assistant', 'Here is the answer')],

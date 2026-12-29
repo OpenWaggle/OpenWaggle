@@ -1,0 +1,6 @@
+<div id="s07"><canvas width="600" height="200"></canvas><p class="text-small">simulation</p></div>
+<script>
+// one-shot precompute of a simulation: ~1.3s of synchronous work
+const t0 = performance.now(); let acc = 0; while (performance.now() - t0 < 1300) { acc += Math.sqrt(Math.random()); }
+const ctx = document.querySelector('#s07 canvas').getContext('2d'); ctx.fillStyle = '#888'; ctx.fillRect(10, 10, 200, 50);
+</script>

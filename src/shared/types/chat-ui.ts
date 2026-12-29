@@ -1,5 +1,6 @@
 import type { AttachmentOrigin, MessageScheduledTaskOrigin } from './agent'
 import type { MessageChangeRequestWatchOrigin } from './change-request-watch'
+import type { MessageVisualizationCheckOrigin } from './visualization-check'
 import type { SessionId } from './brand'
 import type { MemoryTranscriptMarker } from './memory'
 import type { NestedToolCalls } from './tools'
@@ -121,6 +122,8 @@ export interface UIMessageMetadata {
   readonly scheduledTask?: MessageScheduledTaskOrigin
   /** A message a Change request watch delivered (Host-recorded), shown as "Watch · #12". */
   readonly changeRequestWatch?: MessageChangeRequestWatchOrigin
+  /** A message the Host sent after its own Visualization check failed (Host-recorded), shown as a notice. */
+  readonly visualizationCheck?: MessageVisualizationCheckOrigin
   /** The Host's Hive wake notice: a row the Host wrote, shown as "Hive · Worker updates arrived". */
   readonly hiveWake?: true
   /** A Memory marker's row: notes loaded, notes changed elsewhere, or Memory unavailable. */

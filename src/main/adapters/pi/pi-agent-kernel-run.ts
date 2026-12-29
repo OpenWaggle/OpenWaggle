@@ -18,6 +18,8 @@ import { runPiSession } from './agent-kernel/classic-run'
 import type { PiRuntimeExtensionIsolationInput } from './agent-kernel/runtime-extension-isolation'
 import { runPiWaggle } from './agent-kernel/waggle-run'
 import { createAvailableAgentsPromptExtension } from './available-agents-prompt'
+import type { InlineVisualizationCheckShape } from '../../ports/inline-visualization-check'
+import { createVisualizePreviewToolExtension } from './visualize-preview-tool-extension'
 import { createBrowserPreviewAutomationExtension } from './browser-preview-automation-extension'
 import type { BrowserPreviewAuthorizationModeResolver } from './browser-preview-automation-tool-support'
 import { movedChatFolderSystemPrompt } from './moved-chat-folder-prompt'
@@ -26,13 +28,9 @@ import {
   type OpenWaggleDocsToolServices,
 } from './openwaggle-docs-tool-extension'
 import { createWorktreeLaunchReporter, prepareTurnResources } from './pi-agent-kernel-launch'
-import {
-  createProjectActionsToolExtension,
-  type ProjectActionToolServices,
-} from './project-actions-tool-extension'
+import type { ProjectActionToolServices } from './project-actions-tool-extension'
+import { projectToolExtensionFactories } from './project-tool-extension-factories'
 import { createSessionsToolExtension } from './sessions-tool-extension'
-import { createSourceControlToolExtension } from './source-control-tool-extension'
-import { createPullRequestToolsExtension } from './pull-request-tools/pull-request-tools-extension'
 import type { SynchronousExtensionFactory } from './synchronous-extension-factory'
 
 export function createBrowserPreviewRuntimeResources(input: {
@@ -130,30 +128,6 @@ export function createRunSessionsExtension(
 }
 
 /**
- * The Run's tools that act on a project: its saved actions and dev servers, how OpenWaggle
- * reaches its Git host, and its pull and merge requests. A Chat has no project, so it gets none of
- * the tools nor their rule lines (ADR 0076); a Chat moved to a project gets them from its next Run.
- */
-function projectToolExtensionFactories(
-  input: Parameters<typeof createRunTrustedExtensionFactories>[0],
-) {
-  if (input.chat) return []
-  return [
-    createProjectActionsToolExtension({
-      ...input.projectActions,
-      sessionId: input.sessionId,
-      runId: input.runId,
-    }),
-    // Keep these two together: source_control's one rule line announces both (story 59).
-    createSourceControlToolExtension({
-      sessionId: input.sessionId,
-      workspaces: input.projectActions.workspaces,
-    }),
-    createPullRequestToolsExtension({ ...input, workspaces: input.projectActions.workspaces }),
-  ]
-}
-
-/**
  * The Run's trusted first-party tools: browser preview, docs, and in a project Session its project
  * actions, source control and pull requests.
  */
@@ -167,6 +141,8 @@ export function createRunTrustedExtensionFactories(input: {
   readonly projectActions: ProjectActionToolServices
   readonly docs: OpenWaggleDocsToolServices
   readonly docsBundlePath: string | null
+  /** The Host's Visualization check, behind the `visualize_preview` tool. */
+  readonly visualizationCheck: InlineVisualizationCheckShape
   /** The Session's access mode now, for a pull request write in a Run with no approver. */
   readonly resolveAuthorizationMode?: () => Promise<AgentAuthorizationMode>
   /** Where a pull request tool saves a result too large for the model. */
@@ -179,6 +155,10 @@ export function createRunTrustedExtensionFactories(input: {
       services: input.docs,
       projectPath: input.projectPath,
       bundlePath: input.docsBundlePath,
+    }),
+    createVisualizePreviewToolExtension({
+      sessionId: input.sessionId,
+      check: input.visualizationCheck,
     }),
   ]
 }
@@ -195,6 +175,8 @@ export function runPiAgentKernel(
     readonly enableBrowserPreviewAutomation: boolean
     /** The installed OpenWaggle docs, exposed to the agent as the `openwaggle_docs` tool. */
     readonly docs: OpenWaggleDocsToolServices
+    /** The Host's Visualization check, exposed to the agent as the `visualize_preview` tool. */
+    readonly visualizationCheck: InlineVisualizationCheckShape
     /** The Host's MCP connection pool, which keeps the Session's servers across Runs. */
     readonly mcpPool: McpConnectionPool
     readonly settings?: SettingsServiceShape
@@ -253,6 +235,7 @@ function runPiAgentKernelTurn(
       projectActions: dependencies.projectActions,
       docs: dependencies.docs,
       docsBundlePath,
+      visualizationCheck: dependencies.visualizationCheck,
       resolveAuthorizationMode,
       ...(scratchDirectory ? { scratchDirectory } : {}),
     })

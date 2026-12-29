@@ -4,6 +4,7 @@ import type { ExtensionContributionRegistryView } from '@shared/types/extensions
 import type { SupportedModelId } from '@shared/types/llm'
 import { AssistantMessageBubble, type WaggleInfo } from './AssistantMessageBubble'
 import { HiveWakeNotice } from './HiveWakeNotice'
+import { VisualizationCheckNotice } from './VisualizationCheckNotice'
 import { UserMessageBubble } from './UserMessageBubble'
 
 export interface MessageBubbleRuntime {
@@ -56,6 +57,7 @@ function UserMessageRow({
   readonly idle: boolean
 }) {
   if (message.metadata?.hiveWake) return <HiveWakeNotice message={message} />
+  if (message.metadata?.visualizationCheck) return <VisualizationCheckNotice message={message} />
   const live = idle ? actions : undefined
   return (
     <UserMessageBubble

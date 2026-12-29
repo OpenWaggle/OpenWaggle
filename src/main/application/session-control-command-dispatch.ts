@@ -20,6 +20,7 @@ import type {
   SessionInteractionResponseMutationRequest,
   SessionTargetedControlMutationRequest,
 } from '@shared/types/session-control'
+import type { VisualizationCheckFollowUpMarker } from '@shared/types/visualization-check'
 import type * as Effect from 'effect/Effect'
 import { setSessionAuthorization } from './session-authorization-service'
 import type { SessionControlCommandDependencies } from './session-control-command-dependencies'
@@ -53,6 +54,8 @@ interface ExecuteCommandInput {
   readonly hiveWake?: true
   /** A `start` the desktop user triggered to read pending reports. */
   readonly manualReportWake?: true
+  /** A `follow-up` the Host queues after its own Visualization check failed. */
+  readonly visualizationCheck?: VisualizationCheckFollowUpMarker
 }
 
 export type { SessionControlCommandDependencies }
@@ -121,6 +124,7 @@ function executeRunOrQueueCommand(
         callerId,
         ...(authority ? { callerAuthorizationCeiling: authority.authorizationCeiling } : {}),
         ...(hostRunCeiling ? { hostRunCeiling } : {}),
+        ...(input.visualizationCheck ? { visualizationCheck: input.visualizationCheck } : {}),
         request: { ...request, command } satisfies SessionControlFollowUpMutationRequest,
       }),
     )

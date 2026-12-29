@@ -96,6 +96,7 @@ describe('loadAgentRunPreflight usage-limit pause thinking level (#689)', () => 
               sessionId: 'session-1',
               hiveWake: false,
               changeRequestWatchWake: false,
+              visualizationCheckWake: false,
             }),
             onEvent: (event) => events.push(event),
           },

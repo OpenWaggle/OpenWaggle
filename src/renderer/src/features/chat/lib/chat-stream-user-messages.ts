@@ -16,6 +16,9 @@ function incorporatedUserMetadata(userMessage: AgentTransportUserMessage) {
     ...(userMessage.changeRequestWatch
       ? { changeRequestWatch: userMessage.changeRequestWatch }
       : {}),
+    ...(userMessage.visualizationCheck
+      ? { visualizationCheck: userMessage.visualizationCheck }
+      : {}),
     ...(userMessage.hiveWake ? { hiveWake: true as const } : {}),
   }
 }

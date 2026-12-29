@@ -34,6 +34,7 @@ import {
   navigatePiSessionTree,
 } from './agent-kernel/session-operations'
 import { createPiSession } from './agent-kernel/session-runtime'
+import { InlineVisualizationCheck } from '../../ports/inline-visualization-check'
 import { createOpenWaggleDocsToolServices } from './openwaggle-docs-tool-services'
 import {
   listRuntimeEnabledPackages,
@@ -125,6 +126,7 @@ function readPiAgentKernelDependencies() {
       terminalService: yield* TerminalService,
       browserPreviewAutomationService: yield* BrowserPreviewAutomationService,
       settingsService,
+      visualizationCheck: yield* InlineVisualizationCheck,
       titleGenerator,
       docs: createOpenWaggleDocsToolServices({
         docsBundle: yield* DocsBundleService,
@@ -147,6 +149,7 @@ export const piAgentKernelLayer = (mcpPool: McpConnectionPool) =>
         terminalService,
         browserPreviewAutomationService,
         settingsService,
+        visualizationCheck,
         titleGenerator,
         docs,
       } = yield* readPiAgentKernelDependencies()
@@ -177,6 +180,7 @@ export const piAgentKernelLayer = (mcpPool: McpConnectionPool) =>
               browserPreviewAutomation: browserPreviewAutomationService,
               enableBrowserPreviewAutomation,
               docs,
+              visualizationCheck,
               mcpPool,
               settings: settingsService,
               ...(titleGenerator ? { titleGenerator } : {}),

@@ -11,6 +11,7 @@
 import { HIVE_TOOL_NAME } from '@shared/constants/hive'
 import { OPENWAGGLE_DOCS_TOOL_NAME } from '@shared/constants/openwaggle-docs'
 import { SAVE_NOTE_TOOL_NAME } from '@shared/constants/memory'
+import { VISUALIZE_PREVIEW_TOOL_NAME } from '@shared/constants/visualize-preview'
 import { isMcpServerReachToolName, parseMcpToolName } from '@shared/utils/mcp-tool-names'
 import { commandReachesNetwork } from './network-commands'
 
@@ -19,6 +20,7 @@ export type OutsideContentKind =
   | 'web-search'
   | 'web-page'
   | 'browser-preview'
+  | 'visualization-check'
   | 'mcp'
   | 'source-control'
   | 'network-command'
@@ -133,6 +135,7 @@ function shellCallContent(call: ObservedToolCall) {
 function namedToolContent(toolName: string) {
   const web = WEB_TOOL_KINDS.get(toolName)
   if (web) return web
+  if (toolName === VISUALIZE_PREVIEW_TOOL_NAME) return 'visualization-check'
   if (toolName.startsWith(BROWSER_PREVIEW_TOOL_PREFIX)) return 'browser-preview'
   if (toolName === SOURCE_CONTROL_TOOL_NAME || toolName.startsWith(PULL_REQUEST_TOOL_PREFIX)) {
     return 'source-control'
@@ -237,6 +240,7 @@ const OUTSIDE_CONTENT_PHRASES: Readonly<Record<OutsideContentKind, string>> = {
   'web-search': 'searched the web',
   'web-page': 'read a web page',
   'browser-preview': 'used the Browser preview',
+  'visualization-check': 'checked a visualization',
   mcp: 'used a connected service',
   'source-control': 'read from source control',
   'network-command': 'ran a command that reads from the internet',

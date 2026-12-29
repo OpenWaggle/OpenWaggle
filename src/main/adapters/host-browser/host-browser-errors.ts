@@ -4,7 +4,8 @@ import type { PlaywrightDownloadProgress } from './playwright-browser-installer'
 /** The setup command a Linux host runs once (ADR 0094). */
 export const HOST_BROWSER_SETUP_COMMAND = 'openwaggle browser setup'
 
-function progressText(progress: PlaywrightDownloadProgress | null) {
+/** How far a download is, as the agent reads it. */
+export function progressText(progress: PlaywrightDownloadProgress | null) {
   return progress === null
     ? 'starting'
     : `${String(progress.percent)}% of ${String(progress.totalMiB)} MiB`

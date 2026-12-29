@@ -9,6 +9,7 @@ import type {
   SessionControlQueueMutationRequest,
   SessionControlStartMutationRequest,
 } from '@shared/types/session-control'
+import type { VisualizationCheckFollowUpMarker } from '@shared/types/visualization-check'
 import * as Effect from 'effect/Effect'
 import { applyExplicitFollowUp } from '../domain/session-control/explicit-follow-up'
 import { applyAdaptiveMessage } from '../domain/session-control/message-aggregate'
@@ -45,6 +46,8 @@ export interface QueueSessionFollowUpInput {
   readonly callerAuthorizationCeiling?: AgentAuthorizationMode
   readonly hostRunCeiling?: number
   readonly request: SessionControlFollowUpMutationRequest
+  /** The Host's fix Follow-up after a failed Visualization check; no client command sets it. */
+  readonly visualizationCheck?: VisualizationCheckFollowUpMarker
 }
 
 export interface MutateSessionQueueInput {
@@ -215,6 +218,7 @@ export function queueSessionFollowUp(input: QueueSessionFollowUpInput) {
             callerId: input.callerId,
             acceptedAt,
             idempotencyKey: input.request.idempotencyKey,
+            ...(input.visualizationCheck ? { visualizationCheck: input.visualizationCheck } : {}),
           },
         })
         return result.accepted

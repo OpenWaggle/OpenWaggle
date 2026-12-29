@@ -27,6 +27,7 @@ const nodeContentSchema = Schema.Struct({
 const hostWrittenSchema = Schema.Struct({
   hiveWake: Schema.optionalKey(Schema.Unknown),
   changeRequestWatch: Schema.optionalKey(Schema.Unknown),
+  visualizationCheck: Schema.optionalKey(Schema.Unknown),
 })
 
 function parseJson(text: string) {
@@ -43,7 +44,9 @@ function messageOf(row: UserNodeRow) {
   const metadata = safeDecodeUnknown(hostWrittenSchema, parseJson(row.metadata_json) ?? {})
   if (
     metadata.success &&
-    (metadata.data.hiveWake !== undefined || metadata.data.changeRequestWatch !== undefined)
+    (metadata.data.hiveWake !== undefined ||
+      metadata.data.changeRequestWatch !== undefined ||
+      metadata.data.visualizationCheck !== undefined)
   ) {
     return null
   }
