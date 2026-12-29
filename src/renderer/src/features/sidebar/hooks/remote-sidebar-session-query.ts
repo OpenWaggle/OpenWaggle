@@ -1,11 +1,11 @@
 import { SessionId } from '@shared/types/brand'
+import type { SessionSummary } from '@shared/types/session'
 import {
   SESSION_QUERY_CONTRACT_VERSION,
   SESSION_QUERY_DISCOVERY_LIMIT,
   SESSION_QUERY_PROJECT_PATH_FILTER_LIMIT,
 } from '@shared/types/session-query'
 import { loadInBatches } from '@shared/utils/batches'
-import { useSessionStatusStore } from '@/features/sessions/state'
 import { api } from '@/shared/lib/ipc'
 
 export const SIDEBAR_SESSION_HYDRATION_BATCH_SIZE = 100
@@ -30,11 +30,14 @@ export type SidebarRemoteMode =
       readonly cursor?: SidebarSearchCursor
     }
 
-export async function hydrateSidebarSessions(ids: readonly SessionId[]) {
+export async function hydrateSidebarSessions(
+  ids: readonly SessionId[],
+  hydratePersistedStatuses: (sessions: readonly SessionSummary[]) => void,
+) {
   const sessions = await loadInBatches(ids, SIDEBAR_SESSION_HYDRATION_BATCH_SIZE, (batch) =>
     api.listSessionsByIds(batch),
   )
-  useSessionStatusStore.getState().hydratePersistedStatuses(sessions)
+  hydratePersistedStatuses(sessions)
   return sessions
 }
 

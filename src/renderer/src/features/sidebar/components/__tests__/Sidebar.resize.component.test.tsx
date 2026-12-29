@@ -157,7 +157,7 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
     })
   })
 
-  it('collapses when dragged far left while preserving saved width, and restores via hovered click or drag', () => {
+  it('collapses when dragged far left while preserving saved width, and restores via hovered click or drag', async () => {
     useSidebarViewStore.getState().setSidebarWidthPx(420)
     render(<Sidebar />)
 
@@ -173,8 +173,8 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
     expect(useUIStore.getState().sidebarOpen).toBe(false)
     expect(useSidebarViewStore.getState().sidebarWidthPx).toBe(420)
 
+    const restoreHandle = await screen.findByRole('button', { name: 'Restore sidebar' })
     const restoreEdge = qa('sidebar-restore-edge')[0]
-    const restoreHandle = screen.getByRole('button', { name: 'Restore sidebar' })
     // Unhovered pointer click on the hidden edge strip does not accidentally open the sidebar.
     fireEvent.click(restoreHandle, { detail: 1 })
     expect(useUIStore.getState().sidebarOpen).toBe(false)
@@ -187,7 +187,7 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
 
     // Collapse again and drag right from the edge handle to reopen at a custom width.
     act(() => useUIStore.getState().setSidebarOpen(false))
-    const handle = screen.getByRole('button', { name: 'Restore sidebar' })
+    const handle = await screen.findByRole('button', { name: 'Restore sidebar' })
     fireEvent.pointerDown(handle, { button: 0, clientX: 8, pointerId: 3, pointerType: 'mouse' })
     fireEvent.pointerMove(handle, { clientX: 340, pointerId: 3, pointerType: 'mouse' })
     fireEvent.pointerUp(handle, { clientX: 340, pointerId: 3, pointerType: 'mouse' })

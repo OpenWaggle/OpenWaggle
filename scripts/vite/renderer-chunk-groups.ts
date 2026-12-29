@@ -103,7 +103,7 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'sidebar-deferred',
-    test: /src[\\/]renderer[\\/]src[\\/]features[\\/]sidebar[\\/](?:components[\\/](?:MoveChatToProjectDialog|RowMenuDialogPortal|SessionDeleteDialog|SessionQueenWorkersDrawer|SessionRowHoverInspector|SessionRowInspectCard|SidebarAutoArchiveMergedRunner|SidebarBranchRows|SidebarDisplayPopover|SidebarParallelWaggleGroup|SidebarProjectActionsMenu|SidebarProjectMergedStrip|SidebarUpdateChip|open-session-hive-panel)\.tsx?$|hooks[\\/](?:sidebar-merged-archive|useAutoArchiveMergedSessions)\.ts$|lib[\\/]sidebar-merged-cleanup\.ts$)/,
+    test: /src[\\/]renderer[\\/]src[\\/]features[\\/]sidebar[\\/](?:components[\\/](?:MoveChatToProjectDialog|RowMenuDialogPortal|SessionDeleteDialog|SessionQueenWorkersDrawer|SessionRowHoverInspector|SessionRowInspectCard|SidebarAutoArchiveMergedRunner|SidebarBranchRows|SidebarDisplayPopover|SidebarMobileSheetEffects|SidebarParallelWaggleGroup|SidebarProjectActionsMenu|SidebarProjectMergedStrip|SidebarRestoreHandle|SidebarUpdateChip|open-session-hive-panel)\.tsx?$|hooks[\\/](?:open-project-in-draft|remote-sidebar-session-query|session-mutation-concurrency|sidebar-action-utils|sidebar-branch-switch|sidebar-kept-chat-folders|sidebar-merged-archive|sidebar-project-actions|sidebar-project-archive|sidebar-project-removal-sessions|sidebar-project-session-deletion|sidebar-session-clone|useAutoArchiveMergedSessions|useLeftSidebarRestoreDrag)\.ts$|lib[\\/]sidebar-merged-cleanup\.ts$)/,
     includeDependenciesRecursively: false,
   },
   /**

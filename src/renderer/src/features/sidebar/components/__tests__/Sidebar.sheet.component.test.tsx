@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { act, fireEvent, screen } from '@testing-library/react'
+import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
@@ -79,7 +79,7 @@ describe('Sidebar narrow-viewport modal sheet', () => {
     vi.restoreAllMocks()
   })
 
-  it('switches to a sheet without remounting nav, yields Escape to overlays and text inputs, and restores focus', () => {
+  it('switches to a sheet without remounting nav, yields Escape to overlays and text inputs, and restores focus', async () => {
     const media = createMatchMediaController(false)
     render(
       <>
@@ -102,6 +102,7 @@ describe('Sidebar narrow-viewport modal sheet', () => {
     // Escape defers to an open top-layer dialog before closing the sheet.
     act(() => useUIStore.getState().toggleSidebar())
     expect(useUIStore.getState().sidebarMobileOpen).toBe(true)
+    await waitFor(() => expect(navBefore.contains(document.activeElement)).toBe(true))
 
     const modal = document.createElement('dialog')
     modal.setAttribute('open', '')
@@ -166,7 +167,6 @@ describe('Sidebar narrow-viewport modal sheet', () => {
     )
 
     act(() => useUIStore.getState().toggleSidebar())
-    await act(async () => Promise.resolve())
 
     const nav = screen.getByRole('navigation', { name: 'Sidebar' })
     const focusables = Array.from(
@@ -178,7 +178,7 @@ describe('Sidebar narrow-viewport modal sheet', () => {
     const last = focusables.at(-1)
     expect(first).toBeDefined()
     expect(last).toBeDefined()
-    expect(first).toHaveFocus()
+    await waitFor(() => expect(first).toHaveFocus())
 
     fireEvent.keyDown(document, { key: 'Tab', shiftKey: true })
     expect(last).toHaveFocus()

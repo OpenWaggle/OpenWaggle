@@ -65,6 +65,7 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'types/web-search-settings',
     'types/worktree-inventory',
     'utils/automatic-worktree-removal',
+    'utils/batches',
     'utils/browser-preview-url',
     'utils/change-request-search-match',
     'utils/code-point-length',
@@ -84,6 +85,7 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
   ...[
     'env',
     'features/chat/lib/agent-stream-utils',
+    'features/chat/lib/session-copy-in-flight',
     'features/composer/state/composer-actions',
     'features/composer/state/composer-attachment-lifecycle',
     'features/composer/state/composer-drafts',
@@ -147,6 +149,7 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'shared/lib/format',
     'shared/lib/ipc',
     'shared/lib/ipc-error-message',
+    'shared/lib/kept-folder-toast',
     'shared/lib/lenient-json',
     'shared/lib/logger',
     'shared/lib/openwaggle-worktree-path',

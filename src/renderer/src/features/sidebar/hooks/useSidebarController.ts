@@ -1,4 +1,5 @@
 import type { RepositoryPath, SessionId } from '@shared/types/brand'
+import type { SessionSummary } from '@shared/types/session'
 import { resolveSessionWorkingDir } from '@shared/utils/worktree'
 import { type QueryClient, useQueryClient } from '@tanstack/react-query'
 import { useEffect } from 'react'
@@ -13,10 +14,46 @@ import { resolvePinnedDropNeighbours } from '../lib/pinned-sessions'
 import { visibleSectionSessionIds } from '../lib/visible-section'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { createSidebarBranchActions } from './sidebar-branch-actions'
-import { createSidebarProjectActions } from './sidebar-project-actions'
+import type { SidebarProjectActionDeps } from './sidebar-project-actions'
 import { createSidebarSessionActions } from './sidebar-session-actions'
 import { useRegisterSidebarSessionActions } from './useRegisterSidebarSessionActions'
 import { useSidebarState } from './useSidebarState'
+
+/** Project mutations load on first use in `sidebar-deferred` instead of the initial sidebar chunk. */
+const loadSidebarProjectActions = () => import('./sidebar-project-actions')
+
+function createDeferredProjectActions(deps: SidebarProjectActionDeps) {
+  return {
+    archiveSessions: (path: string, projectSessions: readonly SessionSummary[]) => {
+      void loadSidebarProjectActions().then(({ createSidebarProjectActions }) =>
+        createSidebarProjectActions(deps).archiveSessions(path, projectSessions),
+      )
+    },
+    openProject: async () => {
+      const { createSidebarProjectActions } = await loadSidebarProjectActions()
+      await createSidebarProjectActions(deps).openProject()
+    },
+    openInFinder: (path: string) => {
+      void loadSidebarProjectActions().then(({ createSidebarProjectActions }) =>
+        createSidebarProjectActions(deps).openInFinder(path),
+      )
+    },
+    remove: (path: string) => {
+      void loadSidebarProjectActions().then(({ createSidebarProjectActions }) =>
+        createSidebarProjectActions(deps).remove(path),
+      )
+    },
+    rename: (path: string, name: string) => {
+      void loadSidebarProjectActions().then(({ createSidebarProjectActions }) =>
+        createSidebarProjectActions(deps).rename(path, name),
+      )
+    },
+    selectProjectPath: async (path: string) => {
+      const { createSidebarProjectActions } = await loadSidebarProjectActions()
+      await createSidebarProjectActions(deps).selectProjectPath(path)
+    },
+  }
+}
 
 function createDomainActions(
   state: ReturnType<typeof useSidebarState>,
@@ -78,7 +115,7 @@ function createDomainActions(
     showToast: state.showToast,
     isOnSidebarPage: state.isOnSidebarPage,
   })
-  const project = createSidebarProjectActions({
+  const project = createDeferredProjectActions({
     activeSessionId: state.activeSessionId ? String(state.activeSessionId) : null,
     clearTransientDraftContext,
     displayProjectName: state.displayProjectName,

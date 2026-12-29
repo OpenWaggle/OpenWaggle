@@ -231,9 +231,4 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // menu, the merge controls and the workflow approval bar, all in lazy chunks (+31,926 bytes over
   // main 5c890df6e, which measures 21,539,496).
   { name: 'renderer.assets.bytes', from: 21_561_344, to: 21_626_880 },
-  // Resizable and responsive left sidebar (#794): SidebarFrame, SidebarResizeHandles, pointer-drag
-  // resize/collapse/restore hooks, sidebar-width sizing, and narrow-viewport sheet mode load with
-  // the eager sidebar chunk (+0 chat-ready chunks/requests; renderer.initial.bytes measures
-  // 2,046,072 bytes vs 2,031,616 on main).
-  { name: 'renderer.initial.bytes', from: 2_031_616, to: 2_048_000 },
 ]

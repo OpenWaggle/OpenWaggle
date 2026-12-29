@@ -1,6 +1,5 @@
-import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef } from 'react'
+import { type CSSProperties, lazy, type ReactNode, Suspense, useEffect, useRef } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
-import { isEscapeOutsideTextEntry, useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { cn } from '@/shared/lib/cn'
 import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
 import {
@@ -18,13 +17,21 @@ import {
   resolveSidebarMaxWidth,
   resolveSidebarMinWidth,
   resolveSidebarReservedMainWidth,
-  yieldsSidebarEscapeToOverlay,
 } from '../lib/sidebar-width'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
-import { SidebarResizeRail, SidebarRestoreHandle } from './SidebarResizeHandles'
+import { SidebarResizeRail } from './SidebarResizeHandles'
 
-const SHEET_FOCUSABLE_SELECTOR =
-  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
+const LazySidebarRestoreHandle = lazy(() =>
+  import('./SidebarRestoreHandle').then((module) => ({
+    default: module.SidebarRestoreHandle,
+  })),
+)
+
+const LazySidebarMobileSheetEffects = lazy(() =>
+  import('./SidebarMobileSheetEffects').then((module) => ({
+    default: module.SidebarMobileSheetEffects,
+  })),
+)
 
 interface SidebarFrameProps {
   readonly sidebarOpen: boolean
@@ -102,48 +109,6 @@ function useResetMobileSheetOnDesktop() {
   }, [])
 }
 
-/** Moves focus into the mobile sheet on open and traps Tab cycling while it is open. */
-function useMobileSheetFocusTrap(navRef: RefObject<HTMLElement | null>, active: boolean) {
-  useEffect(() => {
-    const nav = navRef.current
-    if (!active || nav === null) return
-
-    queueMicrotask(() => {
-      if (!nav.contains(document.activeElement)) {
-        const target = nav.querySelector<HTMLElement>(SHEET_FOCUSABLE_SELECTOR)
-        ;(target ?? nav).focus({ preventScroll: true })
-      }
-    })
-
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Tab' || yieldsSidebarEscapeToOverlay(nav, event)) return
-      const focusable = Array.from(
-        nav.querySelectorAll<HTMLElement>(SHEET_FOCUSABLE_SELECTOR),
-      ).filter((element) => element.getClientRects().length > 0 && element.tabIndex >= 0)
-      if (focusable.length === 0) {
-        event.preventDefault()
-        nav.focus({ preventScroll: true })
-        return
-      }
-      const first = focusable[0]
-      const last = focusable.at(-1)
-      const current = document.activeElement
-      if (event.shiftKey && (current === first || !nav.contains(current))) {
-        event.preventDefault()
-        last?.focus({ preventScroll: true })
-        return
-      }
-      if (!event.shiftKey && (current === last || !nav.contains(current))) {
-        event.preventDefault()
-        first?.focus({ preventScroll: true })
-      }
-    }
-
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [active, navRef])
-}
-
 /**
  * Responsive shell frame for the left sidebar:
  * - Desktop (`>= 768px`): docked resizable column that clamps dynamically against the window width
@@ -188,12 +153,6 @@ export function SidebarFrame({ sidebarOpen, settingsView, children, trailing }: 
     moveFocusAfterSidebarClose(outerRef.current)
   }
 
-  useEscapeHotkey(closeMobileSheet, {
-    enabled: isMobile && isVisible,
-    shouldHandle: (event) =>
-      isEscapeOutsideTextEntry(event) && !yieldsSidebarEscapeToOverlay(navRef.current, event),
-  })
-  useMobileSheetFocusTrap(navRef, isMobile && isVisible)
   useResetMobileSheetOnDesktop()
 
   return (
@@ -215,6 +174,11 @@ export function SidebarFrame({ sidebarOpen, settingsView, children, trailing }: 
             className="absolute inset-0 bg-bg/35 backdrop-blur-xs"
             onClick={closeMobileSheet}
           />
+        ) : null}
+        {isMobile && isVisible ? (
+          <Suspense fallback={null}>
+            <LazySidebarMobileSheetEffects navRef={navRef} onClose={closeMobileSheet} />
+          </Suspense>
         ) : null}
         {/* inert alone: aria-hidden too warned when the sidebar hid around a focused button (#356). */}
         <div
@@ -256,16 +220,18 @@ export function SidebarFrame({ sidebarOpen, settingsView, children, trailing }: 
         {trailing}
       </div>
       {!isMobile && !sidebarOpen && !settingsView ? (
-        <SidebarRestoreHandle
-          outerRef={outerRef}
-          navRef={navRef}
-          bounds={{ minWidth, maxWidth }}
-          savedWidth={clampedWidth}
-          onRestore={(widthPx) => {
-            if (widthPx !== undefined) setSidebarWidthPx(widthPx)
-            setSidebarOpen(true)
-          }}
-        />
+        <Suspense fallback={null}>
+          <LazySidebarRestoreHandle
+            outerRef={outerRef}
+            navRef={navRef}
+            bounds={{ minWidth, maxWidth }}
+            savedWidth={clampedWidth}
+            onRestore={(widthPx) => {
+              if (widthPx !== undefined) setSidebarWidthPx(widthPx)
+              setSidebarOpen(true)
+            }}
+          />
+        </Suspense>
       ) : null}
     </>
   )

@@ -117,19 +117,6 @@ export function resolveMobileSheetWidthCss(preferredWidthPx: number) {
 }
 
 /**
- * True when another overlay owns Escape (a modal `<dialog open>` above the sheet, or a popover /
- * nested dialog inside the sheet), so pressing Escape closes that layer first.
- */
-export function yieldsSidebarEscapeToOverlay(sheetRoot: HTMLElement | null, event: KeyboardEvent) {
-  const openDialog = Array.from(document.querySelectorAll<HTMLDialogElement>('dialog[open]')).find(
-    (dialog) => sheetRoot === null || !sheetRoot.contains(dialog),
-  )
-  if (openDialog !== undefined) return true
-  if (!(event.target instanceof Element)) return false
-  return event.target.closest('[popover]') !== null || event.target.closest('dialog') !== null
-}
-
-/**
  * Move focus out of a closing sidebar to the Show sidebar control (or `<main>` fallback) so
  * turning the sidebar `inert` never drops focus onto `document.body`.
  */
