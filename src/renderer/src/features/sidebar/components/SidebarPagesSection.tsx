@@ -14,6 +14,7 @@ import { Button } from '@/shared/ui/Button'
 import { type SidebarPageDrag, useSidebarPageDrag } from '../hooks/useSidebarPageDrag'
 import { movePageTo, pagePositionAnnouncement } from '../lib/sidebar-page-order'
 import type { SidebarSectionLayout } from '../lib/sidebar-section-layout'
+import { closeMobileSidebarSheet } from '../lib/sidebar-width'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import {
   PAGE_DRAG_CLASS,
@@ -63,6 +64,7 @@ export function SidebarPagesSection({ layout }: { readonly layout: SidebarSectio
   const rest = pageOrder.slice(layout.pagesShown)
 
   function open(page: SidebarPageId) {
+    closeMobileSidebarSheet()
     void navigate({ to: '/pages/$page', params: { page } })
   }
 

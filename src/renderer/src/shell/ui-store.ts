@@ -1,5 +1,6 @@
 import type { AgentErrorInfo } from '@shared/types/errors'
 import { create, type StoreApi } from 'zustand'
+import { isSidebarMobileViewport } from '@/shared/lib/sidebar-responsive'
 
 const DELAY_MS = 3500
 /** Long enough to reach a toast's button, such as Run now after saving an action. */
@@ -74,6 +75,7 @@ export type SettingsTab = (typeof SETTINGS_TABS)[number]
 
 interface UIState {
   sidebarOpen: boolean
+  sidebarMobileOpen: boolean
   terminalOpen: boolean
   activeView: 'chat' | 'settings'
   diffRefreshKey: number
@@ -99,6 +101,9 @@ interface UIState {
   workspaceTreeOpen: boolean
 
   toggleSidebar: () => void
+  setSidebarOpen: (open: boolean) => void
+  setSidebarMobileOpen: (open: boolean) => void
+  openSidebar: () => void
   toggleTerminal: () => void
   setActiveView: (view: 'chat' | 'settings') => void
   bumpDiffRefreshKey: () => void
@@ -147,8 +152,40 @@ function showTimedToast(set: StoreApi<UIState>['setState'], data: ToastData, del
   }, delayMs)
 }
 
+function createSidebarActions(
+  set: StoreApi<UIState>['setState'],
+  get: StoreApi<UIState>['getState'],
+) {
+  return {
+    toggleSidebar() {
+      if (isSidebarMobileViewport()) {
+        set({ sidebarMobileOpen: !get().sidebarMobileOpen })
+        return
+      }
+      set({ sidebarOpen: !get().sidebarOpen })
+    },
+
+    setSidebarOpen(open: boolean) {
+      if (get().sidebarOpen !== open) set({ sidebarOpen: open })
+    },
+
+    setSidebarMobileOpen(open: boolean) {
+      if (get().sidebarMobileOpen !== open) set({ sidebarMobileOpen: open })
+    },
+
+    openSidebar() {
+      if (isSidebarMobileViewport()) {
+        if (!get().sidebarMobileOpen) set({ sidebarMobileOpen: true })
+        return
+      }
+      if (!get().sidebarOpen) set({ sidebarOpen: true })
+    },
+  }
+}
+
 const INITIAL_UI_STATE = {
   sidebarOpen: true,
+  sidebarMobileOpen: false,
   terminalOpen: false,
   activeView: 'chat' as const,
   diffRefreshKey: 0,
@@ -170,9 +207,7 @@ const INITIAL_UI_STATE = {
 export const useUIStore = create<UIState>((set, get) => ({
   ...INITIAL_UI_STATE,
 
-  toggleSidebar() {
-    set({ sidebarOpen: !get().sidebarOpen })
-  },
+  ...createSidebarActions(set, get),
 
   toggleTerminal() {
     set({ terminalOpen: !get().terminalOpen })

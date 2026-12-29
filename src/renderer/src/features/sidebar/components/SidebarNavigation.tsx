@@ -3,6 +3,7 @@ import { FolderPlus, Settings, SquarePen } from 'lucide-react'
 import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import { Button } from '@/shared/ui/Button'
 import type { SidebarSessionSortMode } from '../lib/sidebar-sort'
+import { closeMobileSidebarSheet } from '../lib/sidebar-width'
 import { SidebarProjectsOptionsMenu } from './SidebarProjectsOptionsMenu'
 import { type SidebarSearchFieldModel, SidebarSearchInput } from './SidebarSearchBox'
 import { type SidebarSectionFold, SidebarSectionHead } from './SidebarSectionHead'
@@ -36,7 +37,10 @@ export function SidebarToolbar({
         aria-label="New session"
         title={`New session (${newSessionShortcut}) · Shift+click for current project`}
         data-qa="sidebar-new-session"
-        onClick={onNewSession}
+        onClick={(event) => {
+          closeMobileSidebarSheet()
+          onNewSession(event)
+        }}
         className="grid size-7.5 flex-none place-items-center rounded-md border border-accent/30 bg-accent-fill/15 text-accent transition-colors hover:bg-accent-fill/25"
       >
         <SquarePen aria-hidden="true" className="size-3.5" />
@@ -47,7 +51,10 @@ export function SidebarToolbar({
         aria-label="Open project folder"
         title="Open project folder"
         data-qa="sidebar-add-project"
-        onClick={onOpenProject}
+        onClick={() => {
+          closeMobileSidebarSheet()
+          onOpenProject()
+        }}
         className="grid size-7.5 flex-none place-items-center rounded-md text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-primary"
       >
         <FolderPlus aria-hidden="true" className="size-3.5" />

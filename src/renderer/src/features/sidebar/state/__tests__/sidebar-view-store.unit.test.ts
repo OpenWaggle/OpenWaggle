@@ -43,6 +43,7 @@ describe('sidebar view store', () => {
     useSidebarViewStore.setState({
       sessionSortMode: DEFAULT_SESSION_SORT_MODE,
       projectExpandedByPath: {},
+      sidebarWidthPx: null,
     })
     await vi.advanceTimersByTimeAsync(WRITE_DRAIN_MS)
     window.localStorage.clear()
@@ -88,6 +89,7 @@ describe('sidebar view store', () => {
     useSidebarViewStore.setState({
       sessionSortMode: DEFAULT_SESSION_SORT_MODE,
       projectExpandedByPath: {},
+      sidebarWidthPx: null,
     })
     await vi.advanceTimersByTimeAsync(WRITE_DRAIN_MS)
     window.localStorage.setItem(STORAGE_KEY, onDisk ?? '')
@@ -235,6 +237,7 @@ describe('sidebar view store', () => {
       'rowDisplayPrefs',
       'sectionOrder',
       'sessionSortMode',
+      'sidebarWidthPx',
     ])
   })
 

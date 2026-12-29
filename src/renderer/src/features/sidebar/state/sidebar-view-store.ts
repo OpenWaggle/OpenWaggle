@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { SIDEBAR_PAGE_IDS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
 import type { SidebarRowDensity } from '../constants/sidebar-layout'
+import { sanitizeSidebarWidthPx } from '../lib/sidebar-width'
 import { SIDEBAR_SORT_MODES, type SidebarSessionSortMode } from '../lib/sidebar-sort'
 import {
   clampChatsHeightPx,
@@ -53,6 +54,8 @@ interface SidebarViewState {
   readonly sectionOrder: SidebarSectionOrder
   /** The most Chats grows to before it scrolls, set by dragging its edge. */
   readonly chatsHeightPx: number
+  /** Preferred desktop sidebar width in pixels, or null to follow the scaled default (19.75rem). */
+  readonly sidebarWidthPx: number | null
   /** Every Sidebar page once, in the person's order. */
   readonly pageOrder: readonly SidebarPageId[]
   /** The person folded Pages to its heading. A short window folding it does not set this. */
@@ -78,6 +81,8 @@ interface SidebarViewState {
   readonly forgetProject: (projectPath: string) => void
   readonly setSectionOrder: (order: SidebarSectionOrder) => void
   readonly setChatsHeightPx: (heightPx: number) => void
+  readonly setSidebarWidthPx: (widthPx: number) => void
+  readonly resetSidebarWidthPx: () => void
   readonly setPageOrder: (order: readonly SidebarPageId[]) => void
   readonly setPagesFolded: (folded: boolean) => void
   readonly setProjectsFolded: (folded: boolean) => void
@@ -128,6 +133,7 @@ export const useSidebarViewStore = create<SidebarViewState>()(
       projectExpandedByPath: {},
       sectionOrder: DEFAULT_SECTION_ORDER,
       chatsHeightPx: DEFAULT_CHATS_HEIGHT_PX,
+      sidebarWidthPx: null,
       pageOrder: SIDEBAR_PAGE_IDS,
       pagesFolded: false,
       projectsFolded: false,
@@ -182,6 +188,15 @@ export const useSidebarViewStore = create<SidebarViewState>()(
           const chatsHeightPx = clampChatsHeightPx(heightPx)
           return state.chatsHeightPx === chatsHeightPx ? state : { chatsHeightPx }
         }),
+
+      setSidebarWidthPx: (widthPx) =>
+        set((state) => {
+          const sidebarWidthPx = sanitizeSidebarWidthPx(widthPx)
+          return state.sidebarWidthPx === sidebarWidthPx ? state : { sidebarWidthPx }
+        }),
+
+      resetSidebarWidthPx: () =>
+        set((state) => (state.sidebarWidthPx === null ? state : { sidebarWidthPx: null })),
 
       setPageOrder: (order) =>
         set((state) => {
@@ -247,6 +262,7 @@ export const useSidebarViewStore = create<SidebarViewState>()(
         projectExpandedByPath: state.projectExpandedByPath,
         sectionOrder: state.sectionOrder,
         chatsHeightPx: state.chatsHeightPx,
+        sidebarWidthPx: state.sidebarWidthPx,
         pageOrder: state.pageOrder,
         pagesFolded: state.pagesFolded,
         projectsFolded: state.projectsFolded,
@@ -273,6 +289,7 @@ export const useSidebarViewStore = create<SidebarViewState>()(
           ),
           sectionOrder: sanitizeSectionOrder(readField(persisted, 'sectionOrder')),
           chatsHeightPx: sanitizeChatsHeightPx(readField(persisted, 'chatsHeightPx')),
+          sidebarWidthPx: sanitizeSidebarWidthPx(readField(persisted, 'sidebarWidthPx')),
           pageOrder: sanitizePageOrder(readField(persisted, 'pageOrder')),
           pagesFolded: sanitizeBoolean(readField(persisted, 'pagesFolded'), false),
           projectsFolded: sanitizeBoolean(readField(persisted, 'projectsFolded'), false),
