@@ -84,7 +84,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   }
 
   const branches = useProjectBranchState(projectPath)
-  const projectWorktrees = useProjectWorktrees(projectPath, isFirstMessage && !hasWorktree)
+  const projectWorktrees = useProjectWorktrees(projectPath, isFirstMessage)
   const reusableWorktrees = projectWorktrees.worktrees
   const [changeRequests, setChangeRequests] = useState<readonly VcsChangeRequest[]>([])
   const [worktreeCheck, setWorktreeCheck] = useState<{
@@ -139,10 +139,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   )
 
   const previous: SessionWorkspacePlan = {
-    workspaceKind,
-    baseRef,
-    startFromOrigin,
-    customBranch,
+    ...effectivePlan,
     existingWorkspaceId,
     existingWorktreePath,
   }
@@ -152,7 +149,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     if (!sessionId) return
     const pickId = beginPlanPick(sessionKey)
     const latestOverride = useWorktreePlanStore.getState().bySessionId[sessionKey]
-    const nextPlan = resolveEffectivePlan(
+    const resolvedNext = resolveEffectivePlan(
       { ...latestOverride, ...picked },
       session,
       defaultWorkspaceKind,
@@ -160,6 +157,10 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
       branches.defaultBranch,
       defaultStartFromOrigin,
     )
+    const nextPlan = {
+      ...resolvedNext,
+      ...resolveActiveExistingWorktree(resolvedNext, projectWorktrees),
+    }
     void enqueueWorktreePlanWrite(sessionKey, () =>
       writeSessionWorkspacePlan(sessionId, nextPlan).catch((error: unknown) => {
         logger.warn('Failed to hand off Session Workspace', { error: String(error) })
@@ -174,15 +175,15 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   }
 
   const clearExisting =
-    existingWorkspaceId || existingWorktreePath
+    override?.existingWorkspaceId || override?.existingWorktreePath
       ? { existingWorkspaceId: null, existingWorktreePath: null }
       : {}
   const setWorkspaceKind = (mode: WorkspaceKind) => pick({ workspaceKind: mode, ...clearExisting })
   const setBaseRef = (nextBaseRef: string) =>
     pick({ baseRef: nextBaseRef.trim() || null, ...clearExisting })
-  const setStartFromOrigin = (next: boolean) => pick({ startFromOrigin: next })
+  const setStartFromOrigin = (next: boolean) => pick({ startFromOrigin: next, ...clearExisting })
   const setCustomBranch = (nextBranch: string | null) =>
-    pick({ customBranch: nextBranch?.trim() || null })
+    pick({ customBranch: nextBranch?.trim() || null, ...clearExisting })
   const selectExistingWorktree = (worktree: ReusableProjectWorktree) =>
     pick({
       workspaceKind: 'worktree',
@@ -288,7 +289,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
      * come back to carry the message and the recover/switch actions.
      */
     visible: sessionKey !== '',
-    editable: isFirstMessage && !hasWorktree && sendPlan.kind !== 'worktree-missing',
+    editable: isFirstMessage && sendPlan.kind !== 'worktree-missing',
     workspaceKind,
     baseRef,
     worktreePath: recordedWorktreePath,

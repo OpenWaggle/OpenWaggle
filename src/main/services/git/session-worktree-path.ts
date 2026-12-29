@@ -4,6 +4,13 @@ import { platformPath } from '../../platform/platform-services'
 const HOME_PREFIX_LENGTH = 2
 const ABSOLUTE_OR_HOME_PATH_RE = /^(?:~(?:[/\\].*)?|\/|[a-zA-Z]:[/\\]|\\\\)/u
 
+let activeConfiguredWorktreesRoot: string | null = null
+
+/** Records the latest configured `worktreesDirectory` setting for sync/helper lookups. */
+export function setActiveConfiguredWorktreesRoot(root: string | null) {
+  activeConfiguredWorktreesRoot = root
+}
+
 function expandHomePrefix(value: string, home: string) {
   if (value === '~') return home
   if (value.startsWith('~/') || value.startsWith('~\\')) {
@@ -17,7 +24,8 @@ function expandHomePrefix(value: string, home: string) {
  * `worktreesDirectory` when set to an absolute or `~`-rooted path, otherwise `~/.openwaggle/worktrees`.
  */
 export function managedWorktreeRoot(home = homeDirectory(), configuredRoot?: string | null) {
-  const custom = configuredRoot?.trim()
+  const effective = configuredRoot === undefined ? activeConfiguredWorktreesRoot : configuredRoot
+  const custom = effective?.trim()
   if (custom && ABSOLUTE_OR_HOME_PATH_RE.test(custom)) {
     return platformPath().resolve(expandHomePrefix(custom, home))
   }

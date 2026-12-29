@@ -24,8 +24,8 @@ function resolveHandoffStartFromOrigin(
   seedRef: string | null,
   defaultStartFromOrigin: boolean | undefined,
 ) {
-  if (explicit !== undefined) return explicit ? 1 : 0
   if (seedRef) return 0
+  if (explicit !== undefined) return explicit ? 1 : 0
   return defaultStartFromOrigin === true ? 1 : 0
 }
 

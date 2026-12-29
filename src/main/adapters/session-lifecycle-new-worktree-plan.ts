@@ -18,6 +18,12 @@ interface NewWorktreeSelection {
   readonly folderHint?: string
 }
 
+function commandObjectiveText(command: ProjectLifecycleCommand) {
+  if ('objective' in command) return command.objective.trim()
+  if (command.operation === 'spawn') return command.delegation.objective.trim()
+  return undefined
+}
+
 function resolveNewWorktreeFolderName(
   command: ProjectLifecycleCommand,
   selection: NewWorktreeSelection,
@@ -25,7 +31,7 @@ function resolveNewWorktreeFolderName(
 ) {
   const customBranch = selection.branch?.trim()
   const explicitHint = selection.folderHint?.trim()
-  const prompt = explicitHint || ('objective' in command ? command.objective.trim() : undefined)
+  const prompt = explicitHint || commandObjectiveText(command)
   if (!customBranch && !prompt) return undefined
   return buildDeterministicWorktreeFolderName({
     workspaceId,

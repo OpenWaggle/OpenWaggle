@@ -4,7 +4,7 @@ import {
   SESSION_FOLDER_MISSING_MESSAGE,
   SESSION_WORKTREE_FOLDER_MISSING_MESSAGE,
 } from '@shared/domain/session-worktree-messages'
-import { managedWorktreeRoot } from './session-worktree-path'
+import { managedWorktreeRoots } from './session-worktree-path'
 import { withFileSystem } from '../../platform/platform-file-errors'
 
 /** A file error that says a path does not exist. */
@@ -31,9 +31,10 @@ export async function missingSessionFolderSentence(folder: string) {
   } catch (error) {
     if (!isMissingPathError(error)) return null
   }
-  const root = managedWorktreeRoot()
+  const baseRoots = managedWorktreeRoots()
   // The stored path may be the resolved one (`/private/tmp/…` on macOS).
-  const roots = [root, await realPathOf(root).catch(() => root)]
+  const realRoots = await Promise.all(baseRoots.map((root) => realPathOf(root).catch(() => root)))
+  const roots = [...baseRoots, ...realRoots]
   const resolved = platformPath().resolve(folder)
   return roots.some((candidate) => isInside(candidate, resolved))
     ? SESSION_WORKTREE_FOLDER_MISSING_MESSAGE

@@ -97,14 +97,17 @@ function stripDiacritics(value: string) {
 }
 
 function sanitizeSegment(segment: string) {
-  return stripDiacritics(segment)
+  let cleaned = stripDiacritics(segment)
     .toLowerCase()
     .replace(/[^a-z0-9._-]+/gu, '-')
     .replace(/\.+/gu, '.')
     .replace(/-+/gu, '-')
-    .replace(/^[-.]+|[-.]+$/gu, '')
-    .replace(/(?:\.lock)+$/gu, '')
-    .replace(/^[-.]+|[-.]+$/gu, '')
+  let previous = ''
+  while (cleaned !== previous) {
+    previous = cleaned
+    cleaned = cleaned.replace(/^[-.]+|[-.]+$/gu, '').replace(/(?:\.lock)+$/gu, '')
+  }
+  return cleaned
 }
 
 /** Sanitizes a branch prefix (e.g. `ow`, `feat/team`) to a safe Git ref prefix. */

@@ -74,6 +74,14 @@ export async function isWorktreeOf(repositoryPath: string, candidatePath: string
   return candidate.stdout.trim() !== '' && candidate.stdout.trim() === primary.stdout.trim()
 }
 
+/** Reads the currently checked-out branch name in `worktreePath`, or undefined when detached/unreadable. */
+export async function readCheckedOutWorktreeBranch(worktreePath: string) {
+  const result = await runGit(worktreePath, ['symbolic-ref', '--quiet', '--short', 'HEAD'])
+  if (result.code !== 0) return undefined
+  const branch = result.stdout.trim()
+  return branch.length > 0 ? branch : undefined
+}
+
 export async function applyPendingHandoffSeed(
   primaryPath: string,
   workingPath: string,

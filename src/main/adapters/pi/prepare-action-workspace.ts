@@ -60,7 +60,7 @@ function buildBranchNamingContext(input: {
   return Effect.gen(function* () {
     const { run, projectPath, settingsService, titleGenerator } = input
     const namingSettings =
-      settingsService && !run.session.worktreePath
+      settingsService && run.session.workspaceKind === 'worktree' && !run.session.worktreePath
         ? yield* settingsService.get().pipe(Effect.orElseSucceed(() => null))
         : null
     const abortController = new AbortController()

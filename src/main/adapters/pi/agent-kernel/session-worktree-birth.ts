@@ -30,6 +30,7 @@ import {
   requireBirthableWorkspace,
   isLiveWorktreeOf,
   keepsSessionWorktree,
+  readCheckedOutWorktreeBranch,
   releaseAppliedHandoffSeed,
 } from './session-worktree-birth-support'
 import {
@@ -145,21 +146,17 @@ async function adoptDeterministicWorktree(input: {
       label: 'Recovering the session worktree',
       details: ['Recovering the session worktree'],
     })
-    const branch = input.workspace.worktreeBranch ?? undefined
+    const branch =
+      (await readCheckedOutWorktreeBranch(input.worktreePath)) ??
+      input.workspace.worktreeBranch ??
+      undefined
     await applyPendingHandoffSeed(input.primaryPath, input.worktreePath, input.workspace)
     const pending = await adoptSessionWorktreeForSetup(
       SessionId(input.sessionId),
       input.worktreePath,
     )
     await setSessionWorktree(SessionId(input.sessionId), 'worktree', input.worktreePath, branch)
-    await dispatchPendingSessionWorktreeSetup({
-      session: input.session,
-      options: input.options,
-      primaryPath: input.primaryPath,
-      sessionId: input.sessionId,
-      worktreePath: input.worktreePath,
-      ...(pending ? { pending } : {}),
-    })
+    await dispatchPendingSessionWorktreeSetup({ ...input, ...(pending ? { pending } : {}) })
     await releaseAppliedHandoffSeed(input.primaryPath, input.workspace)
     input.options.onProgress?.({
       stage: 'worktree-created',

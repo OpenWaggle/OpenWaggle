@@ -115,21 +115,23 @@ function BranchNamingControls() {
           <label htmlFor={prefixId} className="text-xs text-text-secondary">
             Branch prefix
           </label>
-          <TextInput
-            id={prefixId}
-            type="text"
-            inputSize="sm"
-            monospace
-            maxLength={MAX_WORKTREE_BRANCH_PREFIX_LENGTH}
-            value={prefixValue}
-            onChange={(event) => setPrefixDraft(event.target.value)}
-            onBlur={commitPrefix}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') event.currentTarget.blur()
-            }}
-            placeholder={DEFAULT_WORKTREE_BRANCH_PREFIX}
-            className="h-7 w-40 text-xs"
-          />
+          <div className="w-40 shrink-0">
+            <TextInput
+              id={prefixId}
+              type="text"
+              inputSize="sm"
+              monospace
+              maxLength={MAX_WORKTREE_BRANCH_PREFIX_LENGTH}
+              value={prefixValue}
+              onChange={(event) => setPrefixDraft(event.target.value)}
+              onBlur={commitPrefix}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') event.currentTarget.blur()
+              }}
+              placeholder={DEFAULT_WORKTREE_BRANCH_PREFIX}
+              className="h-7 text-xs"
+            />
+          </div>
         </div>
       ) : null}
       {namingMode === 'custom' ? (
