@@ -1,4 +1,5 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 42 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 43 as const
+export const LOCAL_SESSION_REPOSITORY_CLONE_REVISION = 43 as const
 export const LOCAL_SESSION_ISSUES_REVISION = 42 as const
 export const LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION = 41 as const
 export const LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION = 41 as const
@@ -280,6 +281,14 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * linked Sessions (`issues:linked-sessions`). The Host also publishes `session-issues-changed` and
  * the desktop-only `issues-changed` event. A revision-41 Host decodes channel names and event kinds
  * strictly and would reject them.
+ * Revision 43 adds repository cloning from OpenWaggle (issue #702 story 69).
+ * `change-requests:repository-clone` inspects a destination folder, clones with live progress and
+ * cancellation, adds the folder as a project and continues into Work on this; `settings:update`
+ * takes `lastCloneParentDirectory`; and the Host publishes the desktop-only sessionless
+ * `repository-clone-progress` event. A revision-42 Host knows neither the channel nor the setting
+ * key, and a revision-42 desktop app decodes sessionless events exactly and would reject
+ * `repository-clone-progress`. So the window narrows to 43: an older client is refused, and a
+ * revision-43 app that finds an older Host waits for it to drain (`host_upgrade_pending`).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

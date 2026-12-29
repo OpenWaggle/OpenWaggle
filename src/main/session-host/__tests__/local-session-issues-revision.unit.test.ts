@@ -34,10 +34,10 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 }
 
 describe('Local Session Issues revision (42)', () => {
-  it('is the current revision and adds host-ui:issues-v1', () => {
+  it('is supported through the current revision and adds host-ui:issues-v1', () => {
     expect(LOCAL_SESSION_ISSUES_REVISION).toBe(42)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(42)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([42])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(43)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([43])
     expect(LOCAL_SESSION_REVISION_41_CAPABILITIES).not.toContain('host-ui:issues-v1')
     expect(LOCAL_SESSION_REVISION_42_CAPABILITIES).toContain('host-ui:issues-v1')
   })
@@ -48,7 +48,7 @@ describe('Local Session Issues revision (42)', () => {
       expect(HOST_BACKED_GUI_CHANNELS).toContain(channel)
       expect(requiredHostUiRevision({ channel, args: [] })).toBe(42)
       const command = hostUi(channel)
-      expect(supportedRevisionsForCommand(command)).toEqual([42])
+      expect(supportedRevisionsForCommand(command)).toEqual([43])
       expect(() => decodeLocalSessionCommandPayloadForRevision(command, 41)).toThrow(/revision 42/)
       expect(decodeLocalSessionCommandPayloadForRevision(command, 42)).toEqual(command)
     }
@@ -70,6 +70,6 @@ describe('Local Session Issues revision (42)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [42] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [43] })
   })
 })

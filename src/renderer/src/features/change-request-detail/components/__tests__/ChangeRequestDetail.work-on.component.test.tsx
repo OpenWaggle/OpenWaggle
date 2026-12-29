@@ -6,10 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createRendererQueryClient } from '@/queries/query-client'
 import { useUIStore } from '@/shell/ui-store'
 import { renderInMemoryRouter } from '@/test-utils/memory-router'
-import {
-  NOT_A_PROJECT_EXPLANATION,
-  WATCH_CHECKS_FINISHED_EXPLANATION,
-} from '../../model/detail-words'
+import { WATCH_CHECKS_FINISHED_EXPLANATION } from '../../model/detail-words'
 import { ChangeRequestDetail } from '../ChangeRequestDetail'
 import { answerPage } from './action-row-fixtures'
 import { CHECKS, PAGE_DETAIL, REQUEST_URL, RUNNING_CHECKS } from './detail-fixtures'
@@ -23,6 +20,7 @@ const mocks = vi.hoisted(() => ({
   workOnChangeRequest: vi.fn(),
   readChangeRequestLinkedSessions: vi.fn(),
   startChangeRequestWatch: vi.fn(),
+  repositoryClone: vi.fn(),
 }))
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -31,6 +29,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
     workOnChangeRequest: mocks.workOnChangeRequest,
     readChangeRequestLinkedSessions: mocks.readChangeRequestLinkedSessions,
     startChangeRequestWatch: mocks.startChangeRequestWatch,
+    repositoryClone: mocks.repositoryClone,
   }),
 }))
 
@@ -231,27 +230,20 @@ describe('ChangeRequestDetail work on this', () => {
     )
   })
 
-  // Checked against `aria-describedby={notProject ? reasonId : undefined}`, `OFF_CONTROL_CLASS`
-  // and `onExplain(NOT_A_PROJECT_EXPLANATION)` in DetailWorkOn.tsx.
-  it('keeps Work on this off for a repository that is no project here, and says why', async () => {
+  // Story 69: Work on this stays enabled for a repository outside projects and opens the clone dialog.
+  it('keeps Work on this enabled outside projects and opens the Clone and work on this dialog', async () => {
     answerWith(pageWith({ projectPath: null }))
+    mocks.repositoryClone.mockResolvedValue({ status: 'ready', fullPath: '/work/tools' })
     const user = userEvent.setup()
     await renderDetail()
 
     const work = screen.getByRole('button', { name: 'Work on this' })
-    expect(work).toHaveAttribute('aria-disabled', 'true')
-    expect(work).toHaveAccessibleDescription(NOT_A_PROJECT_EXPLANATION)
-    // The reason is an element of the page, not only the title, which reads unevenly.
-    const reason = document.getElementById(work.getAttribute('aria-describedby') ?? '')
-    expect(reason).toHaveTextContent(NOT_A_PROJECT_EXPLANATION)
-    expect(work).toHaveClass('aria-disabled:cursor-default', 'aria-disabled:hover:bg-bg')
-    work.focus()
-    await user.keyboard('{Enter}')
+    expect(work).toHaveAttribute('aria-disabled', 'false')
+    expect(work).toHaveAttribute('title', 'Clone acme/tools and start a Session on mk/glab-timeout')
+    await user.click(work)
 
     expect(mocks.workOnChangeRequest).not.toHaveBeenCalled()
-    const note = within(screen.getByRole('banner')).getByRole('alert')
-    expect(note).toHaveTextContent(NOT_A_PROJECT_EXPLANATION)
-    expect(note.firstElementChild).not.toHaveClass('text-error-text')
+    expect(await screen.findByRole('heading', { name: 'Clone and work on this' })).toBeVisible()
   })
 
   it('offers no Work on this on a merged request, which the Host would refuse', async () => {

@@ -18,6 +18,7 @@ import {
   LOCAL_SESSION_MEMORY_PROVIDERS_REVISION,
   LOCAL_SESSION_MEMORY_REVISION,
   LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION,
+  LOCAL_SESSION_REPOSITORY_CLONE_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
@@ -88,6 +89,9 @@ function unsupportedHostUiFeature(request: HostUiPayload['request']) {
     return 'resuming Runs when a usage limit resets'
   }
   const revision = requiredHostUiRevision(request)
+  if (revision === LOCAL_SESSION_REPOSITORY_CLONE_REVISION) {
+    return 'cloning a repository from OpenWaggle'
+  }
   if (revision === LOCAL_SESSION_ISSUES_REVISION) {
     return 'issues and linked issues'
   }

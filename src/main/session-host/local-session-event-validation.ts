@@ -18,7 +18,17 @@ import type {
   SessionHostEventCursor,
   SessionHostEventEnvelope,
 } from '@shared/types/session-host-event'
+import type { RepositoryCloneProgressPhase } from '@shared/types/repository-clone'
 import { THINKING_LEVELS } from '@shared/types/settings'
+
+const REPOSITORY_CLONE_PROGRESS_PHASES = [
+  'starting',
+  'counting',
+  'compressing',
+  'receiving',
+  'resolving',
+  'checking-out',
+] as const satisfies readonly RepositoryCloneProgressPhase[]
 
 const worktreeLaunchEventSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal('progress'), progress: worktreeLaunchProgressSchema }),
@@ -147,6 +157,15 @@ const eventPayloadSchema = Schema.Union([
     key: Schema.String,
     url: Schema.String,
     change: Schema.Literals(['read', 'write', 'create']),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('repository-clone-progress'),
+    progress: Schema.Struct({
+      operationId: Schema.String,
+      phase: Schema.Literals(REPOSITORY_CLONE_PROGRESS_PHASES),
+      percent: Schema.NullOr(Schema.Number),
+      message: Schema.String,
+    }),
   }),
   Schema.Struct({
     kind: Schema.Literal('parallel-waggle-group-changed'),

@@ -46,6 +46,8 @@ export interface ChangeRequestPageBackend extends ChangeRequestUrlReadBackend {
   readonly projectOf: (repository: SourceControlRepositoryIdentity) => Promise<string | null>
   /** Host-side last-known list snapshot and figure seed cache; absent in lightweight test fakes. */
   readonly listSnapshot?: ChangeRequestListSnapshotStore
+  /** Drops a cached project entry after cloning or adding a project so reads see it immediately. */
+  readonly forgetProject?: (projectPath: string) => void
 }
 
 /** Two identities name the same repository; GitHub and TanStack Source names ignore case. */

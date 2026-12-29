@@ -164,4 +164,5 @@ export const DEFAULT_SETTINGS: Settings = {
   sourceControlRepositoryAccounts: {},
   sourceControlChangeRequestRepositories: {},
   sourceControlProjectDeclarations: {},
+  lastCloneParentDirectory: null,
 }

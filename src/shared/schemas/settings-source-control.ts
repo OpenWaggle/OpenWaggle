@@ -10,6 +10,7 @@ import {
 const SOURCE_CONTROL_SETTINGS_LIMITS = {
   ENTRIES: 500,
   KEY_LENGTH: 512,
+  PATH_LENGTH: 4096,
 } as const
 
 const sourceControlProviderIdSchema = Schema.Literals(SOURCE_CONTROL_PROVIDER_IDS)
@@ -100,5 +101,11 @@ export const sourceControlSettingsFields = {
     sourceControlProjectDeclarationSchema,
     isBoundedKey,
     'Source control project declarations',
+  ),
+  /** Last parent folder chosen when cloning a repository from OpenWaggle (#702). */
+  lastCloneParentDirectory: Schema.NullOr(
+    Schema.String.pipe(
+      Schema.check(SchemaCheck.maxLength(SOURCE_CONTROL_SETTINGS_LIMITS.PATH_LENGTH)),
+    ),
   ),
 }

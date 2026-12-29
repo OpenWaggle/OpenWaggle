@@ -30,6 +30,8 @@ const EVENT_CAPABILITY = {
   // Names a request by its address; desktop-only, as its repository may be private.
   'change-requests-changed': 'sessions:discover',
   'issues-changed': 'sessions:discover',
+  // Progress of a desktop repository clone; desktop-only.
+  'repository-clone-progress': 'sessions:discover',
   // A group summary quotes the start of each member's reply.
   'parallel-waggle-group-changed': 'sessions:read',
 } as const satisfies Record<SessionHostEventPayload['kind'], SessionCapability>

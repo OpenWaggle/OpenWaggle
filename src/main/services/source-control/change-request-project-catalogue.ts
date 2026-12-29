@@ -100,6 +100,10 @@ export function createProjectCatalogue(dependencies: CatalogueDependencies) {
   }
 
   return {
+    /** Drops a cached project's entry so the next read resolves its remotes again. */
+    forget: (projectPath: string) => {
+      resolved.delete(projectPath)
+    },
     /** Every resolved remote of every project, in the Sidebar's order (`origin` first per project). */
     projects: async () => walk(await currentPaths(), () => false),
     /**

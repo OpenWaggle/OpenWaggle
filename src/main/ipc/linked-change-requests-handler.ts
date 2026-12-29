@@ -15,5 +15,6 @@ export function registerLinkedChangeRequestHandlers() {
   hostHandle('change-requests:review-draft')
   hostHandle('change-requests:work-on')
   hostHandle('change-requests:linked-sessions')
+  hostHandle('change-requests:repository-clone')
   registerChangeRequestPageWriteHandler()
 }

@@ -16,7 +16,7 @@ import { type LocalSessionServerHandle, listenLocalSessionServer } from '../loca
 const LIVE_RUN = { sessionId: 'session-live', runId: 'run-live' }
 
 /**
- * A released Host, from revision 33 (beta.52) to 40 (beta.58), with or without a Run to finish:
+ * A released Host, from revision 33 (beta.52) to 41 (beta.59), with or without a Run to finish:
  * it refuses every newer client with `host_upgrade_pending` until it drains, as those releases do
  * (`negotiateLocalSessionProtocol`). It is a stand-in that answers as they do, not their code.
  */
@@ -94,8 +94,10 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
     // Revision 39 shipped in no release: beta.58 went from 38 to 40.
     [40, 'beta.58', [LIVE_RUN]],
     [40, 'beta.58', []],
+    [41, 'beta.59', [LIVE_RUN]],
+    [41, 'beta.59', []],
   ] as const)(
-    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-41 Host',
+    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-43 Host',
     async (revision, _release, blockingRuns) => {
       const offered: unknown[] = []
       const oldHost = await listenReleasedHost(paths.endpoint, offered, revision, blockingRuns)
@@ -133,17 +135,19 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
         },
       )
 
-      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [42] })])
+      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [43] })])
       expect(onUpgradePending).toHaveBeenCalledOnce()
       expect(launch).toHaveBeenCalledOnce()
       expect(negotiation).toMatchObject({
         accepted: true,
-        revision: 42,
+        revision: 43,
         hostInstanceId: 'host-current',
         capabilities: expect.arrayContaining([
           'host:machine-work-v1',
           'sessions:report-wake-v1',
           'host-ui:pull-requests-page-v1',
+          'host-ui:issues-v1',
+          'host-ui:repository-clone-v1',
         ]),
       })
     },
