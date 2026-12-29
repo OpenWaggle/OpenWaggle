@@ -49,6 +49,13 @@ export function freshListArguments() {
   return freshLists > 0 ? FRESH_ARGUMENTS : CACHED_ARGUMENTS
 }
 
+/** The read options a single-host progressive list read passes, with `fresh` during Refresh. */
+export function hostListArguments(host: string) {
+  const args: [ChangeRequestWindowReadOptions] =
+    freshLists > 0 ? [{ fresh: true, host }] : [{ host }]
+  return args
+}
+
 function isReadOf(queryKey: QueryKey, url: string) {
   return queryKey[0] === changeRequestQueryKeys.changeRequestReads[0] && queryKey[1] === url
 }

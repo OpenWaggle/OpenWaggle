@@ -21,7 +21,10 @@ vi.mock('@tanstack/react-router', () => ({
 }))
 
 vi.mock('@/shell/useFullscreen', () => ({ useFullscreen: () => false }))
-vi.mock('@/features/pull-requests', () => ({ PullRequestsSidebarFigure: () => null }))
+vi.mock('@/features/pull-requests', () => ({
+  PullRequestsSidebarFigure: () => null,
+  usePullRequestsPagePrefetchIntent: () => ({}),
+}))
 
 vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi({

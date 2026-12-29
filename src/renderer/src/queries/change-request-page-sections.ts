@@ -2,7 +2,10 @@ import type {
   ChangeRequestFailure,
   ChangeRequestOutcome,
 } from '@shared/types/change-request-driver'
-import type { ChangeRequestSectionRequest } from '@shared/types/change-request-page'
+import type {
+  ChangeRequestPageDetail,
+  ChangeRequestSectionRequest,
+} from '@shared/types/change-request-page'
 import type {
   ChangeRequestSectionName,
   ChangeRequestSectionRead,
@@ -79,6 +82,15 @@ function useSection<T>(
   return { outcome, refreshing: query.isFetching, readAt: query.dataUpdatedAt }
 }
 
+/** Query options for one request's page detail; shared by `useChangeRequestDetail` and prefetch. */
+export function changeRequestDetailQueryOptions(url: string | null) {
+  return queryOptions({
+    queryKey: changeRequestPageKeys.section(url ?? '', 'detail', url === null ? null : 'detail'),
+    queryFn: url === null ? skipToken : () => readSection(url, 'detail', 'detail'),
+    staleTime: SECTION_STALE_MS,
+  })
+}
+
 /**
  * The request's detail (`ChangeRequestPageDetail`): summary, body, requested reviewers, labels,
  * auto-merge, `behindBase`, head and base refs and commits, the person's `permissions` (null when
@@ -87,13 +99,16 @@ function useSection<T>(
  * the window is visible, and when it is shown again.
  */
 export function useChangeRequestDetail(url: string | null) {
-  return useSection(
-    url,
-    'detail',
-    url === null ? null : 'detail',
-    (read) => (read.section === 'detail' ? read.outcome : null),
-    true,
-  )
+  useChangeRequestPageEvents()
+  const query = useQuery({
+    ...changeRequestDetailQueryOptions(url),
+    ...LIVE_READ,
+    select: (read) =>
+      (read.section === 'detail' ? read.outcome : null) ??
+      windowFailure('The Session Host answered with another part of the change request.'),
+  })
+  const outcome: ChangeRequestOutcome<ChangeRequestPageDetail> | null = query.data ?? null
+  return { outcome, refreshing: query.isFetching, readAt: query.dataUpdatedAt }
 }
 
 /**

@@ -47,6 +47,7 @@ vi.mock('@/features/pull-requests', () => ({
         <span className="sr-only"> waiting on your review</span>
       </span>
     ),
+  usePullRequestsPagePrefetchIntent: () => ({}),
 }))
 
 beforeAll(installModalDialogStub)

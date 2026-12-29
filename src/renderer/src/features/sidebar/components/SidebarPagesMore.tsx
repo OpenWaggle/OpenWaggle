@@ -1,7 +1,10 @@
 import { ListOrdered, MoreHorizontal } from 'lucide-react'
 import { lazy, type RefObject, Suspense, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { PullRequestsSidebarFigure } from '@/features/pull-requests'
+import {
+  PullRequestsSidebarFigure,
+  usePullRequestsPagePrefetchIntent,
+} from '@/features/pull-requests'
 import { usePrefetchUsageCostPage } from '@/features/usage-cost'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_PAGE_LABELS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
@@ -57,6 +60,16 @@ function moreHoldsAttention(pages: readonly SidebarPageId[], figures: SidebarPag
   return figures.scheduledNeedsAttention && pages.includes('scheduled')
 }
 
+function moreItemPrefetchProps(
+  page: SidebarPageId,
+  prefetchUsage: () => void,
+  prefetchPullRequests: ReturnType<typeof usePullRequestsPagePrefetchIntent>,
+) {
+  if (page === 'usage') return { onPointerEnter: prefetchUsage, onFocus: prefetchUsage }
+  if (page === 'pull-requests') return prefetchPullRequests
+  return {}
+}
+
 /**
  * The More row: the count of the pages it holds, and a menu that opens them and ends with
  * "Arrange pages…" (ADR 0093, decision 4). A page in the menu keeps its figure, and the row shows
@@ -92,8 +105,9 @@ export function SidebarPagesMore({
   const holdsActive = activePage !== null && pages.includes(activePage)
   const reviewFigureId = useId()
   const holdsReview = pages.includes('pull-requests')
-  // Pointing at Usage & Cost starts its scan, so the page opens on numbers.
+  // Pointing at Usage & Cost starts its scan; resting on Pull requests preloads chunks & lists.
   const prefetchUsage = usePrefetchUsageCostPage()
+  const prefetchPullRequests = usePullRequestsPagePrefetchIntent()
 
   return (
     <>
@@ -150,8 +164,7 @@ export function SidebarPagesMore({
                 setMenuOpen(false)
                 onOpen(page)
               }}
-              onPointerEnter={page === 'usage' ? prefetchUsage : undefined}
-              onFocus={page === 'usage' ? prefetchUsage : undefined}
+              {...moreItemPrefetchProps(page, prefetchUsage, prefetchPullRequests)}
               className={cn(
                 'gap-2 px-3 text-xs',
                 PAGE_DRAG_CLASS,

@@ -3,13 +3,20 @@ import { useReadHostPageUrls } from '@/queries/change-request-page'
 import { listQuery, type PullRequestLists } from '../hooks/usePullRequestLists'
 import { useRowFocusKept } from '../hooks/useRowFocusKept'
 import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
-import { pullRequestListContent, staleListReadAt } from '../lib/pull-request-list-content'
+import {
+  cachedListReadAt,
+  pendingListHosts,
+  type PullRequestListContent,
+  pullRequestListContent,
+  staleListReadAt,
+} from '../lib/pull-request-list-content'
 import {
   groupCountLabel,
   groupCountWords,
   type PullRequestGroup,
   OTHER_GROUP_HINT,
   type PullRequestListTab,
+  type PullRequestListView,
   PULL_REQUEST_GROUP_LABELS,
 } from '../lib/pull-request-list-model'
 import { hasFilters } from '../lib/pull-request-filters'
@@ -19,16 +26,20 @@ import { PullRequestHostFailureRow } from './PullRequestHostFailure'
 import { type OpenedHostPages, PullRequestHostMore, type ShownAbove } from './PullRequestHostPages'
 import { PullRequestRow } from './PullRequestRow'
 import {
+  HostLoadingNotice,
   ListReadError,
   NoHostConnected,
   NothingToList,
   PullRequestRowSkeletons,
+  RefreshingListNotice,
   StaleListNotice,
 } from './PullRequestsListStates'
 import { moveBetweenRows, type PullRequestRowsFocus, rowsFocus } from './pull-request-rows-focus'
 
 /** Rows the first read shows while it runs: about a screenful of a short window. */
 const FIRST_READ_SKELETON_ROWS = 6
+/** Compact placeholder rows for a group still loading while sibling groups already show rows. */
+const PENDING_GROUP_SKELETON_ROWS = 2
 
 function PullRequestGroupSection({
   group,
@@ -105,6 +116,40 @@ function PullRequestGroupSection({
   )
 }
 
+function ListStatusBanner({
+  content,
+  staleSince,
+  cachedSince,
+  onRetry,
+}: {
+  readonly content: PullRequestListContent
+  readonly staleSince: number | null
+  readonly cachedSince: number | null
+  readonly onRetry: () => void
+}) {
+  if (content.kind === 'error') return null
+  if (staleSince !== null) return <StaleListNotice readAt={staleSince} onRetry={onRetry} />
+  if (cachedSince !== null && content.kind !== 'loading') {
+    return <RefreshingListNotice readAt={cachedSince} />
+  }
+  return null
+}
+
+function PendingGroupSections({ views }: { readonly views: readonly PullRequestListView[] }) {
+  return (
+    <>
+      {views.map((view) => (
+        <section key={view} aria-label={PULL_REQUEST_GROUP_LABELS[view]} className="pb-2">
+          <h3 className="sticky top-0 z-10 flex items-center gap-2 bg-bg px-2.5 pt-3 pb-1 text-xs font-semibold tracking-wider text-text-tertiary uppercase">
+            {PULL_REQUEST_GROUP_LABELS[view]}
+          </h3>
+          <PullRequestRowSkeletons rows={PENDING_GROUP_SKELETON_ROWS} />
+        </section>
+      ))}
+    </>
+  )
+}
+
 /**
  * The list under the tabs (stories 35 to 37): "All" groups what waits on the person's review and
  * what is theirs, each tab of one view lists that view, and every host's part sits beside the
@@ -134,9 +179,10 @@ export function PullRequestsList({
   const { copies } = lists
   const content = pullRequestListContent(tab, reads, filtered, copies)
   const staleSince = staleListReadAt(tab, reads)
-  const urls =
-    content.kind === 'groups' ? content.groups.flatMap((group) => group.rows.flatMap(rowUrls)) : []
+  const cachedSince = cachedListReadAt(tab, reads)
+  const pendingHosts = pendingListHosts(tab, reads)
   const groups = content.kind === 'groups' ? content.groups : []
+  const urls = groups.flatMap((group) => group.rows.flatMap(rowUrls))
   const laterPages = useReadHostPageUrls(
     groups.map((group) => listQuery(group.view, lists.filters)),
     pages.has,
@@ -157,6 +203,7 @@ export function PullRequestsList({
   // One word per row, with its copies' addresses, so rows joining or parting change it.
   const rowsShown = groups.flatMap((group) => group.rows.map((row) => rowUrls(row).join('+')))
   const panel = useRowFocusKept(focused, [...rowsShown, ...laterPages.flat()].join(' '))
+  const sharedFailures = content.kind === 'empty' || content.kind === 'groups' ? content.shared : []
 
   return (
     <div
@@ -175,31 +222,34 @@ export function PullRequestsList({
         <ListReadError error={content.error} onRetry={lists.refresh} />
       ) : null}
       {content.kind === 'no-host' ? <NoHostConnected /> : null}
-      {staleSince === null || content.kind === 'error' ? null : (
-        <StaleListNotice readAt={staleSince} onRetry={lists.refresh} />
-      )}
-      {content.kind === 'empty' || content.kind === 'groups'
-        ? content.shared.map((failure) => (
-            <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={lists.refresh} />
-          ))
-        : null}
+      <ListStatusBanner
+        content={content}
+        staleSince={staleSince}
+        cachedSince={cachedSince}
+        onRetry={lists.refresh}
+      />
+      {sharedFailures.map((failure) => (
+        <PullRequestHostFailureRow key={failure.host} entry={failure} onRetry={lists.refresh} />
+      ))}
       {content.kind === 'empty' ? (
         <NothingToList tab={tab} filtered={filtered} onClearFilters={clearFilters} />
       ) : null}
-      {content.kind === 'groups'
-        ? content.groups.map((group, index) => (
-            <PullRequestGroupSection
-              key={group.view}
-              group={group}
-              headed={tab === 'all'}
-              filters={lists.filters}
-              focus={focus}
-              pages={pages}
-              shown={{ urls: hiddenFrom[index] ?? new Set(urls), copies }}
-              onRetry={lists.refresh}
-            />
-          ))
-        : null}
+      {groups.map((group, index) => (
+        <PullRequestGroupSection
+          key={group.view}
+          group={group}
+          headed={tab === 'all'}
+          filters={lists.filters}
+          focus={focus}
+          pages={pages}
+          shown={{ urls: hiddenFrom[index] ?? new Set(urls), copies }}
+          onRetry={lists.refresh}
+        />
+      ))}
+      {content.kind === 'groups' && tab === 'all' ? (
+        <PendingGroupSections views={content.pendingViews} />
+      ) : null}
+      {content.kind !== 'loading' ? <HostLoadingNotice hosts={pendingHosts} /> : null}
     </div>
   )
 }

@@ -4,6 +4,7 @@ import {
   GitPullRequest,
   type LucideIcon,
   PlugZap,
+  RefreshCw,
   SearchX,
   TriangleAlert,
 } from 'lucide-react'
@@ -144,6 +145,44 @@ export function ListReadError({
     >
       {ipcErrorMessage(error)}
     </ListMessage>
+  )
+}
+
+/**
+ * Subtle, non-jumping status strip shown while painting a last-known snapshot and refreshing in
+ * the background, so cached rows are never presented as fresh.
+ */
+export function RefreshingListNotice({ readAt }: { readonly readAt: number }) {
+  const now = useNow()
+  return (
+    <div
+      role="status"
+      data-qa="pull-request-refreshing-notice"
+      className="flex min-w-0 items-center gap-2 px-2.5 py-1.5 text-xs text-text-tertiary"
+    >
+      <RefreshCw aria-hidden="true" className="size-3 shrink-0 animate-spin" />
+      <span className="min-w-0 truncate">
+        {readAt > 0 ? `Refreshing… · Updated ${formatRelativeTime(readAt, now)}` : 'Refreshing…'}
+      </span>
+    </div>
+  )
+}
+
+/**
+ * Subtle, non-jumping per-host loading row while faster hosts have already painted and one or more
+ * slower hosts are still answering.
+ */
+export function HostLoadingNotice({ hosts }: { readonly hosts: readonly string[] }) {
+  if (hosts.length === 0) return null
+  return (
+    <div
+      role="status"
+      data-qa="pull-request-host-loading"
+      className="flex min-w-0 items-center gap-2 px-2.5 py-1.5 text-xs text-text-tertiary"
+    >
+      <RefreshCw aria-hidden="true" className="size-3 shrink-0 animate-spin" />
+      <span className="min-w-0 truncate">Loading {hosts.join(', ')}…</span>
+    </div>
   )
 }
 

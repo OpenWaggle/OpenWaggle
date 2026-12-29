@@ -1,8 +1,18 @@
+import { useChangeRequestFigure } from '@/queries/change-request-page'
 import { cn } from '@/shared/lib/cn'
 import { SIDEBAR_PAGE_ICONS } from '@/shared/lib/sidebar-page-icons'
-import { useChangeRequestFigure } from '@/queries/change-request-page'
 
 const PullRequestGlyph = SIDEBAR_PAGE_ICONS['pull-requests']
+
+/**
+ * Intent-driven preload for the Pull requests page (issue #702): loads the lazy page chunk and
+ * kicks off the active tab's list queries once the page chunk arrives.
+ */
+export function prefetchPullRequestsPage() {
+  void import('./PullRequestsPage')
+    .then((module) => module.prefetchPullRequestsLists())
+    .catch(() => undefined)
+}
 
 export interface PullRequestsFigureProps {
   readonly glyph: boolean
