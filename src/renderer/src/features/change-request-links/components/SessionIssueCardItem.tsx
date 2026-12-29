@@ -3,16 +3,26 @@ import { CheckCircle2, CircleDot, ExternalLink, Link, Link2 } from 'lucide-react
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
-function describeIssueVisual(plainLink: boolean, state: LinkedIssueGlyph['state']) {
+function describeIssueVisual(
+  plainLink: boolean,
+  state: LinkedIssueGlyph['state'],
+  stateReason: LinkedIssueGlyph['stateReason'],
+) {
   if (plainLink) return { Icon: Link2, tone: 'text-text-tertiary', stateWord: '' }
-  if (state === 'closed') return { Icon: CheckCircle2, tone: 'text-accent', stateWord: 'Closed' }
+  if (state === 'closed') {
+    return {
+      Icon: CheckCircle2,
+      tone: stateReason === 'not-planned' ? 'text-neutral' : 'text-review',
+      stateWord: 'Closed',
+    }
+  }
   if (state === 'open') return { Icon: CircleDot, tone: 'text-success', stateWord: 'Open' }
   return { Icon: CircleDot, tone: 'text-text-tertiary', stateWord: '' }
 }
 
 function describeIssueCard(issue: LinkedIssueGlyph) {
   const plainLink = issue.number === null
-  const visual = describeIssueVisual(plainLink, issue.state)
+  const visual = describeIssueVisual(plainLink, issue.state, issue.stateReason)
   const number = issue.number === null ? '' : `#${String(issue.number)}`
   const reference = [issue.repository, number].filter(Boolean).join(' ')
   const address = issue.url.replace(/^https?:\/\//u, '').replace(/\/$/u, '')

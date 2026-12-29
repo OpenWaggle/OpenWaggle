@@ -1,3 +1,4 @@
+import type { IssueStateReason } from '@shared/types/issue-tracker'
 import type { LinkedChangeRequestProviderId } from '@shared/types/linked-change-request'
 import { CheckCircle2, CircleDot } from 'lucide-react'
 import type { ComponentType } from 'react'
@@ -31,9 +32,16 @@ interface ChangeRequestMentionListProps {
   readonly onClose: () => void
 }
 
-function IssueGlyph({ state }: { readonly state: 'open' | 'closed' | null }) {
+function IssueGlyph({
+  state,
+  stateReason,
+}: {
+  readonly state: 'open' | 'closed' | null
+  readonly stateReason: IssueStateReason
+}) {
   if (state === 'closed') {
-    return <CheckCircle2 aria-label="Closed issue" className="size-3.5 shrink-0 text-accent" />
+    const tone = stateReason === 'not-planned' ? 'text-neutral' : 'text-review'
+    return <CheckCircle2 aria-label="Closed issue" className={cn('size-3.5 shrink-0', tone)} />
   }
   return (
     <CircleDot
@@ -90,7 +98,7 @@ function MentionRow({
       }}
     >
       {item.kind === 'issue' ? (
-        <IssueGlyph state={item.state} />
+        <IssueGlyph state={item.state} stateReason={item.stateReason} />
       ) : (
         <ChangeRequestStateGlyph state={item.state} {...(row.state ? { label: row.state } : {})} />
       )}

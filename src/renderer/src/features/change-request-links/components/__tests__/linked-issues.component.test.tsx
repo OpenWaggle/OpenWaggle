@@ -9,6 +9,7 @@ import { changeRequestMentionItems } from '../../lib/change-request-mention-item
 import { ChangeRequestMentionList } from '../ChangeRequestMentionList'
 import { IssuePreviewCard } from '../IssuePreviewCard'
 import { SessionChangeRequestCard } from '../SessionChangeRequestCard'
+import { SessionChangeRequestGlyph } from '../SessionChangeRequestGlyph'
 
 vi.mock('@/shared/lib/ipc', () => ({
   api: {
@@ -155,5 +156,58 @@ describe('linked issues UI components', () => {
     expect(screen.getByText('bug')).toBeTruthy()
     expect(screen.getByText('mona')).toBeTruthy()
     expect(screen.getByText('4 comments')).toBeTruthy()
+  })
+
+  it('uses review and neutral colour tokens rather than accent for closed issues', () => {
+    const completedGlyph: LinkedIssueGlyph = {
+      ...SAMPLE_ISSUE_GLYPH,
+      key: 'github:github.com/acme/widgets#43',
+      number: 43,
+      title: 'Completed issue',
+      state: 'closed',
+      stateReason: 'completed',
+    }
+    const notPlannedGlyph: LinkedIssueGlyph = {
+      ...SAMPLE_ISSUE_GLYPH,
+      key: 'github:github.com/acme/widgets#44',
+      number: 44,
+      title: 'Not planned issue',
+      state: 'closed',
+      stateReason: 'not-planned',
+    }
+
+    const { container } = renderWithQuery(
+      <div>
+        <SessionChangeRequestGlyph
+          row={null}
+          issueRow={{
+            sessionId: SESSION,
+            issues: [completedGlyph],
+            mainKey: completedGlyph.key,
+          }}
+          detailed
+          projectPath={null}
+        />
+        <SessionChangeRequestCard
+          row={null}
+          issueRow={{
+            sessionId: SESSION,
+            issues: [completedGlyph, notPlannedGlyph],
+            mainKey: completedGlyph.key,
+          }}
+          projectPath={null}
+          onClose={vi.fn()}
+        />
+      </div>,
+    )
+
+    const closedLabels = screen.getAllByText('Closed')
+    expect(closedLabels[0]?.className).toContain('text-review')
+    expect(closedLabels[1]?.className).toContain('text-neutral')
+    for (const label of closedLabels) {
+      expect(label.className).not.toContain('text-accent')
+    }
+    const glyphIcon = container.querySelector('[data-qa="sidebar-row-issue"] span')
+    expect(glyphIcon?.className).toContain('text-review')
   })
 })

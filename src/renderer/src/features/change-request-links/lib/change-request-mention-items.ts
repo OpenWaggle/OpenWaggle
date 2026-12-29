@@ -1,4 +1,4 @@
-import type { IssueSummary } from '@shared/types/issue-tracker'
+import type { IssueStateReason, IssueSummary } from '@shared/types/issue-tracker'
 import type { LinkedChangeRequestProviderId } from '@shared/types/linked-change-request'
 import type { LinkedIssue } from '@shared/types/linked-issue'
 import type { ListedChangeRequest } from '@shared/types/git'
@@ -32,6 +32,7 @@ export interface IssueMentionItem {
   readonly number: number | null
   readonly title: string
   readonly state: 'open' | 'closed' | null
+  readonly stateReason: IssueStateReason
   readonly author: string | null
   readonly linked: boolean
 }
@@ -82,6 +83,7 @@ function listedIssueItem(issue: IssueSummary) {
     number: issue.number,
     title: issue.title,
     state: issue.state,
+    stateReason: issue.stateReason,
     author: issue.author?.login ?? null,
     linked: false,
   }
@@ -97,6 +99,7 @@ function linkedIssueItem(link: LinkedIssue) {
     number: link.identity.number,
     title: link.snapshot?.title ?? link.identity.url,
     state: link.snapshot?.state ?? null,
+    stateReason: link.snapshot?.stateReason ?? null,
     author: null,
     linked: true,
   }

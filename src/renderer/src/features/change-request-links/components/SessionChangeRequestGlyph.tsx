@@ -27,7 +27,11 @@ export function SessionChangeRequestGlyph(props: SessionChangeRequestGlyphProps)
 function issuePresentation(issue: LinkedIssueGlyph) {
   if (issue.number === null) return { Icon: Link2, tone: 'text-text-tertiary', word: '' }
   if (issue.state === 'closed') {
-    return { Icon: CheckCircle2, tone: 'text-accent', word: 'Closed' }
+    return {
+      Icon: CheckCircle2,
+      tone: issue.stateReason === 'not-planned' ? 'text-neutral' : 'text-review',
+      word: 'Closed',
+    }
   }
   return {
     Icon: CircleDot,

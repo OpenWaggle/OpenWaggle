@@ -1,12 +1,12 @@
-import type { IssueDetail, IssueState } from '@shared/types/issue-tracker'
+import type { IssueDetail, IssueState, IssueStateReason } from '@shared/types/issue-tracker'
 import type { LinkedIssue, LinkedIssueIdentity } from '@shared/types/linked-issue'
+import { isKnownIssueHost } from '@shared/utils/issue-url'
 import { queryOptions, useQuery } from '@tanstack/react-query'
 import { CheckCircle2, CircleDot, Link2, MessageSquare, User } from 'lucide-react'
 import { issueQueryKeys } from '@/queries/linked-issue-keys'
 import { cn } from '@/shared/lib/cn'
 import { api } from '@/shared/lib/ipc'
 
-const WELL_KNOWN_HOSTS: readonly string[] = ['github.com', 'gitlab.com', 'source.tanstack.com']
 const ISSUE_PREVIEW_STALE_MS = 30_000
 const MAX_PREVIEW_LABELS = 5
 
@@ -20,35 +20,60 @@ function issuePreviewDetailQueryOptions(url: string, enabled: boolean) {
 }
 
 function repositoryLabel(host: string | null, repository: string | null) {
-  if (host === null || WELL_KNOWN_HOSTS.includes(host)) return repository
+  if (host === null || isKnownIssueHost(host) !== null) return repository
   return repository === null ? host : `${host}/${repository}`
 }
 
-function previewVisual(plainLink: boolean, state: IssueState | null) {
+function previewVisual(
+  plainLink: boolean,
+  state: IssueState | null,
+  stateReason: IssueStateReason,
+) {
   if (plainLink) return { Icon: Link2, tone: 'text-text-tertiary', stateLabel: null }
-  if (state === 'closed') return { Icon: CheckCircle2, tone: 'text-accent', stateLabel: 'Closed' }
+  if (state === 'closed') {
+    return {
+      Icon: CheckCircle2,
+      tone: stateReason === 'not-planned' ? 'text-neutral' : 'text-review',
+      stateLabel: 'Closed',
+    }
+  }
   if (state === 'open') return { Icon: CircleDot, tone: 'text-success', stateLabel: 'Open' }
   return { Icon: CircleDot, tone: 'text-text-tertiary', stateLabel: null }
 }
 
+function snapshotPreviewFields(snapshot: LinkedIssue['snapshot']) {
+  if (snapshot === null) {
+    return {
+      state: null,
+      stateReason: null,
+      title: null,
+      labels: [],
+      author: null,
+      commentCount: null,
+    }
+  }
+  return {
+    state: snapshot.state,
+    stateReason: snapshot.stateReason,
+    title: snapshot.title,
+    labels: snapshot.labels,
+    author: null,
+    commentCount: snapshot.commentCount,
+  }
+}
+
 function resolvedPreviewFields(linkedIssue: LinkedIssue | null, detail: IssueDetail | null) {
-  const snapshot = linkedIssue?.snapshot ?? null
   if (detail !== null) {
     return {
       state: detail.state,
+      stateReason: detail.stateReason,
       title: detail.title,
       labels: detail.labels,
       author: detail.author?.login ?? null,
       commentCount: detail.commentCount,
     }
   }
-  return {
-    state: snapshot?.state ?? null,
-    title: snapshot?.title ?? null,
-    labels: snapshot?.labels ?? [],
-    author: null,
-    commentCount: snapshot?.commentCount ?? null,
-  }
+  return snapshotPreviewFields(linkedIssue?.snapshot ?? null)
 }
 
 function describeIssuePreview(
@@ -62,7 +87,7 @@ function describeIssuePreview(
       ? `${identity.owner}/${identity.repository}`
       : null
   const repoText = repositoryLabel(identity.host, repo)
-  const visual = previewVisual(identity.number === null, fields.state)
+  const visual = previewVisual(identity.number === null, fields.state, fields.stateReason)
   return { ...visual, ...fields, repoText }
 }
 

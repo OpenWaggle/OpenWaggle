@@ -1,4 +1,5 @@
 import type { SessionId } from '@shared/types/brand'
+import type { IssueStateReason } from '@shared/types/issue-tracker'
 import type { LinkedIssue } from '@shared/types/linked-issue'
 import { CheckCircle2, CircleDot, ExternalLink, Link, Link2, Unlink } from 'lucide-react'
 import { useLinkedIssueActions } from '@/queries/linked-issues'
@@ -9,9 +10,19 @@ import { Button } from '@/shared/ui/Button'
 import { openWorkspaceWebLink } from '@/shell/open-workspace-web-link'
 import { useUIStore } from '@/shell/ui-store'
 
-function describeIssueVisual(plainLink: boolean, state: 'open' | 'closed' | null) {
+function describeIssueVisual(
+  plainLink: boolean,
+  state: 'open' | 'closed' | null,
+  stateReason: IssueStateReason,
+) {
   if (plainLink) return { Icon: Link2, tone: 'text-text-tertiary', stateWord: '' }
-  if (state === 'closed') return { Icon: CheckCircle2, tone: 'text-accent', stateWord: 'Closed' }
+  if (state === 'closed') {
+    return {
+      Icon: CheckCircle2,
+      tone: stateReason === 'not-planned' ? 'text-neutral' : 'text-review',
+      stateWord: 'Closed',
+    }
+  }
   if (state === 'open') return { Icon: CircleDot, tone: 'text-success', stateWord: 'Open' }
   return { Icon: CircleDot, tone: 'text-text-tertiary', stateWord: '' }
 }
@@ -28,7 +39,11 @@ function issueRowSubline(
 
 function describeLinkedIssueRow(issue: LinkedIssue) {
   const plainLink = issue.identity.number === null
-  const visual = describeIssueVisual(plainLink, issue.snapshot?.state ?? null)
+  const visual = describeIssueVisual(
+    plainLink,
+    issue.snapshot?.state ?? null,
+    issue.snapshot?.stateReason ?? null,
+  )
   const number = issue.identity.number === null ? '' : `#${String(issue.identity.number)}`
   const repo =
     issue.identity.owner !== null && issue.identity.repository !== null
