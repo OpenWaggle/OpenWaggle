@@ -93,6 +93,19 @@ function authorizeLegacyRootAlias(
   })
 }
 
+function matchesCanonicalPathExactly(
+  canonicalPath: string,
+  candidates: readonly (string | null | undefined)[],
+) {
+  const path = platformPath()
+  return candidates.some((candidate) => {
+    const normalized = candidate?.trim()
+    return normalized
+      ? path.isAbsolute(normalized) && path.resolve(normalized) === canonicalPath
+      : false
+  })
+}
+
 export const WorkspaceProjectAuthorizationLive = Layer.succeed(
   WorkspaceProjectAuthorization,
   WorkspaceProjectAuthorization.of({
@@ -105,20 +118,31 @@ export const WorkspaceProjectAuthorizationLive = Layer.succeed(
               import('../store/session-details/workspace-root-authorization'),
             ]),
           )
+        const canonicalPath = yield* validateRequiredProjectPath(projectPath)
         const settings = getSettings()
-        const settingsAuthorization = yield* validateAuthorizedProjectPath(projectPath, [
+        const settingsCandidates = [
           settings.projectPath,
           ...settings.recentProjects,
           ...Object.keys(settings.projectDisplayNames),
-        ]).pipe(Effect.catch(() => Effect.succeed(null)))
-        if (settingsAuthorization) return settingsAuthorization
-        const canonicalPath = yield* validateRequiredProjectPath(projectPath)
+        ]
+        if (matchesCanonicalPathExactly(canonicalPath, settingsCandidates)) return canonicalPath
+        // Check indexed Session and managed-worktree roots before resolving every unrelated
+        // recent project on disk: worktrees are not in settings, so checking settings aliases
+        // first would realpath every recent project on every workspace file read.
         const root = yield* Effect.tryPromise({
           try: () => findSessionWorkspaceRoot(projectPath, canonicalPath),
           catch: (cause) =>
             new Error('Unable to verify authorized workspace project paths.', { cause }),
         })
-        if (root) return yield* validateAuthorizedProjectPath(projectPath, [root])
+        if (root) {
+          if (matchesCanonicalPathExactly(canonicalPath, [root])) return canonicalPath
+          return yield* validateAuthorizedProjectPath(projectPath, [root])
+        }
+        const settingsAuthorization = yield* validateAuthorizedProjectPath(
+          projectPath,
+          settingsCandidates,
+        ).pipe(Effect.catch(() => Effect.succeed(null)))
+        if (settingsAuthorization) return settingsAuthorization
         return yield* authorizeLegacyRootAlias(projectPath, listSessionWorkspaceRootPage)
       }),
     projectOfWorkspace: (authorizedPath) =>

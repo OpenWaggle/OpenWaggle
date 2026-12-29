@@ -63,6 +63,30 @@ describe('owner workspace root authorization', () => {
     expect(listPage).not.toHaveBeenCalled()
   })
 
+  it('authorizes a managed worktree through the indexed root before resolving symlinked settings', async () => {
+    const canonical = await fs.realpath(project)
+    getSettings.mockReturnValue({
+      ...DEFAULT_SETTINGS,
+      projectPath: alias,
+      recentProjects: [path.join(directory, 'missing-recent')],
+    })
+    findRoot.mockResolvedValue(canonical)
+    await expect(authorize(project)).resolves.toBe(canonical)
+    expect(findRoot).toHaveBeenCalledWith(project, canonical)
+    expect(listPage).not.toHaveBeenCalled()
+  })
+
+  it('still authorizes a symlinked settings root when no indexed session root matches', async () => {
+    const canonical = await fs.realpath(project)
+    getSettings.mockReturnValue({
+      ...DEFAULT_SETTINGS,
+      projectPath: alias,
+    })
+    findRoot.mockResolvedValue(null)
+    await expect(authorize(canonical)).resolves.toBe(canonical)
+    expect(listPage).not.toHaveBeenCalled()
+  })
+
   it('accepts canonical-first access to a migrated root stored as a symlink alias', async () => {
     const canonical = await fs.realpath(project)
     await expect(authorize(canonical)).resolves.toBe(canonical)

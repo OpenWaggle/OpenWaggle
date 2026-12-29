@@ -156,4 +156,30 @@ describe('FilesystemWorkspaceFileLive', () => {
     expect(largeTheme).toMatchObject({ previewKind: 'oversized', language: 'typescript' })
     expect(largeThemePage).toMatchObject({ language: 'typescript' })
   })
+
+  it('skips editorconfig when absent and applies it when present in the project tree', async () => {
+    const withoutConfig = await runWithWorkspaceFiles((service) =>
+      service.readFile({ projectPath, path: 'src/alpha.ts' }),
+    )
+    expect(withoutConfig).toMatchObject({
+      previewKind: 'text',
+      fidelity: { editorConfigApplied: false },
+    })
+
+    await fs.writeFile(
+      path.join(projectPath, '.editorconfig'),
+      'root = true\n\n[*.ts]\nindent_style = tab\nindent_size = 4\n',
+    )
+    const withConfig = await runWithWorkspaceFiles((service) =>
+      service.readFile({ projectPath, path: 'src/alpha.ts' }),
+    )
+    expect(withConfig).toMatchObject({
+      previewKind: 'text',
+      fidelity: {
+        editorConfigApplied: true,
+        indentStyle: 'tab',
+        indentSize: 4,
+      },
+    })
+  })
 })

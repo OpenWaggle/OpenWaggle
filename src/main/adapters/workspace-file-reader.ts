@@ -1,4 +1,5 @@
 import { WORKSPACE_EDITOR_PERFORMANCE } from '@shared/constants/workspace-editor-performance'
+import type { KnownProps as EditorConfigKnownProps } from 'editorconfig'
 import type { WorkspaceFileReadResult, WorkspaceTextEncoding } from '@shared/types/workspace-files'
 import * as Effect from 'effect/Effect'
 import * as FileSystem from 'effect/FileSystem'
@@ -32,7 +33,48 @@ import { languageAssociation, shebangLanguage } from './workspace-language-detec
 // editorconfig and its WASM INI parser load on the first text read, not at startup.
 const loadEditorConfig = lazyModule(() => import('editorconfig'))
 
+const EDITORCONFIG_FILENAME = '.editorconfig'
 const FILE_KIND_SAMPLE_BYTES = 8 * 1024
+
+function editorConfigSearchDirectories(path: Path.Path, projectRoot: string, realFilePath: string) {
+  const directories: string[] = []
+  let current = path.dirname(realFilePath)
+  while (true) {
+    directories.push(current)
+    if (current === projectRoot) break
+    const parent = path.dirname(current)
+    if (parent === current) break
+    current = parent
+  }
+  return directories
+}
+
+function readEditorConfigIfPresent(projectRoot: string, realFilePath: string) {
+  return Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem
+    const path = yield* Path.Path
+    const directories = editorConfigSearchDirectories(path, projectRoot, realFilePath)
+    const present = yield* Effect.forEach(
+      directories,
+      (directory) =>
+        fs
+          .exists(path.join(directory, EDITORCONFIG_FILENAME))
+          .pipe(Effect.catch(() => Effect.succeed(false))),
+      { concurrency: 'unbounded' },
+    )
+    if (!present.some(Boolean)) {
+      const empty: EditorConfigKnownProps = {}
+      return empty
+    }
+    return yield* Effect.tryPromise({
+      try: async () => {
+        const { parse: parseEditorConfig } = await loadEditorConfig()
+        return parseEditorConfig(realFilePath, { root: projectRoot })
+      },
+      catch: asError,
+    })
+  })
+}
 
 interface WorkspaceFileReadBase {
   readonly path: string
@@ -78,13 +120,7 @@ function textReadResult(input: {
     }
     const lineEnding = detectWorkspaceLineEnding(decoded.content)
     const content = editorModelContent(decoded.content, lineEnding)
-    const editorConfig = yield* Effect.tryPromise({
-      try: async () => {
-        const { parse: parseEditorConfig } = await loadEditorConfig()
-        return parseEditorConfig(input.realFilePath, { root: input.projectRoot })
-      },
-      catch: asError,
-    })
+    const editorConfig = yield* readEditorConfigIfPresent(input.projectRoot, input.realFilePath)
     const inferredIndentation = inferIndentation(content)
     const editorConfigPolicy = resolveEditorConfigPolicy(editorConfig)
     const indentStyle = resolveEditorConfigIndentStyle(
