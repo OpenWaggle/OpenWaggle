@@ -220,6 +220,10 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 - **chat:** add developer-tool brand marks and direct favicon fallback ([#789](https://github.com/OpenWaggle/OpenWaggle/pull/789))
 
+### Fixes
+
+- **workspace-files:** resolve bare chat file mentions and speed up file opens ([#793](https://github.com/OpenWaggle/OpenWaggle/pull/793))
+
 ## [1.0.0-beta.59] - 2026-12-28
 
 ### Features
