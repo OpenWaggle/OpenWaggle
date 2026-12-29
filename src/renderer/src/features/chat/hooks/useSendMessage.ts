@@ -107,12 +107,12 @@ export function createSendHandlers(deps: SendMessageDeps) {
       // whatever the default is when it is created, and the default is not written again for it.
       const thinkingLevel = draftThinkingLevel(readDefaultThinkingLevel?.() ?? defaultThinkingLevel)
       const background = worktreePlan?.plan.startInBackground === true
-      const sessionId = await createSession(
-        draftProjectPath,
-        buildSessionWorktreePlan(worktreePlan, promptText),
-        thinkingLevel,
-        background ? { activate: false } : undefined,
-      )
+      const sessionWorktreePlan = buildSessionWorktreePlan(worktreePlan, promptText)
+      const sessionId = background
+        ? await createSession(draftProjectPath, sessionWorktreePlan, thinkingLevel, {
+            activate: false,
+          })
+        : await createSession(draftProjectPath, sessionWorktreePlan, thinkingLevel)
       await withForegroundSend(sessionId, async () => {
         try {
           await Promise.all([
