@@ -39,6 +39,6 @@ describe('movePageTo', () => {
 
 describe('pagePositionAnnouncement', () => {
   it('names the page and its place', () => {
-    expect(pagePositionAnnouncement(SIDEBAR_PAGE_IDS, 'memory')).toBe('Memory, 3 of 10')
+    expect(pagePositionAnnouncement(SIDEBAR_PAGE_IDS, 'memory')).toBe('Memory, 4 of 11')
   })
 })

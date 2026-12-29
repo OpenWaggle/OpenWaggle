@@ -74,7 +74,7 @@ describe('page row figures (ADR 0093, decision 7)', () => {
       'bg-warning',
     )
     // Scheduled tasks is shown, so More carries no dot.
-    expect(moreRow()).toHaveAccessibleName('More pages, 5')
+    expect(moreRow()).toHaveAccessibleName('More pages, 6')
     expect(within(moreRow() ?? document.body).queryByRole('img')).toBeNull()
   })
 
@@ -93,7 +93,7 @@ describe('page row figures (ADR 0093, decision 7)', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
 
     const more = moreRow()
-    expect(more).toHaveAccessibleName('More pages, 5, Scheduled tasks needs attention')
+    expect(more).toHaveAccessibleName('More pages, 6, Scheduled tasks needs attention')
     expect(within(more ?? document.body).getByRole('img', { name: 'Needs attention' })).toBeTruthy()
 
     const menu = openMore()
@@ -112,7 +112,7 @@ describe('page row figures (ADR 0093, decision 7)', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
 
     const more = moreRow()
-    expect(more).toHaveAccessibleName('More pages, 5')
+    expect(more).toHaveAccessibleName('More pages, 6')
     expect(more).toHaveAccessibleDescription(/4\s*waiting on your review/)
     expect(more).toHaveTextContent('4')
     // Beside the More row's count of pages, the figure carries the Pull requests glyph.
@@ -149,44 +149,44 @@ describe('moving page rows from the keyboard (ADR 0093, decision 4)', () => {
   it('moves the focused row with Alt+ArrowUp and Alt+ArrowDown, keeping focus and announcing', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
 
-    act(() => row('scheduled').focus())
-    fireEvent.keyDown(row('scheduled'), { key: 'ArrowUp', altKey: true })
+    act(() => row('issues').focus())
+    fireEvent.keyDown(row('issues'), { key: 'ArrowUp', altKey: true })
 
-    expect(pageOrder().slice(0, 2)).toEqual(['scheduled', 'pull-requests'])
-    expect(row('scheduled')).toHaveFocus()
-    expect(screen.getByRole('status')).toHaveTextContent('Scheduled tasks, 1 of 10')
+    expect(pageOrder().slice(0, 2)).toEqual(['issues', 'pull-requests'])
+    expect(row('issues')).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent('Issues, 1 of 11')
 
     // The top stops it.
-    fireEvent.keyDown(row('scheduled'), { key: 'ArrowUp', altKey: true })
-    expect(pageOrder()).toEqual(['scheduled', 'pull-requests', ...SIDEBAR_PAGE_IDS.slice(2)])
+    fireEvent.keyDown(row('issues'), { key: 'ArrowUp', altKey: true })
+    expect(pageOrder()).toEqual(['issues', 'pull-requests', ...SIDEBAR_PAGE_IDS.slice(2)])
 
-    fireEvent.keyDown(row('scheduled'), { key: 'ArrowDown', altKey: true })
+    fireEvent.keyDown(row('issues'), { key: 'ArrowDown', altKey: true })
     expect(pageOrder()).toEqual(SIDEBAR_PAGE_IDS)
-    expect(row('scheduled')).toHaveFocus()
+    expect(row('issues')).toHaveFocus()
   })
 
   it('moves the last shown row behind More with Alt+ArrowDown, focusing More', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
 
-    act(() => row('archived').focus())
-    fireEvent.keyDown(row('archived'), { key: 'ArrowDown', altKey: true })
+    act(() => row('usage').focus())
+    fireEvent.keyDown(row('usage'), { key: 'ArrowDown', altKey: true })
 
-    expect(pageOrder().slice(3, 7)).toEqual(['usage', 'skills', 'archived', 'agents'])
-    expect(row('skills')).toBeTruthy()
+    expect(pageOrder().slice(3, 7)).toEqual(['memory', 'archived', 'usage', 'skills'])
+    expect(row('archived')).toBeTruthy()
     expect(moreRow()).toHaveFocus()
-    expect(screen.getByRole('status')).toHaveTextContent('Archived items, 6 of 10, in More')
+    expect(screen.getByRole('status')).toHaveTextContent('Usage & Cost, 6 of 11, in More')
 
     // Moving a page out of More from the keyboard is the dialog's.
     const menu = openMore()
-    const archived = within(menu)
+    const usage = within(menu)
       .getAllByRole('menuitem')
-      .find((item) => item.getAttribute('data-page') === 'archived')
-    fireEvent.keyDown(archived ?? document.body, { key: 'ArrowUp', altKey: true })
-    expect(pageOrder()[5]).toBe('archived')
+      .find((item) => item.getAttribute('data-page') === 'usage')
+    fireEvent.keyDown(usage ?? document.body, { key: 'ArrowUp', altKey: true })
+    expect(pageOrder()[5]).toBe('usage')
   })
 
   it('leaves the last row alone when no page is behind More', () => {
-    render(<SidebarPagesSection layout={{ ...LAYOUT, pagesShown: 10, pagesMore: false }} />)
+    render(<SidebarPagesSection layout={{ ...LAYOUT, pagesShown: 11, pagesMore: false }} />)
 
     fireEvent.keyDown(row('waggle'), { key: 'ArrowDown', altKey: true })
 
@@ -233,32 +233,38 @@ describe('Arrange pages (ADR 0093, decision 4)', () => {
     const status = within(dialog).getByRole('status')
 
     press('Move Usage & Cost up')
-    expect(pageOrder().slice(0, 4)).toEqual(['pull-requests', 'scheduled', 'usage', 'memory'])
+    expect(pageOrder().slice(0, 5)).toEqual([
+      'pull-requests',
+      'issues',
+      'scheduled',
+      'usage',
+      'memory',
+    ])
     expect(button('Move Usage & Cost up')).toHaveFocus()
-    expect(status).toHaveTextContent('Usage & Cost, 3 of 10')
+    expect(status).toHaveTextContent('Usage & Cost, 4 of 11')
 
     // Across the line, which moves to the next row below it.
-    press('Move Skills up')
-    expect(pageOrder().slice(4, 6)).toEqual(['skills', 'archived'])
-    expect(button('Move Skills up')).toHaveFocus()
+    press('Move Archived items up')
+    expect(pageOrder().slice(4, 6)).toEqual(['archived', 'memory'])
+    expect(button('Move Archived items up')).toHaveFocus()
     expect(
       dialog.querySelector('[data-qa="sidebar-arrange-pages-divider"]')?.closest('li'),
-    ).toHaveAttribute('data-page', 'archived')
-    expect(status).toHaveTextContent('Skills, 5 of 10')
+    ).toHaveAttribute('data-page', 'memory')
+    expect(status).toHaveTextContent('Archived items, 5 of 11')
 
     // Its own button disabled by the move: focus takes the opposite one.
-    press('Move Scheduled tasks up')
-    expect(pageOrder()[0]).toBe('scheduled')
-    expect(button('Move Scheduled tasks up')).toBeDisabled()
-    expect(button('Move Scheduled tasks down')).toHaveFocus()
-    expect(status).toHaveTextContent('Scheduled tasks, 1 of 10')
+    press('Move Issues up')
+    expect(pageOrder()[0]).toBe('issues')
+    expect(button('Move Issues up')).toBeDisabled()
+    expect(button('Move Issues down')).toHaveFocus()
+    expect(status).toHaveTextContent('Issues, 1 of 11')
 
     press('Move Agents down')
     press('Move Agents down')
     press('Move Agents down')
     expect(pageOrder().at(-1)).toBe('agents')
     expect(button('Move Agents up')).toHaveFocus()
-    expect(status).toHaveTextContent('Agents, 10 of 10')
+    expect(status).toHaveTextContent('Agents, 11 of 11')
   })
 
   it('puts back the default order with Reset order', async () => {

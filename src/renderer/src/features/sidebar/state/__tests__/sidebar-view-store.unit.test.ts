@@ -241,99 +241,71 @@ describe('sidebar view store', () => {
     ])
   })
 
-  it('puts Pull requests first for an install that still holds the old default order', async () => {
-    // What every install saved before #702 added Pull requests, unless the person arranged pages.
-    const oldDefault = [
-      'scheduled',
-      'memory',
-      'usage',
-      'archived',
-      'skills',
-      'agents',
-      'extensions',
-      'mcp',
-      'waggle',
-    ]
+  const OLD_DEFAULT = [
+    'scheduled',
+    'memory',
+    'usage',
+    'archived',
+    'skills',
+    'agents',
+    'extensions',
+    'mcp',
+    'waggle',
+  ]
+
+  it.each([
+    ['pre-PR default', OLD_DEFAULT],
+    ['pre-Issues default', ['pull-requests', ...OLD_DEFAULT]],
+  ])('upgrades %s order to place Pull requests and Issues first', async (_label, savedOrder) => {
     window.localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ state: { pageOrder: oldDefault }, version: 1 }),
+      JSON.stringify({ state: { pageOrder: savedOrder }, version: 1 }),
     )
-
     await relaunch()
-
-    expect(useSidebarViewStore.getState().pageOrder).toEqual(['pull-requests', ...oldDefault])
+    expect(useSidebarViewStore.getState().pageOrder).toEqual([
+      'pull-requests',
+      'issues',
+      ...OLD_DEFAULT,
+    ])
   })
 
   it('still knows the old default when the saved order repeats a page or names one that is gone', async () => {
-    // Both are dropped before the order is compared, as they are for any saved order.
     const oldDefault = [
       'scheduled',
       'memory',
       'memory',
       'a-page-that-is-gone',
-      'usage',
-      'archived',
-      'skills',
-      'agents',
-      'extensions',
-      'mcp',
-      'waggle',
+      ...OLD_DEFAULT.slice(2),
     ]
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ state: { pageOrder: oldDefault }, version: 1 }),
     )
-
     await relaunch()
-
-    expect(useSidebarViewStore.getState().pageOrder[0]).toBe('pull-requests')
-    expect(useSidebarViewStore.getState().pageOrder).toHaveLength(10)
+    expect(useSidebarViewStore.getState().pageOrder.slice(0, 2)).toEqual([
+      'pull-requests',
+      'issues',
+    ])
+    expect(useSidebarViewStore.getState().pageOrder).toHaveLength(11)
   })
 
   it('keeps Pull requests last once the person put it there', async () => {
-    // The old default with Pull requests after it is a choice: the page existed when it was saved.
-    const chosen = [
-      'scheduled',
-      'memory',
-      'usage',
-      'archived',
-      'skills',
-      'agents',
-      'extensions',
-      'mcp',
-      'waggle',
-      'pull-requests',
-    ]
+    const chosen = [...OLD_DEFAULT, 'pull-requests', 'issues']
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ state: { pageOrder: chosen }, version: 1 }),
     )
-
     await relaunch()
-
     expect(useSidebarViewStore.getState().pageOrder).toEqual(chosen)
   })
 
-  it('puts Pull requests tenth, behind More, for an order the person arranged before the page existed', async () => {
-    // The nine pages an install saved before #702 added Pull requests, in a person's order.
-    const saved = [
-      'memory',
-      'scheduled',
-      'usage',
-      'archived',
-      'skills',
-      'agents',
-      'extensions',
-      'mcp',
-      'waggle',
-    ]
+  it('appends new pages behind More for an order the person arranged before the pages existed', async () => {
+    const saved = ['memory', 'scheduled', ...OLD_DEFAULT.slice(2)]
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ state: { pageOrder: saved }, version: 1 }),
     )
-
     await relaunch()
-
-    expect(useSidebarViewStore.getState().pageOrder).toEqual([...saved, 'pull-requests'])
+    expect(useSidebarViewStore.getState().pageOrder).toEqual([...saved, 'pull-requests', 'issues'])
   })
 })
