@@ -116,6 +116,7 @@ vi.mock('../../services/git/session-working-path', () => ({
 
 vi.mock('../../services/source-control/change-request-provider', () => ({
   resolveSourceControlRepository: hoistedLifecycleMocks.resolveSourceControlRepository,
+  resolveSourceControlRepositoryForUrl: vi.fn(async () => null),
 }))
 
 vi.mock('../../services/git/mutation-lock', async (importOriginal) => {
