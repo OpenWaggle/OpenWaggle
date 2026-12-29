@@ -15,6 +15,7 @@ const EVENT_LIMITS: readonly (readonly [readonly UsageStatisticsEventName[], num
   [['app.opened'], 20],
   [['update.installed'], 5],
   [['run.finished', 'run.compacted'], 150],
+  [['visualization.shown'], 100],
 ]
 
 export type RequestShapeCheck =

@@ -2,6 +2,8 @@
 
 Status: accepted
 
+Amended 2026-12-29: [ADR 0111](0111-inline-visualizations-reach-the-public-web-end-only-on-navigation-or-a-hang-and-are-checked-before-they-are-shown.md) replaces the CDN allowlist and `connect-src blob: data:` with the open public web (local and private addresses stay closed), allows `https:` and `blob:` workers and `https:` embedded frames, ends a frame only on navigation or a missed heartbeat instead of on script errors, the long-task budget or the message rate, measures outcomes, and adds the Visualization check. The sections below keep the original rules as history.
+
 OpenWaggle will support Visualize-compatible Inline visualizations as untrusted, interactive transcript content. An authenticated agent writes a durable HTML fragment, emits the documented structured `visualize` content reference, and OpenWaggle renders the live source in a uniform sandbox with the documented Visualize authoring and host environment. Compatibility applies to the public authoring contract, not to Codex-private directives, sandbox APIs, or renderer internals.
 
 ## Context

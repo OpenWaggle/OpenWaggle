@@ -34,6 +34,10 @@ function guardedWebContents() {
         events.on(event, listener)
         return fromPartial<WebContents>({})
       },
+      once: (event: string, listener: (...args: unknown[]) => void) => {
+        events.once(event, listener)
+        return fromPartial<WebContents>({})
+      },
       mainFrame: fromPartial(mainFrame),
       session: fromPartial({ webRequest: { onBeforeRequest: vi.fn() } }),
     }),

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/shared/lib/ipc', () => ({ api: {} }))
 
-import { deliverVisualizationFollowUp } from '../inline-visualization-host'
+import { deliverVisualizationFollowUp } from '../../hooks/useVisualizationFollowUpDispatcher'
 
 const payload = {
   text: 'Inspect later',

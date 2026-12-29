@@ -11,11 +11,6 @@ export interface LucideGlobal {
   readonly createIcons: (options?: unknown) => unknown
 }
 
-interface LongTaskObserverConstructor {
-  new (callback: PerformanceObserverCallback): Pick<PerformanceObserver, 'observe'>
-  readonly supportedEntryTypes?: readonly string[]
-}
-
 /** The frame's document. Its body is null until the parser reaches it. */
 export type FrameDocument = Omit<Document, 'body'> & { readonly body: HTMLElement | null }
 
@@ -30,12 +25,8 @@ export interface InlineVisualizationFrame {
   readonly Element: typeof Element
   readonly HTMLAnchorElement: typeof HTMLAnchorElement
   readonly Node: typeof Node
-  readonly PerformanceObserver?: LongTaskObserverConstructor
-  readonly PerformanceObserverEntryList?: typeof PerformanceObserverEntryList
-  readonly PerformanceEntry?: typeof PerformanceEntry
   readonly ResizeObserver?: typeof ResizeObserver
   readonly MutationObserver?: typeof MutationObserver
-  readonly performance?: Pick<Performance, 'now'>
   readonly innerWidth: number
   readonly innerHeight: number
   /** The Lucide placeholder, then Lucide's own global; a fragment may assign anything. */
@@ -55,6 +46,14 @@ export interface HostMessagePayload {
   readonly height?: number
   readonly reason?: string
   readonly message?: string
+  /** For `frame-error`: what went wrong, and `phase`: `load` until the first trusted pointer, key or touch event, then `interaction`. */
+  readonly kind?: string
+  readonly phase?: 'load' | 'interaction'
+  readonly errorType?: string
+  readonly line?: number
+  readonly column?: number
+  /** For `error-repeats`: errors seen again since the last flush. */
+  readonly count?: number
   readonly suggestedName?: string
   readonly mimeType?: string
   readonly base64Data?: string

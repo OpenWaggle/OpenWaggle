@@ -62,8 +62,9 @@ Copy into every compaction summary:
   Python, JavaScript, or shell string. Read it back; rewrite literal `\"` or
   `\n`.
 - Keep CSS and JavaScript in the fragment only when base classes are
-  insufficient. Load static resources only from the CDN allowlist. Never use
-  `fetch`, XHR, WebSocket, or other API calls.
+  insufficient. Load static resources from public `https:` origins. `fetch`,
+  XHR, EventSource, and `wss:` WebSocket calls may fetch public `https:` data;
+  never call local or private addresses.
 - Give the fragment root a unique ID and select it with
   `document.getElementById(...)`. Never derive the root from
   `document.currentScript`; scripts may sit outside the root.
@@ -119,9 +120,14 @@ visualize{"path":"<absolute-path>/<title>.html","mode":"wide"}
 
 ### External resources
 
-- The CSP allows only `cdnjs.cloudflare.com`, `esm.sh`, `cdn.jsdelivr.net`,
-  `unpkg.com`, `fonts.googleapis.com`, `fonts.gstatic.com`, and
-  `fonts.bunny.net`. Other origins are blocked and fail silently.
+- The CSP allows scripts, styles, images, fonts, media, workers, embedded
+  frames, and `fetch`/XHR/EventSource requests from any `https:` origin, and
+  WebSockets over `wss:`. Plain `http:` and `ws:` are blocked.
+- Requests to the person's computer or local network (`localhost`, `*.local`,
+  loopback, private, and link-local addresses) are always refused, so never
+  rely on them.
+- Prefer version-pinned CDN URLs (for example `cdn.jsdelivr.net/npm/d3@7.9.0/...`)
+  over unpinned ones for reliability.
 
 ## Exporting an existing visualization
 
@@ -213,7 +219,7 @@ Choose the smallest composition that fits.
 
 - Use D3 for data-rich Cartesian or statistical plots and handwritten SVG for
   simple, directly labeled values. Keep diagrams, simulations, and maps under
-  their existing guidance. Load the version-pinned approved-CDN script
+  their existing guidance. Load the version-pinned CDN script
   `https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js`.
 - Render the figure, legend, and subplots directly on the transparent host
   surface. Frame only the SVG plot area; never wrap charts in `.card`, rounded
@@ -222,8 +228,9 @@ Choose the smallest composition that fits.
   its own responsive SVG with a matching `viewBox`, a thin frame, and visible
   `text.axis-title[data-axis="x"]` and `text.axis-title[data-axis="y"]`
   showing quantities and units.
-- Set each SVG `viewBox` from its own container's measured width, redraw with
-  `ResizeObserver`, and reserve at least 64px for the y axis. Never scale down
+- Set each SVG `viewBox` from its own container's measured width, redraw from a
+  `ResizeObserver` callback through `requestAnimationFrame` so the redraw does
+  not resize inside the observer callback, and reserve at least 64px for the y axis. Never scale down
   a fixed-width `viewBox`.
 - Derive padded domains with `d3.extent(...)` over all observations,
   uncertainty, and references. Inset scale ranges for marker radii and keep
@@ -488,7 +495,7 @@ Choose the smallest composition that fits.
 
 ## Charts
 
-- Prefer inline SVG for simple charts and version-pinned approved-CDN
+- Prefer inline SVG for simple charts and version-pinned CDN
   libraries when native interaction, scales, legends, or layout materially
   improve the result.
 - Resolve theme colors before passing them to canvas or chart APIs that cannot

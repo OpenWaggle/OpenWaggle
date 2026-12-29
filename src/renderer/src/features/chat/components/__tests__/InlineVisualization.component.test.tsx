@@ -148,6 +148,11 @@ describe('InlineVisualization', () => {
           },
         }),
       )
+    })
+    expect(screen.getByTitle('Security map')).toHaveStyle({ height: '320px' })
+
+    // A protocol message under another capability: the frame no longer speaks the protocol.
+    act(() => {
       dispatchFrameMessage(
         frame,
         { type: 'openwaggle:inline-visualization:resize', height: 800 },
@@ -155,7 +160,8 @@ describe('InlineVisualization', () => {
       )
     })
 
-    expect(frame).toHaveStyle({ height: '320px' })
+    expect(screen.getByRole('alert')).toHaveTextContent('stopped answering OpenWaggle correctly')
+    expect(screen.queryByTitle('Security map')).toBeNull()
   })
 
   it('gives sibling visualizations separate unguessable origins', async () => {

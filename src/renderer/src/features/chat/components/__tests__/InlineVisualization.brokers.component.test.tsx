@@ -14,11 +14,9 @@ const apiMock = vi.hoisted(() => ({
 
 vi.mock('@/shared/lib/ipc', () => ({ api: apiMock }))
 
+import { deliverVisualizationFollowUp } from '../../hooks/useVisualizationFollowUpDispatcher'
+import { registerVisualizationFollowUpDispatcher } from '../../state/inline-visualization-state'
 import { InlineVisualization } from '../InlineVisualization'
-import {
-  deliverVisualizationFollowUp,
-  registerVisualizationFollowUpDispatcher,
-} from '../inline-visualization-host'
 import {
   activateFrame,
   dispatchFrameMessage,

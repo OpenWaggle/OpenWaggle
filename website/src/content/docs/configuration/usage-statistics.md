@@ -23,6 +23,7 @@ Usage statistics hold:
 - when the app opens, when a new install first reports, when a higher version first runs, and whether a new install connected a provider, started a run and opened a project on its first day, and how you heard about OpenWaggle if you answered that question
 - for each run: where it started, the provider and model, the thinking level, the access mode, whether it was part of a Waggle, how it ended, how long it took, and its token totals, plus, for a run that failed, the kind of error as a fixed code such as `rate-limited`, never the error's text
 - once a day, which features the install used, including whether you opened **Browse** on the **Extensions** page, which catalog MCP servers and built-in skills it used, and how many extensions are enabled
+- for each [inline visualization](/docs/using-openwaggle/visualizations) the app shows: whether it worked, and if it did not, what kind of failure it was as a fixed code such as `undefined-global`, never the error's text. The statistics also say which well-known libraries and CDN hosts the visualization used, which well-known packages its CDN links name (without versions), which model made it, and which version of the visualize skill the app had, as listed in [Usage statistics fields](/docs/reference/usage-statistics-fields#visualization-events). The app reads the visualization's source on your machine and keeps only those fixed names
 - once a day, whether Memory's notes are on in chats and in projects, roughly how many notes you have, how many the agent saved and how many of those saves you undid in the last 30 days, and which kind of provider keeps them
 
 Usage statistics never contain:
@@ -32,7 +33,7 @@ Usage statistics never contain:
 - names of custom providers, models, MCP servers, extensions or skills
 - the text, titles or search words of your notes
 - install, session, thread or turn identifiers
-- error text
+- error text, a visualization's source, or a URL other than the name of a well-known CDN host
 
 The app asks one optional question. On a new install, the last page of the welcome dialog asks "How did you hear about OpenWaggle?". You pick one of a fixed set of answers, never free text. The app saves your choice when the dialog closes and sends it once, with the onboarding report. **Prefer not to say**, or no choice, sends nothing. The dialog asks only until the install sends its first-day report. The question never appears while statistics are off, and turning them off deletes an answer that has not gone out yet.
 
@@ -75,6 +76,8 @@ The app drops the message text of every report, because a message can quote your
 Error reports carry no install, person, session, thread or turn identifier. Each report goes out when the error happens, through the same endpoint as statistics. The app never writes reports to disk, and drops a report it cannot send right away.
 
 The error-report library does not load at all in Dev builds, in automated test launches, or when `DO_NOT_TRACK`, `PI_TELEMETRY` or `CI` turns statistics off. It starts only after your settings load, and never in a new process while the Settings switch is off. Your settings come from the Session Host, so if the Session Host does not start, the app cannot load them. To still report why, the Session Host saves the switch's value in `usage-statistics/last-known-setting.json` in the [app data folder](/docs/reference/data-locations#app-data-folder) each time it loads your settings or you change the switch, and the app follows that value. On a new install whose Session Host never created its session database, it follows the default, which is on. With the saved value off, or no saved value once that database exists, it sends nothing. An open window starts its own reporting only once its settings have loaded with statistics on, or later, when you turn them on. If you turn the switch off while the app runs, the app drops every report from then on.
+
+The app also reports a failure in its own visualization code, such as the handler that serves a visualization to its frame, with a fixed message such as `Inline visualization request failed`. It never reports an error from a visualization's own page, because that code comes from the model.
 
 Scrubbing can miss things. A report can still contain personal data, such as a name in a path the rules do not cover. Sentry processes reports under a data processing agreement, and the [retention period](#retention) below applies.
 
@@ -175,4 +178,4 @@ Neither a stored entry nor a published total carries an identifier, so OpenWaggl
 
 This page and [Usage statistics fields](/docs/reference/usage-statistics-fields) describe everything the endpoint accepts. When that changes, they change with it.
 
-Last updated on 26 December 2026.
+Last updated on 29 December 2026.

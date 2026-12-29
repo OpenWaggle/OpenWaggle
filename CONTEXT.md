@@ -919,7 +919,7 @@ The complete in-conversation capability in which an agent following the Visualiz
 _Avoid_: HTML attachment, workspace-file preview, extension frame, MCP App, hosted site
 
 **Visualize compatibility**:
-Compatibility with the documented Visualize authoring and host contract, including its HTML-fragment rules, structured `visualize` content reference, supported attributes, CDN allowlist, theme and icon environment, and documented host interactions. OpenWaggle owns the internal storage and renderer; Codex-private directives, sandbox APIs, and implementation details are outside this compatibility promise.
+Compatibility with the documented Visualize authoring and host contract, including its HTML-fragment rules, structured `visualize` content reference, supported attributes, theme and icon environment, and documented host interactions. A fragment may reach any public web address; addresses on the person's own computer or local network stay closed to it. OpenWaggle owns the internal storage and renderer; Codex-private directives, sandbox APIs, and implementation details are outside this compatibility promise.
 _Avoid_: Codex renderer clone, private directive compatibility
 
 **Inline visualization source**:
@@ -933,6 +933,10 @@ _Avoid_: extension-injected transcript content, renderer-authored visualization
 **Inline visualization environment**:
 The versioned, OpenWaggle-owned sandbox and host runtime shared by every Inline visualization. Installed extensions cannot add globals, resource origins, styles, IPC methods, or permissions to this environment, so replay and authority do not depend on which extensions are installed.
 _Avoid_: extension-augmented visualization sandbox, per-extension CSP
+
+**Visualization check**:
+A render of an Inline visualization source under the same rules as the transcript, outside the person's view, that reports what would go wrong: errors, failed loads, a blank result, or a frame the host would end. The producing agent runs one before it replies, and the host runs one on each new reference the agent did not already check; a failed host check gives the agent the failure to fix, a bounded number of times.
+_Avoid_: screenshot QA, preview server, render test
 
 **Visualization focus layer**:
 The app-wide modal presentation of an Inline visualization. It promotes the same mounted frame in place, without reparenting or frame navigation, so local interaction state survives the transition and narrow chat layouts do not constrain the visual.

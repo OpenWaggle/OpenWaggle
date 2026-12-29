@@ -137,6 +137,35 @@ function onboardingProperties(
   }
 }
 
+/** Whether the day has an event of its own, besides the Install's markers. */
+function hasOwnEvents(observations: UsageStatisticsDay) {
+  return (
+    observations.ranRun ||
+    observations.appOpened > 0 ||
+    observations.updates.length > 0 ||
+    observations.events.length > 0 ||
+    (observations.visualizations?.length ?? 0) > 0
+  )
+}
+
+/** The Run events, then the visualizations, of a day. */
+function observedEvents(day: string, observations: UsageStatisticsDay) {
+  return [
+    // The copy is a plain object type, which a report's string-keyed properties accept; the
+    // event's interface has no index signature.
+    ...observations.events.map((event) => ({
+      name: event.name,
+      day,
+      properties: { ...event.properties },
+    })),
+    ...(observations.visualizations ?? []).map((properties) => ({
+      name: 'visualization.shown' as const,
+      day,
+      properties: { ...properties },
+    })),
+  ] satisfies UsageStatisticsEvent[]
+}
+
 export interface UsageStatisticsDayReport {
   readonly events: readonly UsageStatisticsEvent[]
   readonly includesInstallNew: boolean
@@ -154,13 +183,9 @@ export function buildUsageStatisticsDayReport(input: {
 }) {
   const { day, observations, install } = input
   const events: UsageStatisticsEvent[] = []
-  const hasOwnEvents =
-    observations.ranRun ||
-    observations.appOpened > 0 ||
-    observations.updates.length > 0 ||
-    observations.events.length > 0
   const includesOnboarding = !install.onboardingReported && day === install.firstSeenDay
-  const includesInstallNew = !install.newReported && (hasOwnEvents || includesOnboarding)
+  const includesInstallNew =
+    !install.newReported && (hasOwnEvents(observations) || includesOnboarding)
   if (includesInstallNew) events.push({ name: 'install.new', day, properties: {} })
   if (includesOnboarding) {
     events.push({
@@ -186,10 +211,6 @@ export function buildUsageStatisticsDayReport(input: {
       properties: { previous_version: previousVersion },
     })
   }
-  for (const event of observations.events) {
-    // The copy is a plain object type, which a report's string-keyed properties accept; the
-    // event's interface has no index signature.
-    events.push({ name: event.name, day, properties: { ...event.properties } })
-  }
+  events.push(...observedEvents(day, observations))
   return { events, includesInstallNew, includesOnboarding, includesActive: observations.ranRun }
 }

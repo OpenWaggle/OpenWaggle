@@ -19,6 +19,12 @@ import {
   type UsageStatisticsFeatureFlag,
 } from '@shared/usage-statistics/contract'
 import {
+  mergedVisualizations,
+  USAGE_STATISTICS_MAX_VISUALIZATIONS_PER_DAY,
+  type UsageStatisticsVisualizationShownProperties,
+  withVisualization,
+} from './usage-statistics-visualization-observations'
+import {
   usageStatisticsEpochDay,
   usageStatisticsFieldError,
 } from '@shared/usage-statistics/validation'
@@ -85,6 +91,11 @@ export interface UsageStatisticsDay {
   /** `previous_version` of each `update.installed`. */
   readonly updates: readonly string[]
   readonly events: readonly UsageStatisticsQueuedEvent[]
+  /**
+   * One entry per Inline visualization shown (ADR 0111), capped apart from the Run events. Absent
+   * from files written before it, and a file with it still reads in a build that does not know it.
+   */
+  readonly visualizations?: readonly UsageStatisticsVisualizationShownProperties[]
   /** Onboarding steps, only reported for the Install's first day. */
   readonly providerConnected: boolean
   readonly projectOpened: boolean
@@ -102,18 +113,23 @@ export type UsageStatisticsObservation =
   | { readonly kind: 'update-installed'; readonly previousVersion: string }
   | { readonly kind: 'run-finished'; readonly properties: UsageStatisticsRunFinishedProperties }
   | { readonly kind: 'run-compacted'; readonly mechanism: UsageStatisticsCompactionMechanism }
+  | {
+      readonly kind: 'visualization-shown'
+      readonly properties: UsageStatisticsVisualizationShownProperties
+    }
   | { readonly kind: 'provider-connected' }
   | { readonly kind: 'project-opened' }
   | { readonly kind: 'memory'; readonly state: UsageStatisticsMemoryState }
 
 /**
- * Per-day bounds. One completed day is one request of at most 200 events: one each of
+ * Per-day bounds. One completed day is one request of at most 300 events: one each of
  * `install.active`, `install.new` and `install.onboarding`, plus these caps.
  */
 export const USAGE_STATISTICS_DAY_LIMITS = {
   appOpened: 20,
   updates: 5,
   runEvents: 150,
+  visualizations: USAGE_STATISTICS_MAX_VISUALIZATIONS_PER_DAY,
   listItems: USAGE_STATISTICS_MAX_LIST_ITEMS,
 } as const
 
@@ -222,6 +238,7 @@ export function applyUsageStatisticsObservation(
     .with('run-compacted', ({ mechanism }) =>
       withEvent(day, { name: 'run.compacted', properties: { mechanism } }),
     )
+    .with('visualization-shown', ({ properties }) => withVisualization(day, properties))
     .with('provider-connected', () => ({ ...day, providerConnected: true }))
     .with('project-opened', () => ({ ...day, projectOpened: true }))
     .with('memory', ({ state }) => withMemory(day, state))
@@ -251,6 +268,7 @@ export function mergeUsageStatisticsDays(left: UsageStatisticsDay, right: UsageS
     appOpened: Math.min(left.appOpened + right.appOpened, USAGE_STATISTICS_DAY_LIMITS.appOpened),
     updates: [...left.updates, ...right.updates].slice(0, USAGE_STATISTICS_DAY_LIMITS.updates),
     events: [...left.events, ...right.events].slice(0, USAGE_STATISTICS_DAY_LIMITS.runEvents),
+    ...mergedVisualizations(left.visualizations, right.visualizations),
     providerConnected: left.providerConnected || right.providerConnected,
     projectOpened: left.projectOpened || right.projectOpened,
     ...(memory ? { memory } : {}),

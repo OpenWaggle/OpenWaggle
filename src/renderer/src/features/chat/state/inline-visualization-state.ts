@@ -18,6 +18,24 @@ interface MountedVisualizationState extends InlineVisualizationContext {
 const mountedStates = new Map<string, MountedVisualizationState>()
 let sequence = 0
 
+type VisualizationFollowUpDispatcher = (payload: AgentSendPayload) => Promise<boolean>
+const followUpDispatchers = new Map<SessionId, VisualizationFollowUpDispatcher>()
+
+export function registerVisualizationFollowUpDispatcher(
+  sessionId: SessionId,
+  dispatcher: VisualizationFollowUpDispatcher,
+) {
+  followUpDispatchers.set(sessionId, dispatcher)
+  return () => {
+    if (followUpDispatchers.get(sessionId) === dispatcher) followUpDispatchers.delete(sessionId)
+  }
+}
+
+export function dispatchVisualizationFollowUp(sessionId: SessionId, payload: AgentSendPayload) {
+  const dispatcher = followUpDispatchers.get(sessionId)
+  return dispatcher ? dispatcher(payload) : Promise.resolve(false)
+}
+
 /**
  * The last state each visualization source reported, kept after its frame is parked or unmounted.
  * A reloaded frame receives it as `window.openai.visualizationState`, so a fragment can restore the

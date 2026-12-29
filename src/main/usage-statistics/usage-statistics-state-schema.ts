@@ -54,6 +54,12 @@ const queuedEventSchema = Schema.Union([
   }),
 ])
 
+/** A `visualization.shown` event's properties; the reporter checks them against the contract. */
+const visualizationShownSchema = Schema.Record(
+  Schema.String,
+  Schema.Union([Schema.Boolean, Schema.Number, Schema.String, Schema.Array(Schema.String)]),
+)
+
 const memoryStateSchema = Schema.Struct({
   notesInChats: Schema.Boolean,
   personalNotesInProjects: Schema.Boolean,
@@ -73,6 +79,8 @@ const dayObservationsSchema = Schema.Struct({
   appOpened: Schema.Number,
   updates: Schema.Array(Schema.String),
   events: Schema.Array(queuedEventSchema),
+  /** Absent from files written before Inline visualization measurement (ADR 0111). */
+  visualizations: Schema.optionalKey(Schema.Array(visualizationShownSchema)),
   providerConnected: Schema.Boolean,
   projectOpened: Schema.Boolean,
   /** Absent from files written before Memory (#622), and on a day no Run recorded it. */

@@ -29,6 +29,30 @@ interface RuntimeEvent {
   readonly isTrusted?: boolean
   readonly type?: string
   readonly key?: string
+  readonly target?: unknown
+  readonly message?: unknown
+  readonly lineno?: number
+  readonly colno?: number
+  readonly error?: unknown
+  readonly reason?: unknown
+  readonly blockedURI?: string
+  readonly effectiveDirective?: string
+  readonly violatedDirective?: string
+}
+
+/** An element as the frame sees one, for resource `error` events: its tag and attributes. */
+export class RuntimeElement {
+  readonly localName: string
+  readonly #attributes: Readonly<Record<string, string>>
+
+  constructor(localName: string, attributes: Readonly<Record<string, string>> = {}) {
+    this.localName = localName
+    this.#attributes = attributes
+  }
+
+  getAttribute(name: string) {
+    return this.#attributes[name] ?? null
+  }
 }
 
 /** The Lucide URL the frame document hands the runtime. */
@@ -48,7 +72,6 @@ function takeAll<T>(list: T[]) {
 
 export function runtimeHarness(
   nativeActivationIsActive = false,
-  supportsLongTaskAccounting = true,
   initialReducedMotion = false,
   restoredStateContent: string | null = null,
 ) {
@@ -122,34 +145,10 @@ export function runtimeHarness(
   const navigator: { userActivation: { readonly isActive: boolean } } = {
     userActivation: new NativeUserActivation(),
   }
-  let performanceNow = 0
-  const performanceObserverCallbacks: ((list: {
-    getEntries: () => { duration: number }[]
-  }) => void)[] = []
   const animationFrameCallbacks: (() => void)[] = []
   const mutationObserverCallbacks: (() => void)[] = []
   const mutationObserverOptions: unknown[] = []
   const resizeObserverCallbacks: (() => void)[] = []
-  class RuntimePerformanceObserver {
-    static supportedEntryTypes = ['longtask']
-
-    constructor(callback: (list: { getEntries: () => { duration: number }[] }) => void) {
-      append(performanceObserverCallbacks, callback)
-    }
-
-    observe() {}
-  }
-  class RuntimePerformanceEntry {
-    readonly #duration: number
-
-    constructor(duration: number) {
-      this.#duration = duration
-    }
-
-    get duration() {
-      return this.#duration
-    }
-  }
   class RuntimeMutationObserver {
     constructor(callback: () => void) {
       append(mutationObserverCallbacks, callback)
@@ -166,19 +165,9 @@ export function runtimeHarness(
 
     observe() {}
   }
-  class RuntimePerformanceObserverEntryList {
-    readonly #entries: RuntimePerformanceEntry[]
-
-    constructor(entries: RuntimePerformanceEntry[]) {
-      this.#entries = entries
-    }
-
-    getEntries() {
-      return this.#entries
-    }
-  }
   const scriptLoadListeners: (() => void)[] = []
   const appendedScripts: { src?: string; async?: boolean }[] = []
+  let bodyBottom = 0
   const restoredStateMetadata = { content: restoredStateContent, remove: vi.fn<() => void>() }
   const document = {
     documentElement,
@@ -187,7 +176,7 @@ export function runtimeHarness(
     },
     body: {
       children: [],
-      getBoundingClientRect: () => ({ bottom: 0, top: 0 }),
+      getBoundingClientRect: () => ({ bottom: bodyBottom, top: 0 }),
     },
     addEventListener: (type: string, listener: (event: { isTrusted?: boolean }) => void) => {
       documentListeners.set(type, [...(documentListeners.get(type) ?? []), listener])
@@ -211,7 +200,7 @@ export function runtimeHarness(
     navigator,
     Event: NativeDocumentEvent,
     EventTarget: NativeEventTarget,
-    Element: class Element {},
+    Element: RuntimeElement,
     HTMLAnchorElement: class HTMLAnchorElement {},
     addEventListener: (type: string, listener: (event: RuntimeEvent) => void) => {
       listeners.set(type, [...(listeners.get(type) ?? []), listener])
@@ -225,17 +214,8 @@ export function runtimeHarness(
     },
     MutationObserver: RuntimeMutationObserver,
     ResizeObserver: RuntimeResizeObserver,
-    ...(supportsLongTaskAccounting ? { PerformanceObserver: RuntimePerformanceObserver } : {}),
-    PerformanceEntry: RuntimePerformanceEntry,
-    PerformanceObserverEntryList: RuntimePerformanceObserverEntryList,
-    performance: { now: () => performanceNow },
   })
   const runtimeWindow: RuntimeWindow = frame
-  // What a fragment patching the frame's performance classes would patch.
-  const performancePrototypes: { readonly entry: object; readonly entryList: object } = {
-    entry: RuntimePerformanceEntry.prototype,
-    entryList: RuntimePerformanceObserverEntryList.prototype,
-  }
   startInlineVisualizationHostRuntime(fromPartial<InlineVisualizationFrame>(frame), {
     lucideRuntimeUrl: LUCIDE_RUNTIME_URL,
   })
@@ -265,9 +245,6 @@ export function runtimeHarness(
     dispatchDocumentEvent(event, fragmentHandler)
   }
   return {
-    advanceRuntimeTime: (milliseconds: number) => {
-      performanceNow += milliseconds
-    },
     appendedScripts,
     documentElement,
     dispatchWindowEvent: (type: string, event: RuntimeEvent = {}) => {
@@ -275,15 +252,12 @@ export function runtimeHarness(
     },
     dispatchHostMessage,
     dispatchSyntheticHostMessage: (data: unknown) => dispatchHostMessage(data, false),
-    dispatchLongTasks: (...durations: number[]) => {
-      for (const callback of performanceObserverCallbacks) {
-        callback(
-          new RuntimePerformanceObserverEntryList(
-            durations.map((duration) => new RuntimePerformanceEntry(duration)),
-          ),
-        )
-      }
+    /** Where the fragment's content ends, as the size reporter measures it. */
+    setContentHeight: (height: number) => {
+      bodyBottom = height
     },
+    /** The `RuntimeElement` class the frame's `Element` resolves to. */
+    Element: RuntimeElement,
     dispatchMutations: () => {
       for (const callback of mutationObserverCallbacks) callback()
     },
@@ -303,7 +277,6 @@ export function runtimeHarness(
     },
     navigator,
     mutationObserverOptions,
-    performancePrototypes,
     restoredStateMetadata,
     postedMessages,
     rootStyleValues,

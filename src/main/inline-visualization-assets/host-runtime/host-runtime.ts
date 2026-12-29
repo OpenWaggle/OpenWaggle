@@ -1,17 +1,20 @@
+import { installErrorReporting } from './error-reporting'
 import { followUpSender } from './follow-ups'
 import type { InlineVisualizationFrame, PostToHost } from './frame'
 import { listenToHost, type PendingFollowUps } from './host-messages'
 import { installLinks } from './links'
 import { installLucidePlaceholder } from './lucide-placeholder'
 import { bridgeReducedMotion } from './reduced-motion'
-import { watchResourceBudget } from './resource-budget'
 import { sizeReporter } from './size-reporting'
 import { installTabs } from './tabs'
 import { installTooltips } from './tooltips'
-import { currentTrustedClickReader, trustedUserActivationReader } from './trusted-input'
+import {
+  currentTrustedClickReader,
+  trustedInteractionReader,
+  trustedUserActivationReader,
+} from './trusted-input'
 import { visualizationStateApi } from './visualization-state'
 
-const MAX_ERROR_MESSAGE_LENGTH = 500
 const OBSERVED_MUTATIONS: MutationObserverInit = {
   attributes: true,
   attributeFilter: ['class', 'style', 'hidden', 'open'],
@@ -49,18 +52,8 @@ function defineOpenAiApi(
   })
 }
 
-/** Uncaught fragment errors end the frame; a source the host could not read reports why. */
-function reportErrors(frame: InlineVisualizationFrame, post: PostToHost) {
-  frame.addEventListener('error', (event) => {
-    const message: unknown = event.message
-    post('openwaggle:inline-visualization:error', {
-      reason: 'crashed',
-      message: typeof message === 'string' ? message.slice(0, MAX_ERROR_MESSAGE_LENGTH) : '',
-    })
-  })
-  frame.addEventListener('unhandledrejection', () => {
-    post('openwaggle:inline-visualization:error', { reason: 'crashed' })
-  })
+/** A source the host could not read reports why; the host then shows its fallback. */
+function reportSourceError(frame: InlineVisualizationFrame, post: PostToHost) {
   const sourceError = frame.document.querySelector<HTMLMetaElement>(
     'meta[name="openwaggle-visualization-error"]',
   )
@@ -100,7 +93,6 @@ export function startInlineVisualizationHostRuntime(
   }
   post('openwaggle:inline-visualization:bootstrap')
   const lucide = installLucidePlaceholder(frame, options.lucideRuntimeUrl)
-  watchResourceBudget(frame, post)
   const { reportSize, scheduleSizeReport } = sizeReporter(frame, post)
   const setHostReducedMotion = bridgeReducedMotion(frame)
   listenToHost(frame, { post, pendingFollowUps, setHostReducedMotion })
@@ -123,7 +115,8 @@ export function startInlineVisualizationHostRuntime(
     hideTooltip()
     post('openwaggle:inline-visualization:dismiss')
   })
-  reportErrors(frame, post)
+  installErrorReporting(frame, post, trustedInteractionReader(frame))
+  reportSourceError(frame, post)
   frame.addEventListener(
     'DOMContentLoaded',
     () => {

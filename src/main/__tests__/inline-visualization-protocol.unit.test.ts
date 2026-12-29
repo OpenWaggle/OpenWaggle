@@ -3,16 +3,6 @@ import type { InlineVisualizationReadResult } from '@shared/types/inline-visuali
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { handleMock } = vi.hoisted(() => ({ handleMock: vi.fn() }))
-const CODEX_VISUALIZATION_CDN_ORIGINS = [
-  'https://cdnjs.cloudflare.com',
-  'https://cdn.jsdelivr.net',
-  'https://esm.sh',
-  'https://fonts.bunny.net',
-  'https://fonts.googleapis.com',
-  'https://fonts.gstatic.com',
-  'https://unpkg.com',
-] as const
-
 vi.mock('electron', () => ({ protocol: { handle: handleMock } }))
 
 import {
@@ -76,12 +66,28 @@ describe('inline visualization protocol', () => {
         new RegExp(`${directive}[^;]*blob:[^;]*data:`),
       )
     }
-    for (const origin of CODEX_VISUALIZATION_CDN_ORIGINS) {
-      expect(VISUALIZATION_CONTENT_SECURITY_POLICY).toContain(origin)
-    }
-    expect(VISUALIZATION_CONTENT_SECURITY_POLICY).not.toContain('https: *')
-    expect(VISUALIZATION_CONTENT_SECURITY_POLICY).toContain("worker-src 'none'")
-    expect(VISUALIZATION_CONTENT_SECURITY_POLICY).not.toContain('worker-src blob:')
+    expect(VISUALIZATION_CONTENT_SECURITY_POLICY).toBe(
+      [
+        "default-src 'none'",
+        "script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' openwaggle-visualization: blob: data: https:",
+        "script-src-elem 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' openwaggle-visualization: blob: data: https:",
+        "style-src 'unsafe-inline' openwaggle-visualization: blob: data: https:",
+        'img-src data: blob: https:',
+        'font-src blob: data: https:',
+        'media-src blob: data: https:',
+        'connect-src https: wss: blob: data:',
+        'worker-src https: blob:',
+        'frame-src https:',
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+      ].join('; '),
+    )
+    // The public web is https only: no plain http, ws, wildcard, or popup/form/base escape.
+    expect(VISUALIZATION_CONTENT_SECURITY_POLICY).not.toMatch(
+      /(?:^|[\s;])(?:http|ws|\*)(?:[:\s;]|$)/u,
+    )
+    expect(VISUALIZATION_CONTENT_SECURITY_POLICY).not.toContain('cdnjs.cloudflare.com')
     expect(response.headers.get('origin-agent-cluster')).toBeNull()
     expect(response.headers.get('x-dns-prefetch-control')).toBe('off')
     const document = await response.text()

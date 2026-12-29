@@ -8,16 +8,6 @@ import { ensurePiVisualizeSkill, getPiVisualizeSkillDiagnostic } from '../pi-vis
 
 const execFileAsync = promisify(execFile)
 const temporaryRoots: string[] = []
-const DOCUMENTED_CDN_ORIGINS = [
-  'https://cdnjs.cloudflare.com',
-  'https://cdn.jsdelivr.net',
-  'https://esm.sh',
-  'https://fonts.bunny.net',
-  'https://fonts.googleapis.com',
-  'https://fonts.gstatic.com',
-  'https://unpkg.com',
-] as const
-
 async function temporaryRoot() {
   const root = await fs.mkdtemp(path.join(os.tmpdir(), 'openwaggle-pi-visualize-'))
   temporaryRoots.push(root)
@@ -117,7 +107,11 @@ describe('Pi Visualize skill', () => {
     expect(output).toContain('Latency &lt;Map&gt;')
     expect(output).toContain('&lt;button id=&quot;probe&quot;&gt;Probe&lt;/button&gt;')
     expect(output).toContain("default-src 'none'")
-    expect(output).toContain('worker-src blob:')
+    // The export's policy is the app's: any https origin, no plain http, no local network rule.
+    expect(output).toContain('worker-src https: blob:')
+    expect(output).toContain('connect-src https: wss: blob: data:')
+    expect(output).toContain('frame-src https:')
+    expect(output).toContain('script-src &#x27;unsafe-inline&#x27;')
     // The kit, built from its typed module with Floating UI bundled, runs after Lucide.
     expect(output).toContain('id=&quot;codex-visualization-kit&quot;')
     expect(output.indexOf('codex-visualization-lucide')).toBeLessThan(
@@ -130,7 +124,7 @@ describe('Pi Visualize skill', () => {
     expect(output).toContain('Floating UI contributors')
     expect(output).not.toContain('https://unpkg.com/lucide@')
     expect(output).not.toContain('https://unpkg.com/@floating-ui/')
-    for (const origin of DOCUMENTED_CDN_ORIGINS) expect(output).toContain(origin)
+    expect(output).not.toContain('cdnjs.cloudflare.com')
     expect(output).not.toContain('allow-same-origin')
   })
 })
