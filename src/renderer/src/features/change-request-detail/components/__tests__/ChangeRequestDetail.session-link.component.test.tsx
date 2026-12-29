@@ -166,7 +166,7 @@ async function openPicker(options: { readonly waitForLinked?: boolean } = {}) {
   const picker = await screen.findByRole('dialog', { name: 'Link to a Session' })
   // The row of the Session that links the request shows once that read answers.
   if (options.waitForLinked !== false) {
-    await within(picker).findByRole('button', { name: /^Unlink from “/u })
+    await within(picker).findByRole('button', { name: / Unlink$/u })
   }
   return { user, picker }
 }
@@ -174,7 +174,7 @@ async function openPicker(options: { readonly waitForLinked?: boolean } = {}) {
 function rowNames(picker: HTMLElement) {
   return within(picker)
     .getAllByRole('button')
-    .map((row) => row.getAttribute('aria-label'))
+    .map((row) => row.textContent)
 }
 
 describe('Link to session… on the Pull requests page', () => {
@@ -183,11 +183,22 @@ describe('Link to session… on the Pull requests page', () => {
     const { picker } = await openPicker()
 
     expect(rowNames(picker)).toEqual([
-      'Link to “Bound glab api calls”',
-      'Unlink from “Read the drain grace”',
-      'Link to “Tidy the glab runner”',
+      'Bound glab api calls Link',
+      'Read the drain grace Unlink',
+      'Tidy the glab runner Link',
     ])
     expect(within(picker).getByRole('textbox', { name: 'Search Sessions' })).toHaveFocus()
+  })
+
+  // Failed against the row's \`aria-label\` ("Link to “Bound glab api calls”"): a name that
+  // does not hold the row's visible text, so speaking what one sees does not press it.
+  it('names each row by its visible text (label in name)', async () => {
+    const { picker } = await openPicker()
+
+    for (const row of within(picker).getAllByRole('button')) {
+      expect(row).not.toHaveAttribute('aria-label')
+      expect(within(picker).getByRole('button', { name: row.textContent ?? '' })).toBe(row)
+    }
   })
 
   it('narrows the list to what the Host matches for the typed text', async () => {
@@ -196,10 +207,7 @@ describe('Link to session… on the Pull requests page', () => {
     await user.keyboard('GLAB')
 
     await waitFor(() =>
-      expect(rowNames(picker)).toEqual([
-        'Link to “Bound glab api calls”',
-        'Link to “Tidy the glab runner”',
-      ]),
+      expect(rowNames(picker)).toEqual(['Bound glab api calls Link', 'Tidy the glab runner Link']),
     )
     await user.keyboard('{Control>}a{/Control}nothing')
     expect(await within(picker).findByText('No Session matches “nothing”.')).toBeVisible()
@@ -208,10 +216,8 @@ describe('Link to session… on the Pull requests page', () => {
   it('links a Session as the person, and unlinks the one that links it', async () => {
     const { user, picker } = await openPicker()
 
-    await user.click(within(picker).getByRole('button', { name: 'Link to “Bound glab api calls”' }))
-    await user.click(
-      within(picker).getByRole('button', { name: 'Unlink from “Read the drain grace”' }),
-    )
+    await user.click(within(picker).getByRole('button', { name: 'Bound glab api calls Link' }))
+    await user.click(within(picker).getByRole('button', { name: 'Read the drain grace Unlink' }))
 
     await waitFor(() =>
       expect(mocks.linkChangeRequest).toHaveBeenCalledWith(SessionId('s-new'), {
@@ -233,7 +239,7 @@ describe('Link to session… on the Pull requests page', () => {
     })
     const { user, picker } = await openPicker()
 
-    await user.click(within(picker).getByRole('button', { name: 'Link to “Bound glab api calls”' }))
+    await user.click(within(picker).getByRole('button', { name: 'Bound glab api calls Link' }))
 
     expect(await within(picker).findByRole('alert')).toHaveTextContent(
       'This Session links 50 requests already.',
@@ -244,9 +250,7 @@ describe('Link to session… on the Pull requests page', () => {
     const { user, picker } = await openPicker()
 
     await user.keyboard('{ArrowDown}')
-    expect(
-      within(picker).getByRole('button', { name: 'Link to “Bound glab api calls”' }),
-    ).toHaveFocus()
+    expect(within(picker).getByRole('button', { name: 'Bound glab api calls Link' })).toHaveFocus()
     await user.keyboard('{Escape}')
 
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
@@ -259,7 +263,7 @@ describe('Link to session… on the Pull requests page', () => {
     answerHostList(manySessions(55))
     const { user, picker } = await openPicker()
 
-    const rows = () => within(picker).getAllByRole('button', { name: /^Link to “Session/u })
+    const rows = () => within(picker).getAllByRole('button', { name: /^Session \d+ Link$/u })
     expect(rows()).toHaveLength(50)
     expect(within(picker).queryByText('This project has no Sessions yet.')).toBeNull()
     expect(mocks.querySessionControl).toHaveBeenCalledWith(
@@ -273,7 +277,7 @@ describe('Link to session… on the Pull requests page', () => {
     await waitFor(() => expect(rows()).toHaveLength(55))
     expect(within(picker).queryByRole('button', { name: 'Load more sessions' })).toBeNull()
     // Focus goes to the first Session the page added, as the Load more row is gone.
-    expect(within(picker).getByRole('button', { name: 'Link to “Session 51”' })).toHaveFocus()
+    expect(within(picker).getByRole('button', { name: 'Session 51 Link' })).toHaveFocus()
     expect(mocks.querySessionControl.mock.calls.map(([request]) => request.query.cursor)).toContain(
       '50',
     )
@@ -282,13 +286,11 @@ describe('Link to session… on the Pull requests page', () => {
   it('searches through the Host, so a Session past the first page is found', async () => {
     answerHostList([...manySessions(60), session('s-ancient', 'Ancient spike', 1)])
     const { user, picker } = await openPicker()
-    expect(within(picker).queryByRole('button', { name: 'Link to “Ancient spike”' })).toBeNull()
+    expect(within(picker).queryByRole('button', { name: 'Ancient spike Link' })).toBeNull()
 
     await user.keyboard('ancient')
 
-    expect(
-      await within(picker).findByRole('button', { name: 'Link to “Ancient spike”' }),
-    ).toBeVisible()
+    expect(await within(picker).findByRole('button', { name: 'Ancient spike Link' })).toBeVisible()
     expect(mocks.querySessionControl).toHaveBeenLastCalledWith(
       expect.objectContaining({ query: expect.objectContaining({ searchText: 'ancient' }) }),
     )
@@ -314,7 +316,7 @@ describe('Link to session… on the Pull requests page', () => {
     await user.click(within(picker).getByRole('button', { name: 'Try again' }))
 
     expect(
-      await within(picker).findByRole('button', { name: 'Link to “Bound glab api calls”' }),
+      await within(picker).findByRole('button', { name: 'Bound glab api calls Link' }),
     ).toBeVisible()
   })
 

@@ -56,7 +56,6 @@ function ChoiceRow({
         variant="unstyled"
         data-picker-row
         aria-busy={pending ? true : undefined}
-        aria-label={`${action} ${choice.linked ? 'from' : 'to'} “${choice.title}”`}
         title={choice.title}
         className={cn(
           'flex min-h-8 w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-xs text-text-secondary transition-colors hover:bg-bg-hover hover:text-text-primary',
@@ -69,7 +68,8 @@ function ChoiceRow({
           className={cn('size-3.5 shrink-0 text-accent', !choice.linked && 'invisible')}
           aria-hidden="true"
         />
-        <span className="min-w-0 flex-1 truncate">{choice.title}</span>
+        {/* No aria-label: the row's name is its visible text, the title then what a press does. */}
+        <span className="min-w-0 flex-1 truncate">{choice.title}</span>{' '}
         {pending ? (
           <Loader2
             className="size-3.5 shrink-0 animate-spin text-text-tertiary motion-reduce:animate-none"
