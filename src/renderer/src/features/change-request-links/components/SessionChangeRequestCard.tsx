@@ -20,6 +20,7 @@ import {
 import {
   askInspectorFocus,
   type InspectorFocusTarget,
+  settleInspectorFocus,
 } from '@/features/change-request-inspector/model'
 import { sidebarSessionActions } from '@/features/sidebar/lib'
 import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
@@ -47,8 +48,13 @@ function useCardOpeners(sessionId: SessionId, projectPath: string | null, onClos
   function openInInspector(url: string, target: InspectorFocusTarget) {
     onClose()
     if (host === null) return
-    askInspectorFocus({ sessionId: String(sessionId), url, target })
-    host.openInApp(sessionId, url).catch(failed)
+    const request = { sessionId: String(sessionId), url, target }
+    askInspectorFocus(request)
+    host.openInApp(sessionId, url).catch((cause: unknown) => {
+      // The inspector did not open: the next time it shows this request, it opens as usual.
+      settleInspectorFocus(request)
+      failed(cause)
+    })
   }
   const openers: CardOpeners = {
     openAtDestination: (url) => {
@@ -191,7 +197,7 @@ function ChangeRequestCardItem({
           <Button
             variant="ghost"
             size="icon-xs"
-            aria-label="Copy link"
+            aria-label={`Copy link to ${number === '' ? address : number}`}
             title="Copy link"
             onClick={() => openers.copyLink(request.url)}
             className="shrink-0 text-text-tertiary"

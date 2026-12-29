@@ -8,5 +8,6 @@ export { MERGE_METHOD_LABEL } from './merge-method-labels'
 export {
   askInspectorFocus,
   type InspectorFocusTarget,
+  settleInspectorFocus,
   useInspectorFocusStore,
 } from './inspector-focus'

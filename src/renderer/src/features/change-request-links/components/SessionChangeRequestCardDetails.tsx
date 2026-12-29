@@ -55,7 +55,8 @@ function FailedCheckNames({
     <span className="text-text-tertiary">
       {': '}
       {names.map((name, at) => (
-        <Fragment key={name}>
+        // Two failed jobs can share a name, so a name alone is no key.
+        <Fragment key={`${String(at)}:${name}`}>
           {at === 0 ? null : ', '}
           {openLog === null ? (
             name

@@ -1,6 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useInspectorFocusStore } from '@/features/change-request-inspector/model'
 import type {
@@ -112,16 +112,16 @@ const OTHER = glyph({
   title: 'Older request',
 })
 
-function renderLoadedCard() {
+function renderLoadedCard(failedNames: readonly string[] = ['lint', 'unit']) {
   linked.requests = [
     view(MAIN, {
       checks: {
         state: 'failing',
         passed: 3,
-        failed: 2,
+        failed: failedNames.length,
         pending: 0,
         waiting: 0,
-        failedNames: ['lint', 'unit'],
+        failedNames,
       },
       unresolvedCommentCount: 3,
     }),
@@ -168,14 +168,37 @@ describe('the card opens the inspector at a place, and copies a link', () => {
     expect(cardClosed()).toBe(true)
   })
 
-  it("copies each request's own link and keeps the card open", () => {
+  // Review 1: every button was named "Copy link" (`aria-label="Copy link"`), so a screen reader
+  // could not tell one request's from another's.
+  it("copies each request's own link, named by its number, and keeps the card open", () => {
     renderLoadedCard()
-    const [, older] = screen.getAllByRole('button', { name: 'Copy link' })
-    if (older === undefined) throw new Error('Expected a Copy link for each request')
-    fireEvent.click(older)
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link to #10400' }))
 
     expect(host.copyLink).toHaveBeenCalledWith(OTHER.url)
+    expect(screen.getByRole('button', { name: 'Copy link to #10482' })).toBeInTheDocument()
     expect(cardClosed()).toBe(false)
+  })
+
+  // Review 1: two failed jobs of one name gave two siblings `key={name}`, so React warned and could
+  // drop or reuse one of them.
+  it('lists two failed checks that share a name, each its own link', () => {
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    renderLoadedCard(['build', 'build'])
+
+    expect(screen.getAllByRole('button', { name: 'build' })).toHaveLength(2)
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/same key/u)
+    errors.mockRestore()
+  })
+
+  // Review 1: the ask stayed set when the inspector never opened (`.catch(failed)` only), so the
+  // next open of that request jumped to the place again.
+  it('takes the ask back when the inspector does not open', async () => {
+    host.openInApp.mockRejectedValueOnce(new Error('navigation failed'))
+    renderLoadedCard()
+    fireEvent.click(screen.getByRole('button', { name: 'unit' }))
+
+    await waitFor(() => expect(host.showError).toHaveBeenCalled())
+    expect(useInspectorFocusStore.getState().request).toBeNull()
   })
 
   it('puts every link and Copy link in Tab order, and Escape gives focus back to the glyph', () => {
@@ -186,13 +209,13 @@ describe('the card opens the inspector at a place, and copies a link', () => {
     expect(order).toEqual([
       'Sidebar glyph and hover card',
       'OpenWaggle/OpenWaggle #10482 on GitHub',
-      'Copy link',
+      'Copy link to #10482',
       'lint',
       'unit',
       '3 unresolved comments',
       'Older request',
       '#10400 on GitHub',
-      'Copy link',
+      'Copy link to #10400',
     ])
 
     within(card).getByRole('button', { name: 'unit' }).focus()
