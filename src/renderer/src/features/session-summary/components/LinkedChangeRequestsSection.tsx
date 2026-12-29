@@ -3,10 +3,13 @@ import type { SourceControlProviderInfo } from '@shared/types/git'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
 import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests'
+import { useSessionLinkedIssues } from '@/queries/linked-issues'
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
 import { ChangeRequestLinkRow, type ChangeRequestOpener } from './ChangeRequestLinkRow'
 import { LinkChangeRequestControl } from './LinkChangeRequestControl'
 import { LinkedChangeRequestRow } from './LinkedChangeRequestRow'
+import { LinkedIssueRow } from './LinkedIssueRow'
+import { LinkIssueControl } from './LinkIssueControl'
 import { SessionSummaryPaginatedList, SessionSummarySection } from './SessionSummaryPrimitives'
 
 export interface LinkedChangeRequestsSectionProps {
@@ -36,6 +39,22 @@ function sectionTrigger(element: HTMLElement) {
  * the Sessions the last read saved): when it does, the heading and one row's place show from the
  * first paint, so the sections under it do not move when the rows arrive.
  */
+function shouldHideLinkedSection(input: {
+  readonly requestCount: number
+  readonly issueCount: number
+  readonly hasRemote: boolean
+  readonly hasBranchUrl: boolean
+  readonly expectsLinks: boolean
+}) {
+  return (
+    input.requestCount === 0 &&
+    input.issueCount === 0 &&
+    !input.hasRemote &&
+    !input.hasBranchUrl &&
+    !input.expectsLinks
+  )
+}
+
 export function LinkedChangeRequestsSection({
   sessionId,
   branchRequestUrl,
@@ -45,25 +64,39 @@ export function LinkedChangeRequestsSection({
   opener,
 }: LinkedChangeRequestsSectionProps) {
   const { requests, loaded, error } = useSessionLinkedChangeRequests(sessionId)
+  const linkedIssues = useSessionLinkedIssues(sessionId)
   const linkedHint = useSidebarChangeRequestStore(
-    (state) => state.rows.has(sessionId) || state.linked?.has(sessionId) === true,
+    (state) =>
+      state.rows.has(sessionId) ||
+      state.issueRows.has(sessionId) ||
+      state.linked?.has(sessionId) === true,
   )
   // A row that unlinks leaves; focus moves to the first row left, or the section's heading.
   const focus = useFocusHandoff<HTMLDivElement>({
-    target: '[data-linked-change-request-open]',
+    target: '[data-linked-change-request-open], [data-linked-issue-open]',
     fallback: sectionTrigger,
   })
   const expectsLinks = linkedHint && !loaded && error === null
-  if (requests.length === 0 && remote === null && branchRequestUrl === null && !expectsLinks) {
+  if (
+    shouldHideLinkedSection({
+      requestCount: requests.length,
+      issueCount: linkedIssues.issues.length,
+      hasRemote: remote !== null,
+      hasBranchUrl: branchRequestUrl !== null,
+      expectsLinks,
+    })
+  ) {
     return null
   }
   const terminology = getChangeRequestTerminology(remote?.id)
-  const title = `${terminology.plural.charAt(0).toUpperCase()}${terminology.plural.slice(1)}`
+  const baseTitle = `${terminology.plural.charAt(0).toUpperCase()}${terminology.plural.slice(1)}`
+  const title = linkedIssues.issues.length > 0 ? `${baseTitle} & issues` : baseTitle
+  const totalCount = requests.length + linkedIssues.issues.length
   return (
     <SessionSummarySection
       id="change-requests"
       title={title}
-      {...(loaded ? { count: requests.length } : {})}
+      {...(loaded ? { count: totalCount } : {})}
       expanded={expanded}
       onExpandedChange={onExpandedChange}
     >
@@ -98,6 +131,15 @@ export function LinkedChangeRequestsSection({
         {error === null ? (
           <LinkChangeRequestControl sessionId={sessionId} noun={terminology.singular} />
         ) : null}
+        {linkedIssues.issues.length > 0 ? (
+          <div className="mt-2 space-y-1 border-border-light border-t pt-2">
+            <p className="px-2 text-xs font-medium text-text-tertiary">Issues</p>
+            {linkedIssues.issues.map((issue) => (
+              <LinkedIssueRow key={issue.key} issue={issue} sessionId={sessionId} />
+            ))}
+          </div>
+        ) : null}
+        {linkedIssues.error === null ? <LinkIssueControl sessionId={sessionId} /> : null}
       </div>
     </SessionSummarySection>
   )

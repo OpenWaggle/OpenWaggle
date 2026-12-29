@@ -1,30 +1,43 @@
+import type { IssueSummary } from '@shared/types/issue-tracker'
 import type { LinkedChangeRequestProviderId } from '@shared/types/linked-change-request'
+import type { LinkedIssue } from '@shared/types/linked-issue'
 import type { ListedChangeRequest } from '@shared/types/git'
 import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
+import { linkedIssueIdentityFromUrl, linkedIssueKey } from '@shared/utils/issue-url'
 import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 import type { ChangeRequestMentionState } from '../model/change-request-mention'
 
 /** A pull or merge request the `#` list offers. */
 export interface ChangeRequestMentionItem {
   readonly kind: 'change-request'
-  /** The request's key across Sessions, so a linked request is not listed twice. */
   readonly key: string
   readonly url: string
-  /** Its host's provider, which writes the number (`!12` on GitLab); null for an unknown host. */
   readonly provider: LinkedChangeRequestProviderId | null
   readonly number: number | null
   readonly title: string
   readonly state: ChangeRequestMentionState
   readonly author: string | null
-  /** Linked to this Session: listed first, whatever its state. */
   readonly linked: boolean
 }
 
-/** What `#` lists. Issues join as a second kind with their own `kind`. */
-export type MentionCandidate = ChangeRequestMentionItem
+/** An issue the `#` list offers alongside pull requests. */
+export interface IssueMentionItem {
+  readonly kind: 'issue'
+  readonly key: string
+  readonly url: string
+  readonly provider: null
+  readonly number: number | null
+  readonly title: string
+  readonly state: 'open' | 'closed' | null
+  readonly author: string | null
+  readonly linked: boolean
+}
+
+/** What `#` lists: pull/merge requests and issues. */
+export type MentionCandidate = ChangeRequestMentionItem | IssueMentionItem
 
 function listedItem(request: ListedChangeRequest) {
   const identity = linkedChangeRequestIdentityFromUrl(request.url)
@@ -58,13 +71,46 @@ function linkedItem(view: LinkedChangeRequestView) {
   return item
 }
 
+function listedIssueItem(issue: IssueSummary) {
+  const identity = linkedIssueIdentityFromUrl(issue.url, () => issue.tracker)
+  const key = identity === null ? `url:${issue.url}` : linkedIssueKey(identity)
+  const item: IssueMentionItem = {
+    kind: 'issue',
+    key,
+    url: issue.url,
+    provider: null,
+    number: issue.number,
+    title: issue.title,
+    state: issue.state,
+    author: issue.author?.login ?? null,
+    linked: false,
+  }
+  return item
+}
+
+function linkedIssueItem(link: LinkedIssue) {
+  const item: IssueMentionItem = {
+    kind: 'issue',
+    key: link.key,
+    url: link.identity.url,
+    provider: null,
+    number: link.identity.number,
+    title: link.snapshot?.title ?? link.identity.url,
+    state: link.snapshot?.state ?? null,
+    author: null,
+    linked: true,
+  }
+  return item
+}
+
 /**
- * The Session's linked requests first, then the project's open ones it does not link. A linked
- * request the list also holds keeps the list's title, state and author, which are newer.
+ * The Session's linked requests and issues first, then the project's open requests and issues.
  */
 export function changeRequestMentionItems(
   linked: readonly LinkedChangeRequestView[],
   listed: readonly ListedChangeRequest[],
+  linkedIssues: readonly LinkedIssue[] = [],
+  listedIssues: readonly IssueSummary[] = [],
 ) {
   const listedItems = listed.flatMap(listedItem)
   const listedByKey = new Map(listedItems.map((item) => [item.key, item]))
@@ -73,15 +119,26 @@ export function changeRequestMentionItems(
     return fresh ? { ...fresh, linked: true } : linkedItem(view)
   })
   const linkedKeys = new Set(linkedItems.map((item) => item.key))
-  return [...linkedItems, ...listedItems.filter((item) => !linkedKeys.has(item.key))]
+
+  const listedIssueItems = listedIssues.map(listedIssueItem)
+  const listedIssueByKey = new Map(listedIssueItems.map((item) => [item.key, item]))
+  const linkedIssueItems = linkedIssues.map((link) => {
+    const fresh = listedIssueByKey.get(link.key)
+    return fresh ? { ...fresh, linked: true } : linkedIssueItem(link)
+  })
+  const linkedIssueKeys = new Set(linkedIssueItems.map((item) => item.key))
+
+  const candidates: readonly MentionCandidate[] = [
+    ...linkedItems,
+    ...linkedIssueItems,
+    ...listedItems.filter((item) => !linkedKeys.has(item.key)),
+    ...listedIssueItems.filter((item) => !linkedIssueKeys.has(item.key)),
+  ]
+  return candidates
 }
 
 const NUMBER_QUERY = /^\d+$/u
 
-/**
- * A number keeps the requests whose number starts with it, the exact one first; a word keeps those
- * whose title or author holds it. An empty query keeps all.
- */
 export function filterMentionCandidates(items: readonly MentionCandidate[], query: string) {
   if (query.length === 0) return items
   if (NUMBER_QUERY.test(query)) {

@@ -6,7 +6,10 @@ import { useRunningTerminalCount } from '@/features/terminal'
 import type { SidebarRowDensity } from '../constants/sidebar-layout'
 import { resolveIdleCardSignal, sessionHasUnsentDraft } from '../lib/idle-card-signal'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
-import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
+import {
+  hasSessionLinkedRow,
+  useSidebarChangeRequestStore,
+} from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { useSessionGitIndicator, useSessionWorktreeDiff } from './useSessionGitIndicators'
 
@@ -38,8 +41,8 @@ export function useSessionRowCardState(input: {
   const { muted } = useSessionNotificationMute(String(input.session.id))
   const gitIndicator = useSessionGitIndicator(input.session)
   const worktreeDiff = useSessionWorktreeDiff(input.session)
-  const hasChangeRequest = useSidebarChangeRequestStore(
-    (state) => state.rows.has(input.session.id) || state.linked?.has(input.session.id) === true,
+  const hasChangeRequest = useSidebarChangeRequestStore((state) =>
+    hasSessionLinkedRow(state, input.session.id),
   )
 
   const keepExpanded = [

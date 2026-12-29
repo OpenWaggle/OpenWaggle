@@ -1,17 +1,18 @@
 import type { SessionId } from '@shared/types/brand'
 import { RepositoryPath } from '@shared/types/brand'
-import { parseChangeRequestUrl } from '@shared/utils/change-request-url'
 import type { ChangeRequestListResult } from '@shared/types/git'
+import type { IssuePageRow } from '@shared/types/issue-page'
+import { parseChangeRequestUrl } from '@shared/utils/change-request-url'
 import { queryOptions, type UseQueryResult, useQuery } from '@tanstack/react-query'
 import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests'
+import { useSessionLinkedIssues } from '@/queries/linked-issues'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { changeRequestMentionItems } from '../lib/change-request-mention-items'
 
-/** Typing `#` again within this reads the list it read before. */
 const MENTION_LIST_STALE_MS = 30_000
+const MENTION_ISSUE_LIMIT = 20
 
-/** The project's open requests, as the Session context row reads them (`git:change-request:list`). */
 function changeRequestMentionListQueryOptions(projectPath: string, read: boolean) {
   return queryOptions({
     queryKey: ['composer', 'change-request-mentions', projectPath],
@@ -21,7 +22,28 @@ function changeRequestMentionListQueryOptions(projectPath: string, read: boolean
   })
 }
 
-/** Where the `#` list stands; `message` is the Host's own words for a failure. */
+function issueMentionListQueryOptions(projectPath: string, read: boolean) {
+  return queryOptions({
+    queryKey: ['composer', 'issue-mentions', projectPath],
+    queryFn: async () => {
+      const empty: readonly IssuePageRow[] = []
+      if (!('listHostIssues' in api)) return empty
+      const page = await api.listHostIssues({
+        view: 'all',
+        state: 'open',
+        limit: MENTION_ISSUE_LIMIT,
+      })
+      const allRows = page.hosts.flatMap((host) =>
+        host.outcome.ok ? host.outcome.value.items : [],
+      )
+      const matching = allRows.filter((row) => row.projectPath === projectPath)
+      return matching.length > 0 ? matching : allRows
+    },
+    staleTime: MENTION_LIST_STALE_MS,
+    enabled: read,
+  })
+}
+
 export type ChangeRequestMentionsStatus =
   | { readonly kind: 'loading' }
   | { readonly kind: 'ready' }
@@ -49,22 +71,23 @@ function statusOf(list: UseQueryResult<ChangeRequestListResult>) {
   return failed(message, code === 'not-authenticated' || code === 'cli-missing')
 }
 
-/**
- * What `#` offers: the Session's linked requests, then the project's open ones. Nothing new is
- * read for it: the list is the one the Session context row reads, and the links are the Session's.
- * The host's list is read only once `read` says so; until then it is `loading`.
- */
 export function useChangeRequestMentions(
   projectPath: string,
   sessionId: SessionId | null,
   read: boolean,
 ) {
   const list = useQuery(changeRequestMentionListQueryOptions(projectPath, read))
+  const issuesList = useQuery(issueMentionListQueryOptions(projectPath, read))
   const linked = useSessionLinkedChangeRequests(sessionId)
+  const linkedIssues = useSessionLinkedIssues(sessionId)
   const listed = list.data?.ok === true ? list.data.changeRequests : []
-  const items = changeRequestMentionItems(linked.requests, listed)
+  const items = changeRequestMentionItems(
+    linked.requests,
+    listed,
+    linkedIssues.issues,
+    issuesList.data ?? [],
+  )
   const status = statusOf(list)
-  // GitLab's requests are merge requests; the first one listed says which host this is.
   const provider = items
     .map((item) => parseChangeRequestUrl(item.url)?.provider ?? null)
     .find((found) => found !== null)

@@ -56,15 +56,17 @@ export function SessionRowChangeRequest({
   // One per row and cheap to render: the compiler's cache would cost the first load more bytes
   // than it saves.
   'use no memo'
-  const row = useSidebarChangeRequestStore((state) => state.rows.get(session.id))
+  const row = useSidebarChangeRequestStore((state) => state.rows.get(session.id) ?? null)
+  const issueRow = useSidebarChangeRequestStore((state) => state.issueRows.get(session.id) ?? null)
   const reserved = useSidebarChangeRequestStore((state) => state.linked?.has(session.id))
   // Empty, so assistive technology passes over it.
   const place = detailed ? null : <span className="size-5" />
-  if (row === undefined) return reserved ? place : null
+  if (row === null && issueRow === null) return reserved ? place : null
   return (
     <Suspense fallback={place}>
       <LazySessionChangeRequestGlyph
         row={row}
+        issueRow={issueRow}
         detailed={detailed}
         projectPath={session.projectPath}
       />

@@ -4,8 +4,9 @@ import type { ReactNode } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
 import { WebsiteFavicon } from '@/shared/ui/icons/WebsiteFavicon'
 
-/** GitHub's and TanStack Source's `/pull/12`, GitLab's `/-/merge_requests/12`. */
-const CHANGE_REQUEST_LINK = /^https?:\/\/[^/]+\/.+\/(?:pull|-\/merge_requests)\/\d+(?:[/?#]|$)/u
+/** GitHub/TanStack Source `/pull/12` or `/issues/12`, GitLab `/-/merge_requests/12` or `/-/issues/12`. */
+const CHANGE_REQUEST_LINK =
+  /^https?:\/\/[^/]+\/.+\/(?:pull|issues|-\/merge_requests|-\/issues)\/\d+(?:[/?#]|$)/u
 
 export function ChatExternalWebLink({
   href,

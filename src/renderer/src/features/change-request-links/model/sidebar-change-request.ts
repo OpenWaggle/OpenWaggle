@@ -1,9 +1,11 @@
 import type { SessionId } from '@shared/types/brand'
+import type { SessionLinkedIssueSummary } from '@shared/types/linked-issue'
 import type { SessionChangeRequestRow } from '@/queries/linked-change-request-view'
 
-/** What a sidebar row gives its change request glyph. */
+/** What a sidebar row gives its change request and issue glyph. */
 export interface SessionChangeRequestGlyphProps {
-  readonly row: SessionChangeRequestRow
+  readonly row: SessionChangeRequestRow | null
+  readonly issueRow?: SessionLinkedIssueSummary | null
   /** Detailed rows: the glyph, number and state on line two; one-line rows: the glyph alone. */
   readonly detailed: boolean
   readonly projectPath: string | null

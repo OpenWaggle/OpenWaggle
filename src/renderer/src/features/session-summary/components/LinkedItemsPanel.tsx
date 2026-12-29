@@ -7,6 +7,7 @@ import {
   sessionLinkedChangeRequestsQueryOptions,
   useSessionLinkedChangeRequests,
 } from '@/queries/linked-change-requests'
+import { useSessionLinkedIssues } from '@/queries/linked-issues'
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { RIGHT_PANEL_NEEDS_FIRST_MESSAGE } from '@/shared/lib/right-panel-catalog'
@@ -15,6 +16,8 @@ import { openWorkspaceWebLink } from '@/shell/open-workspace-web-link'
 import { useUIStore } from '@/shell/ui-store'
 import { LinkChangeRequestControl } from './LinkChangeRequestControl'
 import { LinkedChangeRequestRow } from './LinkedChangeRequestRow'
+import { LinkedIssueRow } from './LinkedIssueRow'
+import { LinkIssueControl } from './LinkIssueControl'
 import { useChangeRequestOpener } from './use-change-request-opener'
 
 /** The open Session, as the Right panel knows it. */
@@ -86,12 +89,13 @@ function SessionLinkedItems({
   readonly openInInspector: InspectorOpener
 }) {
   const { requests, loaded, error } = useSessionLinkedChangeRequests(sessionId)
+  const linkedIssues = useSessionLinkedIssues(sessionId)
   const queryClient = useQueryClient()
   const opener = useInspectorOpener(sessionId, projectPath, openInInspector)
   const terminology = terminologyOf(requests)
   // A row that unlinks leaves; focus moves to the first row left, or the field to link another.
   const focus = useFocusHandoff<HTMLDivElement>({
-    target: '[data-linked-change-request-open]',
+    target: '[data-linked-change-request-open], [data-linked-issue-open]',
     fallback: (container) => container.querySelector<HTMLElement>('button'),
   })
   const heading = `${terminology.plural.charAt(0).toUpperCase()}${terminology.plural.slice(1)}`
@@ -153,6 +157,33 @@ function SessionLinkedItems({
             <LinkChangeRequestControl sessionId={sessionId} noun={terminology.singular} />
           ) : null}
         </div>
+      </section>
+      <section aria-label="Issues" className="mt-5 flex flex-col gap-2">
+        <h3 className="flex items-center justify-between gap-2 px-1 text-xs font-medium text-text-tertiary">
+          <span>Issues</span>
+          {linkedIssues.loaded ? <span>{linkedIssues.issues.length}</span> : null}
+        </h3>
+        {linkedIssues.error === null ? null : (
+          <p role="alert" className="px-1 py-1 text-sm break-words text-error-text">
+            {linkedIssues.error}
+          </p>
+        )}
+        {linkedIssues.loaded && linkedIssues.issues.length === 0 ? (
+          <PanelMessage>
+            No issues linked yet. Paste an issue address below or mention one with # in the
+            composer.
+          </PanelMessage>
+        ) : null}
+        {linkedIssues.issues.length > 0 ? (
+          <ul className="flex flex-col gap-2">
+            {linkedIssues.issues.map((issue) => (
+              <li key={issue.key}>
+                <LinkedIssueRow issue={issue} sessionId={sessionId} layout="roomy" />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {linkedIssues.loaded ? <LinkIssueControl sessionId={sessionId} /> : null}
       </section>
     </div>
   )

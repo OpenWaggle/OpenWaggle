@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react'
 import { SIDEBAR_LINKED_SESSIONS_KEY, useSidebarChangeRequestStore } from '@/features/sidebar/state'
 import { mainWindowStorage } from '@/shared/lib/main-window-storage'
 import { useLinkedChangeRequestSummaries } from '@/queries/linked-change-requests'
+import { useLinkedIssueSummaries } from '@/queries/linked-issues'
 import { useSidebarChangeRequestHost } from '../lib/sidebar-change-request-open'
 import { QuietBoundary } from './QuietBoundary'
 
@@ -38,9 +39,15 @@ export function SidebarChangeRequestReader({
 }
 
 function ChangeRequestReads({ sessions }: { readonly sessions: readonly SessionSummary[] }) {
-  const { rows, loaded, failed } = useLinkedChangeRequestSummaries(useListedIds(sessions))
+  const listedIds = useListedIds(sessions)
+  const { rows, loaded, failed } = useLinkedChangeRequestSummaries(listedIds)
+  const issueSummaries = useLinkedIssueSummaries(listedIds)
   const host = useSidebarChangeRequestHost()
   const setRows = useSidebarChangeRequestStore((state) => state.setRows)
+  const setIssueRows = useSidebarChangeRequestStore((state) => state.setIssueRows)
+  useEffect(() => {
+    if (issueSummaries.loaded) setIssueRows(issueSummaries.rows)
+  }, [issueSummaries.loaded, issueSummaries.rows, setIssueRows])
   useEffect(() => {
     // A read that failed draws no glyph, so the rows give back the places kept for them.
     if (failed) useSidebarChangeRequestStore.setState({ linked: null })
@@ -48,8 +55,9 @@ function ChangeRequestReads({ sessions }: { readonly sessions: readonly SessionS
     // until it lands, rather than every row losing its glyph for the length of the read.
     if (!loaded) return
     setRows(rows, host)
+    const allLinked = new Set<string>([...rows.keys(), ...issueSummaries.rows.keys()])
     // The next launch keeps these rows' glyph places from its first paint (`linked`).
-    mainWindowStorage().setItem(SIDEBAR_LINKED_SESSIONS_KEY, [...rows.keys()].join('\n'))
-  }, [loaded, failed, rows, host, setRows])
+    mainWindowStorage().setItem(SIDEBAR_LINKED_SESSIONS_KEY, [...allLinked].join('\n'))
+  }, [loaded, failed, rows, issueSummaries.rows, host, setRows])
   return null
 }

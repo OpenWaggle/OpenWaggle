@@ -2,6 +2,7 @@ import type { SessionId } from '@shared/types/brand'
 import { Link2, Link2Off } from 'lucide-react'
 import { useRef } from 'react'
 import { useLinkedChangeRequestActions } from '@/queries/linked-change-requests'
+import { useLinkedIssueActions } from '@/queries/linked-issues'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
 import type { TranscriptLinkPeers } from '../model/chunk-peers'
@@ -25,6 +26,7 @@ export function ChangeRequestLinkMenu({
   sessionId,
   url,
   linked,
+  kind = 'change-request',
   position,
   peers,
   onClose,
@@ -32,13 +34,16 @@ export function ChangeRequestLinkMenu({
   readonly sessionId: SessionId
   readonly url: string
   readonly linked: boolean
+  readonly kind?: 'change-request' | 'issue'
   /** Null while the menu is shut; it stays mounted so focus returns to the link on close. */
   readonly position: { readonly x: number; readonly y: number } | null
   /** The app's context menu and its keys, lent by the transcript. */
   readonly peers: TranscriptLinkPeers
   readonly onClose: () => void
 }) {
-  const actions = useLinkedChangeRequestActions(sessionId)
+  const prActions = useLinkedChangeRequestActions(sessionId)
+  const issueActions = useLinkedIssueActions(sessionId)
+  const actions = kind === 'issue' ? issueActions : prActions
   const menuRef = useRef<HTMLDivElement>(null)
   const open = position !== null
   const { ContextMenu } = peers
