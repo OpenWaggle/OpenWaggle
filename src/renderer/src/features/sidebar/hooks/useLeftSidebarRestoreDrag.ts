@@ -7,27 +7,21 @@ import {
 import {
   applyDockedSidebarWidths,
   capturePointerSafely,
-  releasePointerSafely,
   type SidebarResizeBounds,
   type SidebarResizeElements,
   setSidebarDragChrome,
   setSidebarDragState,
+  type TrackedPointerDrag,
+  teardownTrackedSidebarDrag,
   trackSidebarDragEnd,
   trackSidebarDragMove,
 } from './left-sidebar-drag-dom'
 
-interface ActiveRestoreDrag {
-  readonly elements: SidebarResizeElements
-  readonly pointerId: number
-  readonly startX: number
+interface ActiveRestoreDrag extends TrackedPointerDrag {
   readonly minWidth: number
   readonly maxWidth: number
-  readonly onBlur: () => void
-  pendingX: number
   width: number
-  moved: boolean
   restorePending: boolean
-  rafId: number | null
 }
 
 export interface LeftSidebarRestoreDragOptions {
@@ -35,6 +29,7 @@ export interface LeftSidebarRestoreDragOptions {
   readonly navRef: RefObject<HTMLElement | null>
   readonly bounds: SidebarResizeBounds
   readonly savedWidth: number
+  readonly near: boolean
   readonly onRestore: (widthPx?: number) => void
 }
 
@@ -54,8 +49,8 @@ function flushRestoreDrag(active: ActiveRestoreDrag) {
 }
 
 /**
- * Pointer controller for the collapsed left-edge handle: click to reopen at the saved width, or
- * drag right past the restore threshold to pull the sidebar open to a chosen width.
+ * Pointer controller for the collapsed left-edge handle: click while hovered to reopen at the
+ * saved width, or drag right past the restore threshold to pull the sidebar open to a custom width.
  */
 export function useLeftSidebarRestoreDrag(options: LeftSidebarRestoreDragOptions) {
   const dragRef = useRef<ActiveRestoreDrag | null>(null)
@@ -66,18 +61,9 @@ export function useLeftSidebarRestoreDrag(options: LeftSidebarRestoreDragOptions
     latestRef.current = options
   })
 
-  function finish(commit: boolean) {
-    const active = dragRef.current
+  function finish(commit: boolean, restoreDom: boolean) {
+    const active = teardownTrackedSidebarDrag(dragRef, commit, flushRestoreDrag)
     if (active === null) return
-    if (active.rafId !== null) {
-      window.cancelAnimationFrame(active.rafId)
-      active.rafId = null
-    }
-    if (commit) flushRestoreDrag(active)
-    dragRef.current = null
-    window.removeEventListener('blur', active.onBlur)
-    releasePointerSafely(active.elements.handle, active.pointerId)
-    setSidebarDragChrome(active.elements, false)
 
     if (commit && active.moved && active.restorePending) {
       suppressClickRef.current = true
@@ -91,15 +77,17 @@ export function useLeftSidebarRestoreDrag(options: LeftSidebarRestoreDragOptions
       return
     }
     suppressClickRef.current = commit && active.moved
-    applyDockedSidebarWidths(
-      active.elements.outer,
-      active.elements.nav,
-      0,
-      latestRef.current.savedWidth,
-    )
+    if (restoreDom) {
+      applyDockedSidebarWidths(
+        active.elements.outer,
+        active.elements.nav,
+        0,
+        latestRef.current.savedWidth,
+      )
+    }
   }
 
-  useEffect(() => () => finish(false), [])
+  useEffect(() => () => finish(false, false), [])
 
   function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
     if (event.button !== 0 || event.pointerType === 'touch' || dragRef.current !== null) return
@@ -115,7 +103,7 @@ export function useLeftSidebarRestoreDrag(options: LeftSidebarRestoreDragOptions
     setSidebarDragChrome(elements, true)
     setSidebarDragState(outer, 'collapsed')
 
-    const onBlur = () => finish(false)
+    const onBlur = () => finish(false, true)
     window.addEventListener('blur', onBlur)
     dragRef.current = {
       elements,
@@ -132,14 +120,6 @@ export function useLeftSidebarRestoreDrag(options: LeftSidebarRestoreDragOptions
     }
   }
 
-  function onPointerMove(event: PointerEvent<HTMLButtonElement>) {
-    trackSidebarDragMove(event, dragRef, flushRestoreDrag)
-  }
-
-  function onPointerEnd(event: PointerEvent<HTMLButtonElement>, commit: boolean) {
-    trackSidebarDragEnd(event, dragRef, commit, finish)
-  }
-
   return {
     onClick(event: React.MouseEvent<HTMLButtonElement>) {
       if (suppressClickRef.current) {
@@ -147,12 +127,18 @@ export function useLeftSidebarRestoreDrag(options: LeftSidebarRestoreDragOptions
         event.preventDefault()
         return
       }
+      // Require hover for pointer clicks so an invisible edge target does not swallow stray clicks.
+      if (event.detail !== 0 && !latestRef.current.near) return
       latestRef.current.onRestore()
     },
     onPointerDown,
-    onPointerMove,
-    onPointerUp: (event: PointerEvent<HTMLButtonElement>) => onPointerEnd(event, true),
-    onPointerCancel: (event: PointerEvent<HTMLButtonElement>) => onPointerEnd(event, false),
-    onLostPointerCapture: (event: PointerEvent<HTMLButtonElement>) => onPointerEnd(event, false),
+    onPointerMove: (event: PointerEvent<HTMLButtonElement>) =>
+      trackSidebarDragMove(event, dragRef, flushRestoreDrag),
+    onPointerUp: (event: PointerEvent<HTMLButtonElement>) =>
+      trackSidebarDragEnd(event, dragRef, true, finish),
+    onPointerCancel: (event: PointerEvent<HTMLButtonElement>) =>
+      trackSidebarDragEnd(event, dragRef, false, finish),
+    onLostPointerCapture: (event: PointerEvent<HTMLButtonElement>) =>
+      trackSidebarDragEnd(event, dragRef, false, finish),
   }
 }

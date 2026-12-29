@@ -166,6 +166,7 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'shared/lib/window-buttons',
     'shared/lib/window-role',
     'shared/ui/menu-styles',
+    'shared/ui/right-sidebar-sizing-presets',
     'shell/desktop-native-admission-store',
     'shell/ui-store',
     'shell/useFullscreen',

@@ -1,7 +1,8 @@
-import { type CSSProperties, type ReactNode, useEffect, useRef } from 'react'
+import { type CSSProperties, type ReactNode, type RefObject, useEffect, useRef } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useEscapeHotkey } from '@/shared/hooks/useEscapeHotkey'
 import { cn } from '@/shared/lib/cn'
+import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
 import {
   SIDEBAR_MOBILE_MEDIA_QUERY,
   useIsSidebarMobile,
@@ -13,11 +14,17 @@ import {
   clampSidebarWidth,
   moveFocusAfterSidebarClose,
   resolveMobileSheetWidthCss,
+  resolveSidebarDefaultWidth,
   resolveSidebarMaxWidth,
   resolveSidebarMinWidth,
+  resolveSidebarReservedMainWidth,
+  yieldsSidebarEscapeToOverlay,
 } from '../lib/sidebar-width'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SidebarResizeRail, SidebarRestoreHandle } from './SidebarResizeHandles'
+
+const SHEET_FOCUSABLE_SELECTOR =
+  'button:not(:disabled), [href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])'
 
 interface SidebarFrameProps {
   readonly sidebarOpen: boolean
@@ -33,6 +40,10 @@ interface SidebarFramePresentation {
   readonly innerInert?: true
   readonly innerClassName: string
   readonly innerStyle?: CSSProperties
+  readonly innerRole?: 'dialog'
+  readonly innerModal?: true
+  readonly innerLabel?: string
+  readonly navTabIndex?: number
   readonly navStyle?: CSSProperties
   readonly navClassName: string
 }
@@ -55,6 +66,10 @@ function buildSidebarFramePresentation(input: {
           input.isVisible ? 'translate-x-0' : '-translate-x-full',
         ),
         innerStyle: { width: resolveMobileSheetWidthCss(input.preferredWidth) },
+        innerRole: 'dialog',
+        ...(input.isVisible ? { innerModal: true } : {}),
+        innerLabel: 'Sidebar',
+        navTabIndex: -1,
         navClassName:
           'flex h-full w-full shrink-0 flex-col justify-between border-r border-border bg-bg-secondary text-sm leading-normal tracking-normal shadow-2xl shadow-bg/30',
       }
@@ -85,21 +100,65 @@ function useResetMobileSheetOnDesktop() {
   }, [])
 }
 
+/** Moves focus into the mobile sheet on open and traps Tab cycling while it is open. */
+function useMobileSheetFocusTrap(navRef: RefObject<HTMLElement | null>, active: boolean) {
+  useEffect(() => {
+    const nav = navRef.current
+    if (!active || nav === null) return
+
+    queueMicrotask(() => {
+      if (!nav.contains(document.activeElement)) {
+        const target = nav.querySelector<HTMLElement>(SHEET_FOCUSABLE_SELECTOR)
+        ;(target ?? nav).focus({ preventScroll: true })
+      }
+    })
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Tab' || yieldsSidebarEscapeToOverlay(nav, event)) return
+      const focusable = Array.from(
+        nav.querySelectorAll<HTMLElement>(SHEET_FOCUSABLE_SELECTOR),
+      ).filter((element) => element.getClientRects().length > 0 && element.tabIndex >= 0)
+      if (focusable.length === 0) {
+        event.preventDefault()
+        nav.focus({ preventScroll: true })
+        return
+      }
+      const first = focusable[0]
+      const last = focusable.at(-1)
+      const current = document.activeElement
+      if (event.shiftKey && (current === first || !nav.contains(current))) {
+        event.preventDefault()
+        last?.focus({ preventScroll: true })
+        return
+      }
+      if (!event.shiftKey && (current === last || !nav.contains(current))) {
+        event.preventDefault()
+        first?.focus({ preventScroll: true })
+      }
+    }
+
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [active, navRef])
+}
+
 /**
  * Responsive shell frame for the left sidebar:
- * - Desktop (`>= 768px`): docked resizable column that clamps dynamically against the window width,
- *   supports dragging wider/narrower/closed on its right border, double-click reset, and a left-edge
- *   restore handle when collapsed.
- * - Narrow/mobile (`< 768px`): slide-over modal sheet with backdrop + Escape dismissal while keeping
- *   `<nav>` and the sibling main workspace mounted across breakpoint transitions.
+ * - Desktop (`>= 768px`): docked resizable column that clamps dynamically against the window width
+ *   (and any open docked Right panel), supports dragging wider/narrower/closed on its right edge,
+ *   double-click / Home reset, keyboard arrow resizing, and a left-edge restore handle when closed.
+ * - Narrow/mobile (`< 768px`): modal slide-over sheet with backdrop, focus trap, and Escape
+ *   dismissal that defers to nested popovers and dialogs, while keeping `<nav>` and the sibling
+ *   main workspace mounted across breakpoint transitions.
  */
 export function SidebarFrame({ sidebarOpen, settingsView, children, trailing }: SidebarFrameProps) {
   const isMobile = useIsSidebarMobile()
   const viewportWidth = useViewportWidth()
+  const rightPanelOpen = useRightSidebarCoordinator((state) => state.activeClaim !== null)
   const interfaceScale = usePreferencesStore(
     (state) => state.settings.appearancePreferences.typography.interfaceScale,
   )
-  const sidebarWidthPx = useSidebarViewStore((state) => state.sidebarWidthPx)
+  const storedWidthPx = useSidebarViewStore((state) => state.sidebarWidthPx)
   const setSidebarWidthPx = useSidebarViewStore((state) => state.setSidebarWidthPx)
   const resetSidebarWidthPx = useSidebarViewStore((state) => state.resetSidebarWidthPx)
   const sidebarMobileOpen = useUIStore((state) => state.sidebarMobileOpen)
@@ -109,23 +168,29 @@ export function SidebarFrame({ sidebarOpen, settingsView, children, trailing }: 
   const outerRef = useRef<HTMLDivElement>(null)
   const navRef = useRef<HTMLElement>(null)
 
+  const preferredWidth = storedWidthPx ?? resolveSidebarDefaultWidth(interfaceScale)
   const minWidth = resolveSidebarMinWidth(interfaceScale)
-  const maxWidth = resolveSidebarMaxWidth(viewportWidth, minWidth)
-  const clampedWidth = clampSidebarWidth(sidebarWidthPx, minWidth, maxWidth)
+  const reservedMainWidth = resolveSidebarReservedMainWidth(viewportWidth, rightPanelOpen)
+  const maxWidth = resolveSidebarMaxWidth(viewportWidth, minWidth, reservedMainWidth)
+  const clampedWidth = clampSidebarWidth(preferredWidth, minWidth, maxWidth)
   const isVisible = !settingsView && (isMobile ? sidebarMobileOpen : sidebarOpen)
   const frame = buildSidebarFramePresentation({
     isMobile,
     isVisible,
     clampedWidth,
-    preferredWidth: sidebarWidthPx,
+    preferredWidth,
   })
 
   function closeMobileSheet() {
     setSidebarMobileOpen(false)
-    moveFocusAfterSidebarClose(navRef.current)
+    moveFocusAfterSidebarClose(outerRef.current)
   }
 
-  useEscapeHotkey(closeMobileSheet, { enabled: isMobile && isVisible })
+  useEscapeHotkey(closeMobileSheet, {
+    enabled: isMobile && isVisible,
+    shouldHandle: (event) => !yieldsSidebarEscapeToOverlay(navRef.current, event),
+  })
+  useMobileSheetFocusTrap(navRef, isMobile && isVisible)
   useResetMobileSheetOnDesktop()
 
   return (
@@ -149,10 +214,18 @@ export function SidebarFrame({ sidebarOpen, settingsView, children, trailing }: 
           />
         ) : null}
         {/* inert alone: aria-hidden too warned when the sidebar hid around a focused button (#356). */}
-        <div inert={frame.innerInert} className={frame.innerClassName} style={frame.innerStyle}>
+        <div
+          role={frame.innerRole}
+          aria-modal={frame.innerModal}
+          aria-label={frame.innerLabel}
+          inert={frame.innerInert}
+          className={frame.innerClassName}
+          style={frame.innerStyle}
+        >
           <nav
             ref={navRef}
             aria-label="Sidebar"
+            tabIndex={frame.navTabIndex}
             /*
              * Typography is set here, not inherited. #root runs at 16px with 0.006em tracking,
              * which the prototype does not have, so every inherited size and every letter gap
@@ -170,7 +243,6 @@ export function SidebarFrame({ sidebarOpen, settingsView, children, trailing }: 
             navRef={navRef}
             bounds={{ minWidth, maxWidth }}
             currentWidth={clampedWidth}
-            open={isVisible}
             onCommitWidth={setSidebarWidthPx}
             onCollapse={() => {
               setSidebarOpen(false)

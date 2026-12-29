@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { SIDEBAR_PAGE_IDS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
 import type { SidebarRowDensity } from '../constants/sidebar-layout'
-import { SIDEBAR_DEFAULT_WIDTH_PX, sanitizeSidebarWidthPx } from '../lib/sidebar-width'
+import { sanitizeSidebarWidthPx } from '../lib/sidebar-width'
 import { SIDEBAR_SORT_MODES, type SidebarSessionSortMode } from '../lib/sidebar-sort'
 import {
   clampChatsHeightPx,
@@ -54,8 +54,8 @@ interface SidebarViewState {
   readonly sectionOrder: SidebarSectionOrder
   /** The most Chats grows to before it scrolls, set by dragging its edge. */
   readonly chatsHeightPx: number
-  /** Preferred desktop sidebar width in pixels, set by dragging its right edge. */
-  readonly sidebarWidthPx: number
+  /** Preferred desktop sidebar width in pixels, or null to follow the scaled default (19.75rem). */
+  readonly sidebarWidthPx: number | null
   /** Every Sidebar page once, in the person's order. */
   readonly pageOrder: readonly SidebarPageId[]
   /** The person folded Pages to its heading. A short window folding it does not set this. */
@@ -133,7 +133,7 @@ export const useSidebarViewStore = create<SidebarViewState>()(
       projectExpandedByPath: {},
       sectionOrder: DEFAULT_SECTION_ORDER,
       chatsHeightPx: DEFAULT_CHATS_HEIGHT_PX,
-      sidebarWidthPx: SIDEBAR_DEFAULT_WIDTH_PX,
+      sidebarWidthPx: null,
       pageOrder: SIDEBAR_PAGE_IDS,
       pagesFolded: false,
       projectsFolded: false,
@@ -196,11 +196,7 @@ export const useSidebarViewStore = create<SidebarViewState>()(
         }),
 
       resetSidebarWidthPx: () =>
-        set((state) =>
-          state.sidebarWidthPx === SIDEBAR_DEFAULT_WIDTH_PX
-            ? state
-            : { sidebarWidthPx: SIDEBAR_DEFAULT_WIDTH_PX },
-        ),
+        set((state) => (state.sidebarWidthPx === null ? state : { sidebarWidthPx: null })),
 
       setPageOrder: (order) =>
         set((state) => {

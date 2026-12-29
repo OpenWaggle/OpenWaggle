@@ -4,7 +4,7 @@ import { SIDEBAR_DRAG_MOVE_THRESHOLD_PX, SIDEBAR_RESIZE_BODY_CLASS } from '../li
 export interface SidebarResizeElements {
   readonly outer: HTMLDivElement
   readonly nav: HTMLElement
-  readonly handle: HTMLButtonElement
+  readonly handle: HTMLElement
 }
 
 export interface SidebarResizeBounds {
@@ -13,46 +13,16 @@ export interface SidebarResizeBounds {
 }
 
 export interface TrackedPointerDrag {
+  readonly elements: SidebarResizeElements
   readonly pointerId: number
   readonly startX: number
+  readonly onBlur: () => void
   pendingX: number
   moved: boolean
   rafId: number | null
 }
 
-export function trackSidebarDragMove<T extends TrackedPointerDrag>(
-  event: PointerEvent<HTMLButtonElement>,
-  dragRef: RefObject<T | null>,
-  flush: (active: T) => void,
-) {
-  const active = dragRef.current
-  if (active === null || active.pointerId !== event.pointerId) return
-  event.preventDefault()
-  active.pendingX = event.clientX
-  if (Math.abs(event.clientX - active.startX) > SIDEBAR_DRAG_MOVE_THRESHOLD_PX) {
-    active.moved = true
-  }
-  if (active.rafId !== null) return
-  active.rafId = window.requestAnimationFrame(() => {
-    active.rafId = null
-    if (dragRef.current === active) flush(active)
-  })
-}
-
-export function trackSidebarDragEnd<T extends TrackedPointerDrag>(
-  event: PointerEvent<HTMLButtonElement>,
-  dragRef: RefObject<T | null>,
-  commit: boolean,
-  finish: (shouldCommit: boolean) => void,
-) {
-  const active = dragRef.current
-  if (active === null || active.pointerId !== event.pointerId) return
-  event.preventDefault()
-  if (commit) active.pendingX = event.clientX
-  finish(commit)
-}
-
-export function capturePointerSafely(target: HTMLButtonElement, pointerId: number) {
+export function capturePointerSafely(target: HTMLElement, pointerId: number) {
   if (typeof target.setPointerCapture !== 'function') return
   try {
     target.setPointerCapture(pointerId)
@@ -61,7 +31,7 @@ export function capturePointerSafely(target: HTMLButtonElement, pointerId: numbe
   }
 }
 
-export function releasePointerSafely(target: HTMLButtonElement, pointerId: number) {
+export function releasePointerSafely(target: HTMLElement, pointerId: number) {
   if (
     typeof target.hasPointerCapture !== 'function' ||
     typeof target.releasePointerCapture !== 'function'
@@ -102,4 +72,55 @@ export function applyDockedSidebarWidths(
 
 export function setSidebarDragState(outer: HTMLDivElement, state: 'collapsed' | 'expanded') {
   outer.dataset.sidebarDragState = state
+}
+
+export function teardownTrackedSidebarDrag<T extends TrackedPointerDrag>(
+  dragRef: RefObject<T | null>,
+  commit: boolean,
+  flush: (active: T) => void,
+) {
+  const active = dragRef.current
+  if (active === null) return null
+  if (active.rafId !== null) {
+    window.cancelAnimationFrame(active.rafId)
+    active.rafId = null
+  }
+  if (commit) flush(active)
+  dragRef.current = null
+  window.removeEventListener('blur', active.onBlur)
+  releasePointerSafely(active.elements.handle, active.pointerId)
+  setSidebarDragChrome(active.elements, false)
+  return active
+}
+
+export function trackSidebarDragMove<T extends TrackedPointerDrag>(
+  event: PointerEvent<HTMLElement>,
+  dragRef: RefObject<T | null>,
+  flush: (active: T) => void,
+) {
+  const active = dragRef.current
+  if (active === null || active.pointerId !== event.pointerId) return
+  event.preventDefault()
+  active.pendingX = event.clientX
+  if (Math.abs(event.clientX - active.startX) > SIDEBAR_DRAG_MOVE_THRESHOLD_PX) {
+    active.moved = true
+  }
+  if (active.rafId !== null) return
+  active.rafId = window.requestAnimationFrame(() => {
+    active.rafId = null
+    if (dragRef.current === active) flush(active)
+  })
+}
+
+export function trackSidebarDragEnd<T extends TrackedPointerDrag>(
+  event: PointerEvent<HTMLElement>,
+  dragRef: RefObject<T | null>,
+  commit: boolean,
+  finish: (shouldCommit: boolean, restoreDom: boolean) => void,
+) {
+  const active = dragRef.current
+  if (active === null || active.pointerId !== event.pointerId) return
+  event.preventDefault()
+  if (commit) active.pendingX = event.clientX
+  finish(commit, true)
 }

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { RIGHT_PANEL_SIZING } from '@/shared/ui/right-sidebar-sizing-presets'
 import {
   clampSidebarWidth,
   resolveMobileSheetWidthCss,
+  resolveSidebarDefaultWidth,
   resolveSidebarMaxWidth,
   resolveSidebarMinWidth,
+  resolveSidebarReservedMainWidth,
   SIDEBAR_DEFAULT_WIDTH_PX,
   SIDEBAR_MAIN_CONTENT_MIN_WIDTH_PX,
   SIDEBAR_MIN_WIDTH_PX,
@@ -17,11 +20,37 @@ import {
 
 describe('sidebar-width', () => {
   it.each([
+    ['default 100% scale', 100, SIDEBAR_DEFAULT_WIDTH_PX],
+    ['enlarged 125% scale matches 19.75rem', 125, 395],
+    ['reduced 80% scale stays above minimum', 80, 253],
+  ])('resolveSidebarDefaultWidth: %s', (_label, scale, expected) => {
+    expect(resolveSidebarDefaultWidth(scale)).toBe(expected)
+  })
+
+  it.each([
     ['default 100% scale', 100, SIDEBAR_MIN_WIDTH_PX],
     ['smaller 80% scale never drops below traffic-light floor', 80, SIDEBAR_MIN_WIDTH_PX],
     ['enlarged 125% scale widens floor proportionally', 125, 275],
   ])('resolveSidebarMinWidth: %s', (_label, scale, expected) => {
     expect(resolveSidebarMinWidth(scale)).toBe(expected)
+  })
+
+  it.each([
+    ['right panel closed reserves chat min width', 1400, false, SIDEBAR_MAIN_CONTENT_MIN_WIDTH_PX],
+    [
+      'docked right panel open reserves chat + right panel min widths',
+      1400,
+      true,
+      SIDEBAR_MAIN_CONTENT_MIN_WIDTH_PX + RIGHT_PANEL_SIZING.minWidth,
+    ],
+    [
+      'right panel in sheet mode reserves only chat min width',
+      1180,
+      true,
+      SIDEBAR_MAIN_CONTENT_MIN_WIDTH_PX,
+    ],
+  ])('resolveSidebarReservedMainWidth: %s', (_label, viewport, rightOpen, expected) => {
+    expect(resolveSidebarReservedMainWidth(viewport, rightOpen)).toBe(expected)
   })
 
   it.each([
@@ -55,9 +84,10 @@ describe('sidebar-width', () => {
     ['valid width', 440, 440],
     ['below minimum clamps to floor', 100, SIDEBAR_MIN_WIDTH_PX],
     ['above ceiling clamps to stored max', 9999, SIDEBAR_STORED_MAX_WIDTH_PX],
-    ['NaN falls back to default', Number.NaN, SIDEBAR_DEFAULT_WIDTH_PX],
-    ['non-number falls back to default', '440', SIDEBAR_DEFAULT_WIDTH_PX],
-    ['undefined falls back to default', undefined, SIDEBAR_DEFAULT_WIDTH_PX],
+    ['null stays unset (follows scaled default)', null, null],
+    ['NaN falls back to unset', Number.NaN, null],
+    ['non-number falls back to unset', '440', null],
+    ['undefined falls back to unset', undefined, null],
   ])('sanitizeSidebarWidthPx: %s', (_label, value, expected) => {
     expect(sanitizeSidebarWidthPx(value)).toBe(expected)
   })

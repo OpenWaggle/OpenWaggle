@@ -8,28 +8,22 @@ import {
 import {
   applyDockedSidebarWidths,
   capturePointerSafely,
-  releasePointerSafely,
   type SidebarResizeBounds,
   type SidebarResizeElements,
   setSidebarDragChrome,
   setSidebarDragState,
+  type TrackedPointerDrag,
+  teardownTrackedSidebarDrag,
   trackSidebarDragEnd,
   trackSidebarDragMove,
 } from './left-sidebar-drag-dom'
 
-interface ActiveResizeDrag {
-  readonly elements: SidebarResizeElements
-  readonly pointerId: number
-  readonly startX: number
+interface ActiveResizeDrag extends TrackedPointerDrag {
   readonly startWidth: number
   readonly minWidth: number
   readonly maxWidth: number
-  readonly onBlur: () => void
-  pendingX: number
   width: number
-  moved: boolean
   collapsePending: boolean
-  rafId: number | null
 }
 
 export interface LeftSidebarResizeRailOptions {
@@ -37,7 +31,6 @@ export interface LeftSidebarResizeRailOptions {
   readonly navRef: RefObject<HTMLElement | null>
   readonly bounds: SidebarResizeBounds
   readonly currentWidth: number
-  readonly open: boolean
   readonly onCommitWidth: (widthPx: number) => void
   readonly onCollapse: () => void
   readonly onResetWidth: () => void
@@ -61,7 +54,7 @@ function flushResizeDrag(active: ActiveResizeDrag) {
 
 /**
  * Pointer + keyboard controller for dragging the left sidebar's right border wider/narrower,
- * pulling it past the floor to collapse it, or double-clicking to reset to the default width.
+ * pulling it past the floor to collapse it, or double-clicking / pressing Home to reset.
  */
 export function useLeftSidebarResizeRail(options: LeftSidebarResizeRailOptions) {
   const dragRef = useRef<ActiveResizeDrag | null>(null)
@@ -72,27 +65,22 @@ export function useLeftSidebarResizeRail(options: LeftSidebarResizeRailOptions) 
     latestRef.current = options
   })
 
-  function finish(commit: boolean) {
-    const active = dragRef.current
+  function finish(commit: boolean, restoreDom: boolean) {
+    const active = teardownTrackedSidebarDrag(dragRef, commit, flushResizeDrag)
     if (active === null) return
-    if (active.rafId !== null) {
-      window.cancelAnimationFrame(active.rafId)
-      active.rafId = null
-    }
-    if (commit) flushResizeDrag(active)
-    dragRef.current = null
-    window.removeEventListener('blur', active.onBlur)
-    releasePointerSafely(active.elements.handle, active.pointerId)
-    setSidebarDragChrome(active.elements, false)
 
     const current = latestRef.current
     if (!commit) {
-      applyDockedSidebarWidths(
-        active.elements.outer,
-        active.elements.nav,
-        current.open ? current.currentWidth : 0,
-        current.currentWidth,
-      )
+      // Unmount cleanup runs after React committed the next layout (e.g. collapsed 0px or mobile
+      // sheet); skip writing widths back so a mid-drag collapse never leaves a blank column.
+      if (restoreDom) {
+        applyDockedSidebarWidths(
+          active.elements.outer,
+          active.elements.nav,
+          current.currentWidth,
+          current.currentWidth,
+        )
+      }
       return
     }
 
@@ -120,15 +108,10 @@ export function useLeftSidebarResizeRail(options: LeftSidebarResizeRailOptions) 
     )
   }
 
-  // Abandon a live drag if the sidebar collapses externally (e.g. Mod+B) or unmounts.
-  useEffect(() => {
-    if (!options.open && dragRef.current !== null) finish(false)
-  }, [options.open])
+  useEffect(() => () => finish(false, false), [])
 
-  useEffect(() => () => finish(false), [])
-
-  function onPointerDown(event: PointerEvent<HTMLButtonElement>) {
-    if (event.button !== 0 || !options.open || dragRef.current !== null) return
+  function onPointerDown(event: PointerEvent<HTMLDivElement>) {
+    if (event.button !== 0 || dragRef.current !== null) return
     const outer = options.outerRef.current
     const nav = options.navRef.current
     if (outer === null || nav === null) return
@@ -147,7 +130,7 @@ export function useLeftSidebarResizeRail(options: LeftSidebarResizeRailOptions) 
     setSidebarDragState(outer, 'expanded')
     applyDockedSidebarWidths(outer, nav, startWidth, startWidth)
 
-    const onBlur = () => finish(false)
+    const onBlur = () => finish(false, true)
     window.addEventListener('blur', onBlur)
     dragRef.current = {
       elements,
@@ -165,15 +148,7 @@ export function useLeftSidebarResizeRail(options: LeftSidebarResizeRailOptions) 
     }
   }
 
-  function onPointerMove(event: PointerEvent<HTMLButtonElement>) {
-    trackSidebarDragMove(event, dragRef, flushResizeDrag)
-  }
-
-  function onPointerEnd(event: PointerEvent<HTMLButtonElement>, commit: boolean) {
-    trackSidebarDragEnd(event, dragRef, commit, finish)
-  }
-
-  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Home') {
       event.preventDefault()
       options.onResetWidth()
@@ -191,20 +166,24 @@ export function useLeftSidebarResizeRail(options: LeftSidebarResizeRailOptions) 
   }
 
   return {
-    onClick(event: React.MouseEvent<HTMLButtonElement>) {
+    onClick(event: React.MouseEvent<HTMLDivElement>) {
       if (!suppressClickRef.current) return
       suppressClickRef.current = false
       event.preventDefault()
     },
-    onDoubleClick(event: React.MouseEvent<HTMLButtonElement>) {
+    onDoubleClick(event: React.MouseEvent<HTMLDivElement>) {
       event.preventDefault()
       options.onResetWidth()
     },
     onKeyDown,
     onPointerDown,
-    onPointerMove,
-    onPointerUp: (event: PointerEvent<HTMLButtonElement>) => onPointerEnd(event, true),
-    onPointerCancel: (event: PointerEvent<HTMLButtonElement>) => onPointerEnd(event, false),
-    onLostPointerCapture: (event: PointerEvent<HTMLButtonElement>) => onPointerEnd(event, false),
+    onPointerMove: (event: PointerEvent<HTMLDivElement>) =>
+      trackSidebarDragMove(event, dragRef, flushResizeDrag),
+    onPointerUp: (event: PointerEvent<HTMLDivElement>) =>
+      trackSidebarDragEnd(event, dragRef, true, finish),
+    onPointerCancel: (event: PointerEvent<HTMLDivElement>) =>
+      trackSidebarDragEnd(event, dragRef, false, finish),
+    onLostPointerCapture: (event: PointerEvent<HTMLDivElement>) =>
+      trackSidebarDragEnd(event, dragRef, false, finish),
   }
 }

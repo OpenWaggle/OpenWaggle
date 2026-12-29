@@ -1,12 +1,15 @@
 import { fromPartial } from '@total-typescript/shoehorn'
 import { act, fireEvent, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePreferencesStore } from '@/features/settings/state'
+import { useRightSidebarCoordinator } from '@/shared/lib/right-sidebar-coordinator'
+import { Button } from '@/shared/ui/Button'
+import { RIGHT_PANEL_SIZING } from '@/shared/ui/right-sidebar-sizing-presets'
 import { useUIStore } from '@/shell/ui-store'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
 import {
   SIDEBAR_DEFAULT_WIDTH_PX,
   SIDEBAR_MAIN_CONTENT_MIN_WIDTH_PX,
-  SIDEBAR_MIN_WIDTH_PX,
   SIDEBAR_RESIZE_BODY_CLASS,
 } from '../../lib/sidebar-width'
 import { useSidebarViewStore } from '../../state/sidebar-view-store'
@@ -83,12 +86,13 @@ function shellElement() {
 }
 
 function resizeRail() {
-  return screen.getByRole('button', { name: 'Resize sidebar' })
+  return screen.getByRole('separator', { name: 'Resize sidebar' })
 }
 
 describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
   beforeEach(() => {
     resetSidebarStores()
+    useRightSidebarCoordinator.setState(useRightSidebarCoordinator.getInitialState())
     routerState.pathname = '/'
     navigateMock.mockReset()
     setViewportWidth(1200)
@@ -132,13 +136,15 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
     )
 
     fireEvent.doubleClick(rail)
-    expect(useSidebarViewStore.getState().sidebarWidthPx).toBe(SIDEBAR_DEFAULT_WIDTH_PX)
+    expect(useSidebarViewStore.getState().sidebarWidthPx).toBeNull()
     expect(shell).toHaveStyle({ width: `${String(SIDEBAR_DEFAULT_WIDTH_PX)}px` })
   })
 
-  it('adjusts and resets width via keyboard on the resize rail', () => {
+  it('exposes the resize rail as a focusable separator that resizes and resets via keyboard', () => {
     render(<Sidebar />)
     const rail = resizeRail()
+    expect(rail).toHaveAttribute('tabindex', '0')
+    expect(rail).toHaveAttribute('aria-valuenow', String(SIDEBAR_DEFAULT_WIDTH_PX))
 
     fireEvent.keyDown(rail, { key: 'ArrowRight' })
     expect(useSidebarViewStore.getState().sidebarWidthPx).toBe(SIDEBAR_DEFAULT_WIDTH_PX + 16)
@@ -148,10 +154,39 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
 
     fireEvent.keyDown(rail, { key: 'ArrowRight' })
     fireEvent.keyDown(rail, { key: 'Home' })
-    expect(useSidebarViewStore.getState().sidebarWidthPx).toBe(SIDEBAR_DEFAULT_WIDTH_PX)
+    expect(useSidebarViewStore.getState().sidebarWidthPx).toBeNull()
   })
 
-  it('collapses when dragged far left while preserving saved width, and restores via edge click or drag', () => {
+  it('scales the default width with interfaceScale and reserves docked Right panel room', () => {
+    usePreferencesStore.setState((state) => ({
+      settings: {
+        ...state.settings,
+        appearancePreferences: {
+          ...state.settings.appearancePreferences,
+          typography: {
+            ...state.settings.appearancePreferences.typography,
+            interfaceScale: 125,
+          },
+        },
+      },
+    }))
+    render(<Sidebar />)
+
+    expect(shellElement()).toHaveStyle({ width: '395px' })
+
+    // With a docked Right panel open above its sheet breakpoint, left max reserves both floors.
+    act(() => {
+      useRightSidebarCoordinator.setState({
+        activeClaim: { kind: 'route', requestKey: 'diff', scopeKey: 's1' },
+      })
+      useSidebarViewStore.getState().setSidebarWidthPx(600)
+    })
+    expect(shellElement()).toHaveStyle({
+      width: `${String(1200 - SIDEBAR_MAIN_CONTENT_MIN_WIDTH_PX - RIGHT_PANEL_SIZING.minWidth)}px`,
+    })
+  })
+
+  it('collapses when dragged far left while preserving saved width, and restores via hovered click or drag', () => {
     useSidebarViewStore.getState().setSidebarWidthPx(420)
     render(<Sidebar />)
 
@@ -165,12 +200,17 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
 
     fireEvent.pointerUp(rail, { clientX: 40, pointerId: 1 })
     expect(useUIStore.getState().sidebarOpen).toBe(false)
-    // Closing via drag preserves the user's customized width for the next click-reopen.
     expect(useSidebarViewStore.getState().sidebarWidthPx).toBe(420)
 
-    // Clicking the edge restore handle reopens at the saved width.
+    const restoreEdge = qa('sidebar-restore-edge')[0]
     const restoreHandle = screen.getByRole('button', { name: 'Restore sidebar' })
-    fireEvent.click(restoreHandle)
+    // Unhovered pointer click on the hidden edge strip does not accidentally open the sidebar.
+    fireEvent.click(restoreHandle, { detail: 1 })
+    expect(useUIStore.getState().sidebarOpen).toBe(false)
+
+    // Hovering reveals the handle, and clicking reopens at the saved width.
+    if (restoreEdge) fireEvent.pointerEnter(restoreEdge, { pointerType: 'mouse' })
+    fireEvent.click(restoreHandle, { detail: 1 })
     expect(useUIStore.getState().sidebarOpen).toBe(true)
     expect(shellElement()).toHaveStyle({ width: '420px' })
 
@@ -184,7 +224,7 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
     expect(useSidebarViewStore.getState().sidebarWidthPx).toBe(340)
   })
 
-  it('cancels an active resize drag on window blur without committing or collapsing', () => {
+  it('cleans up without leaving a stale width when cancelled on blur or collapsed mid-drag', () => {
     render(<Sidebar />)
     const rail = resizeRail()
 
@@ -193,10 +233,16 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
     expect(document.body).toHaveClass(SIDEBAR_RESIZE_BODY_CLASS)
 
     fireEvent(window, new Event('blur'))
-
     expect(document.body).not.toHaveClass(SIDEBAR_RESIZE_BODY_CLASS)
     expect(useUIStore.getState().sidebarOpen).toBe(true)
-    expect(useSidebarViewStore.getState().sidebarWidthPx).toBe(SIDEBAR_DEFAULT_WIDTH_PX)
+    expect(useSidebarViewStore.getState().sidebarWidthPx).toBeNull()
+
+    // Collapsing mid-drag (e.g. Mod+B) unmounts the rail and must keep shell width at 0px.
+    fireEvent.pointerDown(rail, { button: 0, clientX: 316, pointerId: 2 })
+    fireEvent.pointerMove(rail, { clientX: 420, pointerId: 2 })
+    act(() => useUIStore.getState().setSidebarOpen(false))
+    expect(document.body).not.toHaveClass(SIDEBAR_RESIZE_BODY_CLASS)
+    expect(shellElement()).toHaveStyle({ width: '0px' })
   })
 
   it('clamps rendered width when the viewport narrows while keeping the saved preference', () => {
@@ -215,35 +261,51 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
     expect(shellElement()).toHaveStyle({ width: '520px' })
   })
 
-  it('switches to an overlay sheet on narrow viewports without remounting nav, and closes on Escape, backdrop, or navigation', () => {
+  it('uses an overlay sheet on narrow viewports without remounting nav, yields Escape to dialogs, and restores focus', () => {
     const media = createMatchMediaController(false)
-    render(<Sidebar />)
+    render(
+      <>
+        <Sidebar />
+        <Button data-show-sidebar="">Show sidebar</Button>
+      </>,
+    )
 
     const navBefore = screen.getByRole('navigation', { name: 'Sidebar' })
     expect(shellElement()).toHaveAttribute('data-sidebar-mode', 'docked')
 
     act(() => media.setMobile(true))
 
-    const navAfter = screen.getByRole('navigation', { name: 'Sidebar' })
-    expect(navAfter).toBe(navBefore)
+    expect(screen.getByRole('navigation', { name: 'Sidebar' })).toBe(navBefore)
     expect(shellElement()).toHaveAttribute('data-sidebar-mode', 'sheet')
     expect(shellElement()).toHaveAttribute('data-sidebar-state', 'collapsed')
-    expect(screen.queryByRole('button', { name: 'Resize sidebar' })).toBeNull()
+    expect(screen.queryByRole('separator', { name: 'Resize sidebar' })).toBeNull()
 
-    // Open mobile sheet via toggleSidebar, close via Escape.
+    // Open mobile sheet; Escape defers to an open top-layer dialog before closing the sheet.
     act(() => useUIStore.getState().toggleSidebar())
     expect(useUIStore.getState().sidebarMobileOpen).toBe(true)
-    expect(shellElement()).toHaveAttribute('data-sidebar-state', 'expanded')
+
+    const modal = document.createElement('dialog')
+    modal.setAttribute('open', '')
+    document.body.append(modal)
+    try {
+      fireEvent.keyDown(document, { key: 'Escape' })
+      expect(useUIStore.getState().sidebarMobileOpen).toBe(true)
+    } finally {
+      modal.remove()
+    }
 
     fireEvent.keyDown(document, { key: 'Escape' })
     expect(useUIStore.getState().sidebarMobileOpen).toBe(false)
 
-    // Reopen and close via backdrop click.
+    // Backdrop click focuses the backdrop button inside the shell, then moves focus to Show sidebar.
     act(() => useUIStore.getState().toggleSidebar())
-    fireEvent.click(screen.getByRole('button', { name: 'Close sidebar' }))
+    const backdrop = screen.getByRole('button', { name: 'Close sidebar' })
+    backdrop.focus()
+    fireEvent.click(backdrop)
     expect(useUIStore.getState().sidebarMobileOpen).toBe(false)
+    expect(screen.getByRole('button', { name: 'Show sidebar' })).toHaveFocus()
 
-    // Reopen and click a session row: navigates and closes the mobile sheet.
+    // Clicking a session row navigates and closes the mobile sheet.
     act(() => useUIStore.getState().toggleSidebar())
     fireEvent.click(screen.getByRole('button', { name: 'Project work' }))
     expect(useUIStore.getState().sidebarMobileOpen).toBe(false)
@@ -264,6 +326,5 @@ describe('Sidebar drag resize, collapse/restore, and responsiveness', () => {
     render(<Sidebar />)
 
     expect(screen.queryByRole('button', { name: 'Restore sidebar' })).toBeNull()
-    expect(SIDEBAR_MIN_WIDTH_PX).toBeGreaterThan(0)
   })
 })
