@@ -39,7 +39,7 @@ const SESSION = SessionId('session-1')
 
 const LINKED_ISSUE: LinkedIssue = {
   sessionId: SESSION,
-  key: 'github:github.com/acme/widgets#42',
+  key: 'issue:github.com/acme/widgets#42',
   identity: {
     tracker: 'github',
     host: 'github.com',

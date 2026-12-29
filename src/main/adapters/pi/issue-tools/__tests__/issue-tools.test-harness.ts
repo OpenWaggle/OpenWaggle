@@ -97,7 +97,7 @@ function makeDriver() {
 export function makeIssueToolSetup(options: SetupOptions = {}) {
   const linkIssue = vi.fn(async () => ({
     status: 'linked' as const,
-    link: fromPartial({ key: 'github:github.com/acme/widgets#43' }),
+    link: fromPartial({ key: 'issue:github.com/acme/widgets#43' }),
   }))
   const unlinkIssue = vi.fn(async () => ({ status: 'unlinked' as const }))
   const driver = makeDriver()

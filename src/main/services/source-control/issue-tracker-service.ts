@@ -22,6 +22,7 @@ import {
   invokeIssueDriver,
   issueHostListScope,
   issueItemScope,
+  issueRepoScope,
 } from './issue-tracker-service-core'
 import { createIssueReadOps } from './issue-tracker-service-ops'
 import { createIssueTrackerRegistry } from './issue-tracker-service-registry'
@@ -152,6 +153,10 @@ export function createIssueTrackerService(options: IssueTrackerServiceOptions) {
     ...writes,
     forget: (target: IssueTarget) => {
       const scope = issueItemScope(target)
+      core.drop((candidate) => candidate === scope)
+    },
+    forgetRepository: (target: IssueRepositoryTarget) => {
+      const scope = issueRepoScope(target)
       core.drop((candidate) => candidate === scope)
     },
     forgetHostLists: (tracker: IssueTrackerId, host: string) => {

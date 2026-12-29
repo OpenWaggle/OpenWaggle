@@ -131,7 +131,11 @@ export async function listIssuesFromWindow(
   const fresh = decodedOptions.data.fresh === true
   const [allHosts, projects] = await Promise.all([backend.hosts(), backend.projects()])
   const targetHosts = query.page
-    ? [{ tracker: query.page.tracker, host: query.page.host }]
+    ? allHosts.filter(
+        (h) =>
+          h.tracker === query.page?.tracker &&
+          sourceControlHostKey(h.host) === sourceControlHostKey(query.page.host),
+      )
     : query.host
       ? allHosts.filter(
           (h) => sourceControlHostKey(h.host) === sourceControlHostKey(query.host ?? ''),

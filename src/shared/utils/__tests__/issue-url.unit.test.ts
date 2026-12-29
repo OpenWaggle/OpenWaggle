@@ -46,14 +46,34 @@ describe('issue-url utilities', () => {
     })
   })
 
-  it('folds case for GitHub and TanStack Source keys and preserves case for GitLab', () => {
+  it('derives stable keys strictly from URL path shape even after configuring a host', () => {
     const gh = parseIssueUrl('https://github.com/Acme/Widgets/issues/42')
     const src = parseIssueUrl('https://source.tanstack.com/@Acme/Widgets/issues/9')
     const gl = parseIssueUrl('https://gitlab.example.test/Acme/Widgets/-/issues/17')
     if (!gh || !src || !gl) throw new Error('Expected parsed identities.')
-    expect(linkedIssueKey(gh)).toBe('github:github.com/acme/widgets#42')
+    expect(linkedIssueKey(gh)).toBe('issue:github.com/acme/widgets#42')
     expect(linkedIssueKey(src)).toBe('tanstack-source:source.tanstack.com/acme/widgets#9')
     expect(linkedIssueKey(gl)).toBe('gitlab:gitlab.example.test/Acme/Widgets#17')
+
+    const gheBefore = parseIssueUrl('https://ghe.example.test/Acme/Widgets/issues/42', () => null)
+    const gheAfter = parseIssueUrl(
+      'https://ghe.example.test/Acme/Widgets/issues/42',
+      () => 'github',
+    )
+    if (!gheBefore || !gheAfter) throw new Error('Expected parsed GHE identities.')
+    expect(linkedIssueKey(gheBefore)).toBe('issue:ghe.example.test/acme/widgets#42')
+    expect(linkedIssueKey(gheAfter)).toBe(linkedIssueKey(gheBefore))
+
+    const glLegacyBefore = parseIssueUrl(
+      'https://gitlab.example.test/Acme/Widgets/issues/17',
+      () => null,
+    )
+    const glLegacyAfter = parseIssueUrl(
+      'https://gitlab.example.test/Acme/Widgets/issues/17',
+      () => 'gitlab',
+    )
+    if (!glLegacyBefore || !glLegacyAfter) throw new Error('Expected parsed GitLab identities.')
+    expect(linkedIssueKey(glLegacyAfter)).toBe(linkedIssueKey(glLegacyBefore))
   })
 
   it('falls back to a plain link for unknown hosts and builds canonical web URLs', () => {

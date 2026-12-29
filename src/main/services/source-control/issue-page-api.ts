@@ -215,13 +215,28 @@ export async function readIssueTemplatesFromWindow(
       message: `"${decodedTarget.data.repository}" is not a valid repository path.`,
     })
   }
+  const hostTracker = await backend.trackerForHost(decodedTarget.data.host)
+  if (hostTracker !== decodedTarget.data.tracker) {
+    return windowOk<IssueOutcome<IssueTemplatesResult>>({
+      ok: false,
+      code: 'unsupported',
+      message:
+        hostTracker === null
+          ? `OpenWaggle does not know which issue tracker serves ${decodedTarget.data.host}.`
+          : `${decodedTarget.data.host} is configured for ${hostTracker}, not ${decodedTarget.data.tracker}.`,
+    })
+  }
+  const fresh = decodedOptions.data.fresh === true
   const target: IssueRepositoryTarget = {
     tracker: decodedTarget.data.tracker,
     host: decodedTarget.data.host,
     owner: split.owner,
     repository: split.repository,
   }
-  const outcome = await backend.service((service) => service.templates(target))
+  const outcome = await backend.service((service) => {
+    if (fresh) service.forgetRepository(target)
+    return service.templates(target)
+  })
   if (!outcome.ok) return windowOk<IssueOutcome<IssueTemplatesResult>>(outcome)
   const safeLinks = outcome.value.contactLinks.filter((link) => {
     if (!safeDecodeUnknown(issueContactLinkSchema, link).success) return false

@@ -111,6 +111,21 @@ export async function createIssueFromWindow(rawRequest: unknown, backend: IssueP
     }
     return invalidTarget
   }
+  const hostTracker = await backend.trackerForHost(req.target.host)
+  if (hostTracker !== req.target.tracker) {
+    const unsupportedHost: IssueWindowAnswer<IssueCreateResult> = {
+      ok: true,
+      value: {
+        status: 'refused',
+        code: 'unsupported',
+        message:
+          hostTracker === null
+            ? `OpenWaggle does not know which issue tracker serves ${req.target.host}.`
+            : `${req.target.host} is configured for ${hostTracker}, not ${req.target.tracker}.`,
+      },
+    }
+    return unsupportedHost
+  }
   const repoTarget: IssueRepositoryTarget = {
     tracker: req.target.tracker,
     host: req.target.host,

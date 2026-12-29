@@ -22,28 +22,22 @@ export const isKnownIssueHost: IssueHostTrackerTest = (host) => {
   return null
 }
 
-/** Whether a tracker's owner/repository names are case-insensitive. */
-export function foldsIssueNameCase(tracker: IssueTrackerId | null) {
-  return tracker === 'github' || tracker === 'tanstack-source'
-}
-
 const TANSTACK_SOURCE_AT_ISSUE_PATH = /^\/@([^/]+)\/([^/]+)\/issues\/(\d+)(?:\/.*)?$/u
 const GITLAB_DASH_ISSUE_PATH = /^\/((?:[^/]+\/)*[^/]+)\/([^/]+)\/-\/issues\/(\d+)(?:\/.*)?$/u
 const GENERIC_ISSUE_PATH = /^\/([^/@][^/]*)\/([^/]+)\/issues\/(\d+)(?:\/.*)?$/u
 const NESTED_GITLAB_ISSUE_PATH = /^\/((?:[^/]+\/)+[^/]+)\/([^/]+)\/issues\/(\d+)(?:\/.*)?$/u
 
 function issueCanonicalPath(
-  tracker: IssueTrackerId | null,
   rawOwner: string,
   rawRepository: string,
   number: number,
   hadAtPrefix: boolean,
   hadGitlabDash: boolean,
 ) {
-  if (hadAtPrefix || tracker === 'tanstack-source') {
+  if (hadAtPrefix) {
     return `/@${rawOwner}/${rawRepository}/issues/${number}`
   }
-  if (hadGitlabDash || tracker === 'gitlab') {
+  if (hadGitlabDash) {
     return `/${rawOwner}/${rawRepository}/-/issues/${number}`
   }
   return `/${rawOwner}/${rawRepository}/issues/${number}`
@@ -60,7 +54,6 @@ export function issueWebUrl(
   number: number,
 ) {
   const path = issueCanonicalPath(
-    target.tracker,
     target.owner,
     target.repository,
     number,
@@ -131,14 +124,7 @@ function buildIdentity(
   const repository = decodedSegment(rawRepository)
   const number = Number(rawNumber)
   if (!owner || !repository || !Number.isSafeInteger(number) || number < 1) return null
-  const path = issueCanonicalPath(
-    tracker,
-    rawOwner,
-    rawRepository,
-    number,
-    hadAtPrefix,
-    hadGitlabDash,
-  )
+  const path = issueCanonicalPath(rawOwner, rawRepository, number, hadAtPrefix, hadGitlabDash)
   const identity: LinkedIssueIdentity = {
     tracker,
     host,
@@ -204,18 +190,17 @@ function shapeOfIssueUrl(urlString: string) {
 }
 
 /**
- * Stable key one issue has across every Session linked to it.
- * GitHub and TanStack Source keys fold case; GitLab preserves case.
+ * Stable key one issue has across every Session linked to it, derived strictly from the URL's
+ * path shape so assigning a provider to a self-hosted host in Settings later never mutates the
+ * key. Generic and TanStack Source keys fold case; GitLab `/-/issues/` keys preserve case.
  */
 export function linkedIssueKey(identity: LinkedIssueIdentity) {
-  const { tracker, host, owner, repository, number } = identity
+  const { host, owner, repository, number } = identity
   const shape = shapeOfIssueUrl(identity.url)
   if (shape !== null && host !== null && owner !== null && repository !== null && number !== null) {
-    const prefix = tracker ?? (shape === 'generic' ? 'issue' : shape)
+    const prefix = shape === 'generic' ? 'issue' : shape
     const key = `${prefix}:${host}/${owner}/${repository}#${number}`
-    return foldsIssueNameCase(tracker) || shape === 'tanstack-source' || shape === 'generic'
-      ? key.toLowerCase()
-      : key
+    return shape === 'gitlab' ? key : key.toLowerCase()
   }
   return `url:${identity.url}`
 }

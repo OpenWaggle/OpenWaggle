@@ -56,7 +56,7 @@ describe('Linked issue migration', () => {
           INSERT INTO session_issue_links (
             session_id, issue_key, tracker, url, source, linked_at, dismissed_at, snapshot_json
           ) VALUES (
-            ${'session-a'}, ${'github:github.com/acme/widgets#42'}, ${'github'},
+            ${'session-a'}, ${'issue:github.com/acme/widgets#42'}, ${'github'},
             ${'https://github.com/acme/widgets/issues/42'}, ${'person'}, ${100}, ${null}, ${null}
           )
         `

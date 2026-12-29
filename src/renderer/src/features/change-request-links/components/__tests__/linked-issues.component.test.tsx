@@ -55,7 +55,7 @@ vi.mock('@/shared/lib/ipc', () => ({
 const SESSION = SessionId('session-1')
 
 const SAMPLE_ISSUE_GLYPH: LinkedIssueGlyph = {
-  key: 'github:github.com/acme/widgets#42',
+  key: 'issue:github.com/acme/widgets#42',
   url: 'https://github.com/acme/widgets/issues/42',
   tracker: 'github',
   repository: 'acme/widgets',
@@ -161,7 +161,7 @@ describe('linked issues UI components', () => {
   it('uses review and neutral colour tokens rather than accent for closed issues', () => {
     const completedGlyph: LinkedIssueGlyph = {
       ...SAMPLE_ISSUE_GLYPH,
-      key: 'github:github.com/acme/widgets#43',
+      key: 'issue:github.com/acme/widgets#43',
       number: 43,
       title: 'Completed issue',
       state: 'closed',
@@ -169,7 +169,7 @@ describe('linked issues UI components', () => {
     }
     const notPlannedGlyph: LinkedIssueGlyph = {
       ...SAMPLE_ISSUE_GLYPH,
-      key: 'github:github.com/acme/widgets#44',
+      key: 'issue:github.com/acme/widgets#44',
       number: 44,
       title: 'Not planned issue',
       state: 'closed',
