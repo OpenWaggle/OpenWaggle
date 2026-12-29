@@ -72,12 +72,17 @@ import {
   changeRequestListCacheDirectory,
   changeRequestProjectPaths,
   publishChangeRequestSessionUpdated,
+  registerChangeRequestSnapshotInvalidator,
 } from '../../../session-host/change-request-page-sources'
 import { isGitRepository, networkGitOptions, runGit } from '../../git/run-git'
 import { isSameFolder } from '../../git/worktree-failures'
 import { branchWorktreeHolder } from '../../git/worktree-git'
 import { sha256 } from '../../platform/hashing'
-import { fileTextIfPresent, writeFileAtomically } from '../../platform-file-access'
+import {
+  fileTextIfPresent,
+  removeFileIfPresent,
+  writeFileAtomically,
+} from '../../platform-file-access'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../../source-control/github-change-requests/github-change-requests-module'
 import { repositoryError } from '../../sqlite-change-request-watch-rows'
 import { decodeSqlRows, sqliteIntegerSchema } from '../../sqlite-row-schema'
@@ -112,7 +117,11 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     PULL_REQUEST_TOOL_PARAMETERS,
   },
   'src/main/adapters/pi/source-control-tool-redaction.ts': redaction,
-  'src/main/adapters/platform-file-access.ts': { fileTextIfPresent, writeFileAtomically },
+  'src/main/adapters/platform-file-access.ts': {
+    fileTextIfPresent,
+    removeFileIfPresent,
+    writeFileAtomically,
+  },
   'src/main/adapters/platform/hashing.ts': { sha256 },
   'src/main/adapters/source-control/github-change-requests/github-change-requests-module.ts': {
     GITHUB_CHANGE_REQUESTS_UNAVAILABLE,
@@ -160,6 +169,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     changeRequestListCacheDirectory,
     changeRequestProjectPaths,
     publishChangeRequestSessionUpdated,
+    registerChangeRequestSnapshotInvalidator,
   },
   'src/shared/schema.ts': {
     parseJsonUnknown,

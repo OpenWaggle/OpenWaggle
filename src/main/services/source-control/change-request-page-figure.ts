@@ -103,6 +103,7 @@ function seedListSnapshot(
   heads: ReadonlyMap<string, string>,
   projects: readonly ChangeRequestProjectRepository[],
   githubConnected: boolean,
+  startEpoch: number | undefined,
 ) {
   const snapshot = backend.listSnapshot
   if (snapshot === undefined) return
@@ -120,7 +121,10 @@ function seedListSnapshot(
       capabilities: listCapabilities(capabilities),
       outcome: { ok: true, value: { items, nextCursor: read.nextCursor } },
     }
-    snapshot.rememberFigure(part, read.nextCursor === null, { githubConnected })
+    snapshot.rememberFigure(part, read.nextCursor === null, {
+      githubConnected,
+      ...(startEpoch === undefined ? {} : { expectedEpoch: startEpoch }),
+    })
   }
 }
 
@@ -131,6 +135,7 @@ async function foldedFigures(
   fresh: boolean,
   backend: ChangeRequestPageBackend,
   githubConnected: boolean,
+  startEpoch: number | undefined,
 ) {
   // Every Source row left already has a GitHub row of the figure with its path and number.
   const heads = await syncedHeads(
@@ -141,7 +146,7 @@ async function foldedFigures(
   )
   if (backend.listSnapshot !== undefined) {
     const projects = await backend.projects().catch(() => [])
-    seedListSnapshot(service, backend, reads, heads, projects, githubConnected)
+    seedListSnapshot(service, backend, reads, heads, projects, githubConnected, startEpoch)
   }
   const rows = reads.flatMap((read) => read.rows.map((row) => withSyncedHead(row, heads)))
   const copies = new Map<string, number>()
@@ -167,6 +172,7 @@ async function foldedFigures(
 
 /** `fresh` reads past each searched host's cached list (the page's Refresh). */
 export async function readReviewFigure(backend: ChangeRequestPageBackend, fresh = false) {
+  const startEpoch = backend.listSnapshot?.currentEpoch()
   const hosts = await backend.hosts().catch(() => [])
   // Nothing connected reads nothing: no driver loads and no host is asked.
   if (hosts.length === 0) return NO_FIGURE
@@ -174,7 +180,7 @@ export async function readReviewFigure(backend: ChangeRequestPageBackend, fresh 
     const searching = hosts.filter((host) => service.capabilities(host.provider)?.hostWideList)
     const githubConnected = hosts.some((host) => host.provider === 'github')
     const reads = await Promise.all(searching.map((host) => hostCount(service, host, fresh)))
-    const figures = await foldedFigures(service, reads, fresh, backend, githubConnected)
+    const figures = await foldedFigures(service, reads, fresh, backend, githubConnected, startEpoch)
     const outcome: ChangeRequestOutcome<readonly ChangeRequestHostFigure[]> = {
       ok: true,
       value: figures,

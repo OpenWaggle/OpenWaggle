@@ -132,6 +132,7 @@ interface HostListInput {
   readonly githubConnected: boolean
   readonly fresh: boolean
   readonly backend: ChangeRequestPageBackend
+  readonly startEpoch: number | undefined
 }
 
 function seededReviewPart(input: HostListInput, unfiltered: boolean) {
@@ -164,7 +165,7 @@ async function listHost(input: HostListInput) {
   if (seeded !== null) {
     const filled = await withSourceSyncedHeads(seeded, input)
     if (filled !== seeded && filled.outcome.ok) {
-      backend.listSnapshot?.rememberHostList(query.view, query.state, filled)
+      backend.listSnapshot?.rememberHostList(query.view, query.state, filled, input.startEpoch)
     }
     return filled
   }
@@ -194,7 +195,7 @@ async function listHost(input: HostListInput) {
     input,
   )
   if (unfiltered && part.outcome.ok) {
-    backend.listSnapshot?.rememberHostList(query.view, query.state, part)
+    backend.listSnapshot?.rememberHostList(query.view, query.state, part, input.startEpoch)
   }
   return part
 }
@@ -287,6 +288,7 @@ export async function listChangeRequestsForWindow(
   options: boolean | ChangeRequestListReadOptions = false,
 ) {
   const { fresh, cached, host: onlyHost } = normalizeOptions(options)
+  const startEpoch = backend.listSnapshot?.currentEpoch()
   const filtered = filteredHosts(query, await backend.hosts().catch(() => []))
   const hosts = hostsToRead(filtered, query.page, onlyHost)
   // A Source row's GitHub copy may be in another view or page of this filter, so any GitHub host
@@ -306,7 +308,7 @@ export async function listChangeRequestsForWindow(
     const listed = (
       await Promise.all(
         hosts.map((host) =>
-          listHost({ service, host, query, projects, githubConnected, fresh, backend }),
+          listHost({ service, host, query, projects, githubConnected, fresh, backend, startEpoch }),
         ),
       )
     ).flatMap((part) => (part === null ? [] : [part]))

@@ -4,6 +4,7 @@ import {
   changeRequestCredentialEpoch,
   changeRequestListCacheDirectory,
   changeRequestProjectPaths,
+  registerChangeRequestSnapshotInvalidator,
 } from '../session-host/change-request-page-sources'
 import { createChangeRequestListSnapshotStore } from '../services/source-control/change-request-list-snapshot-store'
 import type {
@@ -68,6 +69,7 @@ const listSnapshot = createChangeRequestListSnapshotStore({
   directory: changeRequestListCacheDirectory,
   credentialEpoch: changeRequestCredentialEpoch,
 })
+registerChangeRequestSnapshotInvalidator(listSnapshot.invalidate)
 
 /**
  * The live backend of the page's reads and writes, over the service the tools use. `hosts` is the

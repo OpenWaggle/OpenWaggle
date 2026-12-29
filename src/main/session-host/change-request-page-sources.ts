@@ -76,10 +76,12 @@ export function createChangeRequestEventPublisher(
 export const CHANGE_REQUEST_LIST_CACHE_FILE = 'change-request-list-cache.json'
 
 type ProjectPaths = () => Promise<readonly string[]>
+type SnapshotInvalidator = () => void
 
 let projectPaths: ProjectPaths | null = null
 let credentialEpoch = 0
 let cacheDirectory: string | null = null
+let snapshotInvalidator: SnapshotInvalidator | null = null
 
 /** Tells open windows to refresh a Session after Work on this names its pending worktree. */
 export function publishChangeRequestSessionUpdated(sessionId: SessionId) {
@@ -96,12 +98,25 @@ export function changeRequestCredentialEpoch() {
   return credentialEpoch
 }
 
+/** Registers the loaded snapshot store's serialized invalidation hook without loading it early. */
+export function registerChangeRequestSnapshotInvalidator(next: SnapshotInvalidator) {
+  snapshotInvalidator = next
+  return () => {
+    if (snapshotInvalidator === next) snapshotInvalidator = null
+  }
+}
+
 /**
- * Invalidates persisted/in-memory Pull requests list snapshots without loading the lazy module,
- * removing any on-disk snapshot immediately so even a subsequent Host restart cannot reload it.
+ * Invalidates persisted/in-memory Pull requests list snapshots without loading the lazy module.
+ * Delegates to the loaded store when instantiated so disk removal serializes onto its write queue;
+ * otherwise removes the persisted file directly so a subsequent restart cannot reload it.
  */
 export function bumpChangeRequestCredentialEpoch() {
   credentialEpoch += 1
+  if (snapshotInvalidator !== null) {
+    snapshotInvalidator()
+    return
+  }
   if (cacheDirectory === null) return
   const file = platformPath().join(cacheDirectory, CHANGE_REQUEST_LIST_CACHE_FILE)
   void runPlatformEffect(FileSystem.FileSystem.use((fs) => fs.remove(file, { force: true }))).catch(
