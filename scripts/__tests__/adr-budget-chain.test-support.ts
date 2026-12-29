@@ -4,6 +4,8 @@ import path from 'node:path'
 /** The budget chain of the newest ADRs of `adr-0089-facts`: its ADRs and the changes between them. */
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
 export const STARTUP_ENTRIES = ['gui', 'session-host', 'hive', 'run', 'mcp']
+const startupEntrySteps = (from: number, to: number) =>
+  STARTUP_ENTRIES.map((entry) => ({ name: `main.startup.${entry}.bytes`, from, to }))
 
 /** ADRs that change the budgets after the changes above: a budget one changes starts from there. */
 export const FINAL_ADRS = [
@@ -22,11 +24,7 @@ export const CHANGES_AFTER_ADRS_AFTER_FINAL: readonly { name: string; from: numb
   [
     // highlight.js's core and Pi's 21 eager languages move into the lazy languages module, and 26
     // small Memory and extension Host modules fold into their neighbours (#693, noted in ADR 0097).
-    ...STARTUP_ENTRIES.map((entry) => ({
-      name: `main.startup.${entry}.bytes`,
-      from: 10_158_080,
-      to: 10_092_544,
-    })),
+    ...startupEntrySteps(10_158_080, 10_092_544),
     { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_633_792 },
     { name: 'main.startup.cli-node.bytes', from: 9_437_184, to: 9_371_648 },
     { name: 'main.startup.modules', from: 5_328, to: 5_296 },
@@ -46,11 +44,7 @@ export const ADRS_AFTER_CHANGES_AFTER_FINAL = [
 export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; to: number }[] = [
   // The Hive worktree actions (#726) took the main bundle's startup past both budgets; #733
   // recorded what it measured: 5,299 modules and 10,094,442 bytes.
-  ...STARTUP_ENTRIES.map((entry) => ({
-    name: `main.startup.${entry}.bytes`,
-    from: 10_092_544,
-    to: 10_158_080,
-  })),
+  ...startupEntrySteps(10_092_544, 10_158_080),
   { name: 'main.startup.modules', from: 5_296, to: 5_312 },
   // The server CLI commands leave their lazy module (server-cli-module.js, 49,052 bytes) for the
   // entries that route them, behind import() (#719, ADR 0095). Against main 8720a34e8, cli-main.js
@@ -70,11 +64,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // measures 10,208,912 bytes (main 10,151,240), the Host's 9,730,654 (9,689,555), 5,348 startup
   // modules (5,321) and boot.js 26,696 bytes (26,602). The CLI's 9,493,131 bytes (main 9,452,069)
   // fit under the budget #723 raised, so main.startup.cli-node.bytes does not change here.
-  ...STARTUP_ENTRIES.map((entry) => ({
-    name: `main.startup.${entry}.bytes`,
-    from: 10_158_080,
-    to: 10_223_616,
-  })),
+  ...startupEntrySteps(10_158_080, 10_223_616),
   { name: 'main.startup.host-node.bytes', from: 9_699_328, to: 9_764_864 },
   { name: 'main.startup.modules', from: 5_328, to: 5_360 },
   { name: 'main.boot.bytes', from: 26_624, to: 26_880 },
@@ -104,11 +94,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // ShellProxy port, the CLI warning, the MCP fetch's IPv6 literal check and the Run shell's
   // redactor check. Against main 36e94e87b the window's entry measures 10,224,310 bytes (main
   // 10,216,689) and 5,359 startup modules (5,349), which fit the module budget of 5,360.
-  ...STARTUP_ENTRIES.map((entry) => ({
-    name: `main.startup.${entry}.bytes`,
-    from: 10_223_616,
-    to: 10_289_152,
-  })),
+  ...startupEntrySteps(10_223_616, 10_289_152),
   // The Appearance switch's window-process modules (#727, ADR 0105): the saved copy and its file,
   // the native theme's binding and adapter, and the default rule. Against main b386ef262 the
   // startup graph counts 5,364 modules (main 5,359), four over the budget; the bytes fit.
@@ -221,11 +207,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // DNS-pinned metadata SSRF guards in the main process (preload, initial bytes, and chat-ready
   // counts stay unchanged).
   { name: 'renderer.chat-surface.bytes', from: 917_504, to: 929_792 },
-  ...STARTUP_ENTRIES.map((entry) => ({
-    name: `main.startup.${entry}.bytes`,
-    from: 10_289_152,
-    to: 10_354_688,
-  })),
+  ...startupEntrySteps(10_289_152, 10_354_688),
   { name: 'main.startup.modules', from: 5_392, to: 5_408 },
   // Parity fixes (#792, part of #702): the Session picker that pages the Host, the inspector's ⋯
   // menu, the merge controls and the workflow approval bar, all in lazy chunks (+31,926 bytes over
@@ -262,11 +244,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // tightened main startup headroom, the new visualization telemetry contract, frame guard, and
   // local-network IP classifier cross one quantum on main startup bytes and module count.
   { name: 'renderer.chat-surface.bytes', from: 942_080, to: 933_888 },
-  ...STARTUP_ENTRIES.map((entry) => ({
-    name: `main.startup.${entry}.bytes`,
-    from: 10_354_688,
-    to: 10_420_224,
-  })),
+  ...startupEntrySteps(10_354_688, 10_420_224),
   { name: 'main.startup.modules', from: 5_408, to: 5_424 },
   // Fast Pull requests page (part of #702, ADR 0108): progressive per-host list queries, cached
   // last-known refreshing & per-host loading notices, and 100 ms hover/focus preloading for the
