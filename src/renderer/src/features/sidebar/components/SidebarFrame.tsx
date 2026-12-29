@@ -54,6 +54,9 @@ interface SidebarFramePresentation {
   readonly navClassName: string
 }
 
+const BASE_NAV_CLASS =
+  'flex h-full shrink-0 flex-col justify-between border-r border-border bg-bg-secondary text-sm leading-normal tracking-normal'
+
 function buildSidebarFramePresentation(input: {
   readonly isMobile: boolean
   readonly isVisible: boolean
@@ -76,8 +79,7 @@ function buildSidebarFramePresentation(input: {
         ...(input.isVisible ? { innerModal: true } : {}),
         innerLabel: 'Sidebar sheet',
         navTabIndex: -1,
-        navClassName:
-          'flex h-full w-full shrink-0 flex-col justify-between border-r border-border bg-bg-secondary text-sm leading-normal tracking-normal shadow-2xl shadow-bg/30',
+        navClassName: `${BASE_NAV_CLASS} w-full shadow-2xl shadow-bg/30`,
       }
     : {
         ...(input.isVisible ? {} : { outerInert: true }),
@@ -90,8 +92,7 @@ function buildSidebarFramePresentation(input: {
         },
         innerClassName: 'h-full overflow-hidden',
         navStyle: { width: `${String(input.clampedWidth)}px` },
-        navClassName:
-          'flex h-full shrink-0 flex-col justify-between border-r border-border bg-bg-secondary text-sm leading-normal tracking-normal',
+        navClassName: BASE_NAV_CLASS,
       }
   return presentation
 }

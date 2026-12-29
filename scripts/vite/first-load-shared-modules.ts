@@ -121,7 +121,6 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'queries/failed-read-retry',
     'queries/query-client',
     'queries/query-keys',
-    'queries/session-saved-notes',
     'shared/hooks/hotkey-input-policy',
     'shared/hooks/useClickOutside',
     'shared/hooks/useEscapeHotkey',

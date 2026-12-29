@@ -23,35 +23,22 @@ import { useSidebarState } from './useSidebarState'
 const loadSidebarProjectActions = () => import('./sidebar-project-actions')
 
 function createDeferredProjectActions(deps: SidebarProjectActionDeps) {
+  const resolve = async () => (await loadSidebarProjectActions()).createSidebarProjectActions(deps)
   return {
     archiveSessions: (path: string, projectSessions: readonly SessionSummary[]) => {
-      void loadSidebarProjectActions().then(({ createSidebarProjectActions }) =>
-        createSidebarProjectActions(deps).archiveSessions(path, projectSessions),
-      )
+      void resolve().then((actions) => actions.archiveSessions(path, projectSessions))
     },
-    openProject: async () => {
-      const { createSidebarProjectActions } = await loadSidebarProjectActions()
-      await createSidebarProjectActions(deps).openProject()
-    },
+    openProject: async () => (await resolve()).openProject(),
     openInFinder: (path: string) => {
-      void loadSidebarProjectActions().then(({ createSidebarProjectActions }) =>
-        createSidebarProjectActions(deps).openInFinder(path),
-      )
+      void resolve().then((actions) => actions.openInFinder(path))
     },
     remove: (path: string) => {
-      void loadSidebarProjectActions().then(({ createSidebarProjectActions }) =>
-        createSidebarProjectActions(deps).remove(path),
-      )
+      void resolve().then((actions) => actions.remove(path))
     },
     rename: (path: string, name: string) => {
-      void loadSidebarProjectActions().then(({ createSidebarProjectActions }) =>
-        createSidebarProjectActions(deps).rename(path, name),
-      )
+      void resolve().then((actions) => actions.rename(path, name))
     },
-    selectProjectPath: async (path: string) => {
-      const { createSidebarProjectActions } = await loadSidebarProjectActions()
-      await createSidebarProjectActions(deps).selectProjectPath(path)
-    },
+    selectProjectPath: async (path: string) => (await resolve()).selectProjectPath(path),
   }
 }
 

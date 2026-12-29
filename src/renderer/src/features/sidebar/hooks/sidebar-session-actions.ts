@@ -86,12 +86,16 @@ export function createSidebarSessionActions(deps: SidebarSessionActionDeps) {
         // The shell's panels, terminals and previews go with the Session. The chat store cannot
         // clear them itself: the shell's features already depend on the chat store.
         cleanUp: async ({ keptChatFolders, keptWorktrees, savedNotes }) => {
-          const { announceDeletionAftermath } = await import('./sidebar-kept-chat-folders')
-          announceDeletionAftermath(deps, {
-            keptChatFolders,
-            keptWorktrees: keptWorktrees ?? [],
-            otherNotice: savedNotes?.failure ? savedNotesKeptNotice(savedNotes.failure) : null,
-          })
+          const otherNotice = savedNotes?.failure ? savedNotesKeptNotice(savedNotes.failure) : null
+          const worktrees = keptWorktrees ?? []
+          if (keptChatFolders.length > 0 || worktrees.length > 0 || otherNotice !== null) {
+            const { announceDeletionAftermath } = await import('./sidebar-kept-chat-folders')
+            announceDeletionAftermath(deps, {
+              keptChatFolders,
+              keptWorktrees: worktrees,
+              otherNotice,
+            })
+          }
           await deleteWorkspaceOwner(String(sessionId))
         },
         // The chat store reloads the catalog itself after a deletion. The Hive panel's tree is
