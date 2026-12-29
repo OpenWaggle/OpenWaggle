@@ -12,9 +12,11 @@ import { RunTargetPicker } from '../RunTargetPicker'
 
 vi.mock('@/shared/lib/ipc', async () => ({
   api: (await import('@/test-utils/preload-api')).preloadApi({
+    checkSessionWorktree: vi.fn().mockResolvedValue({ exists: true }),
     mutateSessionControl: vi.fn().mockResolvedValue({
       outcome: { effect: 'session-handed-off' },
     }),
+    onGitWorkingTreeChanged: vi.fn(() => () => {}),
   }),
 }))
 
@@ -131,8 +133,30 @@ describe('RunTargetPicker fork pull request branch', () => {
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Run target: pr-8-patch' }))
+    expect(screen.queryByRole('switch', { name: 'Start from remote' })).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^develop/ }))
 
-    expect(screen.getByRole('button', { name: 'Run target: From develop' })).toBeInTheDocument()
+    const updated = screen.getByRole('button', { name: 'Run target: From develop' })
+    expect(updated).toBeInTheDocument()
+    fireEvent.click(updated)
+    expect(screen.getByRole('switch', { name: 'Start from remote' })).toBeInTheDocument()
+  })
+
+  it('falls back to the named branch on a born worktree before Git status loads', () => {
+    render(
+      <SessionRunTargetPicker
+        sessionId={SessionId('session-fork-pr-born')}
+        session={{
+          workspaceKind: 'worktree',
+          worktreePath: '/repo/.worktrees/pr-8-patch',
+          worktreeBranch: 'pr-8-patch',
+          worktreeBaseRef: 'refs/openwaggle/change-requests/8',
+          worktreeStartFromOrigin: false,
+        }}
+      />,
+    )
+
+    expect(screen.getByText('pr-8-patch')).toBeInTheDocument()
+    expect(screen.queryByText(/refs\/openwaggle\/change-requests\/8/)).not.toBeInTheDocument()
   })
 })
