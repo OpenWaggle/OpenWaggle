@@ -94,8 +94,8 @@ export function SidebarChatsSection({
         fold={{ folded, onToggle: () => setFolded(!folded), controls: listShown ? listId : null }}
       >
         {/*
-          "New chat" opens the same draft as the New chat action row and the draft's row. From
-          this heading it also unfolds Chats, so the draft's row shows (decision 24).
+          "New chat" opens the same draft as the picker's No project option, the draft's row and
+          ⇧⌘N. From this heading it also unfolds Chats, so the draft's row shows (decision 24).
         */}
         <SidebarChatsHeadActions
           onNewChat={() => {

@@ -152,7 +152,7 @@ describe('hoisting Pinned sessions out of project groups', () => {
     session('solo', { projectPath: '/repo/two', createdAt: 5 }),
   ]
 
-  it('removes pinned sessions from their group and counts them', () => {
+  it('removes pinned sessions from their group', () => {
     const groups = buildSidebarProjectGroups({
       sessions,
       sortMode: 'recent',
@@ -161,7 +161,6 @@ describe('hoisting Pinned sessions out of project groups', () => {
     const one = groups.projects.find((group) => group.projectPath === '/repo/one')
 
     expect(one?.sessions.map((entry) => entry.title)).toStrictEqual(['b'])
-    expect(one?.hoistedPinnedCount).toBe(1)
   })
 
   it('hides a project whose every session is pinned when no draft targets it', () => {
@@ -184,15 +183,6 @@ describe('hoisting Pinned sessions out of project groups', () => {
       }).projects.map((group) => group.projectPath)
 
     expect(order(['a'])).toStrictEqual(order([]))
-  })
-
-  it('reports no hoisting when nothing is pinned', () => {
-    const groups = buildSidebarProjectGroups({
-      sessions,
-      sortMode: 'recent',
-    })
-
-    expect(groups.projects.every((group) => group.hoistedPinnedCount === 0)).toBe(true)
   })
 })
 

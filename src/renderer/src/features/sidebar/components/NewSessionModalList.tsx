@@ -112,12 +112,17 @@ export function NewSessionModalList({
             onHighlight={() => selection.onHighlightIndex(0)}
             onSelect={chatOption.onSelect}
           />
-          {projects.items.length > 0 ? <hr className="my-1 border-border" /> : null}
+          {projects.items.length > 0 ? (
+            <hr aria-hidden="true" className="my-1 border-border" />
+          ) : null}
         </>
       ) : null}
 
       {projects.items.length > 0 ? (
-        <div className="px-2.5 pt-1 pb-0.5 font-semibold text-xs text-text-muted uppercase tracking-wider">
+        <div
+          aria-hidden="true"
+          className="px-2.5 pt-1 pb-0.5 font-semibold text-xs text-text-muted uppercase tracking-wider"
+        >
           {`Projects (${projects.items.length})`}
         </div>
       ) : null}

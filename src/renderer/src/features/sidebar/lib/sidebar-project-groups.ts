@@ -17,12 +17,6 @@ export interface SidebarProjectGroup {
   readonly firstSessionCreatedAt: number
   readonly latestUpdatedAt: number
   /**
-   * How many of this project's sessions are Pinned and therefore rendered in the
-   * Pinned section instead of here. Drives the group's empty-state hint when every
-   * session it has is pinned away (issue #97).
-   */
-  readonly hoistedPinnedCount: number
-  /**
    * Every session this project owns, whatever the sidebar is currently showing.
    *
    * `sessions` is what the tree renders: pinned rows hoisted into the Pinned section and hidden
@@ -216,9 +210,6 @@ export function buildSidebarProjectGroups({
       sessions: sortSessions(unpinnedSessions, sortMode),
       firstSessionCreatedAt: firstSessionCreatedAt(projectSessions),
       latestUpdatedAt: latestUpdatedAt(projectSessions),
-      // Only Pinned rows are "pinned above"; hidden Workers live in the Hive panel instead.
-      hoistedPinnedCount: projectSessions.filter((session) => pinned.has(String(session.id)))
-        .length,
       allSessions: sortSessions(allByProject.get(projectPath) ?? projectSessions, sortMode),
       parallelWaggleGroups: projectParallelWaggleGroups,
       parallelWaggleMemberSessions: projectSessions.filter((session) =>

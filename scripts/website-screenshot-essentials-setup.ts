@@ -109,12 +109,12 @@ function editor(page: Page) {
 
 /** A new-session draft in the essentials project, with nothing typed. */
 export async function openDraft(page: Page) {
-  // The project heading's own New session: the sidebar's one drafts in the open Session's
-  // project, and opening a jotter Session first would clear its Done state.
-  await page
-    .getByRole('navigation', { name: 'Sidebar' })
-    .getByRole('button', { name: `New session in ${ESSENTIALS_PROJECT_NAME}`, exact: true })
-    .click()
+  // Open via the toolbar's New session modal and pick jotter directly: Shift+click drafts in the
+  // open Session's project, and opening a jotter Session first would clear its Done state.
+  await sidebar(page).getByRole('button', { name: 'New session', exact: true }).click()
+  const modal = page.locator('[data-qa="new-session-modal"]')
+  await modal.waitFor({ timeout: UI_TIMEOUT_MS })
+  await modal.getByRole('option', { name: new RegExp(`^${ESSENTIALS_PROJECT_NAME}\\b`) }).click()
   await page
     .locator('header')
     .getByText(ESSENTIALS_PROJECT_NAME, { exact: true })

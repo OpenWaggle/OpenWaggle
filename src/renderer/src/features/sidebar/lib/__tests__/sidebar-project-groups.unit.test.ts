@@ -55,8 +55,6 @@ describe('buildSidebarProjectGroups Worker exclusion (ADR 0051)', () => {
   it('lists only the Queen while unpinned Workers live in the Hive panel', () => {
     const [group] = buildSidebarProjectGroups({ ...input, excludeUnpinnedWorkers: true }).projects
     expect(group?.sessions.map((session) => String(session.id))).toEqual(['queen'])
-    // Only the Pinned Worker is "pinned above"; the hidden one is not counted as pinned.
-    expect(group?.hoistedPinnedCount).toBe(1)
     // Project-wide actions still see every Session, Workers included.
     expect(group?.allSessions.map((session) => String(session.id))).toContain('hidden')
   })
@@ -74,7 +72,6 @@ describe('buildSidebarProjectGroups Worker exclusion (ADR 0051)', () => {
   it('lists unpinned Workers with the rest when asked to keep them', () => {
     const [group] = buildSidebarProjectGroups({ ...input, excludeUnpinnedWorkers: false }).projects
     expect(group?.sessions.map((session) => String(session.id))).toEqual(['queen', 'hidden'])
-    expect(group?.hoistedPinnedCount).toBe(1)
   })
 })
 
@@ -125,7 +122,6 @@ describe('buildSidebarProjectGroups', () => {
 
     expect(grouped.projects.map((project) => project.projectPath)).toEqual(['/repo/all-pinned'])
     expect(grouped.projects[0]?.sessions).toEqual([])
-    expect(grouped.projects[0]?.hoistedPinnedCount).toBe(1)
   })
 
   it('orders projects by newest first-session timestamp without promoting the selected project', () => {
