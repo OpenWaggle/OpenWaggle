@@ -6,7 +6,7 @@ import { pageRow } from '../../lib/__tests__/pull-requests.test-utils'
 import { NOT_A_PROJECT_HINT, PullRequestRow } from '../PullRequestRow'
 
 const NOT_A_PROJECT_WORDS =
-  'This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.'
+  'This repository is not one of your projects yet. You can read and review the request, or choose Work on this to clone it and start a Session.'
 import { linkedSessionsLabel } from '../PullRequestRowSessions'
 
 const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }))

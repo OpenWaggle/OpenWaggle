@@ -18,4 +18,5 @@ export interface OpenWaggleLinkedChangeRequestsApi {
   changeRequestReviewDraft: IpcInvokeMethod<'change-requests:review-draft'>
   workOnChangeRequest: IpcInvokeMethod<'change-requests:work-on'>
   readChangeRequestLinkedSessions: IpcInvokeMethod<'change-requests:linked-sessions'>
+  repositoryClone: IpcInvokeMethod<'change-requests:repository-clone'>
 }

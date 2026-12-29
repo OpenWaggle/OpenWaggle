@@ -69,15 +69,15 @@ describe('Local Session usage-limit resume revision (41)', () => {
 
   it('is supported through the current revision and advertises its capability from 41', () => {
     expect(LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION).toBe(41)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(42)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([42])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(43)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([43])
     expect(LOCAL_SESSION_REVISION_40_CAPABILITIES).not.toContain('sessions:usage-limit-resume-v1')
     expect(LOCAL_SESSION_REVISION_41_CAPABILITIES).toContain('sessions:usage-limit-resume-v1')
   })
 
   it('sends Try again now only to a revision-41 or later Host', () => {
     const command = respond('try-again')
-    expect(supportedRevisionsForCommand(command)).toEqual([42])
+    expect(supportedRevisionsForCommand(command)).toEqual([43])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 40)).toThrow(/revision 41/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 41)).toEqual(command)
   })
@@ -166,6 +166,6 @@ describe('Local Session usage-limit resume revision (41)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [42] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [43] })
   })
 })

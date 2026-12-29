@@ -80,6 +80,7 @@ import {
 import {
   deletesSavedNotes,
   pullRequestsPageRevision,
+  repositoryCloneRevision,
   usageLimitResumeRevision,
 } from './local-session-argument-revisions'
 
@@ -120,6 +121,8 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
  * more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
+  const repositoryClone = repositoryCloneRevision(request)
+  if (repositoryClone !== null) return repositoryClone
   if (includesChannel(HOST_UI_REVISION_42_REQUIRED_CHANNELS, request.channel)) {
     return LOCAL_SESSION_ISSUES_REVISION
   }
@@ -178,50 +181,31 @@ function revisionRequirementBefore39(request: Pick<HostUiV1Request, 'channel' | 
   return requiresRevision24(request) ? LOCAL_SESSION_MCP_CONFIGURATION_REVISION : null
 }
 
+const LEGACY_CHANNEL_REVISIONS: readonly (readonly [readonly string[], number])[] = [
+  [HOST_UI_REVISION_23_REQUIRED_CHANNELS, LOCAL_SESSION_SOURCE_CONTROL_REVISION],
+  [HOST_UI_REVISION_21_REQUIRED_CHANNELS, LOCAL_SESSION_SESSION_SETTINGS_REVISION],
+  [HOST_UI_REVISION_20_REQUIRED_CHANNELS, LOCAL_SESSION_TITLE_REGENERATION_REVISION],
+  [HOST_UI_REVISION_17_REQUIRED_CHANNELS, LOCAL_SESSION_NATIVE_ACTIONS_REVISION],
+  [HOST_UI_REVISION_16_REQUIRED_CHANNELS, LOCAL_SESSION_RESOURCE_HOST_UI_REVISION],
+  [HOST_UI_REVISION_13_REQUIRED_CHANNELS, LOCAL_SESSION_TURN_DIFF_FILES_REVISION],
+  [HOST_UI_REVISION_12_REQUIRED_CHANNELS, LOCAL_SESSION_PROJECT_CATALOG_REVISION],
+  [HOST_UI_REVISION_11_REQUIRED_CHANNELS, LOCAL_SESSION_DESKTOP_SERVICE_REVISION],
+  [HOST_UI_REVISION_10_REQUIRED_CHANNELS, LOCAL_SESSION_AUTHORIZATION_GRANTS_REVISION],
+  [HOST_UI_REVISION_9_REQUIRED_CHANNELS, LOCAL_SESSION_WORKSPACE_AUTHORIZATION_REVISION],
+  [HOST_UI_REVISION_7_NEW_CHANNELS, LOCAL_SESSION_MCP_AUTH_REVISION],
+  [HOST_BACKED_MCP_GUI_CHANNELS, LOCAL_SESSION_MCP_HOST_UI_REVISION],
+]
+
 /** The revision a Host UI request needs: its channel's, or later for an argument added since. */
 export function requiredHostUiRevision(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
   const { channel } = request
   const newest = newestRevisionRequirement(request)
   if (newest !== null) return newest
-  if (HOST_UI_REVISION_23_REQUIRED_CHANNELS.some((candidate) => candidate === channel)) {
-    return LOCAL_SESSION_SOURCE_CONTROL_REVISION
-  }
-  if (
-    HOST_UI_REVISION_21_REQUIRED_CHANNELS.some((candidate) => candidate === channel) ||
-    usesArgumentAddedIn(HOST_UI_REVISION_21_ARGUMENT_COUNTS, request)
-  ) {
+  if (usesArgumentAddedIn(HOST_UI_REVISION_21_ARGUMENT_COUNTS, request)) {
     return LOCAL_SESSION_SESSION_SETTINGS_REVISION
   }
-  if (HOST_UI_REVISION_20_REQUIRED_CHANNELS.some((candidate) => candidate === channel)) {
-    return LOCAL_SESSION_TITLE_REGENERATION_REVISION
-  }
-  if (HOST_UI_REVISION_17_REQUIRED_CHANNELS.some((candidate) => candidate === channel)) {
-    return LOCAL_SESSION_NATIVE_ACTIONS_REVISION
-  }
-  if (HOST_UI_REVISION_16_REQUIRED_CHANNELS.some((candidate) => candidate === channel)) {
-    return LOCAL_SESSION_RESOURCE_HOST_UI_REVISION
-  }
-  if (HOST_UI_REVISION_13_REQUIRED_CHANNELS.some((candidate) => candidate === channel)) {
-    return LOCAL_SESSION_TURN_DIFF_FILES_REVISION
-  }
-  if (HOST_UI_REVISION_12_REQUIRED_CHANNELS.some((candidate) => candidate === channel)) {
-    return LOCAL_SESSION_PROJECT_CATALOG_REVISION
-  }
-  if (HOST_UI_REVISION_11_REQUIRED_CHANNELS.some((candidate) => candidate === channel)) {
-    return LOCAL_SESSION_DESKTOP_SERVICE_REVISION
-  }
-  if (HOST_UI_REVISION_10_REQUIRED_CHANNELS.some((candidate) => candidate === channel)) {
-    return LOCAL_SESSION_AUTHORIZATION_GRANTS_REVISION
-  }
-  if (HOST_UI_REVISION_9_REQUIRED_CHANNELS.some((candidate) => candidate === channel)) {
-    return LOCAL_SESSION_WORKSPACE_AUTHORIZATION_REVISION
-  }
-  if (HOST_UI_REVISION_7_NEW_CHANNELS.some((candidate) => candidate === channel)) {
-    return LOCAL_SESSION_MCP_AUTH_REVISION
-  }
-  return HOST_BACKED_MCP_GUI_CHANNELS.some((candidate) => candidate === channel)
-    ? LOCAL_SESSION_MCP_HOST_UI_REVISION
-    : LOCAL_SESSION_LEGACY_HOST_UI_REVISION
+  const matched = LEGACY_CHANNEL_REVISIONS.find(([channels]) => channels.includes(channel))
+  return matched?.[1] ?? LOCAL_SESSION_LEGACY_HOST_UI_REVISION
 }
 
 /** Follow-up edit commands (ADR 0044) need a Host that can hold a Follow-up. */
@@ -302,6 +286,10 @@ export function isWorktreesListQuery(payload: LocalSessionCommandPayload) {
 }
 
 export function requiredLocalSessionCommandRevision(payload: LocalSessionCommandPayload) {
+  if (payload.contract === 'host-ui-v1') {
+    const repositoryClone = repositoryCloneRevision(payload.request)
+    if (repositoryClone !== null) return repositoryClone
+  }
   const usageLimitResume = usageLimitResumeRevision(payload)
   if (usageLimitResume !== undefined) return usageLimitResume
   if (isWorktreesListQuery(payload)) return LOCAL_SESSION_WORKTREE_TOOLS_REVISION

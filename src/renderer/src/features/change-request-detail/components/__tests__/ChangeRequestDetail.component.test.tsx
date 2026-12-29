@@ -64,7 +64,7 @@ describe('ChangeRequestDetail', () => {
     ).toBeInTheDocument()
     expect(within(header).getByText('Not a project')).toHaveAttribute(
       'title',
-      'This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.',
+      'This repository is not one of your projects yet. You can read and review the request, or choose Work on this to clone it and start a Session.',
     )
     expect(within(header).getByText('source-control')).toBeInTheDocument()
     expect(await within(header).findByTitle('arivera approved')).toBeInTheDocument()

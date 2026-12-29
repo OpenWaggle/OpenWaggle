@@ -4,8 +4,10 @@ import {
   HOST_UI_REVISION_41_CHANGE_REQUEST_READ_ARGUMENT_COUNT,
   HOST_UI_REVISION_41_REQUIRED_CHANNELS,
 } from '@shared/types/host-ui-revision-41'
+import { HOST_UI_REVISION_43_REQUIRED_CHANNELS } from '@shared/types/host-ui-revision-43'
 import {
   LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION,
+  LOCAL_SESSION_REPOSITORY_CLONE_REVISION,
   LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
@@ -26,6 +28,20 @@ function readsPullRequestsPageSection(request: Request) {
   // A request that names no section is refused by either Host, whatever the revision.
   if (section?.kind !== 'value') return false
   return !HOST_UI_REVISION_40_CHANGE_REQUEST_READ_SECTIONS.some((name) => name === section.value)
+}
+
+/** Revision 43 when the request is one repository cloning brought (#702), else null. */
+export function repositoryCloneRevision(request: Request) {
+  const channels: readonly string[] = HOST_UI_REVISION_43_REQUIRED_CHANNELS
+  if (channels.includes(request.channel)) return LOCAL_SESSION_REPOSITORY_CLONE_REVISION
+  if (request.channel !== 'settings:update') return null
+  const patch = request.args[0]
+  const writesParent =
+    patch?.kind === 'value' &&
+    typeof patch.value === 'object' &&
+    patch.value !== null &&
+    'lastCloneParentDirectory' in patch.value
+  return writesParent ? LOCAL_SESSION_REPOSITORY_CLONE_REVISION : null
 }
 
 /** Revision 41 when the request is one the Pull requests page brought, else null. */

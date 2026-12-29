@@ -61,7 +61,7 @@ export interface RunGitOptions {
   readonly signal?: AbortSignal
   /** Exact bytes written to Git's standard input, used for NUL-delimited path lists. */
   readonly input?: string
-  /** Optional observer for live stderr chunks (used for `--progress` reporting). */
+  /** Optional observer for live stderr chunks (used for `--progress` reporting); drops buffered stderr past maxBuffer. */
   readonly onStderrChunk?: (chunk: string) => void
 }
 
@@ -122,7 +122,9 @@ export async function runGit(projectPath: string, args: string[], options: RunGi
       args: [...gitChildHookOptions(), ...args],
       env: gitChildEnvironment(options.env),
       ...(options.input === undefined ? {} : { input: options.input }),
-      ...(options.onStderrChunk === undefined ? {} : { onStderrChunk: options.onStderrChunk }),
+      ...(options.onStderrChunk === undefined
+        ? {}
+        : { onStderrChunk: options.onStderrChunk, stderrPastLimit: 'drop' as const }),
       maxBuffer,
       // A stopped child ends with every process it started, such as a hook and its children.
       supervise: (child) => superviseGitChild(child, limits),

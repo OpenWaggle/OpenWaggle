@@ -18,6 +18,7 @@ import type {
   ChangeRequestWriteCandidate,
   ChangeRequestWriteResult,
 } from './change-request-write'
+import type { RepositoryCloneOperation, RepositoryCloneOperationResult } from './repository-clone'
 import type {
   ChangeRequestSectionRead,
   LinkChangeRequestResult,
@@ -133,5 +134,10 @@ export interface IpcLinkedChangeRequestInvokeChannelMap {
   'change-requests:linked-sessions': {
     args: [keys: readonly string[]]
     return: ChangeRequestLinkedSessions
+  }
+  /** Inspects, clones, cancels, or clones-and-works-on a repository from OpenWaggle (#702). */
+  'change-requests:repository-clone': {
+    args: [operation: RepositoryCloneOperation]
+    return: RepositoryCloneOperationResult
   }
 }

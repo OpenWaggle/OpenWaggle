@@ -11,6 +11,7 @@ import type {
   SessionExportProgress,
 } from './session-export-operation'
 import type { ParallelWaggleGroupEvent } from './parallel-waggle'
+import type { RepositoryCloneProgress } from './repository-clone'
 import type { SemanticDiscoveryReadiness } from './session-query'
 import type { ThinkingLevel } from './settings'
 import type { AgentTransportEvent } from './stream'
@@ -186,6 +187,11 @@ export type SessionHostEventPayload =
       readonly kind: 'session-change-requests-changed'
       readonly sessionId: string
     }
+  | {
+      /** A repository clone moved on; the window that started `operationId` shows it. */
+      readonly kind: 'repository-clone-progress'
+      readonly progress: RepositoryCloneProgress
+    }
   | ChangeRequestsChangedEvent
   | {
       /**
@@ -216,26 +222,10 @@ export type SessionHostEventPayload =
 /** Host events about the app rather than one Session; only unscoped desktop callers see them. */
 export type SessionlessHostEventPayload = Extract<
   SessionHostEventPayload,
-  {
-    readonly kind:
-      | 'semantic-discovery-readiness-changed'
-      | 'default-thinking-level-changed'
-      | 'session-title-model-refused'
-      | 'session-deletion-kept-worktree'
-      | 'desktop-notification-shown'
-      | 'desktop-notification-withdrawn'
-      | 'client-request'
-      | 'provider-sign-in-status'
-      | 'git-operation-progress'
-      | 'worktree-inventory-changed'
-      | 'memory-providers-changed'
-      | 'parallel-waggle-group-changed'
-      | 'change-requests-changed'
-      | 'issues-changed'
-  }
+  { readonly kind: (typeof SESSIONLESS_HOST_EVENT_KINDS)[number] }
 >
 
-const sessionlessHostEventKinds: ReadonlySet<string> = new Set([
+const SESSIONLESS_HOST_EVENT_KINDS = [
   'semantic-discovery-readiness-changed',
   'default-thinking-level-changed',
   'session-title-model-refused',
@@ -250,7 +240,10 @@ const sessionlessHostEventKinds: ReadonlySet<string> = new Set([
   'parallel-waggle-group-changed',
   'change-requests-changed',
   'issues-changed',
-] satisfies readonly SessionlessHostEventPayload['kind'][])
+  'repository-clone-progress',
+] as const
+
+const sessionlessHostEventKinds: ReadonlySet<string> = new Set(SESSIONLESS_HOST_EVENT_KINDS)
 
 export function isSessionlessHostEvent(
   payload: SessionHostEventPayload,
@@ -278,6 +271,7 @@ export const DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS = [
   'parallel-waggle-group-changed',
   'change-requests-changed',
   'issues-changed',
+  'repository-clone-progress',
 ] as const satisfies readonly SessionlessHostEventPayload['kind'][]
 
 const desktopOnlyKinds: ReadonlySet<string> = new Set(DESKTOP_ONLY_SESSIONLESS_HOST_EVENT_KINDS)

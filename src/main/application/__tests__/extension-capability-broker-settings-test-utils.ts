@@ -233,6 +233,10 @@ function mergeSettings(current: Settings, partial: Partial<Settings>) {
       current.sourceControlProjectDeclarations,
       partial.sourceControlProjectDeclarations,
     ),
+    lastCloneParentDirectory: nextSetting(
+      current.lastCloneParentDirectory,
+      partial.lastCloneParentDirectory,
+    ),
   }
 }
 

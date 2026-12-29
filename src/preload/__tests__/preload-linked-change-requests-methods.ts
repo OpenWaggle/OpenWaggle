@@ -24,4 +24,5 @@ export const PRELOAD_LINKED_CHANGE_REQUEST_METHODS = [
   'createIssue',
   'readIssueTemplates',
   'readIssueLinkedSessions',
+  'repositoryClone',
 ] as const satisfies readonly (keyof OpenWaggleApi)[]

@@ -86,6 +86,7 @@ export function liveChangeRequestPageBackend(
     projects: catalogue.projects,
     projectOf: catalogue.projectOf,
     listSnapshot,
+    forgetProject: catalogue.forget,
   }
   return backend
 }

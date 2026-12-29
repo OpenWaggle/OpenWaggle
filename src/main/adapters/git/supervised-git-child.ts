@@ -10,7 +10,7 @@ import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import * as Fiber from 'effect/Fiber'
 import type { PlatformError } from 'effect/PlatformError'
-import type * as Stream from 'effect/Stream'
+import * as Stream from 'effect/Stream'
 import * as ChildProcess from 'effect/process/ChildProcess'
 import { ChildProcessSpawner, type ExitStatus } from 'effect/process/ChildProcessSpawner'
 import { ChildOutput, childInput, collectOutput, type MaxBufferExceeded } from './child-process-run'
@@ -30,7 +30,7 @@ export interface SupervisedGitRun {
   readonly readStdout?: (
     stdout: Stream.Stream<Uint8Array, PlatformError>,
   ) => Effect.Effect<void, PlatformError>
-  /** Optional observer for live standard error text chunks (e.g. `git worktree add --progress`). */
+  /** Optional observer for live standard error text chunks (e.g. `git worktree add --progress`, `git clone --progress`). */
   readonly onStderrChunk?: (chunk: string) => void
   readonly supervise: (child: SupervisedChild) => GitChildSupervision
 }
@@ -64,6 +64,34 @@ function readOutput(
 
 const exitOf = (status: Exit.Exit<ExitStatus, PlatformError>) =>
   Exit.isSuccess(status) ? status.value : null
+
+/** Drains stderr past `maxBuffer` while capping retained bytes and streaming decoded chunks. */
+function drainStderrPastLimit(
+  stream: Stream.Stream<Uint8Array, PlatformError>,
+  output: ChildOutput,
+  onChunk?: (text: string) => void,
+) {
+  const chunkDecoder = onChunk ? new TextDecoder('utf-8', { ignoreBOM: true }) : null
+  return Stream.runForEachArray(stream, (chunks) => {
+    for (const chunk of chunks) {
+      output.add(chunk)
+      if (chunkDecoder && onChunk) {
+        const text = chunkDecoder.decode(chunk, { stream: true })
+        if (text.length > 0) onChunk(text)
+      }
+    }
+    return Effect.void
+  }).pipe(
+    Effect.tap(() =>
+      Effect.sync(() => {
+        if (chunkDecoder && onChunk) {
+          const trailing = chunkDecoder.decode()
+          if (trailing.length > 0) onChunk(trailing)
+        }
+      }),
+    ),
+  )
+}
 
 /** Runs Git to its end under `run.supervise`; never fails. */
 export function runSupervisedGit(run: SupervisedGitRun) {
@@ -108,9 +136,7 @@ export function runSupervisedGit(run: SupervisedGitRun) {
     )
     const stderrReading =
       run.stderrPastLimit === 'drop'
-        ? collectOutput(handle.stderr, stderr, run.onStderrChunk).pipe(
-            Effect.catchTag('MaxBufferExceeded', () => Effect.void),
-          )
+        ? drainStderrPastLimit(handle.stderr, stderr, run.onStderrChunk)
         : collectOutput(handle.stderr, stderr, run.onStderrChunk)
     const outputEnd = yield* readOutput(
       Effect.all(

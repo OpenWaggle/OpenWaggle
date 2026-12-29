@@ -16,6 +16,7 @@ import { answerSentence, newCommitsSeen } from '../model/detail-actions'
 import { useChangeRequestWorkOn } from '../hooks/use-change-request-work-on'
 import { ACTION_HEIGHT_CLASS, type ActionFold, actionFold } from '../model/action-fold'
 import { actionRowOf } from './detail-action-row'
+import { CloneAndWorkOnDialog } from './CloneAndWorkOnDialog'
 import { DetailFoldedItems } from './DetailFoldedItems'
 import { DetailLifecycleMenu } from './DetailLifecycleMenu'
 import { DetailMerge } from './DetailMerge'
@@ -110,6 +111,7 @@ export function DetailActions({
 }) {
   const detailWrite = useDetailWrite(page.detail.url)
   const [notice, setNotice] = useState<Notice | null>(null)
+  const [cloneOpen, setCloneOpen] = useState(false)
   /* One sentence at a time: a new write clears the last notice, and a notice the last answer. */
   const write: DetailWrite = {
     ...detailWrite,
@@ -129,7 +131,7 @@ export function DetailActions({
   const work = useChangeRequestWorkOn(page.detail.url, onNotice)
   const host = useHostLink(page)
   const fold = actionFold(actionRowOf(page, work, host.site))
-  const reasonIds = { workOn: useId(), watch: useId() }
+  const reasonIds = { watch: useId() }
   const [watching, setWatching] = useState(false)
   const watchPending = { value: watching, set: setWatching }
   const parts: WorkOnParts = {
@@ -138,6 +140,11 @@ export function DetailActions({
     fold,
     onNotice,
     onExplain,
+    onOpenClone: () => {
+      detailWrite.dismiss()
+      setNotice(null)
+      setCloneOpen(true)
+    },
     reasonIds,
     watchPending,
     headChecks,
@@ -157,6 +164,14 @@ export function DetailActions({
         />
       </div>
       <ActionsNotice write={write} notice={notice} />
+      {cloneOpen ? (
+        <CloneAndWorkOnDialog
+          page={page}
+          onClose={() => setCloneOpen(false)}
+          onStarted={work.handleStarted}
+          onWorkOnRefused={onNotice}
+        />
+      ) : null}
     </div>
   )
 }

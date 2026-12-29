@@ -56,6 +56,16 @@ const DESKTOP_ONLY_EVENTS = [
     url: 'https://github.com/acme/app/issues/42',
     change: 'write',
   },
+  // ADR 0108 (#702 story 69): live clone progress for a repository being cloned from the desktop app.
+  {
+    kind: 'repository-clone-progress',
+    progress: {
+      operationId: 'clone-1',
+      phase: 'receiving',
+      percent: 42,
+      message: 'Receiving objects: 42%',
+    },
+  },
 ] satisfies readonly SessionHostEventEnvelope['payload'][]
 
 function envelope(payload: SessionHostEventEnvelope['payload']) {
