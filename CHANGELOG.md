@@ -226,6 +226,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Fixes
 
+- **hive:** answer worktrees_list in the query path the app uses ([#809](https://github.com/OpenWaggle/OpenWaggle/pull/809))
 - **workspace-files:** resolve bare chat file mentions and speed up file opens ([#793](https://github.com/OpenWaggle/OpenWaggle/pull/793))
 
 ## [1.0.0-beta.59] - 2026-12-28
