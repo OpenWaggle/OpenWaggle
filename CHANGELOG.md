@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **worktree:** add fast checkout, carry changes, upgraded picker, and background send ([#812](https://github.com/OpenWaggle/OpenWaggle/pull/812))
 - **source-control:** clone non-project repository on Work on this ([#802](https://github.com/OpenWaggle/OpenWaggle/pull/802))
 - **issues:** add Issues page with filters, saved views, detail and templates ([#801](https://github.com/OpenWaggle/OpenWaggle/pull/801))
 - **source-control:** add issue tracker contract, drivers, links and agent tools ([#800](https://github.com/OpenWaggle/OpenWaggle/pull/800))
