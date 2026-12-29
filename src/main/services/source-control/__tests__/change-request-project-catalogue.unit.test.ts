@@ -38,7 +38,7 @@ function catalogue(paths: string[]) {
         projectPath,
         repository: repository(projectPath.slice(1)),
       }
-      return entry
+      return [entry]
     },
     staleReadFailed: (projectPath, cause) => failures.push(`${projectPath}: ${String(cause)}`),
     now: () => clock.now,
@@ -115,5 +115,56 @@ describe("the page's project catalogue", () => {
       '/a: Error: git config is unreadable',
       '/a: Error: git config is unreadable',
     ])
+  })
+
+  // Regression guard (#702): a project whose origin is another host and whose second remote names
+  // the request's repository is found, while an origin match still wins over an earlier secondary
+  // match and recency wins when neither matches by origin.
+  it('matches non-origin remotes, preferring an origin match and then recency', async () => {
+    const sourceApp: SourceControlRepositoryIdentity = {
+      provider: 'tanstack-source',
+      host: 'source.tanstack.com',
+      owner: 'acme',
+      repository: 'app',
+    }
+    const githubApp = repository('app')
+    const resolved: string[] = []
+    const remotesByProject: Readonly<Record<string, readonly ChangeRequestProjectRepository[]>> = {
+      '/recent-dual': [
+        { projectPath: '/recent-dual', repository: sourceApp, remoteName: 'origin' },
+        { projectPath: '/recent-dual', repository: githubApp, remoteName: 'github' },
+      ],
+      '/second-mirror': [
+        { projectPath: '/second-mirror', repository: githubApp, remoteName: 'upstream' },
+      ],
+      '/origin-gh': [{ projectPath: '/origin-gh', repository: githubApp, remoteName: 'origin' }],
+    }
+    const makeCatalogue = (paths: readonly string[]) =>
+      createProjectCatalogue({
+        paths: async () => paths,
+        resolve: async (projectPath) => {
+          resolved.push(projectPath)
+          return remotesByProject[projectPath] ?? []
+        },
+        staleReadFailed: () => undefined,
+        now: () => 0,
+        ttlMs: TTL_MS,
+        concurrency: 1,
+      })
+
+    // Single project with origin=source and github=github matches both hosts.
+    const single = makeCatalogue(['/recent-dual'])
+    await expect(single.projectOf(githubApp)).resolves.toBe('/recent-dual')
+    await expect(single.projectOf(sourceApp)).resolves.toBe('/recent-dual')
+
+    // Origin match later in the list beats an earlier non-origin match (cold walk keeps scanning).
+    resolved.length = 0
+    const withOrigin = makeCatalogue(['/recent-dual', '/second-mirror', '/origin-gh'])
+    await expect(withOrigin.projectOf(githubApp)).resolves.toBe('/origin-gh')
+    expect(resolved).toEqual(['/recent-dual', '/second-mirror', '/origin-gh'])
+
+    // When neither matches by origin, the more recently used project wins.
+    const nonOriginOnly = makeCatalogue(['/recent-dual', '/second-mirror'])
+    await expect(nonOriginOnly.projectOf(githubApp)).resolves.toBe('/recent-dual')
   })
 })

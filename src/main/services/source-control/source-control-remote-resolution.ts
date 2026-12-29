@@ -31,6 +31,8 @@ export interface SourceControlResolutionPreferences {
 
 export interface SourceControlRemoteResolutionDeps {
   readonly readPrimaryRemote: (workingPath: string) => Promise<SourceControlRemote | null>
+  /** Every configured remote with `insteadOf` applied (`origin` first); defaults to primary. */
+  readonly readRemotes?: (workingPath: string) => Promise<readonly SourceControlRemote[]>
   readonly readPreferences: () => Promise<SourceControlResolutionPreferences>
   readonly readProjectDeclarations: (projectPath: string) => Promise<SourceControlHostDeclarations>
   readonly readCliHosts: () => Promise<SourceControlCliHosts>
@@ -72,7 +74,6 @@ export interface SourceControlRemoteResolutionInput {
   readonly probeRemote: boolean
 }
 
-/** Public hosts of other forges, which OpenWaggle does not drive (ADR 0048). */
 const OTHER_FORGE_HOSTS = new Set([
   'bitbucket.org',
   'dev.azure.com',
@@ -99,11 +100,7 @@ const SSH_OVER_HTTPS_HOSTS: Readonly<Record<string, string>> = {
   'altssh.gitlab.com': 'gitlab.com',
 }
 
-/**
- * The web host behind a remote. A host OpenWaggle already recognises is kept as written, so an
- * SSH config that routes github.com through ssh.github.com:443 does not move it. Otherwise an
- * SSH alias resolves to its HostName, and glab's `ssh_host` maps back to its GitLab instance.
- */
+/** Resolve an SSH alias to its web host unless already recognised (ADR 0048). */
 async function resolveWebLocation(
   location: RemoteLocation,
   deps: SourceControlRemoteResolutionDeps,
@@ -119,11 +116,7 @@ async function resolveWebLocation(
   return { ...location, host: webHost, webAuthority: webHost }
 }
 
-/**
- * Which declared hosts apply, judged per host: a host the user decided on keeps that decision
- * while the file still says the same, an approved host applies before the file reaches the
- * project root (an unmerged worktree branch), and only new or changed hosts are asked about.
- */
+/** Approved and pending declared hosts for a project root. */
 function declarationState(
   projectPath: string | null,
   declared: SourceControlHostDeclarations,
@@ -213,36 +206,23 @@ function isRecognised(host: string, inputs: DecisionInputs) {
   )
 }
 
-/**
- * Resolve the Source control host, provider, and repository behind a working tree's primary
- * remote (ADR 0048). Offline signals decide first; `git ls-remote` runs only when allowed and
- * still needed, and its answer is remembered for the host.
- */
-export async function resolveSourceControlRemote(
+async function resolveOneRemote(
+  remote: SourceControlRemote,
   input: SourceControlRemoteResolutionInput,
   deps: SourceControlRemoteResolutionDeps,
+  inputs: DecisionInputs,
 ) {
-  const remote = await deps.readPrimaryRemote(input.workingPath)
-  if (!remote) return { kind: 'no-remote' } satisfies SourceControlRemoteResolution
   const parsed = parseRemoteLocation(remote.url)
   if (!parsed) {
     return { kind: 'unrecognised-remote', remote } satisfies SourceControlRemoteResolution
   }
-  const [cliHosts, preferences, declared] = await Promise.all([
-    deps.readCliHosts(),
-    deps.readPreferences(),
-    input.projectPath ? deps.readProjectDeclarations(input.projectPath) : Promise.resolve({}),
-  ])
-  const inputs: DecisionInputs = { preferences, declared, cliHosts }
-  const location = await resolveWebLocation(parsed, deps, cliHosts, (host) =>
+  const location = await resolveWebLocation(parsed, deps, inputs.cliHosts, (host) =>
     isRecognised(host, inputs),
   )
-  if (preferences.userChoices[location.host] === 'unsupported') {
+  if (inputs.preferences.userChoices[location.host] === 'unsupported') {
     return { kind: 'unrecognised-remote', remote } satisfies SourceControlRemoteResolution
   }
   const { decision, declarationAttention } = await decideProvider(input, location, deps, inputs)
-  // Another forge's host or path shape outranks only guesses: a user choice, an approved
-  // declaration, a public host, a CLI sign-in, or a credential helper still decides.
   if (isOtherForge(location) && (!decision || WEAKER_THAN_CREDENTIAL_HELPER.has(decision.source))) {
     return { kind: 'unrecognised-remote', remote } satisfies SourceControlRemoteResolution
   }
@@ -277,4 +257,57 @@ export async function resolveSourceControlRemote(
     hostState: { host: location.host, provider: resolved.provider, source: resolved.source },
     attention: declarationAttention,
   } satisfies SourceControlRemoteResolution
+}
+
+async function loadDecisionInputs(
+  projectPath: string | null,
+  deps: SourceControlRemoteResolutionDeps,
+) {
+  const [cliHosts, preferences, declared] = await Promise.all([
+    deps.readCliHosts(),
+    deps.readPreferences(),
+    projectPath ? deps.readProjectDeclarations(projectPath) : Promise.resolve({}),
+  ])
+  return { preferences, declared, cliHosts } satisfies DecisionInputs
+}
+
+/** Resolve the Source control host, provider, and repository behind a working tree's primary remote (ADR 0048). */
+export async function resolveSourceControlRemote(
+  input: SourceControlRemoteResolutionInput,
+  deps: SourceControlRemoteResolutionDeps,
+) {
+  const remote = await deps.readPrimaryRemote(input.workingPath)
+  if (!remote) return { kind: 'no-remote' } satisfies SourceControlRemoteResolution
+  return resolveOneRemote(remote, input, deps, await loadDecisionInputs(input.projectPath, deps))
+}
+
+export type ResolvedSourceControlRemote = Extract<
+  SourceControlRemoteResolution,
+  { readonly kind: 'resolved' }
+>
+
+/** Resolve every configured remote of a working tree offline (`origin` first when present). */
+export async function resolveSourceControlRemotes(
+  input: Omit<SourceControlRemoteResolutionInput, 'probeRemote'>,
+  deps: SourceControlRemoteResolutionDeps,
+) {
+  const remotes = deps.readRemotes
+    ? await deps.readRemotes(input.workingPath)
+    : await deps.readPrimaryRemote(input.workingPath).then((remote) => (remote ? [remote] : []))
+  const none: readonly ResolvedSourceControlRemote[] = []
+  if (remotes.length === 0) return none
+  const inputs = await loadDecisionInputs(input.projectPath, deps)
+  let helpers: Promise<Readonly<Record<string, SourceControlProviderId>>> | null = null
+  const sharedDeps: SourceControlRemoteResolutionDeps = {
+    ...deps,
+    readCredentialHelpers: (path) => (helpers ??= deps.readCredentialHelpers(path)),
+  }
+  const offlineInput: SourceControlRemoteResolutionInput = { ...input, probeRemote: false }
+  const outcomes = await Promise.all(
+    remotes.map((remote) => resolveOneRemote(remote, offlineInput, sharedDeps, inputs)),
+  )
+  const resolved: readonly ResolvedSourceControlRemote[] = outcomes.flatMap((outcome) =>
+    outcome.kind === 'resolved' ? [outcome] : [],
+  )
+  return resolved
 }

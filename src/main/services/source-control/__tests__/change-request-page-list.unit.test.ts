@@ -207,6 +207,41 @@ describe('the Pull requests page list', () => {
 
     expect(answer).toMatchObject({ ok: false })
   })
+
+  // Regression guard (#702): filtering by a project whose origin is on another host includes its
+  // GitHub remote, and rows record whether the match came from origin so synced-row preference
+  // stays anchored to origin.
+  it('filters by project across non-origin remotes and marks origin vs secondary matches', async () => {
+    const { driver, listInvolvingViewer } = githubDriver()
+    const sourceApp: SourceControlRepositoryIdentity = {
+      provider: 'tanstack-source',
+      host: 'source.tanstack.com',
+      owner: 'acme',
+      repository: 'app',
+    }
+    const projects = [
+      { projectPath: '/work/app', repository: sourceApp, remoteName: 'origin' },
+      { projectPath: '/work/app', repository: APP, remoteName: 'github' },
+      { projectPath: '/work/web', repository: WEB, remoteName: 'origin' },
+    ]
+    const { backend } = pageBackend([driver], { projects })
+
+    const answer = await listChangeRequestsFromWindow(
+      query({ view: 'mine', filters: { projectPaths: ['/work/app', '/work/web'] } }),
+      backend,
+    )
+
+    expect(listInvolvingViewer).toHaveBeenCalledWith(
+      expect.objectContaining({
+        filters: { repositories: ['acme/app', 'acme/web'] },
+      }),
+    )
+    const part = answer.ok ? answer.value.hosts[0]?.outcome : null
+    expect(part?.ok ? part.value.items.slice(0, 2) : part).toMatchObject([
+      { number: 1, projectPath: '/work/app', projectMatchedByOrigin: false },
+      { number: 2, projectPath: '/work/web', projectMatchedByOrigin: true },
+    ])
+  })
 })
 
 describe("the Sidebar's figure", () => {

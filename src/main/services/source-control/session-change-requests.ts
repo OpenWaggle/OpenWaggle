@@ -15,7 +15,10 @@ import {
 import type { LinkedChangeRequest } from '@shared/types/linked-change-request'
 import { SessionResourceRepository } from '../../ports/session-resource-repository'
 import { sessionFolderMissingSentence, verifySessionWorkingPath } from '../git/session-working-path'
-import { resolveSourceControlRepository } from './change-request-provider'
+import {
+  resolveSourceControlRepository,
+  resolveSourceControlRepositoryForUrl,
+} from './change-request-provider'
 import { changeRequestService } from './change-request-service-runtime'
 import { findCurrentChangeRequest } from './fork-change-requests'
 import {
@@ -93,31 +96,67 @@ export async function serviceDetails(
 }
 
 export function verifiedDetails(bound: BoundRequest, result: ChangeRequestDetailsResult) {
-  if (!result.ok) {
-    const value: ChangeRequestDetailsResult = withAttention(result, bound.binding.info)
-    return value
-  }
+  if (!result.ok) return withAttention(result, bound.binding.info)
   const identity = resolveRepositoryChangeRequestIdentity(
     bound.binding.repository,
     result.changeRequest.url,
   )
-  if (!identity || identity.url !== bound.identity.url) {
-    const value: ChangeRequestDetailsResult = SESSION_CHANGE_REQUEST_MISMATCH
-    return value
-  }
-  const value: ChangeRequestDetailsResult = {
+  if (!identity || identity.url !== bound.identity.url) return SESSION_CHANGE_REQUEST_MISMATCH
+  return {
     ok: true,
     changeRequest: { ...result.changeRequest, url: identity.url },
-  }
-  return value
+  } satisfies ChangeRequestDetailsResult
+}
+
+function addBranchOwnedChangeRequests(
+  context: SessionRequestContext,
+  workingPath: string,
+  branch: string,
+  requestedUrl: string,
+  urls: Set<string>,
+) {
+  return Effect.gen(function* () {
+    const { resolved, primary, bindings } = context
+    let account: string | null = null
+    // On a cold fork (before `sourceControlChangeRequestRepositories` is recorded), `resolved`
+    // matched `upstream` while the fork's head lookup must ask `primary` (`origin`). Forks and
+    // parents share a provider and host, so never probe a cross-host `primary`.
+    const sameHostPrimary =
+      primary !== null &&
+      resolved !== primary &&
+      primary.repository.provider === resolved.repository.provider &&
+      primary.repository.host.toLowerCase() === resolved.repository.host.toLowerCase()
+    const candidates = sameHostPrimary ? [resolved, primary] : [resolved]
+    for (const candidate of candidates) {
+      const current = yield* Effect.promise(() =>
+        findCurrentChangeRequest(
+          {
+            remote: { name: candidate.remoteName, url: candidate.remoteUrl },
+            repository: candidate.repository,
+            hostState: { host: candidate.info.host, provider: candidate.info.id, source: null },
+            info: candidate.info,
+            provider: candidate.provider,
+            webUrl: candidate.webUrl,
+          },
+          workingPath,
+          branch,
+          sourceControlSettingsAccess(),
+        ),
+      )
+      if (current.result.ok) {
+        const bound = bindRequest(bindings, current.result.changeRequest.url)
+        if (bound) urls.add(bound.identity.url)
+        account ??= current.account
+        if (urls.has(requestedUrl)) break
+      }
+    }
+    return account
+  })
 }
 
 /**
- * Canonical URLs of the change requests a Session may inspect: the ones it links (not unlinked),
- * Outputs it recorded, plus the current branch's request in the remote's repository or the
- * repository it was forked from. Anything else is refused: a Session's panel and its writes, such
- * as a merge, reach only these. A window can still read any request through the read-only
- * `change-request:read` channel, which sees what the host's credential lets it see.
+ * Canonical URLs of the change requests a Session may inspect: links, Outputs, plus the current
+ * branch's request in the remote's repository or its fork parent. Anything else is refused.
  */
 export function sessionOwnedChangeRequestUrls(
   sessionId: SessionId,
@@ -126,7 +165,7 @@ export function sessionOwnedChangeRequestUrls(
   requestedUrl: string,
 ) {
   return Effect.gen(function* () {
-    const { resolved, bindings, links } = context
+    const { bindings, links } = context
     const repository = yield* SessionResourceRepository
     const page = yield* repository.listPage(sessionId, {
       view: 'change-requests',
@@ -153,35 +192,16 @@ export function sessionOwnedChangeRequestUrls(
       if (bound) urls.add(bound.identity.url)
     }
     const branch = yield* Effect.promise(() => currentRef(workingPath))
-    let account: string | null = null
-    if (branch) {
-      const current = yield* Effect.promise(() =>
-        findCurrentChangeRequest(
-          {
-            remote: { name: resolved.remoteName, url: resolved.remoteUrl },
-            repository: resolved.repository,
-            hostState: { host: resolved.info.host, provider: resolved.info.id, source: null },
-            info: resolved.info,
-            provider: resolved.provider,
-            webUrl: resolved.webUrl,
-          },
-          workingPath,
-          branch,
-          sourceControlSettingsAccess(),
-        ),
-      )
-      if (current.result.ok) {
-        const bound = bindRequest(bindings, current.result.changeRequest.url)
-        if (bound) urls.add(bound.identity.url)
-        account = current.account
-      }
-    }
+    const account = branch
+      ? yield* addBranchOwnedChangeRequests(context, workingPath, branch, requestedUrl, urls)
+      : null
     return { branch, urls, account }
   })
 }
 
 interface SessionRequestContext {
   readonly resolved: ResolvedChangeRequestProvider
+  readonly primary: ResolvedChangeRequestProvider | null
   readonly bindings: readonly ChangeRequestRepositoryBinding[]
   readonly bound: BoundRequest
   /** The Session's links, its main request first. */
@@ -203,16 +223,24 @@ export function sessionRequestContext(
       const missing = yield* sessionFolderMissingSentence(sessionId, workingPath)
       return missing === null ? SESSION_CHANGE_REQUEST_MISMATCH : folderMissingFailure(missing)
     }
-    const resolved = yield* Effect.promise(() => resolveSourceControlRepository(workingPath))
+    const primary = yield* Effect.promise(() => resolveSourceControlRepository(workingPath))
+    const primaryBindings = primary ? yield* Effect.promise(() => repositoryBindings(primary)) : []
+    const resolved =
+      primary !== null && bindRequest(primaryBindings, requestUrl) !== null
+        ? primary
+        : ((yield* Effect.promise(() =>
+            resolveSourceControlRepositoryForUrl(workingPath, requestUrl),
+          )) ?? primary)
     if (!resolved) return NO_SOURCE_CONTROL_PROVIDER
     const links = yield* sessionLinksMainFirst(sessionId)
-    const bindings = withLinkBindings(
-      yield* Effect.promise(() => repositoryBindings(resolved)),
-      links,
-    )
+    const resolvedBindings =
+      resolved === primary
+        ? primaryBindings
+        : yield* Effect.promise(() => repositoryBindings(resolved))
+    const bindings = withLinkBindings(resolvedBindings, links)
     const bound = bindRequest(bindings, requestUrl)
     if (!bound) return SESSION_CHANGE_REQUEST_MISMATCH
-    return { resolved, bindings, bound, links } satisfies SessionRequestContext
+    return { resolved, primary, bindings, bound, links } satisfies SessionRequestContext
   })
 }
 

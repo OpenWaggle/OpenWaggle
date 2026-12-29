@@ -11,11 +11,12 @@ import type {
   ChangeRequestListQuery,
   ChangeRequestPageList,
 } from '@shared/types/change-request-page'
+import { foldsNameCase } from '@shared/utils/change-request-url'
 import {
   type ChangeRequestPageBackend,
   type ChangeRequestPageHost,
   type ChangeRequestProjectRepository,
-  projectPathOf,
+  matchProjectRepository,
   type SummaryRows,
 } from './change-request-page-backend'
 import {
@@ -44,14 +45,23 @@ function filteredRepositories(
 ) {
   if (query.filters.projectPaths === undefined) return undefined
   const paths = new Set(query.filters.projectPaths)
-  return projects
-    .filter(
-      (project) =>
-        paths.has(project.projectPath) &&
-        project.repository.provider === host.provider &&
-        project.repository.host.toLowerCase() === host.host.toLowerCase(),
-    )
-    .map((project) => `${project.repository.owner}/${project.repository.repository}`)
+  const seen = new Set<string>()
+  const repositories: string[] = []
+  for (const project of projects) {
+    if (
+      !paths.has(project.projectPath) ||
+      project.repository.provider !== host.provider ||
+      project.repository.host.toLowerCase() !== host.host.toLowerCase()
+    ) {
+      continue
+    }
+    const fullName = `${project.repository.owner}/${project.repository.repository}`
+    const key = foldsNameCase(project.repository.provider) ? fullName.toLowerCase() : fullName
+    if (seen.has(key)) continue
+    seen.add(key)
+    repositories.push(fullName)
+  }
+  return repositories
 }
 
 function listFilters(query: ChangeRequestListQuery, repositories: readonly string[] | undefined) {
@@ -149,10 +159,14 @@ function withProjects(
   if (!outcome.ok) return outcome
   const rows: ChangeRequestHostRows = {
     ...outcome.value,
-    items: outcome.value.items.map((row) => ({
-      ...row,
-      projectPath: projectPathOf(projects, row.repository),
-    })),
+    items: outcome.value.items.map((row) => {
+      const matched = matchProjectRepository(projects, row.repository)
+      return {
+        ...row,
+        projectPath: matched?.projectPath ?? null,
+        ...(matched === null ? {} : { projectMatchedByOrigin: matched.isOrigin }),
+      }
+    }),
   }
   const annotated: ChangeRequestOutcome<ChangeRequestHostRows> = { ...outcome, value: rows }
   return annotated
