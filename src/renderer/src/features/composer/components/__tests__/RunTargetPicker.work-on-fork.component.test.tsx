@@ -134,11 +134,64 @@ describe('RunTargetPicker fork pull request branch', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Run target: pr-8-patch' }))
     expect(screen.queryByRole('switch', { name: 'Start from remote' })).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('New worktree branch name')).not.toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: /^develop/ }))
 
     const updated = screen.getByRole('button', { name: 'Run target: From develop' })
     expect(updated).toBeInTheDocument()
     fireEvent.click(updated)
+    expect(screen.getByRole('switch', { name: 'Start from remote' })).toBeInTheDocument()
+    expect(screen.getByLabelText('New worktree branch name')).toHaveValue('')
+  })
+
+  it('keeps WorktreeTargetFooter open and hydrates customBranch when a non-PR Session echoes worktreeBranch', () => {
+    const baseSession: PickerSession = {
+      workspaceKind: 'worktree',
+      worktreePath: null,
+      worktreeBaseRef: 'main',
+      worktreeStartFromOrigin: false,
+    }
+    const { rerender } = render(
+      <SessionRunTargetPicker
+        sessionId={SessionId('session-custom-branch')}
+        session={baseSession}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run target: From main' }))
+    const branchInput = screen.getByLabelText('New worktree branch name')
+    fireEvent.change(branchInput, { target: { value: 'feat/custom-name' } })
+    fireEvent.keyDown(branchInput, { key: 'Enter' })
+
+    // Host echoes back the persisted custom branch on SessionDetail.worktreeBranch.
+    rerender(
+      <SessionRunTargetPicker
+        sessionId={SessionId('session-custom-branch')}
+        session={{ ...baseSession, worktreeBranch: 'feat/custom-name' }}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Run target: From main' })).toBeInTheDocument()
+    expect(screen.getByLabelText('New worktree branch name')).toHaveValue('feat/custom-name')
+    expect(screen.getByRole('switch', { name: 'Start from remote' })).toBeInTheDocument()
+  })
+
+  it('hydrates customBranch and keeps WorktreeTargetFooter visible after reload', () => {
+    render(
+      <SessionRunTargetPicker
+        sessionId={SessionId('session-custom-branch-reloaded')}
+        session={{
+          workspaceKind: 'worktree',
+          worktreePath: null,
+          worktreeBranch: 'feat/reloaded-name',
+          worktreeBaseRef: 'main',
+          worktreeStartFromOrigin: false,
+        }}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Run target: From main' }))
+    expect(screen.getByLabelText('New worktree branch name')).toHaveValue('feat/reloaded-name')
     expect(screen.getByRole('switch', { name: 'Start from remote' })).toBeInTheDocument()
   })
 

@@ -107,21 +107,41 @@ function WorktreeTargetFooter({
   )
 }
 
+const CHANGE_REQUEST_REF_PREFIX = 'refs/openwaggle/change-requests/'
+
+function isPendingChangeRequestBranch(strip: SessionContextRowState | null) {
+  return (
+    strip?.workspaceKind === 'worktree' &&
+    strip.worktreePath == null &&
+    !strip.existingWorkspaceId &&
+    Boolean(strip.worktreeBranch) &&
+    !strip.customBranch &&
+    strip.baseRef?.startsWith(CHANGE_REQUEST_REF_PREFIX) === true
+  )
+}
+
+function resolvePersistedBranch(strip: SessionContextRowState | null) {
+  if (!strip) return ''
+  if (strip.customBranch != null) return strip.customBranch
+  return isPendingChangeRequestBranch(strip) ? '' : (strip.worktreeBranch ?? '')
+}
+
 function resolveSelectedRunRef(
   strip: SessionContextRowState | null,
   isWorktree: boolean,
   isExistingWorktree: boolean,
+  isWorktreeBase: boolean,
   worktreeBranch: string | null,
   currentBranch: string | null,
 ) {
-  if (!isWorktree) return currentBranch
+  if (!isWorktree || !strip) return currentBranch
   if (isExistingWorktree) {
-    const selected = strip?.reusableWorktrees?.find(
+    const selected = strip.reusableWorktrees?.find(
       (worktree) => worktree.workspaceId === strip.existingWorkspaceId,
     )
-    return selected?.branch ?? worktreeBranch ?? strip?.baseRef ?? null
+    return selected?.branch ?? worktreeBranch ?? strip.baseRef ?? null
   }
-  return worktreeBranch ?? strip?.worktreeBranch ?? strip?.baseRef ?? null
+  return worktreeBranch ?? (isWorktreeBase ? null : strip.worktreeBranch) ?? strip.baseRef ?? null
 }
 
 function resolveRunTargetView(input: {
@@ -134,11 +154,15 @@ function resolveRunTargetView(input: {
   const isWorktree = strip?.workspaceKind === 'worktree'
   const isExistingWorktree = isWorktree && Boolean(strip.existingWorkspaceId)
   const isWorktreeBase =
-    isWorktree && strip.worktreePath == null && !isExistingWorktree && !strip.worktreeBranch
+    isWorktree &&
+    strip.worktreePath == null &&
+    !isExistingWorktree &&
+    !isPendingChangeRequestBranch(strip)
   const selectedRef = resolveSelectedRunRef(
     strip,
     isWorktree,
     isExistingWorktree,
+    isWorktreeBase,
     input.worktreeBranch,
     input.currentBranch,
   )
@@ -171,7 +195,7 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
       ? null
       : (selectWorkingTreeStatus(state, strip.worktreePath).status?.branch ?? null),
   )
-  const persistedBranch = strip?.customBranch ?? ''
+  const persistedBranch = resolvePersistedBranch(strip)
   const [draftState, setDraftState] = useState<{
     readonly synced: string
     readonly value: string
