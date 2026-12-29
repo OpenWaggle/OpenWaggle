@@ -8,7 +8,7 @@ import type {
 } from '../services/source-control/change-request-page-backend'
 import { createProjectCatalogue } from '../services/source-control/change-request-project-catalogue'
 import { createLiveSourceControlResolutionDeps } from '../services/source-control/live-resolution-deps'
-import { resolveSourceControlRemote } from '../services/source-control/source-control-remote-resolution'
+import { resolveSourceControlRemotes } from '../services/source-control/source-control-remote-resolution'
 import { connectedChangeRequestHosts } from '../services/source-control/source-control-hosts-list'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
 import { resolutionPreferences } from '../services/source-control/source-control-settings-access'
@@ -31,25 +31,28 @@ function liveHosts() {
   return connectedChangeRequestHosts(sourceControlSettingsAccess())
 }
 
-async function projectRepository(projectPath: string) {
-  const resolution = await resolveSourceControlRemote(
-    { workingPath: projectPath, projectPath, probeRemote: false },
+async function projectRepositories(projectPath: string) {
+  const resolved = await resolveSourceControlRemotes(
+    { workingPath: projectPath, projectPath },
     createLiveSourceControlResolutionDeps(resolutionPreferences(sourceControlSettingsAccess())),
   ).catch((error: unknown) => {
-    logger.warn("Could not read a project's remote", { cause: String(error) })
-    return null
+    logger.warn("Could not read a project's remotes", { cause: String(error) })
+    return []
   })
-  const value: ChangeRequestProjectRepository | null =
-    resolution?.kind === 'resolved' ? { projectPath, repository: resolution.repository } : null
-  return value
+  const entries: readonly ChangeRequestProjectRepository[] = resolved.map((entry) => ({
+    projectPath,
+    repository: entry.repository,
+    remoteName: entry.remote.name,
+  }))
+  return entries
 }
 
 /** One catalogue for every window and read: the list, the figure and a detail share it. */
 const catalogue = createProjectCatalogue({
   paths: async () => (await changeRequestProjectPaths()?.()) ?? [],
-  resolve: projectRepository,
+  resolve: projectRepositories,
   staleReadFailed: (projectPath, cause) =>
-    logger.warn("Could not read a project's remote again", { projectPath, cause: String(cause) }),
+    logger.warn("Could not read a project's remotes again", { projectPath, cause: String(cause) }),
   now: Date.now,
   ttlMs: PROJECT_REPOSITORY_TTL_MS,
   concurrency: PROJECT_RESOLUTION_CONCURRENCY,

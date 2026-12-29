@@ -74,3 +74,34 @@ export async function resolvePrimaryRemote(projectPath: string) {
 export async function resolvePrimaryRemoteUrl(projectPath: string) {
   return (await resolvePrimaryRemote(projectPath))?.url ?? null
 }
+
+/**
+ * Every configured remote of a repository and the fetch URL Git resolves for it (`insteadOf`
+ * applied, never `pushurl` or `pushInsteadOf`), with `origin` first when present. A remote whose
+ * URL cannot be read is skipped so the remaining remotes still resolve.
+ */
+export async function listGitRemotes(projectPath: string) {
+  const none: readonly PrimaryRemote[] = []
+  const listResult = await runGit(projectPath, ['remote'])
+  if (listResult.code !== 0) return none
+  const names = [
+    ...new Set(
+      listResult.stdout
+        .split('\n')
+        .map((name) => name.trim())
+        .filter(Boolean),
+    ),
+  ]
+  const ordered = names.includes('origin')
+    ? ['origin', ...names.filter((name) => name !== 'origin')]
+    : names
+  const resolved = await Promise.all(
+    ordered.map(async (name) => {
+      const urlResult = await runGit(projectPath, ['remote', 'get-url', '--', name])
+      const url = urlResult.code === 0 ? urlResult.stdout.trim() : ''
+      return url ? ({ name, url } satisfies PrimaryRemote) : null
+    }),
+  )
+  const remotes: readonly PrimaryRemote[] = resolved.filter((entry) => entry !== null)
+  return remotes
+}

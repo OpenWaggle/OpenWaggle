@@ -49,7 +49,10 @@ export interface WorkOnChangeRequestDependencies<E, R> {
     url: string,
   ) => Effect.Effect<ChangeRequestOutcome<ChangeRequestPageDetail>, E, R>
   /** The project's remote that holds the request's repository, or null when it has none. */
-  readonly remoteName: (projectPath: string) => Effect.Effect<string | null, E, R>
+  readonly remoteName: (
+    projectPath: string,
+    repository: SourceControlRepositoryIdentity,
+  ) => Effect.Effect<string | null, E, R>
   /** How Git signs in to the repository's host to fetch the request's head. */
   readonly gitSignIn: (
     repository: SourceControlRepositoryIdentity,
@@ -236,7 +239,7 @@ function workOn<E, R>(url: string, dependencies: WorkOnChangeRequestDependencies
         `The project folder ${projectPath} is missing or is no longer a Git repository. Restore the folder, or remove the project and add it again.`,
       )
     }
-    const remoteName = yield* dependencies.remoteName(projectPath)
+    const remoteName = yield* dependencies.remoteName(projectPath, detail.repository)
     if (remoteName === null) {
       return refused(
         'unsupported',

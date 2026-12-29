@@ -88,6 +88,11 @@ export function page(
 }
 
 export interface WorkOnFakes {
+  /** Remote name returned for the project/repository; defaults to `'origin'`. */
+  readonly remoteName?: (
+    projectPath: string,
+    repository: ChangeRequestPageDetail['detail']['repository'],
+  ) => string | null
   /** How Git signs in; Git's own sign-in when left out. */
   readonly gitSignIn?: GitSignIn
   readonly nameWorktreeBranch?: () => Effect.Effect<boolean, Error>
@@ -131,7 +136,8 @@ export function workOnWith(read: ChangeRequestPageDetail, fakes: WorkOnFakes = {
     Effect.runPromise(
       workOnChangeRequestWith(url, {
         readDetail: () => Effect.succeed(ok(read)),
-        remoteName: () => Effect.succeed('origin'),
+        remoteName: (projectPath, repository) =>
+          Effect.succeed(fakes.remoteName ? fakes.remoteName(projectPath, repository) : 'origin'),
         gitSignIn: () => Effect.succeed(fakes.gitSignIn ?? { credential: null, advice: null }),
         startedSession: ({ branches, linkedBranches }) =>
           Effect.sync(() => {

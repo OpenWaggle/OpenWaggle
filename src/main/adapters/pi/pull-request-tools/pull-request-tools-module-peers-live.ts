@@ -56,14 +56,11 @@ import {
 } from '../../../services/git/git-mutation-bounds'
 import { gitHostCredentialEnvironment } from '../../../services/git/git-host-credential'
 import { runWithGitNetworkLock, withGitMutationLock } from '../../../services/git/mutation-lock'
-import {
-  gitSignInFor,
-  resolveSourceControlRepository,
-} from '../../../services/source-control/change-request-provider'
+import { gitSignInFor } from '../../../services/source-control/change-request-provider'
 import { createLiveSourceControlResolutionDeps } from '../../../services/source-control/live-resolution-deps'
 import { connectedChangeRequestHosts } from '../../../services/source-control/source-control-hosts-list'
 import { mergeRefusal } from '../../../services/source-control/session-change-request-merge'
-import { resolveSourceControlRemote } from '../../../services/source-control/source-control-remote-resolution'
+import { resolveSourceControlRemotes } from '../../../services/source-control/source-control-remote-resolution'
 import { sourceControlSettingsAccess } from '../../../services/source-control/source-control-runtime'
 import {
   resolutionPreferences,
@@ -137,17 +134,14 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
   },
   'src/main/services/git/mutation-lock.ts': { runWithGitNetworkLock, withGitMutationLock },
-  'src/main/services/source-control/change-request-provider.ts': {
-    ...WORK_ON_SIGN_IN,
-    resolveSourceControlRepository,
-  },
+  'src/main/services/source-control/change-request-provider.ts': WORK_ON_SIGN_IN,
   'src/main/services/source-control/live-resolution-deps.ts': {
     createLiveSourceControlResolutionDeps,
   },
   'src/main/services/source-control/session-change-request-merge.ts': { mergeRefusal },
   'src/main/services/source-control/source-control-hosts-list.ts': { connectedChangeRequestHosts },
   'src/main/services/source-control/source-control-remote-resolution.ts': {
-    resolveSourceControlRemote,
+    resolveSourceControlRemotes,
   },
   'src/main/services/source-control/source-control-runtime.ts': { sourceControlSettingsAccess },
   'src/main/services/source-control/source-control-settings-access.ts': {

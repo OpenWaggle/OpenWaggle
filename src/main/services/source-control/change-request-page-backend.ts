@@ -18,18 +18,30 @@ export interface ChangeRequestPageHost {
   readonly host: string
 }
 
-/** A project of this Host and the repository its primary remote names. */
+/** One remote of a project of this Host and the repository it names. */
 export interface ChangeRequestProjectRepository {
   readonly projectPath: string
   readonly repository: SourceControlRepositoryIdentity
+  /** The Git remote's name (for example `origin` or `github`); absent means `origin`. */
+  readonly remoteName?: string
+}
+
+/** A project matched to a repository, with the remote that matched it. */
+export interface MatchedProjectRepository {
+  readonly projectPath: string
+  readonly remoteName: string
+  readonly isOrigin: boolean
 }
 
 export interface ChangeRequestPageBackend extends ChangeRequestUrlReadBackend {
   /** Every host with a decided provider and a credential in use; none when none is connected. */
   readonly hosts: () => Promise<readonly ChangeRequestPageHost[]>
-  /** The person's projects whose primary remote names a repository; read offline. */
+  /** The person's projects' resolved remotes; read offline (`origin` first per project). */
   readonly projects: () => Promise<readonly ChangeRequestProjectRepository[]>
-  /** The first project whose repository is `repository`, or null; stops once one matches. */
+  /**
+   * The project whose repository is `repository`, or null: prefers a project whose `origin`
+   * matches, then the first matching project in the Sidebar's order.
+   */
   readonly projectOf: (repository: SourceControlRepositoryIdentity) => Promise<string | null>
 }
 
@@ -53,12 +65,45 @@ export interface SummaryRows {
   readonly nextCursor: string | null
 }
 
+/** Whether a project-remote entry came from `origin` (the default when `remoteName` is absent). */
+export function isOriginProjectRepository(project: ChangeRequestProjectRepository) {
+  return (project.remoteName ?? 'origin') === 'origin'
+}
+
+/**
+ * The project here that holds `repository`, with the remote that matched it, or null.
+ * Prefers a project whose `origin` matches; otherwise the first matching project in list order.
+ */
+export function matchProjectRepository(
+  projects: readonly ChangeRequestProjectRepository[],
+  repository: SourceControlRepositoryIdentity,
+) {
+  let fallback: ChangeRequestProjectRepository | null = null
+  for (const project of projects) {
+    if (!sameRepository(project.repository, repository)) continue
+    if (isOriginProjectRepository(project)) {
+      const matched: MatchedProjectRepository = {
+        projectPath: project.projectPath,
+        remoteName: 'origin',
+        isOrigin: true,
+      }
+      return matched
+    }
+    fallback ??= project
+  }
+  if (fallback === null) return null
+  const matched: MatchedProjectRepository = {
+    projectPath: fallback.projectPath,
+    remoteName: fallback.remoteName ?? 'origin',
+    isOrigin: false,
+  }
+  return matched
+}
+
 /** The project here whose repository `repository` is, or null. */
 export function projectPathOf(
   projects: readonly ChangeRequestProjectRepository[],
   repository: SourceControlRepositoryIdentity,
 ) {
-  return (
-    projects.find((project) => sameRepository(project.repository, repository))?.projectPath ?? null
-  )
+  return matchProjectRepository(projects, repository)?.projectPath ?? null
 }

@@ -72,15 +72,20 @@ export function syncedPairs<T extends SyncedCopy>(rows: readonly T[]) {
   return pairs
 }
 
+function matchesOrigin(row: Pick<ChangeRequestPageRow, 'projectPath' | 'projectMatchedByOrigin'>) {
+  return row.projectPath !== null && row.projectMatchedByOrigin !== false
+}
+
 /**
- * The copy a synced request's row opens: the one whose project's `origin` remote names it (the
- * Host gives a row its project only then), and the GitHub copy when neither or both have one.
+ * The copy a synced request's row opens: the one whose project's `origin` remote names it, and
+ * the GitHub copy when neither or both have an `origin` match. A secondary remote (such as a
+ * `github` remote on a project whose `origin` is TanStack Source) matches the project without
+ * changing which copy opens first.
  */
-export function openedCopy<T extends Pick<ChangeRequestPageRow, 'projectPath'>>(pair: {
-  readonly github: T
-  readonly source: T
-}) {
-  return pair.source.projectPath !== null && pair.github.projectPath === null
+export function openedCopy<
+  T extends Pick<ChangeRequestPageRow, 'projectPath' | 'projectMatchedByOrigin'>,
+>(pair: { readonly github: T; readonly source: T }) {
+  return matchesOrigin(pair.source) && !matchesOrigin(pair.github)
     ? { opened: pair.source, other: pair.github }
     : { opened: pair.github, other: pair.source }
 }

@@ -65,6 +65,17 @@ describe('which copy a synced row opens', () => {
     expect(rows).toEqual([[SOURCE_7, GITHUB_7]])
   })
 
+  // Regression guard (#702): matching a project by its secondary `github` remote must still open
+  // the TanStack Source copy first when `origin` points to TanStack Source.
+  it('still opens TanStack Source when one project has origin on Source and a secondary github remote', () => {
+    const rows = oneView(
+      copyOn('github', 7, { projectPath: '/w', projectMatchedByOrigin: false }),
+      copyOn('tanstack-source', 7, { projectPath: '/w', projectMatchedByOrigin: true }),
+    )
+
+    expect(rows).toEqual([[SOURCE_7, GITHUB_7]])
+  })
+
   it.each([
     ['neither copy is a project', null, null],
     ['both copies are projects', '/w/gh', '/w/src'],
@@ -73,6 +84,15 @@ describe('which copy a synced row opens', () => {
     const rows = oneView(
       copyOn('github', 7, { projectPath: githubProject }),
       copyOn('tanstack-source', 7, { projectPath: sourceProject }),
+    )
+
+    expect(rows).toEqual([[GITHUB_7, SOURCE_7]])
+  })
+
+  it('opens the GitHub copy when origin is GitHub and Source matches only a secondary remote', () => {
+    const rows = oneView(
+      copyOn('github', 7, { projectPath: '/w', projectMatchedByOrigin: true }),
+      copyOn('tanstack-source', 7, { projectPath: '/w', projectMatchedByOrigin: false }),
     )
 
     expect(rows).toEqual([[GITHUB_7, SOURCE_7]])
