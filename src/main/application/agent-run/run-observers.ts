@@ -19,6 +19,7 @@ export function createAgentRunObservers(
     | 'runId'
     | 'hiveWake'
     | 'changeRequestWatch'
+    | 'visualizationCheck'
     | 'onEvent'
     | 'onOrchestrationUpdatesDelivered'
     | 'onPeerAgentReportsDelivered'
@@ -29,6 +30,7 @@ export function createAgentRunObservers(
     sessionId: String(input.sessionId),
     hiveWake: input.hiveWake === true,
     changeRequestWatchWake: input.changeRequestWatch !== undefined,
+    visualizationCheckWake: input.visualizationCheck !== undefined,
   })
   const activity = trackRunActivity(input.runId)
   const onEvent = (event: AgentTransportEvent) => {

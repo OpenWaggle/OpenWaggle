@@ -59,6 +59,12 @@ export function harness(
     readonly alreadyChecked?: boolean
     readonly withoutCheck?: boolean
     readonly queueRunning?: boolean
+    readonly unavailableReason?:
+      | 'missing'
+      | 'invalid-path'
+      | 'too-large'
+      | 'read-failed'
+      | 'session-missing'
   } = {},
 ) {
   let state: SessionControlSessionState = {
@@ -100,11 +106,16 @@ export function harness(
       fromPartial({
         prepareSession: () => Effect.succeed('/store'),
         readSource: () =>
-          Effect.succeed({
-            status: 'loaded' as const,
-            contents: CONTENTS,
-            sizeBytes: CONTENTS.length,
-          }),
+          input.unavailableReason === undefined
+            ? Effect.succeed({
+                status: 'loaded' as const,
+                contents: CONTENTS,
+                sizeBytes: CONTENTS.length,
+              })
+            : Effect.succeed({
+                status: 'unavailable' as const,
+                reason: input.unavailableReason,
+              }),
       }),
     ),
     Layer.succeed(SettingsService, fromPartial({ get: () => Effect.succeed(DEFAULT_SETTINGS) })),

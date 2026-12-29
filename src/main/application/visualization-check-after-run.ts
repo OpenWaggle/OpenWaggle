@@ -71,7 +71,10 @@ function referencesToCheck(
     const unchecked: InlineVisualizationReference[] = []
     for (const reference of references) {
       const read = yield* readInlineVisualizationSourceOperation(request.sessionId, reference.path)
-      if (read.status !== 'loaded') continue
+      if (read.status !== 'loaded') {
+        if (read.reason !== 'session-missing') unchecked.push(reference)
+        continue
+      }
       const checked = yield* check.wasChecked({
         sessionId: request.sessionId,
         sourcePath: reference.path,

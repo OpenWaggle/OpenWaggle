@@ -256,4 +256,34 @@ describe('Host Visualization check after a Run', () => {
 
     expect(statuses()).toEqual([{ sourcePath: SOURCE, state: 'idle' }])
   })
+
+  // Regression: unreadable references (missing, invalid-path, too-large, read-failed) must still
+  // reach check.check(...) so the Host queues the automatic fix Follow-up; only session-missing is
+  // skipped.
+  it.each(['missing', 'invalid-path', 'too-large', 'read-failed'] as const)(
+    'checks unreadable reference (%s) and queues a fix Follow-up',
+    async (unavailableReason) => {
+      const subject = setUp({ checkResult: 'failed', unavailableReason })
+
+      await run(subject)
+      await subject.ran
+
+      expect(subject.wasCheckedQueries).toEqual([])
+      expect(subject.checked).toEqual([
+        { sessionId: SESSION, sourcePath: SOURCE, title: 'Revenue chart' },
+      ])
+      expect(subject.mutations).toEqual(['local-user:follow-up'])
+      expect(subject.executed[0]?.visualizationCheck?.round).toBe(1)
+    },
+  )
+
+  it('skips checking when the source read reports session-missing', async () => {
+    const subject = setUp({ checkResult: 'failed', unavailableReason: 'session-missing' })
+
+    await run(subject)
+
+    expect(subject.checked).toEqual([])
+    expect(subject.mutations).toEqual([])
+    expect(statuses()).toEqual([])
+  })
 })

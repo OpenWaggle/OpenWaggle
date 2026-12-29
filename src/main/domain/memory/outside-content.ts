@@ -19,6 +19,7 @@ export type OutsideContentKind =
   | 'web-search'
   | 'web-page'
   | 'browser-preview'
+  | 'visualization-check'
   | 'mcp'
   | 'source-control'
   | 'network-command'
@@ -237,6 +238,7 @@ const OUTSIDE_CONTENT_PHRASES: Readonly<Record<OutsideContentKind, string>> = {
   'web-search': 'searched the web',
   'web-page': 'read a web page',
   'browser-preview': 'used the Browser preview',
+  'visualization-check': 'checked a visualization',
   mcp: 'used a connected service',
   'source-control': 'read from source control',
   'network-command': 'ran a command that reads from the internet',
