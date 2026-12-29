@@ -2,7 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
 import type { SessionSummary } from '@shared/types/session'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { fireEvent, screen } from '@testing-library/react'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
@@ -57,6 +57,8 @@ function request(provider: LinkedChangeRequestGlyph['provider'], number: number,
 const RECENT = Array.from({ length: 12 }, (_, at) => session(`recent-${String(at)}`, 'Recent', 100))
 const LINKED = session('linked', 'Older work', 1)
 const OTHER = session('other', 'Merge request work', 2)
+/** A Session the window never loaded, which the sidebar's Host search finds for the palette. */
+const UNLOADED = session('unloaded', 'Unloaded work', 0)
 
 function link(target: SessionSummary, requests: readonly LinkedChangeRequestGlyph[]) {
   const rows = new Map(useSidebarChangeRequestStore.getState().rows)
@@ -85,7 +87,9 @@ const sessionOptions = () =>
   screen
     .queryAllByRole('option')
     .map((option) => option.textContent)
-    .filter((text) => [LINKED.title, OTHER.title].some((title) => text.startsWith(title)))
+    .filter((text) =>
+      [LINKED.title, OTHER.title, UNLOADED.title].some((title) => text.startsWith(title)),
+    )
 
 const initialSessions = useSessionStore.getInitialState()
 const initialPreferences = usePreferencesStore.getInitialState()
@@ -103,7 +107,13 @@ describe('GlobalCommandPalette finds a Session by its linked change request (iss
     usePreferencesStore.setState({ settings: { ...DEFAULT_SETTINGS, projectPath: '/repo' } })
     useSessionStore.setState({ sessions: [...RECENT, LINKED, OTHER] })
     useUIStore.setState({ commandSurface: 'commands' })
-    useSidebarChangeRequestStore.setState({ rows: new Map(), host: null, linked: null })
+    useSidebarChangeRequestStore.setState({
+      rows: new Map(),
+      host: null,
+      linked: null,
+      paletteQuery: '',
+      paletteFound: [],
+    })
     link(LINKED, [request('github', 12345, 'Fix the login flow')])
     link(OTHER, [request('gitlab', 45, 'Fix the build')])
   })
@@ -127,5 +137,17 @@ describe('GlobalCommandPalette finds a Session by its linked change request (iss
     await renderPalette(query)
 
     expect(sessionOptions()).toEqual(shown)
+  })
+
+  // Before review 1 the palette matched only the window's loaded Sessions
+  // (`createLinkedRequestSessionItems({ sessions, ... })`), so the Host's find never reached it.
+  it('lists a Session only the Host found, by the requests the sidebar read for it', async () => {
+    await renderPalette('#24680')
+
+    // The palette hands its query to the sidebar, which searches the Host and reads the requests.
+    expect(useSidebarChangeRequestStore.getState().paletteQuery).toBe('#24680')
+    useSidebarChangeRequestStore.getState().setPaletteFound([UNLOADED])
+    link(UNLOADED, [request('github', 24680, 'Ship the old fix')])
+    await waitFor(() => expect(sessionOptions()).toEqual(['Unloaded work#24680 Ship the old fix']))
   })
 })

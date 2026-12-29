@@ -1,6 +1,9 @@
 import type { SessionId } from '@shared/types/brand'
-import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
-import { screen } from '@testing-library/react'
+import type {
+  LinkedChangeRequestGlyph,
+  SessionLinkedChangeRequestSummary,
+} from '@shared/types/linked-change-request'
+import { screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderWithQueryClient as render } from '@/test-utils/query-test-utils'
 import { useSidebarChangeRequestStore } from '../../state/sidebar-change-request-store'
@@ -27,10 +30,17 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@/shell/useFullscreen', () => ({ useFullscreen: () => false }))
 
+/** What the Host answers a summaries read with, by Session id. */
+const linked = vi.hoisted(() => new Map<string, unknown>())
+
 vi.mock('@/shared/lib/ipc', async () => ({
-  api: (await import('@/test-utils/preload-api')).preloadApi(
-    (await import('./Sidebar.search.test-utils')).searchHostApi(),
-  ),
+  api: (await import('@/test-utils/preload-api')).preloadApi({
+    ...(await import('./Sidebar.search.test-utils')).searchHostApi(),
+    listLinkedChangeRequestSummaries: async (ids: readonly string[]) => ({
+      summaries: ids.flatMap((id) => (linked.has(id) ? [linked.get(id)] : [])),
+      truncated: false,
+    }),
+  }),
 }))
 
 function request(provider: LinkedChangeRequestGlyph['provider'], number: number, title: string) {
@@ -50,7 +60,21 @@ function request(provider: LinkedChangeRequestGlyph['provider'], number: number,
 
 const MAIN = request('github', 9, 'Main work')
 
+/** The Host links `requests` to the Session, for the sidebar's reads. */
+function hostLinks(sessionId: SessionId, requests: readonly LinkedChangeRequestGlyph[]) {
+  const [main = MAIN] = requests
+  const summary: SessionLinkedChangeRequestSummary = {
+    sessionId,
+    requests,
+    mainKey: main.key,
+    workingWhileChecksRun: false,
+  }
+  linked.set(String(sessionId), summary)
+}
+
+/** The Session links `requests`, and the sidebar has read them already. */
 function linkRequests(sessionId: SessionId, requests: readonly LinkedChangeRequestGlyph[]) {
+  hostLinks(sessionId, requests)
   const rows = new Map(useSidebarChangeRequestStore.getState().rows)
   const [main = MAIN] = requests
   rows.set(sessionId, {
@@ -66,8 +90,15 @@ function linkRequests(sessionId: SessionId, requests: readonly LinkedChangeReque
 const badge = () => document.querySelector('[data-qa="sidebar-search-change-request"]')
 
 beforeEach(() => {
+  linked.clear()
   resetSearchStores()
-  useSidebarChangeRequestStore.setState({ rows: new Map(), host: null, linked: null })
+  useSidebarChangeRequestStore.setState({
+    rows: new Map(),
+    host: null,
+    linked: null,
+    paletteQuery: '',
+    paletteFound: [],
+  })
 })
 
 // Before issue 702 story 16 the sidebar matched only titles and project names
@@ -110,5 +141,41 @@ describe('Sidebar search finds a Session by its linked change request (issue 702
 
     // The Host page lands after the 150ms debounce.
     expect(await screen.findByText('Unloaded work')).toBeInTheDocument()
+  })
+
+  // Before review 1 the reader read only the listed Sessions (`Sidebar.tsx`,
+  // `sessions={controller.listedSessions}`), so a Session only the Host found had no row to show.
+  it('shows the request a Session the sidebar has not loaded was found by', async () => {
+    const older = session('older', 'Unloaded work', ALPHA, 1)
+    host.byId.set(String(older.id), older)
+    host.pages.set('', { sessions: [older] })
+    hostLinks(older.id, [MAIN, request('github', 12345, 'Fix the login flow')])
+    render(<Sidebar />)
+    openSearch()
+    type('#12345')
+
+    expect(await screen.findByText('Unloaded work')).toBeInTheDocument()
+    await waitFor(() => expect(badge()).toHaveTextContent('#12345 Open +1'))
+    expect(badge()).toHaveAttribute('title', '#12345 Fix the login flow')
+  })
+
+  // Before review 1 nothing searched the Host for the command palette's query, and the reader read
+  // only the listed Sessions (`sessions={controller.listedSessions}`).
+  it("searches the Host for the command palette's query and reads what it found", async () => {
+    const older = session('older', 'Unloaded work', ALPHA, 1)
+    host.byId.set(String(older.id), older)
+    host.pages.set('', { sessions: [older] })
+    hostLinks(older.id, [request('github', 12345, 'Fix the login flow')])
+    render(<Sidebar />)
+    useSidebarChangeRequestStore.getState().setPaletteQuery('#12345')
+
+    await waitFor(() =>
+      expect(useSidebarChangeRequestStore.getState().paletteFound.map(({ id }) => id)).toEqual([
+        older.id,
+      ]),
+    )
+    await waitFor(() =>
+      expect(useSidebarChangeRequestStore.getState().rows.get(older.id)?.main.number).toBe(12345),
+    )
   })
 })
