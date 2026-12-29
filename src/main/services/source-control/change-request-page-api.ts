@@ -39,15 +39,20 @@ async function decoded<A, T>(
 }
 
 /**
- * A window argument and the read options after it, decoded together; `fresh` says the window
- * asked to read past the cache. Absent options read through it.
+ * A window argument and the read options after it, decoded together; `fresh` reads past the cache,
+ * `cached` reads only the Host's last-known list snapshot, and `host` narrows a list read.
  */
 function withOptions<A>(result: SafeDecodeSuccess<A> | SafeDecodeFailure, rawOptions: unknown) {
   const options =
     rawOptions === undefined ? null : safeDecodeUnknown(changeRequestReadOptionsSchema, rawOptions)
   const failed = !result.success ? result : options?.success === false ? options : null
   const decoded:
-    | SafeDecodeSuccess<{ readonly value: A; readonly fresh: boolean }>
+    | SafeDecodeSuccess<{
+        readonly value: A
+        readonly fresh: boolean
+        readonly cached: boolean
+        readonly host?: string
+      }>
     | SafeDecodeFailure =
     failed ??
     (result.success
@@ -56,6 +61,10 @@ function withOptions<A>(result: SafeDecodeSuccess<A> | SafeDecodeFailure, rawOpt
           data: {
             value: result.data,
             fresh: options?.success === true && options.data.fresh === true,
+            cached: options?.success === true && options.data.cached === true,
+            ...(options?.success === true && options.data.host !== undefined
+              ? { host: options.data.host }
+              : {}),
           },
         }
       : result)
@@ -64,7 +73,7 @@ function withOptions<A>(result: SafeDecodeSuccess<A> | SafeDecodeFailure, rawOpt
 
 const NO_ARGUMENT: SafeDecodeSuccess<null> = { success: true, data: null }
 
-/** `change-requests:list`, with its optional `{ fresh: true }`. */
+/** `change-requests:list`, with its optional `{ fresh, cached, host }`. */
 export function listChangeRequestsFromWindow(
   raw: unknown,
   backend: ChangeRequestPageBackend,
@@ -72,7 +81,12 @@ export function listChangeRequestsFromWindow(
 ) {
   return decoded(
     withOptions(safeDecodeUnknown(changeRequestListQuerySchema, raw), rawOptions),
-    ({ value, fresh }) => listChangeRequestsForWindow(value, backend, fresh),
+    ({ value, fresh, cached, host }) =>
+      listChangeRequestsForWindow(value, backend, {
+        fresh,
+        cached,
+        ...(host === undefined ? {} : { host }),
+      }),
   )
 }
 

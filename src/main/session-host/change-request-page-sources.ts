@@ -7,7 +7,11 @@ import {
   parseChangeRequestUrl,
 } from '@shared/utils/change-request-url'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 import type { Settings } from '@shared/types/settings'
+import { sessionHostStateRoot } from '../boot/session-host-layout'
+import { appPaths } from '../host-shell/app-paths'
+import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { SessionRepository, type SessionRepositoryShape } from '../ports/session-repository'
 import { SettingsService, type SettingsServiceShape } from '../services/settings-service'
 import { changeRequestService } from '../services/source-control/change-request-service-runtime'
@@ -68,9 +72,16 @@ export function createChangeRequestEventPublisher(
   }
 }
 
+/** Persisted Pull requests list snapshot filename in the Session Host state directory. */
+export const CHANGE_REQUEST_LIST_CACHE_FILE = 'change-request-list-cache.json'
+
 type ProjectPaths = () => Promise<readonly string[]>
+type SnapshotInvalidator = () => void
 
 let projectPaths: ProjectPaths | null = null
+let credentialEpoch = 0
+let cacheDirectory: string | null = null
+let snapshotInvalidator: SnapshotInvalidator | null = null
 
 /** Tells open windows to refresh a Session after Work on this names its pending worktree. */
 export function publishChangeRequestSessionUpdated(sessionId: SessionId) {
@@ -82,10 +93,54 @@ export function changeRequestProjectPaths() {
   return projectPaths
 }
 
+/** Incremented whenever a source-control credential or host choice changes. */
+export function changeRequestCredentialEpoch() {
+  return credentialEpoch
+}
+
+/** Registers the loaded snapshot store's serialized invalidation hook without loading it early. */
+export function registerChangeRequestSnapshotInvalidator(next: SnapshotInvalidator) {
+  snapshotInvalidator = next
+  return () => {
+    if (snapshotInvalidator === next) snapshotInvalidator = null
+  }
+}
+
+/**
+ * Invalidates persisted/in-memory Pull requests list snapshots without loading the lazy module.
+ * Delegates to the loaded store when instantiated so disk removal serializes onto its write queue;
+ * otherwise removes the persisted file directly so a subsequent restart cannot reload it.
+ */
+export function bumpChangeRequestCredentialEpoch() {
+  credentialEpoch += 1
+  if (snapshotInvalidator !== null) {
+    snapshotInvalidator()
+    return
+  }
+  if (cacheDirectory === null) return
+  const file = platformPath().join(cacheDirectory, CHANGE_REQUEST_LIST_CACHE_FILE)
+  void runPlatformEffect(FileSystem.FileSystem.use((fs) => fs.remove(file, { force: true }))).catch(
+    () => undefined,
+  )
+}
+
+/** The Session Host's state directory for the Pull requests list snapshot, or null outside Host. */
+export function changeRequestListCacheDirectory() {
+  return cacheDirectory
+}
+
 function installChangeRequestProjectPaths(next: ProjectPaths) {
   projectPaths = next
   return () => {
     if (projectPaths === next) projectPaths = null
+  }
+}
+
+function resolvedStateDirectory() {
+  try {
+    return sessionHostStateRoot(appPaths.userData())
+  } catch {
+    return null
   }
 }
 
@@ -147,10 +202,13 @@ export const installChangeRequestPageSources = Effect.gen(function* () {
       ),
     ),
   )
+  const previousDirectory = cacheDirectory
+  cacheDirectory = resolvedStateDirectory()
   const publisher = createChangeRequestEventPublisher(publishSessionHostEvent)
   const releaseChanges = changeRequestService().onAnyChange(publisher.onChange)
   yield* Effect.addFinalizer(() =>
     Effect.sync(() => {
+      cacheDirectory = previousDirectory
       releasePaths()
       releaseChanges()
       publisher.stop()

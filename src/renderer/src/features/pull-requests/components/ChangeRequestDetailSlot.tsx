@@ -15,8 +15,11 @@ export interface ChangeRequestDetailSlotProps {
   readonly onOpenCopy: (url: string) => void
 }
 
+/** Shared loader for the detail chunk, reused by both `lazy()` and row hover/focus prefetch. */
+export const preloadChangeRequestDetail = () => import('@/features/change-request-detail')
+
 const ChangeRequestDetail = lazy(() =>
-  import('@/features/change-request-detail').then((module) => ({
+  preloadChangeRequestDetail().then((module) => ({
     default: module.ChangeRequestDetail,
   })),
 )

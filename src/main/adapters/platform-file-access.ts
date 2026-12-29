@@ -111,6 +111,11 @@ export function writeFileAtomically(filePath: string, text: string, options: Tem
   )
 }
 
+/** Removes `filePath` when present; ignores missing files. */
+export function removeFileIfPresent(filePath: string) {
+  return FileSystem.FileSystem.use((fs) => fs.remove(filePath, { force: true }))
+}
+
 const OWNER_EXECUTE = 0o100
 const GROUP_EXECUTE = 0o010
 const OTHERS_EXECUTE = 0o001

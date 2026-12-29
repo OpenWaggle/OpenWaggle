@@ -268,4 +268,9 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'main.startup.run.bytes', from: 10_354_688, to: 10_420_224 },
   { name: 'main.startup.mcp.bytes', from: 10_354_688, to: 10_420_224 },
   { name: 'main.startup.modules', from: 5_408, to: 5_424 },
+  // Fast Pull requests page (part of #702, ADR 0108): progressive per-host list queries, cached
+  // last-known refreshing & per-host loading notices, and 100 ms hover/focus preloading for the
+  // page and row detail (all lazy; initial bytes, chat-surface bytes, chat-ready counts, preload,
+  // and main startup/lazy-module budgets are unchanged).
+  { name: 'renderer.assets.files', from: 568, to: 572 },
 ]

@@ -41,6 +41,8 @@ function listsOf(...hosts: readonly string[]) {
     refreshing: false,
     error: null,
     readAt: 0,
+    pendingHosts: [],
+    cachedAt: null,
   }
   const lists: PullRequestLists = {
     review: read,

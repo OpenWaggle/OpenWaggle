@@ -1,6 +1,12 @@
 import type { PullRequestToolBackend } from '../adapters/pi/pull-request-tools/pull-request-tool-context'
 import { createLogger } from '../logger'
-import { changeRequestProjectPaths } from '../session-host/change-request-page-sources'
+import {
+  changeRequestCredentialEpoch,
+  changeRequestListCacheDirectory,
+  changeRequestProjectPaths,
+  registerChangeRequestSnapshotInvalidator,
+} from '../session-host/change-request-page-sources'
+import { createChangeRequestListSnapshotStore } from '../services/source-control/change-request-list-snapshot-store'
 import type {
   ChangeRequestPageBackend,
   ChangeRequestProjectRepository,
@@ -58,6 +64,13 @@ const catalogue = createProjectCatalogue({
   concurrency: PROJECT_RESOLUTION_CONCURRENCY,
 })
 
+/** One persisted/in-memory last-known list snapshot store shared across windows and reads. */
+const listSnapshot = createChangeRequestListSnapshotStore({
+  directory: changeRequestListCacheDirectory,
+  credentialEpoch: changeRequestCredentialEpoch,
+})
+registerChangeRequestSnapshotInvalidator(listSnapshot.invalidate)
+
 /**
  * The live backend of the page's reads and writes, over the service the tools use. `hosts` is the
  * answer the routing already read for this call; without it the backend reads them itself.
@@ -72,6 +85,7 @@ export function liveChangeRequestPageBackend(
     hosts: hosts === null ? liveHosts : async () => hosts,
     projects: catalogue.projects,
     projectOf: catalogue.projectOf,
+    listSnapshot,
   }
   return backend
 }

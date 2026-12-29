@@ -25,9 +25,19 @@ export function changeRequestOpenDestinationQueryOptions(projectPath: string | n
 }
 
 /**
+ * Clears Pull requests page queries (defined without importing the lazy page's keys file) so
+ * credential or host configuration changes never flash an older account's rows or counts.
+ */
+function clearChangeRequestPageQueries(queryClient: QueryClient) {
+  queryClient.removeQueries({ queryKey: ['changeRequestCachedList'] })
+  queryClient.removeQueries({ queryKey: ['changeRequestList'] })
+  return queryClient.resetQueries({ queryKey: ['changeRequestFigure'] })
+}
+
+/**
  * Applies one source-control configuration change, then refreshes everything it can change:
- * hosts, open destinations, and any open Change request inspector. VCS status is not a query;
- * callers that show it refresh it themselves.
+ * hosts, open destinations, and any open Change request inspector or Pull requests page. VCS
+ * status is not a query; callers that show it refresh it themselves.
  */
 export async function configureSourceControl(
   queryClient: QueryClient,
@@ -38,6 +48,7 @@ export async function configureSourceControl(
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.sourceControl }),
       queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestPanels }),
+      clearChangeRequestPageQueries(queryClient),
     ])
   }
   return result
@@ -45,14 +56,15 @@ export async function configureSourceControl(
 
 /**
  * A saved token changes which credential a host uses, so the hosts list is read again, and so is
- * every open change-request panel: one that showed the old credential's refusal reads with the
- * new one.
+ * every open change-request panel and Pull requests list: one that showed the old credential's
+ * refusal or rows reads with the new one.
  */
 async function afterTokenChange(queryClient: QueryClient, result: SourceControlConfigureResult) {
   if (result.ok) {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.sourceControlHosts }),
       queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestPanels }),
+      clearChangeRequestPageQueries(queryClient),
     ])
   }
   return result

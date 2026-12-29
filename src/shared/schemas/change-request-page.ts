@@ -134,9 +134,12 @@ export const changeRequestLinkedSessionKeysSchema = Schema.Array(
 ).pipe(Schema.check(SchemaCheck.maxItems(MAX_LINKED_SESSION_KEYS)))
 
 /**
- * How a window reads a request, the list or the figure: `fresh` drops the Host's cached answer
- * (10 s) first, for the page's Refresh. Absent reads through the cache.
+ * How a window reads a request, the list or the figure: `fresh` reads past the Host's 10 s cache
+ * (the page's Refresh), `cached` returns the Host's last-known list without asking providers, and
+ * `host` reads one host of the query while keeping the full connected set for synced-head rules.
  */
 export const changeRequestReadOptionsSchema = Schema.Struct({
   fresh: Schema.optionalKey(Schema.Literal(true)),
+  cached: Schema.optionalKey(Schema.Literal(true)),
+  host: Schema.optionalKey(hostName),
 })

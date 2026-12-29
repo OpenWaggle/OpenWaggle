@@ -4,6 +4,7 @@ import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
+import { usePullRequestRowPrefetch } from '../hooks/usePullRequestRowPrefetch'
 import type { PullRequestRowData } from '../lib/pull-request-synced-rows'
 import {
   providerMark,
@@ -161,6 +162,7 @@ export function PullRequestRow({
   readonly onFocus: (url: string) => void
 }) {
   const state = rowState(row.state)
+  const prefetch = usePullRequestRowPrefetch(row.url, selected)
   return (
     <div
       className={cn(
@@ -168,6 +170,10 @@ export function PullRequestRow({
         OTHER_COPY_ANCHOR_SCOPE,
         selected ? 'bg-bg-active' : 'hover:bg-bg-hover',
       )}
+      onPointerEnter={prefetch.onPointerEnter}
+      onPointerLeave={prefetch.onPointerLeave}
+      onFocus={prefetch.onFocus}
+      onBlur={prefetch.onBlur}
     >
       <Button
         variant="unstyled"

@@ -21,6 +21,8 @@ const read = {
   refreshing: false,
   error: null,
   readAt: 0,
+  pendingHosts: [],
+  cachedAt: null,
 }
 const LISTS: PullRequestLists = {
   review: read,

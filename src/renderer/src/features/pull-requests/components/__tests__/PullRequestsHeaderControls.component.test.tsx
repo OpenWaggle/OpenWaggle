@@ -21,7 +21,14 @@ vi.mock('@/queries/change-request-refresh', () => ({
 }))
 
 const URL_OPEN = 'https://github.com/octo/app/pull/7'
-const read = { result: null, refreshing: false, error: null, readAt: 0 }
+const read = {
+  result: null,
+  refreshing: false,
+  error: null,
+  readAt: 0,
+  pendingHosts: [],
+  cachedAt: null,
+}
 const LISTS: PullRequestLists = {
   review: read,
   mine: read,

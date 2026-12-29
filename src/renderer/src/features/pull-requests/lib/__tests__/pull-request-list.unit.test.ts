@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { pullRequestListContent, type ViewRead } from '../pull-request-list-content'
+import {
+  cachedListReadAt,
+  pendingListHosts,
+  pullRequestListContent,
+  type ViewRead,
+} from '../pull-request-list-content'
 import {
   groupCountLabel,
   groupCountWords,
@@ -139,6 +144,94 @@ describe('pullRequestListContent', () => {
       [],
       [],
     ])
+  })
+
+  it('shows answered groups immediately on All while sibling views are still loading', () => {
+    const content = pullRequestListContent(
+      'all',
+      {
+        'review-requested': read(pageList(hostRows([pageRow(1)]))),
+        mine: read(null),
+        involved: read(null),
+      },
+      false,
+    )
+
+    expect(content.kind).toBe('groups')
+    if (content.kind !== 'groups') return
+    expect(content.groups.map((group) => group.view)).toEqual(['review-requested'])
+    expect(content.pendingViews).toEqual(['mine', 'involved'])
+  })
+
+  it('reports oldest cachedAt and distinct pending hosts across active views', () => {
+    const reads = {
+      'review-requested': {
+        result: pageList(hostRows([pageRow(1)])),
+        error: null,
+        cachedAt: 2_000,
+        pendingHosts: ['github.com'],
+      },
+      mine: {
+        result: pageList(hostRows([pageRow(2)])),
+        error: null,
+        cachedAt: 1_000,
+        pendingHosts: ['github.com', 'gitlab.example.test'],
+      },
+      involved: { result: null, error: null, cachedAt: null, pendingHosts: [] },
+    }
+    expect(cachedListReadAt('all', reads)).toBe(1_000)
+    expect(cachedListReadAt('review-requested', reads)).toBe(2_000)
+    expect(pendingListHosts('all', reads)).toEqual(['github.com', 'gitlab.example.test'])
+  })
+
+  it('stays loading when a faster host answers empty while a slower host is still pending', () => {
+    const reads = {
+      'review-requested': {
+        result: pageList(hostRows([])),
+        error: null,
+        pendingHosts: ['source.tanstack.com'],
+      },
+      mine: {
+        result: pageList(hostRows([])),
+        error: null,
+        pendingHosts: ['source.tanstack.com'],
+      },
+      involved: {
+        result: pageList(hostRows([])),
+        error: null,
+        pendingHosts: ['source.tanstack.com'],
+      },
+    }
+    expect(pullRequestListContent('all', reads, false)).toEqual({ kind: 'loading' })
+    expect(pullRequestListContent('mine', reads, false)).toEqual({ kind: 'loading' })
+  })
+
+  it('surfaces the first IPC error without pushing a second errored view into pendingViews or hiding behind empty', () => {
+    const first = new Error('Host gone')
+    const second = new Error('Second failure')
+    expect(
+      pullRequestListContent(
+        'all',
+        {
+          'review-requested': read(null, first),
+          mine: read(null, second),
+          involved: read(pageList(hostRows([]))),
+        },
+        false,
+      ),
+    ).toEqual({ kind: 'error', error: first })
+
+    expect(
+      pullRequestListContent(
+        'all',
+        {
+          'review-requested': read(pageList(hostRows([]))),
+          mine: read(null, first),
+          involved: read(pageList(hostRows([]))),
+        },
+        false,
+      ),
+    ).toEqual({ kind: 'error', error: first })
   })
 })
 
