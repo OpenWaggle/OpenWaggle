@@ -47,8 +47,6 @@ describe('buildSidebarProjectGroups Worker exclusion (ADR 0051)', () => {
     makeWorker('pinned', UPDATED_AT_OLD),
   ]
   const input = {
-    currentProjectPath: '/repo/current',
-    recentProjects: [],
     sortMode: 'recent' as const,
     sessions,
     pinnedSessionIds: ['pinned'],
@@ -81,10 +79,9 @@ describe('buildSidebarProjectGroups Worker exclusion (ADR 0051)', () => {
 })
 
 describe('buildSidebarProjectGroups', () => {
-  it('groups Pi session summaries under current and recent project sections', () => {
+  it('groups sessions by project and includes a sessionless project only while a draft targets it', () => {
     const grouped = buildSidebarProjectGroups({
-      currentProjectPath: '/repo/current',
-      recentProjects: ['/repo/empty', '/repo/other'],
+      draftProjectPath: '/repo/empty',
       sortMode: 'recent',
       sessions: [
         makeSession('one', 'Current new', '/repo/current', UPDATED_AT_NEW),
@@ -107,10 +104,33 @@ describe('buildSidebarProjectGroups', () => {
     expect(grouped.projects[2]?.sessions).toEqual([])
   })
 
+  it('hides projects with no unpinned sessions when no draft targets them', () => {
+    const grouped = buildSidebarProjectGroups({
+      draftProjectPath: null,
+      sortMode: 'recent',
+      sessions: [makeSession('one', 'Pinned only', '/repo/all-pinned', UPDATED_AT_NEW)],
+      pinnedSessionIds: ['one'],
+    })
+
+    expect(grouped.projects).toEqual([])
+  })
+
+  it('keeps an all-pinned project visible while an unsent draft targets it', () => {
+    const grouped = buildSidebarProjectGroups({
+      draftProjectPath: '/repo/all-pinned',
+      sortMode: 'recent',
+      sessions: [makeSession('one', 'Pinned only', '/repo/all-pinned', UPDATED_AT_NEW)],
+      pinnedSessionIds: ['one'],
+    })
+
+    expect(grouped.projects.map((project) => project.projectPath)).toEqual(['/repo/all-pinned'])
+    expect(grouped.projects[0]?.sessions).toEqual([])
+    expect(grouped.projects[0]?.hoistedPinnedCount).toBe(1)
+  })
+
   it('orders projects by newest first-session timestamp without promoting the selected project', () => {
     const grouped = buildSidebarProjectGroups({
-      currentProjectPath: '/repo/current',
-      recentProjects: ['/repo/sessionless'],
+      draftProjectPath: '/repo/sessionless',
       sortMode: 'recent',
       sessions: [
         makeSession('current', 'Current project', '/repo/current', UPDATED_AT_NEW, 30),
@@ -127,10 +147,8 @@ describe('buildSidebarProjectGroups', () => {
     ])
   })
 
-  it('keeps session-only projects visible when they are not recent projects', () => {
+  it('keeps session-only projects visible', () => {
     const grouped = buildSidebarProjectGroups({
-      currentProjectPath: null,
-      recentProjects: [],
       sortMode: 'recent',
       sessions: [
         makeSession('one', 'Older project', '/repo/old', UPDATED_AT_OLD, 20),
@@ -146,8 +164,6 @@ describe('buildSidebarProjectGroups', () => {
 
   it('sorts sessions within each project by the selected mode', () => {
     const grouped = buildSidebarProjectGroups({
-      currentProjectPath: '/repo/current',
-      recentProjects: [],
       sortMode: 'name',
       sessions: [
         makeSession('one', 'Zulu', '/repo/current', UPDATED_AT_NEW),
@@ -160,10 +176,9 @@ describe('buildSidebarProjectGroups', () => {
     expect(grouped.projects[0]?.sessions.map((session) => session.title)).toEqual(['Alpha', 'Zulu'])
   })
 
-  it('orders projects A->Z by name, sessionless ones included, when sorting by name', () => {
+  it('orders projects A->Z by name, a draft-only project included, when sorting by name', () => {
     const grouped = buildSidebarProjectGroups({
-      currentProjectPath: '/work/OpenWaggle',
-      recentProjects: ['/work/DTD', '/work/club-pi-extensions'],
+      draftProjectPath: '/work/DTD',
       sortMode: 'name',
       sessions: [
         makeSession('one', 'Session', '/work/OpenWaggle', UPDATED_AT_NEW, 40),
@@ -175,7 +190,6 @@ describe('buildSidebarProjectGroups', () => {
 
     expect(grouped.projects.map((project) => project.projectPath)).toEqual([
       '/work/CLUB',
-      '/work/club-pi-extensions',
       '/work/derkit',
       '/work/DTD',
       '/work/gosafe',
@@ -185,8 +199,6 @@ describe('buildSidebarProjectGroups', () => {
 
   it('sorts projects by the name the sidebar shows, a rename included', () => {
     const grouped = buildSidebarProjectGroups({
-      currentProjectPath: null,
-      recentProjects: [],
       sortMode: 'name',
       projectLabel: (path) => (path === '/repo/zeta' ? 'Alpha app' : path.slice('/repo/'.length)),
       sessions: [
@@ -203,8 +215,7 @@ describe('buildSidebarProjectGroups', () => {
 
   it('orders projects and sessions Z->A when sorting by name descending', () => {
     const grouped = buildSidebarProjectGroups({
-      currentProjectPath: null,
-      recentProjects: ['/work/DTD'],
+      draftProjectPath: '/work/DTD',
       sortMode: 'name-desc',
       sessions: [
         makeSession('one', 'Alpha', '/work/CLUB', UPDATED_AT_NEW, 30),
@@ -221,10 +232,9 @@ describe('buildSidebarProjectGroups', () => {
     expect(grouped.projects[2]?.sessions.map((session) => session.title)).toEqual(['Zulu', 'Alpha'])
   })
 
-  it('orders projects oldest first, sessionless ones last, when sorting oldest first', () => {
+  it('orders projects oldest first, a draft-only project last, when sorting oldest first', () => {
     const grouped = buildSidebarProjectGroups({
-      currentProjectPath: '/repo/current',
-      recentProjects: ['/repo/sessionless'],
+      draftProjectPath: '/repo/sessionless',
       sortMode: 'oldest',
       sessions: [
         makeSession('current-new', 'Newer', '/repo/current', UPDATED_AT_NEW, 30),
@@ -248,8 +258,6 @@ describe('buildSidebarProjectGroups', () => {
 
   it('does not expose projectless sessions as a global Chats section', () => {
     const grouped = buildSidebarProjectGroups({
-      currentProjectPath: null,
-      recentProjects: [],
       sortMode: 'recent',
       sessions: [makeSession('one', 'Projectless', null, UPDATED_AT_NEW)],
     })
@@ -259,12 +267,6 @@ describe('buildSidebarProjectGroups', () => {
 })
 
 describe('a project group carries every session it owns', () => {
-  /*
-   * `sessions` is what the tree renders: pinned rows hoisted out and hidden Workers left out.
-   * A project-wide action must not act on that subset. Archiving from the project menu offered the
-   * visible count and archived only those, and a project whose sessions were all pinned reported
-   * nothing to archive at all.
-   */
   it('keeps the sessions left out of the rendered rows', () => {
     const visible = [makeSession('a', 'Session a', '/repo', 3)]
     const everything = [
@@ -275,8 +277,6 @@ describe('a project group carries every session it owns', () => {
 
     const groups = buildSidebarProjectGroups({
       sessions: visible,
-      currentProjectPath: '/repo',
-      recentProjects: [],
       sortMode: 'recent',
       allSessions: everything,
     })
@@ -286,34 +286,11 @@ describe('a project group carries every session it owns', () => {
     expect(group?.allSessions).toHaveLength(3)
   })
 
-  it('keeps the pinned sessions hoisted out of the rendered rows', () => {
-    const everything = [
-      makeSession('a', 'Session a', '/repo', 2),
-      makeSession('b', 'Session b', '/repo', 1),
-    ]
-
-    const groups = buildSidebarProjectGroups({
-      sessions: everything,
-      currentProjectPath: '/repo',
-      recentProjects: [],
-      sortMode: 'recent',
-      pinnedSessionIds: ['a', 'b'],
-      allSessions: everything,
-    })
-
-    const group = groups.projects.find((candidate) => candidate.projectPath === '/repo')
-    // Every row is pinned away, so the group renders nothing but still owns both sessions.
-    expect(group?.sessions).toHaveLength(0)
-    expect(group?.allSessions).toHaveLength(2)
-  })
-
   it('falls back to the rendered sessions when no unfiltered list is given', () => {
     const rendered = [makeSession('a', 'Session a', '/repo', 1)]
 
     const groups = buildSidebarProjectGroups({
       sessions: rendered,
-      currentProjectPath: '/repo',
-      recentProjects: [],
       sortMode: 'recent',
     })
 

@@ -34,6 +34,7 @@ export function useGlobalCommandActions() {
   const requestChatCommand = useUIStore((state) => state.requestChatCommand)
   const setLastRightSidebarPanel = useUIStore((state) => state.setLastRightSidebarPanel)
   const openFeedbackModal = useUIStore((state) => state.openFeedbackModal)
+  const openNewSessionModal = useUIStore((state) => state.openNewSessionModal)
   const toggleSidebar = useUIStore((state) => state.toggleSidebar)
   const {
     toggleTerminal,
@@ -179,6 +180,7 @@ export function useGlobalCommandActions() {
     openBuiltInPanel,
     openCommandSurface,
     openFeedbackModal,
+    openNewSessionModal,
     requestSessionCommand,
     routeToSession,
     prefetchSession: prefetchSessionById,

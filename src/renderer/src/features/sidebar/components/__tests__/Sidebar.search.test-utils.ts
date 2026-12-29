@@ -149,5 +149,5 @@ export function typeQuery(query: string) {
 }
 
 export function openSearch() {
-  fireEvent.click(screen.getByRole('button', { name: 'Search' }))
+  searchField().focus()
 }

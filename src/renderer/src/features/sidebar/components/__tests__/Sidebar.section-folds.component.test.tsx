@@ -90,7 +90,7 @@ describe('folding Projects and Chats from their headings', () => {
     expect(useSidebarViewStore.getState().projectsFolded).toBe(true)
     // A folded heading keeps its controls.
     expect(
-      within(region('Projects')).getByRole('button', { name: 'Open project folder' }),
+      within(region('Projects')).getByRole('button', { name: 'Projects options' }),
     ).toBeInTheDocument()
 
     fireEvent.click(foldButton('Projects'))
@@ -196,9 +196,9 @@ describe('the height a fold frees, measured', () => {
   })
 
   /*
-   * At 600px: Pages 26 + 6 × 28 = 194, no Pinned. Open, Chats is its default five rows (160px)
-   * and the handle sits between the two sections. With Projects folded, Chats has 600 − 194 − 26
-   * − 26 = 354px and no handle.
+   * At 600px: Pages 26 + 6 × 28 = 194, Toolbar 44, no Pinned. Open, Chats is its default five
+   * rows (160px) and the handle sits between the two sections. With Projects folded, Chats has
+   * 600 − 194 − 44 − 26 − 26 = 310px and no handle.
    */
   it.each(['projects-first', 'chats-first'] as const)(
     'gives Chats the room folded Projects frees, %s',
@@ -219,7 +219,7 @@ describe('the height a fold frees, measured', () => {
 
       fireEvent.click(foldButton('Projects'))
 
-      expect(chatsScroller()).toHaveStyle({ maxHeight: '354px' })
+      expect(chatsScroller()).toHaveStyle({ maxHeight: '310px' })
       expect(handle()).toBeNull()
 
       fireEvent.click(foldButton('Projects'))

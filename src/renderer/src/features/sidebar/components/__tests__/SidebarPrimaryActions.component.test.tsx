@@ -1,24 +1,25 @@
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useSidebarFilterStore } from '../../state/sidebar-filter-store'
-import { SidebarPrimaryActions } from '../SidebarNavigation'
+import { SidebarToolbar } from '../SidebarNavigation'
 
-function shortcutHint(label: string) {
-  const action = screen.getByRole('button', { name: label })
-  return action.querySelector('[data-qa="sidebar-kb"]')?.textContent
-}
-
-/** The actions with the search store's query and chip, as the sidebar wires them. */
-function ConnectedActions() {
+/** The toolbar wired to the search store, as the sidebar wires it. */
+function ConnectedToolbar({
+  onNewSession = vi.fn(),
+  onOpenProject = vi.fn(),
+}: {
+  readonly onNewSession?: (event: React.MouseEvent<HTMLButtonElement>) => void
+  readonly onOpenProject?: () => void
+}) {
   const query = useSidebarFilterStore((state) => state.query)
   const activeState = useSidebarFilterStore((state) => state.activeState)
   const setQuery = useSidebarFilterStore((state) => state.setQuery)
   return (
-    <SidebarPrimaryActions
-      onNewSession={vi.fn()}
-      onNewChat={vi.fn()}
+    <SidebarToolbar
+      onNewSession={onNewSession}
+      onOpenProject={onOpenProject}
       search={{
         value: query,
         onChange: setQuery,
@@ -34,23 +35,15 @@ function ConnectedActions() {
   )
 }
 
-function renderActions() {
-  render(<ConnectedActions />)
-}
-
 function onPlatform(userAgent: string) {
   vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent)
 }
 
-/**
- * New chat shows the keys its command is bound to now. New session keeps showing its default
- * Mod+N, spelled for the platform, as it always has.
- */
-describe('SidebarPrimaryActions', () => {
+const searchField = () => screen.getByRole('combobox', { name: 'Search sessions' })
+
+describe('SidebarToolbar', () => {
   beforeEach(() => {
-    usePreferencesStore.setState({
-      settings: { ...DEFAULT_SETTINGS },
-    })
+    usePreferencesStore.setState({ settings: { ...DEFAULT_SETTINGS } })
     useSidebarFilterStore.setState(useSidebarFilterStore.getInitialState())
   })
 
@@ -58,122 +51,68 @@ describe('SidebarPrimaryActions', () => {
     vi.restoreAllMocks()
   })
 
-  it('names the default keys as macOS spells them', () => {
+  it('shows the Search input with platform shortcut hint alongside New session and Open project folder', () => {
     onPlatform('Macintosh')
-    renderActions()
+    const { unmount } = render(<ConnectedToolbar />)
 
-    expect(shortcutHint('New session')).toBe('⌘N')
-    expect(shortcutHint('New chat')).toBe('⌘⌥N')
-    expect(shortcutHint('Search')).toBe('⌘F')
-  })
+    expect(searchField()).toBeInTheDocument()
+    expect(document.querySelector('[data-qa="sidebar-kb"]')?.textContent).toBe('⌘F')
+    expect(screen.getByRole('button', { name: 'New session' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open project folder' })).toBeInTheDocument()
+    unmount()
 
-  it('names the default keys as Windows and Linux spell them', () => {
     onPlatform('Linux')
-    renderActions()
-
-    expect(shortcutHint('New session')).toBe('Ctrl + N')
-    expect(shortcutHint('New chat')).toBe('Ctrl + Alt + N')
-    expect(shortcutHint('Search')).toBe('Ctrl + F')
+    render(<ConnectedToolbar />)
+    expect(document.querySelector('[data-qa="sidebar-kb"]')?.textContent).toBe('Ctrl + F')
   })
 
-  it('follows a rebound New chat, and keeps Mod+N on New session', () => {
-    onPlatform('Macintosh')
-    usePreferencesStore.setState({
-      settings: {
-        ...DEFAULT_SETTINGS,
-        shortcutBindings: {
-          ...DEFAULT_SETTINGS.shortcutBindings,
-          'chat.new': { key: 'T', mod: true },
-          'chats.new': { key: 'K', mod: true, shift: true },
-        },
-      },
-    })
-    renderActions()
-
-    expect(shortcutHint('New session')).toBe('⌘N')
-    expect(shortcutHint('New chat')).toBe('⌘⇧K')
-    expect(within(screen.getByRole('button', { name: 'New chat' })).queryByText('⌥⌘N')).toBeNull()
-  })
-
-  it('shows no keys for New chat when it has no shortcut', () => {
-    usePreferencesStore.setState({
-      settings: {
-        ...DEFAULT_SETTINGS,
-        shortcutBindings: { ...DEFAULT_SETTINGS.shortcutBindings, 'chats.new': null },
-      },
-    })
-    renderActions()
-
-    expect(shortcutHint('New chat')).toBeUndefined()
-  })
-})
-
-const searchField = () => screen.queryByRole('combobox', { name: 'Search sessions' })
-
-/** Search is a row until it is pressed, then the field in its place (ADR 0093, decision 10). */
-describe('the Search row', () => {
-  beforeEach(() => {
-    usePreferencesStore.setState({ settings: { ...DEFAULT_SETTINGS } })
-    useSidebarFilterStore.setState(useSidebarFilterStore.getInitialState())
-  })
-
-  it('is a row, not a field, until it is pressed', () => {
-    renderActions()
-
-    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
-    expect(searchField()).toBeNull()
-  })
-
-  it('becomes the field in place, focused, and the field holds the search', () => {
-    renderActions()
-
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-
-    const field = searchField()
-    expect(field).toHaveFocus()
-    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull()
-    fireEvent.change(field ?? document.body, { target: { value: 'alpha' } })
-    expect(useSidebarFilterStore.getState().query).toBe('alpha')
-  })
-
-  it('opens from Mod+F, through the focus request the shortcut makes', () => {
-    renderActions()
+  it('focuses the Search input on Mod+F and clears it with Escape or the clear button', () => {
+    render(<ConnectedToolbar />)
 
     act(() => useSidebarFilterStore.getState().requestFocus())
-
     expect(searchField()).toHaveFocus()
+
+    fireEvent.change(searchField(), { target: { value: 'alpha' } })
+    expect(useSidebarFilterStore.getState().query).toBe('alpha')
+    expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect(useSidebarFilterStore.getState().query).toBe('')
+    expect(searchField()).toHaveFocus()
+
+    fireEvent.change(searchField(), { target: { value: 'beta' } })
+    fireEvent.keyDown(searchField(), { key: 'Escape' })
+    expect(useSidebarFilterStore.getState().query).toBe('')
+    expect(searchField()).not.toHaveFocus()
   })
 
-  it('Escape clears the query and chip and puts the row back with focus on it', () => {
-    renderActions()
+  it('Escape clears both the query and an active state chip and blurs the input', () => {
+    render(<ConnectedToolbar />)
+
     act(() => useSidebarFilterStore.getState().toggleState('error'))
-    fireEvent.change(searchField() ?? document.body, { target: { value: 'alpha' } })
+    expect(searchField()).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Clear search' })).toBeInTheDocument()
 
-    fireEvent.keyDown(searchField() ?? document.body, { key: 'Escape' })
+    fireEvent.change(searchField(), { target: { value: 'alpha' } })
+    fireEvent.keyDown(searchField(), { key: 'Escape' })
 
-    expect(searchField()).toBeNull()
-    expect(screen.getByRole('button', { name: 'Search' })).toHaveFocus()
+    expect(searchField()).not.toHaveFocus()
     expect(useSidebarFilterStore.getState()).toMatchObject({
       activeState: null,
       query: '',
-      searchOpen: false,
     })
   })
 
-  it('puts the row back when an empty field loses focus, and keeps a field with a query or chip', () => {
-    renderActions()
-    fireEvent.click(screen.getByRole('button', { name: 'Search' }))
-    fireEvent.change(searchField() ?? document.body, { target: { value: 'alpha' } })
+  it('forwards New session clicks (including shiftKey) and Open project folder clicks', () => {
+    const onNewSession = vi.fn()
+    const onOpenProject = vi.fn()
+    render(<ConnectedToolbar onNewSession={onNewSession} onOpenProject={onOpenProject} />)
 
-    fireEvent.blur(searchField() ?? document.body)
-    expect(searchField()).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'New session' }), { shiftKey: true })
+    expect(onNewSession).toHaveBeenCalledOnce()
+    expect(onNewSession.mock.calls[0]?.[0]?.shiftKey).toBe(true)
 
-    fireEvent.change(searchField() ?? document.body, { target: { value: '' } })
-    fireEvent.blur(searchField() ?? document.body)
-    expect(searchField()).toBeNull()
-
-    act(() => useSidebarFilterStore.getState().toggleState('working'))
-    fireEvent.blur(searchField() ?? document.body)
-    expect(searchField()).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Open project folder' }))
+    expect(onOpenProject).toHaveBeenCalledOnce()
   })
 })

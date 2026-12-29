@@ -221,19 +221,19 @@ describe('Sidebar project actions', () => {
     expect(document.querySelector('[data-page="memory"]')?.closest('[inert]')).toBe(sidebarWrapper)
   })
 
-  it('starts a draft for a project from the hover new-session action', async () => {
+  it('omits per-project + buttons, opens the New session modal on click, and starts a draft on Shift+click', async () => {
     render(<Sidebar />)
 
-    fireEvent.click(screen.getByRole('button', { name: /new session in openwaggle/i }))
-
+    expect(screen.queryByRole('button', { name: /new session in openwaggle/i })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'New session' }))
+    expect(useUIStore.getState().newSessionModalOpen).toBe(true)
+    fireEvent.click(screen.getByRole('button', { name: 'New session' }), { shiftKey: true })
     await waitFor(() => {
       expect(useChatStore.getState().activeSessionId).toBeNull()
       expect(useChatStore.getState().draftSession).toEqual({ projectPath: PROJECT_PATH })
-      expect(usePreferencesStore.getState().settings.projectPath).toBe(PROJECT_PATH)
       expect(navigateMock).toHaveBeenCalledWith({ to: '/' })
     })
     const draftRow = screen.getByRole('button', { name: /draft session in openwaggle/i })
-    expect(draftRow).toBeInTheDocument()
     expect(draftRow).toHaveClass('w-full', 'bg-bg-active')
     expect(draftRow).not.toHaveClass('mx-2')
   })

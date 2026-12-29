@@ -155,8 +155,6 @@ describe('hoisting Pinned sessions out of project groups', () => {
   it('removes pinned sessions from their group and counts them', () => {
     const groups = buildSidebarProjectGroups({
       sessions,
-      currentProjectPath: null,
-      recentProjects: [],
       sortMode: 'recent',
       pinnedSessionIds: ['a'],
     })
@@ -166,40 +164,31 @@ describe('hoisting Pinned sessions out of project groups', () => {
     expect(one?.hoistedPinnedCount).toBe(1)
   })
 
-  it('keeps a project whose every session is pinned, with a hoisted count', () => {
+  it('hides a project whose every session is pinned when no draft targets it', () => {
     const groups = buildSidebarProjectGroups({
       sessions,
-      currentProjectPath: null,
-      recentProjects: [],
       sortMode: 'recent',
       pinnedSessionIds: ['solo'],
     })
     const two = groups.projects.find((group) => group.projectPath === '/repo/two')
 
-    expect(two).toBeDefined()
-    expect(two?.sessions).toStrictEqual([])
-    expect(two?.hoistedPinnedCount).toBe(1)
+    expect(two).toBeUndefined()
   })
 
-  it('does not reorder projects when a session is pinned', () => {
+  it('does not reorder remaining projects when a session is pinned', () => {
     const order = (pinnedSessionIds: readonly string[]) =>
       buildSidebarProjectGroups({
         sessions,
-        currentProjectPath: null,
-        recentProjects: [],
         sortMode: 'recent',
         pinnedSessionIds,
       }).projects.map((group) => group.projectPath)
 
     expect(order(['a'])).toStrictEqual(order([]))
-    expect(order(['solo'])).toStrictEqual(order([]))
   })
 
   it('reports no hoisting when nothing is pinned', () => {
     const groups = buildSidebarProjectGroups({
       sessions,
-      currentProjectPath: null,
-      recentProjects: [],
       sortMode: 'recent',
     })
 

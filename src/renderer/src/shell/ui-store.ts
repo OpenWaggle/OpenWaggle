@@ -83,6 +83,7 @@ interface UIState {
   commandSurface: CommandSurface
   chatCommandRequest: ChatCommandRequest | null
   feedbackModalOpen: boolean
+  newSessionModalOpen: boolean
   feedbackErrorContext: AgentErrorInfo | null
   feedbackCooldownActive: boolean
   githubStarPromptPhase: GitHubStarPromptPhase
@@ -117,6 +118,8 @@ interface UIState {
   clearChatCommandRequest: (id: number) => void
   openFeedbackModal: (errorContext?: AgentErrorInfo) => void
   closeFeedbackModal: () => void
+  openNewSessionModal: () => void
+  closeNewSessionModal: () => void
   startFeedbackCooldown: () => void
   setGitHubStarPromptPhase: (phase: GitHubStarPromptPhase) => void
   setLastRightSidebarPanel: (panel: RightSidebarPanel) => void
@@ -155,6 +158,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   commandSurface: null,
   chatCommandRequest: null,
   feedbackModalOpen: false,
+  newSessionModalOpen: false,
   feedbackErrorContext: null,
   feedbackCooldownActive: false,
   githubStarPromptPhase: 'hidden',
@@ -241,6 +245,14 @@ export const useUIStore = create<UIState>((set, get) => ({
 
   closeFeedbackModal() {
     set({ feedbackModalOpen: false, feedbackErrorContext: null })
+  },
+
+  openNewSessionModal() {
+    set({ newSessionModalOpen: true, commandSurface: null })
+  },
+
+  closeNewSessionModal() {
+    if (get().newSessionModalOpen) set({ newSessionModalOpen: false })
   },
 
   startFeedbackCooldown() {

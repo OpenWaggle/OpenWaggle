@@ -11,8 +11,7 @@ import { queenWorkerAttention } from '../lib/worker-attention'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SidebarChangeRequestReads } from './SidebarChangeRequestReads'
-import { SidebarPrimaryActions, SidebarSettingsButton } from './SidebarNavigation'
-import { SidebarSearchResults } from './SidebarSearchResults'
+import { SidebarSettingsButton } from './SidebarNavigation'
 import { SidebarSections } from './SidebarSections'
 import { SidebarStatusChips } from './SidebarStatusChips'
 import { SidebarTitleBar } from './SidebarTitleBar'
@@ -99,26 +98,12 @@ export function Sidebar() {
         {/* The whole sidebar never scrolls: each section scrolls inside itself (ADR 0093). */}
         <div {...focus} className="flex min-h-0 flex-1 flex-col">
           <SidebarTitleBar isFullscreen={controller.isFullscreen} />
-          <SidebarPrimaryActions
-            onNewSession={controller.handleNewSession}
-            onNewChat={controller.handleNewChat}
-            search={search.field}
+          <SidebarSections
+            controller={controller}
+            actions={actions}
+            renderState={renderState}
+            search={search}
           />
-          {/* While a query or a chip is set, one ranked list takes the sections' place (ADR 0093). */}
-          {controller.search.active ? (
-            <SidebarSearchResults
-              results={controller.search.results}
-              listbox={search.listbox}
-              activeSessionId={
-                renderState.activeSessionId ? String(renderState.activeSessionId) : null
-              }
-              displayProjectName={controller.displayProjectName}
-              sessionActions={actions.session}
-              paging={{ hasMore: controller.search.hasMore, loadMore: controller.search.loadMore }}
-            />
-          ) : (
-            <SidebarSections controller={controller} actions={actions} renderState={renderState} />
-          )}
         </div>
         <SidebarStatusChips
           counts={controller.chipCounts}

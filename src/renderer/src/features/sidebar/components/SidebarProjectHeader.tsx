@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronRight, Folder, MoreHorizontal, Plus } from 'lucide-react'
+import { ChevronDown, ChevronRight, Folder, MoreHorizontal } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -257,15 +257,6 @@ export function SidebarProjectHeader({
         )}
       </span>
       <div className="flex shrink-0 items-center gap-px opacity-0 transition-opacity focus-within:opacity-100 group-hover:opacity-100">
-        <Button
-          variant="unstyled"
-          type="button"
-          aria-label={`New session in ${projectLabel}`}
-          onClick={() => actions.newSession(group.projectPath)}
-          className="grid size-5 flex-none place-items-center rounded text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-primary"
-        >
-          <Plus className="size-3" />
-        </Button>
         <DeferredProjectActionsMenu
           group={group}
           projectLabel={projectLabel}

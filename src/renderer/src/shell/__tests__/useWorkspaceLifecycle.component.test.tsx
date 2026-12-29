@@ -74,11 +74,10 @@ describe('useWorkspaceLifecycle', () => {
     expect(useUIStore.getState().commandSurface).toBe('files')
     act(() => runWorkspaceHotkey('Mod+N'))
     expect(useUIStore.getState().commandSurface).toBeNull()
+    expect(useUIStore.getState().newSessionModalOpen).toBe(true)
 
     expect(getWorkspaceTerminalState().groups['session-1']?.panelOpen).toBe(true)
     expect(useUIStore.getState().sidebarOpen).toBe(false)
-    expect(lifecycleMocks.startDraftSession).toHaveBeenCalledWith('/repo')
-    expect(lifecycleMocks.navigate).toHaveBeenCalledWith({ to: '/' })
     expect(lifecycleMocks.toggleDiff).toHaveBeenCalledOnce()
     expect(lifecycleMocks.toggleSessionTree).toHaveBeenCalledOnce()
 

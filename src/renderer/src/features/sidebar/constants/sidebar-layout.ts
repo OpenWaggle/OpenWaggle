@@ -25,6 +25,8 @@ export const SIDEBAR_ROW_PX = {
   heading: 26,
   /** A Pages row, `h-7`. */
   page: 28,
+  /** `SidebarToolbar` between Pages and the session lists, `h-11` (`44px`). */
+  toolbar: 44,
   /** A one-line Session row: flush padding around its 18px title line. */
   sessionOneLine: 30,
   /** A one-line Chat row and the gap under it. */

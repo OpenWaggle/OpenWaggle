@@ -26,6 +26,7 @@ function actions(overrides: Partial<CoreCommandActions> = {}) {
     openBuiltInPanel: vi.fn(),
     openCommandSurface: vi.fn(),
     openFeedbackModal: vi.fn(),
+    openNewSessionModal: vi.fn(),
     requestSessionCommand: vi.fn(),
     routeToSession: vi.fn(),
     prefetchSession: vi.fn(),
@@ -201,10 +202,9 @@ describe('global command core items', () => {
     })
     // A Chat is not in a project, so there is no other project to start in.
     expect(byId('new-session-other-project')?.label).toBe('New session in a project')
-    // Decided in #577: with no project open, New session starts a Chat.
-    expect(byId('new-session')?.description).toBe('Start a chat')
+    expect(byId('new-session')?.description).toBe('Choose a project or start a chat')
     byId('new-session')?.action()
-    expect(commandActions.newSession).toHaveBeenCalledWith(null)
+    expect(commandActions.openNewSessionModal).toHaveBeenCalledOnce()
     byId('search-project-contents')?.action()
     expect(commandActions.openCommandSurface).toHaveBeenCalledWith('content')
   })

@@ -30,8 +30,6 @@ describe('the sidebar Chats group (ADR 0076)', () => {
   it('lists Chats apart from projects, newest first, with pinned ones hoisted', () => {
     const groups = buildSidebarProjectGroups({
       sessions,
-      currentProjectPath: null,
-      recentProjects: [],
       sortMode: 'recent',
       pinnedSessionIds: ['pinned-chat'],
     })

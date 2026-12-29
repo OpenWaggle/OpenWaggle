@@ -22,6 +22,8 @@ export interface SidebarSectionLayoutInput {
   readonly availablePx: number | null
   /** Height of a section heading. */
   readonly headingPx: number
+  /** Height of the single-line Search + actions toolbar below Pages, in px. */
+  readonly toolbarPx?: number
   /** Rows Chats and Pinned keep before Pages folds. */
   readonly squeezedMinRows: number
   readonly pages: {
@@ -95,7 +97,13 @@ function pinnedHeight(input: SidebarSectionLayoutInput, rows: number) {
 function fixedHeight(input: SidebarSectionLayoutInput, chatsResizable: boolean) {
   const { headingPx, chats, projects } = input
   const projectsBodyPx = projects.folded ? 0 : projects.minRows * projects.rowPx
-  return headingPx + (chatsResizable ? chats.handlePx : 0) + headingPx + projectsBodyPx
+  return (
+    (input.toolbarPx ?? 0) +
+    headingPx +
+    (chatsResizable ? chats.handlePx : 0) +
+    headingPx +
+    projectsBodyPx
+  )
 }
 
 /**

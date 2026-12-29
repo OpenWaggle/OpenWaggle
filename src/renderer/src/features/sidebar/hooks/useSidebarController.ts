@@ -9,6 +9,7 @@ import {
   useSessionStore,
   withoutRemovedSessions,
 } from '@/features/sessions/state'
+import { useUIStore } from '@/shell/ui-store'
 import { resolvePinnedDropNeighbours } from '../lib/pinned-sessions'
 import { visibleSectionSessionIds } from '../lib/visible-section'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
@@ -127,11 +128,15 @@ function buildControllerOutput(
     handleArchiveSession: actions.session.archive,
     handleCloneSession: actions.session.clone,
     handleDeleteSession: actions.session.delete,
-    handleNewSession: () => {
-      clearTransientDraftContext()
-      // In the open project; with a Chat open there is none, so it starts a Chat.
-      state.chat.startDraftSession(state.openProjectPath)
-      void state.navigate({ to: '/' })
+    handleNewSession: (event?: React.MouseEvent<HTMLButtonElement>) => {
+      if (event?.shiftKey) {
+        clearTransientDraftContext()
+        // Shift+click skips the project picker and starts in the open project (or a Chat if none).
+        state.chat.startDraftSession(state.openProjectPath)
+        void state.navigate({ to: '/' })
+        return
+      }
+      useUIStore.getState().openNewSessionModal()
     },
     handleNewChat: () => {
       clearTransientDraftContext()
