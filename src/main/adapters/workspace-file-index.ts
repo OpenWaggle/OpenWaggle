@@ -12,6 +12,8 @@ import { loadFastGlob } from './fast-glob/fast-glob'
  * change says the tree changed. It lives beside the watcher in the Session Host (ADR 0079).
  */
 const INDEX_TTL_MS = 30_000
+/** Bound rebuild retries under continuous worker churn so file reads and searches still settle. */
+const MAX_INDEX_GENERATION_RETRIES = 1
 
 interface ProjectFileIndex {
   readonly expiresAt: number
@@ -66,7 +68,10 @@ async function buildProjectIndex(projectRoot: string) {
   return { entries, expiresAt: Date.now() + INDEX_TTL_MS }
 }
 
-export async function projectIndex(projectPath: string) {
+export async function projectIndex(
+  projectPath: string,
+  retriesLeft = MAX_INDEX_GENERATION_RETRIES,
+) {
   const projectRoot = await resolveWorkspaceProjectRoot(projectPath)
   const existing = indexByProject.get(projectRoot)
   if (existing && existing.expiresAt > Date.now()) return { projectRoot, index: existing }
@@ -78,7 +83,9 @@ export async function projectIndex(projectPath: string) {
   try {
     const index = await promise
     if ((indexGenerationByProject.get(projectRoot) ?? 0) !== generation) {
-      return await projectIndex(projectRoot)
+      if (retriesLeft > 0) return await projectIndex(projectRoot, retriesLeft - 1)
+      // Return the freshly built snapshot without caching it stale when active churn keeps invalidating.
+      return { projectRoot, index }
     }
     indexByProject.set(projectRoot, index)
     return { projectRoot, index }

@@ -5,6 +5,7 @@ import { useOpenWorkspaceFile } from '@/features/workspace-files/hooks'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { FileTypeIcon } from '@/shared/ui/icons/FileTypeIcon'
+import { useWorkspaceFileLinkPrefetch } from './ChatDisplayPathContext'
 
 const ICON_SIZE = 12
 
@@ -61,6 +62,7 @@ export function renderTextWithMentions(text: string) {
 function FileReferenceChip({ reference }: { readonly reference: string }) {
   const openWorkspaceFile = useOpenWorkspaceFile()
   const filePath = reference.slice(1)
+  const prefetchHandlers = useWorkspaceFileLinkPrefetch(filePath)
   const slashIndex = filePath.lastIndexOf('/')
   const basename = slashIndex >= 0 ? filePath.slice(slashIndex + 1) : filePath
 
@@ -69,6 +71,10 @@ function FileReferenceChip({ reference }: { readonly reference: string }) {
       variant="unstyled"
       className={`${referenceChipClassName()} hover:bg-accent-fill/20`}
       title={`Open ${filePath}`}
+      onPointerEnter={prefetchHandlers.onPointerEnter}
+      onPointerLeave={prefetchHandlers.onPointerLeave}
+      onPointerDown={prefetchHandlers.onPointerDown}
+      onFocus={prefetchHandlers.onFocus}
       onClick={() => openWorkspaceFile(filePath)}
     >
       <FileTypeIcon path={filePath} className="size-3.5 shrink-0" />

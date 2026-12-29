@@ -8,6 +8,7 @@ import {
   useChatDisplayText,
   useChatOpenWorkspaceFile,
   useChatWorkspaceRelativePath,
+  useWorkspaceFileLinkPrefetch,
 } from './ChatDisplayPathContext'
 import { InsideMarkdownLinkContext } from './ChatMarkdownLink'
 
@@ -41,6 +42,9 @@ export function ChatMarkdownCode({
   const displayPath = useChatDisplayText(parsed?.path ?? '')
   const relativePath = useChatWorkspaceRelativePath(parsed?.path ?? '')
   const openWorkspaceFile = useChatOpenWorkspaceFile()
+  const prefetchHandlers = useWorkspaceFileLinkPrefetch(
+    openWorkspaceFile !== null ? relativePath : null,
+  )
 
   if (parsed === null) {
     return (
@@ -83,6 +87,10 @@ export function ChatMarkdownCode({
       href={parsed.path}
       title={tooltip}
       className="chat-file-code-link"
+      onPointerEnter={prefetchHandlers.onPointerEnter}
+      onPointerLeave={prefetchHandlers.onPointerLeave}
+      onPointerDown={prefetchHandlers.onPointerDown}
+      onFocus={prefetchHandlers.onFocus}
       onClick={(event) => {
         event.preventDefault()
         event.stopPropagation()

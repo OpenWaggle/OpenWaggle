@@ -1,3 +1,4 @@
+import type { WorkspaceFilesChangedEvent } from '@shared/types/workspace-files'
 import { api } from '@/shared/lib/ipc'
 
 interface WatchEntry {
@@ -14,7 +15,10 @@ const entries = new Map<string, WatchEntry>()
  * when the last lets go: the Files panel closing must not stop the header's Files button hearing a
  * Chat folder change (ADR 0076).
  */
-export function retainWorkspaceFileWatch(root: string, onChange: () => void) {
+export function retainWorkspaceFileWatch(
+  root: string,
+  onChange: (event: WorkspaceFilesChangedEvent) => void,
+) {
   let entry = entries.get(root)
   if (!entry) {
     const created: WatchEntry = {
@@ -50,7 +54,7 @@ export function retainWorkspaceFileWatch(root: string, onChange: () => void) {
     () => undefined,
   )
   const unsubscribe = api.onWorkspaceFilesChanged((event) => {
-    if (active && event.workingPath === canonical) onChange()
+    if (active && event.workingPath === canonical) onChange(event)
   })
   return {
     ready: held.canonical,

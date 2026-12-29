@@ -1,6 +1,9 @@
 import { match } from '@openwaggle/ts-match'
 import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
-import type { WorkspaceEntryMutationResult } from '@shared/types/workspace-files'
+import type {
+  WorkspaceEntryMutationResult,
+  WorkspaceFilesChangedEvent,
+} from '@shared/types/workspace-files'
 import { useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
 import {
@@ -165,12 +168,41 @@ export function useWorkspaceEntryMutations(input: WorkspaceMutationInput) {
     }
   }
 
-  async function refreshAllWatchedQueries() {
-    const fileKey = workspaceFileQueryOptions(input.projectPath, null).queryKey.slice(
+  async function refreshAllWatchedQueries(event?: WorkspaceFilesChangedEvent) {
+    const fileScopeKey = workspaceFileQueryOptions(input.projectPath, null).queryKey.slice(
       0,
       QUERY_SCOPE_SEGMENTS,
     )
-    await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: fileKey })])
+    const resolutionScopeKey = ['workspaceFileResolution', input.projectPath] as const
+    if (!event || event.overflow) {
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: fileScopeKey }),
+        queryClient.invalidateQueries({ queryKey: resolutionScopeKey }),
+      ])
+      return
+    }
+    // Only invalidate changed file queries (plus children of changed directories and failed
+    // lookups that may now resolve) so background edits to unrelated files do not refetch the
+    // file currently open for review.
+    const changedSet = new Set(event.paths)
+    const directoryPrefixes = event.paths.map((changedPath) => `${changedPath}/`)
+    await Promise.all([
+      refresh(),
+      queryClient.invalidateQueries({ queryKey: resolutionScopeKey }),
+      queryClient.invalidateQueries({
+        queryKey: fileScopeKey,
+        predicate: (query) => {
+          if (query.state.status === 'error') return true
+          const cachedPath = query.queryKey[QUERY_SCOPE_SEGMENTS]
+          if (typeof cachedPath !== 'string') return false
+          return (
+            changedSet.has(cachedPath) ||
+            directoryPrefixes.some((prefix) => cachedPath.startsWith(prefix))
+          )
+        },
+      }),
+    ])
   }
 
   return {

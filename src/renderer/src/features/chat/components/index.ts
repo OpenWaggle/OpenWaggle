@@ -1,3 +1,4 @@
+export { ChatPrefetchWorkspaceFileProvider } from './ChatDisplayPathContext'
 export { ChatPanelContent } from './ChatPanel'
 export { ScrollToBottomButton } from './ScrollToBottomButton'
 

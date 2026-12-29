@@ -268,4 +268,25 @@ describe('SourceView virtualization', () => {
     expect(screen.queryByText('Highlighting source…')).not.toBeInTheDocument()
     expect(section.querySelector('[data-syntax-skeleton]')).not.toBeInTheDocument()
   })
+
+  it('targets the initial syntax highlight window around targetLine on first render', async () => {
+    const source = Array.from(
+      { length: 600 },
+      (_, index) => `const line${String(index + 1)} = ${String(index + 1)}`,
+    ).join('\n')
+
+    render(
+      <SourceView
+        source={source}
+        language="typescript"
+        targetLine={400}
+        ariaLabel="Target line source"
+      />,
+    )
+
+    await waitFor(() => expect(syntaxMocks.highlight).toHaveBeenCalled())
+    const firstCall = syntaxMocks.highlight.mock.calls[0]?.[0]
+    expect(firstCall?.lineRange?.start).toBeGreaterThan(300)
+    expect(firstCall?.lineRange?.end).toBeGreaterThanOrEqual(400)
+  })
 })
