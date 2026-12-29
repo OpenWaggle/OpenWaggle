@@ -1,13 +1,19 @@
 import { homeDirectory } from '../../adapters/platform/platform-info'
 import { platformPath } from '../../platform/platform-services'
 import { onAuthoritativeSettingsChange } from '../../store/authoritative-settings'
+import { invalidateGitStatusCache } from '../git-status-cache'
 
 const HOME_PREFIX_LENGTH = 2
 const ABSOLUTE_OR_HOME_PATH_RE = /^(?:~(?:[/\\].*)?|\/|[a-zA-Z]:[/\\]|\\\\)/u
 
+let initializedConfiguredWorktreesRoot = false
 let activeConfiguredWorktreesRoot: string | null = null
 onAuthoritativeSettingsChange((settings) => {
-  activeConfiguredWorktreesRoot = settings?.worktreesDirectory ?? null
+  const next = settings?.worktreesDirectory ?? null
+  const changed = initializedConfiguredWorktreesRoot && next !== activeConfiguredWorktreesRoot
+  initializedConfiguredWorktreesRoot = true
+  activeConfiguredWorktreesRoot = next
+  if (changed) invalidateGitStatusCache()
 })
 
 function expandHomePrefix(value: string, home: string) {

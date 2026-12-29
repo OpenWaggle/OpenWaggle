@@ -216,7 +216,12 @@ describe("a session's first send", () => {
     // No default known and no pick: the Host starts the Session from Pi's default.
     expect(createSession).toHaveBeenCalledWith(
       '/repo',
-      { workspaceKind: 'worktree', baseRef: 'main', startFromOrigin: false },
+      {
+        workspaceKind: 'worktree',
+        baseRef: 'main',
+        startFromOrigin: false,
+        folderHint: 'review body',
+      },
       undefined,
     )
     expect(snapshotDraftWorktreePlanMock.mock.invocationCallOrder[0]).toBeLessThan(
