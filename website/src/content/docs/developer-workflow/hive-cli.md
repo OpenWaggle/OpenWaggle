@@ -501,10 +501,11 @@ On Windows, starting a detached Session Host uses the built-in Windows PowerShel
 
 The installed Windows command adds Electron's `--` argument separator for you. If you run the executable directly, include it: `OpenWaggle.exe -- access profiles create ...`. For a development build, put it after the app path: `electron . -- access profiles create ...`. Without it, Electron can reject capability names such as `sessions:read`, or URL arguments, before OpenWaggle starts.
 
-The current local session protocol revision is 41, and the Session Host accepts only revision 41. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
+The current local session protocol revision is 42, and the Session Host accepts only revision 42. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
 
 | Revision | What it added |
 | --- | --- |
+| 42 | Issue tracker reads, writes, creation, templates, and session-linked issues across GitHub, GitLab and TanStack Source |
 | 41 | The Pull requests page: listing pull and merge requests across hosts, counting those that wait on your review, writing to one, keeping a review's draft, starting a session on a request's branch, and naming the sessions linked to each. **Try again now** on a usage-limit pause, and **Resume runs when a usage limit resets**. The Session Host's status (its user lookup, active runs and process ID) and the restart stop, for `openwaggle host restart` and a stale Session Host |
 | 40 | Parallel Waggle for callers other than the window (`openwaggle waggle`, the `openwaggle_waggle` MCP tool and the `hive` tool's `waggle_*` actions), and several Memory providers at once: listing them, turning one on or off, choosing where new notes go, copying notes between providers, and importing notes from other tools |
 | 39 | Installing, updating, listing and removing extensions (`openwaggle extensions`), no extension Trust step, sender-declared `wake` on `report`, `report_wake_requires_ancestor`, waking an idle session to read pending reports, and Parallel Waggle (lineups, defaults, and the group of sessions a message to several models starts) |
@@ -540,6 +541,8 @@ The current local session protocol revision is 41, and the Session Host accepts 
 | 9 | Workspace authorization and preparing visualization sources. |
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
+
+Revision 42 added issue tracker support across GitHub, GitLab and TanStack Source. The Session Host links and unlinks issues on a session, reads and lists issues across connected hosts, creates and edits issues, reads issue templates, and names the sessions linked to each issue. A revision 41 Session Host, which 1.0.0-beta.59 runs, does not know these requests or issue change events, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 41 client when it connects.
 
 Revision 41 added the Pull requests page (ADR 0108). The Session Host lists pull and merge requests across your connected hosts, counts those that wait on your review, and checks and applies what you write to one. It also keeps a review's draft until you submit it, starts a session on a request's branch, and names the sessions linked to each request. Reading one request by its address can now read the page's sections. A revision 40 Session Host, which is what 1.0.0-beta.58 runs, does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 40 client when it connects.
 
