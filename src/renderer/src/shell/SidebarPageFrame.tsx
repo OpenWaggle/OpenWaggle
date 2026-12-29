@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { useSidebarDockedOpen } from '@/shared/lib/sidebar-responsive'
 import { windowButtonsInset } from '@/shared/lib/window-buttons'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { SidebarPageHeaderSlotContext } from '@/shared/ui/SidebarPageHeaderSlot'
@@ -22,6 +23,7 @@ interface SidebarPageFrameProps {
  */
 export function SidebarPageFrame({ title, children }: SidebarPageFrameProps) {
   const sidebarOpen = useUIStore((state) => state.sidebarOpen)
+  const sidebarDockedOpen = useSidebarDockedOpen(sidebarOpen)
   const toggleSidebar = useUIStore((state) => state.toggleSidebar)
   const isFullscreen = useFullscreen()
   const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null)
@@ -34,10 +36,10 @@ export function SidebarPageFrame({ title, children }: SidebarPageFrameProps) {
       <header
         className={cn(
           'drag-region flex h-12 shrink-0 items-center gap-2 overflow-hidden border-b border-border bg-bg-title-bar px-5',
-          !sidebarOpen && windowButtonsInset(isFullscreen) && 'pl-20',
+          !sidebarDockedOpen && windowButtonsInset(isFullscreen) && 'pl-20',
         )}
       >
-        {sidebarOpen ? null : <ShowSidebarButton onToggleSidebar={toggleSidebar} />}
+        {sidebarDockedOpen ? null : <ShowSidebarButton onToggleSidebar={toggleSidebar} />}
         <h1 className="min-w-0 truncate text-sm font-medium text-text-primary">{title}</h1>
         <div ref={setHeaderSlot} className="no-drag ml-auto flex shrink-0 items-center gap-1.5" />
       </header>

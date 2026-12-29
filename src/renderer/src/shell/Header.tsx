@@ -19,6 +19,7 @@ import { ChatFolderFilesButton } from '@/features/workspace-files'
 import { cn } from '@/shared/lib/cn'
 import { RIGHT_PANEL_NEEDS_FIRST_MESSAGE } from '@/shared/lib/right-panel-catalog'
 import { toggleRightPanelSurface } from '@/shared/lib/right-panel-surfaces'
+import { useSidebarDockedOpen } from '@/shared/lib/sidebar-responsive'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { useUIStore } from '@/shell/ui-store'
 import { activeSessionRunningWorkerCount } from './active-session-running-workers'
@@ -171,6 +172,7 @@ export function Header() {
   const projectPath = useComposerProjectPathFrom(openProjectPath)
 
   const sidebarOpen = useUIStore((s) => s.sidebarOpen)
+  const sidebarDockedOpen = useSidebarDockedOpen(sidebarOpen)
 
   const toggleSidebar = useUIStore((s) => s.toggleSidebar)
   const openFeedbackModal = useUIStore((s) => s.openFeedbackModal)
@@ -218,7 +220,7 @@ export function Header() {
       >
         <HeaderLeft
           projectPath={projectPath}
-          sidebarOpen={sidebarOpen}
+          sidebarOpen={sidebarDockedOpen}
           sessionId={activeSessionId}
           title={title}
           {...(currentSessionIdentity === undefined

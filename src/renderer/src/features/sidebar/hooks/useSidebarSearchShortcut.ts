@@ -18,8 +18,7 @@ import { activeViewFromPathname } from './sidebar-view'
  * subscription race and prevents a document hotkey from cancelling Escape for native dialogs.
  */
 export function useSidebarSearchShortcut() {
-  const sidebarOpen = useUIStore((state) => state.sidebarOpen)
-  const toggleSidebar = useUIStore((state) => state.toggleSidebar)
+  const openSidebar = useUIStore((state) => state.openSidebar)
   const requestFocus = useSidebarFilterStore((state) => state.requestFocus)
   const { pathname } = useLocation()
   // The settings view makes the sidebar inert, and an inert field cannot take focus.
@@ -34,7 +33,7 @@ export function useSidebarSearchShortcut() {
        * this shortcut is not on screen either.
        */
       if (!sidebarCanFocus) return
-      if (!sidebarOpen) toggleSidebar()
+      openSidebar()
       requestFocus()
     },
     // Every option spelled out so a library default cannot move: it fires from text fields too.

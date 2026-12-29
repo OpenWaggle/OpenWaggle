@@ -4,6 +4,7 @@ import { useId, useRef, useState } from 'react'
 import { useScheduledTasksNeedAttention } from '@/features/scheduled-tasks'
 import { usePrefetchUsageCostPage, useTodaySpend } from '@/features/usage-cost'
 import { cn } from '@/shared/lib/cn'
+import { isSidebarMobileViewport } from '@/shared/lib/sidebar-responsive'
 import {
   isSidebarPageId,
   SIDEBAR_PAGE_LABELS,
@@ -11,6 +12,7 @@ import {
 } from '@/shared/lib/sidebar-pages'
 import { SIDEBAR_PAGE_ICONS } from '@/shared/lib/sidebar-page-icons'
 import { Button } from '@/shared/ui/Button'
+import { useUIStore } from '@/shell/ui-store'
 import { type SidebarPageDrag, useSidebarPageDrag } from '../hooks/useSidebarPageDrag'
 import { movePageTo, pagePositionAnnouncement } from '../lib/sidebar-page-order'
 import type { SidebarSectionLayout } from '../lib/sidebar-section-layout'
@@ -63,6 +65,7 @@ export function SidebarPagesSection({ layout }: { readonly layout: SidebarSectio
   const rest = pageOrder.slice(layout.pagesShown)
 
   function open(page: SidebarPageId) {
+    if (isSidebarMobileViewport()) useUIStore.getState().setSidebarMobileOpen(false)
     void navigate({ to: '/pages/$page', params: { page } })
   }
 
