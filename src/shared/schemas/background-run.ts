@@ -69,6 +69,7 @@ export const worktreeLaunchProgressSchema = Schema.Struct({
   /** The Workspace kind; the key keeps its pre-ADR 0080 name (see the schema). */
   environment: Schema.optionalKey(worktreeLaunchEnvironmentSchema),
   progressPercentage: Schema.optionalKey(Schema.Number),
+  setupOutputTail: Schema.optionalKey(Schema.Array(Schema.String)),
   worktreePath: Schema.optionalKey(Schema.String),
   branch: Schema.optionalKey(Schema.String),
   baseRef: Schema.optionalKey(Schema.String),
@@ -97,6 +98,8 @@ export const worktreeLaunchSnapshotSchema = Schema.Struct({
   /** Labelled steps in start order; the last one is active while the launch runs. */
   steps: Schema.optionalKey(Schema.Array(worktreeLaunchStepSchema)),
   progressPercentage: Schema.optionalKey(Schema.Number),
+  setupOutputTail: Schema.optionalKey(Schema.Array(Schema.String)),
+  durationMs: Schema.optionalKey(Schema.Number),
   worktreePath: Schema.optionalKey(Schema.String),
   branch: Schema.optionalKey(Schema.String),
   baseRef: Schema.optionalKey(Schema.String),

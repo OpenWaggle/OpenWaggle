@@ -52,6 +52,7 @@ export interface PreparationDefinition {
   readonly profileId: string
   readonly phase: 'setup' | 'cleanup'
   readonly invocation: ActionInvocation
+  readonly runInBackground?: boolean
 }
 
 /** The only shape written into the checkout. No grants, runtime environment or history. */

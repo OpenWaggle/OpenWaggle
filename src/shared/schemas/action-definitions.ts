@@ -91,6 +91,7 @@ export const preparationDefinitionSchema = Schema.Struct({
   profileId: actionDefinitionIdSchema,
   phase: Schema.Literals(['setup', 'cleanup']),
   invocation: actionInvocationSchema,
+  runInBackground: Schema.optionalKey(Schema.Boolean),
 })
 const uniqueIds = (entries: readonly { readonly id: string }[]) =>
   new Set(entries.map((entry) => entry.id)).size === entries.length

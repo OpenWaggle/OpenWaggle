@@ -111,12 +111,12 @@ export const HostWorkspacePreparationServiceLive = Layer.effect(
       skip: (workspace, phase, revision) => attempt(() => engine.skip(workspace, phase, revision)),
       review: (workspace, definitionId, enabled, revision) =>
         attempt(() => engine.review(workspace, definitionId, enabled, revision)),
-      requireSetup: (workspace) =>
+      requireSetup: (workspace, options) =>
         admission.withWorkspaceMutation(
           workspace.workspaceId,
           admission
             .requireActive(workspace)
-            .pipe(Effect.andThen(attempt(() => engine.requireSetup(workspace)))),
+            .pipe(Effect.andThen(attempt(() => engine.requireSetup(workspace, options)))),
         ),
       environment: (workspaceId) => attempt(() => engine.environment(workspaceId)),
       recoverAfterHostLoss: attempt(() => {

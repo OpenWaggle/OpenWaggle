@@ -16,14 +16,13 @@ import { resolveFreshWorktreeBaseRef } from './session-branch-freshness'
 import { requireSessionProjectPath, resolveLocalWorkingPath } from './session-manager'
 import { validateWorkspaceBirthAuthority } from './session-worktree-birth-authority'
 import {
-  finalizeBornWorktreeBranch,
   formatWorktreeCreationError,
   startWorktreeBranchNaming,
   type WorktreeBirthBranchNaming,
 } from './session-worktree-birth-branch'
 import {
   applyPendingHandoffSeed,
-  applyPendingHandoffSeedToNewWorktree,
+  commitBornWorktreeWithAbortCleanup,
   createWorktreeFor,
   fallbackWorkspace,
   folderIsThere,
@@ -226,23 +225,27 @@ async function createSessionWorktree(input: {
     { path: input.worktreePath, branch: initialBranch, baseRef },
     input.options.signal,
     input.sessionId,
+    (progressPercentage) =>
+      input.options.onProgress?.({
+        stage: 'checking-out-files',
+        progressPercentage,
+        details: [],
+        worktreePath: input.worktreePath,
+        branch: initialBranch,
+        baseRef,
+      }),
   )
-  input.options.signal?.throwIfAborted()
-  if (!result.ok) throw new Error(formatWorktreeCreationError(result))
-  const branch = await finalizeBornWorktreeBranch({
-    primaryPath: input.primaryPath,
-    worktreePath: input.worktreePath,
-    workspaceId: input.workspace.id,
-    currentBranch: initialBranch,
+  if (!result.ok) {
+    input.options.signal?.throwIfAborted()
+    throw new Error(formatWorktreeCreationError(result))
+  }
+  const branch = await commitBornWorktreeWithAbortCleanup({
+    ...input,
+    initialBranch,
     createdBranch,
-    started: startedNaming,
+    startedNaming,
     ...(input.options.signal ? { signal: input.options.signal } : {}),
   })
-  await applyPendingHandoffSeedToNewWorktree(
-    { primaryPath: input.primaryPath, worktreePath: input.worktreePath, branch, createdBranch },
-    input.workspace,
-  )
-  await setSessionWorktree(SessionId(input.sessionId), 'worktree', input.worktreePath, branch)
   await releaseAppliedHandoffSeed(input.primaryPath, input.workspace)
   input.options.onProgress?.({
     stage: 'worktree-created',

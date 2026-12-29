@@ -65,7 +65,10 @@ export interface WorkspacePreparationServiceShape {
     enabled: boolean,
     expectedRevision: number,
   ) => Effect.Effect<WorkspacePreparation, Error>
-  readonly requireSetup: (workspace: ActionRunWorkspace) => Effect.Effect<void, Error>
+  readonly requireSetup: (
+    workspace: ActionRunWorkspace,
+    options?: { readonly onOutputTail?: (lines: readonly string[]) => void },
+  ) => Effect.Effect<void, Error>
   readonly environment: (workspaceId: string) => Effect.Effect<PreparedEnvironment, Error>
   readonly recoverAfterHostLoss: Effect.Effect<void, Error>
 }

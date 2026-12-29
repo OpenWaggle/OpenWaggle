@@ -65,10 +65,16 @@ export class MaxBufferExceeded extends Data.TaggedError('MaxBufferExceeded') {}
 export function collectOutput(
   stream: Stream.Stream<Uint8Array, PlatformError>,
   output: ChildOutput,
+  onChunk?: (text: string) => void,
 ) {
+  const chunkDecoder = onChunk ? new TextDecoder('utf-8', { ignoreBOM: true }) : null
   return Stream.runForEachArray(stream, (chunks) => {
     for (const chunk of chunks) {
       if (!output.add(chunk)) return Effect.fail(new MaxBufferExceeded())
+      if (chunkDecoder && onChunk) {
+        const text = chunkDecoder.decode(chunk, { stream: true })
+        if (text.length > 0) onChunk(text)
+      }
     }
     return Effect.void
   })

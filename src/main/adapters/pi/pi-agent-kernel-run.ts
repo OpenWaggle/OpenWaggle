@@ -16,7 +16,6 @@ import type { WorkspacePreparationServiceShape } from '../../ports/workspace-pre
 import type { McpConnectionPool } from '../mcp/pool/mcp-connection-pool-api'
 import { runPiSession } from './agent-kernel/classic-run'
 import type { PiRuntimeExtensionIsolationInput } from './agent-kernel/runtime-extension-isolation'
-import { refreshFirstRunBranch } from './agent-kernel/session-branch-freshness'
 import { runPiWaggle } from './agent-kernel/waggle-run'
 import { createAvailableAgentsPromptExtension } from './available-agents-prompt'
 import { createBrowserPreviewAutomationExtension } from './browser-preview-automation-extension'
@@ -26,13 +25,7 @@ import {
   createOpenWaggleDocsToolExtension,
   type OpenWaggleDocsToolServices,
 } from './openwaggle-docs-tool-extension'
-import { prepareMcpExtensions, withLegacyMcpServerNames } from './pi-agent-kernel-mcp'
-import {
-  createWorktreeLaunchReporter,
-  prepareScratchDirectory,
-  prepareVisualizationDirectory,
-} from './pi-agent-kernel-launch'
-import { prepareActionWorkspace } from './prepare-action-workspace'
+import { createWorktreeLaunchReporter, prepareTurnResources } from './pi-agent-kernel-launch'
 import {
   createProjectActionsToolExtension,
   type ProjectActionToolServices,
@@ -222,27 +215,16 @@ function runPiAgentKernelTurn(
 ) {
   return Effect.gen(function* () {
     const launchReporter = createWorktreeLaunchReporter(originalInput)
-    const { projectPath, executionPath, preparedEnvironment } = yield* prepareActionWorkspace(
-      launchReporter.runInput,
-      {
-        workspaces: dependencies.projectActions.workspaces,
-        preparation: dependencies.preparation,
-        ...(dependencies.settings ? { settings: dependencies.settings } : {}),
-        ...(dependencies.titleGenerator ? { titleGenerator: dependencies.titleGenerator } : {}),
-      },
-    )
-    const input = yield* withLegacyMcpServerNames(originalInput, projectPath)
-    const [, visualizationDirectory, scratchDirectory, extensionFactories, docsBundlePath] =
-      yield* Effect.all(
-        [
-          refreshFirstRunBranch(input, executionPath, launchReporter.report),
-          prepareVisualizationDirectory(dependencies.inlineVisualization, input.session.id),
-          prepareScratchDirectory(input.session.id),
-          prepareMcpExtensions(input, projectPath, dependencies.mcpPool),
-          dependencies.docs.availableBundlePath(),
-        ],
-        { concurrency: 'unbounded' },
-      ).pipe(Effect.onError(() => Effect.sync(() => launchReporter.close())))
+    const {
+      projectPath,
+      executionPath,
+      preparedEnvironment,
+      input,
+      visualizationDirectory,
+      scratchDirectory,
+      extensionFactories,
+      docsBundlePath,
+    } = yield* prepareTurnResources(originalInput, launchReporter, dependencies)
     const sessionsExtensionFactory = createRunSessionsExtension(
       input,
       executionPath,

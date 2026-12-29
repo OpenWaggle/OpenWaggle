@@ -88,14 +88,15 @@ function worktreeLaunchProgressSnapshot(
   const now = Date.now()
   const { label: _label, parallel: _parallel, completesStep, ...fields } = progress
   const steps = nextLaunchSteps(existing?.steps, progress, now)
-  return {
+  const completed = !(completesStep && existing) && progress.stage === 'starting-task'
+  const base = {
     ...existing,
     ...fields,
     // Closing a step never reopens a launch that already failed or finished.
     status:
       completesStep && existing
         ? existing.status
-        : progress.stage === 'starting-task'
+        : completed
           ? ('complete' as const)
           : ('running' as const),
     // Closing a parallel step reports its stage without making it the launch's latest stage.
@@ -105,6 +106,9 @@ function worktreeLaunchProgressSnapshot(
     details: appendLaunchDetails(existing?.details, progress.details),
     ...(steps ? { steps } : {}),
   }
+  if (!completed) return base
+  const { setupOutputTail: _tail, ...settled } = base
+  return settled
 }
 
 export function projectWorktreeLaunchProgress(
