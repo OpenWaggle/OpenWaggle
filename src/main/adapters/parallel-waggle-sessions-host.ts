@@ -56,7 +56,11 @@ function launchRequest(input: ParallelWaggleLaunchInput) {
   if (input.projectPath === null) return { ...common, chat: {} } as const
   const workspace =
     input.workspace.kind === 'worktree'
-      ? ({ mode: 'new-worktree', baseRef: input.workspace.baseCommit } as const)
+      ? ({
+          mode: 'new-worktree',
+          baseRef: input.workspace.baseCommit,
+          startFromOrigin: false,
+        } as const)
       : ({ mode: 'local' } as const)
   return { ...common, projectPath: input.projectPath, workspace } as const
 }
@@ -76,7 +80,7 @@ function forkRequest(input: ParallelWaggleForkInput) {
     ...common,
     workspace: {
       mode: 'new-worktree',
-      ...(input.baseCommit === null ? {} : { baseRef: input.baseCommit }),
+      ...(input.baseCommit === null ? {} : { baseRef: input.baseCommit, startFromOrigin: false }),
     },
   } as const
 }

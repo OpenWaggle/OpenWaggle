@@ -190,4 +190,83 @@ describe('useSessionContextRow project-first setup', () => {
     expect(result.current.branchStatus).toBe('error')
     expect(result.current.branchNames).toEqual([])
   })
+
+  it('persists default branch and remote-start default when switching an unsent local Session to worktree', async () => {
+    const sessionId = SessionId('session-switch')
+    mutateSessionControl.mockResolvedValueOnce({ outcome: { effect: 'session-handed-off' } })
+    useGitStore.setState({
+      branchesRepositoryPath: RepositoryPath('/test/project'),
+      branches: {
+        currentBranch: 'feat/local',
+        branches: [
+          {
+            name: 'main',
+            localName: 'main',
+            fullName: 'refs/heads/main',
+            isCurrent: false,
+            isDefault: true,
+            isRemote: false,
+            upstream: 'origin/main',
+            ahead: 0,
+            behind: 0,
+          },
+          {
+            name: 'feat/local',
+            localName: 'feat/local',
+            fullName: 'refs/heads/feat/local',
+            isCurrent: true,
+            isDefault: false,
+            isRemote: false,
+            upstream: null,
+            ahead: 0,
+            behind: 0,
+          },
+        ],
+      },
+      isLoadingBranches: false,
+      branchesError: null,
+    })
+
+    const { result } = renderHook(() =>
+      useSessionContextRow({
+        sessionId,
+        projectPath: '/test/project',
+        isFirstMessage: true,
+        session: {
+          workspaceKind: 'local',
+          worktreePath: null,
+          worktreeBaseRef: null,
+          worktreeStartFromOrigin: false,
+        },
+        defaultWorkspaceKind: 'local',
+        defaultStartFromOrigin: true,
+      }),
+    )
+
+    expect(result.current.workspaceKind).toBe('local')
+    expect(result.current.baseRef).toBe('feat/local')
+    expect(result.current.startFromOrigin).toBe(false)
+
+    act(() => result.current.setWorkspaceKind('worktree'))
+
+    expect(result.current.workspaceKind).toBe('worktree')
+    expect(result.current.baseRef).toBe('main')
+    expect(result.current.startFromOrigin).toBe(true)
+
+    const pending = pendingWorktreePlanWrite(String(sessionId))
+    await act(async () => {
+      await pending
+    })
+    expect(mutateSessionControl).toHaveBeenCalledWith(
+      expect.objectContaining({
+        command: expect.objectContaining({
+          workspace: {
+            mode: 'new-worktree',
+            baseRef: 'main',
+            startFromOrigin: true,
+          },
+        }),
+      }),
+    )
+  })
 })

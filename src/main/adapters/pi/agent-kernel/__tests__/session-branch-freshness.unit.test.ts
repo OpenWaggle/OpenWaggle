@@ -5,13 +5,15 @@ import { fromPartial } from '@total-typescript/shoehorn'
 import * as Effect from 'effect/Effect'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AgentKernelRunInput } from '../../../../ports/agent-kernel-service'
+import type { WorktreeBaseRemote } from '../../../git/remote-sync'
 
 const {
-  fetchRemoteBranchMock,
+  fetchWorktreeBaseRefMock,
   isLocalBranchMock,
   localBranchIsBehindRemoteMock,
   pullCurrentBranchFastForwardMock,
   resolveTrackedBranchMock,
+  resolveWorktreeBaseRemoteMock,
   runGitMock,
 } = vi.hoisted(() => ({
   resolveTrackedBranchMock: vi.fn<
@@ -20,9 +22,26 @@ const {
     branch: 'main',
     upstream: 'origin/main',
   })),
-  fetchRemoteBranchMock: vi.fn(async (_projectPath: string, _branch: string) => true),
+  resolveWorktreeBaseRemoteMock: vi.fn<
+    (_projectPath: string, _refName: string) => Promise<WorktreeBaseRemote | null>
+  >(async (_projectPath: string, refName: string) => ({
+    remoteName: 'origin',
+    branchName: refName,
+  })),
+  fetchWorktreeBaseRefMock: vi.fn<
+    (
+      _projectPath: string,
+      _target: WorktreeBaseRemote,
+      _options?: { readonly signal?: AbortSignal },
+    ) => Promise<string | null>
+  >(
+    async (_projectPath: string, target: WorktreeBaseRemote) =>
+      `${target.remoteName}/${target.branchName}`,
+  ),
   isLocalBranchMock: vi.fn(async (_projectPath: string, _branch: string) => true),
-  localBranchIsBehindRemoteMock: vi.fn(async (_projectPath: string, _branch: string) => false),
+  localBranchIsBehindRemoteMock: vi.fn(
+    async (_projectPath: string, _branch: string, _remoteRef?: string) => false,
+  ),
   pullCurrentBranchFastForwardMock: vi.fn(
     async (_path: string, _options?: { readonly signal?: AbortSignal }) => ({
       ok: true,
@@ -38,11 +57,12 @@ const {
 
 vi.mock('../../../git/run-git', () => ({ runGit: runGitMock }))
 vi.mock('../../../git/remote-sync', () => ({
-  fetchRemoteBranch: fetchRemoteBranchMock,
+  fetchWorktreeBaseRef: fetchWorktreeBaseRefMock,
   isLocalBranch: isLocalBranchMock,
   localBranchIsBehindRemote: localBranchIsBehindRemoteMock,
   pullCurrentBranchFastForward: pullCurrentBranchFastForwardMock,
   resolveTrackedBranch: resolveTrackedBranchMock,
+  resolveWorktreeBaseRemote: resolveWorktreeBaseRemoteMock,
 }))
 
 const { refreshFirstRunBranch, resolveFreshWorktreeBaseRef } =
@@ -50,41 +70,89 @@ const { refreshFirstRunBranch, resolveFreshWorktreeBaseRef } =
 
 describe('resolveFreshWorktreeBaseRef', () => {
   beforeEach(() => {
-    fetchRemoteBranchMock.mockReset().mockResolvedValue(true)
+    resolveWorktreeBaseRemoteMock
+      .mockReset()
+      .mockImplementation(async (_projectPath: string, refName: string) => ({
+        remoteName: 'origin',
+        branchName: refName,
+      }))
+    fetchWorktreeBaseRefMock
+      .mockReset()
+      .mockImplementation(
+        async (_projectPath: string, target: WorktreeBaseRemote) =>
+          `${target.remoteName}/${target.branchName}`,
+      )
     isLocalBranchMock.mockReset().mockResolvedValue(true)
     localBranchIsBehindRemoteMock.mockReset().mockResolvedValue(false)
     runGitMock.mockReset().mockResolvedValue({ code: 0, stdout: 'main\n', stderr: '' })
   })
 
-  it('fetches the chosen branch and births from origin when the local branch is behind its remote', async () => {
-    localBranchIsBehindRemoteMock.mockResolvedValue(true)
-    await expect(resolveFreshWorktreeBaseRef({ worktreeBaseRef: 'main' }, '/repo')).resolves.toBe(
-      'origin/main',
-    )
-    expect(fetchRemoteBranchMock).toHaveBeenCalledWith('/repo', 'main', expect.anything())
-  })
-
-  it('announces the fetch before waiting on the network', async () => {
+  it('skips network fetches completely when worktreeStartFromOrigin is explicitly false', async () => {
     const onFetch = vi.fn()
-    fetchRemoteBranchMock.mockImplementation(async () => {
-      expect(onFetch).toHaveBeenCalledWith('main')
-      return true
-    })
-    await resolveFreshWorktreeBaseRef({ worktreeBaseRef: 'main' }, '/repo', { onFetch })
-    expect(fetchRemoteBranchMock).toHaveBeenCalledOnce()
+    await expect(
+      resolveFreshWorktreeBaseRef(
+        { worktreeBaseRef: 'main', worktreeStartFromOrigin: false },
+        '/repo',
+        { onFetch },
+      ),
+    ).resolves.toBe('main')
+    expect(resolveWorktreeBaseRemoteMock).not.toHaveBeenCalled()
+    expect(fetchWorktreeBaseRefMock).not.toHaveBeenCalled()
+    expect(onFetch).not.toHaveBeenCalled()
   })
 
-  it('births from origin when start-from-origin is set', async () => {
+  it('fetches the resolved upstream remote and births from it when start-from-origin is true', async () => {
+    const target = { remoteName: 'upstream', branchName: 'release-main' }
+    resolveWorktreeBaseRemoteMock.mockResolvedValue(target)
+    const onFetch = vi.fn()
+    await expect(
+      resolveFreshWorktreeBaseRef(
+        { worktreeBaseRef: 'main', worktreeStartFromOrigin: true },
+        '/repo',
+        { onFetch },
+      ),
+    ).resolves.toBe('upstream/release-main')
+    expect(onFetch).toHaveBeenCalledWith('upstream/release-main')
+    expect(fetchWorktreeBaseRefMock).toHaveBeenCalledWith('/repo', target, expect.anything())
+  })
+
+  it('falls back to the local base ref when start-from-origin fetch fails or remote is missing', async () => {
+    fetchWorktreeBaseRefMock.mockResolvedValue(null)
     await expect(
       resolveFreshWorktreeBaseRef(
         { worktreeBaseRef: 'main', worktreeStartFromOrigin: true },
         '/repo',
       ),
-    ).resolves.toBe('origin/main')
-    expect(fetchRemoteBranchMock).toHaveBeenCalledWith('/repo', 'main', expect.anything())
+    ).resolves.toBe('main')
   })
 
-  it('keeps the local base ref when the local branch is not behind its remote', async () => {
+  it('fetches the chosen branch and births from remote when unspecified and local is behind', async () => {
+    localBranchIsBehindRemoteMock.mockResolvedValue(true)
+    await expect(resolveFreshWorktreeBaseRef({ worktreeBaseRef: 'main' }, '/repo')).resolves.toBe(
+      'origin/main',
+    )
+    expect(fetchWorktreeBaseRefMock).toHaveBeenCalledWith(
+      '/repo',
+      { remoteName: 'origin', branchName: 'main' },
+      expect.anything(),
+    )
+  })
+
+  it('announces the fetch before waiting on the network', async () => {
+    const onFetch = vi.fn()
+    fetchWorktreeBaseRefMock.mockImplementation(async () => {
+      expect(onFetch).toHaveBeenCalledWith('origin/main')
+      return 'origin/main'
+    })
+    await resolveFreshWorktreeBaseRef(
+      { worktreeBaseRef: 'main', worktreeStartFromOrigin: true },
+      '/repo',
+      { onFetch },
+    )
+    expect(fetchWorktreeBaseRefMock).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the local base ref when unspecified and local is not behind its remote', async () => {
     await expect(resolveFreshWorktreeBaseRef({ worktreeBaseRef: 'main' }, '/repo')).resolves.toBe(
       'main',
     )
@@ -94,7 +162,11 @@ describe('resolveFreshWorktreeBaseRef', () => {
     await expect(resolveFreshWorktreeBaseRef({ worktreeBaseRef: null }, '/repo')).resolves.toBe(
       'main',
     )
-    expect(fetchRemoteBranchMock).toHaveBeenCalledWith('/repo', 'main', expect.anything())
+    expect(fetchWorktreeBaseRefMock).toHaveBeenCalledWith(
+      '/repo',
+      { remoteName: 'origin', branchName: 'main' },
+      expect.anything(),
+    )
   })
 
   it('fetches slash-named local branches too and births from origin when behind', async () => {
@@ -102,15 +174,14 @@ describe('resolveFreshWorktreeBaseRef', () => {
     await expect(
       resolveFreshWorktreeBaseRef({ worktreeBaseRef: 'feature/foo' }, '/repo'),
     ).resolves.toBe('origin/feature/foo')
-    expect(fetchRemoteBranchMock).toHaveBeenCalledWith('/repo', 'feature/foo', expect.anything())
   })
 
-  it('does not fetch a base ref that already names a remote', async () => {
+  it('does not fetch a base ref that already names a remote when unspecified', async () => {
     isLocalBranchMock.mockResolvedValue(false)
     await expect(
       resolveFreshWorktreeBaseRef({ worktreeBaseRef: 'origin/feature' }, '/repo'),
     ).resolves.toBe('origin/feature')
-    expect(fetchRemoteBranchMock).not.toHaveBeenCalled()
+    expect(fetchWorktreeBaseRefMock).not.toHaveBeenCalled()
   })
 
   it('returns null when no branch is resolvable', async () => {
@@ -118,7 +189,7 @@ describe('resolveFreshWorktreeBaseRef', () => {
     await expect(
       resolveFreshWorktreeBaseRef({ worktreeBaseRef: null }, '/repo'),
     ).resolves.toBeNull()
-    expect(fetchRemoteBranchMock).not.toHaveBeenCalled()
+    expect(fetchWorktreeBaseRefMock).not.toHaveBeenCalled()
   })
 })
 

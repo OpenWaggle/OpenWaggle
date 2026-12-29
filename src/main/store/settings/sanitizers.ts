@@ -117,6 +117,11 @@ const storedBooleanSchema = Schema.Union([
 
 export const resolveDiffWrapLines = storedOr(storedBooleanSchema, DEFAULT_SETTINGS.diffWrapLines)
 
+export const resolveNewWorktreesStartFromOrigin = storedOr(
+  storedBooleanSchema,
+  DEFAULT_SETTINGS.newWorktreesStartFromOrigin,
+)
+
 export const resolveBrowserLinkTarget = storedOr(
   fields.browserLinkTarget,
   DEFAULT_SETTINGS.browserLinkTarget,

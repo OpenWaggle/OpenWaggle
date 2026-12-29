@@ -72,6 +72,7 @@ function applyHandoff(
   >,
   session: OrganizationSessionRow,
   preparedHandoff: Parameters<SessionOrganizationRepositoryShape['execute']>[0]['preparedHandoff'],
+  defaultStartFromOrigin: boolean | undefined,
   now: number,
 ) {
   return Effect.gen(function* () {
@@ -90,6 +91,7 @@ function applyHandoff(
       workspace: command.workspace,
       now,
       ...(preparedHandoff ? { preparedHandoff } : {}),
+      ...(defaultStartFromOrigin !== undefined ? { defaultStartFromOrigin } : {}),
     })
     if (
       !workspace ||
@@ -191,7 +193,14 @@ export function executeOrganization(
         const now = Date.now()
         const handoffOutcome =
           command.operation === 'handoff' && session && !input.preparationRejectionCode
-            ? yield* applyHandoff(sql, command, session, input.preparedHandoff, now)
+            ? yield* applyHandoff(
+                sql,
+                command,
+                session,
+                input.preparedHandoff,
+                input.defaultStartFromOrigin,
+                now,
+              )
             : undefined
         const outcome = session
           ? command.operation === 'handoff'

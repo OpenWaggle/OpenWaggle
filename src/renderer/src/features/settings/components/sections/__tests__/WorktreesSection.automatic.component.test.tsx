@@ -175,3 +175,24 @@ it("settles a failed 'New Sessions run in' write instead of floating its rejecti
     }),
   )
 })
+
+it('toggles Start new worktrees from remote by default and settles failed writes', async () => {
+  preferences.setNewWorktreesStartFromOrigin.mockRejectedValue(
+    new Error('connect ECONNREFUSED 127.0.0.1:443'),
+  )
+  renderWithQueryClient(<WorktreesSection />)
+
+  const toggle = await screen.findByRole('switch', {
+    name: 'Start new worktrees from remote by default',
+  })
+  expect(toggle).toBeChecked()
+  fireEvent.click(toggle)
+
+  expect(preferences.setNewWorktreesStartFromOrigin).toHaveBeenCalledWith(false)
+  await waitFor(() =>
+    expect(loggerWarn).toHaveBeenCalledWith(
+      'Failed to change the default worktree remote setting',
+      { error: expect.stringContaining('ECONNREFUSED') },
+    ),
+  )
+})

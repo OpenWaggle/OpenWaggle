@@ -110,6 +110,10 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       partial.extensionPanelShortcutBindings,
     ),
     defaultWorkspaceKind: nextSetting(current.defaultWorkspaceKind, partial.defaultWorkspaceKind),
+    newWorktreesStartFromOrigin: nextSetting(
+      current.newWorktreesStartFromOrigin,
+      partial.newWorktreesStartFromOrigin,
+    ),
     browserLinkTarget: nextSetting(current.browserLinkTarget, partial.browserLinkTarget),
     browserProfiles: nextSetting(current.browserProfiles, partial.browserProfiles),
     browserDefaultProfileId: nextSetting(

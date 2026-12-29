@@ -15,6 +15,7 @@ import {
 } from '../ports/session-workspace-handoff-service'
 import type { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
 import type { TerminalService } from '../ports/terminal-service'
+import { SettingsService } from '../services/settings-service'
 import { withSessionActionRelease } from './action-workspace-release'
 import { withSessionDesktopRemoval } from './session-desktop-removal'
 import { refuseRestoreWhileRemovalFenced } from './session-restore-fence'
@@ -179,6 +180,24 @@ export function organizeSession(input: {
   })
 }
 
+function resolveHandoffDefaultStartFromOrigin(
+  workspace: Extract<SessionOrganizationRequest['command'], { operation: 'handoff' }>['workspace'],
+) {
+  if (workspace.mode !== 'new-worktree' || workspace.startFromOrigin !== undefined) {
+    return Effect.succeed<boolean | undefined>(undefined)
+  }
+  return Effect.serviceOption(SettingsService).pipe(
+    Effect.flatMap((settingsService) =>
+      settingsService._tag === 'Some'
+        ? settingsService.value.get().pipe(
+            Effect.map((settings) => settings.newWorktreesStartFromOrigin),
+            Effect.orElseSucceed(() => undefined),
+          )
+        : Effect.succeed<boolean | undefined>(undefined),
+    ),
+  )
+}
+
 function organizeSessionWithoutArchive(input: {
   readonly callerId: string
   readonly request: SessionOrganizationRequest
@@ -206,10 +225,14 @@ function organizeSessionWithoutArchive(input: {
         preparedHandoff,
       })
     }
+    const defaultStartFromOrigin = yield* resolveHandoffDefaultStartFromOrigin(
+      input.request.command.workspace,
+    )
     const response = yield* repository.execute({
       ...input,
       ...(preparedHandoff ? { preparedHandoff } : {}),
       ...(failure?.kind === 'rejected' ? preparationRejection(failure) : {}),
+      ...(defaultStartFromOrigin !== undefined ? { defaultStartFromOrigin } : {}),
     })
     if (preparedHandoff) {
       yield* handoff.complete(preparedHandoff, response.outcome.effect === 'session-handed-off')

@@ -25,7 +25,13 @@ vi.mock('@/features/git', () => ({
 
 vi.mock('@/features/settings/state', () => ({
   usePreferencesStore: (selector: (state: unknown) => unknown) =>
-    selector({ settings: { projectPath: '/repo', defaultWorkspaceKind: 'worktree' } }),
+    selector({
+      settings: {
+        projectPath: '/repo',
+        defaultWorkspaceKind: 'worktree',
+        newWorktreesStartFromOrigin: true,
+      },
+    }),
 }))
 
 const { useComposerSendGate } = await import('../useComposerSendGate')

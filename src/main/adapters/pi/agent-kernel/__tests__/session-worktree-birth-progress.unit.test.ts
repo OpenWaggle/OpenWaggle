@@ -27,7 +27,7 @@ const mocks = vi.hoisted(() => ({
       options?: { readonly onFetch?: (base: string) => void },
     ) => {
       const base = workspace.worktreeBaseRef ?? 'main'
-      options?.onFetch?.(base)
+      options?.onFetch?.(`origin/${base}`)
       return base
     },
   ),
@@ -86,7 +86,7 @@ describe('worktree birth progress', () => {
       },
       {
         stage: 'fetching-base',
-        label: 'Pulling latest develop from origin',
+        label: 'Pulling latest origin/develop',
         details: ['Fetching origin/develop'],
       },
       {

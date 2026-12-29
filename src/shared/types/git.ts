@@ -148,6 +148,8 @@ export interface GitBranchInfo {
   readonly localName: string
   readonly fullName: string
   readonly isCurrent: boolean
+  /** True for the repository's default branch (remote HEAD target, else local main/master). */
+  readonly isDefault?: boolean
   readonly isRemote: boolean
   readonly upstream: string | null
   readonly ahead: number

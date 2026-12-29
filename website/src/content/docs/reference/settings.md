@@ -124,6 +124,7 @@ In `.openwaggle/settings.json`, the modes are `yolo` and `ask-for-approval`. See
 | Setting | Values | Default | What it does |
 | --- | --- | --- | --- |
 | **New Sessions run in** | **Current checkout**, **A new worktree** | **Current checkout** | Where a new session works. You can change it before the session's first message. |
+| **Start new worktrees from remote by default** | On, off | On | Fetches the base branch's tracked remote tip before creating a new worktree. Falls back to the local branch when offline or when no remote branch exists. |
 | **Remove worktrees of archived Sessions automatically** | On, off | Off | Removes a worktree once every session in it has been archived long enough. |
 | **After archiving for** | 7, 14, 30, 60 or 90 days | 30 days | How long every session in a worktree must stay archived before OpenWaggle removes it. |
 

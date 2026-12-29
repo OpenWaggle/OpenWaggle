@@ -63,6 +63,8 @@ export interface SessionOrganizationRepositoryShape {
     readonly preparationRejectionCode?: SessionHostRefusalCode
     /** The sentence that says why the preparation refused the handoff, for the person. */
     readonly preparationRejectionMessage?: string
+    /** Default remote-start preference for fresh `new-worktree` handoffs that omit `startFromOrigin`. */
+    readonly defaultStartFromOrigin?: boolean
   }) => Effect.Effect<SessionControlMutationResponse, SessionControlRepositoryError>
   readonly admitExistingHandoff: (input: {
     readonly callerId: string

@@ -7,7 +7,11 @@ import {
   DEFAULT_AUTOMATIC_WORKTREE_REMOVAL,
   isAutomaticWorktreeRemovalDays,
 } from '@shared/types/worktree-inventory'
-import { SETTINGS_KEY_AUTOMATIC_WORKTREE_REMOVAL } from './keys'
+import {
+  SETTINGS_KEY_AUTOMATIC_WORKTREE_REMOVAL,
+  SETTINGS_KEY_NEW_WORKTREES_START_FROM_ORIGIN,
+} from './keys'
+import { resolveNewWorktreesStartFromOrigin } from './sanitizers'
 import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-writes'
 
 export function resolveAutomaticWorktreeRemoval(raw: unknown) {
@@ -33,6 +37,11 @@ export function resolveStoredWorktreeRemovalSettings(
         ? storedSettings[SETTINGS_KEY_AUTOMATIC_WORKTREE_REMOVAL]
         : undefined,
     ),
+    newWorktreesStartFromOrigin: resolveNewWorktreesStartFromOrigin(
+      Object.hasOwn(storedSettings, SETTINGS_KEY_NEW_WORKTREES_START_FROM_ORIGIN)
+        ? storedSettings[SETTINGS_KEY_NEW_WORKTREES_START_FROM_ORIGIN]
+        : undefined,
+    ),
   }
 }
 
@@ -42,6 +51,10 @@ export function resolveNextWorktreeRemovalSettings(current: Settings, partial: P
       partial.automaticWorktreeRemoval === undefined
         ? current.automaticWorktreeRemoval
         : resolveAutomaticWorktreeRemoval(partial.automaticWorktreeRemoval),
+    newWorktreesStartFromOrigin:
+      partial.newWorktreesStartFromOrigin === undefined
+        ? current.newWorktreesStartFromOrigin
+        : resolveNewWorktreesStartFromOrigin(partial.newWorktreesStartFromOrigin),
   }
 }
 
@@ -55,5 +68,11 @@ export function appendWorktreeRemovalSettingsWrites(
     partial.automaticWorktreeRemoval !== undefined,
     SETTINGS_KEY_AUTOMATIC_WORKTREE_REMOVAL,
     next.automaticWorktreeRemoval,
+  )
+  appendChangedSetting(
+    writes,
+    partial.newWorktreesStartFromOrigin !== undefined,
+    SETTINGS_KEY_NEW_WORKTREES_START_FROM_ORIGIN,
+    next.newWorktreesStartFromOrigin,
   )
 }

@@ -43,7 +43,7 @@ A Git worktree is another checkout of the same repository, in its own folder, wi
 
 1. Start a new session in your project.
 2. Choose **New worktree** above the message box.
-3. Pick a base branch in the branch control next to it. Uncommitted changes in your checkout are not copied into the worktree.
+3. Open the branch control next to it to pick a base branch or toggle **Start from remote**. By default, OpenWaggle selects the repository's default branch with **Start from remote** turned on, following **Start new worktrees from remote by default** in **Settings > Worktrees**. Uncommitted changes in your checkout are not copied into the worktree.
 4. If the project has several setup profiles, choose one for this worktree.
 5. Send your first message. OpenWaggle creates the worktree and its branch, then starts the agent.
 
@@ -51,7 +51,7 @@ Until a base branch is picked, sending stops with:
 
 > Select a base branch before sending in worktree mode.
 
-When the base is a local branch, OpenWaggle first tries to fetch it from `origin`. It starts from `origin/<branch>` when your local branch is the same as it or behind it. A local branch that is ahead or has diverged keeps its own tip, unless the session was started with `--start-from-origin` from the CLI or the agent's `hive` tool. If the fetch fails, OpenWaggle uses the branches it already has, so you do not need a network connection. OpenWaggle uses a remote branch you picked, such as `origin/main`, as it is.
+When **Start from remote** is on, OpenWaggle fetches the base branch from its tracked remote (or `origin`, or the first configured remote) and starts the worktree from that remote tip. If you are offline or the remote branch does not exist, OpenWaggle falls back to the local branch so worktree creation still succeeds. When **Start from remote** is off, OpenWaggle skips the network fetch and starts immediately from the local branch.
 
 OpenWaggle creates each worktree in a folder outside your project, on a branch named `ow/session-<workspace ID>`. Its folder is named after the same workspace ID. The workspace ID is not the session ID, and several sessions can share one workspace. Worktrees that already exist keep the names they were created with. [Data locations](/docs/reference/data-locations#managed-worktrees) lists where the folders live, and **Session Summary > Workspace** shows a session's real path and branch.
 
@@ -62,7 +62,7 @@ See [Push a session branch](/docs/developer-workflow/git-integration#push-a-sess
 When the first message creates a worktree, the conversation lists each step as it starts, before the agent runs:
 
 1. **Preparing the session worktree** finds the base branch and the folder to use.
-2. **Pulling latest main from origin**, with your base branch in place of `main`, fetches a local base branch when there is one to fetch.
+2. **Pulling latest origin/main**, with your resolved remote and base branch in place of `origin/main`, fetches the remote tip when **Start from remote** is on.
 3. **Creating worktree ow/session-… from main**, with the new branch and its base, runs the Git command.
 4. **Running project setup** appears only when the project has setup to run.
 5. **Starting task** sends your message to the agent.
