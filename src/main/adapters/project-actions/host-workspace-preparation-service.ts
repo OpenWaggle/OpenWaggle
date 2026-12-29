@@ -71,6 +71,8 @@ export const HostWorkspacePreparationServiceLive = Layer.effect(
     return {
       prepareBirth: (workspace) => attempt(() => engine.prepareBirth(workspace)),
       stopSetup: (workspace, attemptId) => attempt(() => engine.stopSetup(workspace, attemptId)),
+      stopActiveSetup: (workspaceId) => attempt(() => engine.stopActiveSetup(workspaceId)),
+      isSetupRunning: (workspaceId) => Effect.sync(() => engine.isSetupRunning(workspaceId)),
       capture: (workspace, profileId) => attempt(() => engine.capture(workspace, profileId)),
       read: (workspace) => attempt(() => engine.read(workspace)),
       inspectWorkspaceGeneration: (workspace) =>

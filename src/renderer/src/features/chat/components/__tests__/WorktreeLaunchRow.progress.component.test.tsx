@@ -3,6 +3,19 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useTerminalStore } from '@/features/terminal'
 import { WorktreeLaunchRow } from '../WorktreeLaunchRow'
 
+const clearActionOutputSpy = vi.hoisted(() => vi.fn())
+
+vi.mock('@/features/terminal', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/features/terminal')>()
+  return {
+    ...actual,
+    clearActiveActionOutputView: (ownerKey: string) => {
+      clearActionOutputSpy(ownerKey)
+      actual.clearActiveActionOutputView(ownerKey)
+    },
+  }
+})
+
 vi.mock('../../lib/worktree-launch-recovery', () => ({
   cancelFirstSend: vi.fn(async () => undefined),
   retryFirstSend: vi.fn(async () => undefined),
@@ -11,6 +24,7 @@ vi.mock('../../lib/worktree-launch-recovery', () => ({
 describe('WorktreeLaunchRow Variant A timeline details', () => {
   beforeEach(() => {
     useTerminalStore.setState({ groups: {} })
+    clearActionOutputSpy.mockClear()
   })
 
   it('shows live checkout percentage progress bar, step durations, setup output tail, and Open terminal', () => {
@@ -159,8 +173,11 @@ describe('WorktreeLaunchRow Variant A timeline details', () => {
     expect(afterFirstClick?.tabs[1]?.panes[0]?.cwd).toBe(worktreePath)
     expect(afterFirstClick?.activeTabId).toBe(afterFirstClick?.tabs[1]?.id)
 
-    // Clicking Open terminal again focuses the existing worktree tab instead of spawning another.
+    // Clicking Open terminal again focuses the existing worktree tab instead of spawning another,
+    // and deactivates any covering action output view.
+    clearActionOutputSpy.mockClear()
     fireEvent.click(screen.getByRole('button', { name: /Open terminal/ }))
     expect(useTerminalStore.getState().groups['session-a']?.tabs).toHaveLength(2)
+    expect(clearActionOutputSpy).toHaveBeenCalledWith('session-a')
   })
 })

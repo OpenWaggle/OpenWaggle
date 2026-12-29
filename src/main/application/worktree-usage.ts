@@ -9,8 +9,9 @@ import {
   type WorkspaceOccupant,
 } from '../ports/session-workspace-resource-repository'
 import { TerminalService } from '../ports/terminal-service'
+import { WorkspacePreparationService } from '../ports/workspace-preparation-service'
 import { SettingsService } from '../services/settings-service'
-import { sessionBlocker, workspaceBlocker } from './worktree-usage-blockers'
+import { activeActionBlocker, sessionBlocker, workspaceBlocker } from './worktree-usage-blockers'
 import { platformPath, runPlatformEffect } from '../platform/platform-services'
 import { realPathAsStored } from '../adapters/filesystem/real-path-as-stored'
 
@@ -26,6 +27,8 @@ export interface WorktreeUsageFacts {
   readonly occupants: readonly CanonicalOccupant[]
   /** Workspace paths with a starting, running or stopping Project Action. */
   readonly activeActionPaths: readonly string[]
+  /** Workspace paths with an active Workspace setup attempt. */
+  readonly activeSetupPaths: readonly string[]
   /** Owner keys of every terminal record; null when they could not all be read. */
   readonly terminalOwnerKeys: ReadonlySet<string> | null
 }
@@ -126,12 +129,13 @@ export function usageOfWorktree(worktreePath: string, facts: WorktreeUsageFacts)
   if (session) blockers.push(session)
   const workspace = workspaceBlocker(occupants, worktreePath)
   if (workspace) blockers.push(workspace)
-  if (facts.activeActionPaths.some((workspacePath) => isWithin(workspacePath, worktreePath))) {
-    blockers.push({
-      kind: 'action',
-      message: 'A Project Action is running in it. Stop it first.',
-    })
-  }
+  const action = activeActionBlocker(
+    worktreePath,
+    facts.activeActionPaths,
+    facts.activeSetupPaths,
+    isWithin,
+  )
+  if (action) blockers.push(action)
   const terminal = terminalBlocker(
     facts,
     worktreePath,
@@ -169,6 +173,35 @@ function readActiveActionPaths(
           .filter(isActiveActionRun)
           .map((run) => canonical(run.workspacePath)),
       ),
+    )
+  })
+}
+
+function readActiveSetupPaths(
+  occupants: readonly CanonicalOccupant[],
+  canonical: (candidate: string) => Promise<string>,
+) {
+  return Effect.gen(function* () {
+    const preparation = yield* Effect.serviceOption(WorkspacePreparationService)
+    if (Option.isNone(preparation)) return []
+    const workspaces = new Map(
+      occupants.flatMap((occupant) =>
+        occupant.workspace
+          ? [[occupant.workspace.id, occupant.workspace.workingPath] as const]
+          : [],
+      ),
+    )
+    const active = yield* Effect.forEach(
+      [...workspaces.entries()],
+      ([workspaceId, workspacePath]) =>
+        preparation.value.isSetupRunning(workspaceId).pipe(
+          Effect.map((running) => (running ? workspacePath : null)),
+          Effect.catch(() => Effect.succeed(null)),
+        ),
+      { concurrency: ACTION_RUN_READ_CONCURRENCY },
+    )
+    return yield* Effect.promise(() =>
+      Promise.all(active.filter((entry) => entry !== null).map((entry) => canonical(entry))),
     )
   })
 }
@@ -219,6 +252,7 @@ export function gatherWorktreeUsageFacts(
         : null,
       occupants: relevant,
       activeActionPaths: yield* readActiveActionPaths(relevant, canonical),
+      activeSetupPaths: yield* readActiveSetupPaths(relevant, canonical),
       terminalOwnerKeys: yield* readTerminalOwnerKeys(),
     }
     return { facts, canonicalWorktrees }

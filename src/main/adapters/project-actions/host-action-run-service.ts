@@ -80,9 +80,22 @@ export const HostActionRunServiceLive = Layer.effect(
       output: (workspaceId, runId, afterOffset) =>
         attempt(() => runs.output(workspaceId, runId, afterOffset)),
       stop: (workspaceId, runId) => attempt(() => runs.stop(workspaceId, runId)),
-      stopWorkspaceRuns: (workspaceId) => attempt(() => runs.stopWorkspaceRuns(workspaceId)),
+      stopWorkspaceRuns: (workspaceId) =>
+        Effect.all(
+          [
+            attempt(() => runs.stopWorkspaceRuns(workspaceId)),
+            preparation.stopActiveSetup(workspaceId),
+          ],
+          { concurrency: 'unbounded' },
+        ).pipe(Effect.asVoid),
       stopWorkspaceServices: (workspaceId) =>
-        attempt(() => runs.stopWorkspaceServices(workspaceId)),
+        Effect.all(
+          [
+            attempt(() => runs.stopWorkspaceServices(workspaceId)),
+            preparation.stopActiveSetup(workspaceId),
+          ],
+          { concurrency: 'unbounded' },
+        ).pipe(Effect.asVoid),
       cleanupDeletedWorkspaces: cleanupHistory,
       recoverAfterHostLoss: attempt(() => {
         recovery ??= persistence.interruptAfterHostLoss()

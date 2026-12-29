@@ -62,7 +62,7 @@ export function WorktreeSetupOutputTail({
 }) {
   if (!lines || lines.length === 0) return null
   return (
-    <div
+    <section
       aria-label="Setup output"
       className="mt-2.5 rounded-lg border border-border bg-bg/70 px-3 py-2 font-mono text-xs leading-5 text-text-muted"
     >
@@ -71,6 +71,6 @@ export function WorktreeSetupOutputTail({
           {line}
         </div>
       ))}
-    </div>
+    </section>
   )
 }

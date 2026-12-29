@@ -37,6 +37,18 @@ export class PreparationCancellation {
     }
   }
 
+  hasActiveSetup(workspaceId: string) {
+    return this.active.get(workspaceId)?.phase === 'setup'
+  }
+
+  async stopActiveSetup(workspaceId: string) {
+    const entry = this.active.get(workspaceId)
+    if (entry?.phase !== 'setup') return false
+    entry.controller.abort(new Error('Workspace setup stopped.'))
+    await entry.finished.promise
+    return true
+  }
+
   async stopSetup(workspaceId: string, attemptId: string) {
     const entry = this.active.get(workspaceId)
     if (!entry) return false

@@ -141,6 +141,7 @@ describe('Host-backed worktree operations', () => {
       WorkspacePreparationService,
       fromPartial<WorkspacePreparationService['Service']>({
         read: () => Effect.sync(() => mocks.preparationRead()),
+        isSetupRunning: () => Effect.succeed(false),
       }),
     )
     const effect = removeHostUiWorktree(temporaryRoot, { path: worktreePath }).pipe(
@@ -169,6 +170,7 @@ describe('Host-backed worktree operations', () => {
       WorkspacePreparationService,
       fromPartial<WorkspacePreparationService['Service']>({
         read: () => Effect.sync(() => mocks.preparationRead()),
+        isSetupRunning: () => Effect.succeed(false),
       }),
     )
     const journal = Layer.succeed(

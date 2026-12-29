@@ -27,7 +27,9 @@ export interface ActionRunServiceShape {
     afterOffset: number,
   ) => Effect<ActionOutputSnapshot, Error>
   readonly stop: (workspaceId: string, runId: string) => Effect<ActionRun, Error>
+  /** Stop every active action run and any active workspace setup attempt in `workspaceId`. */
   readonly stopWorkspaceRuns: (workspaceId: string) => Effect<void, Error>
+  /** Stop every running service and any active workspace setup attempt in `workspaceId`. */
   readonly stopWorkspaceServices: (workspaceId: string) => Effect<void, Error>
   readonly cleanupDeletedWorkspaces: Effect<void, Error>
   readonly withWorkspaceMutation: <A, E, R>(

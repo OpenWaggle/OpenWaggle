@@ -59,14 +59,10 @@ export class ManagedWorkspacePreparation {
       const missing = isMissingPathError(error)
         ? await missingSessionFolderSentence(workspace.workspacePath)
         : null
-      if (missing) {
-        return preparationProjection(state, null, missing, SESSION_FOLDER_MISSING_CODE)
-      }
-      return preparationProjection(
-        state,
-        null,
-        error instanceof Error ? error.message : 'Could not read current preparation definitions.',
-      )
+      if (missing) return preparationProjection(state, null, missing, SESSION_FOLDER_MISSING_CODE)
+      const message =
+        error instanceof Error ? error.message : 'Could not read current preparation definitions.'
+      return preparationProjection(state, null, message)
     }
   }
   private async save(state: StoredWorkspacePreparation, previousRevision: number) {
@@ -100,12 +96,10 @@ export class ManagedWorkspacePreparation {
     return this.serial(workspace.workspaceId, async () => {
       const existing = await this.state(workspace.workspaceId)
       if (existing) {
-        return this.project(
-          workspace,
-          await completePreparationBirth(workspace, existing, (state, revision) =>
-            this.save(state, revision),
-          ),
+        const completed = await completePreparationBirth(workspace, existing, (next, rev) =>
+          this.save(next, rev),
         )
+        return this.project(workspace, completed)
       }
       const snapshot = capturePreparationSnapshot(await this.deps.catalog(workspace), profileId)
       const state = await this.save(await freshPreparationState(workspace, snapshot, 1), 0)
@@ -126,6 +120,13 @@ export class ManagedWorkspacePreparation {
   async stopSetup(workspace: ActionRunWorkspace, attemptId: string) {
     await this.cancellation.stopSetup(workspace.workspaceId, attemptId)
     return this.project(workspace, await this.requireState(workspace.workspaceId))
+  }
+  isSetupRunning(workspaceId: string) {
+    return this.cancellation.hasActiveSetup(workspaceId)
+  }
+  async stopActiveSetup(workspaceId: string) {
+    await this.cancellation.stopActiveSetup(workspaceId)
+    await this.serial(workspaceId, async () => undefined)
   }
   select(workspace: ActionRunWorkspace, profileId: string, expectedRevision: number) {
     return this.serial(workspace.workspaceId, async () => {
@@ -253,6 +254,7 @@ export class ManagedWorkspacePreparation {
     },
   ) {
     const cancellation = this.cancellation.begin(workspace.workspaceId, phase)
+    const { onStarted, onOutputTail } = callbacks
     try {
       const state = await executeWorkspacePreparation({
         workspace,
@@ -261,10 +263,10 @@ export class ManagedWorkspacePreparation {
         invocation,
         deps: this.deps,
         signal: cancellation.signal,
-        ...(callbacks.onOutputTail ? { onOutputTail: callbacks.onOutputTail } : {}),
+        ...(onOutputTail ? { onOutputTail } : {}),
         onStarted: async (started) => {
           cancellation.started(started[phase].attemptId)
-          callbacks.onStarted?.(await this.project(workspace, started))
+          onStarted?.(await this.project(workspace, started))
         },
         publish: (next) =>
           next
