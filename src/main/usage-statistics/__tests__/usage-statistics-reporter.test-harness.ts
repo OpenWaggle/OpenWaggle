@@ -85,6 +85,7 @@ export function harness(input: {
   readonly deliveries?: readonly UsageStatisticsDelivery[]
   /** When local data says the profile was first used; a day means its noon UTC. */
   readonly evidenceDay?: string | null
+  readonly resolveCatalogIdentity?: UsageStatisticsReporterDependencies['resolveCatalogIdentity']
   readonly now?: number
   readonly failingFlush?: (flushNumber: number) => boolean
 }) {
@@ -108,6 +109,8 @@ export function harness(input: {
     context: () => Effect.succeed(CONTEXT),
     installEvidenceTime: () =>
       Effect.succeed(input.evidenceDay ? Date.parse(`${input.evidenceDay}T12:00:00.000Z`) : null),
+    resolveCatalogIdentity:
+      input.resolveCatalogIdentity ?? ((provider, model) => ({ provider, model })),
     isEnabled: () => true,
     now: () => input.now ?? NOW,
   }

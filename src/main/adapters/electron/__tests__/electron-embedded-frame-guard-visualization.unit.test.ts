@@ -295,6 +295,15 @@ describe('the request guard for inline visualizations', () => {
         await cancelled(mainWindow.listener, { url: 'http://localhost:5173/src/main.tsx' }),
       ).toBe(false)
     })
+
+    it('stops failing frameless requests closed once the visualization iframe unmounts without navigating', async () => {
+      const harness = guardedWebContents('http://localhost:5173/')
+      registerVisualization(harness)
+      expect(await cancelled(harness.listener, { url: 'http://localhost:9222/json' })).toBe(true)
+
+      harness.mainFrame.framesInSubtree = []
+      expect(await cancelled(harness.listener, { url: 'http://localhost:9222/json' })).toBe(false)
+    })
   })
 
   it('does not look at visualization host assets or data and blob URLs', async () => {

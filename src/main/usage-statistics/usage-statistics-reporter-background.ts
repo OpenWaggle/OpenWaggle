@@ -6,6 +6,7 @@ import { usageStatisticsHeardFromToSend } from '@shared/usage-statistics/heard-f
 import { validateUsageStatisticsContext } from '@shared/usage-statistics/validation'
 import * as Duration from 'effect/Duration'
 import * as Effect from 'effect/Effect'
+import { piBuiltinCatalogIdentity } from '../adapters/pi/pi-usage-statistics'
 import { loadUsageStatisticsInstallEvidenceTime } from '../adapters/sqlite-usage-statistics-facts'
 import { UsageStatisticsTransport } from '../ports/usage-statistics-transport'
 import { SettingsService } from '../services/settings-service'
@@ -84,6 +85,7 @@ export const runUsageStatisticsReporterBackground = Effect.gen(function* () {
       ),
     installEvidenceTime: () =>
       loadUsageStatisticsInstallEvidenceTime.pipe(Effect.provideService(SqlClient.SqlClient, sql)),
+    resolveCatalogIdentity: piBuiltinCatalogIdentity,
     isEnabled: isUsageStatisticsEnabled,
     now: host.now,
     sleep: (milliseconds) => Effect.sleep(Duration.millis(milliseconds)),

@@ -77,19 +77,36 @@ function withinRequestLimit(
   return fitted
 }
 
-function acceptedEvents(report: UsageStatisticsDayReport, today: string) {
+function scrubEventIdentity(
+  event: UsageStatisticsEvent,
+  resolveCatalogIdentity: UsageStatisticsReporterDependencies['resolveCatalogIdentity'],
+) {
+  if (event.name !== 'visualization.shown') return event
+  const { provider, model } = event.properties
+  if (typeof provider !== 'string' || typeof model !== 'string') return event
+  const catalog = resolveCatalogIdentity(provider, model)
+  return { ...event, properties: { ...event.properties, ...catalog } }
+}
+
+function acceptedEvents(
+  report: UsageStatisticsDayReport,
+  today: string,
+  resolveCatalogIdentity: UsageStatisticsReporterDependencies['resolveCatalogIdentity'],
+) {
   const todayEpochDay = usageStatisticsEpochDay(today) ?? 0
-  return report.events.filter((event) => {
-    const validated = validateUsageStatisticsEvent(event, todayEpochDay)
-    if (!validated.ok) {
-      logger.warn('Dropping a Usage statistics event that fails the contract', {
-        event: event.name,
-        field: validated.field,
-        reason: validated.reason,
-      })
-    }
-    return validated.ok
-  })
+  return report.events
+    .map((event) => scrubEventIdentity(event, resolveCatalogIdentity))
+    .filter((event) => {
+      const validated = validateUsageStatisticsEvent(event, todayEpochDay)
+      if (!validated.ok) {
+        logger.warn('Dropping a Usage statistics event that fails the contract', {
+          event: event.name,
+          field: validated.field,
+          reason: validated.reason,
+        })
+      }
+      return validated.ok
+    })
 }
 
 /** Applies `change` and waits until it is on disk; `false` when it could not be saved. */
@@ -176,7 +193,10 @@ export function reportCompletedUsageStatisticsDays(
     for (const day of days) {
       if (!dependencies.isEnabled()) return { status: 'disabled' } as const
       const report = dayReport(dependencies.file.read(), guiDays, day, heardFrom)
-      const events = withinRequestLimit(acceptedEvents(report, today), context)
+      const events = withinRequestLimit(
+        acceptedEvents(report, today, dependencies.resolveCatalogIdentity),
+        context,
+      )
       if (events.length === 0) {
         yield* persist(dependencies, (state) => closeUsageStatisticsDay(state, day, null))
         continue

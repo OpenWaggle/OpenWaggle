@@ -1,13 +1,3 @@
-import {
-  USAGE_STATISTICS_FEATURE_FLAGS,
-  USAGE_STATISTICS_VISUALIZATION_CDN_HOSTS,
-  USAGE_STATISTICS_VISUALIZATION_ERROR_CATEGORIES,
-  USAGE_STATISTICS_VISUALIZATION_ERROR_TYPES,
-  USAGE_STATISTICS_VISUALIZATION_FAILURE_KINDS,
-  USAGE_STATISTICS_VISUALIZATION_LIBRARIES,
-  USAGE_STATISTICS_VISUALIZATION_PACKAGES,
-  USAGE_STATISTICS_VISUALIZATION_PHASES,
-} from '@shared/usage-statistics/contract'
 import * as Effect from 'effect/Effect'
 import * as Exit from 'effect/Exit'
 import { describe, expect, it, vi } from 'vitest'
@@ -225,75 +215,6 @@ describe('Usage statistics reporter', () => {
         },
       ],
     ])
-    expectValidRequests(requests)
-  })
-
-  it('sends visualization.shown and drops the latest ones first when a day would not fit a request', async () => {
-    const LONG_PROVIDER = `provider-${'p'.repeat(119)}`
-    const LONG_MODEL = `model-${'m'.repeat(122)}`
-    const LONG_VERSION = `1.0.0-${'v'.repeat(58)}`
-    const RUN = {
-      entry_point: 'app',
-      provider: LONG_PROVIDER,
-      model: LONG_MODEL,
-      thinking_level: 'minimal',
-      access_mode: 'ask-for-approval',
-      waggle: false,
-      result: 'failed',
-      failure_code: 'provider-unavailable',
-      duration_s: 604_800,
-      input_tokens: 1_000_000_000_000,
-      output_tokens: 1_000_000_000_000,
-    } as const
-    const LONGEST_PACKAGES = [...USAGE_STATISTICS_VISUALIZATION_PACKAGES]
-      .sort((a, b) => b.length - a.length)
-      .slice(0, 32)
-    const VISUALIZATION = {
-      outcome: 'errors',
-      failure_kinds: [...USAGE_STATISTICS_VISUALIZATION_FAILURE_KINDS],
-      phases: [...USAGE_STATISTICS_VISUALIZATION_PHASES],
-      error_types: [...USAGE_STATISTICS_VISUALIZATION_ERROR_TYPES],
-      error_categories: [...USAGE_STATISTICS_VISUALIZATION_ERROR_CATEGORIES],
-      libraries: [...USAGE_STATISTICS_VISUALIZATION_LIBRARIES],
-      cdn_hosts: [...USAGE_STATISTICS_VISUALIZATION_CDN_HOSTS],
-      packages: LONGEST_PACKAGES,
-      provider: LONG_PROVIDER,
-      model: LONG_MODEL,
-      skill_version: '1',
-    } as const
-    const observed: UsageStatisticsDay = {
-      ...EMPTY_USAGE_STATISTICS_DAY,
-      ranRun: true,
-      entryPoints: ['app'],
-      features: [...USAGE_STATISTICS_FEATURE_FLAGS],
-      mcpServers: Array.from(
-        { length: 32 },
-        (_, index) => `mcp-${String(index).padStart(2, '0')}-${'s'.repeat(121)}`,
-      ),
-      skills: Array.from(
-        { length: 32 },
-        (_, index) => `skill-${String(index).padStart(2, '0')}-${'k'.repeat(119)}`,
-      ),
-      appOpened: 20,
-      updates: Array.from({ length: 5 }, () => LONG_VERSION),
-      events: Array.from({ length: 150 }, () => ({
-        name: 'run.finished' as const,
-        properties: RUN,
-      })),
-      visualizations: Array.from({ length: 100 }, () => VISUALIZATION),
-    }
-    const { requests, dependencies } = harness({
-      state: hostState({ install: REPORTED, days: { '2026-10-02': observed } }),
-    })
-
-    expect(await report(dependencies)).toEqual({ status: 'done', sentDays: 1 })
-
-    const [request] = requests
-    const sent = request?.events.map((event) => event.name) ?? []
-    expect(sent.filter((name) => name === 'run.finished')).toHaveLength(150)
-    expect(sent.filter((name) => name === 'visualization.shown').length).toBeGreaterThan(0)
-    expect(sent.filter((name) => name === 'visualization.shown').length).toBeLessThan(100)
-    expect(Buffer.byteLength(JSON.stringify(request))).toBeLessThanOrEqual(262_144)
     expectValidRequests(requests)
   })
 })

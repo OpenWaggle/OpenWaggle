@@ -12,6 +12,7 @@ import { createLocalNetworkRequestCheck } from './visualization-local-network-gu
 interface WindowGuardState {
   readonly webContents: WebContents
   readonly visualizationFrames: ReadonlySet<string>
+  readonly pruneDetachedFrames: () => void
 }
 
 interface SessionGuardState {
@@ -84,7 +85,9 @@ function isAppOriginRequest(webContents: WebContents, requestUrl: string) {
 
 function hasLiveVisualizationFrame(windows: ReadonlySet<WindowGuardState>) {
   for (const entry of windows) {
-    if (!entry.webContents.isDestroyed() && entry.visualizationFrames.size > 0) return true
+    if (entry.webContents.isDestroyed()) continue
+    entry.pruneDetachedFrames()
+    if (entry.visualizationFrames.size > 0) return true
   }
   return false
 }
@@ -146,22 +149,22 @@ export function installInlineVisualizationNavigationGuard(webContents: WebConten
   const visualizationFrames = new Set<string>()
   /** Frames that loaded an MCP App document; they may not be navigated off it (ADR 0053). */
   const mcpAppFrames = new Set<string>()
-  const sessionGuard = ensureSessionRequestGuard(webContents.session)
-  const windowState: WindowGuardState = { webContents, visualizationFrames }
-  sessionGuard.windows.add(windowState)
-  webContents.once('destroyed', () => {
-    sessionGuard.windows.delete(windowState)
-    visualizationFrames.clear()
-    mcpAppFrames.clear()
-  })
   const pruneDetachedFrames = () => {
-    const activeFrames = new Set(webContents.mainFrame.framesInSubtree.map(frameKey))
+    const activeFrames = new Set((webContents.mainFrame?.framesInSubtree ?? []).map(frameKey))
     for (const frames of [visualizationFrames, mcpAppFrames]) {
       for (const key of frames) {
         if (!activeFrames.has(key)) frames.delete(key)
       }
     }
   }
+  const sessionGuard = ensureSessionRequestGuard(webContents.session)
+  const windowState: WindowGuardState = { webContents, visualizationFrames, pruneDetachedFrames }
+  sessionGuard.windows.add(windowState)
+  webContents.once('destroyed', () => {
+    sessionGuard.windows.delete(windowState)
+    visualizationFrames.clear()
+    mcpAppFrames.clear()
+  })
   webContents.on(
     'did-frame-navigate',
     (_event, url, _responseCode, _statusText, isMainFrame, processId, routingId) => {
