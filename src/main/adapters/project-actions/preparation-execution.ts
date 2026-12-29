@@ -4,12 +4,21 @@ import { stripVTControlCharacters } from '@shared/utils/vt-control-characters'
 import type { ActionRunWorkspace } from '../../ports/action-run-service'
 import { createTerminalHistorySanitizer } from '../terminal/terminal-history-sanitizer'
 import type { PreparationDependencies } from './managed-workspace-preparation'
+import { createSetupOutputTailEmitter } from './preparation-output-tail'
 import type { StoredWorkspacePreparation } from './preparation-persistence'
 import { settleRunBirthSetup } from './preparation-workspace-generation'
 import { EMPTY_PREPARATION_EXECUTION } from './workspace-preparation-model'
 
 const OUTPUT_CHARACTERS = 128 * 1_024
 const OUTPUT_CHECKPOINT_MS = 1_000
+
+function failExecution(state: StoredWorkspacePreparation, phase: PreparationPhase, error: string) {
+  return {
+    ...state,
+    [phase]: { ...state[phase], status: 'failed' as const, finishedAt: Date.now(), error },
+  } satisfies StoredWorkspacePreparation
+}
+
 export async function executeWorkspacePreparation(input: {
   readonly workspace: ActionRunWorkspace
   readonly previous: StoredWorkspacePreparation
@@ -19,6 +28,7 @@ export async function executeWorkspacePreparation(input: {
   readonly signal?: AbortSignal
   readonly publish: (state: StoredWorkspacePreparation | null) => void
   readonly onStarted?: (state: StoredWorkspacePreparation) => Promise<void>
+  readonly onOutputTail?: (lines: readonly string[]) => void
 }) {
   const { workspace, previous, phase, invocation, deps, publish } = input
   let state: StoredWorkspacePreparation = {
@@ -38,6 +48,7 @@ export async function executeWorkspacePreparation(input: {
   let persistedRevision = state.revision
   let writes = Promise.resolve()
   let timer: ReturnType<typeof setTimeout> | undefined
+  const tailEmitter = createSetupOutputTailEmitter(() => state[phase].output, input.onOutputTail)
   const checkpoint = (snapshot: StoredWorkspacePreparation) => {
     writes = writes
       .catch(() => {})
@@ -72,6 +83,7 @@ export async function executeWorkspacePreparation(input: {
           },
         }
         publish(state)
+        tailEmitter.schedule()
         timer ??= setTimeout(() => {
           timer = undefined
           checkpoint(state)
@@ -95,33 +107,21 @@ export async function executeWorkspacePreparation(input: {
       },
     }
   } catch (error) {
-    state = {
-      ...state,
-      [phase]: {
-        ...state[phase],
-        status: 'failed',
-        finishedAt: Date.now(),
-        error: error instanceof Error ? error.message : String(error),
-      },
-    }
+    state = failExecution(state, phase, error instanceof Error ? error.message : String(error))
   }
   if (timer) clearTimeout(timer)
+  tailEmitter.flush()
   try {
     checkpoint(settleRunBirthSetup(state)) // Bypasses the engine's `save`, which also settles.
     await writes
     publish(null)
   } catch (error) {
     // Keep recovery controls available even while storage cannot accept the final result.
+    const message = error instanceof Error ? error.message : String(error)
     state = {
-      ...state,
+      ...failExecution(state, phase, `Could not save the preparation result: ${message}`),
       revision: persistedRevision,
       environment: previous.environment,
-      [phase]: {
-        ...state[phase],
-        status: 'failed',
-        finishedAt: Date.now(),
-        error: `Could not save the preparation result: ${error instanceof Error ? error.message : String(error)}`,
-      },
     }
     publish(state)
     throw error

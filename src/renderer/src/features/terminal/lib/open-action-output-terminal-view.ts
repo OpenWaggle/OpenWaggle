@@ -27,3 +27,7 @@ export function syncActionOutputViewRuns(
 ) {
   useActionOutputViewStore.getState().syncRuns(ownerKey, runs)
 }
+
+export function clearActiveActionOutputView(ownerKey: string) {
+  useActionOutputViewStore.getState().deactivate(ownerKey)
+}

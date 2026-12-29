@@ -123,4 +123,19 @@ describe('launch status after a failure', () => {
     expect(launch.status).toBe('failed')
     expect(launch.errorMessage).toBe('MCP server unavailable')
   })
+
+  it('clears setupOutputTail when running-setup completes so a later failure shows no stale tail', () => {
+    projectWorktreeLaunchProgress(SESSION_ID, {
+      stage: 'running-setup',
+      label: 'Running setup',
+      setupOutputTail: ['bun install', 'Done in 1.2s'],
+      details: [],
+    })
+    const afterSetup = projectWorktreeLaunchProgress(SESSION_ID, {
+      stage: 'running-setup',
+      completesStep: true,
+      details: [],
+    })
+    expect('setupOutputTail' in afterSetup).toBe(false)
+  })
 })

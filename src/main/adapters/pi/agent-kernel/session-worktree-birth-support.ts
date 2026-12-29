@@ -1,3 +1,4 @@
+import type { WorktreeLaunchProgress } from '@shared/types/background-run'
 import type { GitWorktreeCreatePayload } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { isValidGitBranchName } from '@shared/utils/worktree'
@@ -117,6 +118,7 @@ export async function createWorktreeFor(
   payload: GitWorktreeCreatePayload,
   signal?: AbortSignal,
   sessionId?: string,
+  onProgress?: (progress: WorktreeLaunchProgress) => void,
 ) {
   let createdBranch = false
   const requireNewBranch =
@@ -125,6 +127,17 @@ export async function createWorktreeFor(
       payload.branch,
       sessionId ? { workspaceId: workspace.id, sessionId } : undefined,
     )
+  const onCheckoutProgress = onProgress
+    ? (progressPercentage: number) =>
+        onProgress({
+          stage: 'checking-out-files',
+          progressPercentage,
+          details: [],
+          worktreePath: payload.path,
+          branch: payload.branch,
+          baseRef: payload.baseRef,
+        })
+    : undefined
   const result = await createGitWorktree(primaryPath, payload, {
     ...(signal ? { signal } : {}),
     withoutLfsDownloads: workspace.handoffSeedState === 'pending',
@@ -132,6 +145,7 @@ export async function createWorktreeFor(
     onBranch: (created) => {
       createdBranch = created
     },
+    ...(onCheckoutProgress ? { onCheckoutProgress } : {}),
   })
   return { createdBranch, result }
 }

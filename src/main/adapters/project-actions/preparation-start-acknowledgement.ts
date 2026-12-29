@@ -3,7 +3,10 @@ import { createLogger } from '../../logger'
 
 const logger = createLogger('workspace-preparation')
 
-/** Return the durable start receipt while the Host retains the execution and its workspace fence. */
+/**
+ * Return the durable start receipt while the Host retains the execution; the workspace mutation
+ * fence releases once started, and teardown or archive callers stop active setup explicitly.
+ */
 export function acknowledgePreparationStart(
   run: (onStarted: (state: WorkspacePreparation) => void) => Promise<WorkspacePreparation>,
 ) {

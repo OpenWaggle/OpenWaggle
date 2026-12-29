@@ -133,6 +133,10 @@ const ACTIONS_OVERLAY: JsonSchemaOverlay = {
       'setup runs when a new managed worktree is created, before the first agent turn. cleanup runs before the worktree is removed.',
   },
   ...invocationOverlay(`${PREPARATION}/properties/invocation`),
+  [`${PREPARATION}/properties/runInBackground`]: {
+    description:
+      'Optional. When true on setup, starts setup in the background so the agent begins its first turn without waiting.',
+  },
 }
 
 export const PROJECT_ACTIONS_SCHEMA_FILE = 'project-actions-v1.schema.json'

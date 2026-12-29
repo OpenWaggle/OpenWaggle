@@ -16,6 +16,7 @@ import { isSameFolder } from './worktree-failures'
  * a lock is OpenWaggle's only when its reason starts with this prefix.
  */
 const SESSION_LOCK_PREFIX = 'OpenWaggle:'
+const INITIALIZING_LOCK_REASON = 'initializing'
 
 /** What Git prints when something else tries to remove the worktree. One line: Git keeps it as is. */
 export const SESSION_WORKTREE_LOCK_REASON = `${SESSION_LOCK_PREFIX} a Session uses this worktree. Remove it from OpenWaggle (Settings > Worktrees, or the hive tool's worktree_remove), which checks that no Session needs it first.`
@@ -28,6 +29,10 @@ const logger = createLogger('worktree-session-lock')
 /** Whether a lock reason, as Git records it, is the one OpenWaggle writes. */
 export function isSessionLockReason(reason: string) {
   return reason.trim().startsWith(SESSION_LOCK_PREFIX)
+}
+
+function isReleasableBirthLockReason(reason: string) {
+  return isSessionLockReason(reason) || reason.trim() === INITIALIZING_LOCK_REASON
 }
 
 /** The reason a `git worktree list --porcelain` field records a lock with, or null for another field. */
@@ -165,17 +170,41 @@ export async function unlockSessionWorktree(projectPath: string, worktreePath: s
 }
 
 /**
+ * Unlocks a worktree registration left behind by an aborted `git worktree add` (either Git's own
+ * `"initializing"` lock or OpenWaggle's Session lock). Never touches a person's lock.
+ */
+export async function unlockAbortedBirthWorktree(projectPath: string, worktreePath: string) {
+  const registered = await registeredLockOf(projectPath, worktreePath)
+  if (
+    !registered ||
+    registered.reason === null ||
+    !isReleasableBirthLockReason(registered.reason)
+  ) {
+    return false
+  }
+  const unlocked = await runGit(projectPath, ['worktree', 'unlock', registered.path])
+  if (unlocked.code !== 0) {
+    logger.warn('Could not unlock an aborted birth worktree', {
+      worktreePath,
+      error: unlocked.stderr.trim(),
+    })
+    return false
+  }
+  return true
+}
+
+/**
  * Before `git worktree prune`: it skips a locked registration, so the registration of a Session
  * worktree whose folder was deleted behind Git's back would stay, and `git worktree add` refuses
- * that path ("a missing but locked worktree"). OpenWaggle's lock comes off every registration of
- * the repository whose folder is gone, so prune clears them as it did before the lock. A person's
- * lock stays, and so does every registration whose folder is there.
+ * that path ("a missing but locked worktree"). OpenWaggle's lock (or a leftover Git `"initializing"`
+ * lock) comes off every registration whose folder is gone, so prune clears them. A person's lock
+ * stays, and so does every registration whose folder is there.
  */
 export async function releaseLocksOfMissingWorktrees(projectPath: string) {
   const listed = await runGit(projectPath, ['worktree', 'list', '--porcelain', '-z'])
   if (listed.code !== 0) return
   const ours = parseRegisteredLocks(listed.stdout).filter(
-    (entry) => entry.reason !== null && isSessionLockReason(entry.reason),
+    (entry) => entry.reason !== null && isReleasableBirthLockReason(entry.reason),
   )
   // Each unlock removes only that worktree's own `locked` file, so they can run together.
   await Promise.all(

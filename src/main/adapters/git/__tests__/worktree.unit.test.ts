@@ -181,11 +181,10 @@ describe('worktree service', () => {
         .map(([, args]) => args)
         .filter((args) => !(args[0] === 'worktree' && args[1] === 'list'))
       const workerArgs = ['-c', `checkout.workers=${defaultCheckoutWorkers()}`]
-      // Verify the base ref, read checkout.workers config, prune, probe the branch, then add.
+      // Hot path skips unconditional prune: verify base, read workers, probe branch, then add.
       expect(steps).toEqual([
         ['rev-parse', '--verify', 'main^{commit}'],
         ['config', '--get', 'checkout.workers'],
-        ['worktree', 'prune'],
         ['show-ref', '--verify', '--quiet', 'refs/heads/feat'],
         [...workerArgs, 'worktree', 'add', '--no-track', '-b', 'feat', '/wt/x', 'main'],
       ])

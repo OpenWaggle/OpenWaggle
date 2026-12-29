@@ -14,6 +14,7 @@ const runMocks = vi.hoisted(() => ({
   runPiWaggle: vi.fn(),
   sessionsExtensionFactory: vi.fn(),
   createSessionsToolExtension: vi.fn(),
+  ensureSessionWorktreeProjectPath: vi.fn(async () => '/repo/worktree'),
   pullCurrentBranchFastForward: vi.fn(
     async (_path: string, _options?: { readonly signal?: AbortSignal }) => ({
       ok: true,
@@ -29,7 +30,7 @@ vi.mock('../../../utils/session-scratch-directory', () => ({
 }))
 vi.mock('../agent-kernel/classic-run', () => ({ runPiSession: runMocks.runPiSession }))
 vi.mock('../agent-kernel/session-worktree-birth', () => ({
-  ensureSessionWorktreeProjectPath: async () => '/repo/worktree',
+  ensureSessionWorktreeProjectPath: runMocks.ensureSessionWorktreeProjectPath,
 }))
 vi.mock('../agent-kernel/waggle-run', () => ({ runPiWaggle: runMocks.runPiWaggle }))
 vi.mock('../sessions-tool-extension', () => ({
@@ -44,6 +45,7 @@ describe('runPiAgentKernel launch steps', () => {
   beforeEach(() => {
     for (const mock of Object.values(runMocks)) mock.mockReset()
     runMocks.createSessionsToolExtension.mockReturnValue(runMocks.sessionsExtensionFactory)
+    runMocks.ensureSessionWorktreeProjectPath.mockResolvedValue('/repo/worktree')
     runMocks.resolveTrackedBranch.mockResolvedValue({ branch: 'main', upstream: 'origin/main' })
     runMocks.pullCurrentBranchFastForward.mockResolvedValue({
       ok: true,
@@ -105,5 +107,37 @@ describe('runPiAgentKernel launch steps', () => {
     await Effect.runPromise(runPiAgentKernel(input, kernelRunDependencies(undefined)))
 
     expect(onWorktreeLaunch).not.toHaveBeenCalled()
+  })
+
+  it('overlaps worktree birth concurrently with visualization, scratch, and docs preparation', async () => {
+    runMocks.runPiSession.mockResolvedValue(EMPTY_RUN_RESULT)
+    const birthGate = Promise.withResolvers<string>()
+    runMocks.ensureSessionWorktreeProjectPath.mockReturnValue(birthGate.promise)
+    const prepareSession = vi.fn(() => Effect.succeed('/visualizations/session-wt'))
+    const availableBundlePath = vi.fn(() => Effect.succeed('/docs/bundle'))
+    const deps = kernelRunDependencies('/visualizations/session-wt')
+    const input = kernelRunInput('session-wt', {
+      runId: 'run-wt',
+      session: { workspaceKind: 'worktree' },
+    })
+
+    const running = Effect.runPromise(
+      runPiAgentKernel(input, {
+        ...deps,
+        inlineVisualization: { ...deps.inlineVisualization, prepareSession },
+        docs: { ...deps.docs, availableBundlePath },
+      }),
+    )
+
+    // Both sibling prep steps run while worktree birth is still blocked.
+    await vi.waitFor(() => {
+      expect(prepareSession).toHaveBeenCalledOnce()
+      expect(availableBundlePath).toHaveBeenCalledOnce()
+    })
+    expect(runMocks.runPiSession).not.toHaveBeenCalled()
+
+    birthGate.resolve('/repo/worktree')
+    await running
+    expect(runMocks.runPiSession).toHaveBeenCalledOnce()
   })
 })

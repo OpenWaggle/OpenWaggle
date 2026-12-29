@@ -22,7 +22,7 @@ The questions under **Optional settings** in the action panel, with their answer
 | **Keyboard shortcut** | One key combination, or **More shortcut options** | None |
 | **Icon in Project Actions** | `play`, `test`, `lint`, `configure`, `build`, `debug` | From the script name, otherwise `play` |
 
-Setup and cleanup ask **Who should have this setup?** or **Who should have this cleanup?**, with **Just me** as the default, and a folder.
+Setup and cleanup ask **Who should have this setup?** or **Who should have this cleanup?**, with **Just me** as the default, and a folder. Setup also asks **When should the agent start?** (**Wait for setup to finish** by default, or **Start immediately in background**).
 
 ## Script suggestions
 
@@ -94,8 +94,9 @@ The state of an action's latest run, shown in the Project Actions panel.
 | `preparation[].profileId` | `default`, or the `id` of an entry in `profiles`. |
 | `preparation[].phase` | `setup`, which runs when a managed worktree is created and before the agent's first turn, or `cleanup`, which runs before the worktree is removed. A profile has at most one of each. |
 | `preparation[].invocation` | What runs, as for an action. |
+| `preparation[].runInBackground` | Optional. When `true` on `setup`, starts setup in the background so the agent begins its first turn without waiting. |
 
-Every key is required except `previewUrl`, `shortcutRules`, and a task's `environment`. A missing or unknown key, `"$schema"` included, makes the whole file invalid: **Settings > Project actions** shows the error, and none of the project's actions work, your own included, until you fix it.
+Every key is required except `previewUrl`, `shortcutRules`, `runInBackground`, and a task's `environment`. A missing or unknown key, `"$schema"` included, makes the whole file invalid: **Settings > Project actions** shows the error, and none of the project's actions work, your own included, until you fix it.
 
 ### Invocations
 

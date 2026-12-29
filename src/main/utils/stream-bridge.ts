@@ -81,6 +81,15 @@ function nextLaunchSteps(
   ] satisfies readonly WorktreeLaunchStep[]
 }
 
+function resolveLaunchStatus(
+  existing: WorktreeLaunchSnapshot | undefined,
+  completed: boolean,
+  completesStep: boolean | undefined,
+) {
+  if (completesStep && existing) return existing.status
+  return completed ? ('complete' as const) : ('running' as const)
+}
+
 function worktreeLaunchProgressSnapshot(
   existing: WorktreeLaunchSnapshot | undefined,
   progress: WorktreeLaunchProgress,
@@ -88,16 +97,12 @@ function worktreeLaunchProgressSnapshot(
   const now = Date.now()
   const { label: _label, parallel: _parallel, completesStep, ...fields } = progress
   const steps = nextLaunchSteps(existing?.steps, progress, now)
-  return {
+  const completed = !(completesStep && existing) && progress.stage === 'starting-task'
+  const base = {
     ...existing,
     ...fields,
     // Closing a step never reopens a launch that already failed or finished.
-    status:
-      completesStep && existing
-        ? existing.status
-        : progress.stage === 'starting-task'
-          ? ('complete' as const)
-          : ('running' as const),
+    status: resolveLaunchStatus(existing, completed, completesStep),
     // Closing a parallel step reports its stage without making it the launch's latest stage.
     stage: completesStep && existing ? existing.stage : progress.stage,
     startedAt: existing?.startedAt ?? now,
@@ -105,6 +110,10 @@ function worktreeLaunchProgressSnapshot(
     details: appendLaunchDetails(existing?.details, progress.details),
     ...(steps ? { steps } : {}),
   }
+  const clearSetupTail = completed || (completesStep === true && progress.stage === 'running-setup')
+  if (!clearSetupTail) return base
+  const { setupOutputTail: _tail, ...settled } = base
+  return settled
 }
 
 export function projectWorktreeLaunchProgress(
