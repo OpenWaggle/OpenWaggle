@@ -273,7 +273,8 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     worktreePath: recordedWorktreePath,
     reusableWorktrees,
     dirtyFileCount,
-    carryUncommittedChanges: dirtyFileCount > 0 ? carryUncommittedChanges : false,
+    carryUncommittedChanges:
+      sessionId === null && dirtyFileCount > 0 ? carryUncommittedChanges : false,
     branchNames: branches.names,
     branchStatus: branches.status,
     changeRequests,
@@ -283,7 +284,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     setStartFromOrigin,
     setCustomBranch,
     selectExistingWorktree,
-    setCarryUncommittedChanges,
+    ...(sessionId === null ? { setCarryUncommittedChanges } : {}),
     loadChangeRequests,
     checkoutChangeRequest,
     recreateWorktree,

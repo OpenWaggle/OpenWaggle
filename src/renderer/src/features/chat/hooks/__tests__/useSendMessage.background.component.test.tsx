@@ -91,4 +91,47 @@ describe('Phase 4 worktree plan carry-changes and background first-send', () => 
     expect(snapshotDraftWorktreePlan('/repo')).toBeUndefined()
     expect(useUIStore.getState().toastMessage).toBe('Started session in background')
   })
+
+  it('does not show the background success toast when initial delivery fails', async () => {
+    stashDraftWorktreePlan('/repo', {
+      workspaceKind: 'worktree',
+      baseRef: 'main',
+      startFromOrigin: true,
+      startInBackground: true,
+    })
+    const createSession = vi.fn(async () => SessionId('session-bg-fail'))
+    const sendMessageToSession = vi.fn(async () => {
+      throw new Error('delivery failed')
+    })
+    const handlers = createSendHandlers({
+      activeSessionId: null,
+      projectPath: '/repo',
+      createSession,
+      sendMessage: vi.fn(async () => undefined),
+      sendMessageToSession,
+      sendWaggleMessage: vi.fn(async () => undefined),
+      startWaggleCollaboration: vi.fn(),
+    })
+
+    await expect(
+      handlers.handleSend({ text: 'Fails on deliver', attachments: [] }),
+    ).rejects.toThrow('delivery failed')
+    expect(useUIStore.getState().toastMessage).toBeNull()
+  })
+
+  it('clears stale startInBackground when a subsequent normal send overwrites the draft plan', () => {
+    stashDraftWorktreePlan('/repo', {
+      workspaceKind: 'worktree',
+      baseRef: 'main',
+      startFromOrigin: true,
+      startInBackground: true,
+    })
+    stashDraftWorktreePlan('/repo', {
+      workspaceKind: 'worktree',
+      baseRef: 'main',
+      startFromOrigin: true,
+      startInBackground: false,
+    })
+    expect(snapshotDraftWorktreePlan('/repo')?.plan.startInBackground).toBe(false)
+  })
 })

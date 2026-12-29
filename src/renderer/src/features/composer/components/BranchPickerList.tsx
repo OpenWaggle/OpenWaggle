@@ -105,7 +105,7 @@ export function BranchPickerList({
                 key={action.id}
                 id={branchOptionId(listId, index)}
                 role="option"
-                aria-selected={isActive}
+                aria-selected={false}
                 variant="unstyled"
                 type="button"
                 onClick={action.onSelect}

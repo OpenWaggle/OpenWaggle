@@ -8,6 +8,7 @@ import {
   worktreePlanKey,
 } from '@/features/git'
 import { usePreferencesStore } from '@/features/settings/state'
+import { useChatStore } from '../state/chat-store'
 import { useComposerProjectPathFrom } from '../state/composer-project-path'
 import { withInlineVisualizationContext } from '../state/inline-visualization-state'
 
@@ -50,6 +51,9 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
       input.onToast(sendBlockedReason)
       return false
     }
+    if (input.activeSessionId === null && useChatStore.getState().draftSession?.isMaterializing) {
+      return false
+    }
     // Persist the resolved plan onto the draft key so the lazily-created session
     // (created inside onSend) is born with the user's pre-send choice.
     if (input.activeSessionId === null && projectPath) {
@@ -61,7 +65,7 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
         existingWorkspaceId: strip.existingWorkspaceId ?? null,
         existingWorktreePath: strip.existingWorktreePath ?? null,
         carryUncommittedChanges: strip.carryUncommittedChanges,
-        ...(startInBackground ? { startInBackground: true } : {}),
+        startInBackground,
       })
     }
     const send = () =>

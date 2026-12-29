@@ -91,6 +91,24 @@ function requestSession(
   return api.createSession(projectPath)
 }
 
+function resolveCreatedSessionFlags(
+  initial: ChatState,
+  current: ChatState,
+  projectPath: string,
+  generation: number,
+  options?: { readonly activate?: boolean },
+) {
+  const createsCurrentDraft =
+    initial.activeSessionId === null &&
+    (initial.draftSession === null || initial.draftSession.projectPath === projectPath)
+  const stayInBackground = options?.activate === false
+  const shouldActivate =
+    !stayInBackground &&
+    generation === draftMaterializationGeneration() &&
+    current.activeSessionId === initial.activeSessionId
+  return { createsCurrentDraft, stayInBackground, shouldActivate }
+}
+
 async function createSession(
   projectPath: string,
   set: ChatSet,
@@ -105,26 +123,24 @@ async function createSession(
     initial.activeSessionId === null &&
     (initial.draftSession === null || initial.draftSession.projectPath === projectPath)
   const selectedModel = createsCurrentDraft ? initial.draftSession?.selectedModel : undefined
-  if (createsCurrentDraft && initial.draftSession) {
+  const setMaterializingHere =
+    createsCurrentDraft && Boolean(initial.draftSession) && !initial.draftSession?.isMaterializing
+  if (setMaterializingHere && initial.draftSession) {
     set({ draftSession: { ...initial.draftSession, isMaterializing: true } })
   }
   try {
     const session = await requestSession(projectPath, worktreePlan, selectedModel, thinkingLevel)
-    const stayInBackground = options?.activate === false
-    const shouldActivate =
-      !stayInBackground &&
-      generation === draftMaterializationGeneration() &&
-      get().activeSessionId === initial.activeSessionId
+    const flags = resolveCreatedSessionFlags(initial, get(), projectPath, generation, options)
     finishCreatedSession(set, get, session, {
       projectPath,
-      createsCurrentDraft,
-      shouldActivate,
-      stayInBackground,
+      createsCurrentDraft: flags.createsCurrentDraft,
+      shouldActivate: flags.shouldActivate,
+      stayInBackground: flags.stayInBackground && setMaterializingHere,
       generation,
     })
     return session.id
   } catch (err) {
-    if (generation === draftMaterializationGeneration()) {
+    if (setMaterializingHere && generation === draftMaterializationGeneration()) {
       clearDraftMaterializing(set, projectPath)
     }
     handleStoreError(err, 'create session', setError(set))

@@ -36,28 +36,35 @@ function trimTrailingSlash(pathname: string) {
 }
 
 /**
- * Verify and canonicalize a provider-returned PR/MR URL against the repository approved from Git.
+ * Verify and canonicalize a provider-returned PR/MR URL (or local `#<number>` shorthand) against
+ * the repository approved from Git.
  */
 export function resolveRepositoryChangeRequestIdentity(
   repository: SourceControlRepositoryIdentity,
   rawUrl: string,
 ) {
   try {
+    const trimmed = rawUrl.trim()
     const expected = new URL(`https://${repository.host}${repositoryPath(repository)}`)
-    const requested = new URL(rawUrl)
-    if (!['http:', 'https:'].includes(requested.protocol)) return null
-    if (requested.origin.toLowerCase() !== expected.origin.toLowerCase()) return null
     const expectedPath = trimTrailingSlash(expected.pathname)
-    const requestedPath = trimTrailingSlash(requested.pathname)
     const { segment, foldsCase } = REQUEST_PATHS[repository.provider]
     const prefix = `${expectedPath}${segment}`
+    const shorthand = /^#(\d+)$/u.exec(trimmed)
+    if (shorthand?.[1]) {
+      return { reference: shorthand[1], url: `${expected.origin}${prefix}${shorthand[1]}` }
+    }
+    const requested = new URL(trimmed)
+    if (!['http:', 'https:'].includes(requested.protocol)) return null
+    if (requested.origin.toLowerCase() !== expected.origin.toLowerCase()) return null
+    const requestedPath = trimTrailingSlash(requested.pathname)
     const matchesPrefix = foldsCase
       ? requestedPath.toLowerCase().startsWith(prefix.toLowerCase())
       : requestedPath.startsWith(prefix)
     if (!matchesPrefix) return null
-    const reference = requestedPath.slice(prefix.length)
-    if (!/^\d+$/u.test(reference)) return null
-    return { reference, url: `${expected.origin}${prefix}${reference}` }
+    const remainder = requestedPath.slice(prefix.length)
+    const idMatch = /^(\d+)(?:\/[^/\s]+)*$/u.exec(remainder)
+    if (!idMatch?.[1]) return null
+    return { reference: idMatch[1], url: `${expected.origin}${prefix}${idMatch[1]}` }
   } catch {
     return null
   }

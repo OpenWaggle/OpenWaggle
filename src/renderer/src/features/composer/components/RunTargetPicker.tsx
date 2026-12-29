@@ -138,7 +138,7 @@ function useChangeRequestAdoption(
 ) {
   const [fetching, setFetching] = useState(false)
   async function adopt(reference: string) {
-    if (!strip) return
+    if (!strip || fetching) return
     setFetching(true)
     const ok = await strip.checkoutChangeRequest(reference).catch(() => false)
     setFetching(false)
@@ -159,6 +159,7 @@ function EditableRunTargetPopover({
   const [navState, setNavState] = useState({ query: '', index: -1 })
   const closePicker = () => {
     controller.setBranchQuery('')
+    setNavState({ query: '', index: -1 })
     controller.openMenu(null)
   }
   const changeRequest = useChangeRequestAdoption(strip, closePicker, onToast)

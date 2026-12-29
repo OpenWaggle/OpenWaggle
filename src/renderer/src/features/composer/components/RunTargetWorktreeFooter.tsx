@@ -92,16 +92,6 @@ export function handleBranchSearchKeyDown(
     input.onSetActiveIndex(input.activeIndex <= 0 ? input.optionCount - 1 : input.activeIndex - 1)
     return
   }
-  if (event.key === 'Home') {
-    event.preventDefault()
-    input.onSetActiveIndex(0)
-    return
-  }
-  if (event.key === 'End') {
-    event.preventDefault()
-    input.onSetActiveIndex(input.optionCount - 1)
-    return
-  }
   if (event.key === 'Enter') {
     event.preventDefault()
     input.onActivateIndex(input.activeIndex >= 0 ? input.activeIndex : 0)

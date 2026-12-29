@@ -113,10 +113,6 @@ export function createSendHandlers(deps: SendMessageDeps) {
         thinkingLevel,
         background ? { activate: false } : undefined,
       )
-      if (background) {
-        prepareDraftWorktreePlan(draftProjectPath, draftProjectPath)
-        useUIStore.getState().showToast('Started session in background', 'neutral')
-      }
       await withForegroundSend(sessionId, async () => {
         try {
           await Promise.all([
@@ -130,6 +126,10 @@ export function createSendHandlers(deps: SendMessageDeps) {
         }
         await deliver(sessionId)
       })
+      if (background) {
+        prepareDraftWorktreePlan(draftProjectPath, draftProjectPath)
+        useUIStore.getState().showToast('Started session in background', 'neutral')
+      }
     } finally {
       releaseDraft()
     }

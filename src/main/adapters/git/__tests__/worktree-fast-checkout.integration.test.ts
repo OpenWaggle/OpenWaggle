@@ -6,6 +6,7 @@ import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it } from 'vitest'
 import { listWorktrees } from '../../../services/git/git-host-operations'
 import {
+  activateWarmWorktreePool,
   claimWarmWorktree,
   disposeWarmWorktreePool,
   scheduleWorktreePrewarm,
@@ -37,6 +38,7 @@ describe('fast worktree checkout and warm staging pool', () => {
 
   afterEach(async () => {
     await disposeWarmWorktreePool()
+    activateWarmWorktreePool()
     if (root) {
       await fs.rm(root, { recursive: true, force: true })
       root = ''
@@ -155,5 +157,86 @@ describe('fast worktree checkout and warm staging pool', () => {
       plan.workspace.handoffSeedRef ?? '',
     ])
     expect(refAfter.code).not.toBe(0)
+  })
+
+  it('falls back cleanly on subfolder projects without leaking subfolder files or secrets to worktree root', async () => {
+    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-fast-subfolder-')))
+    const repoPath = path.join(root, 'repo')
+    const subPath = path.join(repoPath, 'packages/app')
+    const targetPath = path.join(root, 'wt-subfolder')
+    await initRepo(repoPath)
+    await fs.mkdir(subPath, { recursive: true })
+    await fs.writeFile(path.join(subPath, 'app.ts'), 'export const app = 1\n')
+    await runGit(repoPath, ['add', '.'])
+    await runGit(repoPath, ['commit', '-m', 'add subfolder'])
+    await fs.writeFile(path.join(subPath, '.env'), 'SUB_SECRET=1\n')
+    await fs.writeFile(path.join(subPath, 'app.ts'), 'export const app = 2\n')
+
+    const result = await createGitWorktree(
+      subPath,
+      { path: targetPath, branch: 'ow/sub-branch', baseRef: 'main' },
+      { fastCheckout: true },
+    )
+    expect(result.ok).toBe(true)
+    await expect(fs.access(path.join(targetPath, 'app.ts'))).rejects.toThrow()
+    await expect(fs.access(path.join(targetPath, '.env'))).rejects.toThrow()
+    expect(await fs.readFile(path.join(targetPath, 'packages/app/app.ts'), 'utf8')).toBe(
+      'export const app = 1\n',
+    )
+  })
+
+  it('materializes newly added top-level entries when baseRef adds files not in HEAD', async () => {
+    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-fast-added-top-')))
+    const repoPath = path.join(root, 'repo')
+    const targetPath = path.join(root, 'wt-added-top')
+    await initRepo(repoPath)
+    await runGit(repoPath, ['checkout', '-b', 'feature/extra'])
+    await fs.writeFile(path.join(repoPath, 'brand-new.txt'), 'from feature\n')
+    await runGit(repoPath, ['add', 'brand-new.txt'])
+    await runGit(repoPath, ['commit', '-m', 'add top-level file'])
+    await runGit(repoPath, ['checkout', 'main'])
+
+    const result = await createGitWorktree(
+      repoPath,
+      { path: targetPath, branch: 'ow/from-feature', baseRef: 'feature/extra' },
+      { fastCheckout: true },
+    )
+    expect(result.ok).toBe(true)
+    expect(await fs.readFile(path.join(targetPath, 'brand-new.txt'), 'utf8')).toBe('from feature\n')
+  })
+
+  it('awaits in-flight prewarm on claim and cleans up warm pool entry on abort', async () => {
+    root = await fs.realpath(await fs.mkdtemp(path.join(os.tmpdir(), 'ow-warm-race-')))
+    const repoPath = path.join(root, 'repo')
+    const poolRoot = path.join(root, 'managed-worktrees')
+    const targetPath = path.join(poolRoot, 'repo', 'claimed-inflight')
+    await initRepo(repoPath)
+
+    // Claim immediately after scheduling so claim awaits the in-flight prewarm.
+    scheduleWorktreePrewarm({ projectPath: repoPath, baseRef: 'main', configuredRoot: poolRoot })
+    const claimed = await claimWarmWorktree({
+      projectPath: repoPath,
+      targetPath,
+      branch: 'ow/inflight-claim',
+      baseRef: 'main',
+    })
+    expect(claimed?.ok).toBe(true)
+    expect(warmWorktreePoolSize()).toBe(0)
+
+    // Pre-warm again and abort claim immediately: entry must be cleaned up with no leak.
+    scheduleWorktreePrewarm({ projectPath: repoPath, baseRef: 'main', configuredRoot: poolRoot })
+    await expect.poll(() => warmWorktreePoolSize(), { timeout: 10_000 }).toBe(1)
+    const controller = new AbortController()
+    controller.abort()
+    await expect(
+      claimWarmWorktree({
+        projectPath: repoPath,
+        targetPath: path.join(poolRoot, 'repo', 'aborted-claim'),
+        branch: 'ow/aborted-claim',
+        baseRef: 'main',
+        signal: controller.signal,
+      }),
+    ).rejects.toThrow()
+    expect(warmWorktreePoolSize()).toBe(0)
   })
 })

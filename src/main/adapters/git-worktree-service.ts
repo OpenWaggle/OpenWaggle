@@ -3,7 +3,10 @@ import * as Layer from 'effect/Layer'
 import { appLifecycle } from '../host-shell/app-lifecycle'
 import { appPaths } from '../host-shell/app-paths'
 import { GitWorktreeService } from '../ports/git-worktree-service'
-import { disposeWarmWorktreePool } from '../services/git/worktree-warm-pool'
+import {
+  activateWarmWorktreePool,
+  disposeWarmWorktreePool,
+} from '../services/git/worktree-warm-pool'
 import {
   createGitWorktree,
   listGitWorktrees,
@@ -22,6 +25,7 @@ import {
 export const GitWorktreeServiceLive = Layer.effect(
   GitWorktreeService,
   Effect.gen(function* () {
+    activateWarmWorktreePool()
     yield* Effect.addFinalizer(() => Effect.promise(disposeWarmWorktreePool))
     return GitWorktreeService.of({
       create: (projectPath, payload) =>
