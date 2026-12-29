@@ -1,9 +1,16 @@
-import { Schema } from '@shared/schema'
+import {
+  MAX_INLINE_VISUALIZATION_OUTCOME_ERRORS,
+  MAX_INLINE_VISUALIZATION_OUTCOME_IDENTIFIER_LENGTH,
+  MAX_INLINE_VISUALIZATION_OUTCOME_TEXT_LENGTH,
+  MAX_INLINE_VISUALIZATION_PATH_LENGTH,
+} from '@shared/constants/inline-visualization'
+import { safeDecodeUnknown, Schema, SchemaCheck } from '@shared/schema'
 import { inlineVisualizationStateSchema } from '@shared/schemas/validation'
 import type {
   InlineVisualizationDownloadInput,
   InlineVisualizationFrameRegisterInput,
   InlineVisualizationFrameUnregisterInput,
+  InlineVisualizationOutcomeInput,
   InlineVisualizationReadResult,
 } from '@shared/types/inline-visualization'
 
@@ -43,8 +50,56 @@ export const inlineVisualizationDownloadInputSchema: Schema.Codec<InlineVisualiz
     base64Data: Schema.String,
   })
 
-export const inlineVisualizationFrameUnregisterInputSchema: Schema.Codec<InlineVisualizationFrameUnregisterInput> =
+function boundedText(max: number) {
+  return Schema.String.pipe(Schema.check(SchemaCheck.maxLength(max)))
+}
+
+const outcomeErrorSchema = Schema.Struct({
+  kind: Schema.Literals(['script-error', 'unhandled-rejection', 'load-failed', 'request-refused']),
+  phase: Schema.Literals(['load', 'interaction']),
+  errorType: boundedText(MAX_INLINE_VISUALIZATION_OUTCOME_IDENTIFIER_LENGTH),
+  message: boundedText(MAX_INLINE_VISUALIZATION_OUTCOME_TEXT_LENGTH),
+  line: Schema.optionalKey(Schema.Number),
+  column: Schema.optionalKey(Schema.Number),
+  url: Schema.optionalKey(boundedText(MAX_INLINE_VISUALIZATION_OUTCOME_TEXT_LENGTH)),
+})
+
+/** What the window reports about a visualization it stopped showing (ADR 0111). */
+const inlineVisualizationOutcomeInputSchema: Schema.Codec<InlineVisualizationOutcomeInput> =
+  Schema.Struct({
+    outcome: Schema.Struct({
+      sessionId: boundedText(MAX_INLINE_VISUALIZATION_OUTCOME_IDENTIFIER_LENGTH),
+      // As long as a registered path may be, so a source that registered can report.
+      sourcePath: boundedText(MAX_INLINE_VISUALIZATION_PATH_LENGTH),
+      model: Schema.optionalKey(boundedText(MAX_INLINE_VISUALIZATION_OUTCOME_IDENTIFIER_LENGTH)),
+      ready: Schema.Boolean,
+      errors: Schema.Array(outcomeErrorSchema).pipe(
+        Schema.check(SchemaCheck.maxItems(MAX_INLINE_VISUALIZATION_OUTCOME_ERRORS)),
+      ),
+      endReason: Schema.optionalKey(
+        Schema.Literals(['navigated', 'protocol-lost', 'unresponsive']),
+      ),
+      unavailableReason: Schema.optionalKey(
+        Schema.Literals(['invalid-path', 'missing', 'too-large', 'read-failed', 'session-missing']),
+      ),
+    }),
+  })
+
+const inlineVisualizationFrameReleaseInputSchema: Schema.Codec<InlineVisualizationFrameUnregisterInput> =
   Schema.Struct({
     frameId: Schema.String,
     registrationId: Schema.String,
   })
+
+/**
+ * Decodes the `visualizations:unregister-frame` argument: a registration to release, or an
+ * outcome. The member is chosen by the `outcome` key, so a refusal names the fields of the one
+ * the window meant; a union would report the release's `frameId: is missing` first for any
+ * outcome that failed.
+ */
+export function decodeInlineVisualizationUnregisterInput(input: unknown) {
+  const isOutcome = typeof input === 'object' && input !== null && 'outcome' in input
+  return isOutcome
+    ? safeDecodeUnknown(inlineVisualizationOutcomeInputSchema, input)
+    : safeDecodeUnknown(inlineVisualizationFrameReleaseInputSchema, input)
+}

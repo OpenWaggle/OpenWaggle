@@ -178,6 +178,46 @@ describe('Usage statistics observations', () => {
     ).toEqual(EMPTY_USAGE_STATISTICS_DAY)
   })
 
+  describe('visualization.shown (ADR 0111)', () => {
+    const SHOWN = { outcome: 'ok', skill_version: '1' } as const
+
+    it('keeps each valid visualization apart from the Run events and caps them at 100', () => {
+      const day = applyAll([
+        { kind: 'run-finished', properties: RUN },
+        ...many(USAGE_STATISTICS_DAY_LIMITS.visualizations + 5, {
+          kind: 'visualization-shown' as const,
+          properties: SHOWN,
+        }),
+      ])
+
+      expect(day.events).toHaveLength(1)
+      expect(day.visualizations).toHaveLength(100)
+      expect(USAGE_STATISTICS_DAY_LIMITS.visualizations).toBe(100)
+    })
+
+    it.each([
+      ['an unknown field', { ...SHOWN, message: 'x is not defined' }],
+      ['an unpublished outcome', { ...SHOWN, outcome: 'it threw an error' }],
+      ['a missing skill version', { outcome: 'ok' }],
+      ['an end reason on a frame that did not end', { ...SHOWN, end_reason: 'navigated' }],
+      ['a package that is a URL', { ...SHOWN, packages: ['https://evil.example/x'] }],
+    ])('drops a visualization with %s', (_label, properties) => {
+      const day = applyAll([{ kind: 'visualization-shown', properties }])
+
+      expect(day).toEqual(EMPTY_USAGE_STATISTICS_DAY)
+    })
+
+    it('merges the GUI and Session Host visualizations of the same day within the cap', () => {
+      const gui = applyAll(many(80, { kind: 'visualization-shown' as const, properties: SHOWN }))
+      const merged = mergeUsageStatisticsDays(gui, gui)
+
+      expect(merged.visualizations).toHaveLength(100)
+      expect(
+        mergeUsageStatisticsDays(EMPTY_USAGE_STATISTICS_DAY, EMPTY_USAGE_STATISTICS_DAY),
+      ).not.toHaveProperty('visualizations')
+    })
+  })
+
   it('keeps only days the endpoint still accepts', () => {
     const today = '2026-10-02'
     const oldestAccepted = '2026-08-28'

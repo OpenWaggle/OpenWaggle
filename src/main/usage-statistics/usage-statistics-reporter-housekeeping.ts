@@ -43,6 +43,11 @@ export interface UsageStatisticsReporterDependencies {
   readonly context: () => Effect.Effect<UsageStatisticsContext | undefined, unknown>
   /** When this profile was first used according to data it already keeps (ms), or `null`. */
   readonly installEvidenceTime: () => Effect.Effect<number | null, unknown>
+  /** Maps a provider and model to Pi's built-in catalog identifiers, or `custom` otherwise. */
+  readonly resolveCatalogIdentity: (
+    provider: string,
+    model: string,
+  ) => { readonly provider: string; readonly model: string }
   readonly isEnabled: () => boolean
   readonly now: () => number
 }

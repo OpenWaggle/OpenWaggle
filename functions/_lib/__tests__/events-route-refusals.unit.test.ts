@@ -70,7 +70,7 @@ describe('POST /api/v1/events refusals', () => {
       400,
       'events',
     ],
-    ['more than 200 events', eventsBody(Array.from({ length: 201 }, () => ({}))), 413, 'events'],
+    ['more than 300 events', eventsBody(Array.from({ length: 301 }, () => ({}))), 413, 'events'],
     [
       'an unpublished operating system',
       eventsBody([runFinished()], { ...CONTEXT, os: 'freebsd' }),

@@ -13,6 +13,20 @@ interface ArrayMethods {
 
 interface StringMethods {
   readonly charCodeAt: (this: string, index: number) => number
+  readonly slice: (this: string, start?: number, end?: number) => string
+}
+
+interface SetMethods {
+  readonly has: (this: Set<string>, value: string) => boolean
+  readonly add: (this: Set<string>, value: string) => Set<string>
+}
+
+interface RegExpMethods {
+  readonly test: (this: RegExp, text: string) => boolean
+}
+
+interface FunctionMethods {
+  readonly [Symbol.hasInstance]: (this: unknown, value: unknown) => boolean
 }
 
 interface EventTargetMethods {
@@ -41,8 +55,26 @@ export function arrayMethods() {
 
 export function stringMethods() {
   const methods: StringMethods = String.prototype
-  const { charCodeAt } = methods
-  return { charCodeAt }
+  const { charCodeAt, slice } = methods
+  return { charCodeAt, slice }
+}
+
+export function setMethods() {
+  const methods: SetMethods = Set.prototype
+  const { has, add } = methods
+  return { has, add }
+}
+
+export function regExpMethods() {
+  const methods: RegExpMethods = RegExp.prototype
+  const { test } = methods
+  return { test }
+}
+
+/** `instanceof` as the engine defines it, so a fragment's `Symbol.hasInstance` cannot change it. */
+export function instanceOfMethod() {
+  const methods: FunctionMethods = Function.prototype
+  return methods[Symbol.hasInstance]
 }
 
 export function eventTargetMethods(prototype: EventTarget) {

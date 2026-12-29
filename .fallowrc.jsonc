@@ -339,6 +339,13 @@
       "rules": { "unused-class-members": "off" }
     },
     {
+      // `RuntimeElement` stands in for the frame's `Element` in the host runtime harness; the
+      // runtime's error reporting reads the failing element's attributes through it, which fallow
+      // cannot follow from the runtime module to the fake.
+      "files": ["src/main/__tests__/inline-visualization-host-runtime.test-harness.ts"],
+      "rules": { "unused-class-members": "off" }
+    },
+    {
       // The fake Playwright browser, context and page stand in for playwright-core's through
       // `fromAny`; the headless browser pool calls their members as a Browser's, which fallow
       // cannot follow to the fakes.

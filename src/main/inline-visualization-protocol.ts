@@ -19,6 +19,8 @@ import { VISUALIZATION_CONTENT_SECURITY_POLICY } from './inline-visualization-co
 import { loadLucideRuntimeAsset } from './inline-visualization-assets/lucide-runtime'
 import { createLogger } from './logger'
 import { describeError } from './error-description'
+import { reportError } from './error-reporting'
+import { rememberInlineVisualizationSource } from './inline-visualization-outcome'
 
 const logger = createLogger('main/inline-visualization-protocol')
 
@@ -73,13 +75,16 @@ interface RegisteredInlineVisualizationFrame {
   readonly sourcePath: string
 }
 
+/** What registration throws for a restored state over the limit: a page's doing, not a defect. */
+export const RESTORED_STATE_REFUSAL = 'Invalid visualization restored state'
+
 const registeredFrames = new Map<string, RegisteredInlineVisualizationFrame>()
 
 function serializedRestoredState(state: InlineVisualizationFrameRegisterInput['restoredState']) {
   if (state === undefined || state === null) return null
   const serialized = JSON.stringify(state)
   if (Buffer.byteLength(serialized, 'utf8') > MAX_INLINE_VISUALIZATION_STATE_BYTES) {
-    throw new Error('Invalid visualization restored state')
+    throw new Error(RESTORED_STATE_REFUSAL)
   }
   return serialized
 }
@@ -285,6 +290,11 @@ export function registerInlineVisualizationProtocolOnce(
           ),
         )
       }
+      rememberInlineVisualizationSource({
+        sessionId: registration.sessionId,
+        sourcePath: registration.sourcePath,
+        contents: result.contents,
+      })
       return visualizationResponse(
         visualizationDocument(input.frameHost, result.contents, registration.reducedMotion, {
           lucideDigest: lucide.digest,
@@ -296,6 +306,9 @@ export function registerInlineVisualizationProtocolOnce(
         url: request.url,
         ...describeError(error),
       })
+      // The handler is OpenWaggle's own code, but its error can name a path or a Session: a fixed
+      // message goes to Sentry, never the error (ADR 0111).
+      reportError(new Error('Inline visualization request failed'), 'application')
       return notFoundResponse()
     }
   })

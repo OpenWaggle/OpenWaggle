@@ -4,6 +4,7 @@ import type {
   InlineVisualizationFrameRegisterInput,
   InlineVisualizationFrameRegisterResult,
   InlineVisualizationFrameUnregisterInput,
+  InlineVisualizationOutcomeInput,
   InlineVisualizationReadResult,
 } from './inline-visualization'
 
@@ -20,8 +21,12 @@ export interface IpcInlineVisualizationInvokeChannelMap {
     args: [input: InlineVisualizationFrameRegisterInput]
     return: InlineVisualizationFrameRegisterResult
   }
+  /**
+   * Releases a frame's registration, or reports the outcome of a visualization that stopped being
+   * shown (ADR 0111). One channel for both keeps the preload's size: it is near its budget.
+   */
   'visualizations:unregister-frame': {
-    args: [input: InlineVisualizationFrameUnregisterInput]
+    args: [input: InlineVisualizationFrameUnregisterInput | InlineVisualizationOutcomeInput]
     return: undefined
   }
   'visualizations:save-download': {

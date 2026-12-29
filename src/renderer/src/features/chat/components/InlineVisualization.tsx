@@ -1,26 +1,27 @@
 import type { SessionId } from '@shared/types/brand'
-import type {
-  InlineVisualizationFrameRegisterResult,
-  InlineVisualizationReference,
-} from '@shared/types/inline-visualization'
+import type { InlineVisualizationReference } from '@shared/types/inline-visualization'
 import type { JsonValue } from '@shared/types/json'
 import { Maximize2, X } from 'lucide-react'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import type { VisualizationReportingSessionReader } from '../state/inline-visualization-outcome-reporter'
 import {
   clearInlineVisualizationState,
   reportInlineVisualizationState,
   retainInlineVisualizationState,
 } from '../state/inline-visualization-state'
-import { unavailableVisualizationMessage } from './inline-visualization-host'
+import { InlineVisualizationContent } from './InlineVisualizationContent'
+import { InlineVisualizationErrorBadge } from './InlineVisualizationErrorBadge'
 import { useInlineVisualizationFocusLayer } from './use-inline-visualization-focus-layer'
 import { useInlineVisualizationFrame } from './use-inline-visualization-frame'
+import { useInlineVisualizationMountDiagnostics } from './use-inline-visualization-mount-diagnostics'
 import { useInlineVisualizationModal } from './use-inline-visualization-modal'
 import {
   useInlineVisualizationEngagement,
   useInlineVisualizationPin,
 } from './use-inline-visualization-pin'
+import { useInlineVisualizationRecovery } from './use-inline-visualization-recovery'
 import { useInlineVisualizationRegistration } from './use-inline-visualization-registration'
 
 function VisualizationToolbar({
@@ -47,62 +48,6 @@ function VisualizationToolbar({
         {expanded ? <X className="size-4" /> : <Maximize2 className="size-4" />}
       </Button>
     </div>
-  )
-}
-
-function VisualizationContent({
-  registration,
-  unavailableReason,
-  frameRef,
-  title,
-  mode,
-  height,
-  onLoad,
-  onRetry,
-}: {
-  readonly registration: InlineVisualizationFrameRegisterResult | null
-  readonly unavailableReason: string | null
-  readonly frameRef: React.RefObject<HTMLIFrameElement | null>
-  readonly title: string
-  readonly mode: InlineVisualizationReference['mode']
-  readonly height: number
-  readonly onLoad: () => void
-  readonly onRetry: () => void
-}) {
-  if (unavailableReason) {
-    return (
-      <div role="alert" className="flex min-h-40 flex-col items-start justify-center gap-3 p-4">
-        <p className="text-sm text-text-secondary">
-          {unavailableVisualizationMessage(unavailableReason)}
-        </p>
-        <Button variant="secondary" type="button" onClick={onRetry}>
-          Retry visualization
-        </Button>
-      </div>
-    )
-  }
-  if (!registration) {
-    return (
-      <div
-        role="status"
-        className="flex min-h-40 items-center p-4 text-sm text-text-tertiary"
-        style={{ height: `${String(height)}px` }}
-      >
-        Loading visualization…
-      </div>
-    )
-  }
-  return (
-    <iframe
-      ref={frameRef}
-      title={title}
-      sandbox="allow-scripts allow-same-origin"
-      referrerPolicy="no-referrer"
-      data-visualization-mode={mode ?? 'default'}
-      className="block w-full border-0 bg-transparent"
-      style={{ height: `${String(height)}px` }}
-      onLoad={onLoad}
-    />
   )
 }
 
@@ -169,15 +114,19 @@ function VisualizationSurface({
   )
 }
 
+interface InlineVisualizationProps {
+  readonly sessionId: SessionId
+  readonly interactionSessionId: SessionId | null
+  readonly reference: InlineVisualizationReference
+  readonly readSession?: VisualizationReportingSessionReader
+}
+
 export function InlineVisualization({
   sessionId,
   interactionSessionId,
   reference,
-}: {
-  readonly sessionId: SessionId
-  readonly interactionSessionId: SessionId | null
-  readonly reference: InlineVisualizationReference
-}) {
+  readSession,
+}: InlineVisualizationProps) {
   const title = reference.title ?? 'Interactive visualization'
   const sectionRef = useRef<HTMLElement>(null)
   const closeButtonRef = useRef<HTMLButtonElement>(null)
@@ -207,20 +156,31 @@ export function InlineVisualization({
     },
     [interactionSessionId, reference.path, sessionId, stateInstanceId, title],
   )
-  const handleUnavailable = useCallback(() => {
-    clearInlineVisualizationState(stateInstanceId)
-    // The restored state may be what broke the frame; a retry must not feed it back in.
-    retainInlineVisualizationState(sessionId, reference.path, null)
-    unpin()
-    releaseRegistration()
-  }, [reference.path, releaseRegistration, sessionId, stateInstanceId, unpin])
-  const { frameRef, height, errorReason, handleLoad, reset } = useInlineVisualizationFrame({
-    interactionSessionId,
-    frameUrl: registration?.frameUrl ?? null,
-    registrationId: registration?.registrationId ?? null,
-    onDismiss: dismiss,
-    onUnavailable: handleUnavailable,
-    onStateChange: handleStateChange,
+  const { hasSavedState, handleUnavailable, prepareRestart } = useInlineVisualizationRecovery({
+    sessionId,
+    sourcePath: reference.path,
+    instanceId: stateInstanceId,
+    registrationFailed: registrationError !== null,
+    unpin,
+    releaseRegistration,
+  })
+  const { frameRef, height, errorReason, errorLog, handleLoad, reset } =
+    useInlineVisualizationFrame({
+      interactionSessionId,
+      frameUrl: registration?.frameUrl ?? null,
+      registrationId: registration?.registrationId ?? null,
+      instanceId: stateInstanceId,
+      onDismiss: dismiss,
+      onUnavailable: handleUnavailable,
+      onStateChange: handleStateChange,
+    })
+
+  useInlineVisualizationMountDiagnostics({
+    instanceId: stateInstanceId,
+    sessionId,
+    sourcePath: reference.path,
+    registrationFailed: registrationError !== null,
+    ...(readSession ? { readSession } : {}),
   })
 
   useEffect(() => {
@@ -234,17 +194,10 @@ export function InlineVisualization({
     onEngage: pin,
   })
 
-  // An unavailable frame must stop contributing context in the same commit as
-  // its error UI, before a user action can read the failed visualization state.
-  useLayoutEffect(() => {
-    if (registrationError) clearInlineVisualizationState(stateInstanceId)
-  }, [registrationError, stateInstanceId])
-
   useInlineVisualizationModal({ expanded, sectionRef, closeButtonRef, onDismiss: dismiss })
 
-  const retry = () => {
-    clearInlineVisualizationState(stateInstanceId)
-    unpin()
+  const restart = (fresh: boolean) => {
+    prepareRestart(fresh)
     reset()
     retryRegistration()
   }
@@ -266,16 +219,25 @@ export function InlineVisualization({
           onToggle={expanded ? dismiss : expand}
         />
       ) : null}
-      <VisualizationContent
+      <InlineVisualizationContent
         registration={registration}
-        unavailableReason={unavailableReason}
+        recovery={
+          unavailableReason
+            ? {
+                reason: unavailableReason,
+                hasSavedState,
+                onRetry: () => restart(false),
+                onStartFresh: () => restart(true),
+              }
+            : null
+        }
         frameRef={frameRef}
         title={title}
         mode={reference.mode}
         height={height}
         onLoad={handleLoad}
-        onRetry={retry}
       />
+      {unavailableReason ? null : <InlineVisualizationErrorBadge log={errorLog} />}
     </VisualizationSurface>
   )
 }

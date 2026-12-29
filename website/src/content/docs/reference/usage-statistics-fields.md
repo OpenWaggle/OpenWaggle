@@ -138,6 +138,29 @@ A provider outside the catalog makes both `provider` and `model` `custom`.
 
 The app sends `run.compacted` when it compacts a conversation's context. Its one field, `mechanism`, is `native` when the model compacts its own context, or `fallback` for the portable summary.
 
+## Visualization events
+
+The app sends `visualization.shown` for each [inline visualization](/docs/using-openwaggle/visualizations) it showed. It sends the event when the visualization's frame ends, when its source turns out to be unavailable, or when the visualization leaves the conversation. A visualization you scrolled past before it rendered, with no failure, sends nothing.
+
+The app works out every value on your machine. Error messages, page source, file paths, URLs beyond a host name, session IDs and stack traces never leave it.
+
+| Field | Values |
+| --- | --- |
+| `outcome` | `ok` (it rendered with no failure), `errors` (it reported failures and kept running), `ended` (the app ended its frame) or `unavailable` (its source could not be read) |
+| `end_reason` | Only when `outcome` is `ended`: `navigated`, `protocol-lost` or `unresponsive` |
+| `unavailable_reason` | Only when `outcome` is `unavailable`: `invalid-path`, `missing`, `too-large`, `read-failed` or `session-missing` |
+| `failure_kinds` | Any of `script-error`, `unhandled-rejection`, `load-failed` and `request-refused` |
+| `phases` | When the failures happened: `load` (until you first click, press a key or touch the visualization), `interaction` (after that), or both |
+| `error_types` | The built-in error classes `Error`, `EvalError`, `RangeError`, `ReferenceError`, `SyntaxError`, `TypeError`, `URIError`, `AggregateError` and `DOMException`. Any other class is `other` |
+| `error_categories` | What each failure was: `undefined-global`, `null-property-read`, `not-a-function`, `refused-request`, `failed-import`, `failed-resource`, `codex-only-api` or `other`. The app picks one from the error's text and drops the text |
+| `libraries` | Libraries the source uses, found on your machine: `d3`, `Chart`, `Plotly`, `mermaid`, `Sortable`, `L` (Leaflet), `maplibregl`, `THREE`, `lucide`, `echarts`, `Highcharts`, `vegaEmbed`, `anime`, `gsap`, `p5`, `katex`, `marked`, `hljs`, `Papa`, `jQuery`, `React`, `Vue`, `Alpine`, `Matter`, `Konva`, `math`, `dayjs`, `moment` and `Prism`. A script from anywhere else is `other` |
+| `cdn_hosts` | The hosts it loads from, from a fixed list: `cdn.jsdelivr.net`, `fastly.jsdelivr.net`, `unpkg.com`, `esm.sh`, `esm.run`, `cdnjs.cloudflare.com`, `cdn.skypack.dev`, `ga.jspm.io`, `cdn.plot.ly`, `d3js.org`, `code.jquery.com`, `fonts.googleapis.com` and `fonts.gstatic.com`. Any other host is `other` |
+| `packages` | Known library packages named in jsDelivr `npm/`, unpkg, esm.sh and cdnjs `ajax/libs/` URLs, from a fixed list: `alpinejs`, `animejs`, `chart.js`, `d3`, `dayjs`, `echarts`, `gsap`, `highcharts`, `highlight.js`, `jquery`, `katex`, `konva`, `leaflet`, `lucide`, `lucide-static`, `maplibre-gl`, `marked`, `matter-js`, `mathjs`, `mermaid`, `moment`, `p5`, `p5.js`, `papaparse`, `plotly.js`, `plotly.js-dist`, `plotly.js-dist-min`, `prismjs`, `react`, `sortable`, `sortablejs`, `three`, `three.js`, `vega-embed`, `vue`. Any other package is `other`. The version is never sent, and a GitHub path gives no entry |
+| `provider`, `model` | The provider and model of the reply that showed it, as in `run.finished`. Sent only when the app knows the reply |
+| `skill_version` | Which version of the built-in `visualize` skill this build gives the agent. Today `1` |
+
+The app sends `end_reason`, `unavailable_reason`, the lists, `provider` and `model` only when they have a value. The endpoint counts each list item on its own, so the totals never show which libraries or errors came together.
+
 ## Daily feature flags
 
 These go with `install.active`. The app sends a flag only when the install used that feature that day.
@@ -176,16 +199,17 @@ An MCP server counts as a catalog server only when its name matches a catalog na
 | `app.opened` | 20 events per day |
 | `update.installed` | 5 events per day |
 | Run events | 150 per day, `run.finished` and `run.compacted` together |
+| `visualization.shown` | 100 per day |
 | Install events | 1 per day each of `install.active`, `install.new` and `install.onboarding` |
-| List entries | 32 in `mcp_servers`, and 32 in `skills` |
+| List entries | 32 in `mcp_servers`, 32 in `skills`, and 32 in each `visualization.shown` list |
 | ID length | 128 characters, for a provider, model, server or skill ID |
 | ID characters | Letters, digits, `.`, `_`, `:`, `/`, `@` and `-`, starting with a letter or digit |
-| Request events | 200 in one request |
+| Request events | 300 in one request |
 | Request size | 256 KiB |
 | Oldest day | 35 days back, for what the app sends and what the endpoint accepts |
 | Newest day | 1 day ahead of the endpoint's own UTC day |
 
-The app drops events past a daily limit and never sends them later. Each request covers one UTC day. A list such as `mcp_servers` may not repeat a value.
+The app drops events past a daily limit and never sends them later. A day too large for one request loses its latest run and `visualization.shown` events first. Each request covers one UTC day. A list such as `mcp_servers` may not repeat a value.
 
 ## Never sent
 
@@ -212,7 +236,7 @@ A report keeps only these fields:
 | Method | For an unhandled rejection from one of the app's own API calls, the method's name, such as `getSettings`, taken from OpenWaggle's own bridge |
 | System | Operating system name and version, CPU architecture, and the Electron, Chrome and Node.js versions |
 
-The app drops the message text of every report, because a message can quote your files, commands or model output. For a process that ended abnormally, the endpoint writes a new message from the process type, exit reason and exit code. The one exception is a handled error that the app reports as an application error, which it does only where the message cannot hold your content. Today that is one report: when the app or its Session Host fails to start, or the Session Host stops on an error, the app reports a summary built only from fixed values. It names the process, the type of each error in the chain, any Node.js error code, and, for a built-in Windows helper, the step it reached, its exit code and signal, and a Windows error code, for example `session-host: Error <- WindowsUserOnlySecurityError stage=compile exit=1`. Any other error type becomes `Error`, unless it is built in or one of the app's named startup errors. The summary never includes an error message, path or helper output.
+The app drops the message text of every report, because a message can quote your files, commands or model output. For a process that ended abnormally, the endpoint writes a new message from the process type, exit reason and exit code. The one exception is a handled error that the app reports as an application error, which it does only where the message cannot hold your content. Today that is two kinds of report. One is when the app's own visualization code fails, which sends a fixed message such as `Inline visualization request failed`, never an error from a visualization's page. The other is a startup failure: when the app or its Session Host fails to start, or the Session Host stops on an error, the app reports a summary built only from fixed values. It names the process, the type of each error in the chain, any Node.js error code, and, for a built-in Windows helper, the step it reached, its exit code and signal, and a Windows error code, for example `session-host: Error <- WindowsUserOnlySecurityError stage=compile exit=1`. Any other error type becomes `Error`, unless it is built in or one of the app's named startup errors. The summary never includes an error message, path or helper output.
 
 ### What the app replaces
 

@@ -71,6 +71,17 @@ export function withCatalogIdentifiers(event: UsageStatisticsEvent) {
     )
     return { ...event, properties: { ...event.properties, ...identity } }
   }
+  // The model that made a visualization is optional, and the app sends its provider with it.
+  if (
+    event.name === 'visualization.shown' &&
+    (Object.hasOwn(event.properties, 'provider') || Object.hasOwn(event.properties, 'model'))
+  ) {
+    const identity = catalogProviderModel(
+      stringProperty(event.properties, 'provider'),
+      stringProperty(event.properties, 'model'),
+    )
+    return { ...event, properties: { ...event.properties, ...identity } }
+  }
   if (event.name === 'install.active') {
     return { ...event, properties: withCatalogLists(event.properties) }
   }

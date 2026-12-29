@@ -74,7 +74,7 @@ describe('shouldBlockInlineVisualizationDocumentRequest', () => {
     expect(
       shouldBlockInlineVisualizationDocumentRequest({
         resourceType: 'subFrame',
-        requestUrl: 'https://example.com/escape',
+        requestUrl: 'http://example.com/escape',
         frameUrl: 'openwaggle-visualization://frame-a/document',
       }),
     ).toBe(true)

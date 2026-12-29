@@ -14,6 +14,7 @@ function Frame(props: {
     interactionSessionId: null,
     frameUrl: FRAME_URL,
     registrationId: 'registration-1',
+    instanceId: 'instance-1',
     ...props,
   })
   return <iframe ref={frameRef} title="Visualization" />
@@ -61,8 +62,8 @@ describe('useInlineVisualizationFrame', () => {
     const view = render(<Frame onDismiss={vi.fn()} onUnavailable={first} onStateChange={vi.fn()} />)
     view.rerender(<Frame onDismiss={vi.fn()} onUnavailable={latest} onStateChange={vi.fn()} />)
 
-    // The frame never answers its health check.
-    vi.advanceTimersByTime(2_000)
+    // The frame never bootstraps.
+    vi.advanceTimersByTime(10_000)
 
     expect(first).not.toHaveBeenCalled()
     expect(latest).toHaveBeenCalledWith('unresponsive')
