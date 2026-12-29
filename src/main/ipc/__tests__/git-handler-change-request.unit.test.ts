@@ -163,7 +163,7 @@ describe('change request adoption', () => {
           callback(null, 'upstream\n', '')
           return
         }
-        if (command === 'git' && joined === 'remote get-url upstream') {
+        if (command === 'git' && joined === 'remote get-url -- upstream') {
           callback(null, 'git@github.com:example/repo.git\n', '')
           return
         }
@@ -234,7 +234,7 @@ describe('change request adoption', () => {
           callback(null, 'upstream\n', '')
           return
         }
-        if (command === 'git' && joined === 'remote get-url upstream') {
+        if (command === 'git' && joined === 'remote get-url -- upstream') {
           callback(null, 'git@gitlab.com:example/repo.git\n', '')
           return
         }
@@ -289,7 +289,7 @@ describe('change request adoption', () => {
             callback(null, 'upstream\n', '')
             return
           }
-          if (command === 'git' && joined === 'remote get-url upstream') {
+          if (command === 'git' && joined === 'remote get-url -- upstream') {
             callback(null, `${remoteUrl}\n`, '')
             return
           }

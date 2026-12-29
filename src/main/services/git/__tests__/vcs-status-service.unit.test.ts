@@ -87,7 +87,7 @@ describe('vcs-status-service', () => {
   it('uses the first configured remote when origin does not exist', async () => {
     routeGit({
       'remote get-url origin': gitResult(2, '', 'No such remote'),
-      'remote get-url upstream': gitResult(0, 'git@gitlab.example.com:team/project.git\n'),
+      'remote get-url -- upstream': gitResult(0, 'git@gitlab.example.com:team/project.git\n'),
       remote: gitResult(0, 'upstream\n'),
     })
 
@@ -100,7 +100,7 @@ describe('vcs-status-service', () => {
     routeGit({
       'remote get-url origin': gitResult(1, '', 'spawn git EAGAIN', { executionFailed: true }),
       remote: gitResult(0, 'fork\norigin\n'),
-      'remote get-url fork': gitResult(0, 'https://github.com/example/fork.git\n'),
+      'remote get-url -- fork': gitResult(0, 'https://github.com/example/fork.git\n'),
     })
 
     await expect(resolvePrimaryRemoteResult('/repo')).resolves.toEqual({
@@ -113,7 +113,7 @@ describe('vcs-status-service', () => {
     routeGit({
       'symbolic-ref --quiet --short HEAD': gitResult(0, 'feature\n'),
       'remote get-url origin': gitResult(2, '', 'No such remote'),
-      'remote get-url upstream': gitResult(0, 'git@gitlab.example.com:team/project.git\n'),
+      'remote get-url -- upstream': gitResult(0, 'git@gitlab.example.com:team/project.git\n'),
       remote: gitResult(0, 'upstream\n'),
       'symbolic-ref --quiet --short refs/remotes/upstream/HEAD': gitResult(0, 'upstream/develop\n'),
       '-c core.quotePath=false status --porcelain=v1 -z': gitResult(0, ''),

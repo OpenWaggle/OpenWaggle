@@ -46,12 +46,12 @@ export async function resolvePrimaryRemoteResult(projectPath: string) {
     }
     return resolution
   }
-  const firstRemote = remoteNames[0]
+  const firstRemote = remoteNames.find((name) => !name.startsWith('-'))
   if (!firstRemote) {
     const resolution: PrimaryRemoteResolution = { ok: true, remote: null }
     return resolution
   }
-  const urlResult = await runGit(projectPath, ['remote', 'get-url', firstRemote])
+  const urlResult = await runGit(projectPath, ['remote', 'get-url', '--', firstRemote])
   if (urlResult.code !== 0 || !urlResult.stdout.trim()) {
     const resolution: PrimaryRemoteResolution = {
       ok: false,

@@ -24,7 +24,7 @@ const { checkoutChangeRequest } = await import('../change-request-operations')
 const { fetchChangeRequestRef } = await import('../change-request-ref-fetch')
 const { fetchChangeRequestHead } = await import('../change-request-work-on-head')
 const { tokenFetchGit } = await import('../git-token-fetch')
-const { listGitRemotes } = await import('../primary-remote')
+const { listGitRemotes, resolvePrimaryRemoteResult } = await import('../primary-remote')
 
 const OK = (stdout = '') => ({ code: 0, stdout, stderr: '' })
 
@@ -158,5 +158,27 @@ describe('multi-remote adoption and `--` argument separation', () => {
       'epsilon',
       'zeta',
     ])
+  })
+
+  it('skips leading-dash remotes and passes `--` in resolvePrimaryRemoteResult', async () => {
+    const recorded: string[][] = []
+    gitCalls.runGit.mockImplementation(async (_cwd, args) => {
+      recorded.push([...args])
+      const key = args.join(' ')
+      if (key === 'remote get-url origin') {
+        return { code: 2, stdout: '', stderr: "error: No such remote 'origin'" }
+      }
+      if (key === 'remote') return OK('--upload-pack=evil\nupstream\n')
+      if (key === 'remote get-url -- upstream') return OK('git@github.com:acme/widgets.git\n')
+      return { code: 1, stdout: '', stderr: `unexpected: ${key}` }
+    })
+
+    const resolved = await resolvePrimaryRemoteResult('/tmp/repo')
+
+    expect(resolved).toEqual({
+      ok: true,
+      remote: { name: 'upstream', url: 'git@github.com:acme/widgets.git' },
+    })
+    expect(recorded).toContainEqual(['remote', 'get-url', '--', 'upstream'])
   })
 })

@@ -20,12 +20,18 @@ import {
  * for a provider without a CLI adapter, so both answered "No supported source control provider."
  */
 
-const live = vi.hoisted(() => ({ deps: () => ({}), access: () => ({}) }))
+const live = vi.hoisted(() => ({ deps: () => ({}) }))
 vi.mock('../live-resolution-deps', () => ({
   createLiveSourceControlResolutionDeps: () => live.deps(),
 }))
 vi.mock('../project-root', () => ({ projectSettingsKey: async (path: string) => path }))
-vi.mock('../source-control-runtime', () => ({ sourceControlSettingsAccess: () => live.access() }))
+vi.mock('../source-control-runtime', () => ({
+  sourceControlSettingsAccess: () => sourceSettingsAccess(),
+}))
+vi.mock('../../../adapters/git/run-git', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../adapters/git/run-git')>()
+  return { ...real, runGit: async () => ({ code: 1, stdout: '', stderr: '' }) }
+})
 vi.mock('../../git/session-working-path', () => ({
   verifySessionWorkingPath: () => Effect.succeed(true),
   sessionFolderMissingSentence: () => Effect.succeed(null),
@@ -38,7 +44,6 @@ vi.mock('../session-change-request-bindings', async (importOriginal) => ({
 const { loadSessionChangeRequestPanel } = await import('../session-change-requests')
 const { mergeConfirmedSessionChangeRequest } = await import('../session-change-request-merge')
 live.deps = sourceResolutionDeps
-live.access = sourceSettingsAccess
 
 const SESSION = SessionId('session-source')
 const PULL = detail({
@@ -80,7 +85,9 @@ function sourceDriver() {
   return { runAction }
 }
 
-afterEach(() => configureChangeRequestDrivers(null))
+afterEach(() => {
+  configureChangeRequestDrivers(null)
+})
 
 describe('a Session working on a TanStack Source pull request', () => {
   it('opens the inspector panel on it', async () => {
