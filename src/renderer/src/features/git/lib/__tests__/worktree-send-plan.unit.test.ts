@@ -75,7 +75,31 @@ describe('resolveWorktreeSendPlan', () => {
 })
 
 describe('resolveDefaultWorktreeBaseRef', () => {
-  it('defaults to the current branch when resolvable', () => {
+  it('prefers the repository default local branch over the currently checked-out branch', () => {
+    expect(
+      resolveDefaultWorktreeBaseRef({
+        currentBranch: 'feat/wip',
+        branches: [
+          { name: 'feat/wip', isDefault: false, isRemote: false },
+          { name: 'main', isDefault: true, isRemote: false },
+        ],
+      }),
+    ).toBe('main')
+  })
+
+  it('uses the default remote branch when no local default branch exists', () => {
+    expect(
+      resolveDefaultWorktreeBaseRef({
+        currentBranch: 'feat/wip',
+        branches: [
+          { name: 'feat/wip', isDefault: false, isRemote: false },
+          { name: 'origin/main', isDefault: true, isRemote: true },
+        ],
+      }),
+    ).toBe('origin/main')
+  })
+
+  it('defaults to the current branch when no default branch is marked', () => {
     expect(resolveDefaultWorktreeBaseRef({ currentBranch: 'main' })).toBe('main')
   })
 

@@ -48,7 +48,14 @@ function mergePlanOverrides(
  * them.
  */
 export function useSessionContextRow(input: UseSessionContextRowInput) {
-  const { sessionId, projectPath, isFirstMessage, session, defaultWorkspaceKind } = input
+  const {
+    sessionId,
+    projectPath,
+    isFirstMessage,
+    session,
+    defaultWorkspaceKind,
+    defaultStartFromOrigin = false,
+  } = input
   const hasWorktree = Boolean(session?.worktreePath?.trim())
   // Sessions are created lazily on first send, so before that key the plan on a
   // draft key derived from the project; the send path flushes it onto the new
@@ -115,6 +122,8 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     session,
     defaultWorkspaceKind,
     branches.currentBranch,
+    branches.defaultBranch,
+    defaultStartFromOrigin,
   )
 
   const previous: SessionWorkspacePlan = { workspaceKind, baseRef, startFromOrigin }

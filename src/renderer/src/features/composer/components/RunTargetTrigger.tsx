@@ -8,6 +8,8 @@ interface RunTargetTriggerProps {
   readonly disabled?: boolean
   readonly placeholder?: string
   readonly selectedRef: string | null
+  /** Optional formatted label (e.g. `From main (remote)`); falls back to `selectedRef`. */
+  readonly displayLabel?: string
   readonly isOpen: boolean
   readonly isMissing: boolean
   readonly onToggle: (open: boolean) => void
@@ -26,11 +28,13 @@ export function RunTargetTrigger({
   disabled = false,
   placeholder,
   selectedRef,
+  displayLabel,
   isOpen,
   isMissing,
   onToggle,
 }: RunTargetTriggerProps) {
-  const label = selectedRef ?? placeholder ?? (isMissing ? 'Select a branch' : 'branch')
+  const label =
+    displayLabel ?? selectedRef ?? placeholder ?? (isMissing ? 'Select a branch' : 'branch')
 
   if (readOnly) {
     return (

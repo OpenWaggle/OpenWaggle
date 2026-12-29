@@ -29,12 +29,14 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
   const savedProjectPath = usePreferencesStore((s) => s.settings.projectPath)
   const projectPath = useComposerProjectPathFrom(savedProjectPath)
   const defaultWorkspaceKind = usePreferencesStore((s) => s.settings.defaultWorkspaceKind)
+  const defaultStartFromOrigin = usePreferencesStore((s) => s.settings.newWorktreesStartFromOrigin)
   const strip = useSessionContextRow({
     sessionId: input.activeSessionId,
     projectPath,
     isFirstMessage: input.isFirstMessage,
     session: input.session,
     defaultWorkspaceKind,
+    defaultStartFromOrigin,
   })
   // Both blocking outcomes stop a send. 'worktree-missing' additionally offers recover-or-switch
   // actions in the context row, so the user is not stuck.

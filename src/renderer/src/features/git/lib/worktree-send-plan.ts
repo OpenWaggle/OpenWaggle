@@ -61,11 +61,25 @@ export function resolveWorktreeSendPlan(input: WorktreeSendPlanInput) {
 }
 
 /**
- * The default Worktree base ref for a fresh worktree-mode session: the current
- * branch when resolvable, otherwise null (which blocks send until chosen).
+ * The default Worktree base ref for a fresh worktree-mode session: prefers the repository's
+ * default branch (local first, then remote), falling back to the currently checked-out branch,
+ * otherwise null (which blocks send until chosen).
  */
 export function resolveDefaultWorktreeBaseRef(
-  branchList: { readonly currentBranch: string | null } | null,
+  branchList: {
+    readonly currentBranch: string | null
+    readonly branches?: readonly {
+      readonly name: string
+      readonly isDefault?: boolean
+      readonly isRemote?: boolean
+    }[]
+  } | null,
 ) {
-  return branchList?.currentBranch?.trim() || null
+  if (!branchList) return null
+  const branches = branchList.branches ?? []
+  const defaultLocal = branches.find((branch) => branch.isDefault === true && !branch.isRemote)
+  if (defaultLocal?.name.trim()) return defaultLocal.name.trim()
+  const defaultRemote = branches.find((branch) => branch.isDefault === true)
+  if (defaultRemote?.name.trim()) return defaultRemote.name.trim()
+  return branchList.currentBranch?.trim() || null
 }

@@ -26,7 +26,7 @@ export async function writeSessionWorkspacePlan(sessionId: SessionId, plan: Sess
       : {
           mode: 'new-worktree',
           ...(plan.baseRef ? { baseRef: plan.baseRef } : {}),
-          ...(plan.startFromOrigin ? { startFromOrigin: true } : {}),
+          startFromOrigin: plan.startFromOrigin,
         },
   )
   if (refusal !== null) throw new SessionWorkspacePlanRefusal(refusal)

@@ -13,6 +13,7 @@ export interface UseSessionContextRowInput {
     'workspaceKind' | 'worktreePath' | 'worktreeBaseRef' | 'worktreeStartFromOrigin'
   > | null
   readonly defaultWorkspaceKind: WorkspaceKind
+  readonly defaultStartFromOrigin?: boolean
 }
 
 export interface SessionContextRowCoreState {
@@ -34,17 +35,35 @@ export interface SessionContextRowCoreState {
   readonly switchToLocalMode: () => void
 }
 
+function resolveDefaultBaseRef(
+  session: UseSessionContextRowInput['session'],
+  workspaceKind: WorkspaceKind,
+  currentBranch: string | null,
+  defaultBaseBranch: string | null,
+) {
+  if (session?.worktreeBaseRef) return session.worktreeBaseRef
+  const preferred = workspaceKind === 'worktree' ? defaultBaseBranch : currentBranch
+  return preferred ?? resolveDefaultWorktreeBaseRef({ currentBranch })
+}
+
 export function resolveEffectivePlan(
   override: WorktreePlanOverride | undefined,
   session: UseSessionContextRowInput['session'],
   defaultWorkspaceKind: WorkspaceKind,
   currentBranch: string | null,
+  defaultBaseBranch: string | null = currentBranch,
+  defaultStartFromOrigin = false,
 ) {
-  const defaultBaseRef =
-    session?.worktreeBaseRef ?? resolveDefaultWorktreeBaseRef({ currentBranch })
+  const workspaceKind = override?.workspaceKind ?? session?.workspaceKind ?? defaultWorkspaceKind
+  const baseRef =
+    override?.baseRef !== undefined
+      ? override.baseRef
+      : resolveDefaultBaseRef(session, workspaceKind, currentBranch, defaultBaseBranch)
+  const fallbackStartFromOrigin = workspaceKind === 'worktree' ? defaultStartFromOrigin : false
   return {
-    workspaceKind: override?.workspaceKind ?? session?.workspaceKind ?? defaultWorkspaceKind,
-    baseRef: override?.baseRef !== undefined ? override.baseRef : defaultBaseRef,
-    startFromOrigin: override?.startFromOrigin ?? session?.worktreeStartFromOrigin ?? false,
+    workspaceKind,
+    baseRef,
+    startFromOrigin:
+      override?.startFromOrigin ?? session?.worktreeStartFromOrigin ?? fallbackStartFromOrigin,
   }
 }
