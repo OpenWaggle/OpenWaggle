@@ -9,6 +9,7 @@ import { Schema, SchemaCheck } from '@shared/schema'
 import { isSessionInputTextWithinLimit, SESSION_INPUT_LIMITS } from '@shared/session-input-limits'
 import { SessionBranchId, SessionId, SessionNodeId } from '@shared/types/brand'
 import { WORKSPACE_KINDS } from '@shared/types/git'
+import { isValidGitBranchName } from '@shared/utils/worktree'
 import * as Struct from 'effect/Struct'
 
 /** A non-blank id within the Session input limit, refused with `label` in the message. */
@@ -127,7 +128,16 @@ export const sessionWorktreePlanSchema = Schema.Struct({
     Schema.NullOr(
       Schema.String.annotate({
         message: 'Session Worktree custom branch must be a string or null.',
-      }),
+      }).pipe(
+        Schema.check(
+          Schema.makeFilter(
+            (value) =>
+              value.trim().length === 0 ||
+              isValidGitBranchName(value) ||
+              'Session Worktree custom branch must be a valid Git branch name.',
+          ),
+        ),
+      ),
     ),
   ),
   existingWorkspaceId: Schema.optionalKey(

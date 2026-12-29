@@ -237,10 +237,12 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // each; initial bytes and chat-ready counts stay unchanged).
   { name: 'renderer.chat-surface.bytes', from: 929_792, to: 933_888 },
   { name: 'renderer.assets.bytes', from: 21_626_880, to: 21_692_416 },
-  // Worktree Phase 2: semantic worktree branch naming, deterministic folder slugs, custom
+  // Worktree Phase 2 (#807): semantic worktree branch naming, deterministic folder slugs, custom
   // worktrees directory, and existing worktree reuse (Previous/Existing worktrees in the Workspace
-  // popover, custom branch input in RunTargetPicker, worktree branch badge, and Settings >
-  // Worktrees naming/folder controls). Crosses one 8 KiB renderer.initial.bytes quantum (measured
-  // 2,036,836 vs 2,031,616); chat-surface, assets, preload, and main startup stay unchanged.
+  // popover, validated custom branch input in RunTargetPicker, worktree branch badge, and Settings
+  // > Worktrees naming/folder controls). Crosses one 8 KiB renderer.initial.bytes quantum (measured
+  // 2,036,836 vs 2,031,616) and one 4 KiB renderer.chat-surface.bytes quantum (measured 934,320 vs
+  // 933,888); assets, preload, and main startup stay unchanged.
   { name: 'renderer.initial.bytes', from: 2_031_616, to: 2_039_808 },
+  { name: 'renderer.chat-surface.bytes', from: 933_888, to: 937_984 },
 ]

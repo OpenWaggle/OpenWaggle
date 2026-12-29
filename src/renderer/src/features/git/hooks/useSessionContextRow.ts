@@ -16,7 +16,10 @@ import {
   useWorktreePlanStore,
   type WorktreePlanOverride,
 } from '@/features/git/state/worktree-plan-store'
-import { trackWorktreePlanWrite, worktreePlanKey } from '@/features/git/state/worktree-plan-writes'
+import {
+  enqueueWorktreePlanWrite,
+  worktreePlanKey,
+} from '@/features/git/state/worktree-plan-writes'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { useUIStore } from '@/shell/ui-store'
@@ -26,6 +29,7 @@ import { type ReusableProjectWorktree, useProjectWorktrees } from './useProjectW
 const logger = createRendererLogger('composer-context-strip')
 
 import {
+  resolveActiveExistingWorktree,
   resolveEffectivePlan,
   type SessionContextRowCoreState,
   type UseSessionContextRowInput,
@@ -80,7 +84,8 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   }
 
   const branches = useProjectBranchState(projectPath)
-  const reusableWorktrees = useProjectWorktrees(projectPath, isFirstMessage && !hasWorktree)
+  const projectWorktrees = useProjectWorktrees(projectPath, isFirstMessage && !hasWorktree)
+  const reusableWorktrees = projectWorktrees.worktrees
   const [changeRequests, setChangeRequests] = useState<readonly VcsChangeRequest[]>([])
   const [worktreeCheck, setWorktreeCheck] = useState<{
     readonly path: string
@@ -119,20 +124,18 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     }
   }, [recordedWorktreePath])
 
-  const {
-    workspaceKind,
-    baseRef,
-    startFromOrigin,
-    customBranch,
-    existingWorkspaceId,
-    existingWorktreePath,
-  } = resolveEffectivePlan(
+  const effectivePlan = resolveEffectivePlan(
     override,
     session,
     defaultWorkspaceKind,
     branches.currentBranch,
     branches.defaultBranch,
     defaultStartFromOrigin,
+  )
+  const { workspaceKind, baseRef, startFromOrigin, customBranch } = effectivePlan
+  const { existingWorkspaceId, existingWorktreePath } = resolveActiveExistingWorktree(
+    effectivePlan,
+    projectWorktrees,
   )
 
   const previous: SessionWorkspacePlan = {
@@ -143,34 +146,31 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     existingWorkspaceId,
     existingWorktreePath,
   }
-  /*
-   * A pick on an existing Session is a handoff the Host may refuse, for example for a submodule
-   * it cannot carry. The pick then goes back, so the row never shows a plan the Session does not
-   * have, and a toast says why, as a refused model pick does.
-   */
   const pick = (picked: WorktreePlanOverride) => {
     if (!sessionKey) return
     writeOverride(picked)
     if (!sessionId) return
     const pickId = beginPlanPick(sessionKey)
+    const latestOverride = useWorktreePlanStore.getState().bySessionId[sessionKey]
     const nextPlan = resolveEffectivePlan(
-      { ...override, ...picked },
+      { ...latestOverride, ...picked },
       session,
       defaultWorkspaceKind,
       branches.currentBranch,
       branches.defaultBranch,
       defaultStartFromOrigin,
     )
-    const write = writeSessionWorkspacePlan(sessionId, nextPlan).catch((error: unknown) => {
-      logger.warn('Failed to hand off Session Workspace', { error: String(error) })
-      if (!(error instanceof SessionWorkspacePlanRefusal)) return
-      const rollback = refusedPickRollback({ key: sessionKey, pick: pickId, picked, previous })
-      if (rollback) setOverride(sessionKey, rollback)
-      useUIStore
-        .getState()
-        .showToast(`Could not change where this Session runs: ${error.message}`, 'error')
-    })
-    trackWorktreePlanWrite(sessionKey, write)
+    void enqueueWorktreePlanWrite(sessionKey, () =>
+      writeSessionWorkspacePlan(sessionId, nextPlan).catch((error: unknown) => {
+        logger.warn('Failed to hand off Session Workspace', { error: String(error) })
+        if (!(error instanceof SessionWorkspacePlanRefusal)) return
+        const rollback = refusedPickRollback({ key: sessionKey, pick: pickId, picked, previous })
+        if (rollback) setOverride(sessionKey, rollback)
+        useUIStore
+          .getState()
+          .showToast(`Could not change where this Session runs: ${error.message}`, 'error')
+      }),
+    )
   }
 
   const clearExisting =

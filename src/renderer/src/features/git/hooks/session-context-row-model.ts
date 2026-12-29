@@ -80,6 +80,28 @@ function resolveEffectiveStartFromOrigin(
   return workspaceKind === 'worktree' ? defaultStartFromOrigin : false
 }
 
+export function resolveActiveExistingWorktree(
+  effectivePlan: {
+    readonly existingWorkspaceId: string | null
+    readonly existingWorktreePath: string | null
+  },
+  projectWorktrees: {
+    readonly loaded: boolean
+    readonly worktrees: readonly ReusableProjectWorktree[]
+  },
+) {
+  const { existingWorkspaceId, existingWorktreePath } = effectivePlan
+  if (!existingWorkspaceId || !projectWorktrees.loaded) {
+    return { existingWorkspaceId, existingWorktreePath }
+  }
+  const stillPresent = projectWorktrees.worktrees.some(
+    (wt) => wt.workspaceId === existingWorkspaceId,
+  )
+  return stillPresent
+    ? { existingWorkspaceId, existingWorktreePath }
+    : { existingWorkspaceId: null, existingWorktreePath: null }
+}
+
 export function resolveEffectivePlan(
   override: WorktreePlanOverride | undefined,
   session: UseSessionContextRowInput['session'],

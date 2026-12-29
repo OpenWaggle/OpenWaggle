@@ -36,30 +36,42 @@ function toReusableWorktrees(worktrees: readonly GitWorktreeInfo[]) {
 export function useProjectWorktrees(projectPath: string | null, enabled: boolean) {
   const [state, setState] = useState<{
     readonly projectPath: string | null
+    readonly loaded: boolean
     readonly worktrees: readonly ReusableProjectWorktree[]
-  }>({ projectPath: null, worktrees: [] })
+  }>({ projectPath: null, loaded: false, worktrees: [] })
 
   useEffect(() => {
     if (!projectPath || !enabled) return
     let cancelled = false
+    const knownPaths = new Set<string>([projectPath])
     const load = () => {
       void api
         .listGitWorktrees(RepositoryPath(projectPath))
         .then((result) => {
           if (cancelled) return
-          setState({ projectPath, worktrees: toReusableWorktrees(result.worktrees) })
+          const worktrees = toReusableWorktrees(result.worktrees)
+          knownPaths.clear()
+          knownPaths.add(projectPath)
+          for (const wt of worktrees) knownPaths.add(wt.path)
+          setState({ projectPath, loaded: true, worktrees })
         })
         .catch((error: unknown) => {
           logger.debug('Could not list project worktrees for composer', { error: String(error) })
         })
     }
     load()
-    const unsubscribe = api.onGitWorkingTreeChanged(() => load())
+    const unsubscribe = api.onGitWorkingTreeChanged(({ workingPath }) => {
+      if (!workingPath || knownPaths.has(workingPath)) load()
+    })
     return () => {
       cancelled = true
       unsubscribe()
     }
   }, [projectPath, enabled])
 
-  return projectPath && enabled && state.projectPath === projectPath ? state.worktrees : []
+  const isCurrent = projectPath !== null && enabled && state.projectPath === projectPath
+  return {
+    worktrees: isCurrent ? state.worktrees : [],
+    loaded: isCurrent && state.loaded,
+  }
 }

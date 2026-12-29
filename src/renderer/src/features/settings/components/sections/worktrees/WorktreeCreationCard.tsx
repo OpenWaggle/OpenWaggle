@@ -12,6 +12,7 @@ import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
+import { TextInput } from '@/shared/ui/TextInput'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 
 const logger = createRendererLogger('settings/worktrees')
@@ -114,9 +115,11 @@ function BranchNamingControls() {
           <label htmlFor={prefixId} className="text-xs text-text-secondary">
             Branch prefix
           </label>
-          <input
+          <TextInput
             id={prefixId}
             type="text"
+            inputSize="sm"
+            monospace
             maxLength={MAX_WORKTREE_BRANCH_PREFIX_LENGTH}
             value={prefixValue}
             onChange={(event) => setPrefixDraft(event.target.value)}
@@ -125,7 +128,7 @@ function BranchNamingControls() {
               if (event.key === 'Enter') event.currentTarget.blur()
             }}
             placeholder={DEFAULT_WORKTREE_BRANCH_PREFIX}
-            className="w-40 rounded-md border border-border bg-bg px-2.5 py-1 font-mono text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+            className="h-7 w-40 text-xs"
           />
         </div>
       ) : null}
@@ -134,9 +137,10 @@ function BranchNamingControls() {
           <label htmlFor={instructionsId} className="text-xs text-text-secondary">
             Custom naming instructions
           </label>
-          <input
+          <TextInput
             id={instructionsId}
             type="text"
+            inputSize="sm"
             maxLength={MAX_WORKTREE_BRANCH_CUSTOM_INSTRUCTIONS_LENGTH}
             value={instructionsValue}
             onChange={(event) => setInstructionsDraft(event.target.value)}
@@ -145,7 +149,7 @@ function BranchNamingControls() {
               if (event.key === 'Enter') event.currentTarget.blur()
             }}
             placeholder="e.g. Use feat/ or fix/ prefixes with a short kebab-case slug"
-            className="w-full rounded-md border border-border bg-bg px-2.5 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:border-accent focus:outline-none"
+            className="h-8 text-xs"
           />
         </div>
       ) : null}

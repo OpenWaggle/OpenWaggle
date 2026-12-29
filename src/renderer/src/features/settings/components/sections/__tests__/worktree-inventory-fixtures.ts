@@ -109,9 +109,11 @@ export function createWorktreeApiMocks() {
   }
 }
 
-export function createPreferencesMock() {
+export function createPreferencesMock(
+  overrides: { readonly worktreesDirectory?: string | null } = {},
+) {
   const rule: AutomaticWorktreeRemovalSettings = { enabled: false, archivedDays: 30 }
-  const worktreesDirectory: string | null = null
+  const worktreesDirectory: string | null = overrides.worktreesDirectory ?? null
   const worktreeBranchNamingMode: 'prefix' | 'custom' | 'off' = 'prefix'
   const state = {
     settings: {

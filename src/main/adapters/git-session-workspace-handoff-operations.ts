@@ -233,10 +233,10 @@ function prepareWorkspaceHandoff(sql: SqlClient.SqlClient, input: PrepareHandoff
         : undefined
     }
     if (source.lifecycle_state !== 'ready') return undefined
+    if (!sessionHasWorkToCarry(source)) return undefined
     if (input.request.command.workspace.mode !== 'new-worktree') {
       return yield* prepareExistingTransfer(sql, input, source, replay)
     }
-    if (!sessionHasWorkToCarry(source)) return undefined
     return yield* prepareNewTransfer(input, source)
   })
 }

@@ -108,4 +108,15 @@ describe('RunTargetPicker worktree naming & reuse', () => {
     expect(screen.queryByRole('button', { name: /Run target/ })).not.toBeInTheDocument()
     expect(screen.getByText('ow/existing-branch')).toBeInTheDocument()
   })
+
+  it('rejects invalid Git branch names inline without committing them', () => {
+    const setCustomBranch = vi.fn()
+    useComposerStore.setState({ branchMenuOpen: true })
+    render(<RunTargetPicker strip={stripState({ setCustomBranch })} />)
+    const input = screen.getByRole('textbox', { name: 'New worktree branch name' })
+    fireEvent.change(input, { target: { value: 'bad branch..name' } })
+    expect(screen.getByText('Enter a valid Git branch name.')).toBeInTheDocument()
+    fireEvent.blur(input)
+    expect(setCustomBranch).not.toHaveBeenCalled()
+  })
 })

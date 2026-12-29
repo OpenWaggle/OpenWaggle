@@ -1,4 +1,5 @@
 import { Schema } from '@shared/schema'
+import { isValidGitBranchName } from '@shared/utils/worktree'
 import { sessionInputIdSchema, sessionInputItemTextSchema } from './session-input'
 import { sessionTitleSchema } from './session-title'
 
@@ -25,7 +26,9 @@ export const sessionHandoffWorkspaceSchema = Schema.Union([
     mode: Schema.Literal('new-worktree'),
     baseRef: Schema.optionalKey(sessionInputItemTextSchema),
     startFromOrigin: Schema.optionalKey(Schema.Boolean),
-    branch: Schema.optionalKey(sessionInputItemTextSchema),
+    branch: Schema.optionalKey(
+      sessionInputItemTextSchema.pipe(Schema.check(Schema.makeFilter(isValidGitBranchName))),
+    ),
   }),
 ])
 

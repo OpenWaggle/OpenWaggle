@@ -28,6 +28,7 @@ import { resolveEffectiveAuthorizationMode } from './agent-authorization-mode'
 import { grantPendingAuthorizationsWhereFullAccess } from './agent-loop-authorization-grants'
 import { testCredentials } from './provider-test-service'
 import { recordUsageStatisticsObservation } from './usage-statistics-recording'
+import { hostWorktreeInventoryCache } from './worktree-inventory-background'
 
 const logger = createLogger('ipc-settings')
 const MAX_SHORTCUT_KEY_LENGTH = 20
@@ -210,6 +211,12 @@ function decodeSettingsUpdate(raw: unknown) {
   }
 }
 
+function markWorktreeInventoryDirtyIfRootChanged(worktreesDirectory: string | null | undefined) {
+  if (worktreesDirectory !== undefined) {
+    hostWorktreeInventoryCache.markInventoryDirty()
+  }
+}
+
 export function updateSettingsOperation(raw: unknown) {
   return Effect.gen(function* () {
     const decoded = decodeSettingsUpdate(raw)
@@ -253,6 +260,7 @@ export function updateSettingsOperation(raw: unknown) {
         : { enabledModels: enabledModels.map(SupportedModelId) }),
       ...(shortcutBindings === undefined ? {} : { shortcutBindings }),
     })
+    markWorktreeInventoryDirtyIfRootChanged(decoded.data.worktreesDirectory)
     if (decoded.data.projectPath !== undefined) {
       if (projectPathValidation.value !== null) {
         yield* recordUsageStatisticsObservation({ kind: 'project-opened' })
