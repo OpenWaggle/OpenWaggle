@@ -180,6 +180,76 @@ describe('the Visualization check without a browser', () => {
       'source-missing',
     ])
   })
+
+  it('closes the Playwright context and exits poll loops promptly when aborted', async () => {
+    const controller = new AbortController()
+    const contextClosed = vi.fn(async () => undefined)
+    let pageEvaluated = false
+    const browser = fromPartial<Browser>({
+      newContext: vi.fn(async () =>
+        fromPartial<BrowserContext>({
+          newPage: vi.fn(async () =>
+            fromPartial<Page>({
+              on: vi.fn(),
+              goto: vi.fn(async () => null),
+              evaluate: vi.fn(async () => {
+                if (!pageEvaluated) {
+                  pageEvaluated = true
+                  controller.abort()
+                }
+                return null
+              }),
+              frames: vi.fn(() => []),
+              mainFrame: vi.fn(),
+            }),
+          ),
+          route: vi.fn(async () => undefined),
+          routeWebSocket: vi.fn(async () => undefined),
+          close: contextClosed,
+        }),
+      ),
+    })
+
+    const { engine } = engineFor({
+      lease: { state: 'ready', browser },
+      source: loaded(FRAGMENT),
+    })
+    const result = await engine.check({
+      sessionId: SESSION,
+      sourcePath: SOURCE_PATH,
+      widths: [360, 736],
+      appearances: ['light'],
+      signal: controller.signal,
+    })
+
+    expect(contextClosed).toHaveBeenCalled()
+    expect(result.browser).toEqual({
+      state: 'unavailable',
+      reason: 'The visualization check was aborted.',
+    })
+    expect(result.renders).toEqual([])
+  })
+
+  it('skips acquiring the browser when the AbortSignal is already aborted', async () => {
+    const controller = new AbortController()
+    controller.abort()
+    const { engine, acquireBrowser } = engineFor({
+      lease: { state: 'unavailable', reason: 'unused' },
+      source: loaded(FRAGMENT),
+    })
+
+    const result = await engine.check({
+      sessionId: SESSION,
+      sourcePath: SOURCE_PATH,
+      signal: controller.signal,
+    })
+
+    expect(acquireBrowser).not.toHaveBeenCalled()
+    expect(result.browser).toEqual({
+      state: 'unavailable',
+      reason: 'The visualization check was aborted.',
+    })
+  })
 })
 
 describe('the Visualization check of a source it cannot read', () => {

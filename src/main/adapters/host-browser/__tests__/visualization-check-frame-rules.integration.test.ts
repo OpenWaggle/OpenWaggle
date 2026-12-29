@@ -4,8 +4,10 @@ import {
   codes,
   HANG_TIMING,
   lookups,
+  loopbackBypassProbeHtml,
   publicRequests,
   startCheckBrowser,
+  startLoopbackProbeServer,
   stopCheckBrowser,
   TEST_TIMEOUT_MS,
 } from './visualization-check-integration-support'
@@ -246,6 +248,62 @@ fetch(blobUrl).then((r) => r.text()).then((t) => { document.getElementById('b').
 
       expect(result.status).toBe('clean')
       expect(result.errors).toEqual([])
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'blocks SharedWorker, Dedicated Worker WebSocket, and synchronous about:blank iframe WebSocket from hitting loopback',
+    async () => {
+      const probe = await startLoopbackProbeServer()
+      try {
+        const result = await check(
+          'proxy-blocks-workers-and-iframe-ws',
+          loopbackBypassProbeHtml(probe.port),
+        )
+
+        expect(probe.counts).toEqual({ connections: 0, requests: 0, upgrades: 0 })
+        expect(result.browser.state).toBe('ready')
+        // The page only un-hides #p once all three probes ran and failed to connect.
+        expect(codes(result)).not.toContain('blank-render')
+        expect(codes(result)).not.toContain('uncaught-error')
+      } finally {
+        await probe.close()
+      }
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'fails (not warns) when an inline ESM import or CSS @import is refused for a local target or local redirect',
+    async () => {
+      const cases = [
+        [
+          'esm-refused-local',
+          `<div id="e1">esm</div><script type="module">import 'https://internal.example.test/mod.js'</script>`,
+          'script-load-failed',
+        ],
+        [
+          'esm-refused-redirect',
+          `<div id="e2">esm</div><script type="module">import 'https://cdn.example.test/redirect-https-local'</script>`,
+          'script-load-failed',
+        ],
+        [
+          'css-refused-local',
+          `<style>@import url('https://internal.example.test/style.css');</style><div id="c1">css</div>`,
+          'stylesheet-load-failed',
+        ],
+        [
+          'css-refused-redirect',
+          `<style>@import url('https://cdn.example.test/redirect-https-local');</style><div id="c2">css</div>`,
+          'stylesheet-load-failed',
+        ],
+      ] as const
+      for (const [name, html, expectedCode] of cases) {
+        const result = await check(name, html)
+        expect(result.status).toBe('failed')
+        expect(codes(result)).toContain(expectedCode)
+      }
     },
     TEST_TIMEOUT_MS,
   )

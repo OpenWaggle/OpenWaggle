@@ -30,6 +30,7 @@ export const HOST_BROWSER_PEER_SOURCES = [
   'src/main/host-shell/child-runtime.ts',
   'src/main/env.ts',
   'src/main/inline-visualization-frame-document.ts',
+  'src/main/platform/dns-lookup.ts',
   'src/main/platform/local-network-request-check.ts',
   'src/main/logger.ts',
   'src/main/ports/browser-preview-automation-service.ts',
@@ -41,8 +42,10 @@ export const HOST_BROWSER_PEER_SOURCES = [
 
 /** The packages the browser module imports that the main bundle holds. */
 export const HOST_BROWSER_PEER_PACKAGES = [
+  '@effect/platform-node/NodeSocket',
   'effect/Deferred',
   'effect/Effect',
+  'effect/Exit',
   'effect/FileSystem',
   'effect/Option',
   'effect/Path',

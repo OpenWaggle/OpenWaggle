@@ -14,6 +14,7 @@ export interface VisualizationCheckInput {
   readonly mode?: 'wide'
   readonly widths?: readonly number[]
   readonly appearances?: readonly VisualizationCheckAppearance[]
+  readonly signal?: AbortSignal
 }
 
 export interface InlineVisualizationCheckShape {

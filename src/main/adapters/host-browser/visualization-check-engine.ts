@@ -1,30 +1,23 @@
 import type { SessionId } from '@shared/types/brand'
-import type {
-  InlineVisualizationFrameEndReason,
-  InlineVisualizationFrameError,
-  InlineVisualizationReadResult,
-} from '@shared/types/inline-visualization'
+import type { InlineVisualizationReadResult } from '@shared/types/inline-visualization'
 import {
   type VisualizationCheckAppearance,
   type VisualizationCheckBrowser,
-  type VisualizationCheckFinding,
   type VisualizationCheckRender,
   type VisualizationCheckResult,
   VISUALIZATION_CHECK_DEFAULT_WIDTHS,
 } from '@shared/types/inline-visualization-check'
-import {
-  lucideRuntimeScriptAsset,
-  visualizationDocumentContentLineOffset,
-} from '../../inline-visualization-frame-document'
+import { lucideRuntimeScriptAsset } from '../../inline-visualization-frame-document'
 import { sha256 } from '../platform/hashing'
+import type { HostnameResolver } from '../../platform/dns-lookup'
 import { createLocalNetworkRequestCheck } from '../../platform/local-network-request-check'
 import {
-  blankFinding,
-  distinctErrors,
   errorFindings,
-  frameEndFinding,
-  sourceErrorFinding,
+  firstFrameEnd,
+  renderedErrors,
+  renderedFindings,
   unreadableSourceFinding,
+  withoutDuplicateFindings,
 } from './visualization-check-findings'
 import type { VisualizationCheckBrowserLease } from './visualization-check-browser-lease'
 import {
@@ -55,6 +48,7 @@ export interface VisualizationCheckEngineRequest {
   readonly mode?: 'wide'
   readonly widths?: readonly number[]
   readonly appearances?: readonly VisualizationCheckAppearance[]
+  readonly signal?: AbortSignal
 }
 
 export interface VisualizationCheckEngineDependencies {
@@ -67,6 +61,8 @@ export interface VisualizationCheckEngineDependencies {
   }) => Promise<InlineVisualizationReadResult>
   /** Whether a request URL reaches the person's computer or local network, after resolving its host. */
   readonly reachesLocalNetwork?: (url: string) => Promise<boolean>
+  /** Hostname resolver used by the loopback proxy and default local-network check. */
+  readonly resolveHost?: HostnameResolver
   readonly timing?: VisualizationCheckTiming
   /** Test seam: answers requests to the public web without the network. */
   readonly answerPublicRequest?: (url: string) => CheckServedResponse | null
@@ -110,9 +106,11 @@ async function mapInBatches<T, R>(
   items: readonly T[],
   limit: number,
   work: (item: T) => Promise<R>,
+  signal?: AbortSignal,
 ) {
   const results: R[] = []
   for (let start = 0; start < items.length; start += limit) {
+    if (signal?.aborted) break
     const batch = items.slice(start, start + limit)
     results.push(...(await Promise.all(batch.map(work))))
   }
@@ -134,66 +132,84 @@ function renderOf(rendered: RenderedVisualization) {
   } satisfies VisualizationCheckRender
 }
 
-/** An error's line in the file the agent wrote: the document puts its own lines before it. */
-function inSourceLines(error: InlineVisualizationFrameError) {
-  if (error.line === undefined) return error
-  const offset = visualizationDocumentContentLineOffset()
-  const { line, ...rest } = error
-  return line > offset ? { ...rest, line: line - offset } : rest
+const ABORTED_BROWSER_REASON = 'The visualization check was aborted.'
+
+interface RenderExecutionContext {
+  readonly contents: string
+  readonly request: VisualizationCheckEngineRequest
+  readonly timing: VisualizationCheckTiming
+  readonly reachesLocalNetwork: (url: string) => Promise<boolean>
+  readonly resolveHost?: HostnameResolver
+  readonly answerPublicRequest?: (url: string) => CheckServedResponse | null
 }
 
-function errorsOf(renders: readonly RenderedVisualization[]) {
-  return distinctErrors(
-    renders.flatMap((rendered) => [
-      ...(rendered.snapshot?.errors ?? []).map(inSourceLines),
-      ...rendered.requestErrors,
-    ]),
+function abortedOutcome() {
+  return {
+    renders: NO_RENDERS,
+    browser: {
+      state: 'unavailable',
+      reason: ABORTED_BROWSER_REASON,
+    } satisfies VisualizationCheckBrowser,
+    completed: false,
+  }
+}
+
+async function renderAllJobs(
+  lease: Extract<VisualizationCheckBrowserLease, { readonly state: 'ready' }>,
+  context: RenderExecutionContext,
+) {
+  const lucide = await lucideRuntimeScriptAsset()
+  const widths = boundedWidths(context.request.widths)
+  const appearances = context.request.appearances?.length
+    ? context.request.appearances
+    : DEFAULT_APPEARANCES
+  const jobs = appearances.flatMap((appearance) => widths.map((width) => ({ appearance, width })))
+  return mapInBatches(
+    jobs,
+    RENDER_CONCURRENCY,
+    (job) =>
+      renderVisualization(
+        {
+          browser: lease.browser,
+          width: job.width,
+          appearance: job.appearance,
+          contents: context.contents,
+          lucide,
+          timing: context.timing,
+          reachesLocalNetwork: context.reachesLocalNetwork,
+          ...(context.resolveHost === undefined ? {} : { resolveHost: context.resolveHost }),
+          ...(context.request.signal === undefined ? {} : { signal: context.request.signal }),
+          ...(context.answerPublicRequest === undefined
+            ? {}
+            : { answerPublicRequest: context.answerPublicRequest }),
+        },
+        crypto.randomUUID(),
+      ),
+    context.request.signal,
   )
 }
 
-/**
- * Why the host would end the frame in some render: it said so, or the page that watches it stopped
- * answering (the frame hung so hard that its watcher did too).
- */
-function firstEnd(renders: readonly RenderedVisualization[]) {
-  for (const rendered of renders) {
-    const reason: InlineVisualizationFrameEndReason | null | undefined =
-      rendered.snapshot === null ? 'unresponsive' : rendered.snapshot.endReason
-    if (reason !== null) return reason
+async function renderSafely(
+  lease: VisualizationCheckBrowserLease,
+  context: RenderExecutionContext,
+) {
+  if (context.request.signal?.aborted) return abortedOutcome()
+  if (lease.state !== 'ready') {
+    return { renders: NO_RENDERS, browser: browserState(lease), completed: false }
   }
-  return null
-}
-
-function renderFindings(renders: readonly RenderedVisualization[]) {
-  const findings: VisualizationCheckFinding[] = []
-  const ended = firstEnd(renders)
-  if (ended !== null) findings.push(frameEndFinding(ended))
-  const sourceError = renders.find((rendered) => rendered.snapshot?.sourceError)?.snapshot
-    ?.sourceError
-  if (sourceError) findings.push(sourceErrorFinding(sourceError))
-  if (ended === null) {
-    for (const rendered of renders) {
-      const finding = blankFinding(
-        Math.ceil(rendered.snapshot?.height ?? rendered.probe?.scrollHeight ?? 0),
-        rendered.probe?.painted ?? false,
-      )
-      if (finding !== null) {
-        findings.push(finding)
-        break
-      }
+  try {
+    const renders = await renderAllJobs(lease, context)
+    if (context.request.signal?.aborted) return abortedOutcome()
+    return { renders, browser: browserState(lease), completed: true }
+  } catch (error) {
+    if (context.request.signal?.aborted) return abortedOutcome()
+    const reason = `The check browser stopped while rendering: ${error instanceof Error ? error.message : String(error)}`
+    return {
+      renders: NO_RENDERS,
+      browser: { state: 'unavailable', reason } satisfies VisualizationCheckBrowser,
+      completed: false,
     }
   }
-  return findings
-}
-
-function withoutDuplicates(findings: readonly VisualizationCheckFinding[]) {
-  const seen = new Set<string>()
-  return findings.filter((finding) => {
-    const key = `${finding.code}\u0000${finding.message}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
 }
 
 /**
@@ -203,7 +219,8 @@ function withoutDuplicates(findings: readonly VisualizationCheckFinding[]) {
  * It never throws: a source it cannot read or a browser that is not ready is in the result.
  */
 export function makeVisualizationCheckEngine(dependencies: VisualizationCheckEngineDependencies) {
-  const reachesLocalNetwork = dependencies.reachesLocalNetwork ?? createLocalNetworkRequestCheck()
+  const reachesLocalNetwork =
+    dependencies.reachesLocalNetwork ?? createLocalNetworkRequestCheck(dependencies.resolveHost)
   const timing = dependencies.timing ?? DEFAULT_VISUALIZATION_CHECK_TIMING
 
   async function check(request: VisualizationCheckEngineRequest) {
@@ -217,7 +234,9 @@ export function makeVisualizationCheckEngine(dependencies: VisualizationCheckEng
         reason: 'Source was not readable, so the browser was not started.',
       })
     }
-    const lease = await dependencies.acquireBrowser()
+    const lease = request.signal?.aborted
+      ? ({ state: 'unavailable', reason: ABORTED_BROWSER_REASON } as const)
+      : await dependencies.acquireBrowser()
     const reference = visualizationReferenceLine({
       sourcePath: request.sourcePath,
       ...(request.title === undefined ? {} : { title: request.title }),
@@ -231,15 +250,24 @@ export function makeVisualizationCheckEngine(dependencies: VisualizationCheckEng
       }),
       ...(reference.finding === undefined ? [] : [reference.finding]),
     ]
-    const rendered = await renderSafely(lease, source.contents, request)
-    const errors = errorsOf(rendered.renders)
-    const findings = withoutDuplicates([
+    const rendered = await renderSafely(lease, {
+      contents: source.contents,
+      request,
+      timing,
+      reachesLocalNetwork,
+      ...(dependencies.resolveHost === undefined ? {} : { resolveHost: dependencies.resolveHost }),
+      ...(dependencies.answerPublicRequest === undefined
+        ? {}
+        : { answerPublicRequest: dependencies.answerPublicRequest }),
+    })
+    const errors = renderedErrors(rendered.renders)
+    const findings = withoutDuplicateFindings([
       ...staticFindings,
       ...errorFindings(errors),
-      ...renderFindings(rendered.renders),
+      ...renderedFindings(rendered.renders),
     ])
     const failed = findings.some((finding) => finding.severity === 'failure')
-    const ended = firstEnd(rendered.renders)
+    const ended = firstFrameEnd(rendered.renders)
     return {
       status: failed ? 'failed' : rendered.completed ? 'clean' : 'static-only',
       sourceSha256: sha256(source.contents, 'hex'),
@@ -250,59 +278,6 @@ export function makeVisualizationCheckEngine(dependencies: VisualizationCheckEng
       browser: rendered.browser,
       ...(failed || reference.line === undefined ? {} : { referenceLine: reference.line }),
     } satisfies VisualizationCheckResult
-  }
-
-  async function renderSafely(
-    lease: VisualizationCheckBrowserLease,
-    contents: string,
-    request: VisualizationCheckEngineRequest,
-  ) {
-    if (lease.state !== 'ready') {
-      return { renders: NO_RENDERS, browser: browserState(lease), completed: false }
-    }
-    try {
-      return {
-        renders: await renderAll(lease, contents, request),
-        browser: browserState(lease),
-        completed: true,
-      }
-    } catch (error) {
-      const reason = `The check browser stopped while rendering: ${error instanceof Error ? error.message : String(error)}`
-      return {
-        renders: NO_RENDERS,
-        browser: { state: 'unavailable', reason } satisfies VisualizationCheckBrowser,
-        completed: false,
-      }
-    }
-  }
-
-  async function renderAll(
-    lease: Extract<VisualizationCheckBrowserLease, { readonly state: 'ready' }>,
-    contents: string,
-    request: VisualizationCheckEngineRequest,
-  ) {
-    const lucide = await lucideRuntimeScriptAsset()
-    const widths = boundedWidths(request.widths)
-    const appearances = request.appearances?.length ? request.appearances : DEFAULT_APPEARANCES
-    const jobs = appearances.flatMap((appearance) => widths.map((width) => ({ appearance, width })))
-    const renders = await mapInBatches(jobs, RENDER_CONCURRENCY, (job) =>
-      renderVisualization(
-        {
-          browser: lease.browser,
-          width: job.width,
-          appearance: job.appearance,
-          contents,
-          lucide,
-          timing,
-          reachesLocalNetwork,
-          ...(dependencies.answerPublicRequest === undefined
-            ? {}
-            : { answerPublicRequest: dependencies.answerPublicRequest }),
-        },
-        crypto.randomUUID(),
-      ),
-    )
-    return renders
   }
 
   return { check }

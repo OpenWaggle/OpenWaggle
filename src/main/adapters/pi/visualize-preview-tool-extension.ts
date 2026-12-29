@@ -73,7 +73,11 @@ interface VisualizePreviewToolInput {
   readonly check: InlineVisualizationCheckShape
 }
 
-async function runCheck(input: VisualizePreviewToolInput, params: unknown) {
+async function runCheck(
+  input: VisualizePreviewToolInput,
+  params: unknown,
+  signal: AbortSignal | undefined,
+) {
   if (!Check(parameters, params)) {
     throw new Error(
       `Invalid ${VISUALIZE_PREVIEW_TOOL_NAME} arguments: ${validationDetails(params)}`,
@@ -93,8 +97,10 @@ async function runCheck(input: VisualizePreviewToolInput, params: unknown) {
       ...(params.mode === undefined ? {} : { mode: params.mode }),
       ...(params.widths === undefined ? {} : { widths: params.widths }),
       ...(appearances === undefined ? {} : { appearances }),
+      ...(signal === undefined ? {} : { signal }),
     }),
   )
+  signal?.throwIfAborted()
   const images = await Promise.all(
     screenshotRenders(result.renders).map(async (render) => ({
       render,
@@ -145,7 +151,7 @@ export function createVisualizePreviewToolExtension(input: VisualizePreviewToolI
       async execute(_toolCallId, params, signal) {
         try {
           signal?.throwIfAborted()
-          return await runCheck(input, params)
+          return await runCheck(input, params, signal)
         } catch (error) {
           logger.warn('A visualization check failed to run', {
             error: error instanceof Error ? error.message : String(error),

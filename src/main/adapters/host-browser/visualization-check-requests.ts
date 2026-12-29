@@ -65,11 +65,7 @@ export function watchRequests(page: Page) {
     const type = request.resourceType()
     const reason = request.failure()?.errorText ?? 'failed'
     if (isScriptOrStylesheet(type)) {
-      if (
-        !reason.includes('ERR_BLOCKED_BY_CLIENT') &&
-        !reason.includes('ERR_ABORTED') &&
-        !reason.includes('ERR_BLOCKED_BY_CSP')
-      ) {
+      if (!reason.includes('ERR_ABORTED') && !reason.includes('ERR_BLOCKED_BY_CSP')) {
         state.errors.push(resourceLoadFailureOf(type, request.url()))
       }
       return
@@ -130,7 +126,14 @@ async function handleHttpRoute(
       await route.abort('blockedbyclient')
       return
     }
-    await followCheckedRequest(context, route, input, refusals)
+    if (input.answerPublicRequest !== undefined) {
+      await followCheckedRequest(context, route, input, refusals)
+      return
+    }
+    // Real-network requests are validated at every hop (including 3xx redirects and DNS) by the
+    // context's loopback CONNECT proxy, so Chromium can follow valid https: redirects natively
+    // without losing the post-redirect URL for relative ESM imports.
+    await route.continue()
   } catch {
     // The page was closed while the request was answered; nothing is waiting for it.
   }

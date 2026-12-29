@@ -75,7 +75,7 @@ export function makeInlineVisualizationCheck(dependencies: {
       const result = await dependencies.browser.checkVisualization(input, () =>
         Promise.resolve(source),
       )
-      if (result.status !== 'failed') {
+      if (result.status !== 'failed' && !input.signal?.aborted) {
         remember(recordKey(input.sessionId, input.sourcePath, result.sourceSha256))
       }
       return result

@@ -41,6 +41,7 @@ export const HOST_NODE_26_UNIT_TESTS = [
   'src/main/adapters/host-browser/__tests__/visualization-check-engine.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/visualization-check-findings.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/visualization-check-page-functions.unit.test.ts',
+  'src/main/adapters/host-browser/__tests__/visualization-check-proxy.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/visualization-check-routing.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/visualization-check-snapshot.unit.test.ts',
   'src/main/adapters/host-browser/__tests__/visualization-check-static.unit.test.ts',

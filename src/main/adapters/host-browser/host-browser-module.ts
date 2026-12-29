@@ -1,5 +1,7 @@
+import * as NodeSocket from '@effect/platform-node/NodeSocket'
 import * as Deferred from 'effect/Deferred'
 import * as Effect from 'effect/Effect'
+import * as Exit from 'effect/Exit'
 import type * as FileSystem from 'effect/FileSystem'
 import * as Option from 'effect/Option'
 import * as Path from 'effect/Path'
@@ -21,6 +23,7 @@ import * as childRuntime from '../../host-shell/child-runtime'
 import * as logger from '../../logger'
 import * as inlineVisualizationFrameDocument from '../../inline-visualization-frame-document'
 import { platformPath } from '../../platform/platform-services'
+import * as dnsLookup from '../../platform/dns-lookup'
 import * as localNetworkRequestCheck from '../../platform/local-network-request-check'
 import * as browserPreviewAutomationPort from '../../ports/browser-preview-automation-service'
 import {
@@ -84,6 +87,7 @@ const HOST_BROWSER_PEERS: HostBrowserPeers = {
   'src/main/host-shell/child-runtime.ts': childRuntime,
   'src/main/env.ts': env,
   'src/main/inline-visualization-frame-document.ts': inlineVisualizationFrameDocument,
+  'src/main/platform/dns-lookup.ts': dnsLookup,
   'src/main/platform/local-network-request-check.ts': localNetworkRequestCheck,
   'src/shared/utils/inline-visualization.ts': inlineVisualization,
   'src/shared/utils/local-network-address.ts': localNetworkAddress,
@@ -91,6 +95,9 @@ const HOST_BROWSER_PEERS: HostBrowserPeers = {
   'src/main/ports/browser-preview-automation-service.ts': browserPreviewAutomationPort,
   'src/main/utils/asar-unpacked-path.ts': asarUnpackedPath,
   'src/shared/types/browser-preview-automation.ts': browserPreviewAutomationTypes,
+  '@effect/platform-node/NodeSocket': {
+    makeNet: NodeSocket.makeNet,
+  },
   'effect/Deferred': {
     await: Deferred.await,
     done: Deferred.done,
@@ -108,6 +115,7 @@ const HOST_BROWSER_PEERS: HostBrowserPeers = {
     findFirst: Effect.findFirst,
     flatMap: Effect.flatMap,
     forEach: Effect.forEach,
+    forever: Effect.forever,
     forkIn: Effect.forkIn,
     gen: Effect.gen,
     ignore: Effect.ignore,
@@ -118,6 +126,7 @@ const HOST_BROWSER_PEERS: HostBrowserPeers = {
     orElseSucceed: Effect.orElseSucceed,
     promise: Effect.promise,
     runPromise: Effect.runPromise,
+    runSync: Effect.runSync,
     scope: Effect.scope,
     scoped: Effect.scoped,
     serviceOption: Effect.serviceOption,
@@ -132,6 +141,7 @@ const HOST_BROWSER_PEERS: HostBrowserPeers = {
     tryPromise: Effect.tryPromise,
     void: Effect.void,
   },
+  'effect/Exit': { void: Exit.void },
   'effect/FileSystem': { FileSystem: FileSystemModule.FileSystem },
   'effect/Option': {
     isNone: Option.isNone,
@@ -140,7 +150,11 @@ const HOST_BROWSER_PEERS: HostBrowserPeers = {
     some: Option.some,
   },
   'effect/Path': { Path: Path.Path },
-  'effect/Scope': { provide: ScopeModule.provide },
+  'effect/Scope': {
+    close: ScopeModule.close,
+    make: ScopeModule.make,
+    provide: ScopeModule.provide,
+  },
   'effect/Semaphore': { makeUnsafe: Semaphore.makeUnsafe, withPermit: Semaphore.withPermit },
   'effect/Stream': {
     decodeText: Stream.decodeText,

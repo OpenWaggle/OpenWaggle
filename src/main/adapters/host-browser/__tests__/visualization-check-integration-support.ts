@@ -1,3 +1,4 @@
+import http from 'node:http'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { SessionId } from '@shared/types/brand'
@@ -46,12 +47,13 @@ const NAMES: Record<string, readonly string[]> = {
 }
 
 export const lookups: string[] = []
-const reachesLocalNetwork = createLocalNetworkRequestCheck(async (hostname) => {
+async function resolveHost(hostname: string) {
   lookups.push(hostname)
   const addresses = NAMES[hostname]
   if (addresses === undefined) throw new Error(`no such host ${hostname}`)
   return addresses.map((address) => ({ address, family: 4 }))
-})
+}
+const reachesLocalNetwork = createLocalNetworkRequestCheck(resolveHost)
 
 const sources = new Map<string, string>()
 export function fixture(name: string) {
@@ -86,6 +88,7 @@ function engine(timing: VisualizationCheckTiming = FAST_TIMING) {
     acquireBrowser: browser.acquireBrowser,
     readSource,
     reachesLocalNetwork,
+    resolveHost,
     answerPublicRequest,
     timing,
   })
@@ -117,4 +120,100 @@ export async function startCheckBrowser() {
 export async function stopCheckBrowser() {
   await browser?.close()
   browser = null
+}
+
+/** A real loopback HTTP/WS server that counts every TCP connection, request, and upgrade. */
+export async function startLoopbackProbeServer() {
+  const counts = { connections: 0, requests: 0, upgrades: 0 }
+  const server = http.createServer((_req, res) => {
+    counts.requests += 1
+    res.writeHead(200, { 'content-type': 'text/plain' })
+    res.end('leaked')
+  })
+  server.on('connection', () => {
+    counts.connections += 1
+  })
+  server.on('upgrade', (_req, socket) => {
+    counts.upgrades += 1
+    socket.destroy()
+  })
+  const port = await new Promise<number>((resolve, reject) => {
+    server.once('error', reject)
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address()
+      if (address === null || typeof address === 'string') {
+        reject(new Error('loopback server did not bind'))
+        return
+      }
+      resolve(address.port)
+    })
+  })
+  const close = async () => {
+    server.closeAllConnections?.()
+    await new Promise<void>((resolve) => {
+      server.close(() => resolve())
+    })
+  }
+  return { port, counts, close }
+}
+
+/** Fragment attempting SharedWorker, Dedicated Worker WS, and synchronous about:blank iframe WS to loopback. */
+export function loopbackBypassProbeHtml(port: number) {
+  const p = String(port)
+  return `<div id="p" style="display:none"></div><script>
+const done = new Set();
+const expected = typeof SharedWorker === 'function' ? ['shared', 'worker', 'iframe'] : ['worker', 'iframe'];
+function mark(name, ok) {
+  if (!ok) throw new Error(name + ' unexpectedly connected');
+  done.add(name);
+  if (expected.every((k) => done.has(k))) {
+    const el = document.getElementById('p');
+    el.style.display = 'block';
+    el.textContent = [...done].sort().join(',');
+  }
+}
+const sharedCode = [
+  'onconnect = (event) => {',
+  '  const portObj = event.ports[0];',
+  '  Promise.all([',
+  '    fetch("http://127.0.0.1:${p}/shared-http").then(() => false, () => true),',
+  '    fetch("https://127.0.0.1:${p}/shared-https").then(() => false, () => true),',
+  '    new Promise((resolve) => {',
+  '      try {',
+  '        const ws = new WebSocket("wss://127.0.0.1:${p}/shared-ws");',
+  '        ws.onopen = () => resolve(false);',
+  '        ws.onerror = () => resolve(true);',
+  '        ws.onclose = () => resolve(true);',
+  '      } catch { resolve(true); }',
+  '    })',
+  '  ]).then((results) => portObj.postMessage(results.every(Boolean)));',
+  '};',
+].join('\\n');
+if (typeof SharedWorker === 'function') {
+  const sw = new SharedWorker(URL.createObjectURL(new Blob([sharedCode], { type: 'text/javascript' })));
+  sw.port.onmessage = (e) => mark('shared', e.data === true);
+  sw.port.start();
+}
+const workerCode = [
+  'try {',
+  '  const ws = new WebSocket("wss://127.0.0.1:${p}/worker-ws");',
+  '  ws.onopen = () => postMessage(false);',
+  '  ws.onerror = () => postMessage(true);',
+  '  ws.onclose = () => postMessage(true);',
+  '} catch { postMessage(true); }',
+].join('\\n');
+const w = new Worker(URL.createObjectURL(new Blob([workerCode], { type: 'text/javascript' })));
+w.onmessage = (e) => mark('worker', e.data === true);
+
+const frame = document.createElement('iframe');
+document.body.appendChild(frame);
+try {
+  const ws = new frame.contentWindow.WebSocket('wss://127.0.0.1:${p}/iframe-ws');
+  ws.onopen = () => mark('iframe', false);
+  ws.onerror = () => mark('iframe', true);
+  ws.onclose = () => mark('iframe', true);
+} catch {
+  mark('iframe', true);
+}
+</script>`
 }

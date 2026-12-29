@@ -59,8 +59,8 @@ function register(result: VisualizationCheckResult) {
   createVisualizePreviewToolExtension({ sessionId: SESSION, check })(pi)
   const tool = tools[0]
   if (tool === undefined) throw new Error('the tool was not registered')
-  const run = (params: unknown) =>
-    tool.execute('call-1', fromPartial(params), undefined, undefined, fromPartial({}))
+  const run = (params: unknown, signal?: AbortSignal) =>
+    tool.execute('call-1', fromPartial(params), signal, undefined, fromPartial({}))
   return { tool, run, inputs }
 }
 
@@ -139,5 +139,45 @@ describe('the visualize_preview tool', () => {
     expect(output.content[0]).toMatchObject({ type: 'text' })
     expect(JSON.stringify(output.content[0])).toContain(message)
     expect(inputs).toEqual([])
+  })
+
+  it('threads the AbortSignal into check and returns an error when aborted mid-check', async () => {
+    const controller = new AbortController()
+    const receivedSignals: (AbortSignal | undefined)[] = []
+    const check = fromPartial<InlineVisualizationCheckShape>({
+      check: (input: VisualizationCheckInput) =>
+        Effect.sync(() => {
+          receivedSignals.push(input.signal)
+          controller.abort(new Error('cancelled by user'))
+          return {
+            status: 'static-only',
+            sourceSha256: 'f'.repeat(64),
+            findings: [],
+            errors: [],
+            renders: [],
+            browser: { state: 'unavailable', reason: 'The visualization check was aborted.' },
+          } satisfies VisualizationCheckResult
+        }),
+    })
+    const tools: ToolDefinition[] = []
+    const pi = fromPartial<ExtensionAPI>({
+      registerTool: (tool: ToolDefinition) => tools.push(tool),
+      on: () => undefined,
+    })
+    createVisualizePreviewToolExtension({ sessionId: SESSION, check })(pi)
+    const tool = tools[0]
+    if (tool === undefined) throw new Error('the tool was not registered')
+
+    const output = await tool.execute(
+      'call-abort',
+      fromPartial({ path: '/work/chart.html' }),
+      controller.signal,
+      undefined,
+      fromPartial({}),
+    )
+
+    expect(receivedSignals).toEqual([controller.signal])
+    expect(output.isError).toBe(true)
+    expect(JSON.stringify(output.content[0])).toContain('cancelled by user')
   })
 })

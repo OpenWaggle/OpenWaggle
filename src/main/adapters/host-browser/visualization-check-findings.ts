@@ -4,6 +4,8 @@ import type {
   InlineVisualizationReadResult,
 } from '@shared/types/inline-visualization'
 import type { VisualizationCheckFinding } from '@shared/types/inline-visualization-check'
+import { visualizationDocumentContentLineOffset } from '../../inline-visualization-frame-document'
+import type { RenderedVisualization } from './visualization-check-render'
 
 /**
  * What a Visualization check makes of what the frame reported (ADR 0111): an uncaught error or
@@ -163,4 +165,69 @@ export function distinctErrors(errors: readonly InlineVisualizationFrameError[])
     seen.add(key)
     return true
   })
+}
+
+/** Deduplicates findings by code and message, keeping the first occurrence. */
+export function withoutDuplicateFindings(findings: readonly VisualizationCheckFinding[]) {
+  const seen = new Set<string>()
+  return findings.filter((finding) => {
+    const key = `${finding.code}\u0000${finding.message}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/** An error's line in the file the agent wrote: the document puts its own lines before it. */
+function inSourceLines(error: InlineVisualizationFrameError) {
+  if (error.line === undefined) return error
+  const offset = visualizationDocumentContentLineOffset()
+  const { line, ...rest } = error
+  return line > offset ? { ...rest, line: line - offset } : rest
+}
+
+/** Distinct errors across all renders, mapped back to source line numbers. */
+export function renderedErrors(renders: readonly RenderedVisualization[]) {
+  return distinctErrors(
+    renders.flatMap((rendered) => [
+      ...(rendered.snapshot?.errors ?? []).map(inSourceLines),
+      ...rendered.requestErrors,
+    ]),
+  )
+}
+
+/**
+ * Why the host would end the frame in some render: it said so, or the page that watches it stopped
+ * answering (the frame hung so hard that its watcher did too).
+ */
+export function firstFrameEnd(renders: readonly RenderedVisualization[]) {
+  for (const rendered of renders) {
+    const reason: InlineVisualizationFrameEndReason | null | undefined =
+      rendered.snapshot === null ? 'unresponsive' : rendered.snapshot.endReason
+    if (reason !== null) return reason
+  }
+  return null
+}
+
+/** Frame-level findings (end reason, source read error, blank render) across all renders. */
+export function renderedFindings(renders: readonly RenderedVisualization[]) {
+  const findings: VisualizationCheckFinding[] = []
+  const ended = firstFrameEnd(renders)
+  if (ended !== null) findings.push(frameEndFinding(ended))
+  const sourceError = renders.find((rendered) => rendered.snapshot?.sourceError)?.snapshot
+    ?.sourceError
+  if (sourceError) findings.push(sourceErrorFinding(sourceError))
+  if (ended === null) {
+    for (const rendered of renders) {
+      const finding = blankFinding(
+        Math.ceil(rendered.snapshot?.height ?? rendered.probe?.scrollHeight ?? 0),
+        rendered.probe?.painted ?? false,
+      )
+      if (finding !== null) {
+        findings.push(finding)
+        break
+      }
+    }
+  }
+  return findings
 }

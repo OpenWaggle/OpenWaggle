@@ -160,38 +160,40 @@ function fakeRoute(url: string, options: { readonly fetchResponse?: APIResponse 
 
 describe('routeRequests redirect, WebSocket, and inline-scheme enforcement', () => {
   it.each(['http://127.0.0.1:8443/admin', 'https://127.0.0.1:8443/admin'])(
-    'refuses a live 302 redirect to local address %s',
+    'refuses a stubbed 302 redirect to local address %s',
     async (location) => {
       const { context, dispatchHttp } = fakeContext()
       const refusals = await routeRequests(
         context,
-        { reachesLocalNetwork: async (url) => url.includes('127.0.0.1') },
+        {
+          reachesLocalNetwork: async (url) => url.includes('127.0.0.1'),
+          answerPublicRequest: () => ({ status: 302, headers: { location }, body: '' }),
+        },
         SITE,
       )
-      const redirect = fakeApiResponse(302, { location })
-      const { route, abort, fulfill, fetch } = fakeRoute('https://public.example.test/start', {
-        fetchResponse: redirect.response,
-      })
+      const { route, abort, fulfill } = fakeRoute('https://public.example.test/start')
 
       await dispatchHttp(route)
 
-      expect(fetch).toHaveBeenCalledWith({ maxRedirects: 0 })
-      expect(redirect.dispose).toHaveBeenCalledTimes(1)
       expect(abort).toHaveBeenCalledWith('blockedbyclient')
       expect(fulfill).not.toHaveBeenCalled()
       expect(refusals).toContainEqual(
-        expect.objectContaining({
-          kind: 'request-refused',
-          url: location,
-        }),
+        expect.objectContaining({ kind: 'request-refused', url: location }),
       )
     },
   )
 
-  it('refuses a 302 downgrade from https: to http: and follows a safe relative https: redirect', async () => {
+  it('refuses a 302 downgrade from https: to http: and follows a safe relative https: redirect when stubbed', async () => {
     const final = fakeApiResponse(200, { 'content-type': 'application/json' })
     const { context, dispatchHttp } = fakeContext(async () => final.response)
-    const refusals = await routeRequests(context, { reachesLocalNetwork: async () => false }, SITE)
+    const refusals = await routeRequests(
+      context,
+      {
+        reachesLocalNetwork: async () => false,
+        answerPublicRequest: () => null,
+      },
+      SITE,
+    )
 
     const downgrade = fakeRoute('https://public.example.test/old', {
       fetchResponse: fakeApiResponse(302, { location: 'http://public.example.test/plain' })
@@ -211,6 +213,18 @@ describe('routeRequests redirect, WebSocket, and inline-scheme enforcement', () 
     })
     await dispatchHttp(safe.route)
     expect(safe.fulfill).toHaveBeenCalledWith({ response: final.response })
+  })
+
+  it('continues allowed real-network https: requests natively so the context proxy checks every hop', async () => {
+    const { context, dispatchHttp } = fakeContext()
+    await routeRequests(context, { reachesLocalNetwork: async () => false }, SITE)
+
+    const { route, cont, abort, fetch } = fakeRoute('https://public.example.test/esm.mjs')
+    await dispatchHttp(route)
+
+    expect(cont).toHaveBeenCalledTimes(1)
+    expect(abort).not.toHaveBeenCalled()
+    expect(fetch).not.toHaveBeenCalled()
   })
 
   it('continues data: and blob: requests while aborting file: and ftp:', async () => {
@@ -250,15 +264,12 @@ describe('routeRequests redirect, WebSocket, and inline-scheme enforcement', () 
       }
     }
 
-    const localWs = makeWs('wss://127.0.0.1:8443/ws')
-    await dispatchWs(localWs.ws)
-    expect(localWs.close).toHaveBeenCalledTimes(1)
-    expect(localWs.connectToServer).not.toHaveBeenCalled()
-
-    const insecureWs = makeWs('ws://public.example.test/ws')
-    await dispatchWs(insecureWs.ws)
-    expect(insecureWs.close).toHaveBeenCalledTimes(1)
-    expect(insecureWs.connectToServer).not.toHaveBeenCalled()
+    for (const blockedUrl of ['wss://127.0.0.1:8443/ws', 'ws://public.example.test/ws']) {
+      const ws = makeWs(blockedUrl)
+      await dispatchWs(ws.ws)
+      expect(ws.close).toHaveBeenCalledTimes(1)
+      expect(ws.connectToServer).not.toHaveBeenCalled()
+    }
 
     const publicWs = makeWs('wss://public.example.test/ws')
     await dispatchWs(publicWs.ws)
@@ -273,7 +284,7 @@ describe('routeRequests redirect, WebSocket, and inline-scheme enforcement', () 
 })
 
 describe('watchRequests script and stylesheet load failures', () => {
-  it('records 404 and network failures for scripts and stylesheets while skipping blocked/aborted ones', () => {
+  it('records 404, network, and client-blocked failures for scripts and stylesheets while skipping aborted/CSP ones', () => {
     const listeners = new Map<string, (arg: unknown) => void>()
     const page = fromPartial<Page>({
       on: vi.fn((event: string, listener: (arg: unknown) => void) => {
@@ -283,7 +294,7 @@ describe('watchRequests script and stylesheet load failures', () => {
     })
     const watch = watchRequests(page)
 
-    const emitResponse = (resourceType: string, url: string, status: number) => {
+    const emitResponse = (resourceType: string, url: string, status: number) =>
       listeners.get('response')?.(
         fromPartial<Response>({
           status: () => status,
@@ -291,8 +302,7 @@ describe('watchRequests script and stylesheet load failures', () => {
           request: () => fromPartial<Request>({ resourceType: () => resourceType }),
         }),
       )
-    }
-    const emitFailed = (resourceType: string, url: string, errorText: string) => {
+    const emitFailed = (resourceType: string, url: string, errorText: string) =>
       listeners.get('requestfailed')?.(
         fromPartial<Request>({
           resourceType: () => resourceType,
@@ -300,30 +310,21 @@ describe('watchRequests script and stylesheet load failures', () => {
           failure: () => ({ errorText }),
         }),
       )
-    }
 
     emitResponse('script', 'https://cdn.example.test/mod.js', 404)
     emitResponse('stylesheet', 'https://cdn.example.test/app.css', 500)
     emitFailed('script', 'https://cdn.example.test/down.js', 'net::ERR_CONNECTION_REFUSED')
     emitFailed('script', 'https://cdn.example.test/blocked.js', 'net::ERR_BLOCKED_BY_CLIENT')
+    emitFailed('stylesheet', 'https://cdn.example.test/blocked.css', 'net::ERR_BLOCKED_BY_CLIENT')
     emitFailed('stylesheet', 'https://cdn.example.test/aborted.css', 'net::ERR_ABORTED')
+    emitFailed('script', 'http://cdn.example.test/csp.js', 'net::ERR_BLOCKED_BY_CSP')
 
-    expect(watch.errors).toEqual([
-      expect.objectContaining({
-        kind: 'load-failed',
-        url: 'https://cdn.example.test/mod.js',
-        message: 'Failed to load script: https://cdn.example.test/mod.js',
-      }),
-      expect.objectContaining({
-        kind: 'load-failed',
-        url: 'https://cdn.example.test/app.css',
-        message: 'Failed to load link: https://cdn.example.test/app.css',
-      }),
-      expect.objectContaining({
-        kind: 'load-failed',
-        url: 'https://cdn.example.test/down.js',
-        message: 'Failed to load script: https://cdn.example.test/down.js',
-      }),
+    expect(watch.errors.map((error) => error.message)).toEqual([
+      'Failed to load script: https://cdn.example.test/mod.js',
+      'Failed to load link: https://cdn.example.test/app.css',
+      'Failed to load script: https://cdn.example.test/down.js',
+      'Failed to load script: https://cdn.example.test/blocked.js',
+      'Failed to load link: https://cdn.example.test/blocked.css',
     ])
   })
 })
