@@ -1,5 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query'
-import { type FocusEvent, type RefObject, useEffect, useRef } from 'react'
+import { QueryClientContext } from '@tanstack/react-query'
+import { type FocusEvent, type RefObject, useContext, useEffect, useRef } from 'react'
 import { changeRequestDetailQueryOptions } from '@/queries/change-request-page-sections'
 import {
   CHANGE_REQUEST_READ_STALE_MS,
@@ -31,7 +31,7 @@ function clearPendingTimer(timer: RefObject<ReturnType<typeof setTimeout> | null
 }
 
 export function usePullRequestRowPrefetch(url: string, selected: boolean) {
-  const queryClient = useQueryClient()
+  const queryClient = useContext(QueryClientContext)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   useEffect(() => {
@@ -44,7 +44,12 @@ export function usePullRequestRowPrefetch(url: string, selected: boolean) {
   }
 
   function runPrefetch() {
-    if (selected || inflightUrls.has(url) || inflightUrls.size >= MAX_INFLIGHT_ROW_PREFETCHES) {
+    if (
+      queryClient === undefined ||
+      selected ||
+      inflightUrls.has(url) ||
+      inflightUrls.size >= MAX_INFLIGHT_ROW_PREFETCHES
+    ) {
       return
     }
     void preloadChangeRequestDetail().catch(() => undefined)
@@ -64,7 +69,7 @@ export function usePullRequestRowPrefetch(url: string, selected: boolean) {
   }
 
   function schedule() {
-    if (selected) return
+    if (queryClient === undefined || selected) return
     cancel()
     timer.current = setTimeout(() => {
       timer.current = null
