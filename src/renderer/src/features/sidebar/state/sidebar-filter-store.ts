@@ -6,8 +6,8 @@ import type { SidebarRowState } from '../lib/sidebar-row-state'
  * that limits the search list to one state.
  *
  * The file keeps its old name; nothing in the sidebar filters any more. While a query or a chip
- * is set, one ranked list takes the place of the sections, and Pinned, Projects and Chats always
- * list everything they hold.
+ * is set, one ranked list takes the place of the session sections below the toolbar, and Pinned,
+ * Projects and Chats always list everything they hold.
  *
  * Deliberately not persisted. A search left over from days ago would open the app on a list the
  * person no longer remembers asking for. Sorting and collapsing rearrange and are safe to
@@ -27,21 +27,14 @@ interface SidebarSearchState {
    */
   readonly focusRequest: number
   /**
-   * The Search row has become the field (ADR 0093). The field also stays while it holds a query or
-   * a chip is active, whatever this says, so a search is never open with nowhere to type.
-   */
-  readonly searchOpen: boolean
-  /**
    * A chip opens the search list limited to its state, with the field focused; the same chip
    * again closes the search and brings the sections back (ADR 0093, decision 12).
    */
   readonly toggleState: (state: SidebarRowState) => void
   readonly setQuery: (query: string) => void
-  /** Open the field in place of the Search row and focus it. */
+  /** Focus and select the Search field in the sidebar toolbar. */
   readonly requestFocus: () => void
-  /** Put the Search row back. */
-  readonly closeSearch: () => void
-  /** Drop the query and the chip, which brings the sections back. */
+  /** Drop the query and the chip, which brings the session sections back. */
   readonly clear: () => void
 }
 
@@ -49,21 +42,17 @@ export const useSidebarFilterStore = create<SidebarSearchState>()((set) => ({
   activeState: null,
   query: '',
   focusRequest: 0,
-  searchOpen: false,
 
   toggleState: (state) =>
     set((current) =>
       current.activeState === state
-        ? { activeState: null, query: '', searchOpen: false }
-        : { activeState: state, searchOpen: true, focusRequest: current.focusRequest + 1 },
+        ? { activeState: null, query: '' }
+        : { activeState: state, focusRequest: current.focusRequest + 1 },
     ),
 
   setQuery: (query) => set((current) => (current.query === query ? current : { query })),
 
-  requestFocus: () =>
-    set((current) => ({ focusRequest: current.focusRequest + 1, searchOpen: true })),
-
-  closeSearch: () => set((current) => (current.searchOpen ? { searchOpen: false } : current)),
+  requestFocus: () => set((current) => ({ focusRequest: current.focusRequest + 1 })),
 
   clear: () =>
     set((current) =>

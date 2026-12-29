@@ -59,6 +59,7 @@ export function useSidebarSectionLayout(
   const layout = sidebarSectionLayout({
     availablePx: height,
     headingPx: SIDEBAR_ROW_PX.heading,
+    toolbarPx: SIDEBAR_ROW_PX.toolbar,
     squeezedMinRows: SIDEBAR_SQUEEZED_MIN_ROWS,
     pages: {
       total: SIDEBAR_PAGE_IDS.length,

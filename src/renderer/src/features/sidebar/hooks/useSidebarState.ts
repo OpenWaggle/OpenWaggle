@@ -136,8 +136,7 @@ export function useSidebarState() {
    */
   const sessionGroups = buildSidebarProjectGroups({
     sessions: sessions.sessions,
-    currentProjectPath: project.projectPath,
-    recentProjects,
+    draftProjectPath: chat.draftSession?.projectPath ?? null,
     sortMode,
     pinnedSessionIds: pinnedRows.map((row) => String(row.session.id)),
     excludeUnpinnedWorkers: true,

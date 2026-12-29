@@ -63,7 +63,7 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
    matters: the prototype sidebar needs about 1,020px to show Pages, Pinned, Chats and Projects at
    five rows each, a maximized window on a 14-inch laptop is about 900px, and the main window's
    minimum is 600px (`electron-main-window.ts`). Those heights are the prototype's, not the app's.
-10. **Actions.** New session, New chat and Search are three labelled rows with their shortcuts,
+10. **Actions** *(superseded by decision 25)*. New session, New chat and Search are three labelled rows with their shortcuts,
     in place of two action rows and an always-on field. Search opens from its row, which becomes
     the field in place, and Escape puts the row back. Rejected: three icons in the header, which
     say nothing without hovering.
@@ -98,10 +98,10 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
     the same level as the heading controls that exist today. Rejected: dragging a heading, which
     lands a few pixels from the edge that sets the height of Chats; and a choice in Settings,
     which covers the sidebar while it is made.
-15. **Adding from a heading.** The Projects heading keeps "Open project folder", and the Chats
+15. **Adding from a heading** *(Projects part superseded by decision 25)*. The Projects heading keeps "Open project folder", and the Chats
     heading gains a "New chat" icon beside its menu. This replaces "New chat has no second
     button", which the earlier prototypes showed.
-16. **Heading controls.** Projects has three icons: "Detailed rows", "Open project folder" and a
+16. **Heading controls** *(Projects part superseded by decision 25)*. Projects has three icons: "Detailed rows", "Open project folder" and a
     menu. The menu holds the sort that `SidebarProjectSortMenu` offered (Sort by, Order) and
     the order item; it is now `SidebarProjectsOptionsMenu`. Chats has "New chat" and a menu holding the order item, and decision 19 adds
     "Detailed rows" to it and to Pinned. "Detailed rows"
@@ -124,13 +124,13 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
     Pinned (two) and on Chats (three), and three preferences instead of one. A Chat has no branch
     and no project, so its second line holds its state or only its time. Rejected: one switch on
     the Projects heading that also changes Pinned, a control on one heading acting on another.
-20. **A project's own heading.** Unchanged. It keeps the controls it has today, the "+" that
+20. **A project's own heading** *(superseded by decision 25)*. Unchanged. It keeps the controls it has today, the "+" that
     starts a Session in that project included.
 21. **Pinned heading.** Its "Detailed rows" icon and a menu that holds the Pinned sort, so the
     three headings read alike.
 22. **Sorting Chats.** Chats has no sort of its own. The sort in the Projects menu orders Chats
     too, as it does today (`sidebar-project-groups.ts` sorts `chats` by the same `sortMode`).
-23. **Heading controls are always visible.** Today they appear on hover or focus.
+23. **Heading controls are always visible** *(Open project folder moved to the toolbar in decision 25)*. Today they appear on hover or focus.
 24. **Folding Projects and Chats** (2026-12-20, after #662). The Projects heading and the Chats
     heading fold their section to the heading and back, as the Pages heading does, and the fold is
     remembered. Folding Chats is how the person gives Projects more room, so Projects keeps the
@@ -147,14 +147,28 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
     session and New chat action rows, their shortcuts and the palette's new-session commands, which
     belong to no section. Rejected: no action
     unfolds, which left a new draft or a moved Chat shown nowhere in the sidebar.
+25. **Pages on top, one-line toolbar, hidden empty projects, and New session modal** (2026-12-29,
+    Variant A from interactive prototype). **Pages** moves above the actions directly under the
+    title bar strip (keeping its 5-row default and short-window rule). Below Pages sits one 44px
+    toolbar holding an always-visible Search input (`⌘F`), **New session** (`⌘N`), and **Open
+    project folder**. Typing in Search replaces only the session lists below the toolbar, keeping
+    Pages and the toolbar visible. Projects with 0 unpinned Sessions (and 0 Parallel Waggle groups)
+    and no open draft hide from Projects automatically, including all-pinned projects; the Projects
+    heading shows only the listed project count, drops its duplicate **Open project folder** button,
+    and per-project headings drop their hover `+` button. Clicking **New session** or pressing
+    `⌘N` opens `NewSessionModal` (lazy-loaded in `WorkspaceShell`), listing **No project (New
+    chat)**, every known project (active and hidden) with inline `...` management actions (Open in
+    Finder, Rename, Mute, Remove), and **Add project folder…** in the footer. Shift+clicking **New
+    session** skips the modal and starts directly in the open project (or a Chat).
 
 ## As built
 
 - **Where it lives.** `src/renderer/src/features/sidebar/`. `components/Sidebar.tsx` stacks the
-  title bar strip, the action rows, the sections or the search list, the State strip
-  (`SidebarStatusChips`) and the footer. `components/SidebarSections.tsx` lays out Pages, Pinned,
-  Projects and Chats; `lib/sidebar-section-layout.ts` is the short-window rule as a pure function,
-  fed by a `ResizeObserver` (`hooks/useSidebarSectionLayout.ts`).
+  title bar strip, `SidebarSections`, the State strip (`SidebarStatusChips`) and the footer.
+  `components/SidebarSections.tsx` lays out Pages on top, `SidebarToolbar` (Search, New session,
+  Open project folder), and either `SidebarSearchResults` or Pinned, Projects and Chats;
+  `lib/sidebar-section-layout.ts` is the short-window rule as a pure function, fed by a
+  `ResizeObserver` (`hooks/useSidebarSectionLayout.ts`).
 - **Pages.** `/pages/<id>` (`routes/pages.$page.tsx`) shows a page in `SidebarPageFrame`, and
   `/settings/<moved tab>`, `/usage`, `/skills` and `/agents` redirect to it. Only `/settings` hides
   the sidebar (`activeViewFromPathname`). The chat store still names the Session the reader left
@@ -172,7 +186,7 @@ and no chips, after looking at how OpenChamber and T3 Code solve it.
   tasks row its dot from `useScheduledTasksNeedAttention`, once each for the Pages section. Both
   show in the More menu, and the More row carries the dot while Scheduled tasks is behind it.
 - **Search.** `sidebar-filter-store.ts` keeps its file name and holds the search (`query`,
-  `activeState`, `searchOpen`); nothing narrows in place. Ranking is
+  `activeState`, `focusRequest`); nothing narrows in place. Ranking is
   `lib/sidebar-search-ranking.ts`. Text-only searches read unloaded Sessions from the Host in pages
   (`useRemoteSidebarSessions`: three characters, 150ms); a State chip filters only the listed
   sidebar rows so its count always matches its list and hidden Workers never appear. A page that

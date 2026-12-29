@@ -68,21 +68,19 @@ describe('sidebar library helpers', () => {
     expect(projectAt(grouped, 0).sessions.map((item) => item.title)).toEqual(['One'])
   })
 
-  it('orders project groups by session recency and includes sessionless current or recent projects', () => {
+  it('orders project groups by session recency and includes a draft-only project last', () => {
     const result = buildSidebarProjectGroups({
       sessions: [
         session({ id: 'old', title: 'Old', projectPath: '/work/old', createdAt: 1, updatedAt: 10 }),
         session({ id: 'new', title: 'New', projectPath: '/work/new', createdAt: 5, updatedAt: 20 }),
       ],
-      currentProjectPath: '/work/current',
-      recentProjects: ['/work/recent', '/work/current'],
+      draftProjectPath: '/work/current',
       sortMode: 'recent',
     })
 
     expect(result.projects.map((project) => project.projectPath)).toEqual([
       '/work/new',
       '/work/old',
-      '/work/recent',
       '/work/current',
     ])
     expect(projectAt(result.projects, 0).sessions.map((item) => item.title)).toEqual(['New'])
@@ -94,8 +92,6 @@ describe('sidebar library helpers', () => {
         session({ id: 'b', title: 'Beta', projectPath: '/work/app', createdAt: 1, updatedAt: 20 }),
         session({ id: 'a', title: 'Alpha', projectPath: '/work/app', createdAt: 2, updatedAt: 10 }),
       ],
-      currentProjectPath: null,
-      recentProjects: [],
       sortMode: 'name',
     })
 

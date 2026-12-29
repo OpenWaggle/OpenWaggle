@@ -35,6 +35,11 @@ const LazyFeedbackModal = lazy(() =>
     default: module.FeedbackModal,
   })),
 )
+const LazyNewSessionModal = lazy(() =>
+  import('@/features/sidebar/components/NewSessionModal').then((module) => ({
+    default: module.NewSessionModal,
+  })),
+)
 const LazyProjectContentSearch = lazy(() =>
   import('@/features/workspace-files/components/ProjectContentSearch').then((module) => ({
     default: module.ProjectContentSearch,
@@ -105,6 +110,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   const loadDesktopNativeAdmission = useDesktopNativeAdmissionStore((state) => state.load)
   useEffect(loadDesktopNativeAdmission, [loadDesktopNativeAdmission])
   const feedbackModalOpen = useUIStore((s) => s.feedbackModalOpen)
+  const newSessionModalOpen = useUIStore((s) => s.newSessionModalOpen)
   const githubStarPromptVisible = useUIStore((s) => s.githubStarPromptPhase !== 'hidden')
   const memorySetupPending = usePreferencesStore(
     (state) => state.isLoaded && state.settings.memoryExistingUserSetup === 'pending',
@@ -161,6 +167,7 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
 
         <Suspense fallback={null}>
           {feedbackModalOpen && <LazyFeedbackModal />}
+          {newSessionModalOpen && <LazyNewSessionModal />}
           {memorySetupPending && <LazyMemorySetupDialog />}
           {commandSurface === 'commands' && <RightPanelCommandPalette chatRoute={chatRoute} />}
           {commandSurface === 'files' && <LazyProjectFilePicker />}

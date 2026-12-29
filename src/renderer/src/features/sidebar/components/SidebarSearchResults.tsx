@@ -6,7 +6,7 @@ import { SidebarScroller } from './SidebarScroller'
 import { SidebarSearchResultRow } from './SidebarSearchResultRow'
 
 /** The list's side of the Search field's combobox. */
-interface SidebarSearchListbox {
+export interface SidebarSearchListbox {
   readonly id: string
   readonly optionId: (sessionId: string) => string
   /** The row the field's arrows or the pointer last highlighted. */

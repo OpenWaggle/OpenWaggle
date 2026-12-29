@@ -26,6 +26,7 @@ function actions(overrides: Partial<CoreCommandActions> = {}) {
     openBuiltInPanel: vi.fn(),
     openCommandSurface: vi.fn(),
     openFeedbackModal: vi.fn(),
+    openNewSessionModal: vi.fn(),
     requestSessionCommand: vi.fn(),
     routeToSession: vi.fn(),
     prefetchSession: vi.fn(),
@@ -47,7 +48,7 @@ function actions(overrides: Partial<CoreCommandActions> = {}) {
 describe('global command core items', () => {
   it('offers compaction as a global application action', () => {
     const commandActions = actions()
-    const compact = createCoreCommandItems('/repo', DEFAULT_SETTINGS, commandActions).find(
+    const compact = createCoreCommandItems(DEFAULT_SETTINGS, commandActions).find(
       (item) => item.id === 'compact-session',
     )
 
@@ -58,7 +59,7 @@ describe('global command core items', () => {
 
   it('offers the open Session link with its shortcut, and nothing without a Session', () => {
     const commandActions = actions()
-    const copy = createCoreCommandItems('/repo', DEFAULT_SETTINGS, commandActions, {
+    const copy = createCoreCommandItems(DEFAULT_SETTINGS, commandActions, {
       sessionId: 'session-1',
       openablePanelIds: new Set(),
     }).find((item) => item.id === 'copy-session-link')
@@ -71,7 +72,7 @@ describe('global command core items', () => {
     copy?.action()
     expect(commandActions.copySessionLink).toHaveBeenCalledWith('session-1')
     expect(
-      createCoreCommandItems('/repo', DEFAULT_SETTINGS, commandActions, {
+      createCoreCommandItems(DEFAULT_SETTINGS, commandActions, {
         sessionId: null,
         openablePanelIds: new Set(),
       }).some((item) => item.id === 'copy-session-link'),
@@ -86,7 +87,7 @@ describe('global command core items', () => {
       },
     }
     const hint = (openablePanelIds: ReadonlySet<string>) =>
-      createCoreCommandItems('/repo', settings, actions(), {
+      createCoreCommandItems(settings, actions(), {
         sessionId: 'session-1',
         openablePanelIds,
       }).find((item) => item.id === 'copy-session-link')?.trailing
@@ -100,7 +101,7 @@ describe('global command core items', () => {
 
   it('offers every Sidebar page under Open, named as its row is', () => {
     const commandActions = actions()
-    const items = createCoreCommandItems('/repo', DEFAULT_SETTINGS, commandActions)
+    const items = createCoreCommandItems(DEFAULT_SETTINGS, commandActions)
     const open = items.filter((item) => item.section === 'Open').map((item) => item.label)
 
     expect(open).toEqual(['Settings', ...SIDEBAR_PAGE_IDS.map((page) => SIDEBAR_PAGE_LABELS[page])])
@@ -112,7 +113,7 @@ describe('global command core items', () => {
 
   it('offers Session Summary as a view command', () => {
     const commandActions = actions()
-    const toggle = createCoreCommandItems('/repo', DEFAULT_SETTINGS, commandActions).find(
+    const toggle = createCoreCommandItems(DEFAULT_SETTINGS, commandActions).find(
       (item) => item.id === 'toggle-session-summary',
     )
 
@@ -123,7 +124,7 @@ describe('global command core items', () => {
 
   it('offers side-panel terminal creation and maximize routes without an existing terminal', () => {
     const commandActions = actions()
-    const items = createCoreCommandItems('/repo', DEFAULT_SETTINGS, commandActions)
+    const items = createCoreCommandItems(DEFAULT_SETTINGS, commandActions)
 
     items.find((item) => item.id === 'new-side-terminal')?.action()
     items.find((item) => item.id === 'toggle-side-panel-maximized')?.action()
@@ -184,7 +185,7 @@ describe('global command core items', () => {
 
   it("searches a Chat's own folder, and names it as the chat's (ADR 0076)", () => {
     const commandActions = actions()
-    const items = createCoreCommandItems(null, DEFAULT_SETTINGS, commandActions, undefined, {
+    const items = createCoreCommandItems(DEFAULT_SETTINGS, commandActions, undefined, {
       chat: true,
     })
     const byId = (id: string) => items.find((item) => item.id === id)
@@ -201,10 +202,9 @@ describe('global command core items', () => {
     })
     // A Chat is not in a project, so there is no other project to start in.
     expect(byId('new-session-other-project')?.label).toBe('New session in a project')
-    // Decided in #577: with no project open, New session starts a Chat.
-    expect(byId('new-session')?.description).toBe('Start a chat')
+    expect(byId('new-session')?.description).toBe('Choose a project or start a chat')
     byId('new-session')?.action()
-    expect(commandActions.newSession).toHaveBeenCalledWith(null)
+    expect(commandActions.openNewSessionModal).toHaveBeenCalledOnce()
     byId('search-project-contents')?.action()
     expect(commandActions.openCommandSurface).toHaveBeenCalledWith('content')
   })

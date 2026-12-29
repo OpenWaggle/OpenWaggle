@@ -1,5 +1,6 @@
 import { act, renderHook } from '@testing-library/react'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { useUIStore } from '@/shell/ui-store'
 import { COLD_IMPORT_TIMEOUT_MS } from '@/test-utils/cold-import'
 import {
   getWorkspaceLifecycleMocks,
@@ -23,22 +24,19 @@ describe('useWorkspaceLifecycle New session shortcut', () => {
 
   beforeEach(() => {
     resetWorkspaceLifecycleMocks()
+    useUIStore.setState({ ...useUIStore.getInitialState() })
   })
 
-  // Decided in #577: while a Chat is open no project is open, so New session starts a Chat too,
-  // also while the saved project still names the project the person left (`composerProjectPath`).
   it.each([null, '/repo'])(
-    'starts a New chat draft from Mod+N while a Chat is open, with the saved project %s',
+    'opens the New session project picker modal from Mod+N, with the saved project %s',
     (savedProjectPath) => {
       lifecycleMocks.projectPath = savedProjectPath
-      // The harness's open Session is a Chat once it has a chat folder.
       lifecycleMocks.chatFolderPath = CHAT_FOLDER
       renderHook(() => useWorkspaceLifecycle())
 
       act(() => runWorkspaceHotkey('Mod+N'))
 
-      expect(lifecycleMocks.startDraftSession).toHaveBeenCalledWith(null)
-      expect(lifecycleMocks.navigate).toHaveBeenCalledWith({ to: '/' })
+      expect(useUIStore.getState().newSessionModalOpen).toBe(true)
     },
   )
 })

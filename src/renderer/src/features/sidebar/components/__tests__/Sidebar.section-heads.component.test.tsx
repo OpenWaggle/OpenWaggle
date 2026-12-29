@@ -148,9 +148,8 @@ describe('Sidebar section headings (ADR 0093, decisions 14 to 23)', () => {
         .filter((control) => control.dataset.qa !== 'sidebar-section-fold')
         .slice(0, 3)
         .map((control) => control.getAttribute('aria-label'))
-    expect(controls('Projects')).toEqual([
+    expect(controls('Projects').slice(0, 2)).toEqual([
       'Row display options in Projects',
-      'Open project folder',
       'Projects options',
     ])
     expect(controls('Chats')).toEqual(['Row display options in Chats', 'New chat', 'Chats options'])

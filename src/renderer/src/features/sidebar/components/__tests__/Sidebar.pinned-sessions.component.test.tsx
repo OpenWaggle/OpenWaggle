@@ -209,13 +209,13 @@ describe('Pinned section', () => {
     expect(within(section).getByText('\u23182')).toBeTruthy()
   })
 
-  it('keeps a project whose every session is pinned, with a hint instead of "No sessions"', () => {
+  it('hides a project from Projects when its every session is pinned', () => {
     resetStores([pin(SOLO_ID, 'i')])
     render(<Sidebar />)
 
-    // The project row survives; its own label appears outside the Pinned section.
-    expect(screen.getAllByText('other').length).toBeGreaterThan(0)
-    expect(screen.getByText('1 session pinned above')).toBeTruthy()
+    expect(within(pinnedSection()).getByText('Solo session')).toBeTruthy()
+    const projectsRegion = screen.getByRole('region', { name: 'Projects' })
+    expect(within(projectsRegion).queryByText('other')).toBeNull()
     expect(screen.queryByText('No sessions')).toBeNull()
   })
 

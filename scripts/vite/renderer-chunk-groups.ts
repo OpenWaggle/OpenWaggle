@@ -69,7 +69,7 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'lazy-shared-ui',
-    test: /(?:src[\\/]shared[\\/]utils[\\/]change-request-url\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|queries[\\/](?:linked-change-request-keys|session-saved-notes|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|plug-zap|star)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/]change-request-url\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|queries[\\/](?:linked-change-request-keys|session-saved-notes|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|message-square-plus|plug-zap|star)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**
@@ -103,7 +103,7 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'sidebar-deferred',
-    test: /src[\\/]renderer[\\/]src[\\/]features[\\/]sidebar[\\/](?:components[\\/](?:MoveChatToProjectDialog|RowMenuDialogPortal|SessionDeleteDialog|SessionQueenWorkersDrawer|SessionRowHoverInspector|SessionRowInspectCard|SidebarAutoArchiveMergedRunner|SidebarBranchRows|SidebarDisplayPopover|SidebarMobileSheetEffects|SidebarParallelWaggleGroup|SidebarProjectActionsMenu|SidebarProjectMergedStrip|SidebarRestoreHandle|SidebarUpdateChip|open-session-hive-panel|sidebar-session-delete-confirm)\.tsx?$|hooks[\\/](?:open-project-in-draft|remote-sidebar-session-query|session-mutation-concurrency|sidebar-action-utils|sidebar-branch-switch|sidebar-kept-chat-folders|sidebar-merged-archive|sidebar-project-actions|sidebar-project-archive|sidebar-project-removal-sessions|sidebar-project-session-deletion|sidebar-session-clone|useAutoArchiveMergedSessions|useLeftSidebarRestoreDrag)\.ts$|lib[\\/]sidebar-merged-cleanup\.ts$)/,
+    test: /src[\\/]renderer[\\/]src[\\/]features[\\/]sidebar[\\/](?:components[\\/](?:MoveChatToProjectDialog|NewSessionModal|NewSessionModalList|NewSessionProjectRow|RowMenuDialogPortal|SessionDeleteDialog|SessionQueenWorkersDrawer|SessionRowHoverInspector|SessionRowInspectCard|SidebarAutoArchiveMergedRunner|SidebarBranchRows|SidebarDisplayPopover|SidebarMobileSheetEffects|SidebarParallelWaggleGroup|SidebarProjectActionsMenu|SidebarProjectMergedStrip|SidebarRestoreHandle|SidebarUpdateChip|open-session-hive-panel|sidebar-session-delete-confirm)\.tsx?$|hooks[\\/](?:open-project-in-draft|remote-sidebar-session-query|session-mutation-concurrency|sidebar-action-utils|sidebar-branch-switch|sidebar-kept-chat-folders|sidebar-merged-archive|sidebar-project-actions|sidebar-project-archive|sidebar-project-removal-sessions|sidebar-project-session-deletion|sidebar-session-clone|useAutoArchiveMergedSessions|useLeftSidebarRestoreDrag|useNewSessionModalActions)\.ts$|lib[\\/](?:new-session-projects|sidebar-merged-cleanup)\.ts$)/,
     includeDependenciesRecursively: false,
   },
   /**
