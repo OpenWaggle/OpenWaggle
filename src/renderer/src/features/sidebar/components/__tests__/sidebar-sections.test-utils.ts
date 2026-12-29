@@ -70,7 +70,11 @@ export function resetSidebarStores() {
     lastVisitedAt: new Map(),
     phases: new Map(),
   })
-  useUIStore.setState({ ...useUIStore.getInitialState(), sidebarOpen: true })
+  useUIStore.setState({
+    ...useUIStore.getInitialState(),
+    sidebarOpen: true,
+    sidebarMobileOpen: false,
+  })
   usePinnedSessionsStore.setState({ pins: [], sortMode: 'manual' })
   useSidebarFilterStore.setState(useSidebarFilterStore.getInitialState())
   useSidebarViewStore.setState({
@@ -78,6 +82,7 @@ export function resetSidebarStores() {
     projectExpandedByPath: {},
     sectionOrder: 'projects-first',
     chatsHeightPx: DEFAULT_CHATS_HEIGHT_PX,
+    sidebarWidthPx: null,
     pageOrder: SIDEBAR_PAGE_IDS,
     pagesFolded: false,
     projectsFolded: false,

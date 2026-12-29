@@ -6,6 +6,7 @@ describe('useUIStore — extra coverage', () => {
     vi.useFakeTimers()
     useUIStore.setState({
       sidebarOpen: true,
+      sidebarMobileOpen: false,
       terminalOpen: false,
       activeView: 'chat',
       diffRefreshKey: 0,
@@ -30,6 +31,36 @@ describe('useUIStore — extra coverage', () => {
       expect(useUIStore.getState().sidebarOpen).toBe(false)
 
       useUIStore.getState().toggleSidebar()
+      expect(useUIStore.getState().sidebarOpen).toBe(true)
+    })
+
+    it('toggles sidebarMobileOpen instead of desktop sidebarOpen on narrow viewports', () => {
+      vi.stubGlobal('window', {
+        matchMedia: (query: string) => ({ matches: query.includes('max-width: 767px') }),
+      })
+      try {
+        expect(useUIStore.getState().sidebarOpen).toBe(true)
+        expect(useUIStore.getState().sidebarMobileOpen).toBe(false)
+
+        useUIStore.getState().toggleSidebar()
+        expect(useUIStore.getState().sidebarOpen).toBe(true)
+        expect(useUIStore.getState().sidebarMobileOpen).toBe(true)
+
+        useUIStore.getState().toggleSidebar()
+        expect(useUIStore.getState().sidebarMobileOpen).toBe(false)
+
+        useUIStore.getState().openSidebar()
+        expect(useUIStore.getState().sidebarMobileOpen).toBe(true)
+      } finally {
+        vi.unstubAllGlobals()
+      }
+    })
+
+    it('updates desktop open state directly with setSidebarOpen and openSidebar', () => {
+      useUIStore.getState().setSidebarOpen(false)
+      expect(useUIStore.getState().sidebarOpen).toBe(false)
+
+      useUIStore.getState().openSidebar()
       expect(useUIStore.getState().sidebarOpen).toBe(true)
     })
   })

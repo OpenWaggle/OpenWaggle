@@ -1,16 +1,17 @@
 import { SessionId } from '@shared/types/brand'
+import type { SessionBranch } from '@shared/types/session'
 import { lazy, Suspense, useId } from 'react'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
-import { cn } from '@/shared/lib/cn'
-import { SIDEBAR_LAYOUT } from '../constants/sidebar-layout'
 import { useSessionGitIndicators } from '../hooks/useSessionGitIndicators'
 import { useSidebarController } from '../hooks/useSidebarController'
 import { useSidebarSearchNavigation } from '../hooks/useSidebarSearchNavigation'
+import { closeMobileSidebarSheet } from '../lib/sidebar-width'
 import { queenWorkerAttention } from '../lib/worker-attention'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SidebarChangeRequestReads } from './SidebarChangeRequestReads'
+import { SidebarFrame } from './SidebarFrame'
 import { SidebarPrimaryActions, SidebarSettingsButton } from './SidebarNavigation'
 import { SidebarSearchResults } from './SidebarSearchResults'
 import { SidebarSections } from './SidebarSections'
@@ -48,7 +49,7 @@ export function Sidebar() {
         ]
       : null
   const markUnread = useSessionStatusStore((state) => state.markUnread)
-  const sidebarHidden = !controller.sidebarOpen || controller.activeView === 'settings'
+  const settingsView = controller.activeView === 'settings'
   // A Sidebar page fills the main area, so its row is the current one and no Session row is.
   const onPage = controller.activeView === 'page'
   const renderState = {
@@ -77,56 +78,8 @@ export function Sidebar() {
       list?.querySelector<HTMLElement>('[data-qa="sidebar-sections"] button') ?? null,
   })
 
-  return (
-    // inert alone: aria-hidden too warned when the sidebar hid around a focused button (#356).
-    <div
-      inert={sidebarHidden ? true : undefined}
-      className={cn(
-        'shrink-0 overflow-hidden transition-[width] duration-200 ease-out',
-        sidebarHidden ? 'w-0' : SIDEBAR_LAYOUT.WIDTH_CLASS,
-        sidebarHidden && 'pointer-events-none',
-      )}
-    >
-      <nav
-        aria-label="Sidebar"
-        /*
-         * Typography is set here, not inherited. #root runs at 16px with 0.006em tracking,
-         * which the prototype does not have, so every inherited size and every letter gap
-         * inside the sidebar was wrong before this.
-         */
-        className={`flex h-full ${SIDEBAR_LAYOUT.WIDTH_CLASS} shrink-0 flex-col justify-between border-r border-border bg-bg-secondary text-sm leading-normal tracking-normal`}
-      >
-        {/* The whole sidebar never scrolls: each section scrolls inside itself (ADR 0093). */}
-        <div {...focus} className="flex min-h-0 flex-1 flex-col">
-          <SidebarTitleBar isFullscreen={controller.isFullscreen} />
-          <SidebarPrimaryActions
-            onNewSession={controller.handleNewSession}
-            onNewChat={controller.handleNewChat}
-            search={search.field}
-          />
-          {/* While a query or a chip is set, one ranked list takes the sections' place (ADR 0093). */}
-          {controller.search.active ? (
-            <SidebarSearchResults
-              results={controller.search.results}
-              listbox={search.listbox}
-              activeSessionId={
-                renderState.activeSessionId ? String(renderState.activeSessionId) : null
-              }
-              displayProjectName={controller.displayProjectName}
-              sessionActions={actions.session}
-              paging={{ hasMore: controller.search.hasMore, loadMore: controller.search.loadMore }}
-            />
-          ) : (
-            <SidebarSections controller={controller} actions={actions} renderState={renderState} />
-          )}
-        </div>
-        <SidebarStatusChips
-          counts={controller.chipCounts}
-          activeState={controller.search.state}
-          onToggle={controller.search.toggleState}
-        />
-        <SidebarSettingsButton onOpenSettings={controller.handleOpenSettings} />
-      </nav>
+  const trailing = (
+    <>
       <SidebarChangeRequestReads listed={controller.listedSessions} search={controller.search} />
       {standaloneSessions !== null ? (
         <Suspense fallback={null}>
@@ -143,7 +96,57 @@ export function Sidebar() {
           />
         </Suspense>
       ) : null}
-    </div>
+    </>
+  )
+
+  return (
+    <SidebarFrame
+      sidebarOpen={controller.sidebarOpen}
+      settingsView={settingsView}
+      trailing={trailing}
+    >
+      {/* The whole sidebar never scrolls: each section scrolls inside itself (ADR 0093). */}
+      <div {...focus} className="flex min-h-0 flex-1 flex-col">
+        <SidebarTitleBar isFullscreen={controller.isFullscreen} />
+        <SidebarPrimaryActions
+          onNewSession={() => {
+            closeMobileSidebarSheet()
+            controller.handleNewSession()
+          }}
+          onNewChat={() => {
+            closeMobileSidebarSheet()
+            controller.handleNewChat()
+          }}
+          search={search.field}
+        />
+        {/* While a query or a chip is set, one ranked list takes the sections' place (ADR 0093). */}
+        {controller.search.active ? (
+          <SidebarSearchResults
+            results={controller.search.results}
+            listbox={search.listbox}
+            activeSessionId={
+              renderState.activeSessionId ? String(renderState.activeSessionId) : null
+            }
+            displayProjectName={controller.displayProjectName}
+            sessionActions={actions.session}
+            paging={{ hasMore: controller.search.hasMore, loadMore: controller.search.loadMore }}
+          />
+        ) : (
+          <SidebarSections controller={controller} actions={actions} renderState={renderState} />
+        )}
+      </div>
+      <SidebarStatusChips
+        counts={controller.chipCounts}
+        activeState={controller.search.state}
+        onToggle={controller.search.toggleState}
+      />
+      <SidebarSettingsButton
+        onOpenSettings={() => {
+          closeMobileSidebarSheet()
+          controller.handleOpenSettings()
+        }}
+      />
+    </SidebarFrame>
   )
 }
 
@@ -158,7 +161,10 @@ function useSidebarSearchList(controller: ReturnType<typeof useSidebarController
   const navigation = useSidebarSearchNavigation({
     searchKey: search.key,
     resultIds: search.results.map((session) => String(session.id)),
-    onOpen: (id) => controller.handleSelectSession(SessionId(id)),
+    onOpen: (id) => {
+      closeMobileSidebarSheet()
+      controller.handleSelectSession(SessionId(id))
+    },
   })
   return {
     listbox: {
@@ -196,6 +202,7 @@ function buildSidebarActions(
   return {
     project: {
       newSession(nextProjectPath: string) {
+        closeMobileSidebarSheet()
         void controller.handleSelectProjectPath(nextProjectPath)
       },
       openInFinder: controller.handleOpenProjectInFinder,
@@ -205,7 +212,10 @@ function buildSidebarActions(
       toggleCollapsed: controller.handleToggleProjectCollapsed,
     },
     session: {
-      select: controller.handleSelectSession,
+      select(id: SessionId) {
+        closeMobileSidebarSheet()
+        controller.handleSelectSession(id)
+      },
       delete: controller.handleDeleteSession,
       archive: controller.handleArchiveSession,
       clone: controller.handleCloneSession,
@@ -214,7 +224,10 @@ function buildSidebarActions(
       popOut: controller.handlePopOutSession,
     },
     branch: {
-      select: controller.handleSelectBranch,
+      select(sessionId: string, branch: SessionBranch) {
+        closeMobileSidebarSheet()
+        controller.handleSelectBranch(sessionId, branch)
+      },
       rename: controller.handleRenameBranch,
       archive: controller.handleArchiveBranch,
       toggle: controller.handleToggleBranches,

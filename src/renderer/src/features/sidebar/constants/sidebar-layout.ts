@@ -5,16 +5,6 @@ export type SidebarRowDensity = 'oneline' | 'compact' | 'card'
 /** A branch's row, whose actions keep focus on the next branch when it is archived. */
 export const SIDEBAR_BRANCH_ROW_SELECTOR = '[data-sidebar-branch-row]'
 
-export const SIDEBAR_LAYOUT = {
-  /**
-   * 316px, up from 272px.
-   *
-   * With flush 9px card padding (ADR 0093, 2026-12-27 amendment), 316px leaves ~286px for full
-   * session titles and non-colliding branch/PR/Hive telemetry.
-   */
-  WIDTH_CLASS: 'w-79',
-}
-
 /**
  * Heights the section layout (`lib/sidebar-section-layout.ts`) works in, matching the classes the
  * rows draw with. A row's height here is the space it takes in its list, the gap under it

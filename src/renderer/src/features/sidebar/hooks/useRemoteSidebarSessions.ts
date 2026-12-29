@@ -2,14 +2,13 @@ import type { SessionSummary } from '@shared/types/session'
 import { isChangeRequestReferenceQuery } from '@shared/utils/change-request-search-match'
 import { codePointLength } from '@shared/utils/code-point-length'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useSessionRemovalStore, withoutRemovedSessions } from '@/features/sessions/state'
-import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import {
-  hydrateSidebarSessions,
-  querySidebarSearchPage,
-  type SidebarRemoteMode,
-  type SidebarSearchCursor,
-} from './remote-sidebar-session-query'
+  useSessionRemovalStore,
+  useSessionStatusStore,
+  withoutRemovedSessions,
+} from '@/features/sessions/state'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
+import type { SidebarRemoteMode, SidebarSearchCursor } from './remote-sidebar-session-query'
 import {
   appendUniqueSidebarSessions,
   mergeVisibleSidebarSessions,
@@ -85,10 +84,14 @@ export function useRemoteSidebarSessions(input: {
       cursor: SidebarSearchCursor | undefined,
       requestGeneration: number,
     ) => {
+      const { hydrateSidebarSessions, querySidebarSearchPage } =
+        await import('./remote-sidebar-session-query')
       const page = await querySidebarSearchPage(projectPaths, query, cursor)
-      const hydrated = (await hydrateSidebarSessions(page.ids)).filter(
-        (session) => session.archived !== true,
-      )
+      const hydrated = (
+        await hydrateSidebarSessions(page.ids, (loaded) =>
+          useSessionStatusStore.getState().hydratePersistedStatuses(loaded),
+        )
+      ).filter((session) => session.archived !== true)
       if (generation.current !== requestGeneration) return
       setSessions((current) => appendUniqueSidebarSessions(current, hydrated))
       mode.current = page.nextCursor

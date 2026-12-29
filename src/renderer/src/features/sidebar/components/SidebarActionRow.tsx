@@ -47,7 +47,7 @@ export function SidebarActionRow({
       className="no-drag flex h-7.5 w-full gap-2 px-2 font-normal text-sm text-text-secondary"
     >
       <Icon className="size-3.5 shrink-0 text-text-tertiary" />
-      <span>{label}</span>
+      <span className="min-w-0 truncate">{label}</span>
       {shortcut === null ? null : <SidebarShortcutBadge shortcut={shortcut} />}
     </Button>
   )

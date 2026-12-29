@@ -22,8 +22,8 @@ export function StartupSkeleton({ notice }: { readonly notice?: string }) {
       className="flex size-full overflow-hidden bg-bg"
     >
       {/*
-        The sidebar's width (SIDEBAR_LAYOUT.WIDTH_CLASS), so the frame does not jump. A Session
-        pop-out has no sidebar: the stylesheet hides it there (`html[data-window='pop-out']`).
+        The sidebar's default width (316px / SIDEBAR_DEFAULT_WIDTH_PX), so the frame does not jump.
+        A Session pop-out has no sidebar: the stylesheet hides it there (`html[data-window='pop-out']`).
       */}
       <div
         data-startup-sidebar=""
