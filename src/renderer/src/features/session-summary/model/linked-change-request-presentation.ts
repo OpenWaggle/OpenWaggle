@@ -109,7 +109,7 @@ function checkFacts(request: LinkedChangeRequestView) {
   const running = pending - waiting
   if (running > 0) {
     const long = plural(running, 'check running', 'checks running')
-    facts.push({ key: 'pending', short: String(pending), long, tone: 'text-warning', title: long })
+    facts.push({ key: 'pending', short: String(running), long, tone: 'text-warning', title: long })
   }
   if (passed > 0) {
     const long = plural(passed, 'check passed', 'checks passed')
