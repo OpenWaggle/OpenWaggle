@@ -1,6 +1,7 @@
 import { match, matchBy } from '@openwaggle/ts-match'
 import { parseJsonUnknown, safeDecodeUnknown, Schema, SchemaCheck } from '@shared/schema'
 import { linkedChangeRequestTargetSchema } from '@shared/schemas/linked-change-request'
+import { linkedIssueTargetSchema } from '@shared/schemas/linked-issue'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
 import { jsonObjectSchema, storedAuthorizationGrantSchema } from '@shared/schemas/validation'
 import { boundGeneratedSessionTitle } from '@shared/session-title'
@@ -16,9 +17,11 @@ import { CONFIRMED_CHANGE_REQUEST_WRITES } from '@shared/types/change-request-wr
 import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import {
   sourceControlCliForProvider,
+  sourceControlHostKey,
   sourceControlRepositoryKey,
   sourceControlSignInCommand,
 } from '@shared/types/source-control'
+import { isKnownIssueHost, parseIssueUrl } from '@shared/utils/issue-url'
 import {
   answeredByGitHub,
   changeRequestWebUrl,
@@ -45,6 +48,7 @@ import {
 } from '../../../application/host-ui-operation-validation'
 import { decodeSessionOperationArgument } from '../../../application/host-ui-session-operation-validation'
 import { linkChangeRequest } from '../../../application/linked-change-requests'
+import { linkIssue } from '../../../application/linked-issues'
 import { dispatchNestedLocalSessionCommand } from '../../../application/local-session-nested-command'
 import { createLogger } from '../../../logger'
 import { platformPath, runPlatformEffect } from '../../../platform/platform-services'
@@ -56,7 +60,11 @@ import {
 } from '../../../services/git/git-mutation-bounds'
 import { gitHostCredentialEnvironment } from '../../../services/git/git-host-credential'
 import { runWithGitNetworkLock, withGitMutationLock } from '../../../services/git/mutation-lock'
-import { gitSignInFor } from '../../../services/source-control/change-request-provider'
+import {
+  gitSignInFor,
+  resolveSourceControlRepository,
+} from '../../../services/source-control/change-request-provider'
+import { issueTrackerService } from '../../../services/source-control/issue-tracker-service-runtime'
 import { createLiveSourceControlResolutionDeps } from '../../../services/source-control/live-resolution-deps'
 import { connectedChangeRequestHosts } from '../../../services/source-control/source-control-hosts-list'
 import { mergeRefusal } from '../../../services/source-control/session-change-request-merge'
@@ -87,6 +95,7 @@ import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../../source-control/github-
 import { repositoryError } from '../../sqlite-change-request-watch-rows'
 import { decodeSqlRows, sqliteIntegerSchema } from '../../sqlite-row-schema'
 import { getOpenWaggleAuthorize } from '../agent-kernel/openwaggle-authorize-channel'
+import { ISSUE_TOOL_PARAMETERS } from '../issue-tools/issue-tools-parameters'
 import * as redaction from '../source-control-tool-redaction'
 import type { PullRequestToolsPeers } from './pull-request-tools-module-file'
 import { PULL_REQUEST_TOOL_PARAMETERS } from './pull-request-tools-parameters'
@@ -113,6 +122,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
   'src/main/adapters/git/worktree-failures.ts': { isSameFolder },
   'src/main/adapters/git/worktree-git.ts': { branchWorktreeHolder },
   'src/main/adapters/pi/agent-kernel/openwaggle-authorize-channel.ts': { getOpenWaggleAuthorize },
+  'src/main/adapters/pi/issue-tools/issue-tools-parameters.ts': { ISSUE_TOOL_PARAMETERS },
   'src/main/adapters/pi/pull-request-tools/pull-request-tools-parameters.ts': {
     PULL_REQUEST_TOOL_PARAMETERS,
   },
@@ -138,6 +148,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     decodeSessionOperationArgument,
   },
   'src/main/application/linked-change-requests.ts': { linkChangeRequest },
+  'src/main/application/linked-issues.ts': { linkIssue },
   'src/main/application/local-session-nested-command.ts': SESSION_COMMANDS,
   'src/main/logger.ts': { createLogger },
   'src/main/platform/platform-services.ts': { platformPath, runPlatformEffect },
@@ -149,7 +160,11 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
   },
   'src/main/services/git/mutation-lock.ts': { runWithGitNetworkLock, withGitMutationLock },
-  'src/main/services/source-control/change-request-provider.ts': WORK_ON_SIGN_IN,
+  'src/main/services/source-control/change-request-provider.ts': {
+    ...WORK_ON_SIGN_IN,
+    resolveSourceControlRepository,
+  },
+  'src/main/services/source-control/issue-tracker-service-runtime.ts': { issueTrackerService },
   'src/main/services/source-control/live-resolution-deps.ts': {
     createLiveSourceControlResolutionDeps,
   },
@@ -198,6 +213,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     },
   },
   'src/shared/schemas/linked-change-request.ts': { linkedChangeRequestTargetSchema },
+  'src/shared/schemas/linked-issue.ts': { linkedIssueTargetSchema },
   'src/shared/schemas/source-control.ts': { sourceControlConfigureRequestSchema },
   'src/shared/schemas/validation.ts': { jsonObjectSchema, storedAuthorizationGrantSchema },
   'src/shared/session-title.ts': { boundGeneratedSessionTitle },
@@ -213,6 +229,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
   'src/shared/types/session-lifecycle.ts': { SESSION_LIFECYCLE_CONTRACT_VERSION },
   'src/shared/types/source-control.ts': {
     sourceControlCliForProvider,
+    sourceControlHostKey,
     sourceControlRepositoryKey,
     sourceControlSignInCommand,
   },
@@ -225,6 +242,7 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     parseChangeRequestUrl,
     sourceControlHostName,
   },
+  'src/shared/utils/issue-url.ts': { isKnownIssueHost, parseIssueUrl },
   'src/shared/utils/source-control-presentation.ts': { getChangeRequestTerminology },
   'src/shared/utils/utf8-byte-length.ts': utf8ByteLength,
   'src/shared/utils/worktree.ts': { SESSION_WORKTREE_BRANCH_PREFIX },
