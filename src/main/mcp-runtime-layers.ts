@@ -12,6 +12,7 @@ import { createPiMcpAppRuntimeService } from './adapters/pi/mcp/pi-mcp-app-runti
 import { createPiMcpServerRuntimeService } from './adapters/pi/mcp/pi-mcp-server-runtime-service'
 import { killPendingMcpProcessGroups } from './adapters/pi/mcp/pi-mcp-upstream'
 import { piAgentKernelLayer } from './adapters/pi/pi-agent-kernel-adapter'
+import { PiSessionTitleGeneratorLive } from './adapters/pi/pi-session-title-generator'
 import { McpAppRuntimeService } from './ports/mcp-app-runtime-service'
 import { McpServerRuntimeService } from './ports/mcp-server-runtime-service'
 
@@ -43,7 +44,9 @@ export const McpServicesLive = Layer.mergeAll(
 )
 
 /** The agent kernel, whose Runs lease from the same pool. */
-export const HostPiAgentKernelLive = piAgentKernelLayer(hostMcpConnectionPool)
+export const HostPiAgentKernelLive = piAgentKernelLayer(hostMcpConnectionPool).pipe(
+  Layer.provide(PiSessionTitleGeneratorLive),
+)
 
 /** At Host stop: stdio MCP servers must not outlive the Host, even those ignoring SIGTERM. */
 export async function closeHostMcpConnections() {

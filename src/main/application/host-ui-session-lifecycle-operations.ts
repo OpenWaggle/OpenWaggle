@@ -23,6 +23,7 @@ import {
   validateSessionNodeId,
   validateWorktreePlan,
 } from './host-ui-session-operation-validation'
+import { resolveCreateWorkspaceSelection } from './host-ui-session-workspace-selection'
 import { dispatchNestedLocalSessionCommand } from './local-session-nested-command'
 import {
   beginPiSessionProjectRemoval,
@@ -70,7 +71,18 @@ export function createSession(args: readonly unknown[]) {
     const model = yield* validateOptionalModel(args[TWO_ARGUMENTS])
     const thinkingLevel = yield* validateOptionalThinkingLevel(args[THREE_ARGUMENTS])
     const settings = yield* (yield* SettingsService).get()
-    const workspaceKind = worktreePlan?.workspaceKind ?? settings.defaultWorkspaceKind
+    const workspace = resolveCreateWorkspaceSelection(
+      worktreePlan,
+      settings.defaultWorkspaceKind,
+      settings.newWorktreesStartFromOrigin,
+    )
+    const specialization =
+      model || thinkingLevel
+        ? {
+            ...(model ? { modelId: model } : {}),
+            ...(thinkingLevel ? { thinkingLevel } : {}),
+          }
+        : undefined
     const result = yield* dispatchNestedLocalSessionCommand({
       caller: { callerId: 'gui:local-user', workingDirectory: normalizedProjectPath },
       payload: {
@@ -82,23 +94,8 @@ export function createSession(args: readonly unknown[]) {
           command: {
             operation: 'create',
             projectPath: normalizedProjectPath,
-            workspace:
-              workspaceKind === 'worktree'
-                ? {
-                    mode: 'new-worktree',
-                    ...(worktreePlan?.baseRef ? { baseRef: worktreePlan.baseRef } : {}),
-                    startFromOrigin:
-                      worktreePlan?.startFromOrigin ?? settings.newWorktreesStartFromOrigin,
-                  }
-                : { mode: 'local' },
-            ...(model || thinkingLevel
-              ? {
-                  specialization: {
-                    ...(model ? { modelId: model } : {}),
-                    ...(thinkingLevel ? { thinkingLevel } : {}),
-                  },
-                }
-              : {}),
+            workspace,
+            ...(specialization ? { specialization } : {}),
           },
         },
       },

@@ -68,6 +68,7 @@ export interface SessionWorkspaceHandoffServiceShape {
     readonly request: SessionOrganizationRequest & {
       readonly command: Extract<SessionOrganizationRequest['command'], { operation: 'handoff' }>
     }
+    readonly configuredWorktreesRoot?: string | null
   }) => Effect.Effect<PreparedWorkspaceHandoff | undefined, Error>
   readonly apply: (prepared: PreparedWorkspaceHandoff) => Effect.Effect<void, Error>
   readonly rollback: (prepared: PreparedWorkspaceHandoff) => Effect.Effect<void, Error>

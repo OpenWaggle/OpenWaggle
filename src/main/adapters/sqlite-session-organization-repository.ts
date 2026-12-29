@@ -64,6 +64,15 @@ function loadOrganizationSession(sql: SqlClient.SqlClient, sessionId: string) {
   `
 }
 
+function canHandoffSession(session: OrganizationSessionRow) {
+  return Boolean(
+    session.workspace_id &&
+    session.project_path &&
+    !session.active_run_id &&
+    (session.workspace_state === 'ready' || session.workspace_state === 'pending'),
+  )
+}
+
 function applyHandoff(
   sql: SqlClient.SqlClient,
   command: Extract<
@@ -73,17 +82,13 @@ function applyHandoff(
   session: OrganizationSessionRow,
   preparedHandoff: Parameters<SessionOrganizationRepositoryShape['execute']>[0]['preparedHandoff'],
   defaultStartFromOrigin: boolean | undefined,
+  configuredWorktreesRoot: string | null | undefined,
   now: number,
 ) {
   return Effect.gen(function* () {
-    if (
-      !session.workspace_id ||
-      !session.project_path ||
-      (session.workspace_state !== 'ready' && session.workspace_state !== 'pending')
-    ) {
+    if (!canHandoffSession(session) || !session.project_path || !session.workspace_id) {
       return null
     }
-    if (session.active_run_id) return null
     yield* assertBoundSessionAuthoritySnapshot(sql, command.sessionId)
     const workspace = yield* resolveHandoffWorkspace(sql, {
       sessionId: command.sessionId,
@@ -92,6 +97,7 @@ function applyHandoff(
       now,
       ...(preparedHandoff ? { preparedHandoff } : {}),
       ...(defaultStartFromOrigin !== undefined ? { defaultStartFromOrigin } : {}),
+      ...(configuredWorktreesRoot !== undefined ? { configuredWorktreesRoot } : {}),
     })
     if (
       !workspace ||
@@ -199,6 +205,7 @@ export function executeOrganization(
                 session,
                 input.preparedHandoff,
                 input.defaultStartFromOrigin,
+                input.configuredWorktreesRoot,
                 now,
               )
             : undefined

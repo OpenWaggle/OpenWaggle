@@ -155,7 +155,7 @@ Errors appear in the dialog, for example "No changes are available to commit." o
 
 ## Push a session branch
 
-A worktree session's branch, `ow/session-<workspace ID>`, does not track its base branch. Its first push publishes it under its own name, `origin/ow/session-<workspace ID>`, and sets that as its upstream. [Data locations](/docs/reference/data-locations#managed-worktrees) lists where worktree folders live. This works when `push.default` is unset or set to `simple`, `current` or `upstream`.
+A worktree session's branch (named from your opening message under **Settings > Worktrees > Branch naming**, such as `ow/fix-sidebar-overlap`, or a custom branch you enter) does not track its base branch. Its first push publishes it under its own name on your remote and sets that as its upstream. [Data locations](/docs/reference/data-locations#managed-worktrees) lists where worktree folders live. This works when `push.default` is unset or set to `simple`, `current` or `upstream`.
 
 Worktrees made by OpenWaggle 1.0.0-beta.25 and earlier track their base branch, such as `origin/main`. With `push.default` unset or `simple`, **Push** publishes them under their own name too and moves the upstream there, where a plain `git push` would fail. With `push.default=upstream`, the push goes to the tracked base branch, so OpenWaggle asks you to confirm first, as it does for any push to the default branch.
 

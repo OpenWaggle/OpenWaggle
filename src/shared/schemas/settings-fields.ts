@@ -21,7 +21,10 @@ import {
   BROWSER_LINK_TARGETS,
   DIFF_SYNTAX_THEMES,
   DIFF_VIEWS,
+  MAX_WORKTREE_BRANCH_CUSTOM_INSTRUCTIONS_LENGTH,
+  MAX_WORKTREE_BRANCH_PREFIX_LENGTH,
   PI_CACHE_WARMING_MODES,
+  WORKTREE_BRANCH_NAMING_MODES,
 } from '@shared/types/settings'
 import { UPDATE_CHANNELS } from '@shared/types/update-channel'
 import { WHISPER_LANGUAGE_CODES } from '@shared/voice-languages'
@@ -179,6 +182,28 @@ export const settingsWireFields = {
   defaultWorkspaceKind: Schema.Literals(WORKSPACE_KINDS),
   /** Whether new Session worktrees fetch and branch from the base branch's tracked remote tip. */
   newWorktreesStartFromOrigin: Schema.Boolean,
+  /** How new Session worktree branches are named: prefixed prompt slug, custom instructions, or off. */
+  worktreeBranchNamingMode: Schema.Literals(WORKTREE_BRANCH_NAMING_MODES),
+  /** Branch prefix applied in `prefix` worktree naming mode (default `ow`). */
+  worktreeBranchPrefix: Schema.String.pipe(
+    Schema.check(SchemaCheck.maxLength(MAX_WORKTREE_BRANCH_PREFIX_LENGTH)),
+  ),
+  /** Free-form instructions for LLM branch naming when `worktreeBranchNamingMode` is `custom`. */
+  worktreeBranchCustomInstructions: Schema.String.pipe(
+    Schema.check(SchemaCheck.maxLength(MAX_WORKTREE_BRANCH_CUSTOM_INSTRUCTIONS_LENGTH)),
+  ),
+  /** Custom root folder for newly created managed worktrees; null uses `~/.openwaggle/worktrees`. */
+  worktreesDirectory: Schema.NullOr(
+    Schema.String.pipe(
+      Schema.check(
+        Schema.makeFilter((value) => {
+          const trimmed = value.trim()
+          if (trimmed.length === 0) return true
+          return /^(?:~(?:[/\\].*)?|\/|[a-zA-Z]:[/\\]|\\\\)/u.test(trimmed)
+        }),
+      ),
+    ),
+  ),
   /** Syntax theme for diff code text (ADR 0016). */
   diffSyntaxTheme: Schema.Literals(DIFF_SYNTAX_THEMES),
   /** Syntax theme selection for every present and future app appearance variant. */

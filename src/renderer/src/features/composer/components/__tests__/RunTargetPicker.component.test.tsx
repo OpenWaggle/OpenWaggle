@@ -16,6 +16,8 @@ vi.mock('@/shared/lib/ipc', () => ({
     updateSettings: vi.fn().mockResolvedValue({ ok: true }),
     getGitStatus: vi.fn().mockResolvedValue(null),
     listGitBranches: vi.fn().mockResolvedValue(null),
+    listGitWorktrees: vi.fn().mockResolvedValue({ worktrees: [] }),
+    onGitWorkingTreeChanged: vi.fn(() => () => {}),
     checkoutGitBranch: vi.fn().mockResolvedValue({ ok: true, message: 'Checked out' }),
   },
 }))

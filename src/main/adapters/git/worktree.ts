@@ -74,6 +74,21 @@ function lfsBytesOf(
   return handoff === undefined ? Promise.resolve(null) : handoff.giveNewWorktreeLfsBytes(created)
 }
 
+async function verifyExistingBranchForWorktree(
+  projectPath: string,
+  branch: string,
+  worktreePath: string,
+  options: WorktreeCreateOptions,
+) {
+  if (options.requireNewBranch) {
+    return worktreeFailure(
+      'branch-exists',
+      `Branch "${branch}" already exists. Choose a different branch name.`,
+    )
+  }
+  return checkedOutElsewhere(projectPath, branch, worktreePath, options.signal)
+}
+
 async function createGitWorktreeUnlocked(
   projectPath: string,
   payload: GitWorktreeCreatePayload,
@@ -141,8 +156,13 @@ async function createGitWorktreeUnlocked(
    * the other session's commits. Check explicitly and fail with a code that says what happened.
    */
   if (branchExists.code === 0) {
-    const elsewhere = await checkedOutElsewhere(projectPath, branch, worktreePath, options.signal)
-    if (elsewhere) return elsewhere
+    const existingProblem = await verifyExistingBranchForWorktree(
+      projectPath,
+      branch,
+      worktreePath,
+      options,
+    )
+    if (existingProblem) return existingProblem
   }
 
   /*

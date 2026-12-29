@@ -51,6 +51,38 @@ const LEGACY_SESSION_WORKTREE_SHORT_ID_LENGTH = 8
  * renaming it cannot leave one feature behind.
  */
 export const SESSION_WORKTREE_BRANCH_PREFIX = 'ow/session-'
+export const DEFAULT_WORKTREE_BRANCH_PREFIX = 'ow'
+
+const INVALID_BRANCH_CHAR_RE = /[ ~^:?*[\\]/u
+const FIRST_PRINTABLE_ASCII = 0x20
+const ASCII_DEL = 0x7f
+
+function hasControlCharacter(value: string) {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index)
+    if (code < FIRST_PRINTABLE_ASCII || code === ASCII_DEL) return true
+  }
+  return false
+}
+
+/** Validates a Git branch ref name (equivalent to `git check-ref-format --branch`). */
+export function isValidGitBranchName(raw: string) {
+  const name = raw.trim()
+  if (!name || name === '@' || name.toUpperCase() === 'HEAD') return false
+  if (hasControlCharacter(name) || INVALID_BRANCH_CHAR_RE.test(name)) return false
+  if (name.startsWith('-') || name.startsWith('/') || name.endsWith('/') || name.endsWith('.')) {
+    return false
+  }
+  if (name.includes('..') || name.includes('//') || name.includes('@{')) return false
+  const segments = name.split('/')
+  return segments.every(
+    (segment) =>
+      segment.length > 0 &&
+      !segment.startsWith('.') &&
+      !segment.endsWith('.') &&
+      !segment.endsWith('.lock'),
+  )
+}
 
 /** Branch for an already-derived worktree id, whatever scheme produced it. */
 export function sessionWorktreeBranchForId(worktreeId: string) {

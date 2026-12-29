@@ -18,6 +18,12 @@ export interface WorktreeCreateOptions {
    */
   readonly withoutLfsDownloads?: boolean
   /**
+   * When true, refuse if `branch` already exists instead of attaching to a surviving branch.
+   * Set for explicit user-supplied branch names so a new worktree never silently adopts an
+   * unrelated existing branch and ignores `baseRef` / `Start from remote`.
+   */
+  readonly requireNewBranch?: boolean
+  /**
    * Told, under the mutation lock and just before `git worktree add`, whether the add makes the
    * branch (`true`) or checks out one that is there. Read before the lock, a branch made in
    * between was taken for the birth's own, and a refused handoff deleted it.

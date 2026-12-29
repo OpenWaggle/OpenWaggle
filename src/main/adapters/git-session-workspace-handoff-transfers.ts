@@ -1,4 +1,5 @@
 import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
+import { buildDeterministicWorktreeFolderName } from '../domain/worktree-naming/worktree-branch-naming'
 import * as Effect from 'effect/Effect'
 import {
   type PreparedWorkspaceHandoff,
@@ -41,8 +42,14 @@ export function prepareNewWorkspaceTransfer(input: {
   readonly projectPath: string
   readonly workingPath: string
   readonly baseRef?: string
+  readonly branch?: string
+  readonly configuredWorktreesRoot?: string | null
 }) {
   const workspaceId = preparedWorkspaceId(input.identity)
+  const customBranch = input.branch?.trim()
+  const folderName = customBranch
+    ? buildDeterministicWorktreeFolderName({ workspaceId, customBranch })
+    : undefined
   return Effect.tryPromise({
     try: () =>
       captureNewWorkspaceSeed({
@@ -59,8 +66,13 @@ export function prepareNewWorkspaceTransfer(input: {
           transfer: 'deferred-new-worktree',
           workspaceId,
           projectPath: input.projectPath,
-          workingPath: resolveWorkspaceWorktreePath(input.projectPath, workspaceId),
-          worktreeBranch: sessionWorktreeBranchForId(workspaceId),
+          workingPath: resolveWorkspaceWorktreePath(input.projectPath, workspaceId, {
+            ...(input.configuredWorktreesRoot !== undefined
+              ? { configuredRoot: input.configuredWorktreesRoot }
+              : {}),
+            ...(folderName ? { folderName } : {}),
+          }),
+          worktreeBranch: customBranch || sessionWorktreeBranchForId(workspaceId),
           sourceHead: seed.sourceHead,
           snapshotRef: seed.snapshotRef,
         }) satisfies PreparedWorkspaceHandoff,

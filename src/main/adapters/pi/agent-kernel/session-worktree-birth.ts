@@ -16,6 +16,12 @@ import { resolveFreshWorktreeBaseRef } from './session-branch-freshness'
 import { requireSessionProjectPath, resolveLocalWorkingPath } from './session-manager'
 import { validateWorkspaceBirthAuthority } from './session-worktree-birth-authority'
 import {
+  finalizeBornWorktreeBranch,
+  formatWorktreeCreationError,
+  startWorktreeBranchNaming,
+  type WorktreeBirthBranchNaming,
+} from './session-worktree-birth-branch'
+import {
   applyPendingHandoffSeed,
   applyPendingHandoffSeedToNewWorktree,
   createWorktreeFor,
@@ -24,6 +30,7 @@ import {
   requireBirthableWorkspace,
   isLiveWorktreeOf,
   keepsSessionWorktree,
+  readCheckedOutWorktreeBranch,
   releaseAppliedHandoffSeed,
 } from './session-worktree-birth-support'
 import {
@@ -36,7 +43,9 @@ const logger = createLogger('session-worktree-birth')
 /** Serialize birth per session so concurrent runs (classic + waggle, double-send) can't race. */
 const birthInFlight = new Map<string, Promise<string>>()
 
-type SessionWorktreeBirthOptions = SessionWorktreeSetupDispatchOptions
+type SessionWorktreeBirthOptions = SessionWorktreeSetupDispatchOptions & {
+  readonly branchNaming?: WorktreeBirthBranchNaming
+}
 
 export async function ensureSessionWorktreeProjectPath(
   session: SessionDetail,
@@ -137,21 +146,17 @@ async function adoptDeterministicWorktree(input: {
       label: 'Recovering the session worktree',
       details: ['Recovering the session worktree'],
     })
-    const branch = input.workspace.worktreeBranch ?? undefined
+    const branch =
+      (await readCheckedOutWorktreeBranch(input.worktreePath)) ??
+      input.workspace.worktreeBranch ??
+      undefined
     await applyPendingHandoffSeed(input.primaryPath, input.worktreePath, input.workspace)
     const pending = await adoptSessionWorktreeForSetup(
       SessionId(input.sessionId),
       input.worktreePath,
     )
     await setSessionWorktree(SessionId(input.sessionId), 'worktree', input.worktreePath, branch)
-    await dispatchPendingSessionWorktreeSetup({
-      session: input.session,
-      options: input.options,
-      primaryPath: input.primaryPath,
-      sessionId: input.sessionId,
-      worktreePath: input.worktreePath,
-      ...(pending ? { pending } : {}),
-    })
+    await dispatchPendingSessionWorktreeSetup({ ...input, ...(pending ? { pending } : {}) })
     await releaseAppliedHandoffSeed(input.primaryPath, input.workspace)
     input.options.onProgress?.({
       stage: 'worktree-created',
@@ -183,6 +188,13 @@ async function createSessionWorktree(input: {
   readonly options: SessionWorktreeBirthOptions
 }) {
   await input.options.onBeforeWorktreeCreate?.()
+  const initialBranch =
+    input.workspace.worktreeBranch ??
+    (await resolveSessionWorktreeBranch(input.primaryPath, input.sessionId))
+  const startedNaming = startWorktreeBranchNaming(initialBranch, input.options.branchNaming, {
+    workspaceId: input.workspace.id,
+    sessionId: input.sessionId,
+  })
   const baseRef = await resolveFreshWorktreeBaseRef(input.workspace, input.primaryPath, {
     ...(input.options.signal ? { signal: input.options.signal } : {}),
     onFetch: (remoteRef) =>
@@ -197,43 +209,39 @@ async function createSessionWorktree(input: {
       'Could not create a worktree for this session: no base branch is resolvable. Select a base branch or switch this session to Local mode.',
     )
   }
-  const branch =
-    input.workspace.worktreeBranch ??
-    (await resolveSessionWorktreeBranch(input.primaryPath, input.sessionId))
   input.options.onProgress?.({
     stage: 'checking-out-files',
-    label: `Creating worktree ${branch} from ${baseRef}`,
-    details: [`Creating ${branch} from ${baseRef}`],
+    label: `Creating worktree ${initialBranch} from ${baseRef}`,
+    details: [`Creating ${initialBranch} from ${baseRef}`],
     worktreePath: input.worktreePath,
-    branch,
+    branch: initialBranch,
     baseRef,
   })
   input.options.signal?.throwIfAborted()
   const pending = await resetSessionWorktreeSetup(SessionId(input.sessionId), input.worktreePath)
   input.options.signal?.throwIfAborted()
-  const payload = { path: input.worktreePath, branch, baseRef }
   const { result, createdBranch } = await createWorktreeFor(
     input.workspace,
     input.primaryPath,
-    payload,
+    { path: input.worktreePath, branch: initialBranch, baseRef },
     input.options.signal,
+    input.sessionId,
   )
   input.options.signal?.throwIfAborted()
-  if (!result.ok) {
-    // A refusal that is a sentence already ends with its own full stop.
-    const why = result.message.replace(/\.$/u, '')
-    if (result.code === 'worktree-path-blocked') {
-      // The file is outside the repository: there is no repository state to fix.
-      throw new Error(
-        `Could not create a worktree for this session: ${why}. Move or rename that file, or switch this session to Local mode.`,
-      )
-    }
-    throw new Error(
-      `Could not create a worktree for this session (${result.code}): ${why}. Fix the repository state or switch this session to Local mode.`,
-    )
-  }
-  const born = { primaryPath: input.primaryPath, worktreePath: input.worktreePath, branch }
-  await applyPendingHandoffSeedToNewWorktree({ ...born, createdBranch }, input.workspace)
+  if (!result.ok) throw new Error(formatWorktreeCreationError(result))
+  const branch = await finalizeBornWorktreeBranch({
+    primaryPath: input.primaryPath,
+    worktreePath: input.worktreePath,
+    workspaceId: input.workspace.id,
+    currentBranch: initialBranch,
+    createdBranch,
+    started: startedNaming,
+    ...(input.options.signal ? { signal: input.options.signal } : {}),
+  })
+  await applyPendingHandoffSeedToNewWorktree(
+    { primaryPath: input.primaryPath, worktreePath: input.worktreePath, branch, createdBranch },
+    input.workspace,
+  )
   await setSessionWorktree(SessionId(input.sessionId), 'worktree', input.worktreePath, branch)
   await releaseAppliedHandoffSeed(input.primaryPath, input.workspace)
   input.options.onProgress?.({
@@ -243,16 +251,7 @@ async function createSessionWorktree(input: {
     branch,
     baseRef,
   })
-  await dispatchPendingSessionWorktreeSetup({
-    session: input.session,
-    options: input.options,
-    primaryPath: input.primaryPath,
-    sessionId: input.sessionId,
-    worktreePath: input.worktreePath,
-    branch,
-    baseRef,
-    pending,
-  })
+  await dispatchPendingSessionWorktreeSetup({ ...input, branch, baseRef, pending })
   return input.worktreePath
 }
 
@@ -262,11 +261,10 @@ async function ensureSessionWorktreeProjectPathUnlocked(
   options: SessionWorktreeBirthOptions,
 ) {
   const primaryPath = requireSessionProjectPath(session)
-  const recordedPath = session.worktreePath?.trim()
   const existing =
-    recordedPath || (workspace.lifecycleState === 'ready' ? workspace.workingPath.trim() : '')
+    session.worktreePath?.trim() ||
+    (workspace.lifecycleState === 'ready' ? workspace.workingPath.trim() : '')
   if (existing) await validateWorkspaceBirthAuthority(session, workspace, existing)
-  // Settings may be removing it for archived Sessions; a Run must not start in a folder going away.
   if (workspace.lifecycleState === 'releasing') requireBirthableWorkspace(workspace)
   const recovered = await recoverRecordedWorktree({
     session,
@@ -282,7 +280,6 @@ async function ensureSessionWorktreeProjectPathUnlocked(
   const worktreePath = workspace.workingPath.startsWith('pending://')
     ? resolveWorkspaceWorktreePath(primaryPath, workspace.id)
     : workspace.workingPath
-
   await validateWorkspaceBirthAuthority(session, workspace, worktreePath)
 
   const adopted = await adoptDeterministicWorktree({

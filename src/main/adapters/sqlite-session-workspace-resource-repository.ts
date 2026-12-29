@@ -6,6 +6,7 @@ import {
   type SessionWorkspaceResource,
   SessionWorkspaceResourceRepository,
 } from '../ports/session-workspace-resource-repository'
+import { listReadyManagedWorktreesForProject } from './sqlite-ready-managed-worktrees'
 import { listWorkspaceOccupants } from './sqlite-workspace-occupants'
 
 interface WorkspaceRow {
@@ -182,6 +183,17 @@ function countOwnedChatFolders(sql: SqlClient.SqlClient, sessionIds: readonly st
   }).pipe(Effect.mapError((cause) => new Error('Failed to count Chat folders.', { cause })))
 }
 
+function toWorkspaceResource(row: WorkspaceRow) {
+  return {
+    id: row.id,
+    projectPath: row.project_path,
+    kind: row.kind,
+    workingPath: row.working_path,
+    pending: row.pending === 1,
+    worktreeBranch: row.worktree_branch,
+  }
+}
+
 export const SqliteSessionWorkspaceResourceRepositoryLive = Layer.effect(
   SessionWorkspaceResourceRepository,
   Effect.gen(function* () {
@@ -228,6 +240,8 @@ export const SqliteSessionWorkspaceResourceRepositoryLive = Layer.effect(
             repositoryError('Failed to list managed worktree resources.', cause),
           ),
         ),
+      listReadyManagedWorktreesForProject: (projectPath) =>
+        listReadyManagedWorktreesForProject(sql, projectPath),
       admitManagedWorktreeRemoval: (input) =>
         admitManagedWorktreeRemoval(sql, input).pipe(
           Effect.mapError((cause) =>
@@ -263,17 +277,7 @@ export const SqliteSessionWorkspaceResourceRepositoryLive = Layer.effect(
           const rows =
             yield* sql<WorkspaceRow>`SELECT id, project_path, kind, working_path, worktree_branch,
               lifecycle_state = 'pending' AS pending FROM workspace_resources WHERE id = ${workspaceId} LIMIT 1`
-          const row = rows[0]
-          return row
-            ? {
-                id: row.id,
-                projectPath: row.project_path,
-                kind: row.kind,
-                workingPath: row.working_path,
-                pending: row.pending === 1,
-                worktreeBranch: row.worktree_branch,
-              }
-            : null
+          return rows[0] ? toWorkspaceResource(rows[0]) : null
         }).pipe(Effect.mapError((cause) => new Error('Failed to read Workspace.', { cause }))),
       getOwnedChatFolderPath: (sessionId) => readOwnedChatFolderPath(sql, sessionId),
       countOwnedChatFolders: (sessionIds) => countOwnedChatFolders(sql, sessionIds),
@@ -287,17 +291,7 @@ export const SqliteSessionWorkspaceResourceRepositoryLive = Layer.effect(
             WHERE bindings.session_id = ${sessionId}
             LIMIT 1
           `
-          const row = rows[0]
-          return row
-            ? {
-                id: row.id,
-                projectPath: row.project_path,
-                kind: row.kind,
-                workingPath: row.working_path,
-                pending: row.pending === 1,
-                worktreeBranch: row.worktree_branch,
-              }
-            : null
+          return rows[0] ? toWorkspaceResource(rows[0]) : null
         }).pipe(
           Effect.mapError((cause) => new Error('Failed to read Session Workspace.', { cause })),
         ),

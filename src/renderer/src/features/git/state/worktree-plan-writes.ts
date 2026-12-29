@@ -16,7 +16,7 @@ export function worktreePlanKey(input: {
   return input.isFirstMessage ? PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY : ''
 }
 
-/** Plan writes still travelling to the Host, by plan key. */
+/** Plan writes still travelling to the Host, serialized per plan key. */
 const pendingWrites = new Map<string, Promise<void>>()
 
 function forgetWhenSettled(key: string, settled: Promise<void>) {
@@ -40,13 +40,23 @@ export function trackWorktreePlanWrite(key: string, write: Promise<unknown>) {
 }
 
 /**
+ * Enqueues a Host plan write so back-to-back picks in the same render frame (for example
+ * committing a custom branch name right before picking a base branch) execute in pick order
+ * instead of racing out-of-order handoffs.
+ */
+export function enqueueWorktreePlanWrite(key: string, start: () => Promise<unknown>) {
+  if (!key) return start()
+  const prior = pendingWrites.get(key)
+  const run = prior ? prior.then(start, start) : start()
+  trackWorktreePlanWrite(key, run)
+  return run
+}
+
+/**
  * The pick still travelling to the Host for this plan key, if any. A send must not reach the Host
  * before it: the first worktree is born from the base ref the Host has recorded, so a send that
  * overtakes a pick forks from the previous ref, and the branch the user chose appeared to be
  * ignored.
- *
- * Returned rather than awaited so the send stays synchronous when no pick is in flight. A send
- * that always deferred by a tick broke callers that dispatch inside the submit handler.
  */
 export function pendingWorktreePlanWrite(key: string) {
   return pendingWrites.get(key)

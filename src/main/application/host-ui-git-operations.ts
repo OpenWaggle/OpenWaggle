@@ -21,7 +21,6 @@ import {
   checkWorktree,
   createBranch,
   listGitBranchesCached,
-  listWorktrees,
   readGitBranchDiff,
   readGitDiff,
   readGitStatus,
@@ -33,6 +32,7 @@ import {
 import { branchDiffBaseRefSchema, projectPathSchema } from '../services/git/shared'
 import { cancelStackedGitOperation } from '../services/git/stacked-action-run'
 import { readRevertAllCandidate, revertAllConfirmed } from '../services/git/working-tree-revert'
+import { listWorktreesWithWorkspaceMetadata } from './host-ui-worktree-list'
 import {
   configureSourceControlOperation,
   readChangeRequestOpenDestination,
@@ -131,7 +131,7 @@ function dispatchGitReadOperation(
         ),
       ),
     )
-    .with('git:worktrees:list', () => withProjectPath(args, 1, listWorktrees))
+    .with('git:worktrees:list', () => withProjectPath(args, 1, listWorktreesWithWorkspaceMetadata))
     .with('git:worktrees:check', () =>
       requireHostUiArgCount(args, 1).pipe(Effect.andThen(checkWorktree(args[0]))),
     )

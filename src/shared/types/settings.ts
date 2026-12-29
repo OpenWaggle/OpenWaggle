@@ -55,6 +55,15 @@ export type DiffSyntaxTheme = (typeof DIFF_SYNTAX_THEMES)[number]
 export const BROWSER_LINK_TARGETS = ['system', 'app'] as const
 export type BrowserLinkTarget = (typeof BROWSER_LINK_TARGETS)[number]
 
+/** How new Session worktree branches are named: prefixed prompt slug, custom LLM instructions, or off. */
+import { DEFAULT_WORKTREE_BRANCH_PREFIX } from '../utils/worktree'
+
+export { DEFAULT_WORKTREE_BRANCH_PREFIX }
+export const WORKTREE_BRANCH_NAMING_MODES = ['prefix', 'custom', 'off'] as const
+export type WorktreeBranchNamingMode = (typeof WORKTREE_BRANCH_NAMING_MODES)[number]
+export const MAX_WORKTREE_BRANCH_PREFIX_LENGTH = 40
+export const MAX_WORKTREE_BRANCH_CUSTOM_INSTRUCTIONS_LENGTH = 500
+
 export const DEFAULT_MODEL_REF = SupportedModelId('')
 export const DEFAULT_SESSION_HOST_PARENT_CONCURRENCY_LIMIT = 4
 export const DEFAULT_SESSION_HOST_RUN_CEILING = 16
@@ -100,6 +109,10 @@ export const DEFAULT_SETTINGS: Settings = {
   extensionPanelShortcutBindings: {},
   defaultWorkspaceKind: 'local',
   newWorktreesStartFromOrigin: true,
+  worktreeBranchNamingMode: 'prefix',
+  worktreeBranchPrefix: DEFAULT_WORKTREE_BRANCH_PREFIX,
+  worktreeBranchCustomInstructions: '',
+  worktreesDirectory: null,
   defaultAuthorizationMode: DEFAULT_AGENT_AUTHORIZATION_MODE,
   diffSyntaxTheme: 'pierre-dark',
   syntaxThemeSelections: DEFAULT_SYNTAX_THEME_SELECTIONS,

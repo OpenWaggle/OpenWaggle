@@ -2,12 +2,14 @@ import { RepositoryPath } from '@shared/types/brand'
 import type { WorkspaceKind, VcsChangeRequest } from '@shared/types/git'
 import type { ChangeRequestAdoption } from '@shared/types/ipc-invoke-git'
 import { sessionWorktreeBranch } from '@shared/utils/worktree'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import {
   beginPlanPick,
+  confirmPlanPick,
   refusedPickRollback,
   type SessionWorkspacePlan,
   SessionWorkspacePlanRefusal,
+  settlePlanPick,
   writeSessionWorkspacePlan,
 } from '@/features/git/lib/session-workspace-plan-write'
 import { resolveWorktreeSendPlan } from '@/features/git/lib/worktree-send-plan'
@@ -16,15 +18,25 @@ import {
   useWorktreePlanStore,
   type WorktreePlanOverride,
 } from '@/features/git/state/worktree-plan-store'
-import { trackWorktreePlanWrite, worktreePlanKey } from '@/features/git/state/worktree-plan-writes'
+import {
+  enqueueWorktreePlanWrite,
+  worktreePlanKey,
+} from '@/features/git/state/worktree-plan-writes'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { useUIStore } from '@/shell/ui-store'
 import { type ProjectBranchStatus, useProjectBranchState } from './useProjectBranchState'
+import {
+  type ReusableProjectWorktree,
+  useProjectWorktrees,
+  useRecordedWorktreeExists,
+} from './useProjectWorktrees'
 
 const logger = createRendererLogger('composer-context-strip')
 
 import {
+  existingWorktreeClearPatch,
+  resolveActiveExistingWorktree,
   resolveEffectivePlan,
   type SessionContextRowCoreState,
   type UseSessionContextRowInput,
@@ -79,45 +91,14 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   }
 
   const branches = useProjectBranchState(projectPath)
+  const projectWorktrees = useProjectWorktrees(projectPath, isFirstMessage)
+  const reusableWorktrees = projectWorktrees.worktrees
   const [changeRequests, setChangeRequests] = useState<readonly VcsChangeRequest[]>([])
-  const [worktreeCheck, setWorktreeCheck] = useState<{
-    readonly path: string
-    readonly exists: boolean
-  } | null>(null)
-
-  /*
-   * A recorded worktree can vanish out-of-band, and the send must stop rather than the
-   * agent silently receiving a fresh empty tree. Re-checked when the recorded path
-   * changes and whenever this session's working tree is reported as changed.
-   */
   const recordedWorktreePath = session?.worktreePath?.trim() ?? null
-  // undefined = not yet checked for this path, so a send is never blocked on an unknown.
-  const worktreeExists =
-    worktreeCheck?.path === recordedWorktreePath ? worktreeCheck.exists : undefined
-  useEffect(() => {
-    if (recordedWorktreePath === null) return
-    let cancelled = false
-    const check = () => {
-      void api
-        .checkSessionWorktree(recordedWorktreePath)
-        .then((result) => {
-          if (!cancelled) setWorktreeCheck({ path: recordedWorktreePath, exists: result.exists })
-        })
-        .catch((error: unknown) =>
-          logger.warn('Failed to check Session worktree', { error: String(error) }),
-        )
-    }
-    check()
-    const unsubscribe = api.onGitWorkingTreeChanged(({ workingPath }) => {
-      if (workingPath === recordedWorktreePath) check()
-    })
-    return () => {
-      cancelled = true
-      unsubscribe()
-    }
-  }, [recordedWorktreePath])
+  const worktreePresence = useRecordedWorktreeExists(recordedWorktreePath)
+  const worktreeExists = worktreePresence.exists
 
-  const { workspaceKind, baseRef, startFromOrigin } = resolveEffectivePlan(
+  const effectivePlan = resolveEffectivePlan(
     override,
     session,
     defaultWorkspaceKind,
@@ -125,43 +106,70 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     branches.defaultBranch,
     defaultStartFromOrigin,
   )
+  const { workspaceKind, baseRef, startFromOrigin, customBranch } = effectivePlan
+  const { existingWorkspaceId, existingWorktreePath } = resolveActiveExistingWorktree(
+    effectivePlan,
+    projectWorktrees,
+  )
 
-  const previous: SessionWorkspacePlan = { workspaceKind, baseRef, startFromOrigin }
-  /*
-   * A pick on an existing Session is a handoff the Host may refuse, for example for a submodule
-   * it cannot carry. The pick then goes back, so the row never shows a plan the Session does not
-   * have, and a toast says why, as a refused model pick does.
-   */
+  const previous: SessionWorkspacePlan = {
+    ...effectivePlan,
+    existingWorkspaceId,
+    existingWorktreePath,
+  }
   const pick = (picked: WorktreePlanOverride) => {
     if (!sessionKey) return
     writeOverride(picked)
     if (!sessionId) return
-    const pickId = beginPlanPick(sessionKey)
-    const nextPlan = resolveEffectivePlan(
-      { ...override, ...picked },
+    const latestOverride = useWorktreePlanStore.getState().bySessionId[sessionKey]
+    const resolvedNext = resolveEffectivePlan(
+      { ...latestOverride, ...picked },
       session,
       defaultWorkspaceKind,
       branches.currentBranch,
       branches.defaultBranch,
       defaultStartFromOrigin,
     )
-    const write = writeSessionWorkspacePlan(sessionId, nextPlan).catch((error: unknown) => {
-      logger.warn('Failed to hand off Session Workspace', { error: String(error) })
-      if (!(error instanceof SessionWorkspacePlanRefusal)) return
-      const rollback = refusedPickRollback({ key: sessionKey, pick: pickId, picked, previous })
-      if (rollback) setOverride(sessionKey, rollback)
-      useUIStore
-        .getState()
-        .showToast(`Could not change where this Session runs: ${error.message}`, 'error')
-    })
-    trackWorktreePlanWrite(sessionKey, write)
+    const nextPlan = {
+      ...resolvedNext,
+      ...resolveActiveExistingWorktree(resolvedNext, projectWorktrees),
+    }
+    const pickId = beginPlanPick(sessionKey, picked, previous, nextPlan)
+    void enqueueWorktreePlanWrite(sessionKey, () =>
+      writeSessionWorkspacePlan(sessionId, nextPlan).then(
+        () => confirmPlanPick(sessionKey, pickId),
+        (error: unknown) => {
+          logger.warn('Failed to hand off Session Workspace', { error: String(error) })
+          if (!(error instanceof SessionWorkspacePlanRefusal)) {
+            settlePlanPick(sessionKey, pickId)
+            return
+          }
+          const rollback = refusedPickRollback({ key: sessionKey, pick: pickId, picked, previous })
+          if (rollback) setOverride(sessionKey, rollback)
+          useUIStore
+            .getState()
+            .showToast(`Could not change where this Session runs: ${error.message}`, 'error')
+        },
+      ),
+    )
   }
 
-  const setWorkspaceKind = (mode: WorkspaceKind) => pick({ workspaceKind: mode })
-
-  const setBaseRef = (nextBaseRef: string) => pick({ baseRef: nextBaseRef.trim() || null })
-
-  const setStartFromOrigin = (next: boolean) => pick({ startFromOrigin: next })
+  const pickClearingExisting = (picked: WorktreePlanOverride) => {
+    const latest = sessionKey ? useWorktreePlanStore.getState().bySessionId[sessionKey] : undefined
+    pick({ ...picked, ...existingWorktreeClearPatch(latest) })
+  }
+  const setWorkspaceKind = (mode: WorkspaceKind) => pickClearingExisting({ workspaceKind: mode })
+  const setBaseRef = (next: string) => pickClearingExisting({ baseRef: next.trim() || null })
+  const setStartFromOrigin = (next: boolean) => pickClearingExisting({ startFromOrigin: next })
+  const setCustomBranch = (next: string | null) =>
+    pickClearingExisting({ customBranch: next?.trim() || null })
+  const selectExistingWorktree = (wt: ReusableProjectWorktree) =>
+    pick({
+      workspaceKind: 'worktree',
+      existingWorkspaceId: wt.workspaceId,
+      existingWorktreePath: wt.path,
+      customBranch: null,
+    })
 
   const loadChangeRequests = async () => {
     if (!projectPath) return
@@ -214,6 +222,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     workspaceKind,
     hasWorktree,
     baseRef,
+    existingWorkspaceId,
     ...(worktreeExists === undefined ? {} : { worktreeExists }),
   })
 
@@ -233,7 +242,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
         baseRef: forkPoint,
         sessionId: String(sessionId),
       })
-      if (result.ok) setWorktreeCheck({ path: recordedWorktreePath, exists: true })
+      if (result.ok) worktreePresence.markExists(recordedWorktreePath)
       return result.ok
     } catch (error) {
       logger.warn('Failed to recreate Session worktree', { error: String(error) })
@@ -243,7 +252,14 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
 
   // Running in the opened checkout is a real change of isolation, so it is recorded on the
   // session rather than only reflected in this row.
-  const switchToLocalMode = () => pick({ workspaceKind: 'local', baseRef, startFromOrigin })
+  const switchToLocalMode = () =>
+    pick({
+      workspaceKind: 'local',
+      baseRef,
+      startFromOrigin,
+      existingWorkspaceId: null,
+      existingWorktreePath: null,
+    })
 
   return {
     /*
@@ -252,11 +268,15 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
      * come back to carry the message and the recover/switch actions.
      */
     visible: sessionKey !== '',
-    editable: isFirstMessage && !hasWorktree && sendPlan.kind !== 'worktree-missing',
+    editable: isFirstMessage && sendPlan.kind !== 'worktree-missing',
     workspaceKind,
     baseRef,
     worktreePath: recordedWorktreePath,
     startFromOrigin,
+    customBranch,
+    existingWorkspaceId,
+    existingWorktreePath,
+    reusableWorktrees,
     branchNames: branches.names,
     branchStatus: branches.status,
     changeRequests,
@@ -264,6 +284,8 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     setWorkspaceKind,
     setBaseRef,
     setStartFromOrigin,
+    setCustomBranch,
+    selectExistingWorktree,
     loadChangeRequests,
     checkoutChangeRequest,
     recreateWorktree,

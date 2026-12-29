@@ -73,6 +73,7 @@ export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetu
           !parallel &&
           strip.editable &&
           strip.workspaceKind === 'worktree' &&
+          !strip.existingWorkspaceId &&
           section.projectPath ? (
             <WorktreePreparationChoice projectPath={section.projectPath} />
           ) : null}

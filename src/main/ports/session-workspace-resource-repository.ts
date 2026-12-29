@@ -16,6 +16,12 @@ export interface ManagedWorktreeRemovalCandidate {
   readonly workingPath: string
 }
 
+export interface ReadyManagedWorktreeMetadata {
+  readonly id: string
+  readonly workingPath: string
+  readonly lastUsedAt: number
+}
+
 /** One Session and the Workspace it is bound to, for deciding whether a worktree is in use. */
 export interface WorkspaceOccupant {
   readonly sessionId: string
@@ -69,6 +75,9 @@ export interface SessionWorkspaceResourceRepositoryShape {
     readonly ManagedWorktreeRemovalCandidate[],
     Error
   >
+  readonly listReadyManagedWorktreesForProject?: (
+    projectPath: string,
+  ) => Effect.Effect<readonly ReadyManagedWorktreeMetadata[], Error>
   readonly admitManagedWorktreeRemoval: (input: {
     readonly resourceId?: string
     readonly reservationId: string

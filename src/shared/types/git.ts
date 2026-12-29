@@ -150,6 +150,8 @@ export interface GitBranchInfo {
   readonly isCurrent: boolean
   /** True for the repository's default branch (remote HEAD target, else local main/master). */
   readonly isDefault?: boolean
+  /** Absolute path of the worktree where this branch is checked out, or null/undefined. */
+  readonly worktreePath?: string | null
   readonly isRemote: boolean
   readonly upstream: string | null
   readonly ahead: number
@@ -268,16 +270,19 @@ export type WorkspaceKind = 'local' | 'worktree'
 export const WORKSPACE_KINDS = ['local', 'worktree'] as const
 
 export interface GitWorktreeInfo {
-  /** Absolute path of the worktree checkout. */
   readonly path: string
   /** Branch checked out in the worktree, or null when detached. */
   readonly branch: string | null
-  /** Commit the worktree points at. */
   readonly head: string
-  /** True for the repository's primary (main) worktree. */
   readonly isMain: boolean
   /** Git refuses normal removal while this checkout is locked. */
   readonly locked?: boolean
+  /** True when Git reports this worktree's checkout folder is missing on disk. */
+  readonly prunable?: boolean
+  /** Managed Workspace id when recorded and ready in OpenWaggle's Host store. */
+  readonly workspaceId?: string
+  /** Last activity timestamp (ms) of Sessions bound to this managed worktree. */
+  readonly lastUsedAt?: number
 }
 
 export interface GitWorktreeListResult {
@@ -286,16 +291,9 @@ export interface GitWorktreeListResult {
 
 export type GitWorktreeCreatePayload = SchemaType<typeof gitWorktreeCreatePayloadSchema>
 
-/**
- * Whether a session's recorded Session worktree still exists on disk.
- *
- * A worktree can vanish out-of-band: removed by hand, pruned, or recorded on another
- * machine. The send must be blocked when that happens rather than the agent silently
- * getting a fresh empty worktree, so the renderer needs to ask before sending.
- */
+/** Whether a session's recorded worktree still exists on disk (guarding against out-of-band removal). */
 export interface SessionWorktreeCheck {
   readonly exists: boolean
-  /** True when a worktree path is recorded at all (local-mode sessions have none). */
   readonly recorded: boolean
 }
 

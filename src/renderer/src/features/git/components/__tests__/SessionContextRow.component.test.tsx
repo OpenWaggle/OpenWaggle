@@ -103,4 +103,35 @@ describe('SessionContextRow', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Use current checkout' }))
     expect(switchToLocalMode).toHaveBeenCalled()
   })
+
+  it('lists Previous worktree and additional Existing worktrees when reusable worktrees exist', () => {
+    const selectExistingWorktree = vi.fn()
+    const previous = {
+      workspaceId: 'ws-prev',
+      path: '/wt/repo/fix-dark-mode-aaaa1111',
+      branch: 'ow/fix-dark-mode',
+      lastUsedAt: 200,
+    }
+    const older = {
+      workspaceId: 'ws-older',
+      path: '/wt/repo/add-tests-bbbb2222',
+      branch: 'ow/add-tests',
+      lastUsedAt: 100,
+    }
+    render(
+      <SessionContextRow
+        strip={stripState({
+          reusableWorktrees: [previous, older],
+          selectExistingWorktree,
+        })}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Workspace kind: New worktree' }))
+    expect(screen.getByText('Existing worktrees')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /Previous worktree/ }))
+
+    expect(selectExistingWorktree).toHaveBeenCalledWith(previous)
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
+  })
 })

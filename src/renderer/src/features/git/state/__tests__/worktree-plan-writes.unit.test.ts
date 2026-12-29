@@ -2,6 +2,7 @@ import { SessionId } from '@shared/types/brand'
 import { describe, expect, it } from 'vitest'
 import { draftWorktreePlanKey, PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY } from '../worktree-plan-store'
 import {
+  enqueueWorktreePlanWrite,
   pendingWorktreePlanWrite,
   trackWorktreePlanWrite,
   worktreePlanKey,
@@ -89,5 +90,30 @@ describe('worktree plan writes', () => {
     expect(pendingWorktreePlanWrite('session-untouched')).toBeUndefined()
     trackWorktreePlanWrite('', Promise.resolve())
     expect(pendingWorktreePlanWrite('')).toBeUndefined()
+  })
+
+  it('serializes back-to-back writes on the same key with enqueueWorktreePlanWrite', async () => {
+    const key = 'session-serialized'
+    const order: string[] = []
+    let releaseFirst = () => {}
+
+    const first = enqueueWorktreePlanWrite(key, () => {
+      order.push('start-1')
+      return new Promise<void>((resolve) => {
+        releaseFirst = () => {
+          order.push('end-1')
+          resolve()
+        }
+      })
+    })
+    const second = enqueueWorktreePlanWrite(key, async () => {
+      order.push('start-2')
+      order.push('end-2')
+    })
+
+    expect(order).toEqual(['start-1'])
+    releaseFirst()
+    await Promise.all([first, second])
+    expect(order).toEqual(['start-1', 'end-1', 'start-2', 'end-2'])
   })
 })

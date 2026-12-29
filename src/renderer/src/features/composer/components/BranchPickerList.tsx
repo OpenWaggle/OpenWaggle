@@ -82,6 +82,7 @@ interface RefRowProps {
 function refBadge(branch: GitBranchInfo) {
   if (branch.isDefault) return { label: 'default', prominent: true } as const
   if (branch.isCurrent) return { label: 'current', prominent: false } as const
+  if (branch.worktreePath) return { label: 'worktree', prominent: false } as const
   if (branch.isRemote) return { label: 'remote', prominent: false } as const
   return null
 }

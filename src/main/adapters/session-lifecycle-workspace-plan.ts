@@ -5,13 +5,17 @@ import {
   type ProjectLifecycleCommand,
   type SessionLifecycleCommand,
 } from '@shared/types/session-lifecycle'
-import { sessionWorktreeBranchForId } from '@shared/utils/worktree'
 import * as Effect from 'effect/Effect'
 import { SessionLifecyclePreparationError } from '../errors'
 import type { PrepareSessionLifecycleInput } from '../ports/session-lifecycle-preparation-service'
 import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-repository'
-import { resolveWorkspaceWorktreePath } from '../services/git/session-worktree-path'
 import { platformPath } from '../platform/platform-services'
+import {
+  newWorktreeWorkspacePlan,
+  type PrepareLifecycleWorkspacePlanOptions,
+} from './session-lifecycle-new-worktree-plan'
+
+export type { PrepareLifecycleWorkspacePlanOptions }
 
 interface SourceRow {
   /** Null for a Chat, which belongs to no project (ADR 0076). */
@@ -229,8 +233,12 @@ export function prepareLifecycleWorkspacePlan(
   input: PrepareSessionLifecycleInput,
   root: LifecycleRoot,
   definition: ResolvedAgentDefinitionSnapshot | undefined,
-  defaultStartFromOrigin?: boolean,
+  defaultStartFromOriginOrOptions?: boolean | PrepareLifecycleWorkspacePlanOptions,
 ) {
+  const options: PrepareLifecycleWorkspacePlanOptions =
+    typeof defaultStartFromOriginOrOptions === 'boolean'
+      ? { defaultStartFromOrigin: defaultStartFromOriginOrOptions }
+      : (defaultStartFromOriginOrOptions ?? {})
   const command = input.request.command
   const projectPath = root.rootPath
   // A Chat's Workspace is the Chat folder its preparation makes, never one of a project's.
@@ -252,25 +260,13 @@ export function prepareLifecycleWorkspacePlan(
     })
   }
   if (selection.mode === 'new-worktree') {
-    const startFromOrigin =
-      'startFromOrigin' in selection && selection.startFromOrigin !== undefined
-        ? selection.startFromOrigin
-        : defaultStartFromOrigin
-    return Effect.succeed<SessionLifecycleWorkspacePlan>({
-      mode: 'provisioned',
-      workspace: {
-        id: input.identities.workspaceId,
-        projectPath,
-        kind: 'managed-worktree',
-        workingPath: resolveWorkspaceWorktreePath(projectPath, input.identities.workspaceId),
-        lifecycleState: 'pending',
-        worktreeBranch: sessionWorktreeBranchForId(input.identities.workspaceId),
-        ...('baseRef' in selection && selection.baseRef
-          ? { worktreeBaseRef: selection.baseRef }
-          : {}),
-        ...(startFromOrigin !== undefined ? { worktreeStartFromOrigin: startFromOrigin } : {}),
-      },
-    })
+    return newWorktreeWorkspacePlan(
+      command,
+      selection,
+      projectPath,
+      input.identities.workspaceId,
+      options,
+    )
   }
   if (selection.mode === 'current') return currentWorkspacePlan(sql, input, projectPath)
   return localWorkspacePlan(sql, projectPath, input.identities.workspaceId)

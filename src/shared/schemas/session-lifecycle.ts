@@ -12,6 +12,7 @@ import {
   SESSION_LIFECYCLE_OPERATIONS,
 } from '@shared/types/session-lifecycle'
 import { THINKING_LEVELS } from '@shared/types/settings'
+import { isValidGitBranchName } from '@shared/utils/worktree'
 import { sessionAttachmentIdsSchema } from './session-attachment'
 import {
   sessionInputIdSchema,
@@ -29,10 +30,16 @@ export const specializationSchema = Schema.Struct({
   agentDefinitionName: Schema.optionalKey(sessionInputIdSchema),
 })
 
+const worktreeBranchNameSchema = sessionInputItemTextSchema.pipe(
+  Schema.check(Schema.makeFilter(isValidGitBranchName)),
+)
+
 const newWorktreeSchema = Schema.Struct({
   mode: Schema.Literal('new-worktree'),
   baseRef: Schema.optionalKey(sessionInputItemTextSchema),
   startFromOrigin: Schema.optionalKey(Schema.Boolean),
+  branch: Schema.optionalKey(worktreeBranchNameSchema),
+  folderHint: Schema.optionalKey(sessionInputItemTextSchema),
 })
 
 export const launchWorkspaceSchema = Schema.Union([

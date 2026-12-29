@@ -9,7 +9,9 @@ import type {
 } from '../../ports/agent-kernel-service'
 import type { BrowserPreviewAutomationServiceShape } from '../../ports/browser-preview-automation-service'
 import type { InlineVisualizationServiceShape } from '../../ports/inline-visualization-service'
+import type { SessionTitleGeneratorShape } from '../../ports/session-title-generator'
 import type { TerminalServiceShape } from '../../ports/terminal-service'
+import type { SettingsServiceShape } from '../../services/settings-service'
 import type { WorkspacePreparationServiceShape } from '../../ports/workspace-preparation-service'
 import type { McpConnectionPool } from '../mcp/pool/mcp-connection-pool-api'
 import { runPiSession } from './agent-kernel/classic-run'
@@ -202,6 +204,8 @@ export function runPiAgentKernel(
     readonly docs: OpenWaggleDocsToolServices
     /** The Host's MCP connection pool, which keeps the Session's servers across Runs. */
     readonly mcpPool: McpConnectionPool
+    readonly settings?: SettingsServiceShape
+    readonly titleGenerator?: SessionTitleGeneratorShape
   },
 ) {
   // A Session's MCP connections stay warm while it has a Run and close 5 minutes after its last.
@@ -220,7 +224,12 @@ function runPiAgentKernelTurn(
     const launchReporter = createWorktreeLaunchReporter(originalInput)
     const { projectPath, executionPath, preparedEnvironment } = yield* prepareActionWorkspace(
       launchReporter.runInput,
-      { workspaces: dependencies.projectActions.workspaces, preparation: dependencies.preparation },
+      {
+        workspaces: dependencies.projectActions.workspaces,
+        preparation: dependencies.preparation,
+        ...(dependencies.settings ? { settings: dependencies.settings } : {}),
+        ...(dependencies.titleGenerator ? { titleGenerator: dependencies.titleGenerator } : {}),
+      },
     )
     const input = yield* withLegacyMcpServerNames(originalInput, projectPath)
     const [, visualizationDirectory, scratchDirectory, extensionFactories, docsBundlePath] =
@@ -270,35 +279,23 @@ function runPiAgentKernelTurn(
       ...movedChatFolderSystemPrompt(input.session),
     ]
     launchReporter.reportTaskStarting(executionPath)
+    const runContext = {
+      ...dependencies.runtimeExtensionIsolation,
+      workingPath: executionPath,
+      preparedEnvironment,
+      sessionsExtensionFactory,
+      extensionFactories,
+      ...(visualizationDirectory ? { visualizationDirectory } : {}),
+      ...(scratchDirectory ? { scratchDirectory } : {}),
+      ...browserPreviewResources,
+      systemPromptAppendices,
+      trustedExtensionFactories,
+    }
     return yield* Effect.tryPromise({
       try: () =>
         hasWaggleRunOptions(input)
-          ? runPiWaggle({
-              ...input,
-              ...dependencies.runtimeExtensionIsolation,
-              workingPath: executionPath,
-              preparedEnvironment,
-              sessionsExtensionFactory,
-              extensionFactories,
-              ...(visualizationDirectory ? { visualizationDirectory } : {}),
-              ...(scratchDirectory ? { scratchDirectory } : {}),
-              ...browserPreviewResources,
-              systemPromptAppendices,
-              trustedExtensionFactories,
-            })
-          : runPiSession({
-              ...input,
-              ...dependencies.runtimeExtensionIsolation,
-              workingPath: executionPath,
-              preparedEnvironment,
-              sessionsExtensionFactory,
-              extensionFactories,
-              ...(visualizationDirectory ? { visualizationDirectory } : {}),
-              ...(scratchDirectory ? { scratchDirectory } : {}),
-              ...browserPreviewResources,
-              systemPromptAppendices,
-              trustedExtensionFactories,
-            }),
+          ? runPiWaggle({ ...input, ...runContext })
+          : runPiSession({ ...input, ...runContext }),
       catch: toAgentKernelError,
     })
   })
