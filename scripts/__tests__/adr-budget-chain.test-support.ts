@@ -256,4 +256,8 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // modules within main's 5,408 budget; `host-node.bytes` crosses one 64 KiB quantum after #810
   // and #811 filled the previous ceiling (measured 9,767,920 vs 9,764,864).
   { name: 'main.startup.host-node.bytes', from: 9_764_864, to: 9_830_400 },
+  // Inline visualizations Phase 1 (#806, ADR 0111): deferring InlineVisualization and its outcome
+  // reporting off the chat-surface and initial boot chunks keeps initial bytes, chat-ready counts,
+  // and total renderer assets unchanged while dropping chat-surface by two quanta.
+  { name: 'renderer.chat-surface.bytes', from: 942_080, to: 933_888 },
 ]
