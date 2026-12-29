@@ -80,8 +80,8 @@ export interface SidebarSectionFold {
 function SidebarSectionTitle({ label, count }: { readonly label: string; readonly count: number }) {
   return (
     <>
-      <span>{label}</span>
-      <span className="font-medium text-text-muted tracking-normal">{count}</span>
+      <span className="min-w-0 truncate">{label}</span>
+      <span className="shrink-0 font-medium text-text-muted tracking-normal">{count}</span>
     </>
   )
 }

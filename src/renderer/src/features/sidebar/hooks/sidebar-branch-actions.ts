@@ -1,5 +1,4 @@
-import type { SupportedModelId } from '@shared/types/brand'
-import { SessionBranchId, SessionId, SessionNodeId } from '@shared/types/brand'
+import { SessionId, type SupportedModelId } from '@shared/types/brand'
 import type {
   SessionBranch,
   SessionSummary,
@@ -7,8 +6,6 @@ import type {
   SessionWorkspaceSelection,
 } from '@shared/types/session'
 import type { useNavigate } from '@tanstack/react-router'
-import { sessionModelActionableAfterReload } from '@/features/chat/lib'
-import { useBranchSummaryStore, useChatStore } from '@/features/chat/state'
 import { useComposerStore } from '@/features/composer/state'
 import {
   beginBranchArchive,
@@ -18,8 +15,8 @@ import {
 import { refreshAfterCommittedSessionMutation } from '@/queries/committed-session-refresh'
 import { attempt } from '@/shared/lib/async-outcome'
 import { api } from '@/shared/lib/ipc'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { sessionOperationFailureMessage } from '@/shared/lib/session-operation-failure'
-import { errorMessage } from './sidebar-action-utils'
 
 type Navigate = ReturnType<typeof useNavigate>
 
@@ -42,85 +39,19 @@ interface SidebarBranchActionDeps {
   readonly isOnSidebarPage: () => boolean
 }
 
-function navigateToSessionBranch(
-  deps: SidebarBranchActionDeps,
-  sessionId: string,
-  branch: SessionBranch,
-) {
-  const targetBranchId = String(branch.id)
-  const headNodeId = branch.headNodeId ? String(branch.headNodeId) : null
-
-  void deps.navigate({
-    to: '/sessions/$sessionId',
-    params: { sessionId },
-    search: (previous) => {
-      const { node: _node, ...rest } = previous
-      return headNodeId
-        ? { ...rest, branch: targetBranchId, node: headNodeId }
-        : { ...rest, branch: targetBranchId }
-    },
-  })
-
-  return { headNodeId, targetBranchId }
-}
-
-function refreshBranchWorkspace(
-  deps: SidebarBranchActionDeps,
-  sessionId: SessionId,
-  branchId: string,
-  nodeId: SessionNodeId,
-) {
-  void deps.refreshSessionWorkspace(sessionId, {
-    branchId: SessionBranchId(branchId),
-    nodeId,
-  })
-}
-
-async function switchSessionBranch(
-  deps: SidebarBranchActionDeps,
-  sessionId: string,
-  branch: SessionBranch,
-) {
-  const targetSessionId = SessionId(sessionId)
-  try {
-    const detail =
-      useChatStore.getState().sessionById.get(targetSessionId) ??
-      (await api.getSessionDetail(targetSessionId))
-    const targetModel = await sessionModelActionableAfterReload(
-      detail,
-      detail?.executionModel ?? deps.defaultModel,
-    )
-    if (!targetModel) {
-      deps.showToast('Select a model before switching branches.')
-      return
-    }
-    const { headNodeId, targetBranchId } = navigateToSessionBranch(deps, sessionId, branch)
-
-    useBranchSummaryStore.getState().clearPrompt()
-    if (deps.activeSessionId) deps.clearDraftBranchForSession(deps.activeSessionId)
-    deps.clearDraftBranchForSession(targetSessionId)
-    useChatStore.getState().setActiveSession(targetSessionId)
-
-    if (!headNodeId) return
-
-    const targetNodeId = SessionNodeId(headNodeId)
-    try {
-      await api.navigateSessionTree(targetSessionId, targetModel, targetNodeId, {
-        summarize: false,
-      })
-    } finally {
-      refreshBranchWorkspace(deps, targetSessionId, targetBranchId, targetNodeId)
-    }
-  } catch (error) {
-    deps.showToast(sessionOperationFailureMessage('Failed to switch session branch', error))
-  }
-}
+const loadBranchSwitch = () => import('./sidebar-branch-switch')
 
 function navigateToMainBranchAfterArchive(deps: SidebarBranchActionDeps, sessionId: string) {
   const session = deps.sessions.find((item) => String(item.id) === sessionId)
   const mainBranch = session?.branches?.find((branch) => branch.isMain)
   if (mainBranch) {
-    void switchSessionBranch(deps, sessionId, mainBranch)
+    void loadBranchSwitch().then(({ switchSessionBranch }) =>
+      switchSessionBranch(
+        { ...deps, formatFailure: sessionOperationFailureMessage },
+        sessionId,
+        mainBranch,
+      ),
+    )
     return
   }
 
@@ -150,7 +81,7 @@ async function rereadBranches(deps: SidebarBranchActionDeps, sessionId: SessionI
   try {
     await deps.refreshAfterSessionMutation(sessionId)
   } catch (error) {
-    deps.showToast(`Failed to refresh sessions: ${errorMessage(error)}`)
+    deps.showToast(`Failed to refresh sessions: ${ipcErrorMessage(error)}`)
   }
 }
 
@@ -178,10 +109,10 @@ async function settleBranchChange(
       )
     } catch (error) {
       // The Host made the change; only what follows it here failed.
-      deps.showToast(`Failed to refresh sessions: ${errorMessage(error)}`)
+      deps.showToast(`Failed to refresh sessions: ${ipcErrorMessage(error)}`)
     }
   } else {
-    deps.showToast(`${change.failure}: ${errorMessage(sent.error)}`)
+    deps.showToast(`${change.failure}: ${ipcErrorMessage(sent.error)}`)
     await rereadBranches(deps, change.sessionId)
   }
   change.end()
@@ -237,7 +168,13 @@ export function createSidebarBranchActions(deps: SidebarBranchActionDeps) {
       )
     },
     select: (sessionId: string, branch: SessionBranch) => {
-      void switchSessionBranch(deps, sessionId, branch)
+      void loadBranchSwitch().then(({ switchSessionBranch }) =>
+        switchSessionBranch(
+          { ...deps, formatFailure: sessionOperationFailureMessage },
+          sessionId,
+          branch,
+        ),
+      )
     },
     toggle: (sessionId: SessionId, collapsed: boolean) => {
       const end = beginBranchesCollapse(sessionId, collapsed)

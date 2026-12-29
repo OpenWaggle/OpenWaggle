@@ -339,7 +339,8 @@
     }
   }
 
-  body.right-sidebar-resizing {
+  body.right-sidebar-resizing,
+  body.left-sidebar-resizing {
     cursor: col-resize;
     user-select: none;
   }

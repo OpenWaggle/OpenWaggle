@@ -9,7 +9,7 @@ import {
 } from '@/features/sessions/state'
 import { refreshArchivedSessions } from '@/queries/archived-sessions'
 import { refreshAfterCommittedSessionMutation } from '@/queries/committed-session-refresh'
-import { errorMessage } from './sidebar-action-utils'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 
 /** Live reads and moves for leaving a session that was archived or deleted while open. */
 export interface SidebarRemovalNavigation {
@@ -109,7 +109,7 @@ async function reloadAfterFailedRemoval(
       useSessionStore.getState().refreshCatalogSessions(sessionIds),
     ])
   } catch (error) {
-    deps.showToast(`Failed to refresh sessions: ${errorMessage(error)}`)
+    deps.showToast(`Failed to refresh sessions: ${ipcErrorMessage(error)}`)
   }
 }
 
@@ -150,7 +150,7 @@ export async function removeSession<A>(deps: SessionRemovalDeps, removal: Sessio
   const removedIds = withCatalogWorkers([sessionId])
   const endRemoval = beginSessionRemoval(removedIds, removal.verb)
   const fail = (error: unknown) => {
-    deps.showToast(`Failed to ${removal.verb} session: ${errorMessage(error)}`)
+    deps.showToast(`Failed to ${removal.verb} session: ${ipcErrorMessage(error)}`)
   }
   try {
     leaveRemovedActiveSession(deps, sessionId, removedIds)
@@ -172,7 +172,7 @@ export async function removeSession<A>(deps: SessionRemovalDeps, removal: Sessio
       )
     } catch (error) {
       const done = removal.verb === 'archive' ? 'Archived' : 'Deleted'
-      deps.showToast(`${done}, but could not finish cleaning up: ${errorMessage(error)}`)
+      deps.showToast(`${done}, but could not finish cleaning up: ${ipcErrorMessage(error)}`)
     }
     // A reader who reopened it meanwhile, as with Back, leaves it too now that it is gone.
     leaveRemovedActiveSession(deps, sessionId, removedIds)

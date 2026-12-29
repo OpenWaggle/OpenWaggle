@@ -6,14 +6,14 @@ function getServerSnapshot() {
 
 export function useMediaQuery(query: string) {
   function subscribe(callback: () => void) {
-    if (typeof window === 'undefined') return () => {}
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => {}
     const mediaQueryList = window.matchMedia(query)
     mediaQueryList.addEventListener('change', callback)
     return () => mediaQueryList.removeEventListener('change', callback)
   }
 
   function getSnapshot() {
-    if (typeof window === 'undefined') return false
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false
     return window.matchMedia(query).matches
   }
 
