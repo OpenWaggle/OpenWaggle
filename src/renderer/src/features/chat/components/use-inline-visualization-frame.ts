@@ -88,7 +88,9 @@ export function useInlineVisualizationFrame(input: {
         interactionSessionId: input.interactionSessionId,
         capability: capabilityRef,
         brokerPending: brokerPendingRef,
-        onBootstrap: controls.bootstrapped,
+        onBootstrap: () => {
+          controls.bootstrapped(ping)
+        },
         onReady: () => {
           controls.readyReceived(ping)
         },

@@ -25,22 +25,35 @@ function sourceKey(sessionId: string, sourcePath: string) {
   return `${sessionId}\u0000${sourcePath}`
 }
 
-/**
- * Summarizes a source the protocol just served, only while statistics are on. The summary is
- * keyed by Session and path, so a later report finds the source it describes; the newest wins.
- */
-export function rememberInlineVisualizationSource(input: {
+function remember(input: {
   readonly sessionId: string
   readonly sourcePath: string
   readonly contents: string
 }) {
-  if (!isUsageStatisticsEnabled()) return
   const key = sourceKey(input.sessionId, input.sourcePath)
   rememberedSources.delete(key)
   rememberedSources.set(key, summarizeVisualizationSource(input.contents))
   if (rememberedSources.size > MAX_REMEMBERED_SOURCES) {
     const oldest = rememberedSources.keys().next()
     if (!oldest.done) rememberedSources.delete(oldest.value)
+  }
+}
+
+/**
+ * Summarizes a source the protocol just served, only while statistics are on. The summary is
+ * keyed by Session and path, so a later report finds the source it describes; the newest wins.
+ * Never throws: the visualization is served whether or not its summary could be kept.
+ */
+export function rememberInlineVisualizationSource(input: {
+  readonly sessionId: string
+  readonly sourcePath: string
+  readonly contents: string
+}) {
+  try {
+    if (isUsageStatisticsEnabled()) remember(input)
+  } catch {
+    // OpenWaggle's own measurement code failed: a fixed message, never the source or its path.
+    reportError(new Error('Inline visualization source summary failed'), 'application')
   }
 }
 

@@ -29,6 +29,37 @@ function isFromVisualizationTree(
   return false
 }
 
+const WEB_SOCKET_PAGE_PROTOCOLS: Readonly<Record<string, string>> = {
+  'ws:': 'http:',
+  'wss:': 'https:',
+}
+
+/** `ws:` and `wss:` belong to the page origin of `http:` and `https:` (a dev server's HMR socket). */
+function pageProtocolOf(protocol: string) {
+  return WEB_SOCKET_PAGE_PROTOCOLS[protocol] ?? protocol
+}
+
+/**
+ * Whether a request goes to the app's own origin: the app document's scheme and host, or the dev
+ * server's host with its HMR socket. A destroyed page, a page with no URL and a URL that does not
+ * parse have no origin.
+ */
+function isAppOriginRequest(webContents: WebContents, requestUrl: string) {
+  if (webContents.isDestroyed()) return false
+  try {
+    const app = new URL(webContents.getURL())
+    const request = new URL(requestUrl)
+    return (
+      app.host !== '' &&
+      pageProtocolOf(request.protocol) === pageProtocolOf(app.protocol) &&
+      request.host === app.host
+    )
+  } catch {
+    // A URL that does not parse names no origin, so nothing is exempt.
+    return false
+  }
+}
+
 export function installInlineVisualizationNavigationGuard(webContents: WebContents) {
   const reachesLocalNetwork = createLocalNetworkRequestCheck()
   const visualizationFrames = new Set<string>()
@@ -93,7 +124,14 @@ export function installInlineVisualizationNavigationGuard(webContents: WebConten
       callback({ cancel: true })
       return
     }
-    if (!isFromVisualizationTree(details.frame, visualizationFrames)) {
+    // Electron 45 attributes a dedicated worker's requests to a frame, but a request with none
+    // (a shared or service worker's) cannot be tied to a visualization: while the window shows any,
+    // it fails closed, except for the app's own origin.
+    const isFrameless = !details.frame
+    const checked = isFrameless
+      ? visualizationFrames.size > 0 && !isAppOriginRequest(webContents, details.url)
+      : isFromVisualizationTree(details.frame, visualizationFrames)
+    if (!checked) {
       callback({ cancel: false })
       return
     }

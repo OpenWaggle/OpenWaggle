@@ -119,7 +119,7 @@ describe('Inline visualization measurement in the window main process (ADR 0111)
         error_categories: ['null-property-read'],
         libraries: ['d3'],
         cdn_hosts: ['cdn.jsdelivr.net'],
-        packages: ['d3@7.9.0'],
+        packages: ['d3'],
         provider: 'anthropic',
         model: 'claude-opus-4-7',
         skill_version: '1',
@@ -193,6 +193,38 @@ describe('Inline visualization measurement in the window main process (ADR 0111)
     expect(error).toMatchObject({ message: 'Inline visualization measurement failed' })
     expect(error).not.toHaveProperty('cause')
     recordMock.mockReset()
+  })
+})
+
+describe('a failed source summary', () => {
+  beforeEach(() => {
+    recordMock.mockReset()
+    reportErrorMock.mockReset()
+    enabledMock.mockReturnValue(true)
+    forgetRememberedInlineVisualizationSourcesForTests()
+  })
+
+  it('still serves the visualization and reports a fixed message to Sentry', async () => {
+    readSource = async () => ({
+      status: 'loaded',
+      contents: '<p id="marker">Q3 revenue for ACME</p>',
+      sizeBytes: 40,
+    })
+    enabledMock.mockImplementation(() => {
+      throw new Error('ACME-SECRET /Users/someone/project')
+    })
+
+    const response = await serve('session-summary-fails', '/Users/someone/secret.html')
+
+    expect(response.status).toBe(200)
+    expect(await response.text()).toContain('id="marker"')
+    expect(reportErrorMock).toHaveBeenCalledTimes(1)
+    const [error, origin] = reportErrorMock.mock.calls[0] ?? []
+    expect(origin).toBe('application')
+    expect(error).toMatchObject({ message: 'Inline visualization source summary failed' })
+    expect(error).not.toHaveProperty('cause')
+    expect(JSON.stringify([error, origin])).not.toContain('ACME-SECRET')
+    enabledMock.mockReturnValue(true)
   })
 })
 

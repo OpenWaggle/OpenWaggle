@@ -72,12 +72,12 @@ describe('classifyVisualizationError', () => {
       'not-a-function',
     ],
     [
-      'the ResizeObserver warning',
+      'the ResizeObserver warning, which the frame runtime drops and which has no category',
       failure({
         errorType: 'unknown',
         message: 'ResizeObserver loop completed with undelivered notifications.',
       }),
-      'resize-observer-loop',
+      'other',
     ],
     [
       'a refused request',
@@ -206,7 +206,7 @@ describe('visualizationShownProperties', () => {
     expect(properties).toMatchObject({
       libraries: ['d3'],
       cdn_hosts: ['cdn.jsdelivr.net'],
-      packages: ['d3@7.9.0'],
+      packages: ['d3'],
       provider: 'anthropic',
       model: 'claude-opus-4-7',
     })

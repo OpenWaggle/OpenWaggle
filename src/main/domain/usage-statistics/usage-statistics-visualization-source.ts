@@ -1,7 +1,7 @@
 /**
  * What a visualization's own source says about it, reduced to published values (ADR 0111): which
- * known libraries it uses, which CDN hosts it loads from, and which public packages and exact
- * versions it names in CDN URLs. The source is read here, in the window's main process, when the
+ * known libraries it uses, which CDN hosts it loads from, and which known packages it names in
+ * CDN URLs (never a version). The source is read here, in the window's main process, when the
  * visualization protocol serves it, and never leaves it: only these fixed names do. A library, a
  * host or a package that is not on a published list is `other` or left out, so a page cannot name
  * anything private through them.
@@ -10,17 +10,18 @@ import {
   USAGE_STATISTICS_MAX_LIST_ITEMS,
   USAGE_STATISTICS_VISUALIZATION_CDN_HOSTS,
   type USAGE_STATISTICS_VISUALIZATION_LIBRARIES,
+  type USAGE_STATISTICS_VISUALIZATION_PACKAGES,
 } from '@shared/usage-statistics/contract'
-import { usageStatisticsFieldError } from '@shared/usage-statistics/validation'
 
 type VisualizationLibrary = (typeof USAGE_STATISTICS_VISUALIZATION_LIBRARIES)[number]
 type VisualizationCdnHost = (typeof USAGE_STATISTICS_VISUALIZATION_CDN_HOSTS)[number]
+type VisualizationPackage = (typeof USAGE_STATISTICS_VISUALIZATION_PACKAGES)[number]
 
 export interface VisualizationSourceSummary {
   readonly libraries: readonly VisualizationLibrary[]
   readonly cdnHosts: readonly VisualizationCdnHost[]
-  /** `name` or `name@version`, as `package-list` fields accept them. */
-  readonly packages: readonly string[]
+  /** Known CDN package names, without a version; any other package is `other`. */
+  readonly packages: readonly VisualizationPackage[]
 }
 
 const OTHER = 'other'
@@ -29,7 +30,6 @@ const MAX_SCANNED_CHARACTERS = 1_048_576
 const SCOPED_PACKAGE_SEGMENTS = 2
 /** cdnjs: `/ajax/libs/<name>/<version>/...`, so the package starts at the third segment. */
 const CDNJS_PACKAGE_SEGMENT = 2
-const PACKAGE_ITEM_SPEC = { kind: 'package-list' } as const
 
 /**
  * How a source uses a library: its global in a call or member access, or an attribute it reads.
@@ -71,44 +71,52 @@ const LIBRARY_USAGE: readonly (readonly [Exclude<VisualizationLibrary, 'other'>,
   ['Prism', /\bPrism\.[a-z]/u],
 ]
 
-/** CDN package names (lowercase, as the CDN lists them) and the library global each one defines. */
-const PACKAGE_LIBRARIES: ReadonlyMap<string, Exclude<VisualizationLibrary, 'other'>> = new Map([
-  ['d3', 'd3'],
-  ['chart.js', 'Chart'],
-  ['plotly.js', 'Plotly'],
-  ['plotly.js-dist', 'Plotly'],
-  ['plotly.js-dist-min', 'Plotly'],
-  ['mermaid', 'mermaid'],
-  ['sortablejs', 'Sortable'],
-  ['sortable', 'Sortable'],
-  ['leaflet', 'L'],
-  ['maplibre-gl', 'maplibregl'],
-  ['three', 'THREE'],
-  ['three.js', 'THREE'],
-  ['lucide', 'lucide'],
-  ['lucide-static', 'lucide'],
-  ['echarts', 'echarts'],
-  ['highcharts', 'Highcharts'],
-  ['vega-embed', 'vegaEmbed'],
-  ['animejs', 'anime'],
-  ['gsap', 'gsap'],
-  ['p5', 'p5'],
-  ['p5.js', 'p5'],
-  ['katex', 'katex'],
-  ['marked', 'marked'],
-  ['highlight.js', 'hljs'],
-  ['papaparse', 'Papa'],
-  ['jquery', 'jQuery'],
-  ['react', 'React'],
-  ['vue', 'Vue'],
-  ['alpinejs', 'Alpine'],
-  ['matter-js', 'Matter'],
-  ['konva', 'Konva'],
-  ['mathjs', 'math'],
-  ['dayjs', 'dayjs'],
-  ['moment', 'moment'],
-  ['prismjs', 'Prism'],
-])
+/**
+ * The library global each published CDN package defines. Typed by the published package list, so
+ * a package cannot be added here without being published (and the other way round).
+ */
+const PACKAGE_LIBRARY_BY_NAME: Readonly<
+  Record<Exclude<VisualizationPackage, 'other'>, Exclude<VisualizationLibrary, 'other'>>
+> = {
+  d3: 'd3',
+  'chart.js': 'Chart',
+  'plotly.js': 'Plotly',
+  'plotly.js-dist': 'Plotly',
+  'plotly.js-dist-min': 'Plotly',
+  mermaid: 'mermaid',
+  sortablejs: 'Sortable',
+  sortable: 'Sortable',
+  leaflet: 'L',
+  'maplibre-gl': 'maplibregl',
+  three: 'THREE',
+  'three.js': 'THREE',
+  lucide: 'lucide',
+  'lucide-static': 'lucide',
+  echarts: 'echarts',
+  highcharts: 'Highcharts',
+  'vega-embed': 'vegaEmbed',
+  animejs: 'anime',
+  gsap: 'gsap',
+  p5: 'p5',
+  'p5.js': 'p5',
+  katex: 'katex',
+  marked: 'marked',
+  'highlight.js': 'hljs',
+  papaparse: 'Papa',
+  jquery: 'jQuery',
+  react: 'React',
+  vue: 'Vue',
+  alpinejs: 'Alpine',
+  'matter-js': 'Matter',
+  konva: 'Konva',
+  mathjs: 'math',
+  dayjs: 'dayjs',
+  moment: 'moment',
+  prismjs: 'Prism',
+}
+const PACKAGE_LIBRARIES: ReadonlyMap<string, Exclude<VisualizationLibrary, 'other'>> = new Map(
+  Object.entries(PACKAGE_LIBRARY_BY_NAME),
+)
 
 const KNOWN_HOSTS: ReadonlyMap<string, VisualizationCdnHost> = new Map(
   USAGE_STATISTICS_VISUALIZATION_CDN_HOSTS.filter((host) => host !== OTHER).map((host) => [
@@ -122,7 +130,6 @@ const TAG_PATTERN = /<(script|link)\b([^>]*)>/giu
 const URL_ATTRIBUTE_PATTERN = /\b(?:src|href)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>]+))/iu
 const MODULE_IMPORT_PATTERN =
   /\b(?:from|import)\s*\(?\s*["']((?:https?:)?\/\/[^"'\s]+)["']|@import\s+(?:url\(\s*)?["']?((?:https?:)?\/\/[^"')\s]+)/giu
-const EXACT_VERSION_PATTERN = /^v?(\d+(?:\.\d+){0,2}(?:-[0-9a-z.]+)?)$/iu
 const ESM_BUILD_PREFIX_PATTERN = /^v\d+$/u
 /** esm.sh serves GitHub and JSR sources under these prefixes: not npm packages. */
 const ESM_NON_NPM_PREFIXES: ReadonlySet<string> = new Set(['gh', 'jsr', 'pr'])
@@ -159,7 +166,7 @@ function hostOf(url: URL) {
   return url.hostname.toLowerCase().replace(/\.$/u, '')
 }
 
-/** The package and optional exact version in `segments`: `d3@7.9.0`, or `@scope/name@1`. */
+/** The lowercase package name in `segments`, version dropped: `d3@7.9.0` is `d3`, `@scope/name@1` is `scope/name`. */
 function packageOf(segments: readonly string[]) {
   const [first, second] = segments
   if (first === undefined || first === '') return null
@@ -170,10 +177,7 @@ function packageOf(segments: readonly string[]) {
   }
   const at = nameAndVersion.lastIndexOf('@')
   const bareName = at > 0 ? nameAndVersion.slice(0, at) : nameAndVersion
-  const version = at > 0 ? EXACT_VERSION_PATTERN.exec(nameAndVersion.slice(at + 1))?.[1] : undefined
-  const name = (scoped ? `${first.slice(1)}/${bareName}` : bareName).toLowerCase()
-  const item = version === undefined ? name : `${name}@${version.toLowerCase()}`
-  return usageStatisticsFieldError(PACKAGE_ITEM_SPEC, [item]) === undefined ? { name, item } : null
+  return (scoped ? `${first.slice(1)}/${bareName}` : bareName).toLowerCase()
 }
 
 function pathSegments(url: URL) {
@@ -199,10 +203,14 @@ function packageOfCdnUrl(url: URL) {
   if (host === 'unpkg.com') return packageOf(segments)
   if (ESM_HOSTS.has(host)) return packageOfEsmPath(segments)
   if (host === 'cdnjs.cloudflare.com' && segments[0] === 'ajax' && segments[1] === 'libs') {
-    const [name, version] = segments.slice(CDNJS_PACKAGE_SEGMENT)
-    return name === undefined ? null : packageOf([`${name}@${version ?? ''}`])
+    const name = segments[CDNJS_PACKAGE_SEGMENT]
+    return name === undefined ? null : packageOf([name])
   }
   return null
+}
+
+function isKnownPackage(name: string): name is Exclude<VisualizationPackage, 'other'> {
+  return PACKAGE_LIBRARIES.has(name)
 }
 
 function unique<T>(items: Iterable<T>) {
@@ -223,15 +231,15 @@ export function summarizeVisualizationSource(source: string) {
     if (usage.test(scanned)) libraries.add(library)
   }
   const hosts = new Set<VisualizationCdnHost>()
-  const packages = new Set<string>()
+  const packages = new Set<VisualizationPackage>()
   for (const value of [...urls.scripts, ...urls.resources]) {
     const url = parsedUrl(value)
     if (url === null) continue
     const host = hostOf(url)
     hosts.add(KNOWN_HOSTS.get(host) ?? OTHER)
     const named = packageOfCdnUrl(url)
-    if (named !== null) packages.add(named.item)
-    const library = named === null ? undefined : PACKAGE_LIBRARIES.get(named.name)
+    const library = named === null ? undefined : PACKAGE_LIBRARIES.get(named)
+    if (named !== null) packages.add(isKnownPackage(named) ? named : OTHER)
     if (library !== undefined) libraries.add(library)
     if (library === undefined && scriptUrls.has(value)) libraries.add(OTHER)
   }

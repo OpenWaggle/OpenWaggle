@@ -43,7 +43,7 @@ interface FrameMessageContext {
   readonly brokerPending: { current: boolean }
   /** The frame's first message: its runtime is alive, and the page is still loading. */
   readonly onBootstrap: () => void
-  /** The runtime says the page has parsed, or answers a heartbeat. */
+  /** The runtime says the page has parsed (`DOMContentLoaded`); a heartbeat answer is not this. */
   readonly onReady: () => void
   /** Any message the runtime authenticated: the frame is still running. */
   readonly onAlive: () => void
@@ -92,6 +92,7 @@ const frameMessageSchema = Schema.Union([
     capability: Schema.String.pipe(Schema.check(SchemaCheck.minLength(MIN_CAPABILITY_LENGTH))),
   }),
   capabilityMessage('ready', {}),
+  capabilityMessage('pong', {}),
   capabilityMessage('open-link', { url: Schema.String }),
   capabilityMessage('follow-up', {
     prompt: Schema.String,
@@ -210,6 +211,9 @@ function handleBrokeredMessage(message: BrokeredMessage, context: FrameMessageCo
     .with(`${MESSAGE_PREFIX}ready`, () => {
       context.onReady()
       context.sendTheme()
+    })
+    .with(`${MESSAGE_PREFIX}pong`, () => {
+      // The answer to a heartbeat: `onAlive` already counted it.
     })
     .with(`${MESSAGE_PREFIX}open-link`, (link) => {
       openLink(link.url, context)

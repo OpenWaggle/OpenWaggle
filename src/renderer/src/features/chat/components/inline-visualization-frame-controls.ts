@@ -126,7 +126,9 @@ export function createFrameControls(
       })
       callbacks.onUnavailable(reason)
     },
-    bootstrapped: liveness.bootstrapped,
+    bootstrapped: (ping: () => void) => {
+      liveness.bootstrapped(ping)
+    },
     readyReceived: (ping: () => void) => {
       if (liveness.ready(ping)) reportInlineVisualizationDiagnostics({ kind: 'ready', instanceId })
     },

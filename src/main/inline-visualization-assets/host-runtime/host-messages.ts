@@ -57,7 +57,8 @@ export function listenToHost(
     if (!isObject(data)) return
     const type = field(data, 'type')
     if (type === 'openwaggle:inline-visualization:health-check') {
-      options.post('openwaggle:inline-visualization:ready')
+      // Not `ready`: that means the page parsed, and a page waiting on a slow script answers too.
+      options.post('openwaggle:inline-visualization:pong')
       return
     }
     if (type === 'openwaggle:inline-visualization:theme') {

@@ -72,7 +72,10 @@ export interface InlineVisualizationDownloadInput {
 export interface InlineVisualizationFrameError {
   /** A thrown error, an unhandled rejection, a resource that failed to load, or a refused request. */
   readonly kind: 'script-error' | 'unhandled-rejection' | 'load-failed' | 'request-refused'
-  /** Before the fragment finished its first render, or after the person interacted with it. */
+  /**
+   * `load` until the frame sees its first trusted pointer, key or touch event, `interaction` after
+   * it. It does not say whether the first render finished: a late error on a timer is still `load`.
+   */
   readonly phase: 'load' | 'interaction'
   /** The built-in error constructor name (`TypeError`, ...) or `unknown`. */
   readonly errorType: string

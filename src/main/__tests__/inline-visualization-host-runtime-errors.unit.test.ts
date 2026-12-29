@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { withPatchedProperties } from './inline-visualization-frame-patches.test-harness'
 import { RuntimeElement, runtimeHarness } from './inline-visualization-host-runtime.test-harness'
 
 const FRAME_ERROR = 'openwaggle:inline-visualization:frame-error'
@@ -201,5 +202,71 @@ describe('inline visualization host runtime size reporting', () => {
     expect(
       messagesOfType(postedMessages, RESIZE).map((message) => Reflect.get(message ?? {}, 'height')),
     ).toEqual([0, 400, 450])
+  })
+})
+
+describe('inline visualization host runtime error reporting under patched built-ins', () => {
+  const tampered = () => {
+    throw new Error('tampered')
+  }
+
+  it('still reports errors, rejections, resources and policy violations', () => {
+    const { dispatchWindowEvent, postedMessages, Element } = runtimeHarness()
+
+    withPatchedProperties(
+      [
+        [Set.prototype, 'has', tampered],
+        [Set.prototype, 'add', tampered],
+        [RegExp.prototype, 'test', tampered],
+        [String.prototype, 'slice', tampered],
+      ],
+      () => {
+        dispatchWindowEvent('error', {
+          message: 'Uncaught ReferenceError: foo is not defined',
+          lineno: 3,
+          colno: 4,
+          error: new ReferenceError('foo is not defined'),
+        })
+        dispatchWindowEvent('error', {
+          message: 'ResizeObserver loop completed with undelivered notifications.',
+        })
+        dispatchWindowEvent('unhandledrejection', { reason: new RangeError('too far') })
+        dispatchWindowEvent('error', {
+          target: new Element('script', { src: `https://cdn.example.com/${'a'.repeat(600)}.js` }),
+        })
+        dispatchWindowEvent('securitypolicyviolation', {
+          blockedURI: 'https://blocked.example.com/x.js',
+          effectiveDirective: 'script-src-elem',
+        })
+      },
+    )
+
+    expect(messagesOfType(postedMessages, FRAME_ERROR)).toEqual([
+      expect.objectContaining({ kind: 'script-error', errorType: 'ReferenceError', line: 3 }),
+      expect.objectContaining({ kind: 'unhandled-rejection', errorType: 'RangeError' }),
+      expect.objectContaining({ kind: 'load-failed', url: expect.stringMatching(/^https:/u) }),
+      expect.objectContaining({
+        kind: 'request-refused',
+        url: 'https://blocked.example.com/x.js',
+      }),
+    ])
+    const [, , resource] = messagesOfType(postedMessages, FRAME_ERROR)
+    expect(Reflect.get(resource ?? {}, 'url')).toHaveLength(500)
+  })
+
+  it('still tells a resource from a script error after the fragment replaces Element', () => {
+    const { dispatchWindowEvent, postedMessages, Element, runtimeWindow } = runtimeHarness()
+
+    Reflect.set(runtimeWindow, 'Element', class NotAnElement {})
+    dispatchWindowEvent('error', {
+      target: new Element('img', { src: 'https://cdn.example.com/a.png' }),
+    })
+
+    expect(messagesOfType(postedMessages, FRAME_ERROR)).toEqual([
+      expect.objectContaining({
+        kind: 'load-failed',
+        message: 'Failed to load img: https://cdn.example.com/a.png',
+      }),
+    ])
   })
 })

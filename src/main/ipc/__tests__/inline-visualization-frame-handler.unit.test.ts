@@ -142,6 +142,17 @@ describe('inline visualization frame handlers (ADR 0111)', () => {
     expect(recordOutcomeMock).not.toHaveBeenCalled()
   })
 
+  it('names the outcome field that failed, not the release field an outcome does not have', async () => {
+    const outcome = { sessionId: 's', sourcePath: '/a.html', ready: true, errors: [], model: 5 }
+
+    await expect(
+      Effect.runPromise(handler('visualizations:unregister-frame')({ sender }, { outcome })),
+    ).rejects.toThrow(/outcome\.model/u)
+    await expect(
+      Effect.runPromise(handler('visualizations:unregister-frame')({ sender }, { outcome })),
+    ).rejects.not.toThrow(/frameId/u)
+  })
+
   it('reports a malformed registration to Sentry with a fixed message', async () => {
     await expect(
       Effect.runPromise(

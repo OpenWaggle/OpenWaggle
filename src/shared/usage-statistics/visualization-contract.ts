@@ -38,7 +38,11 @@ export const USAGE_STATISTICS_VISUALIZATION_FAILURE_KINDS = [
   'load-failed',
   'request-refused',
 ] as const
-/** `InlineVisualizationFrameError['phase']`: before the first render, or while it was used. */
+/**
+ * `InlineVisualizationFrameError['phase']`: `load` until the frame sees its first trusted pointer,
+ * key or touch event, `interaction` after it. A script that fails later on its own timer is still
+ * `load` until the person has used the page.
+ */
 export const USAGE_STATISTICS_VISUALIZATION_PHASES = ['load', 'interaction'] as const
 /** The built-in error constructors a failure may name; any other name is `other`. */
 export const USAGE_STATISTICS_VISUALIZATION_ERROR_TYPES = [
@@ -55,15 +59,14 @@ export const USAGE_STATISTICS_VISUALIZATION_ERROR_TYPES = [
 ] as const
 /**
  * What a failure was, decided on the machine from the error's text, which never leaves it: a
- * name that was not defined, a property read on `null`, a value that was not a function, the
- * browser's harmless `ResizeObserver` warning, a request the host refused, a module that failed
+ * name that was not defined, a property read on `null`, a value that was not a function, a
+ * request the host refused, a module that failed
  * to import, another resource that failed to load, an API only Codex provides, or anything else.
  */
 export const USAGE_STATISTICS_VISUALIZATION_ERROR_CATEGORIES = [
   'undefined-global',
   'null-property-read',
   'not-a-function',
-  'resize-observer-loop',
   'refused-request',
   'failed-import',
   'failed-resource',
@@ -115,6 +118,49 @@ export const USAGE_STATISTICS_VISUALIZATION_LIBRARIES = [
   'Prism',
   'other',
 ] as const
+/**
+ * CDN package names (lowercase, as the CDN lists them) of the libraries above, as found in a CDN
+ * path on the machine. A package that is not on this list is `other`, and no version is kept: the
+ * name alone says which library, and a free `name@version` could carry any text a page chose.
+ */
+export const USAGE_STATISTICS_VISUALIZATION_PACKAGES = [
+  'alpinejs',
+  'animejs',
+  'chart.js',
+  'd3',
+  'dayjs',
+  'echarts',
+  'gsap',
+  'highcharts',
+  'highlight.js',
+  'jquery',
+  'katex',
+  'konva',
+  'leaflet',
+  'lucide',
+  'lucide-static',
+  'maplibre-gl',
+  'marked',
+  'matter-js',
+  'mathjs',
+  'mermaid',
+  'moment',
+  'p5',
+  'p5.js',
+  'papaparse',
+  'plotly.js',
+  'plotly.js-dist',
+  'plotly.js-dist-min',
+  'prismjs',
+  'react',
+  'sortable',
+  'sortablejs',
+  'three',
+  'three.js',
+  'vega-embed',
+  'vue',
+  'other',
+] as const
 /** CDN and font hosts a visualization loaded from; any other host is `other`. */
 export const USAGE_STATISTICS_VISUALIZATION_CDN_HOSTS = [
   'cdn.jsdelivr.net',
@@ -134,7 +180,6 @@ export const USAGE_STATISTICS_VISUALIZATION_CDN_HOSTS = [
 ] as const
 
 const IDENTIFIER = { kind: 'identifier' } as const satisfies UsageStatisticsFieldSpec
-const PACKAGE_LIST = { kind: 'package-list' } as const satisfies UsageStatisticsFieldSpec
 
 function enumField(values: readonly string[]) {
   return { kind: 'enum', values } satisfies UsageStatisticsFieldSpec
@@ -162,7 +207,7 @@ export function visualizationShownFields() {
     error_categories: enumListField(USAGE_STATISTICS_VISUALIZATION_ERROR_CATEGORIES),
     libraries: enumListField(USAGE_STATISTICS_VISUALIZATION_LIBRARIES),
     cdn_hosts: enumListField(USAGE_STATISTICS_VISUALIZATION_CDN_HOSTS),
-    packages: PACKAGE_LIST,
+    packages: enumListField(USAGE_STATISTICS_VISUALIZATION_PACKAGES),
     provider: IDENTIFIER,
     model: IDENTIFIER,
     skill_version: enumField(USAGE_STATISTICS_VISUALIZE_SKILL_VERSIONS),

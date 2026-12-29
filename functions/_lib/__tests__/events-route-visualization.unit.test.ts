@@ -1,3 +1,4 @@
+import { USAGE_STATISTICS_VISUALIZATION_PACKAGES } from '../../../src/shared/usage-statistics/contract'
 import { describe, expect, it } from 'vitest'
 import { onlyEntry, send } from './events-test-support'
 import { eventsBody, MemoryKeyValueStore, runFinished, YESTERDAY } from './test-support'
@@ -28,7 +29,7 @@ describe('POST /api/v1/events visualization.shown (ADR 0111)', () => {
           error_categories: ['null-property-read', 'refused-request'],
           libraries: ['d3', 'other'],
           cdn_hosts: ['cdn.jsdelivr.net', 'other'],
-          packages: ['d3@7.9.0', 'chart.js', 'scope/name@1.2'],
+          packages: ['d3', 'chart.js', 'other'],
           provider: 'anthropic',
           model: 'claude-opus-4-7',
         }),
@@ -49,8 +50,8 @@ describe('POST /api/v1/events visualization.shown (ADR 0111)', () => {
         ['visualization.shown', 'failure_kinds', 'script-error', 1],
         ['visualization.shown', 'error_categories', 'null-property-read', 1],
         ['visualization.shown', 'libraries', 'd3', 1],
-        ['visualization.shown', 'packages', 'd3@7.9.0', 1],
-        ['visualization.shown', 'packages', 'scope/name@1.2', 1],
+        ['visualization.shown', 'packages', 'd3', 1],
+        ['visualization.shown', 'packages', 'other', 1],
         ['visualization.shown', 'skill_version', '1', 3],
         ['visualization.shown', 'provider', 'anthropic', 1],
         ['visualization.shown', 'model', 'claude-opus-4-7', 1],
@@ -92,6 +93,14 @@ describe('POST /api/v1/events visualization.shown (ADR 0111)', () => {
     ['a URL in the packages', { packages: ['https://cdn.example.com/x.js'] }, 'packages'],
     ['a path in the packages', { packages: ['../../etc/passwd'] }, 'packages'],
     ['a package with a range version', { packages: ['d3@^7.0.0'] }, 'packages'],
+    ['a published package with an exact version', { packages: ['d3@7.9.0'] }, 'packages'],
+    ['a public package that is not published', { packages: ['left-pad'] }, 'packages'],
+    ['a scoped private package name', { packages: ['acme/secret-sdk@1.0.0'] }, 'packages'],
+    [
+      'the ResizeObserver category, which the app no longer sends',
+      { error_categories: ['resize-observer-loop'] },
+      'error_categories',
+    ],
     ['a skill version that is not published', { skill_version: '99' }, 'skill_version'],
     ['an end reason without an ended frame', { end_reason: 'navigated' }, 'end_reason'],
     [
@@ -102,7 +111,7 @@ describe('POST /api/v1/events visualization.shown (ADR 0111)', () => {
     ['a repeated list item', { phases: ['load', 'load'] }, 'phases'],
     [
       'more than 32 packages',
-      { packages: Array.from({ length: 33 }, (_, i) => `pkg${String(i)}`) },
+      { packages: USAGE_STATISTICS_VISUALIZATION_PACKAGES.slice(0, 33) },
       'packages',
     ],
   ])('drops an event with %s', async (_label, properties, field) => {

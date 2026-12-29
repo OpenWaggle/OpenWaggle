@@ -32,7 +32,7 @@ type RequestListener = (details: unknown, callback: (response: { cancel: boolean
 const APP_URL = 'openwaggle://app/index.html'
 const VISUALIZATION_URL = 'openwaggle-visualization://frame-12345678/document'
 
-function guardedWebContents() {
+function guardedWebContents(appUrl = APP_URL) {
   const events = new EventEmitter()
   const mainFrame: { framesInSubtree: FakeFrame[] } = { framesInSubtree: [] }
   const onBeforeRequest = vi.fn<(listener: RequestListener) => void>()
@@ -43,6 +43,8 @@ function guardedWebContents() {
         return fromPartial<WebContents>({})
       },
       mainFrame: fromPartial(mainFrame),
+      isDestroyed: () => false,
+      getURL: () => appUrl,
       session: fromPartial({ webRequest: { onBeforeRequest } }),
     }),
   )
@@ -169,6 +171,70 @@ describe('the request guard for inline visualizations', () => {
     expect(await cancelled(listener, { url: 'https://localhost/', frame: extension })).toBe(false)
     expect(await cancelled(listener, { url: 'http://127.0.0.1:1/' })).toBe(false)
     expect(resolve).not.toHaveBeenCalled()
+  })
+
+  describe('a request that no frame is attributed to', () => {
+    function registerVisualization(harness: ReturnType<typeof guardedWebContents>) {
+      const visualization = frame('t', VISUALIZATION_URL, frame('m', APP_URL, null))
+      frames.set('7:t', visualization)
+      harness.mainFrame.framesInSubtree = [visualization]
+      harness.events.emit('did-frame-navigate', {}, VISUALIZATION_URL, 200, 'OK', false, 7, 't')
+    }
+
+    it.each([
+      ['null', null],
+      ['undefined', undefined],
+    ])(
+      'is refused when it reaches the local network and its frame is %s',
+      async (_name, noFrame) => {
+        const harness = guardedWebContents()
+        registerVisualization(harness)
+
+        for (const url of [
+          'https://127.0.0.1:9/',
+          'http://localhost:9222/json',
+          'https://intranet.example.com/',
+        ]) {
+          const details = { url, resourceType: 'xhr', webContentsId: 1, frame: noFrame }
+          const refused = await new Promise<boolean>((done) => {
+            harness.listener(details, (response) => done(response.cancel))
+          })
+          expect(refused, url).toBe(true)
+        }
+      },
+    )
+
+    it('reaches the public web while the window shows a visualization', async () => {
+      const harness = guardedWebContents()
+      registerVisualization(harness)
+
+      expect(await cancelled(harness.listener, { url: 'https://cdn.example.com/w.js' })).toBe(false)
+      expect(await cancelled(harness.listener, { url: 'data:text/plain,x' })).toBe(false)
+    })
+
+    it('reaches the app document origin', async () => {
+      const harness = guardedWebContents('openwaggle://app/index.html')
+      registerVisualization(harness)
+
+      expect(await cancelled(harness.listener, { url: 'openwaggle://app/assets/index.js' })).toBe(
+        false,
+      )
+    })
+
+    it('reaches the dev server and its HMR socket, and no other local port', async () => {
+      const harness = guardedWebContents('http://localhost:5173/')
+      registerVisualization(harness)
+
+      expect(await cancelled(harness.listener, { url: 'http://localhost:5173/src/main.tsx' })).toBe(
+        false,
+      )
+      expect(await cancelled(harness.listener, { url: 'ws://localhost:5173/?token=abc' })).toBe(
+        false,
+      )
+      expect(await cancelled(harness.listener, { url: 'http://localhost:9222/json' })).toBe(true)
+      expect(await cancelled(harness.listener, { url: 'http://127.0.0.1:5173/' })).toBe(true)
+      expect(await cancelled(harness.listener, { url: 'https://localhost:5173/' })).toBe(true)
+    })
   })
 
   it('does not look at visualization host assets or data and blob URLs', async () => {

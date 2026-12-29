@@ -39,6 +39,9 @@ function dispatchBootstrap(frame: HTMLIFrameElement, capability = CAPABILITY) {
   dispatchProtocol(frame, 'openwaggle:inline-visualization:bootstrap', capability)
 }
 
+function dispatchPong(frame: HTMLIFrameElement) {
+  dispatchProtocol(frame, 'openwaggle:inline-visualization:pong')
+}
 function dispatchReady(frame: HTMLIFrameElement) {
   dispatchBootstrap(frame)
   dispatchProtocol(frame, 'openwaggle:inline-visualization:ready')
@@ -173,7 +176,7 @@ describe('InlineVisualization health checks', () => {
     for (let beat = 0; beat < 6; beat += 1) {
       act(() => {
         vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS)
-        dispatchProtocol(frame, 'openwaggle:inline-visualization:ready')
+        dispatchPong(frame)
       })
     }
 

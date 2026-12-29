@@ -11,7 +11,7 @@
 import {
   USAGE_STATISTICS_ERROR_TUNNEL_PATH,
   USAGE_STATISTICS_ORIGIN,
-} from '../usage-statistics/contract'
+} from '../usage-statistics/endpoints'
 
 /** Placeholder DSN; the endpoint swaps in the real Sentry DSN server-side. */
 export const ERROR_REPORTING_PLACEHOLDER_DSN = 'https://openwaggle@openwaggle.ai/1'

@@ -15,16 +15,10 @@ import {
   visualizationShownOptionalFields,
 } from './visualization-contract'
 
+export * from './endpoints'
 export * from './visualization-contract'
 
 export const USAGE_STATISTICS_SCHEMA_VERSION = 1
-
-/** Origin that serves the statistics endpoint, the error-report tunnel and the website. */
-export const USAGE_STATISTICS_ORIGIN = 'https://openwaggle.ai'
-export const USAGE_STATISTICS_EVENTS_PATH = '/api/v1/events'
-export const USAGE_STATISTICS_ERROR_TUNNEL_PATH = '/api/v1/errors'
-export const USAGE_STATISTICS_WEB_PATH = '/api/v1/web'
-export const USAGE_STATISTICS_SNAPSHOT_PATH = '/api/v1/snapshot'
 
 /**
  * Upper bound on events in one request; the app batches below it. One completed day is at most
@@ -152,8 +146,6 @@ export type UsageStatisticsFieldSpec =
   | { readonly kind: 'enum-list'; readonly values: readonly string[] }
   | { readonly kind: 'identifier' }
   | { readonly kind: 'identifier-list' }
-  /** Public package names with an optional exact version: `d3@7.9.0`, `chart.js`, `scope/name@1.2`. */
-  | { readonly kind: 'package-list' }
   | { readonly kind: 'integer'; readonly min: number; readonly max: number }
   | { readonly kind: 'version' }
 

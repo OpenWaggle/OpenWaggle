@@ -39,13 +39,16 @@ const LOCAL_IPV4_NETWORKS = [
 
 /**
  * IPv6 networks refused whole: unspecified, loopback and the deprecated IPv4-compatible block
- * (`::/96`), unique local, link local, multicast, and the ranges a translator may route to IPv4
- * without checking (local-use NAT64 `64:ff9b:1::/48`, Teredo `2001::/32`).
+ * (`::/96`), IPv4-translated (`::ffff:0:0:0/96`), unique local, deprecated site local, link local,
+ * multicast, and the ranges a translator may route to IPv4 without checking (local-use NAT64
+ * `64:ff9b:1::/48`, Teredo `2001::/32`).
  */
 const LOCAL_IPV6_NETWORKS = [
   '::/96',
+  '::ffff:0:0:0/96',
   'fc00::/7',
   'fe80::/10',
+  'fec0::/10',
   'ff00::/8',
   '64:ff9b:1::/48',
   '2001::/32',
@@ -183,7 +186,7 @@ export function isIpAddressLiteral(host: string) {
 /**
  * Whether an IP address literal is the person's computer or local network: loopback, `0/8`,
  * private, carrier-grade NAT, link local, benchmark and `224/3` multicast and reserved IPv4; and
- * the IPv6 local ranges, plus the IPv4 address that IPv4-mapped, NAT64 and 6to4 addresses carry.
+ * the IPv6 local ranges (unique local, link local, site local, translated), plus the IPv4 address that IPv4-mapped, NAT64 and 6to4 addresses carry.
  * Brackets and an IPv6 zone id are accepted. A text that is not an IP address is answered `true`:
  * an address that cannot be read is not known to be public.
  */

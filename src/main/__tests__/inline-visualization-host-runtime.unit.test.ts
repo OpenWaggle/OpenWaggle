@@ -28,6 +28,26 @@ describe('inline visualization host runtime', () => {
     )
   })
 
+  it('answers a trusted heartbeat with a pong while the page is still parsing, never with ready', () => {
+    const {
+      dispatchHostMessage,
+      dispatchSyntheticHostMessage,
+      dispatchWindowEvent,
+      postedMessages,
+    } = runtimeHarness()
+    const types = () => postedMessages.map((message) => Reflect.get(message ?? {}, 'type'))
+
+    dispatchSyntheticHostMessage({ type: 'openwaggle:inline-visualization:health-check' })
+    expect(types()).not.toContain('openwaggle:inline-visualization:pong')
+
+    dispatchHostMessage({ type: 'openwaggle:inline-visualization:health-check' })
+
+    expect(types()).toContain('openwaggle:inline-visualization:pong')
+    expect(types()).not.toContain('openwaggle:inline-visualization:ready')
+    dispatchWindowEvent('DOMContentLoaded')
+    expect(types()).toContain('openwaggle:inline-visualization:ready')
+  })
+
   it('accepts Escape dismissal only from a trusted keyboard event', () => {
     const { dispatchWindowEvent, postedMessages } = runtimeHarness()
     dispatchWindowEvent('keydown', { key: 'Escape', isTrusted: false })

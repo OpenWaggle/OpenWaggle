@@ -46,7 +46,7 @@ export interface HostMessagePayload {
   readonly height?: number
   readonly reason?: string
   readonly message?: string
-  /** For `frame-error`: what went wrong, and whether the person had used the fragment yet. */
+  /** For `frame-error`: what went wrong, and `phase`: `load` until the first trusted pointer, key or touch event, then `interaction`. */
   readonly kind?: string
   readonly phase?: 'load' | 'interaction'
   readonly errorType?: string

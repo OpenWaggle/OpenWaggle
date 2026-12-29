@@ -15,7 +15,7 @@ describe('the GUI observations file with visualizations (ADR 0111)', () => {
       properties: {
         outcome: 'errors',
         failure_kinds: ['script-error'],
-        packages: ['d3@7.9.0'],
+        packages: ['d3'],
         skill_version: '1',
       },
     })

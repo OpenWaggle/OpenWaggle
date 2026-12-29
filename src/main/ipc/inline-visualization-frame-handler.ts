@@ -2,7 +2,7 @@ import { safeDecodeUnknown } from '@shared/schema'
 import {
   inlineVisualizationDownloadInputSchema,
   inlineVisualizationFrameRegisterInputSchema,
-  inlineVisualizationFrameUnregisterInputSchema,
+  decodeInlineVisualizationUnregisterInput,
 } from '@shared/schemas/inline-visualization'
 import * as Effect from 'effect/Effect'
 import { decodeInlineVisualizationDownload } from '../application/inline-visualization-download'
@@ -85,7 +85,7 @@ export function registerInlineVisualizationFrameHandlers() {
   )
   typedHandle('visualizations:unregister-frame', (event, input: unknown) =>
     Effect.gen(function* () {
-      const decoded = safeDecodeUnknown(inlineVisualizationFrameUnregisterInputSchema, input)
+      const decoded = decodeInlineVisualizationUnregisterInput(input)
       if (!decoded.success) return yield* Effect.fail(new Error(decoded.issues.join('; ')))
       // The same call carries the outcome of a visualization that stopped being shown (ADR 0111),
       // so the preload needs no method of its own.

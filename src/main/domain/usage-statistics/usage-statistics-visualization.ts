@@ -21,7 +21,6 @@ import type { VisualizationSourceSummary } from './usage-statistics-visualizatio
 
 type VisualizationErrorType = (typeof USAGE_STATISTICS_VISUALIZATION_ERROR_TYPES)[number]
 
-const RESIZE_OBSERVER_LOOP = /ResizeObserver loop/iu
 const CODEX_ONLY_API = /\b(?:codex|openai)\b/iu
 const MODULE_IMPORT_FAILURE =
   /dynamically imported module|importing a module script failed|failed to resolve module specifier|cannot use import statement|unexpected token 'export'/iu
@@ -36,7 +35,6 @@ export function classifyVisualizationError(
   error: Pick<InlineVisualizationFrameError, 'kind' | 'errorType' | 'message' | 'url'>,
 ) {
   if (error.kind === 'request-refused') return 'refused-request'
-  if (RESIZE_OBSERVER_LOOP.test(error.message)) return 'resize-observer-loop'
   if (CODEX_ONLY_API.test(error.message) && error.kind !== 'load-failed') return 'codex-only-api'
   if (error.kind === 'load-failed') {
     return SCRIPT_URL.test(error.url ?? '') ? 'failed-import' : 'failed-resource'

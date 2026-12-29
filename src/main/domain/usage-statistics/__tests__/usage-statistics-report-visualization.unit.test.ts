@@ -49,7 +49,7 @@ describe('Usage statistics day report with visualizations (ADR 0111)', () => {
         properties: {
           outcome: 'ok',
           libraries: ['d3'],
-          packages: ['d3@7.9.0'],
+          packages: ['d3'],
           skill_version: '1',
         },
       },
