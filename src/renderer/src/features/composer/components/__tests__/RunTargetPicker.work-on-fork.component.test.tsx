@@ -133,6 +133,6 @@ describe('RunTargetPicker fork pull request branch', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Run target: pr-8-patch' }))
     fireEvent.click(screen.getByRole('button', { name: /^develop/ }))
 
-    expect(screen.getByRole('button', { name: 'Run target: develop' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Run target: From develop' })).toBeInTheDocument()
   })
 })
