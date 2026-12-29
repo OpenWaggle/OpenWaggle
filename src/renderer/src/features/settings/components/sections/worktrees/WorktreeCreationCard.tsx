@@ -213,13 +213,15 @@ function WorktreesDirectoryRow() {
   )
 }
 
-/** Default workspace mode, remote-tip, branch naming, and storage folder for new Session worktrees. */
+/** Default workspace mode, remote-tip, fast checkout, branch naming, and storage folder. */
 export function WorktreeCreationCard() {
   const modeId = useId()
   const mode = usePreferencesStore((state) => state.settings.defaultWorkspaceKind)
   const setMode = usePreferencesStore((state) => state.setDefaultWorkspaceKind)
   const startFromOrigin = usePreferencesStore((state) => state.settings.newWorktreesStartFromOrigin)
   const setStartFromOrigin = usePreferencesStore((state) => state.setNewWorktreesStartFromOrigin)
+  const fastCheckout = usePreferencesStore((state) => state.settings.fastWorktreeCheckout)
+  const setFastCheckout = usePreferencesStore((state) => state.setFastWorktreeCheckout)
   return (
     <section
       aria-label="Creation and branches"
@@ -267,6 +269,24 @@ export function WorktreeCreationCard() {
           onCheckedChange={(enabled) => {
             void setStartFromOrigin(enabled).catch((error: unknown) =>
               logSettingsError('the default worktree remote setting', error),
+            )
+          }}
+        />
+      </div>
+      <div className="flex items-start justify-between gap-4 border-t border-border pt-3">
+        <div className="flex flex-col gap-0.5">
+          <span className="text-xs font-medium text-text-primary">Fast worktree checkout</span>
+          <span className="text-xs leading-5 text-text-tertiary">
+            Clones clean tracked files with copy-on-write on APFS and pre-warms a clean worktree.
+            Falls back to standard Git checkout when unavailable.
+          </span>
+        </div>
+        <ToggleSwitch
+          label="Fast worktree checkout"
+          checked={fastCheckout}
+          onCheckedChange={(enabled) => {
+            void setFastCheckout(enabled).catch((error: unknown) =>
+              logSettingsError('the fast worktree checkout setting', error),
             )
           }}
         />

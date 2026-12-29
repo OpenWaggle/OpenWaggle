@@ -6,12 +6,13 @@ import type {
 } from '@shared/types/git'
 import { availableCpuCount, osPlatform } from '../platform/platform-info'
 import { isGitRepository, runGit } from './run-git'
-import { WITHOUT_LFS_DOWNLOADS } from './workspace-handoff-lfs-downloads'
 import {
+  buildWorktreeAddArgs,
   runWorktreeAddWithLazyPrune,
   verifyExistingBranchWithLazyPrune,
   worktreePathExists,
 } from './worktree-add'
+import { tryFastApfsWorktreeAdd } from './worktree-fast-checkout'
 import {
   asWorktreeMutation,
   runWorktreeGit,
@@ -45,7 +46,7 @@ export function defaultCheckoutWorkers(
     : '0'
 }
 
-async function resolveCheckoutWorkerArgs(projectPath: string, signal?: AbortSignal) {
+export async function resolveCheckoutWorkerArgs(projectPath: string, signal?: AbortSignal) {
   const configured = await runWorktreeGit(
     projectPath,
     ['config', '--get', 'checkout.workers'],
@@ -74,32 +75,42 @@ function lfsBytesOf(
   return handoff === undefined ? Promise.resolve(null) : handoff.giveNewWorktreeLfsBytes(created)
 }
 
-function buildWorktreeAddArgs(input: {
-  readonly createsBranch: boolean
-  readonly branch: string
+async function runWorktreeAddWithOptionalFastCheckout(input: {
+  readonly projectPath: string
   readonly worktreePath: string
+  readonly branch: string
   readonly baseRef: string
+  readonly targetCommit: string
+  readonly createsBranch: boolean
+  readonly existedBefore: boolean
   readonly checkoutWorkerArgs: readonly string[]
   readonly options: WorktreeCreateOptions
+  readonly pruneState: { pruned: boolean }
 }) {
-  const progressArgs = input.options.onCheckoutProgress ? ['--no-quiet'] : []
-  const addArgs = input.createsBranch
-    ? [
-        'worktree',
-        'add',
-        ...progressArgs,
-        '--no-track',
-        '-b',
-        input.branch,
-        input.worktreePath,
-        input.baseRef,
-      ]
-    : ['worktree', 'add', ...progressArgs, input.worktreePath, input.branch]
-  return [
-    ...(input.options.withoutLfsDownloads ? WITHOUT_LFS_DOWNLOADS : []),
-    ...input.checkoutWorkerArgs,
-    ...addArgs,
-  ]
+  const canFastCheckout =
+    input.options.fastCheckout &&
+    input.createsBranch &&
+    !input.existedBefore &&
+    !input.options.withoutLfsDownloads
+  const fastResult = canFastCheckout ? await tryFastApfsWorktreeAdd(input) : null
+  if (fastResult) return fastResult
+  return runWorktreeAddWithLazyPrune({
+    projectPath: input.projectPath,
+    worktreePath: input.worktreePath,
+    branch: input.branch,
+    createsBranch: input.createsBranch,
+    existedBefore: input.existedBefore,
+    args: buildWorktreeAddArgs({
+      createsBranch: input.createsBranch,
+      branch: input.branch,
+      worktreePath: input.worktreePath,
+      baseRef: input.baseRef,
+      checkoutWorkerArgs: input.checkoutWorkerArgs,
+      options: input.options,
+    }),
+    options: input.options,
+    pruneState: input.pruneState,
+  })
 }
 
 async function createGitWorktreeUnlocked(
@@ -152,20 +163,15 @@ async function createGitWorktreeUnlocked(
 
   const createsBranch = branchExists.code !== 0
   options.onBranch?.(createsBranch)
-  const result = await runWorktreeAddWithLazyPrune({
+  const result = await runWorktreeAddWithOptionalFastCheckout({
     projectPath,
     worktreePath,
     branch,
+    baseRef,
+    targetCommit: verifyBase.stdout.trim(),
     createsBranch,
     existedBefore,
-    args: buildWorktreeAddArgs({
-      createsBranch,
-      branch,
-      worktreePath,
-      baseRef,
-      checkoutWorkerArgs,
-      options,
-    }),
+    checkoutWorkerArgs,
     options,
     pruneState,
   })

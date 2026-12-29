@@ -1,5 +1,4 @@
 import type { GitWorktreeInfo } from '@shared/types/git'
-import type { Settings } from '@shared/types/settings'
 import type {
   WorktreeCleanupFailure,
   WorktreeInventory,
@@ -16,11 +15,16 @@ import {
 import { GitWorktreeService } from '../ports/git-worktree-service'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
 import { WorktreeSpaceService } from '../ports/worktree-space-service'
-import { managedWorktreeRoots } from '../services/git/session-worktree-path'
+import { isWarmPoolWorktreePath, managedWorktreeRoots } from '../services/git/session-worktree-path'
 import { SettingsService } from '../services/settings-service'
 import { yieldToHostForeground } from './host-background-turn'
 import { listRetainedPreparation } from './retained-workspace-preparation'
-import { readGitState, readSubmoduleRefusal, submoduleCheckPermits } from './worktree-inventory-git'
+import {
+  knownProjectPaths,
+  readGitState,
+  readSubmoduleRefusal,
+  submoduleCheckPermits,
+} from './worktree-inventory-git'
 import {
   createCanonicalizer,
   gatherWorktreeUsageFacts,
@@ -44,17 +48,6 @@ interface ListedRepository {
   readonly canonicalMain: string
   readonly opened: boolean
   readonly worktrees: readonly GitWorktreeInfo[]
-}
-
-function knownProjectPaths(settings: Settings, managedProjects: readonly string[]) {
-  const path = platformPath()
-  const raw = [
-    ...(settings.projectPath ? [settings.projectPath] : []),
-    ...settings.recentProjects,
-    ...Object.keys(settings.projectDisplayNames),
-    ...managedProjects,
-  ]
-  return [...new Set(raw.map((candidate) => path.resolve(candidate)))]
 }
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -139,7 +132,9 @@ function inventoryCandidates(
       managedWorktreeRoots(undefined, configuredWorktreesRoot).map(canonical),
     )
     const linked = repositories.flatMap((repository) =>
-      repository.worktrees.filter((wt) => !wt.isMain).map((worktree) => ({ repository, worktree })),
+      repository.worktrees
+        .filter((wt) => !wt.isMain && !isWarmPoolWorktreePath(wt.path))
+        .map((worktree) => ({ repository, worktree })),
     )
     const resolved = await Promise.all(
       linked.map(async ({ repository, worktree }) => {
@@ -174,8 +169,10 @@ function readCleanupFailures(
     )
     for (const { projectPath, workspaces } of results) {
       for (const { path: workspacePath, ...failure } of workspaces) {
-        const key = yield* Effect.promise(() => canonical(workspacePath))
-        failures.set(key, { projectPath, ...failure })
+        failures.set(yield* Effect.promise(() => canonical(workspacePath)), {
+          projectPath,
+          ...failure,
+        })
       }
     }
     return failures

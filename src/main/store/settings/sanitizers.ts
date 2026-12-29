@@ -122,6 +122,11 @@ export const resolveNewWorktreesStartFromOrigin = storedOr(
   DEFAULT_SETTINGS.newWorktreesStartFromOrigin,
 )
 
+export const resolveFastWorktreeCheckout = storedOr(
+  storedBooleanSchema,
+  DEFAULT_SETTINGS.fastWorktreeCheckout,
+)
+
 export const resolveBrowserLinkTarget = storedOr(
   fields.browserLinkTarget,
   DEFAULT_SETTINGS.browserLinkTarget,

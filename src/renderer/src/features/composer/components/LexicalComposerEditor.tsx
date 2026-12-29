@@ -22,6 +22,7 @@ import { SyncPlugin } from './plugins/SyncPlugin'
 
 interface LexicalComposerEditorProps {
   onSubmit: (text: string) => void
+  onSubmitInBackground?: (text: string) => void
   onEscape?: () => void
   disabled?: boolean
   placeholder: string
@@ -55,6 +56,7 @@ const COMPOSER_EDITOR_EXTENSION = defineExtension({
 
 export function LexicalComposerEditor({
   onSubmit,
+  onSubmitInBackground,
   onEscape,
   disabled,
   placeholder,
@@ -88,7 +90,11 @@ export function LexicalComposerEditor({
       <HistoryPlugin />
       <ComposerAutoFocusPlugin />
       <EditablePlugin {...(disabled === undefined ? {} : { disabled })} />
-      <KeyboardPlugin onSubmit={onSubmit} {...(onEscape === undefined ? {} : { onEscape })} />
+      <KeyboardPlugin
+        onSubmit={onSubmit}
+        {...(onSubmitInBackground === undefined ? {} : { onSubmitInBackground })}
+        {...(onEscape === undefined ? {} : { onEscape })}
+      />
       <SyncPlugin />
       <SlashCommandPlugin />
       <AutoResizePlugin />

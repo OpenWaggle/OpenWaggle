@@ -1,4 +1,6 @@
+import type { Settings } from '@shared/types/settings'
 import * as Effect from 'effect/Effect'
+import { platformPath } from '../platform/platform-services'
 import * as Semaphore from 'effect/Semaphore'
 import {
   type WorktreeFacts,
@@ -53,4 +55,15 @@ export function readSubmoduleRefusal(
       permits.withPermits(1)(gitWorktrees.checkSubmoduleRemoval(worktreePath)),
     ),
   )
+}
+
+export function knownProjectPaths(settings: Settings, managedProjects: readonly string[]) {
+  const path = platformPath()
+  const raw = [
+    ...(settings.projectPath ? [settings.projectPath] : []),
+    ...settings.recentProjects,
+    ...Object.keys(settings.projectDisplayNames),
+    ...managedProjects,
+  ]
+  return [...new Set(raw.map((candidate) => path.resolve(candidate)))]
 }

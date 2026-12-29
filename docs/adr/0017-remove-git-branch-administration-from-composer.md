@@ -6,7 +6,7 @@ OpenWaggle's composer no longer offers Rename, Delete current, Set upstream, or 
 
 Amended 2026-08-26: the run-target chooser is now selection-only. Search and selection of existing refs remain; create-and-switch, copy-name, start-from-origin, and change-request checkout were removed from this popover so it answers exactly one question.
 
-Amended 2026-12-29: **Start from remote** returned to the `RunTargetPicker` footer for pending new-worktree sessions (PR #804) so users can toggle whether the selected base branch is fetched from its tracked remote before worktree birth, matching the persistent `newWorktreesStartFromOrigin` setting in **Settings > Worktrees**. Branch creation, copy-name, and change-request checkout remain outside this popover.
+Amended 2026-12-29: **Start from remote** returned to the `RunTargetPicker` footer for pending new-worktree sessions (PR #804) so users can toggle whether the selected base branch is fetched from its tracked remote before worktree birth, matching the persistent `newWorktreesStartFromOrigin` setting in **Settings > Worktrees**. In Phase 4, the popover gained keyboard combobox navigation, `origin/` deduplication when a matching local branch exists, and two new-worktree-only search shortcuts: pasting a PR URL or `#123` fetches the change request as a worktree base without touching the opened checkout, and typing an unused valid branch name sets the new worktree's branch name. Destructive or local repository branch administration (rename, delete, upstream, local branch creation, copy-name) remains outside this popover.
 
 ## Context
 

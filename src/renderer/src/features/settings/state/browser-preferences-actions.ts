@@ -10,6 +10,7 @@ type BrowserAndScalarActions = Pick<
   | 'setDesktopNotifications'
   | 'setDefaultWorkspaceKind'
   | 'setNewWorktreesStartFromOrigin'
+  | 'setFastWorktreeCheckout'
   | 'setWorktreeBranchNamingMode'
   | 'setWorktreeBranchPrefix'
   | 'setWorktreeBranchCustomInstructions'
@@ -84,6 +85,7 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setDefaultAuthorizationMode: saves('defaultAuthorizationMode'),
     setDefaultWorkspaceKind: saves('defaultWorkspaceKind'),
     setNewWorktreesStartFromOrigin: saves('newWorktreesStartFromOrigin'),
+    setFastWorktreeCheckout: saves('fastWorktreeCheckout'),
     setWorktreeBranchNamingMode: saves('worktreeBranchNamingMode'),
     setWorktreeBranchPrefix: saves('worktreeBranchPrefix'),
     setWorktreeBranchCustomInstructions: saves('worktreeBranchCustomInstructions'),

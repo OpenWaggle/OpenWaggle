@@ -23,15 +23,16 @@ import {
   settledThinkingLevelWrites,
 } from '@/features/chat/state/session-thinking-level-writes'
 import { requestDesktopNotificationPermissionOnce } from '@/features/desktop-notifications'
-import { snapshotDraftWorktreePlan } from '@/features/git'
+import { prepareDraftWorktreePlan, snapshotDraftWorktreePlan } from '@/features/git'
 import {
   selectDraftWorkspacePreparation,
   validateDraftWorkspacePreparation,
 } from '@/features/project-actions'
 import { useWaggleStore } from '@/features/waggle/state'
 import { api } from '@/shared/lib/ipc'
+import { useUIStore } from '@/shell/ui-store'
 import { type CreateChat, sendFirstChatMessage } from './useSendMessage.first-chat'
-import { endFailedFirstSend } from './useSendMessage.first-send-failure'
+import { endFailedFirstSend, firstSendFailure } from './useSendMessage.first-send-failure'
 import { buildSessionWorktreePlan } from './useSendMessage.worktree-plan'
 
 interface SendMessageDeps {
@@ -42,6 +43,7 @@ interface SendMessageDeps {
     projectPath: string,
     worktreePlan?: SessionWorktreePlan,
     thinkingLevel?: ThinkingLevel,
+    options?: { readonly activate?: boolean },
   ) => Promise<SessionId>
   /** Creates a new Chat, a draft with no project, its folder named from the first message. */
   readonly createChat?: CreateChat
@@ -60,15 +62,6 @@ interface SendMessageDeps {
   ) => Promise<void>
   readonly sendWaggleMessage: (payload: AgentSendPayload, config: WaggleConfig) => Promise<void>
   readonly startWaggleCollaboration: (sessionId: SessionId, config: WaggleConfig) => void
-}
-
-function firstSendFailure(error: unknown, sessionId: SessionId) {
-  return error instanceof FirstSendFailed
-    ? error
-    : new FirstSendFailed(
-        error instanceof Error ? error : new Error(String(error)),
-        String(sessionId),
-      )
 }
 
 /** Pure factory — testable without React. */
@@ -113,11 +106,13 @@ export function createSendHandlers(deps: SendMessageDeps) {
       // as the default it left in place. The new Session starts at exactly that level, not at
       // whatever the default is when it is created, and the default is not written again for it.
       const thinkingLevel = draftThinkingLevel(readDefaultThinkingLevel?.() ?? defaultThinkingLevel)
-      const sessionId = await createSession(
-        draftProjectPath,
-        buildSessionWorktreePlan(worktreePlan, promptText),
-        thinkingLevel,
-      )
+      const background = worktreePlan?.plan.startInBackground === true
+      const sessionWorktreePlan = buildSessionWorktreePlan(worktreePlan, promptText)
+      const sessionId = background
+        ? await createSession(draftProjectPath, sessionWorktreePlan, thinkingLevel, {
+            activate: false,
+          })
+        : await createSession(draftProjectPath, sessionWorktreePlan, thinkingLevel)
       await withForegroundSend(sessionId, async () => {
         try {
           await Promise.all([
@@ -131,6 +126,10 @@ export function createSendHandlers(deps: SendMessageDeps) {
         }
         await deliver(sessionId)
       })
+      if (background) {
+        prepareDraftWorktreePlan(draftProjectPath, draftProjectPath)
+        useUIStore.getState().showToast('Started session in background', 'neutral')
+      }
     } finally {
       releaseDraft()
     }
@@ -199,6 +198,7 @@ interface UseSendMessageOptions {
     projectPath: string,
     worktreePlan?: SessionWorktreePlan,
     thinkingLevel?: ThinkingLevel,
+    options?: { readonly activate?: boolean },
   ) => Promise<SessionId>
   /** Pi's default thinking level as last read (`defaultThinkingLevelQueryOptions`). */
   readonly defaultThinkingLevel?: ThinkingLevel

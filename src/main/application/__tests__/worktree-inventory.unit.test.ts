@@ -58,10 +58,14 @@ vi.mock('../retained-workspace-preparation', () => ({
           : [],
     }),
 }))
-vi.mock('../../services/git/session-worktree-path', () => ({
-  managedWorktreeRoot: () => '/managed',
-  managedWorktreeRoots: () => ['/managed'],
-}))
+vi.mock('../../services/git/session-worktree-path', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../services/git/session-worktree-path')>()
+  return {
+    ...actual,
+    managedWorktreeRoot: () => '/managed',
+    managedWorktreeRoots: () => ['/managed'],
+  }
+})
 
 const { listWorktreeInventory } = await import('../worktree-inventory')
 

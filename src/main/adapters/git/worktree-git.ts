@@ -31,6 +31,11 @@ export interface WorktreeCreateOptions {
   readonly onBranch?: (created: boolean) => void
   /** Called with live 0..100 checkout percentages from `git worktree add --no-quiet`. */
   readonly onCheckoutProgress?: (percentage: number) => void
+  /**
+   * When true on supported platforms (macOS APFS), accelerate brand-new worktree creation via
+   * copy-on-write cloning of clean tracked top-level entries before falling back to Git checkout.
+   */
+  readonly fastCheckout?: boolean
 }
 
 export function runWorktreeGit(projectPath: string, args: string[], signal?: AbortSignal) {

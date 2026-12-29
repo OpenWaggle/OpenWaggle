@@ -5,16 +5,29 @@ import { invalidateGitStatusCache } from '../git-status-cache'
 
 const HOME_PREFIX_LENGTH = 2
 const ABSOLUTE_OR_HOME_PATH_RE = /^(?:~(?:[/\\].*)?|\/|[a-zA-Z]:[/\\]|\\\\)/u
+const WARM_POOL_SEGMENT_RE = /(?:^|\/)\.warm-pool(?:\/|$)/u
+
+/** Whether `worktreePath` lives inside OpenWaggle's internal pre-warmed worktree staging folder. */
+export function isWarmPoolWorktreePath(worktreePath: string) {
+  return WARM_POOL_SEGMENT_RE.test(worktreePath.replaceAll('\\', '/'))
+}
 
 let initializedConfiguredWorktreesRoot = false
 let activeConfiguredWorktreesRoot: string | null = null
+let activeFastWorktreeCheckout = true
 onAuthoritativeSettingsChange((settings) => {
   const next = settings?.worktreesDirectory ?? null
   const changed = initializedConfiguredWorktreesRoot && next !== activeConfiguredWorktreesRoot
   initializedConfiguredWorktreesRoot = true
   activeConfiguredWorktreesRoot = next
+  activeFastWorktreeCheckout = settings?.fastWorktreeCheckout ?? true
   if (changed) invalidateGitStatusCache()
 })
+
+/** Whether Settings > Worktrees enables fast worktree checkout (APFS cloning + warm staging). */
+export function isFastWorktreeCheckoutEnabled() {
+  return activeFastWorktreeCheckout
+}
 
 function expandHomePrefix(value: string, home: string) {
   if (value === '~') return home

@@ -184,7 +184,7 @@ export function ChatComposerStack({
 }: ChatComposerStackProps) {
   const { activeSessionId, isLoading, onSendWithWaggle, onToast } = section
   const draftContextReady = useScopedComposerDrafts(activeSessionId)
-  const { strip, guardedSend, sendBlockedReason } = useComposerSendGate({
+  const { strip, guardedSend, guardedSendInBackground, sendBlockedReason } = useComposerSendGate({
     activeSessionId,
     session: section.session,
     isFirstMessage: section.isFirstMessage,
@@ -255,6 +255,7 @@ export function ChatComposerStack({
               ),
               queuedMessagesSessionId: activeSessionId,
               openParallelWaggleGroup,
+              ...(guardedSendInBackground ? { onSendInBackground: guardedSendInBackground } : {}),
               onSendFailure: (cause) => composerSendFailureDisposition(cause, activeSessionId),
             }}
             onToast={onToast}

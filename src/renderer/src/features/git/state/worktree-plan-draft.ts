@@ -24,6 +24,8 @@ export function stashDraftWorktreePlan(
     customBranch?: string | null
     existingWorkspaceId?: string | null
     existingWorktreePath?: string | null
+    carryUncommittedChanges?: boolean
+    startInBackground?: boolean
   },
 ) {
   const store = useWorktreePlanStore.getState()

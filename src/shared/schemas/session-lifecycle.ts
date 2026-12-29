@@ -40,6 +40,7 @@ const newWorktreeSchema = Schema.Struct({
   startFromOrigin: Schema.optionalKey(Schema.Boolean),
   branch: Schema.optionalKey(worktreeBranchNameSchema),
   folderHint: Schema.optionalKey(sessionInputItemTextSchema),
+  carryUncommittedChanges: Schema.optionalKey(Schema.Boolean),
 })
 
 export const launchWorkspaceSchema = Schema.Union([
