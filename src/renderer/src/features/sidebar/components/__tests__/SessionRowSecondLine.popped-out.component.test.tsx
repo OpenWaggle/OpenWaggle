@@ -17,8 +17,7 @@ function renderLine(id: SessionId) {
       shortcutIndex={null}
       workerAttention={NO_QUEEN_WORKER_ATTENTION}
       showLineageParent={false}
-      workersExpanded={false}
-      onToggleWorkers={null}
+      workers={{ expanded: false, onToggle: null }}
     />,
   )
 }

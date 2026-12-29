@@ -8,9 +8,14 @@ import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import type { SidebarRowDensity } from '../constants/sidebar-layout'
 import type { useSessionRowStatus } from '../hooks/useSessionRowStatus'
+import type { IdleCardSignal } from '../lib/idle-card-signal'
 import type { QueenWorkerAttention } from '../lib/worker-attention'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
-import { SessionCardTopStrip, SessionCompactRightStatus } from './SessionRowCardZones'
+import {
+  SessionCardTopStrip,
+  SessionCompactRightStatus,
+  SessionRowWhen,
+} from './SessionRowCardZones'
 import { SessionRowChangeRequest } from './SessionRowChangeRequest'
 import { SessionRowTitle } from './SessionRowParts'
 import { SessionRowTelemetryBar } from './SessionRowTelemetryBar'
@@ -25,6 +30,8 @@ export interface SessionRowLinesLayout {
   readonly density: SidebarRowDensity
   readonly foldedIdle: boolean
   readonly isActive: boolean
+  readonly idleSignal: IdleCardSignal | null
+  readonly hasUnsentDraft: boolean
 }
 
 export interface SessionRowLinesMeta {
@@ -41,11 +48,29 @@ export interface SessionRowLinesWorkers {
   readonly onToggle: (() => void) | null
 }
 
-/**
- * A Session row's content across all three flush densities (`oneline`, `compact`, `card`) plus
- * auto-folded quiet idle rows (ADR 0093, 2026-12-27 amendment).
- */
-export function SessionRowLines({
+function resolveCardTitleTrailing(input: {
+  readonly density: SidebarRowDensity
+  readonly showCardTopStrip: boolean
+  readonly session: SessionSummary
+  readonly status: ReturnType<typeof useSessionRowStatus>
+  readonly prefs: ReturnType<typeof useSidebarViewStore.getState>['rowDisplayPrefs']
+}) {
+  if (input.density === 'compact') {
+    return (
+      <SessionCompactRightStatus
+        session={input.session}
+        status={input.status}
+        prefs={input.prefs}
+      />
+    )
+  }
+  if (!input.showCardTopStrip) {
+    return <SessionRowWhen updatedAt={input.session.updatedAt} />
+  }
+  return undefined
+}
+
+function SessionRowCardBody({
   session,
   status,
   layout,
@@ -63,41 +88,28 @@ export function SessionRowLines({
   readonly workers: SessionRowLinesWorkers
 }) {
   const prefs = useSidebarViewStore((state) => state.rowDisplayPrefs)
-  const onSelect = () => onSelectSession(session.id)
-  const isOneLine = layout.density === 'oneline' || layout.foldedIdle
   const emphasizeTitle = status.isInFlight || status.isAttention || status.state === 'completed'
-
-  if (isOneLine) {
-    return (
-      <span className="flex min-w-0 flex-1 flex-col">
-        <SessionRowTitle
-          isActive={layout.isActive}
-          isInFlight={emphasizeTitle}
-          session={session}
-          rename={rename}
-          onSelect={onSelect}
-          trailing={
-            <SessionRowOneLineTail
-              session={session}
-              workerAttention={meta.workerAttention}
-              showChangeRequest={prefs.showChangeRequest}
-            />
-          }
-          descriptionId={meta.descriptionId}
-        />
-        <span id={meta.descriptionId} hidden>
-          {meta.descriptionText ?? ''}
-        </span>
-      </span>
-    )
-  }
-
   const queenWorkerCount = session.lineage?.role === 'queen' ? session.lineage.directWorkerCount : 0
+  const showCardTopStrip =
+    layout.density === 'card' && (status.state !== 'idle' || layout.idleSignal !== null)
+  const titleTrailing = resolveCardTitleTrailing({
+    density: layout.density,
+    showCardTopStrip,
+    session,
+    status,
+    prefs,
+  })
+  const promotedIdleSignal = showCardTopStrip ? (layout.idleSignal?.kind ?? null) : null
 
   return (
     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-      {layout.density === 'card' ? (
-        <SessionCardTopStrip session={session} status={status} prefs={prefs} />
+      {showCardTopStrip ? (
+        <SessionCardTopStrip
+          session={session}
+          status={status}
+          prefs={prefs}
+          idleSignal={layout.idleSignal}
+        />
       ) : null}
 
       <SessionRowTitle
@@ -105,14 +117,8 @@ export function SessionRowLines({
         isInFlight={emphasizeTitle}
         session={session}
         rename={rename}
-        onSelect={onSelect}
-        {...(layout.density === 'compact'
-          ? {
-              trailing: (
-                <SessionCompactRightStatus session={session} status={status} prefs={prefs} />
-              ),
-            }
-          : {})}
+        onSelect={() => onSelectSession(session.id)}
+        {...(titleTrailing === undefined ? {} : { trailing: titleTrailing })}
       />
 
       <SessionRowTelemetryBar
@@ -122,8 +128,11 @@ export function SessionRowLines({
         shortcutIndex={meta.shortcutIndex}
         workerAttention={meta.workerAttention}
         showLineageParent={meta.showLineageParent}
-        workersExpanded={workers.expanded}
-        onToggleWorkers={workers.onToggle}
+        workers={workers}
+        idleSignals={{
+          promotedIdleSignal,
+          hasUnsentDraft: layout.hasUnsentDraft,
+        }}
       />
 
       {workers.expanded && queenWorkerCount > 0 ? (
@@ -137,6 +146,51 @@ export function SessionRowLines({
       ) : null}
     </span>
   )
+}
+
+/**
+ * A Session row's content across all three flush densities (`oneline`, `compact`, `card`) plus
+ * auto-folded quiet idle rows (ADR 0093, 2026-12-27 amendment).
+ */
+export function SessionRowLines(props: {
+  readonly session: SessionSummary
+  readonly status: ReturnType<typeof useSessionRowStatus>
+  readonly layout: SessionRowLinesLayout
+  readonly rename: SessionTitleRenameController
+  readonly onSelectSession: (id: SessionId) => void
+  readonly meta: SessionRowLinesMeta
+  readonly workers: SessionRowLinesWorkers
+}) {
+  const { session, status, layout, rename, onSelectSession, meta } = props
+  const showChangeRequest = useSidebarViewStore((state) => state.rowDisplayPrefs.showChangeRequest)
+  const emphasizeTitle = status.isInFlight || status.isAttention || status.state === 'completed'
+
+  if (layout.density === 'oneline' || layout.foldedIdle) {
+    return (
+      <span className="flex min-w-0 flex-1 flex-col">
+        <SessionRowTitle
+          isActive={layout.isActive}
+          isInFlight={emphasizeTitle}
+          session={session}
+          rename={rename}
+          onSelect={() => onSelectSession(session.id)}
+          trailing={
+            <SessionRowOneLineTail
+              session={session}
+              workerAttention={meta.workerAttention}
+              showChangeRequest={showChangeRequest}
+            />
+          }
+          descriptionId={meta.descriptionId}
+        />
+        <span id={meta.descriptionId} hidden>
+          {meta.descriptionText ?? ''}
+        </span>
+      </span>
+    )
+  }
+
+  return <SessionRowCardBody {...props} />
 }
 
 function SessionRowOneLineTail({

@@ -1,91 +1,86 @@
 import type { SessionSummary } from '@shared/types/session'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
-import { Button } from '@/shared/ui/Button'
 import { cn } from '@/shared/lib/cn'
-import { AlertTriangle, ChessQueen, CircleCheck, GitBranch, Pickaxe, Split } from 'lucide-react'
+import {
+  AlertTriangle,
+  ChessQueen,
+  CircleCheck,
+  Pencil,
+  PictureInPicture2,
+  Terminal,
+} from 'lucide-react'
 import type { useSessionRowStatus } from '../hooks/useSessionRowStatus'
+import type { IdleCardSignal, IdleCardSignalKind } from '../lib/idle-card-signal'
 import { formatSessionDuration } from '../lib/session-duration'
-import { sessionLineagePresentation } from '../lib/session-lineage'
-import type { QueenWorkerAttention } from '../lib/worker-attention'
 import type { SidebarRowDisplayPrefs } from '../state/sidebar-view-fields'
 import { SessionLiveDuration } from './SessionLiveDuration'
 
 type RowStatus = ReturnType<typeof useSessionRowStatus>
 
-function AttentionTopPill({ status }: { readonly status: RowStatus }) {
-  const StatusIcon = status.hasInterruptedRun ? AlertTriangle : status.StatusIcon
-  return (
-    <span
-      data-qa="sidebar-row-state"
-      className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--row-color)_16%,transparent)] px-1.5 py-px font-semibold text-xs leading-tight"
-      style={{ color: status.stateColorVar }}
-    >
-      {StatusIcon === null ? null : <StatusIcon className="size-3 shrink-0" />}
-      <span>{status.stateLabel}</span>
-      <span aria-hidden="true" className="opacity-75">
-        →
-      </span>
-    </span>
-  )
-}
+const HOVER_FADE =
+  'transition-opacity group-hover:opacity-0 group-has-[[data-sidebar-hover-bar]:focus-within]:opacity-0'
 
-function InFlightTopLead({
-  status,
-  showDuration,
-}: {
-  readonly status: RowStatus
-  readonly showDuration: boolean
-}) {
-  const StatusIcon = status.StatusIcon
-  return (
-    <span
-      data-qa="sidebar-row-state"
-      className="inline-flex min-w-0 items-center gap-1 truncate font-semibold text-xs leading-tight"
-      style={{ color: status.stateColorVar }}
-    >
-      {StatusIcon === null ? null : (
-        <span
-          data-qa="sidebar-row-glyph-motion"
-          className={cn('grid size-3 shrink-0 place-items-center', status.animateClass)}
-        >
-          <StatusIcon className="size-3" />
-        </span>
-      )}
-      <span className="truncate">{status.phase ?? status.stateLabel}</span>
-      {showDuration ? <SessionLiveDuration startedAt={status.runStartedAt} /> : null}
-    </span>
-  )
-}
-
-function IdleWorkspaceTag({ session }: { readonly session: SessionSummary }) {
-  if (session.projectPath === null) {
-    return <span className="text-xs text-text-muted leading-tight">Chat</span>
+const IDLE_SIGNAL_VIEW: Record<
+  IdleCardSignalKind,
+  {
+    readonly icon: React.ComponentType<{ className?: string }>
+    readonly qa: string
+    readonly pulse?: boolean
   }
-  const isWorktree = session.workspaceKind === 'worktree'
-  return (
-    <span className="inline-flex shrink-0 items-center gap-1 text-xs text-text-muted leading-tight">
-      {isWorktree ? (
-        <Split aria-hidden="true" className="size-2.5 shrink-0" />
-      ) : (
-        <GitBranch aria-hidden="true" className="size-2.5 shrink-0" />
-      )}
-      <span>{isWorktree ? 'Worktree' : 'Local'}</span>
-    </span>
-  )
+> = {
+  'edit-wait': { icon: Pencil, qa: 'sidebar-row-edit-wait' },
+  'workers-need-you': { icon: ChessQueen, qa: 'sidebar-row-workers-need-you' },
+  'popped-out': { icon: PictureInPicture2, qa: 'sidebar-row-popped-out' },
+  'unsent-draft': { icon: Pencil, qa: 'sidebar-row-unsent-draft' },
+  'terminals-running': { icon: Terminal, qa: 'sidebar-row-terminals', pulse: true },
 }
 
-function SessionCardTopLead({
-  session,
-  status,
-  prefs,
-}: {
-  readonly session: SessionSummary
-  readonly status: RowStatus
-  readonly prefs: SidebarRowDisplayPrefs
-}) {
-  if (status.isAttention) return <AttentionTopPill status={status} />
+const COMPACT_PILL_BASE = cn(
+  'inline-flex shrink-0 items-center font-semibold text-xs leading-tight',
+  HOVER_FADE,
+)
+
+function renderCardTopLead(
+  status: RowStatus,
+  prefs: SidebarRowDisplayPrefs,
+  idleSignal: IdleCardSignal | null,
+) {
+  if (status.isAttention) {
+    const StatusIcon = status.hasInterruptedRun ? AlertTriangle : status.StatusIcon
+    return (
+      <span
+        data-qa="sidebar-row-state"
+        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--row-color)_16%,transparent)] px-1.5 py-px font-semibold text-xs leading-tight"
+        style={{ color: status.stateColorVar }}
+      >
+        {StatusIcon === null ? null : <StatusIcon className="size-3 shrink-0" />}
+        <span>{status.stateLabel}</span>
+        <span aria-hidden="true" className="opacity-75">
+          →
+        </span>
+      </span>
+    )
+  }
   if (status.isInFlight) {
-    return <InFlightTopLead status={status} showDuration={prefs.showDuration} />
+    const StatusIcon = status.StatusIcon
+    return (
+      <span
+        data-qa="sidebar-row-state"
+        className="inline-flex min-w-0 items-center gap-1 truncate font-semibold text-xs leading-tight"
+        style={{ color: status.stateColorVar }}
+      >
+        {StatusIcon === null ? null : (
+          <span
+            data-qa="sidebar-row-glyph-motion"
+            className={cn('grid size-3 shrink-0 place-items-center', status.animateClass)}
+          >
+            <StatusIcon className="size-3" />
+          </span>
+        )}
+        <span className="truncate">{status.phase ?? status.stateLabel}</span>
+        {prefs.showDuration ? <SessionLiveDuration startedAt={status.runStartedAt} /> : null}
+      </span>
+    )
   }
   if (status.state === 'completed') {
     const doneDuration = prefs.showDuration ? formatSessionDuration(status.lastTurnDurationMs) : ''
@@ -100,34 +95,62 @@ function SessionCardTopLead({
       </span>
     )
   }
-  return <IdleWorkspaceTag session={session} />
+  if (idleSignal === null) return null
+  const { icon: Icon, qa, pulse } = IDLE_SIGNAL_VIEW[idleSignal.kind]
+  return (
+    <span
+      data-qa={qa}
+      className={cn(
+        'inline-flex min-w-0 items-center gap-1 truncate text-xs leading-tight',
+        idleSignal.tone === 'warning' ? 'font-semibold text-warning' : 'font-medium text-progress',
+      )}
+    >
+      {pulse ? (
+        <span className="grid size-3 shrink-0 place-items-center animate-pulse motion-reduce:animate-none">
+          <Icon aria-hidden="true" className="size-3" />
+        </span>
+      ) : (
+        <Icon aria-hidden="true" className="size-3 shrink-0" />
+      )}
+      <span className="truncate">{idleSignal.label}</span>
+    </span>
+  )
 }
 
-/** Top status strip of a 3-Zone Card: semantic status pill or workspace tag on left, time on right. */
+/** Compact age stamp that yields cleanly to the hover actions overlay. */
+export function SessionRowWhen({ updatedAt }: { readonly updatedAt: number }) {
+  return (
+    <span
+      data-qa="sidebar-row-when"
+      className={cn('flex-none text-xs text-text-muted tabular-nums', HOVER_FADE)}
+    >
+      {formatCompactRelativeTime(updatedAt)}
+    </span>
+  )
+}
+
+/** Top status strip of a 3-Zone Card; returns null for quiet idle rows. */
 export function SessionCardTopStrip({
   session,
   status,
   prefs,
+  idleSignal,
 }: {
   readonly session: SessionSummary
   readonly status: RowStatus
   readonly prefs: SidebarRowDisplayPrefs
+  readonly idleSignal: IdleCardSignal | null
 }) {
+  if (status.state === 'idle' && idleSignal === null) return null
   return (
     <div
       data-qa="sidebar-row-card-top"
       className="flex h-4 min-w-0 items-center justify-between gap-1.5"
     >
       <div className="flex min-w-0 items-center gap-1.5 overflow-hidden">
-        <SessionCardTopLead session={session} status={status} prefs={prefs} />
+        {renderCardTopLead(status, prefs, idleSignal)}
       </div>
-
-      <span
-        data-qa="sidebar-row-when"
-        className="flex-none text-xs text-text-muted tabular-nums transition-opacity group-hover:opacity-0 group-has-[[data-sidebar-hover-bar]:focus-within]:opacity-0"
-      >
-        {formatCompactRelativeTime(session.updatedAt)}
-      </span>
+      <SessionRowWhen updatedAt={session.updatedAt} />
     </div>
   )
 }
@@ -144,13 +167,15 @@ export function SessionCompactRightStatus({
 }) {
   const StatusIcon = status.hasInterruptedRun ? AlertTriangle : status.StatusIcon
   const doneDuration = prefs.showDuration ? formatSessionDuration(status.lastTurnDurationMs) : ''
-  const liveLabel = status.phase ?? status.stateLabel
 
   if (status.isAttention) {
     return (
       <span
         data-qa="sidebar-row-state"
-        className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--row-color)_16%,transparent)] px-1.5 py-px font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0 group-has-[[data-sidebar-hover-bar]:focus-within]:opacity-0"
+        className={cn(
+          COMPACT_PILL_BASE,
+          'gap-1 rounded-full bg-[color-mix(in_srgb,var(--row-color)_16%,transparent)] px-1.5 py-px',
+        )}
         style={{ color: status.stateColorVar }}
       >
         {StatusIcon === null ? null : <StatusIcon className="size-2.5 shrink-0" />}
@@ -163,10 +188,10 @@ export function SessionCompactRightStatus({
     return (
       <span
         data-qa="sidebar-row-state"
-        className="inline-flex shrink-0 items-center gap-0.5 font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0 group-has-[[data-sidebar-hover-bar]:focus-within]:opacity-0"
+        className={cn(COMPACT_PILL_BASE, 'gap-0.5')}
         style={{ color: status.stateColorVar }}
       >
-        <span>{liveLabel}</span>
+        <span>{status.phase ?? status.stateLabel}</span>
         {prefs.showDuration ? <SessionLiveDuration startedAt={status.runStartedAt} /> : null}
       </span>
     )
@@ -176,7 +201,7 @@ export function SessionCompactRightStatus({
     return (
       <span
         data-qa="sidebar-row-state"
-        className="inline-flex shrink-0 items-center gap-1 font-semibold text-xs leading-tight transition-opacity group-hover:opacity-0 group-has-[[data-sidebar-hover-bar]:focus-within]:opacity-0"
+        className={cn(COMPACT_PILL_BASE, 'gap-1')}
         style={{ color: status.stateColorVar }}
       >
         <CircleCheck aria-hidden="true" className="size-3 shrink-0" />
@@ -185,108 +210,5 @@ export function SessionCompactRightStatus({
     )
   }
 
-  return (
-    <span
-      data-qa="sidebar-row-when"
-      className="flex-none text-xs text-text-muted tabular-nums transition-opacity group-hover:opacity-0 group-has-[[data-sidebar-hover-bar]:focus-within]:opacity-0"
-    >
-      {formatCompactRelativeTime(session.updatedAt)}
-    </span>
-  )
-}
-
-/** Queen Worker count + Needs-you badge in the telemetry bar; toggles the bounded Worker drawer. */
-export function QueenSummaryPill({
-  workerCount,
-  lineageTitle,
-  attention,
-  expanded,
-  onToggle,
-}: {
-  readonly workerCount: number
-  readonly lineageTitle: string
-  readonly attention: QueenWorkerAttention
-  readonly expanded: boolean
-  readonly onToggle: (() => void) | null
-}) {
-  const needYou = attention.needYou
-  const waiting = attention.waiting
-  const details = [
-    needYou > 0 ? `${String(needYou)} need you` : null,
-    waiting > 0 ? `${String(waiting)} waiting` : null,
-  ].filter(Boolean)
-  const label = details.length > 0 ? `${lineageTitle} · ${details.join(', ')}` : lineageTitle
-  const pillClass = cn(
-    'relative z-10 inline-flex h-4.5 shrink-0 items-center gap-1 rounded border px-1 text-xs tabular-nums transition-colors',
-    needYou > 0
-      ? 'border-[color-mix(in_srgb,var(--color-warning)_50%,transparent)] bg-[color-mix(in_srgb,var(--color-warning)_15%,transparent)] font-semibold text-warning'
-      : 'border-border-light bg-bg-tertiary text-text-secondary hover:text-text-primary',
-    expanded && 'ring-1 ring-border-light',
-  )
-
-  if (onToggle === null) {
-    return (
-      <span
-        data-qa="sidebar-session-lineage"
-        role="img"
-        aria-label={label}
-        title={label}
-        className={pillClass}
-      >
-        <ChessQueen aria-hidden="true" className="size-2.5" />
-        {workerCount > 0 ? <span>{workerCount}</span> : null}
-        {needYou > 0 ? (
-          <span data-qa="sidebar-row-worker-attention">{`· ● ${String(needYou)}`}</span>
-        ) : null}
-      </span>
-    )
-  }
-
-  return (
-    <Button
-      variant="unstyled"
-      type="button"
-      data-qa="sidebar-session-lineage"
-      aria-label={`${label}. ${expanded ? 'Hide' : 'Show'} active Workers`}
-      aria-expanded={expanded}
-      title={`${label} — click to inspect active Workers`}
-      onClick={(event) => {
-        event.stopPropagation()
-        onToggle()
-      }}
-      className={pillClass}
-    >
-      <ChessQueen aria-hidden="true" className="size-2.5" />
-      {workerCount > 0 ? <span>{workerCount}</span> : null}
-      {needYou > 0 ? (
-        <span data-qa="sidebar-row-worker-attention">{`· ● ${String(needYou)}`}</span>
-      ) : null}
-    </Button>
-  )
-}
-
-/** Worker lineage mark in the telemetry bar (shows parent Queen label on pinned/search rows). */
-export function WorkerLineageMark({
-  session,
-  showLineageParent,
-}: {
-  readonly session: SessionSummary
-  readonly showLineageParent: boolean
-}) {
-  const lineage = sessionLineagePresentation(session)
-  if (lineage?.role !== 'worker') return null
-  return (
-    <span
-      role="img"
-      aria-label={lineage.title}
-      title={lineage.title}
-      className="pointer-events-none inline-flex min-w-0 items-center gap-0.5 truncate"
-    >
-      <Pickaxe aria-hidden="true" className="size-2.5 shrink-0" />
-      {showLineageParent && session.lineage?.parentTitle ? (
-        <span className="truncate">{`Spawned by ${session.lineage.parentTitle}`}</span>
-      ) : null}
-      {lineage.workerCount > 0 ? <span className="tabular-nums">{lineage.workerCount}</span> : null}
-    </span>
-  )
+  return <SessionRowWhen updatedAt={session.updatedAt} />
 }
