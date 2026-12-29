@@ -154,22 +154,12 @@ export async function fetchWorktreeBaseRef(
   options: { readonly signal?: AbortSignal } = {},
 ) {
   const remoteRefName = `${target.remoteName}/${target.branchName}`
+  const refspec = `+refs/heads/${target.branchName}:refs/remotes/${remoteRefName}`
   const fetchResult = await runWithGitNetworkLock(projectPath, () =>
-    runGit(
-      projectPath,
-      [
-        'fetch',
-        '--quiet',
-        '--no-tags',
-        '--',
-        target.remoteName,
-        `+refs/heads/${target.branchName}:refs/remotes/${remoteRefName}`,
-      ],
-      {
-        ...networkGitOptions(REMOTE_SYNC_TIMEOUT_MS),
-        ...(options.signal ? { signal: options.signal } : {}),
-      },
-    ),
+    runGit(projectPath, ['fetch', '--quiet', '--no-tags', '--', target.remoteName, refspec], {
+      ...networkGitOptions(REMOTE_SYNC_TIMEOUT_MS),
+      ...(options.signal ? { signal: options.signal } : {}),
+    }),
   )
   if (fetchResult.code !== 0) return null
   const verified = await runGit(projectPath, [
