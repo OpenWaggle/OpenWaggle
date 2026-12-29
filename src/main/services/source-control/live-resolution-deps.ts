@@ -6,7 +6,7 @@ import { networkGitOptions, runGit } from '../../adapters/git/run-git'
 import { readProjectSourceControlConfig } from '../../config/project-source-control-config'
 import { getSourceControlCliEnv } from '../../env'
 import { createLogger } from '../../logger'
-import { resolvePrimaryRemote } from '../git/primary-remote'
+import { listGitRemotes, resolvePrimaryRemote } from '../git/primary-remote'
 import { readSourceControlCliHosts } from './cli-host-config'
 import type {
   SourceControlRemoteResolutionDeps,
@@ -112,7 +112,7 @@ async function readRemoteChangeRequestRefs(workingPath: string, remoteName: stri
   // ls-remote patterns are globs matched against the end of each ref name.
   const result = await runGit(
     workingPath,
-    ['ls-remote', '--refs', remoteName, 'refs/merge-requests/*/head'],
+    ['ls-remote', '--refs', '--', remoteName, 'refs/merge-requests/*/head'],
     {
       ...networkGitOptions(REMOTE_REFS_TIMEOUT_MS),
       maxBuffer: REMOTE_REFS_MAX_BUFFER_BYTES,
@@ -133,6 +133,7 @@ async function readRemoteChangeRequestRefs(workingPath: string, remoteName: stri
 export function createLiveSourceControlResolutionDeps(preferences: SourceControlPreferencesAccess) {
   return {
     readPrimaryRemote: resolvePrimaryRemote,
+    readRemotes: listGitRemotes,
     readPreferences: preferences.read,
     readProjectDeclarations: async (projectPath) =>
       (await readProjectSourceControlConfig(projectPath)).hosts,

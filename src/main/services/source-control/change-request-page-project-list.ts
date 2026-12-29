@@ -5,12 +5,14 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestListQuery } from '@shared/types/change-request-page'
-import type {
-  ChangeRequestPageHost,
-  ChangeRequestProjectRepository,
+import { foldsNameCase } from '@shared/utils/change-request-url'
+import {
+  type ChangeRequestPageHost,
+  type ChangeRequestProjectRepository,
+  isOriginProjectRepository,
+  type SummaryRows,
 } from './change-request-page-backend'
 import type { ChangeRequestService } from './change-request-service'
-import type { SummaryRows } from './change-request-page-backend'
 import { failure } from './change-request-url-target'
 
 /*
@@ -53,7 +55,7 @@ export interface ProjectListInput {
   readonly capabilities: ChangeRequestCapabilities
 }
 
-/** One checkout of each repository of the person's projects on the host. */
+/** One checkout of each repository of the person's projects on the host (`origin` first). */
 function hostRepositories(
   host: ChangeRequestPageHost,
   projects: readonly ChangeRequestProjectRepository[],
@@ -62,8 +64,15 @@ function hostRepositories(
   for (const project of projects) {
     const { repository } = project
     if (repository.provider !== host.provider || fold(repository.host) !== fold(host.host)) continue
-    const key = `${repository.owner}/${repository.repository}`
-    if (!byName.has(key)) byName.set(key, project)
+    const raw = `${repository.owner}/${repository.repository}`
+    const key = foldsNameCase(repository.provider) ? fold(raw) : raw
+    const existing = byName.get(key)
+    if (
+      existing === undefined ||
+      (!isOriginProjectRepository(existing) && isOriginProjectRepository(project))
+    ) {
+      byName.set(key, project)
+    }
   }
   return [...byName.values()]
 }

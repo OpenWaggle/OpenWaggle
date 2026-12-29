@@ -25,6 +25,7 @@ import {
 import { ignoredSourceControlTokenVariables } from './source-control-environment'
 import {
   resolveSourceControlRemote,
+  resolveSourceControlRemotes,
   type SourceControlRemote,
   type SourceControlRemoteResolution,
   type SourceControlRemoteResolutionDeps,
@@ -128,6 +129,34 @@ export async function openWorkingTreeSourceControl(
     },
   }
   return result
+}
+
+/**
+ * Resolve every configured remote of a working tree offline (`origin` first when present) and bind
+ * each matching remote's provider CLI adapter when `match` selects it.
+ */
+export async function openWorkingTreeSourceControlForRemote(
+  workingPath: string,
+  access: SourceControlSettingsAccess,
+  match: (repository: SourceControlRepositoryIdentity) => boolean,
+  options: Omit<OpenSourceControlOptions, 'probeRemote'> = {},
+) {
+  const deps = options.deps ?? createLiveSourceControlResolutionDeps(resolutionPreferences(access))
+  const projectPath =
+    options.projectPath === undefined ? await projectSettingsKey(workingPath) : options.projectPath
+  const resolved = await resolveSourceControlRemotes({ workingPath, projectPath }, deps)
+  const matched = resolved.find((entry) => match(entry.repository))
+  if (!matched) return null
+  const provider = await rememberingProviderForRepository(matched.repository, access)
+  const sourceControl: WorkingTreeSourceControl = {
+    remote: matched.remote,
+    repository: matched.repository,
+    hostState: matched.hostState,
+    info: { id: matched.repository.provider, host: matched.repository.host },
+    provider,
+    webUrl: repositoryWebUrlFor(matched.repository),
+  }
+  return sourceControl
 }
 
 /** A remote URL's repository, plus the server address it names, for push-target checks. */

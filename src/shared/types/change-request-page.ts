@@ -40,6 +40,11 @@ export type ChangeRequestListScope = 'host' | 'projects'
 export interface ChangeRequestPageRow extends ChangeRequestSummary {
   /** Null when no project here has the repository: the row reads and reviews, nothing more. */
   readonly projectPath: string | null
+  /**
+   * Whether the matched project's `origin` remote names this repository; absent when `projectPath`
+   * is null or from an older Host (where a non-null `projectPath` was always an `origin` match).
+   */
+  readonly projectMatchedByOrigin?: boolean
 }
 
 export interface ChangeRequestHostRows {

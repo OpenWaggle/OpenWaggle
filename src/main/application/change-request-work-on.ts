@@ -1,3 +1,4 @@
+import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import { SessionId } from '@shared/types/brand'
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
@@ -12,13 +13,18 @@ import { createLogger } from '../logger'
 import { ChangeRequestSessionWorkspaces } from '../ports/change-request-session-workspaces'
 import type { LinkedChangeRequestRepository } from '../ports/linked-change-request-repository'
 import { readChangeRequestFromWindow } from '../services/source-control/change-request-page-api'
-import type { ChangeRequestPageBackend } from '../services/source-control/change-request-page-backend'
 import {
-  gitSignInFor,
-  resolveSourceControlRepository,
-} from '../services/source-control/change-request-provider'
+  type ChangeRequestPageBackend,
+  matchProjectRepository,
+} from '../services/source-control/change-request-page-backend'
+import { gitSignInFor } from '../services/source-control/change-request-provider'
+import { createLiveSourceControlResolutionDeps } from '../services/source-control/live-resolution-deps'
+import { resolveSourceControlRemotes } from '../services/source-control/source-control-remote-resolution'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
-import { settingsGitHubHostTest } from '../services/source-control/source-control-settings-access'
+import {
+  resolutionPreferences,
+  settingsGitHubHostTest,
+} from '../services/source-control/source-control-settings-access'
 import {
   type LinkedRequest,
   type NewChangeRequestSession,
@@ -58,10 +64,19 @@ function readDetail(url: string, backend: ChangeRequestPageBackend) {
   })
 }
 
-function remoteName(projectPath: string) {
-  return Effect.promise(
-    async () => (await resolveSourceControlRepository(projectPath))?.remoteName ?? null,
-  )
+function remoteName(projectPath: string, repository: SourceControlRepositoryIdentity) {
+  return Effect.promise(async () => {
+    const remotes = await resolveSourceControlRemotes(
+      { workingPath: projectPath, projectPath },
+      createLiveSourceControlResolutionDeps(resolutionPreferences(sourceControlSettingsAccess())),
+    )
+    const entries = remotes.map((entry) => ({
+      projectPath,
+      repository: entry.repository,
+      remoteName: entry.remote.name,
+    }))
+    return matchProjectRepository(entries, repository)?.remoteName ?? null
+  })
 }
 
 /**

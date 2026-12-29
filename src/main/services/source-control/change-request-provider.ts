@@ -8,6 +8,7 @@ import type {
 import { toSourceControlFailure } from '@shared/types/change-request-driver'
 import { vcsChangeRequestOf } from '@shared/types/change-request-hosted'
 import { buildHostedChangeRequestUrl } from '@shared/utils/change-request-browser-url'
+import { resolveRepositoryChangeRequestIdentity } from '../../adapters/source-control/repository-context'
 import type { SourceControlProvider } from '../../ports/source-control-provider'
 import { changeRequestService } from './change-request-service-runtime'
 
@@ -19,6 +20,7 @@ import type { SourceControlSettingsAccess } from './source-control-settings-acce
 import {
   type OpenSourceControlOptions,
   openWorkingTreeSourceControl,
+  openWorkingTreeSourceControlForRemote,
   repositoryWebUrlFor,
 } from './working-tree-source-control'
 
@@ -95,6 +97,33 @@ export async function resolveSourceControlRepository(
     remoteUrl: remote.url,
     webUrl: repositoryWebUrlFor(repository),
     provider: sourceControl?.provider ?? null,
+  }
+}
+
+/**
+ * The repository and remote of `projectPath` that owns the change request `url`, checking all
+ * configured remotes (`origin` first when present). Returns null when no remote matches.
+ */
+export async function resolveSourceControlRepositoryForUrl(
+  projectPath: string,
+  url: string,
+  access: SourceControlSettingsAccess = sourceControlSettingsAccess(),
+  options: Omit<OpenSourceControlOptions, 'probeRemote'> = {},
+) {
+  const sourceControl = await openWorkingTreeSourceControlForRemote(
+    projectPath,
+    access,
+    (repository) => resolveRepositoryChangeRequestIdentity(repository, url) !== null,
+    options,
+  )
+  if (!sourceControl) return null
+  return {
+    repository: sourceControl.repository,
+    info: sourceControl.info,
+    remoteName: sourceControl.remote.name,
+    remoteUrl: sourceControl.remote.url,
+    webUrl: sourceControl.webUrl,
+    provider: sourceControl.provider,
   }
 }
 

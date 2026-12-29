@@ -96,7 +96,7 @@ export async function fetchChangeRequestRef(
   const refspec = `+${remoteRef}:${plan.localRef}`
   const result = await runGit(
     repositoryPath,
-    [...git.args, 'fetch', remoteName, refspec],
+    [...git.args, 'fetch', '--', remoteName, refspec],
     networkGitOptions(CHANGE_REQUEST_FETCH_TIMEOUT_MS, git.env),
   )
   if (result.code !== 0) {

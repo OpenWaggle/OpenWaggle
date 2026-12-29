@@ -54,7 +54,7 @@ const LOCKED_CONFIG = [
 
 /** Whether `remoteName`'s fetch address, after Git's rewrites, is HTTPS on `host`. */
 async function fetchesFromHost(projectPath: string, remoteName: string, host: string) {
-  const result = await runGit(projectPath, ['remote', 'get-url', remoteName])
+  const result = await runGit(projectPath, ['remote', 'get-url', '--', remoteName])
   return result.code === 0 && isHttpsOn(result.stdout, host)
 }
 

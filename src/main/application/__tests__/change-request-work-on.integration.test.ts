@@ -12,6 +12,7 @@ import {
   repositories,
   SAME_REPOSITORY,
   workOn,
+  workOnWith,
 } from './change-request-work-on.test-support'
 
 // A second's wait for another process's lock here, so the held-lock case does not wait minutes.
@@ -189,5 +190,53 @@ describe('workOnChangeRequestWith against real Git', () => {
     expect(await missing.run).toMatchObject({ status: 'refused', reason: 'project-missing' })
     expect(await merged.run).toMatchObject({ status: 'refused', reason: 'request-closed' })
     expect([noProject, missing, merged].flatMap((attempt) => attempt.created)).toEqual([])
+  })
+
+  // Regression guard (#702): when origin is another repository (such as TanStack Source) and a
+  // second remote (`github`) holds the request's repository, Work on this must fetch
+  // refs/pull/<n>/head through `github` (not `origin`) and track `github/<head>` on same-repo PRs.
+  it("fetches a fork's pull request through a matched non-origin remote instead of origin", async () => {
+    const { root, project, fork, feature } = await repositories()
+    const unrelatedOrigin = path.join(root, 'other-origin.git')
+    await git(root, ['init', '--bare', '--initial-branch=main', unrelatedOrigin])
+    // Move the bare repo that holds refs/pull/8/head from `origin` to `github`, leaving `origin`
+    // pointing at an empty repository with no refs/pull/* at all.
+    const githubBare = await git(project, ['remote', 'get-url', 'origin'])
+    await git(project, ['remote', 'rename', 'origin', 'github'])
+    await git(project, ['remote', 'add', 'origin', unrelatedOrigin])
+    expect(await git(project, ['remote', 'get-url', 'github'])).toBe(githubBare)
+
+    const seenTargets: { projectPath: string; host: string }[] = []
+    const forkAttempt = workOnWith(page(project, { ...FORK, crossRepository: true }), {
+      remoteName: (projectPath, repository) => {
+        seenTargets.push({ projectPath, host: repository.host })
+        return 'github'
+      },
+    })
+
+    expect(await forkAttempt.call()).toMatchObject({
+      status: 'started',
+      projectPath: project,
+      branch: 'pr-8-patch',
+      pushesToRequest: false,
+    })
+    expect(seenTargets).toEqual([{ projectPath: project, host: 'github.com' }])
+    expect(await git(project, ['rev-parse', 'pr-8-patch'])).toBe(fork)
+    expect(forkAttempt.created[0]?.baseRef).toBe('refs/openwaggle/change-requests/8')
+
+    // Same-repository request on the non-origin remote tracks `github/feature`, not `origin/feature`.
+    const sameAttempt = workOnWith(page(project, { ...SAME_REPOSITORY, crossRepository: false }), {
+      remoteName: () => 'github',
+    })
+    expect(await sameAttempt.call()).toMatchObject({
+      status: 'started',
+      branch: 'feature',
+      pushesToRequest: true,
+    })
+    expect(await git(project, ['rev-parse', 'feature'])).toBe(feature)
+    expect(await git(project, ['rev-parse', '--abbrev-ref', 'feature@{upstream}'])).toBe(
+      'github/feature',
+    )
+    expect(sameAttempt.created[0]?.baseRef).toBe('github/feature')
   })
 })

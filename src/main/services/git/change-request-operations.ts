@@ -19,6 +19,7 @@ import {
   buildChangeRequestFallbackUrl,
   changeRequestReadiness,
   resolveSourceControlRepository,
+  resolveSourceControlRepositoryForUrl,
 } from '../source-control/change-request-provider'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../../adapters/source-control/github-change-requests/github-change-requests-module'
 import { loadPullRequestTools } from '../../adapters/pi/pull-request-tools/pull-request-tools-extension'
@@ -157,6 +158,25 @@ async function requestToCheckOut(
     : changeRequestService().summary({ ...target, number: Number(identity.reference) })
 }
 
+const HTTP_URL_PREFIX = /^https?:\/\//iu
+
+/**
+ * Resolves the remote that owns `reference`: checks the primary remote first, and when `reference`
+ * is a change-request URL pointing at another configured remote (for example `github` when
+ * `origin` is TanStack Source), matches that remote instead.
+ */
+async function resolveRepositoryForReference(repositoryPath: string, reference: string) {
+  const primary = await resolveSourceControlRepository(repositoryPath)
+  if (primary && resolveRepositoryChangeRequestIdentity(primary.repository, reference)) {
+    return primary
+  }
+  if (HTTP_URL_PREFIX.test(reference.trim())) {
+    const matched = await resolveSourceControlRepositoryForUrl(repositoryPath, reference)
+    if (matched) return matched
+  }
+  return primary
+}
+
 /** A checkout's or an adoption's use of the repository's lock. */
 const LOCK_USE = { refused: refusedGitMutation, waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS }
 
@@ -168,7 +188,7 @@ const LOCK_USE = { refused: refusedGitMutation, waitLimitMs: GIT_LOCAL_MUTATION_
 function adoptChangeRequestHead(repositoryPath: string, reference: string) {
   return Effect.gen(function* () {
     const sourceControl = yield* Effect.promise(() =>
-      resolveSourceControlRepository(repositoryPath),
+      resolveRepositoryForReference(repositoryPath, reference),
     )
     if (!sourceControl) return NO_PROVIDER
     const { repository, remoteName, provider } = sourceControl
@@ -247,7 +267,7 @@ export function checkoutChangeRequest(
     repositoryPath,
     Effect.gen(function* () {
       const sourceControl = yield* Effect.promise(() =>
-        resolveSourceControlRepository(repositoryPath),
+        resolveRepositoryForReference(repositoryPath, reference),
       )
       if (!sourceControl) return NO_PROVIDER
       const { repository, remoteName, provider } = sourceControl

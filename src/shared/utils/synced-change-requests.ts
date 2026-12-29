@@ -72,14 +72,25 @@ export function syncedPairs<T extends SyncedCopy>(rows: readonly T[]) {
   return pairs
 }
 
+function matchesOrigin(row: Pick<ChangeRequestPageRow, 'projectPath' | 'projectMatchedByOrigin'>) {
+  return row.projectPath !== null && row.projectMatchedByOrigin !== false
+}
+
 /**
- * The copy a synced request's row opens: the one whose project's `origin` remote names it (the
- * Host gives a row its project only then), and the GitHub copy when neither or both have one.
+ * The copy a synced request's row opens: the one whose project's `origin` remote names it; when
+ * neither matches by `origin`, the copy that matched a project via another remote; and the GitHub
+ * copy when neither or both match at the same tier.
  */
-export function openedCopy<T extends Pick<ChangeRequestPageRow, 'projectPath'>>(pair: {
-  readonly github: T
-  readonly source: T
-}) {
+export function openedCopy<
+  T extends Pick<ChangeRequestPageRow, 'projectPath' | 'projectMatchedByOrigin'>,
+>(pair: { readonly github: T; readonly source: T }) {
+  const sourceOrigin = matchesOrigin(pair.source)
+  const githubOrigin = matchesOrigin(pair.github)
+  if (sourceOrigin !== githubOrigin) {
+    return sourceOrigin
+      ? { opened: pair.source, other: pair.github }
+      : { opened: pair.github, other: pair.source }
+  }
   return pair.source.projectPath !== null && pair.github.projectPath === null
     ? { opened: pair.source, other: pair.github }
     : { opened: pair.github, other: pair.source }
