@@ -10,9 +10,8 @@ import {
   parseIpv6Address,
 } from '@shared/utils/ip-address-privacy'
 import type { Dispatcher1Wrapper } from 'undici'
-import type { HostnameResolver } from '../adapters/mcp/runtime/secure-fetch-addresses'
-import { ipFamily } from '../adapters/mcp/runtime/secure-fetch-loopback'
 import { loadUndici } from '../adapters/undici/undici'
+import { type HostnameResolver, ipFamily } from '../platform/dns-lookup'
 
 const MAX_REDIRECT_HOPS = 3
 const HTTP_REDIRECT_MIN = 300

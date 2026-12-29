@@ -7,7 +7,7 @@
 import {
   type HostnameResolver,
   resolveHostname as systemResolveHostname,
-} from '../adapters/mcp/runtime/secure-fetch-addresses'
+} from '../platform/dns-lookup'
 import {
   encodeSafeFaviconDataUrl,
   extractFaviconCandidatesFromHtml,
