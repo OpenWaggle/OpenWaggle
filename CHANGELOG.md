@@ -218,6 +218,7 @@ Released builds send anonymous usage statistics and error reports, starting at t
 
 ### Features
 
+- **sidebar:** make 3-Zone idle card top strip signal-only ([#795](https://github.com/OpenWaggle/OpenWaggle/pull/795))
 - **chat:** add developer-tool brand marks and direct favicon fallback ([#789](https://github.com/OpenWaggle/OpenWaggle/pull/789))
 
 ### Fixes
