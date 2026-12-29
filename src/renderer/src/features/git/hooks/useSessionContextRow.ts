@@ -21,6 +21,7 @@ import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { useUIStore } from '@/shell/ui-store'
 import { type ProjectBranchStatus, useProjectBranchState } from './useProjectBranchState'
+import { type ReusableProjectWorktree, useProjectWorktrees } from './useProjectWorktrees'
 
 const logger = createRendererLogger('composer-context-strip')
 
@@ -79,6 +80,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   }
 
   const branches = useProjectBranchState(projectPath)
+  const reusableWorktrees = useProjectWorktrees(projectPath, isFirstMessage && !hasWorktree)
   const [changeRequests, setChangeRequests] = useState<readonly VcsChangeRequest[]>([])
   const [worktreeCheck, setWorktreeCheck] = useState<{
     readonly path: string
@@ -117,7 +119,14 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     }
   }, [recordedWorktreePath])
 
-  const { workspaceKind, baseRef, startFromOrigin } = resolveEffectivePlan(
+  const {
+    workspaceKind,
+    baseRef,
+    startFromOrigin,
+    customBranch,
+    existingWorkspaceId,
+    existingWorktreePath,
+  } = resolveEffectivePlan(
     override,
     session,
     defaultWorkspaceKind,
@@ -126,7 +135,13 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     defaultStartFromOrigin,
   )
 
-  const previous: SessionWorkspacePlan = { workspaceKind, baseRef, startFromOrigin }
+  const previous: SessionWorkspacePlan = {
+    workspaceKind,
+    baseRef,
+    startFromOrigin,
+    customBranch,
+    existingWorkspaceId,
+  }
   /*
    * A pick on an existing Session is a handoff the Host may refuse, for example for a submodule
    * it cannot carry. The pick then goes back, so the row never shows a plan the Session does not
@@ -157,11 +172,34 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     trackWorktreePlanWrite(sessionKey, write)
   }
 
-  const setWorkspaceKind = (mode: WorkspaceKind) => pick({ workspaceKind: mode })
+  const setWorkspaceKind = (mode: WorkspaceKind) =>
+    pick(
+      existingWorkspaceId || existingWorktreePath
+        ? { workspaceKind: mode, existingWorkspaceId: null, existingWorktreePath: null }
+        : { workspaceKind: mode },
+    )
 
-  const setBaseRef = (nextBaseRef: string) => pick({ baseRef: nextBaseRef.trim() || null })
+  const setBaseRef = (nextBaseRef: string) =>
+    pick({
+      baseRef: nextBaseRef.trim() || null,
+      ...(existingWorkspaceId || existingWorktreePath
+        ? { existingWorkspaceId: null, existingWorktreePath: null }
+        : {}),
+    })
 
   const setStartFromOrigin = (next: boolean) => pick({ startFromOrigin: next })
+
+  const setCustomBranch = (nextBranch: string | null) =>
+    pick({ customBranch: nextBranch?.trim() || null })
+
+  const selectExistingWorktree = (worktree: ReusableProjectWorktree) =>
+    pick({
+      workspaceKind: 'worktree',
+      existingWorkspaceId: worktree.workspaceId,
+      existingWorktreePath: worktree.path,
+      baseRef: worktree.branch,
+      customBranch: null,
+    })
 
   const loadChangeRequests = async () => {
     if (!projectPath) return
@@ -214,6 +252,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     workspaceKind,
     hasWorktree,
     baseRef,
+    existingWorkspaceId,
     ...(worktreeExists === undefined ? {} : { worktreeExists }),
   })
 
@@ -257,6 +296,10 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     baseRef,
     worktreePath: recordedWorktreePath,
     startFromOrigin,
+    customBranch,
+    existingWorkspaceId,
+    existingWorktreePath,
+    reusableWorktrees,
     branchNames: branches.names,
     branchStatus: branches.status,
     changeRequests,
@@ -264,6 +307,8 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     setWorkspaceKind,
     setBaseRef,
     setStartFromOrigin,
+    setCustomBranch,
+    selectExistingWorktree,
     loadChangeRequests,
     checkoutChangeRequest,
     recreateWorktree,

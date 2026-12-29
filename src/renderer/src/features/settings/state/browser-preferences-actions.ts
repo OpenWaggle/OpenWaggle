@@ -10,6 +10,10 @@ type BrowserAndScalarActions = Pick<
   | 'setDesktopNotifications'
   | 'setDefaultWorkspaceKind'
   | 'setNewWorktreesStartFromOrigin'
+  | 'setWorktreeBranchNamingMode'
+  | 'setWorktreeBranchPrefix'
+  | 'setWorktreeBranchCustomInstructions'
+  | 'setWorktreesDirectory'
   | 'setAutomaticWorktreeRemoval'
   | 'setMultiAgentEnabled'
   | 'setSessionHostParentConcurrencyLimit'
@@ -80,6 +84,10 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setDefaultAuthorizationMode: saves('defaultAuthorizationMode'),
     setDefaultWorkspaceKind: saves('defaultWorkspaceKind'),
     setNewWorktreesStartFromOrigin: saves('newWorktreesStartFromOrigin'),
+    setWorktreeBranchNamingMode: saves('worktreeBranchNamingMode'),
+    setWorktreeBranchPrefix: saves('worktreeBranchPrefix'),
+    setWorktreeBranchCustomInstructions: saves('worktreeBranchCustomInstructions'),
+    setWorktreesDirectory: saves('worktreesDirectory'),
     setAutomaticWorktreeRemoval: saves('automaticWorktreeRemoval'),
     setMultiAgentEnabled: saves('multiAgentEnabled'),
     setSessionHostParentConcurrencyLimit: saves('sessionHostParentConcurrencyLimit'),

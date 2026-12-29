@@ -1,5 +1,7 @@
+import { X } from 'lucide-react'
 import type { SessionContextRowState } from '@/features/git'
 import { selectWorkingTreeStatus, useGitStore } from '@/features/git'
+import { Button } from '@/shared/ui/Button'
 import { DOCK_MENU_POPOVER_CLASS } from '@/shared/ui/menu-styles'
 import { Popover } from '@/shared/ui/Popover'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
@@ -28,27 +30,63 @@ interface RunTargetPickerProps {
   readonly onToast?: (message: string) => void
 }
 
-function StartFromRemoteFooter({
+function WorktreeTargetFooter({
   checked,
   onCheckedChange,
+  customBranch,
+  onCustomBranchChange,
 }: {
   readonly checked: boolean
   readonly onCheckedChange: (checked: boolean) => void
+  readonly customBranch: string
+  readonly onCustomBranchChange?: (branch: string | null) => void
 }) {
   return (
-    <div
-      className="mt-1 flex items-center justify-between gap-3 border-t border-border px-2.5 pb-1 pt-2 text-xs text-text-secondary"
-      title={START_FROM_REMOTE_TITLE}
-    >
-      <span className="truncate font-medium">Start from remote</span>
-      <ToggleSwitch
-        size="compact"
-        checked={checked}
-        onCheckedChange={onCheckedChange}
-        label="Start from remote"
-      />
+    <div className="mt-1 space-y-2 border-t border-border px-2.5 pb-1.5 pt-2 text-xs text-text-secondary">
+      <div className="flex items-center justify-between gap-3" title={START_FROM_REMOTE_TITLE}>
+        <span className="truncate font-medium">Start from remote</span>
+        <ToggleSwitch
+          size="compact"
+          checked={checked}
+          onCheckedChange={onCheckedChange}
+          label="Start from remote"
+        />
+      </div>
+      {onCustomBranchChange ? (
+        <div className="relative flex items-center">
+          <input
+            aria-label="New worktree branch name"
+            type="text"
+            value={customBranch}
+            onChange={(event) => onCustomBranchChange(event.target.value)}
+            placeholder="Branch name (auto from prompt)"
+            className="w-full rounded-md border border-border bg-bg px-2 py-1 pr-6 font-mono text-xs text-text-primary placeholder:font-sans placeholder:text-text-muted focus:border-accent focus:outline-none"
+          />
+          {customBranch ? (
+            <Button
+              variant="unstyled"
+              type="button"
+              aria-label="Clear custom branch name"
+              onClick={() => onCustomBranchChange(null)}
+              className="absolute right-1.5 rounded p-0.5 text-text-muted hover:bg-bg-hover hover:text-text-primary"
+            >
+              <X aria-hidden="true" className="size-3" />
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
+}
+
+function resolveSelectedRunRef(
+  isWorktree: boolean,
+  worktreeBranch: string | null,
+  baseRef: string | null | undefined,
+  currentBranch: string | null,
+) {
+  if (!isWorktree) return currentBranch
+  return worktreeBranch ?? baseRef ?? null
 }
 
 function resolveRunTargetView(input: {
@@ -58,11 +96,14 @@ function resolveRunTargetView(input: {
   readonly allBranches: readonly { readonly name: string; readonly isRemote: boolean }[]
 }) {
   const isWorktree = input.strip?.workspaceKind === 'worktree'
-  const hasWorktree = isWorktree && input.strip?.worktreePath != null
-  const isWorktreeBase = isWorktree && !hasWorktree
-  const selectedRef = isWorktree
-    ? (input.worktreeBranch ?? input.strip?.baseRef ?? null)
-    : input.currentBranch
+  const isExistingWorktree = isWorktree && Boolean(input.strip?.existingWorkspaceId)
+  const isWorktreeBase = isWorktree && input.strip?.worktreePath == null && !isExistingWorktree
+  const selectedRef = resolveSelectedRunRef(
+    isWorktree,
+    input.worktreeBranch,
+    input.strip?.baseRef,
+    input.currentBranch,
+  )
   const selectedRefIsRemote =
     selectedRef !== null &&
     input.allBranches.some((branch) => branch.name === selectedRef && branch.isRemote)
@@ -74,6 +115,7 @@ function resolveRunTargetView(input: {
   })
   return {
     isWorktree,
+    isExistingWorktree,
     isWorktreeBase,
     selectedRef,
     displayLabel,
@@ -107,7 +149,7 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
     allBranches: controller.allBranches,
   })
 
-  if (strip?.editable === false) {
+  if (strip?.editable === false || target.isExistingWorktree) {
     return (
       <RunTargetTrigger
         {...(target.displayLabel === undefined ? {} : { displayLabel: target.displayLabel })}
@@ -165,9 +207,11 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
         onSelectRef={selectRef}
       />
       {target.isWorktreeBase && strip ? (
-        <StartFromRemoteFooter
+        <WorktreeTargetFooter
           checked={strip.startFromOrigin}
           onCheckedChange={strip.setStartFromOrigin}
+          customBranch={strip.customBranch ?? ''}
+          {...(strip.setCustomBranch ? { onCustomBranchChange: strip.setCustomBranch } : {})}
         />
       ) : null}
     </Popover>

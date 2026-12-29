@@ -7,6 +7,8 @@ export interface SessionWorkspacePlan {
   readonly workspaceKind: WorkspaceKind
   readonly baseRef: string | null
   readonly startFromOrigin: boolean
+  readonly customBranch?: string | null
+  readonly existingWorkspaceId?: string | null
 }
 
 /** A handoff the Session Host refused; its message is the sentence the person reads. */
@@ -15,19 +17,24 @@ export class SessionWorkspacePlanRefusal extends Error {
 }
 
 /**
- * Records a composer pick on an existing Session: a Session Control handoff to the local checkout
- * or a new worktree. Rejects with a `SessionWorkspacePlanRefusal` when the Host refuses it.
+ * Records a composer pick on an existing Session: a Session Control handoff to the local checkout,
+ * an existing worktree, or a new worktree. Rejects with `SessionWorkspacePlanRefusal` on refusal.
  */
 export async function writeSessionWorkspacePlan(sessionId: SessionId, plan: SessionWorkspacePlan) {
+  const existingWorkspaceId = plan.existingWorkspaceId?.trim() || null
+  const customBranch = plan.customBranch?.trim() || null
   const refusal = await requestSessionHandoff(
     sessionId,
     plan.workspaceKind === 'local'
       ? { mode: 'local' }
-      : {
-          mode: 'new-worktree',
-          ...(plan.baseRef ? { baseRef: plan.baseRef } : {}),
-          startFromOrigin: plan.startFromOrigin,
-        },
+      : existingWorkspaceId
+        ? { mode: 'existing', workspaceId: existingWorkspaceId }
+        : {
+            mode: 'new-worktree',
+            ...(plan.baseRef ? { baseRef: plan.baseRef } : {}),
+            startFromOrigin: plan.startFromOrigin,
+            ...(customBranch ? { branch: customBranch } : {}),
+          },
   )
   if (refusal !== null) throw new SessionWorkspacePlanRefusal(refusal)
 }

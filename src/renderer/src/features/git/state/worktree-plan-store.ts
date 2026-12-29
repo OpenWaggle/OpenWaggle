@@ -6,6 +6,9 @@ export interface WorktreePlanOverride {
   readonly workspaceKind?: WorkspaceKind
   readonly baseRef?: string | null
   readonly startFromOrigin?: boolean
+  readonly customBranch?: string | null
+  readonly existingWorkspaceId?: string | null
+  readonly existingWorktreePath?: string | null
   readonly preparationProfileId?: string
 }
 

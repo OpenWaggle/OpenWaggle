@@ -3,6 +3,7 @@ import type { WorkspaceKind, VcsChangeRequest } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { resolveDefaultWorktreeBaseRef, type WorktreeSendPlan } from '../lib/worktree-send-plan'
 import type { WorktreePlanOverride } from '../state/worktree-plan-store'
+import type { ReusableProjectWorktree } from './useProjectWorktrees'
 
 export interface UseSessionContextRowInput {
   readonly sessionId: SessionId | null
@@ -23,12 +24,18 @@ export interface SessionContextRowCoreState {
   readonly baseRef: string | null
   readonly worktreePath: string | null
   readonly startFromOrigin: boolean
+  readonly customBranch?: string | null
+  readonly existingWorkspaceId?: string | null
+  readonly existingWorktreePath?: string | null
+  readonly reusableWorktrees?: readonly ReusableProjectWorktree[]
   readonly branchNames: readonly string[]
   readonly changeRequests: readonly VcsChangeRequest[]
   readonly sendPlan: WorktreeSendPlan
   readonly setWorkspaceKind: (mode: WorkspaceKind) => void
   readonly setBaseRef: (baseRef: string) => void
   readonly setStartFromOrigin: (startFromOrigin: boolean) => void
+  readonly setCustomBranch?: (branch: string | null) => void
+  readonly selectExistingWorktree?: (worktree: ReusableProjectWorktree) => void
   readonly loadChangeRequests: () => Promise<void>
   readonly checkoutChangeRequest: (headRef: string) => Promise<boolean>
   readonly recreateWorktree: () => Promise<boolean>
@@ -46,6 +53,33 @@ function resolveDefaultBaseRef(
   return preferred ?? resolveDefaultWorktreeBaseRef({ currentBranch })
 }
 
+function resolveWorktreeFields(
+  workspaceKind: WorkspaceKind,
+  override: WorktreePlanOverride | undefined,
+) {
+  if (workspaceKind !== 'worktree') {
+    return { customBranch: null, existingWorkspaceId: null, existingWorktreePath: null }
+  }
+  return {
+    customBranch: override?.customBranch ?? null,
+    existingWorkspaceId: override?.existingWorkspaceId ?? null,
+    existingWorktreePath: override?.existingWorktreePath ?? null,
+  }
+}
+
+function resolveEffectiveStartFromOrigin(
+  workspaceKind: WorkspaceKind,
+  override: WorktreePlanOverride | undefined,
+  session: UseSessionContextRowInput['session'],
+  defaultStartFromOrigin: boolean,
+) {
+  if (override?.startFromOrigin !== undefined) return override.startFromOrigin
+  if (session?.workspaceKind === 'worktree' && session.worktreeStartFromOrigin !== undefined) {
+    return session.worktreeStartFromOrigin
+  }
+  return workspaceKind === 'worktree' ? defaultStartFromOrigin : false
+}
+
 export function resolveEffectivePlan(
   override: WorktreePlanOverride | undefined,
   session: UseSessionContextRowInput['session'],
@@ -59,14 +93,15 @@ export function resolveEffectivePlan(
     override?.baseRef !== undefined
       ? override.baseRef
       : resolveDefaultBaseRef(session, workspaceKind, currentBranch, defaultBaseBranch)
-  const fallbackStartFromOrigin = workspaceKind === 'worktree' ? defaultStartFromOrigin : false
-  // SQLite stores worktree_start_from_origin as 0 on local Sessions; only treat it as a saved
-  // choice when the Session itself is already in worktree mode.
-  const sessionStartFromOrigin =
-    session?.workspaceKind === 'worktree' ? session.worktreeStartFromOrigin : undefined
   return {
     workspaceKind,
     baseRef,
-    startFromOrigin: override?.startFromOrigin ?? sessionStartFromOrigin ?? fallbackStartFromOrigin,
+    startFromOrigin: resolveEffectiveStartFromOrigin(
+      workspaceKind,
+      override,
+      session,
+      defaultStartFromOrigin,
+    ),
+    ...resolveWorktreeFields(workspaceKind, override),
   }
 }

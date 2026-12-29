@@ -17,7 +17,14 @@ export interface DraftWorktreePlanSnapshot {
  */
 export function stashDraftWorktreePlan(
   projectPath: string,
-  plan: { workspaceKind: WorkspaceKind; baseRef: string | null; startFromOrigin: boolean },
+  plan: {
+    workspaceKind: WorkspaceKind
+    baseRef: string | null
+    startFromOrigin: boolean
+    customBranch?: string | null
+    existingWorkspaceId?: string | null
+    existingWorktreePath?: string | null
+  },
 ) {
   const store = useWorktreePlanStore.getState()
   store.takeOverride(PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY)

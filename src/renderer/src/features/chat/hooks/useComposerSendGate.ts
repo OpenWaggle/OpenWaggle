@@ -57,6 +57,9 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
         workspaceKind: strip.workspaceKind,
         baseRef: strip.baseRef,
         startFromOrigin: strip.startFromOrigin,
+        ...(strip.customBranch ? { customBranch: strip.customBranch } : {}),
+        ...(strip.existingWorkspaceId ? { existingWorkspaceId: strip.existingWorkspaceId } : {}),
+        ...(strip.existingWorktreePath ? { existingWorktreePath: strip.existingWorktreePath } : {}),
       })
     }
     const send = () =>

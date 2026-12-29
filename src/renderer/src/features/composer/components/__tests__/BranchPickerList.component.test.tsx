@@ -27,6 +27,18 @@ const BRANCHES: readonly GitBranchInfo[] = [
     behind: 0,
   },
   {
+    name: 'feat/worktree-branch',
+    localName: 'feat/worktree-branch',
+    fullName: 'refs/heads/feat/worktree-branch',
+    isRemote: false,
+    isCurrent: false,
+    isDefault: false,
+    worktreePath: '/wt/repo/feat-worktree',
+    upstream: null,
+    ahead: 0,
+    behind: 0,
+  },
+  {
     name: 'origin/release',
     localName: 'release',
     fullName: 'refs/remotes/origin/release',
@@ -40,7 +52,7 @@ const BRANCHES: readonly GitBranchInfo[] = [
 ]
 
 describe('BranchPickerList', () => {
-  it('renders default, current, and remote badges with default taking precedence', () => {
+  it('renders default, current, worktree, and remote badges in priority order', () => {
     render(
       <BranchPickerList
         filteredBranches={BRANCHES}
@@ -53,10 +65,12 @@ describe('BranchPickerList', () => {
 
     const mainRow = screen.getByRole('button', { name: /^main/ })
     const activeRow = screen.getByRole('button', { name: /^feat\/active/ })
+    const worktreeRow = screen.getByRole('button', { name: /^feat\/worktree-branch/ })
     const remoteRow = screen.getByRole('button', { name: /^origin\/release/ })
     expect(mainRow).toHaveTextContent('default')
     expect(mainRow).not.toHaveTextContent('current')
     expect(activeRow).toHaveTextContent('current')
+    expect(worktreeRow).toHaveTextContent('worktree')
     expect(remoteRow).toHaveTextContent('remote')
   })
 })
