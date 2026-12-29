@@ -219,7 +219,9 @@ export function readQueue(
     readonly authority?: LocalSessionProfileAuthority
   } = { callerId: undefined, desktopUser: false },
 ) {
-  if (request.query.operation !== 'queue-list') throw new Error('Expected queue-list query.')
+  if (request.query.operation !== 'queue-list') {
+    throw new Error(`The Session query repository does not answer ${request.query.operation}.`)
+  }
   const query = request.query
   return sql.withTransaction(
     Effect.gen(function* () {
