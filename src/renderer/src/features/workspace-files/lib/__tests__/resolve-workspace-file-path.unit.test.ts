@@ -32,14 +32,14 @@ describe('resolve-workspace-file-path', () => {
     expect(isMissingWorkspaceFileError(error)).toBe(expected)
   })
 
-  it('extracts the basename query for bare and partial paths', () => {
+  it('normalizes bare filenames and preserves directory segments for partial paths', () => {
     expect(workspaceFileResolutionQuery('change-request-snapshot-follower.ts')).toBe(
       'change-request-snapshot-follower.ts',
     )
     expect(workspaceFileResolutionQuery('application/change-request-snapshot-follower.ts')).toBe(
-      'change-request-snapshot-follower.ts',
+      'application/change-request-snapshot-follower.ts',
     )
-    expect(workspaceFileResolutionQuery('./pr/SKILL.md')).toBe('SKILL.md')
+    expect(workspaceFileResolutionQuery('./pr/SKILL.md')).toBe('pr/SKILL.md')
   })
 
   it('resolves unique bare filenames and partial suffix paths without matching substrings', () => {

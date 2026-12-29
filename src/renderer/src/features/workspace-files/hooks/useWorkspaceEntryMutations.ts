@@ -169,23 +169,39 @@ export function useWorkspaceEntryMutations(input: WorkspaceMutationInput) {
   }
 
   async function refreshAllWatchedQueries(event?: WorkspaceFilesChangedEvent) {
+    const fileScopeKey = workspaceFileQueryOptions(input.projectPath, null).queryKey.slice(
+      0,
+      QUERY_SCOPE_SEGMENTS,
+    )
+    const resolutionScopeKey = ['workspaceFileResolution', input.projectPath] as const
     if (!event || event.overflow) {
-      const fileKey = workspaceFileQueryOptions(input.projectPath, null).queryKey.slice(
-        0,
-        QUERY_SCOPE_SEGMENTS,
-      )
-      await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: fileKey })])
+      await Promise.all([
+        refresh(),
+        queryClient.invalidateQueries({ queryKey: fileScopeKey }),
+        queryClient.invalidateQueries({ queryKey: resolutionScopeKey }),
+      ])
       return
     }
-    // Only invalidate the specific changed file queries so unrelated edits (e.g. background
-    // workers touching other files) do not evict or refetch the file currently open for review.
+    // Only invalidate changed file queries (plus children of changed directories and failed
+    // lookups that may now resolve) so background edits to unrelated files do not refetch the
+    // file currently open for review.
+    const changedSet = new Set(event.paths)
+    const directoryPrefixes = event.paths.map((changedPath) => `${changedPath}/`)
     await Promise.all([
       refresh(),
-      ...event.paths.map((changedPath) =>
-        queryClient.invalidateQueries({
-          queryKey: workspaceFileQueryOptions(input.projectPath, changedPath).queryKey,
-        }),
-      ),
+      queryClient.invalidateQueries({ queryKey: resolutionScopeKey }),
+      queryClient.invalidateQueries({
+        queryKey: fileScopeKey,
+        predicate: (query) => {
+          if (query.state.status === 'error') return true
+          const cachedPath = query.queryKey[QUERY_SCOPE_SEGMENTS]
+          if (typeof cachedPath !== 'string') return false
+          return (
+            changedSet.has(cachedPath) ||
+            directoryPrefixes.some((prefix) => cachedPath.startsWith(prefix))
+          )
+        },
+      }),
     ])
   }
 

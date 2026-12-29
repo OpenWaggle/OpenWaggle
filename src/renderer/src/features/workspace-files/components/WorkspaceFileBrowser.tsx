@@ -1,31 +1,22 @@
 import { WORKSPACE_FILES } from '@shared/constants/resource-limits'
 import type { WorkspaceFileEntry } from '@shared/types/workspace-files'
-import { useIsFetching, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight, File, Folder, Search } from 'lucide-react'
-import { type DragEvent, useEffect, useState } from 'react'
-import { queryKeys } from '@/queries/query-keys'
-import { workspaceFilesQueryOptions } from '@/queries/workspace-files'
+import { type DragEvent, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
+import {
+  useDeferredWorkspaceExplorerQuery,
+  useExpandedWorkspaceDirectories,
+  workspaceExplorerSearch,
+} from '../hooks/useWorkspaceFileBrowserState'
 
-/** Ceiling on deferring the cold file-tree scan while the clicked file is still being read. */
-const COLD_TREE_DEFER_CEILING_MS = 150
+export { workspaceExplorerSearch }
 
 interface FileTreeNode {
   readonly name: string
   readonly path: string
   readonly directories: Map<string, FileTreeNode>
   readonly files: WorkspaceFileEntry[]
-}
-
-export function workspaceExplorerSearch(query: string) {
-  const normalized = query.trim()
-  return {
-    query: normalized,
-    limit: normalized
-      ? WORKSPACE_FILES.PICKER_RESULT_LIMIT
-      : WORKSPACE_FILES.EXPLORER_RESULT_LIMIT + 1,
-  }
 }
 
 const TREE_INDENT_PX = 12
@@ -63,15 +54,6 @@ function sortedDirectories(node: FileTreeNode) {
 
 function sortedFiles(node: FileTreeNode) {
   return [...node.files].sort((left, right) => left.basename.localeCompare(right.basename))
-}
-
-function parentDirectories(path: string) {
-  const segments = path.split('/').slice(0, -1)
-  const parents: string[] = []
-  for (let index = 0; index < segments.length; index += 1) {
-    parents.push(segments.slice(0, index + 1).join('/'))
-  }
-  return parents
 }
 
 interface TreeRowsProps {
@@ -143,38 +125,6 @@ function TreeRows({ node, depth, state, actions }: TreeRowsProps) {
   )
 }
 
-function useDeferredWorkspaceExplorerQuery(
-  projectPath: string,
-  currentPath: string,
-  query: string,
-) {
-  const [deferCeilingReached, setDeferCeilingReached] = useState(false)
-  const queryClient = useQueryClient()
-  const search = workspaceExplorerSearch(query)
-  const normalizedQuery = query.trim().toLowerCase()
-  const activeFileFetchingCount = useIsFetching({
-    queryKey: queryKeys.workspaceFile(projectPath, currentPath),
-  })
-  const activeFileFetching = currentPath.length > 0 && activeFileFetchingCount > 0
-  const explorerQuery = workspaceFilesQueryOptions(projectPath, search.query, search.limit)
-  const hasCachedListing = queryClient.getQueryData(explorerQuery.queryKey) !== undefined
-  const shouldDeferColdListing =
-    !hasCachedListing && !normalizedQuery && activeFileFetching && !deferCeilingReached
-
-  useEffect(() => {
-    if (!shouldDeferColdListing) return
-    const timer = window.setTimeout(() => setDeferCeilingReached(true), COLD_TREE_DEFER_CEILING_MS)
-    return () => window.clearTimeout(timer)
-  }, [shouldDeferColdListing])
-
-  const filesQuery = useQuery(
-    workspaceFilesQueryOptions(projectPath, search.query, search.limit, {
-      enabled: !shouldDeferColdListing,
-    }),
-  )
-  return { filesQuery, normalizedQuery }
-}
-
 export function WorkspaceFileBrowser({
   projectPath,
   currentPath,
@@ -187,11 +137,9 @@ export function WorkspaceFileBrowser({
   readonly onMoveEntry: (sourcePath: string, targetPath: string) => void
 }) {
   const [query, setQuery] = useState('')
-  const [expanded, setExpanded] = useState<ReadonlySet<string>>(
-    () => new Set(parentDirectories(currentPath)),
-  )
+  const { expanded, toggleDirectory } = useExpandedWorkspaceDirectories(currentPath)
   const [dragSource, setDragSource] = useState<string | null>(null)
-  const { filesQuery, normalizedQuery } = useDeferredWorkspaceExplorerQuery(
+  const { filesQuery, normalizedQuery, isDeferringColdListing } = useDeferredWorkspaceExplorerQuery(
     projectPath,
     currentPath,
     query,
@@ -200,15 +148,6 @@ export function WorkspaceFileBrowser({
   const truncated = !normalizedQuery && files.length > WORKSPACE_FILES.EXPLORER_RESULT_LIMIT
   const visibleFiles = truncated ? files.slice(0, WORKSPACE_FILES.EXPLORER_RESULT_LIMIT) : files
   const tree = buildTree(visibleFiles)
-
-  function toggleDirectory(path: string) {
-    setExpanded((current) => {
-      const next = new Set(current)
-      if (next.has(path)) next.delete(path)
-      else next.add(path)
-      return next
-    })
-  }
 
   function startDrag(event: DragEvent<HTMLElement>, path: string) {
     event.dataTransfer.effectAllowed = 'move'
@@ -248,7 +187,7 @@ export function WorkspaceFileBrowser({
         onDrop={(event) => dropIntoDirectory(event, '')}
         onDragEnd={() => setDragSource(null)}
       >
-        {filesQuery.isLoading ? (
+        {filesQuery.isLoading || isDeferringColdListing ? (
           <p className="p-3 text-xs text-text-muted">Loading files…</p>
         ) : filesQuery.error ? (
           <p className="p-3 text-xs text-error">{filesQuery.error.message}</p>

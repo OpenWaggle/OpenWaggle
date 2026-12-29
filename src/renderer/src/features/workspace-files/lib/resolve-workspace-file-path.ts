@@ -32,11 +32,13 @@ export function isMissingWorkspaceFileError(error: unknown) {
   return typeof error === 'string' && MISSING_FILE_ERROR_PATTERN.test(error)
 }
 
-/** The basename query sent to `searchWorkspaceFiles` so exact basename hits score first. */
+/**
+ * The normalized query sent to `searchWorkspaceFiles`. Keeping directory segments for partial
+ * paths (e.g. `foo/index.ts`) lets the host filter by path substring before applying its limit,
+ * while bare filenames still hit exact basename matches first.
+ */
 export function workspaceFileResolutionQuery(requestedPath: string) {
-  const normalized = normalizeRequestedPath(requestedPath)
-  const slashIndex = normalized.lastIndexOf('/')
-  return slashIndex >= 0 ? normalized.slice(slashIndex + 1) : normalized
+  return normalizeRequestedPath(requestedPath)
 }
 
 /**

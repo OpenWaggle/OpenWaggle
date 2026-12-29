@@ -98,6 +98,10 @@ describe('WorkspaceFilePanel missing-path resolution and targeted watch invalida
         name: 'Source for src/main/application/change-request-snapshot-follower.ts',
       }),
     ).toBeInTheDocument()
+    // Tree auto-expands parent folders of the resolved path and highlights the file row.
+    expect(
+      await screen.findByRole('button', { name: 'change-request-snapshot-follower.ts' }),
+    ).toBeInTheDocument()
     expect(
       screen.getAllByTitle('src/main/application/change-request-snapshot-follower.ts').length,
     ).toBeGreaterThanOrEqual(1)
@@ -108,6 +112,35 @@ describe('WorkspaceFilePanel missing-path resolution and targeted watch invalida
       ),
     )
     expect(screen.queryByText(/ENOENT/u)).toBeNull()
+  })
+
+  it('shows the explorer loading state while deferring a cold tree scan behind an active file read', async () => {
+    const deferred: { resolve: ((file: WorkspaceTextFileReadResult) => void) | null } = {
+      resolve: null,
+    }
+    mocks.readWorkspaceFile.mockImplementation(
+      () =>
+        new Promise<WorkspaceTextFileReadResult>((resolve) => {
+          deferred.resolve = resolve
+        }),
+    )
+
+    renderWithQueryClient(
+      <WorkspaceFilePanel
+        projectPath="/project"
+        relativePath="src/example.ts"
+        line={null}
+        onClose={vi.fn()}
+        onOpenFile={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText('Loading files…')).toBeInTheDocument()
+    expect(mocks.searchWorkspaceFiles).not.toHaveBeenCalled()
+
+    deferred.resolve?.(FILE)
+    expect(await screen.findByRole('button', { name: 'example.ts' })).toBeInTheDocument()
+    expect(mocks.searchWorkspaceFiles).toHaveBeenCalledTimes(1)
   })
 
   it('shows clickable candidates on ENOENT when multiple workspace files match an ambiguous name', async () => {
@@ -181,5 +214,9 @@ describe('WorkspaceFilePanel missing-path resolution and targeted watch invalida
 
     emit.listener?.({ workingPath: '/project', paths: ['src/example.ts'], overflow: false })
     await vi.waitFor(() => expect(mocks.readWorkspaceFile).toHaveBeenCalledTimes(2))
+
+    // Directory-level events (e.g. a directory rename) also invalidate child files under that dir.
+    emit.listener?.({ workingPath: '/project', paths: ['src'], overflow: false })
+    await vi.waitFor(() => expect(mocks.readWorkspaceFile).toHaveBeenCalledTimes(3))
   })
 })
