@@ -7,7 +7,6 @@ import { Button } from '@/shared/ui/Button'
 import type { useChangeRequestWorkOn } from '../hooks/use-change-request-work-on'
 import { useWatchToggle, type WatchTogglePending } from '../hooks/use-watch-toggle'
 import { ACTION_HEIGHT_CLASS, type ActionFold } from '../model/action-fold'
-import { NOT_A_PROJECT_EXPLANATION } from '../model/detail-words'
 import { OFF_CONTROL_CLASS } from '../model/off-control'
 import { changesTitle, isClosed, workOnTitle } from './detail-work-on-words'
 
@@ -34,9 +33,10 @@ export interface WorkOnParts {
   readonly onNotice: (message: string | null) => void
   /** Why an action is off, to show under the actions as a plain note. */
   readonly onExplain: (message: string) => void
-  /** The elements that say why Work on this and Watch are off, for the row's buttons and their
-   * menu items alike: an item stands for a button the fold hides. */
-  readonly reasonIds: { readonly workOn: string; readonly watch: string }
+  /** Opens the "Clone and work on this" dialog when the repository is not a project yet. */
+  readonly onOpenClone: () => void
+  /** The elements that say why Watch is off, for the row's button and its menu item alike. */
+  readonly reasonIds: { readonly watch: string }
   /** The watch's start or stop on its way, kept here so it outlives the ⋯ menu's item. */
   readonly watchPending: WatchTogglePending
   /** The head's checks list as the detail reads it, which says whether a watch would end at once. */
@@ -90,7 +90,7 @@ function WatchButton({
   )
 }
 
-/** Work on this: filled where it is the row's first button, plain and off outside every project. */
+/** Work on this: filled where it is the row's first button; clones when outside projects. */
 function WorkOnButton({
   parts,
   linked,
@@ -98,35 +98,24 @@ function WorkOnButton({
   readonly parts: WorkOnParts
   readonly linked: boolean
 }) {
-  const reasonId = parts.reasonIds.workOn
   const { page, work, fold } = parts
   const notProject = page.projectPath === null
-  const filled = !linked && !notProject
+  const filled = !linked
   return (
-    <>
-      {notProject ? (
-        <span id={reasonId} className="sr-only">
-          {NOT_A_PROJECT_EXPLANATION}
-        </span>
-      ) : null}
-      <Button
-        variant={filled ? 'unstyled' : 'secondary'}
-        className={cn(filled ? ACCENT_FILL : OFF_CONTROL_CLASS, linked && fold.linkedToMenu)}
-        aria-disabled={notProject || work.pending}
-        aria-busy={work.pending ? true : undefined}
-        // The title shows to a pointer; the description is read with the button, and pressing it
-        // says the reason under the actions, where a keyboard reaches it too.
-        aria-describedby={notProject ? reasonId : undefined}
-        title={workOnTitle(page)}
-        leftIcon={<SquarePen className={cn('size-3.5', fold.icons)} aria-hidden="true" />}
-        onClick={() => {
-          if (notProject) parts.onExplain(NOT_A_PROJECT_EXPLANATION)
-          else void work.start()
-        }}
-      >
-        {work.pending ? 'Starting…' : 'Work on this'}
-      </Button>
-    </>
+    <Button
+      variant={filled ? 'unstyled' : 'secondary'}
+      className={cn(filled ? ACCENT_FILL : OFF_CONTROL_CLASS, linked && fold.linkedToMenu)}
+      aria-disabled={work.pending}
+      aria-busy={work.pending ? true : undefined}
+      title={workOnTitle(page)}
+      leftIcon={<SquarePen className={cn('size-3.5', fold.icons)} aria-hidden="true" />}
+      onClick={() => {
+        if (notProject) parts.onOpenClone()
+        else void work.start()
+      }}
+    >
+      {work.pending ? 'Starting…' : 'Work on this'}
+    </Button>
   )
 }
 

@@ -2,7 +2,9 @@ import { match } from '@openwaggle/ts-match'
 import { changeRequestLinkedSessionKeysSchema } from '@shared/schemas/change-request-page'
 import { changeRequestReviewDraftOperationSchema } from '@shared/schemas/change-request-review-draft'
 import { linkedChangeRequestTargetSchema } from '@shared/schemas/linked-change-request'
+import { repositoryCloneOperationSchema } from '@shared/schemas/repository-clone'
 import type { HostUiChangeRequestPageChannel } from '@shared/types/host-ui-revision-41'
+import type { HostUiRepositoryCloneChannel } from '@shared/types/host-ui-revision-43'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
 import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
@@ -20,6 +22,7 @@ import type {
   ChangeRequestPageHost,
 } from '../services/source-control/change-request-page-backend'
 import { listChangeRequestLinkedSessions } from './change-request-linked-sessions'
+import { runRepositoryCloneOperation } from './change-request-clone-and-work-on'
 import { liveChangeRequestPageBackend } from './change-request-page-live-backend'
 import {
   outdatedCommentRefusalOf,
@@ -168,7 +171,7 @@ export function runChangeRequestPageRead(
 
 /** Runs one of the page's other channels over the service the pull request tools use. */
 export function runChangeRequestPageChannel(
-  channel: HostUiChangeRequestPageChannel,
+  channel: HostUiChangeRequestPageChannel | HostUiRepositoryCloneChannel,
   args: readonly unknown[],
   tools: PullRequestToolBackend,
 ) {
@@ -200,6 +203,12 @@ export function runChangeRequestPageChannel(
           decodeSessionOperationArgument(changeRequestLinkedSessionKeysSchema, args[0]),
         ),
         Effect.flatMap(listChangeRequestLinkedSessions),
+      ),
+    )
+    .with('change-requests:repository-clone', () =>
+      requireHostUiArgCount(args, 1).pipe(
+        Effect.andThen(decodeSessionOperationArgument(repositoryCloneOperationSchema, args[0])),
+        Effect.flatMap((operation) => runRepositoryCloneOperation(operation, backend)),
       ),
     )
     .exhaustive()

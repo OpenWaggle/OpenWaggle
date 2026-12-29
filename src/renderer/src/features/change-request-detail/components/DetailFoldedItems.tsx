@@ -4,7 +4,6 @@ import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { DENSE_MENU_ITEM_CLASS } from '@/shared/ui/menu-styles'
 import { useWatchToggle } from '../hooks/use-watch-toggle'
-import { NOT_A_PROJECT_EXPLANATION } from '../model/detail-words'
 import { changesTitle, isClosed, workOnTitle } from './detail-work-on-words'
 import type { WorkOnParts } from './DetailWorkOn'
 
@@ -81,7 +80,6 @@ function LinkedItems({
   const { page, work, fold } = parts
   const notProject = page.projectPath === null
   const itemClass = cn(DENSE_MENU_ITEM_CLASS, fold.linkedInMenu)
-  const workOnClass = cn(itemClass, notProject && OFF_ITEM_CLASS)
   return (
     <>
       {work.onBranch ? (
@@ -102,15 +100,12 @@ function LinkedItems({
         <Button
           variant="unstyled"
           role="menuitem"
-          // Off outside every project and still a stop for the keys, as the row's button is: the
-          // reason is the row's, and a press says it under the actions.
           aria-disabled={work.pending}
-          aria-describedby={notProject ? parts.reasonIds.workOn : undefined}
           title={workOnTitle(page)}
-          className={workOnClass}
+          className={itemClass}
           onClick={() => {
             onClose()
-            if (notProject) parts.onExplain(NOT_A_PROJECT_EXPLANATION)
+            if (notProject) parts.onOpenClone()
             else void work.start()
           }}
         >

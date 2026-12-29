@@ -210,9 +210,17 @@ Once a session works on the request, the header offers:
 
 ## Requests outside your projects
 
-You can read, review, change and merge any request your account can see, whether or not its repository is one of your projects. When it is not, the header shows **Not a project** beside the repository, the row shows the folder icon, and **Work on this** is off. Point at any of them to read **This repository is not one of your projects. You can read and review the request. To work on it, add a clone of the repository as a project.** Choosing **Work on this** shows the same sentence under the actions.
+You can read, review, change and merge any request your account can see, whether or not its repository is one of your projects. When it is not, the header shows **Not a project** beside the repository and the row shows the folder icon.
 
-To work on such a request, add a clone of its repository as a project. Its rows then lose the icon, the header loses **Not a project**, and **Work on this** turns on.
+Choosing **Work on this** on an open request outside your projects opens **Clone and work on this**. Pick a parent folder with **Choose…** or by typing a path, then check the folder name and full destination path. OpenWaggle remembers the last parent folder you cloned into and falls back to the parent of your most recent project.
+
+OpenWaggle checks the destination as you edit it:
+
+- If the folder does not exist yet, choose **Clone and work on this** to clone the repository over HTTPS using the host's configured credential, add it as a project, and start a session on the request's branch.
+- If the folder already holds a clone of the same repository, choose **Add project and work on this** to add that folder as a project and start the session without cloning again.
+- If the folder already exists and holds something else, OpenWaggle warns you and keeps the action off until you pick another folder or name.
+
+While a clone runs, OpenWaggle shows its progress and **Cancel** stops the clone and removes the partial folder it created. If the clone fails because of authentication, permissions or the network, OpenWaggle shows what happened and offers **Try again**. Once the repository is added, its rows lose the folder icon and the header loses **Not a project**.
 
 ## What each host offers
 

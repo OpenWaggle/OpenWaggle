@@ -3,6 +3,10 @@ import {
   HOST_UI_REVISION_41_CHANGE_REQUEST_PAGE_CHANNELS,
   type HostUiChangeRequestPageChannel,
 } from '@shared/types/host-ui-revision-41'
+import {
+  HOST_UI_REVISION_43_REPOSITORY_CLONE_CHANNELS,
+  type HostUiRepositoryCloneChannel,
+} from '@shared/types/host-ui-revision-43'
 import * as Effect from 'effect/Effect'
 import {
   LIVE_PULL_REQUEST_TOOL_BACKEND,
@@ -24,8 +28,11 @@ const logger = createLogger('change-request-page')
 
 export function isHostUiChangeRequestPageChannel(
   channel: HostBackedGuiChannel,
-): channel is HostUiChangeRequestPageChannel {
-  return HOST_UI_REVISION_41_CHANGE_REQUEST_PAGE_CHANNELS.some((candidate) => candidate === channel)
+): channel is HostUiChangeRequestPageChannel | HostUiRepositoryCloneChannel {
+  return (
+    HOST_UI_REVISION_41_CHANGE_REQUEST_PAGE_CHANNELS.some((candidate) => candidate === channel) ||
+    HOST_UI_REVISION_43_REPOSITORY_CLONE_CHANNELS.some((candidate) => candidate === channel)
+  )
 }
 
 /** The pull request tools' module, or why it could not load. */
@@ -46,7 +53,7 @@ function unavailable(channel: string, cause: unknown) {
 
 /** Runs a page channel in the module. One that cannot load fails the call, logged with why. */
 export function dispatchHostUiChangeRequestPageOperation(
-  channel: HostUiChangeRequestPageChannel,
+  channel: HostUiChangeRequestPageChannel | HostUiRepositoryCloneChannel,
   args: readonly unknown[],
 ) {
   return Effect.gen(function* () {

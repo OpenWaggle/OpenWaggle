@@ -20,4 +20,5 @@ export const linkedChangeRequestsApi = {
   changeRequestReviewDraft: changeRequests('review-draft'),
   workOnChangeRequest: changeRequests('work-on'),
   readChangeRequestLinkedSessions: changeRequests('linked-sessions'),
+  repositoryClone: changeRequests('repository-clone'),
 }

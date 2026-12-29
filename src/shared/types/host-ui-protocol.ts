@@ -8,6 +8,7 @@ import { HOST_UI_REVISION_39_REQUIRED_CHANNELS } from './host-ui-revision-39'
 import { HOST_UI_REVISION_40_REQUIRED_CHANNELS } from './host-ui-revision-40'
 import { HOST_UI_REVISION_41_REQUIRED_CHANNELS } from './host-ui-revision-41'
 import { HOST_UI_REVISION_42_REQUIRED_CHANNELS } from './host-ui-revision-42'
+import { HOST_UI_REVISION_43_REQUIRED_CHANNELS } from './host-ui-revision-43'
 import type { IpcInvokeChannel } from './ipc'
 
 export {
@@ -141,11 +142,7 @@ export const HOST_UI_REVISION_21_REQUIRED_CHANNELS = [
   'sessions:get-default-thinking-level',
   'sessions:set-default-thinking-level',
 ] as const satisfies readonly IpcInvokeChannel[]
-/**
- * Arguments existing channels gained in revision 21, as the argument count that needs it:
- * `sessions:create`'s fourth argument is the thinking level the new Session starts at. A
- * revision-20 Host refuses it, so a request carrying it requires revision 21.
- */
+/** Arguments existing channels gained in revision 21 (`sessions:create` fourth arg). */
 export const HOST_UI_REVISION_21_ARGUMENT_COUNTS = {
   'sessions:create': 4,
 } as const satisfies Partial<Record<IpcInvokeChannel, number>>
@@ -221,6 +218,7 @@ export const HOST_BACKED_MCP_GUI_CHANNELS = [
  * Adding a channel is a protocol change and must be reviewed alongside its Host dispatcher.
  */
 export const HOST_BACKED_GUI_CHANNELS = [
+  ...HOST_UI_REVISION_43_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_42_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_41_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_40_REQUIRED_CHANNELS,

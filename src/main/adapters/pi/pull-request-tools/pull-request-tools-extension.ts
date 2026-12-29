@@ -1,7 +1,15 @@
+import { match, matchBy } from '@openwaggle/ts-match'
 import { SessionId } from '@shared/types/brand'
 import { isObjectValue } from '@shared/utils/object-shape'
+import * as Clock from 'effect/Clock'
+import * as Context from 'effect/Context'
 import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Layer from 'effect/Layer'
+import * as Redacted from 'effect/Redacted'
+import * as SqlClient from 'effect/sql/SqlClient'
 import type { TSchema } from 'typebox'
+import { Check, Errors } from 'typebox/value'
 import { platformPath } from '../../../platform/platform-services'
 import type { SessionWorkspaceResourceRepositoryShape } from '../../../ports/session-workspace-resource-repository'
 import { changeRequestService } from '../../../services/source-control/change-request-service-runtime'
@@ -28,9 +36,51 @@ import type {
 } from './pull-request-tool-context'
 import type * as PullRequestToolsApiModule from './pull-request-tools-api'
 import { PULL_REQUEST_TOOLS_MODULE_FILE_NAME } from '../../../utils/main-lazy-module-file-names'
-import { type PullRequestToolsPeers } from './pull-request-tools-module-file'
-import { PULL_REQUEST_TOOLS_PEERS } from './pull-request-tools-module-peers-live'
+import type {
+  PULL_REQUEST_TOOLS_PEER_PACKAGES,
+  PullRequestToolsPeers,
+} from './pull-request-tools-module-file'
+import { PULL_REQUEST_TOOLS_SOURCE_PEERS } from './pull-request-tools-module-peers-live'
 import { PULL_REQUEST_TOOLS } from './pull-request-tools-parameters'
+
+const PULL_REQUEST_TOOLS_PACKAGE_PEERS: Pick<
+  PullRequestToolsPeers,
+  (typeof PULL_REQUEST_TOOLS_PEER_PACKAGES)[number]
+> = {
+  '@openwaggle/ts-match': { match, matchBy },
+  'effect/Clock': { currentTimeMillis: Clock.currentTimeMillis },
+  'effect/Context': { Service: Context.Service },
+  'effect/Effect': {
+    andThen: Effect.andThen,
+    as: Effect.as,
+    catch: Effect.catch,
+    ensuring: Effect.ensuring,
+    fail: Effect.fail,
+    flatMap: Effect.flatMap,
+    gen: Effect.gen,
+    map: Effect.map,
+    mapError: Effect.mapError,
+    promise: Effect.promise,
+    provide: Effect.provide,
+    succeed: Effect.succeed,
+    suspend: Effect.suspend,
+    sync: Effect.sync,
+    tapError: Effect.tapError,
+    uninterruptible: Effect.uninterruptible,
+    uninterruptibleMask: Effect.uninterruptibleMask,
+    void: Effect.void,
+  },
+  'effect/FileSystem': { FileSystem: FileSystem.FileSystem },
+  'effect/Layer': { effect: Layer.effect },
+  'effect/Redacted': { value: Redacted.value },
+  'effect/sql/SqlClient': { SqlClient: SqlClient.SqlClient },
+  'typebox/value': { Check, Errors },
+}
+
+const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
+  ...PULL_REQUEST_TOOLS_SOURCE_PEERS,
+  ...PULL_REQUEST_TOOLS_PACKAGE_PEERS,
+}
 
 /*
  * The agent's pull request tools (issue #702, stories 55 to 59): nine deferred tools behind one

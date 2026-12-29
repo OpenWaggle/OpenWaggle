@@ -21,16 +21,19 @@ import type {
   HostUiChangeRequestPageChannel,
   HostUiLinkedChangeRequestChannel,
 } from '@shared/types/host-ui-revision-41'
+import type { HostUiRepositoryCloneChannel } from '@shared/types/host-ui-revision-43'
 
 /**
- * Session-coupled source control (revision 23, ADR 0048), Linked change requests (revision 40)
- * and the Pull requests page (revision 41).
+ * Session-coupled source control (revision 23, ADR 0048), Linked change requests (revision 40),
+ * the Pull requests page (revision 41), linked issues & Issues page (revision 42), and repository
+ * cloning (revision 43).
  */
 type HostUiSourceControlChannel =
   | SessionSourceControlChannel
   | HostUiLinkedChangeRequestChannel
   | HostUiChangeRequestPageChannel
   | HostUiLinkedIssueChannel
+  | HostUiRepositoryCloneChannel
 
 export function isHostUiSourceControlChannel(
   channel: HostBackedGuiChannel,

@@ -54,6 +54,12 @@ export const SETTINGS_WRITING_CHANNELS: ReadonlyMap<
   ['desktop-notifications:request-permission', succeeded],
   ['browser-preview:guided-import-cookies', succeeded],
   ['source-control:configure', succeeded],
+  [
+    'change-requests:repository-clone',
+    (result) =>
+      isMatching({ ok: true }, result) ||
+      isMatching({ status: P.union('started', 'work-on-refused') }, result),
+  ],
   ['extensions:invoke', extensionWroteSettings],
   // `memory:open-note-link` announces its Allow itself, since the open after it can still fail.
   ['memory:revoke-note-link-scheme', (result) => isMatching({ kind: 'revoked' }, result)],

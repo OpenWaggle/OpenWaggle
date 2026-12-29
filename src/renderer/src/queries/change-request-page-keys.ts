@@ -35,6 +35,8 @@ export const changeRequestPageKeys = {
   reviewDraft: (url: string, headCommit: string | null) =>
     ['changeRequestReviewDraft', url, headCommit] as const,
   reviewDrafts: ['changeRequestReviewDraft'] as const,
+  /** Prefix of every section read of one request URL. */
+  requestReads: (url: string) => ['changeRequestReads', url] as const,
   /** One section of one request, with what else names the read (a cursor, a path). */
   section: (url: string, section: string, request: ChangeRequestSectionRequest | null) =>
     ['changeRequestReads', url, section, request] as const,

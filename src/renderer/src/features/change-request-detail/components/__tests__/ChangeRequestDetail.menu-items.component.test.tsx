@@ -3,10 +3,7 @@ import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import { screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  NOT_A_PROJECT_EXPLANATION,
-  WATCH_CHECKS_FINISHED_EXPLANATION,
-} from '../../model/detail-words'
+import { WATCH_CHECKS_FINISHED_EXPLANATION } from '../../model/detail-words'
 import { answerPage, CROWDED, linkedSession, renderCrowded } from './action-row-fixtures'
 import { CHECKS } from './detail-fixtures'
 
@@ -22,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   readChangeRequestLinkedSessions: vi.fn(),
   startChangeRequestWatch: vi.fn(),
   workOnChangeRequest: vi.fn(),
+  repositoryClone: vi.fn(),
 }))
 
 vi.mock('@/shared/lib/ipc', async () => ({
@@ -30,6 +28,7 @@ vi.mock('@/shared/lib/ipc', async () => ({
     readChangeRequestLinkedSessions: mocks.readChangeRequestLinkedSessions,
     startChangeRequestWatch: mocks.startChangeRequestWatch,
     workOnChangeRequest: mocks.workOnChangeRequest,
+    repositoryClone: mocks.repositoryClone,
   }),
 }))
 
@@ -87,25 +86,20 @@ describe('ChangeRequestDetail ⋯ menu items', () => {
     )
   })
 
-  // Checked against `aria-disabled={work.pending}`, `aria-describedby={notProject ? …}` and
-  // `OFF_ITEM_CLASS` in DetailFoldedItems.tsx: aria-disabled for not a project, `useMenuKeyboard`
-  // skipped the item, so a keyboard never heard why, and it looked like any other.
-  it('keeps the menu’s Work on this reachable outside every project, off, and says why', async () => {
+  // Story 69: folded Work on this opens the Clone and work on this dialog outside projects.
+  it('opens the Clone and work on this dialog from the folded Work on this menu item outside projects', async () => {
     answerDetail({ ...CROWDED, projectPath: null })
+    mocks.repositoryClone.mockResolvedValue({ status: 'ready', fullPath: '/work/tools' })
     const user = userEvent.setup()
     await renderCrowded()
 
     const item = await reachItem(user, 'Work on this')
     expect(item).toHaveFocus()
-    expect(item).toHaveClass('text-text-tertiary')
-    expect(item).toHaveAccessibleDescription(NOT_A_PROJECT_EXPLANATION)
-    expect(reasonOf(item)).toHaveTextContent(NOT_A_PROJECT_EXPLANATION)
+    expect(item).not.toHaveClass('text-text-tertiary')
     await user.keyboard('{Enter}')
 
     expect(mocks.workOnChangeRequest).not.toHaveBeenCalled()
-    expect(within(screen.getByRole('banner')).getByRole('alert')).toHaveTextContent(
-      NOT_A_PROJECT_EXPLANATION,
-    )
+    expect(await screen.findByRole('heading', { name: 'Clone and work on this' })).toBeVisible()
   })
 
   // Checked against `watchPending` held in DetailActions.tsx and read by `useWatchToggle`: the

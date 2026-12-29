@@ -1,4 +1,5 @@
 import type { HostUiChangeRequestPageChannel } from '@shared/types/host-ui-revision-41'
+import type { HostUiRepositoryCloneChannel } from '@shared/types/host-ui-revision-43'
 import * as Effect from 'effect/Effect'
 import {
   type ChangeRequestPageReadChannel,
@@ -26,7 +27,7 @@ export function runChangeRequestPageRead(
 }
 
 export function runChangeRequestPageChannel(
-  channel: HostUiChangeRequestPageChannel,
+  channel: HostUiChangeRequestPageChannel | HostUiRepositoryCloneChannel,
   args: readonly unknown[],
   tools: PullRequestToolBackend,
 ) {

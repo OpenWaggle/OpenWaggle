@@ -9,6 +9,7 @@ import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import {
   SETTINGS_KEY_CHANGE_REQUEST_OPEN_DESTINATION,
   SETTINGS_KEY_CHANGE_REQUEST_OPEN_DESTINATION_BY_PROJECT,
+  SETTINGS_KEY_LAST_CLONE_PARENT_DIRECTORY,
   SETTINGS_KEY_SOURCE_CONTROL_CHANGE_REQUEST_REPOSITORIES,
   SETTINGS_KEY_SOURCE_CONTROL_DETECTED_HOST_PROVIDERS,
   SETTINGS_KEY_SOURCE_CONTROL_HOST_PROVIDERS,
@@ -26,6 +27,7 @@ type SourceControlSettings = Pick<
   | 'sourceControlRepositoryAccounts'
   | 'sourceControlChangeRequestRepositories'
   | 'sourceControlProjectDeclarations'
+  | 'lastCloneParentDirectory'
 >
 
 const SOURCE_CONTROL_SETTING_KEYS = {
@@ -36,6 +38,7 @@ const SOURCE_CONTROL_SETTING_KEYS = {
   sourceControlRepositoryAccounts: SETTINGS_KEY_SOURCE_CONTROL_REPOSITORY_ACCOUNTS,
   sourceControlChangeRequestRepositories: SETTINGS_KEY_SOURCE_CONTROL_CHANGE_REQUEST_REPOSITORIES,
   sourceControlProjectDeclarations: SETTINGS_KEY_SOURCE_CONTROL_PROJECT_DECLARATIONS,
+  lastCloneParentDirectory: SETTINGS_KEY_LAST_CLONE_PARENT_DIRECTORY,
 } as const satisfies Record<keyof SourceControlSettings, string>
 
 const SOURCE_CONTROL_SETTING_NAMES = Object.keys(SOURCE_CONTROL_SETTING_KEYS).filter(
@@ -58,6 +61,10 @@ function isRecord<T>(value: unknown): value is Readonly<Record<string, T>> {
 
 function isDestination(value: unknown): value is Settings['changeRequestOpenDestination'] {
   return value === null || value === 'inspector' || value === 'website'
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string'
 }
 
 /** Persisted validation already proved the shape; absent keys read as their defaults. */
@@ -100,6 +107,11 @@ export function resolveStoredSourceControlSettings(
       'sourceControlProjectDeclarations',
       isRecord,
     ),
+    lastCloneParentDirectory: storedOrDefault(
+      storedSettings,
+      'lastCloneParentDirectory',
+      isNullableString,
+    ),
   }
 }
 
@@ -123,6 +135,10 @@ export function resolveNextSourceControlSettings(current: Settings, partial: Par
       current.sourceControlChangeRequestRepositories,
     sourceControlProjectDeclarations:
       partial.sourceControlProjectDeclarations ?? current.sourceControlProjectDeclarations,
+    lastCloneParentDirectory:
+      partial.lastCloneParentDirectory === undefined
+        ? current.lastCloneParentDirectory
+        : partial.lastCloneParentDirectory,
   }
 }
 
