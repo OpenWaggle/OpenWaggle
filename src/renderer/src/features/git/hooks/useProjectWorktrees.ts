@@ -1,5 +1,6 @@
 import { RepositoryPath } from '@shared/types/brand'
 import type { GitWorktreeInfo } from '@shared/types/git'
+import { isSameWorkingTree } from '@shared/utils/worktree'
 import { useEffect, useState } from 'react'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -43,16 +44,19 @@ export function useProjectWorktrees(projectPath: string | null, enabled: boolean
   useEffect(() => {
     if (!projectPath || !enabled) return
     let cancelled = false
+    let requestSeq = 0
     const knownPaths = new Set<string>([projectPath])
     const load = () => {
+      requestSeq += 1
+      const currentSeq = requestSeq
       void api
         .listGitWorktrees(RepositoryPath(projectPath))
         .then((result) => {
-          if (cancelled) return
+          if (cancelled || currentSeq !== requestSeq) return
           const worktrees = toReusableWorktrees(result.worktrees)
           knownPaths.clear()
           knownPaths.add(projectPath)
-          for (const wt of worktrees) knownPaths.add(wt.path)
+          for (const wt of result.worktrees) knownPaths.add(wt.path)
           setState({ projectPath, loaded: true, worktrees })
         })
         .catch((error: unknown) => {
@@ -61,7 +65,9 @@ export function useProjectWorktrees(projectPath: string | null, enabled: boolean
     }
     load()
     const unsubscribe = api.onGitWorkingTreeChanged(({ workingPath }) => {
-      if (!workingPath || knownPaths.has(workingPath)) load()
+      if (!workingPath || [...knownPaths].some((known) => isSameWorkingTree(known, workingPath))) {
+        load()
+      }
     })
     return () => {
       cancelled = true

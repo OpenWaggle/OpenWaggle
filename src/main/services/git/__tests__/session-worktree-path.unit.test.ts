@@ -1,10 +1,16 @@
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { afterEach, describe, expect, it } from 'vitest'
+import { publishSettingsStoreState } from '../../../store/authoritative-settings'
 import {
   managedWorktreeRoot,
   managedWorktreeRoots,
   resolveWorkspaceWorktreePath,
 } from '../session-worktree-path'
+
+afterEach(() => {
+  publishSettingsStoreState(false, DEFAULT_SETTINGS, false)
+})
 
 describe('session-worktree-path', () => {
   it('defaults to ~/.openwaggle/worktrees and expands ~ in configuredRoot', () => {
@@ -34,5 +40,22 @@ describe('session-worktree-path', () => {
         folderName: 'fix-sidebar-abcd1234',
       }),
     ).toBe(path.join(path.resolve('/Volumes/fast/wt'), 'repo', 'fix-sidebar-abcd1234'))
+  })
+
+  it('tracks authoritative settings worktreesDirectory updates and resets when not ready', () => {
+    const home = '/Users/tester'
+    publishSettingsStoreState(
+      true,
+      { ...DEFAULT_SETTINGS, worktreesDirectory: '/Volumes/auth/wt' },
+      false,
+    )
+    expect(managedWorktreeRoot(home)).toBe(path.resolve('/Volumes/auth/wt'))
+    expect(managedWorktreeRoots(home)).toEqual([
+      path.resolve('/Volumes/auth/wt'),
+      path.join(home, '.openwaggle', 'worktrees'),
+    ])
+
+    publishSettingsStoreState(false, DEFAULT_SETTINGS, false)
+    expect(managedWorktreeRoot(home)).toBe(path.join(home, '.openwaggle', 'worktrees'))
   })
 })

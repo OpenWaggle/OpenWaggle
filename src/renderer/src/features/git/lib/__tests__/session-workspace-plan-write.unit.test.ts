@@ -110,4 +110,30 @@ describe('refusedPickRollback', () => {
       refusedPickRollback({ key, pick: later, picked: { baseRef: 'develop' }, previous: baseline }),
     ).toEqual({ baseRef: 'main' })
   })
+
+  it('does not leak an earlier refused pick after a later queued pick fails with a transport error', () => {
+    const key = 'session-refused-then-transport'
+    const baseline = { workspaceKind: 'worktree' as const, baseRef: 'main', startFromOrigin: true }
+    const p1 = beginPlanPick(key, { customBranch: 'feat/a' }, baseline)
+    const p2 = beginPlanPick(key, { baseRef: 'develop' }, baseline)
+    expect(
+      refusedPickRollback({
+        key,
+        pick: p1,
+        picked: { customBranch: 'feat/a' },
+        previous: baseline,
+      }),
+    ).toBeNull()
+    settlePlanPick(key, p2)
+
+    const p3 = beginPlanPick(key, { startFromOrigin: false }, baseline)
+    expect(
+      refusedPickRollback({
+        key,
+        pick: p3,
+        picked: { startFromOrigin: false },
+        previous: baseline,
+      }),
+    ).toEqual({ startFromOrigin: true })
+  })
 })

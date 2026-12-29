@@ -44,6 +44,7 @@ interface PendingPickEntry {
   readonly pick: symbol
   readonly picked: WorktreePlanOverride | undefined
   readonly nextPlan: SessionWorkspacePlan | undefined
+  readonly settled?: boolean
 }
 
 interface PendingPickBatch {
@@ -117,8 +118,11 @@ export function settlePlanPick(key: string, pick: symbol) {
   const batch = pendingBatches.get(key)
   if (!batch) return
   const remaining = batch.entries.filter((entry) => entry.pick !== pick)
-  if (remaining.length === 0) pendingBatches.delete(key)
-  else pendingBatches.set(key, { baseline: batch.baseline, entries: remaining })
+  if (remaining.every((entry) => entry.settled)) {
+    pendingBatches.delete(key)
+    return
+  }
+  pendingBatches.set(key, { baseline: batch.baseline, entries: remaining })
 }
 
 function rollbackForKeys(
@@ -150,7 +154,16 @@ export function refusedPickRollback(input: {
   readonly previous: SessionWorkspacePlan
 }) {
   const batch = pendingBatches.get(input.key)
-  if (!batch || batch.entries.at(-1)?.pick !== input.pick) return null
+  if (!batch) return null
+  if (batch.entries.at(-1)?.pick !== input.pick) {
+    pendingBatches.set(input.key, {
+      baseline: batch.baseline,
+      entries: batch.entries.map((entry) =>
+        entry.pick === input.pick ? { ...entry, settled: true } : entry,
+      ),
+    })
+    return null
+  }
   pendingBatches.delete(input.key)
   const keys = collectPickedKeys(batch.entries, input.picked)
   return rollbackForKeys(keys, batch.baseline ?? input.previous)
