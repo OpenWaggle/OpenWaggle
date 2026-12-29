@@ -130,28 +130,25 @@ function resolveRunTargetView(input: {
   readonly currentBranch: string | null
   readonly allBranches: readonly { readonly name: string; readonly isRemote: boolean }[]
 }) {
-  const isWorktree = input.strip?.workspaceKind === 'worktree'
-  const isExistingWorktree = isWorktree && Boolean(input.strip?.existingWorkspaceId)
+  const { strip } = input
+  const isWorktree = strip?.workspaceKind === 'worktree'
+  const isExistingWorktree = isWorktree && Boolean(strip.existingWorkspaceId)
   const isWorktreeBase =
-    isWorktree &&
-    input.strip?.worktreePath == null &&
-    !isExistingWorktree &&
-    !input.strip?.worktreeBranch
+    isWorktree && strip.worktreePath == null && !isExistingWorktree && !strip.worktreeBranch
   const selectedRef = resolveSelectedRunRef(
-    input.strip,
+    strip,
     isWorktree,
     isExistingWorktree,
     input.worktreeBranch,
     input.currentBranch,
   )
   const selectedRefIsRemote =
-    selectedRef !== null &&
-    input.allBranches.some((branch) => branch.name === selectedRef && branch.isRemote)
+    selectedRef !== null && input.allBranches.some((b) => b.name === selectedRef && b.isRemote)
   const displayLabel = worktreeTriggerLabel({
     isWorktreeBase,
     selectedRef,
     selectedRefIsRemote,
-    startFromOrigin: input.strip?.startFromOrigin === true,
+    startFromOrigin: strip?.startFromOrigin === true,
   })
   return {
     isWorktree,
@@ -159,7 +156,7 @@ function resolveRunTargetView(input: {
     isWorktreeBase,
     selectedRef,
     displayLabel,
-    isMissing: isWorktreeBase && input.strip?.baseRef == null,
+    isMissing: isWorktreeBase && strip.baseRef == null,
   }
 }
 
