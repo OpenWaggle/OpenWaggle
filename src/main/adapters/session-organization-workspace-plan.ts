@@ -10,10 +10,21 @@ export interface ResolveHandoffWorkspaceInput {
   readonly workspace: SessionHandoffWorkspaceSelection
   readonly now: number
   readonly preparedHandoff?: PreparedWorkspaceHandoff
+  readonly defaultStartFromOrigin?: boolean
 }
 
 function deferredHandoff(prepared?: PreparedWorkspaceHandoff) {
   return prepared?.transfer === 'deferred-new-worktree' ? prepared : undefined
+}
+
+function resolveHandoffStartFromOrigin(
+  explicit: boolean | undefined,
+  seedRef: string | null,
+  defaultStartFromOrigin: boolean | undefined,
+) {
+  if (explicit !== undefined) return explicit ? 1 : 0
+  if (seedRef) return 0
+  return defaultStartFromOrigin === true ? 1 : 0
 }
 
 export function newWorkspacePlan(input: ResolveHandoffWorkspaceInput) {
@@ -45,7 +56,11 @@ export function newWorkspacePlan(input: ResolveHandoffWorkspaceInput) {
         seedRef,
         seedBaseRef,
         seedState: seedRef ? ('pending' as const) : ('none' as const),
-        startFromOrigin: workspace.startFromOrigin === true ? 1 : 0,
+        startFromOrigin: resolveHandoffStartFromOrigin(
+          workspace.startFromOrigin,
+          seedRef,
+          input.defaultStartFromOrigin,
+        ),
       }
     })
     .with('existing', () => {

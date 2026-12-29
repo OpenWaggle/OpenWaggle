@@ -119,11 +119,13 @@ function applyDefaultBranchFlag(
   const hasLocalDefault = entries.some(
     (entry) => !entry.branch.isRemote && entry.branch.name === defaultBranchName,
   )
-  const remoteDefaultName = primaryRemote ? `${primaryRemote}/${defaultBranchName}` : null
+  const remoteDefaultFullName = primaryRemote
+    ? `refs/remotes/${primaryRemote}/${defaultBranchName}`
+    : null
   return entries.map((entry) => {
     const isDefault = hasLocalDefault
       ? !entry.branch.isRemote && entry.branch.name === defaultBranchName
-      : entry.branch.isRemote && entry.branch.name === remoteDefaultName
+      : entry.branch.isRemote && entry.branch.fullName === remoteDefaultFullName
     return isDefault ? { ...entry, branch: { ...entry.branch, isDefault: true } } : entry
   })
 }

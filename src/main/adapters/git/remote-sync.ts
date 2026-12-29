@@ -116,7 +116,7 @@ export async function resolveWorktreeBaseRemote(projectPath: string, refName: st
     localRefResult.code === 0
       ? localRefResult.stdout
           .split('\n')
-          .map((line) => line.split('\t'))
+          .map((line) => line.replace(/\r$/u, '').split('\t'))
           .find(([fullName]) => fullName === `refs/heads/${refName}`)
       : undefined
 

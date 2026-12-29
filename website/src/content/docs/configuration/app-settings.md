@@ -135,7 +135,7 @@ In **Browser**, **Let agents open and drive the preview browser** decides whethe
 
 **Creation & branches** sets how new worktrees start. **New Sessions run in** sets where new sessions work. **Current checkout**, the default, edits the project folder you opened. **A new worktree** gives the session its own Git checkout. **Start new worktrees from remote by default** fetches the base branch's tracked remote tip before creating each new worktree, falling back to the local branch when offline. You can override both for one session before its first message. See [Reviewing changes and Git](/docs/developer-workflow/git-integration).
 
-![Settings > Worktrees with the storage summary, the Automatic cleanup setting, and two worktrees In use, each with its session, branch, size and Archive & remove](/screenshots/settings-worktrees.png)
+![Settings > Worktrees showing Creation & branches, storage summary, automatic removal, and two worktrees in use](/screenshots/settings-worktrees.png)
 
 The storage card adds up the space each worktree would free. OpenWaggle measures sizes in the background, and each shows **Measuring…** until it arrives. They are estimates. Files shared with another folder, such as a pnpm package store, do not count, because removing the worktree would not free them. **Free about X** removes every worktree in **Safe to remove** after one confirmation that lists them.
 
