@@ -1,4 +1,5 @@
 import { SessionId } from '@shared/types/brand'
+import type { InlineVisualizationFrameError } from '@shared/types/inline-visualization'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -27,7 +28,7 @@ const PATH = '/repo/errors-map.html'
 const TITLE = 'Errors map'
 const PREFIX = 'openwaggle:inline-visualization:'
 
-function frameError(overrides: Record<string, unknown> = {}) {
+function frameError(overrides: Partial<InlineVisualizationFrameError> = {}) {
   return {
     type: `${PREFIX}frame-error`,
     kind: 'script-error',
