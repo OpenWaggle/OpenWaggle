@@ -99,7 +99,7 @@ export function changeRequestWebUrl(
 }
 
 /** A web URL OpenWaggle may store: http(s), with a host and no credentials in it. */
-function webUrl(raw: string) {
+export function webUrl(raw: string) {
   let url: URL
   try {
     url = new URL(raw.trim())
@@ -111,7 +111,7 @@ function webUrl(raw: string) {
   return url
 }
 
-function decodedSegment(segment: string) {
+export function decodedSegment(segment: string) {
   try {
     return decodeURIComponent(segment)
   } catch {

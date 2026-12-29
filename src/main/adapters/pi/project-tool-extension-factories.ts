@@ -4,6 +4,7 @@ import {
   createProjectActionsToolExtension,
   type ProjectActionToolServices,
 } from './project-actions-tool-extension'
+import { createIssueToolsExtension } from './issue-tools/issue-tools-extension'
 import { createPullRequestToolsExtension } from './pull-request-tools/pull-request-tools-extension'
 import { createSourceControlToolExtension } from './source-control-tool-extension'
 
@@ -36,5 +37,6 @@ export function projectToolExtensionFactories(input: {
       workspaces: input.projectActions.workspaces,
     }),
     createPullRequestToolsExtension({ ...input, workspaces: input.projectActions.workspaces }),
+    createIssueToolsExtension({ ...input, workspaces: input.projectActions.workspaces }),
   ]
 }

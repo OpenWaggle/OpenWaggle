@@ -22,6 +22,7 @@ import {
   resolveLifecycleTarget,
 } from './sqlite-session-lifecycle-admission'
 import { copySessionChangeRequestLinks } from './sqlite-session-change-request-link-copy'
+import { copySessionIssueLinks } from './sqlite-session-issue-link-copy'
 import { lifecycleOutcome } from './sqlite-session-lifecycle-outcome'
 import { persistLifecycleSession } from './sqlite-session-lifecycle-persistence'
 import {
@@ -197,6 +198,7 @@ function execute(
           storedAuthorityScope,
         )
         yield* copySessionChangeRequestLinks(sql, input.request.command, input.session.sessionId)
+        yield* copySessionIssueLinks(sql, input.request.command, input.session.sessionId)
         const outcome = yield* lifecycleOutcome(sql, input, {
           workspaceId: workspace.id,
           authorityOriginCallerId: authorityOrigin.callerId,

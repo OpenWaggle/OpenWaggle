@@ -1,5 +1,6 @@
-import type { SessionId } from '@shared/types/brand'
+import { SessionId } from '@shared/types/brand'
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
+import type { LinkedIssueGlyph, SessionLinkedIssueSummary } from '@shared/types/linked-issue'
 import { Archive, ExternalLink, Link } from 'lucide-react'
 import { Fragment, type MouseEvent } from 'react'
 import type {
@@ -7,6 +8,7 @@ import type {
   SessionChangeRequestRow,
 } from '@/queries/linked-change-request-view'
 import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests'
+import { useSessionLinkedIssues } from '@/queries/linked-issues'
 import { cn } from '@/shared/lib/cn'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
@@ -25,6 +27,7 @@ import {
 import { sidebarSessionActions } from '@/features/sidebar/lib'
 import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
 import { type CardPlaceOpeners, ChangeRequestCardDetails } from './SessionChangeRequestCardDetails'
+import { SessionIssueCardItem } from './SessionIssueCardItem'
 import {
   openSessionChangeRequest,
   openSessionChangeRequestOnSite,
@@ -85,30 +88,61 @@ function cardOrder(row: SessionChangeRequestRow) {
  */
 export function SessionChangeRequestCard({
   row,
+  issueRow = null,
   projectPath,
   onClose,
 }: {
-  readonly row: SessionChangeRequestRow
+  readonly row: SessionChangeRequestRow | null
+  readonly issueRow?: SessionLinkedIssueSummary | null
   readonly projectPath: string | null
   readonly onClose: () => void
 }) {
-  const { requests, error } = useSessionLinkedChangeRequests(row.sessionId)
+  const sessionId = row?.sessionId ?? issueRow?.sessionId ?? null
+  const { requests, error } = useSessionLinkedChangeRequests(sessionId)
+  const { issues: fullIssues } = useSessionLinkedIssues(issueRow === null ? sessionId : null)
   const views = new Map(requests.map((view) => [view.key, view]))
-  const openers = useCardOpeners(row.sessionId, projectPath, onClose)
-  const merged = row.main.state === 'merged'
+  const openers = useCardOpeners(sessionId ?? SessionId(''), projectPath, onClose)
+  const merged = row?.main.state === 'merged'
+  const issues: readonly LinkedIssueGlyph[] =
+    issueRow !== null
+      ? issueRow.issues
+      : fullIssues.map((item) => ({
+          key: item.key,
+          url: item.identity.url,
+          tracker: item.identity.tracker,
+          repository:
+            item.identity.owner !== null && item.identity.repository !== null
+              ? `${item.identity.owner}/${item.identity.repository}`
+              : null,
+          number: item.identity.number,
+          title: item.snapshot?.title ?? null,
+          state: item.snapshot?.state ?? null,
+          stateReason: item.snapshot?.stateReason ?? null,
+          commentCount: item.snapshot?.commentCount ?? null,
+        }))
   return (
     <div className="flex flex-col py-1.5">
       <p className="flex h-6.5 shrink-0 items-center px-3 font-semibold text-xs text-text-tertiary uppercase tracking-wider">
         Linked to this session
       </p>
-      {/* One scroll container: a Session with many requests scrolls here, the header stays. */}
+      {/* One scroll container: a Session with many requests/issues scrolls here, the header stays. */}
       <ul className="max-h-80 overflow-y-auto overscroll-contain">
-        {cardOrder(row).map((request) => (
-          <ChangeRequestCardItem
-            key={request.key}
-            request={request}
-            view={views.get(request.key) ?? null}
-            openers={openers}
+        {row === null
+          ? null
+          : cardOrder(row).map((request) => (
+              <ChangeRequestCardItem
+                key={request.key}
+                request={request}
+                view={views.get(request.key) ?? null}
+                openers={openers}
+              />
+            ))}
+        {issues.map((issue) => (
+          <SessionIssueCardItem
+            key={issue.key}
+            issue={issue}
+            onOpen={openers.openOnSite}
+            onCopyLink={openers.copyLink}
           />
         ))}
       </ul>
@@ -117,12 +151,11 @@ export function SessionChangeRequestCard({
           {`Showing what the sidebar knows. ${error}`}
         </p>
       )}
-      {merged ? (
+      {merged && row !== null ? (
         <MergedFooter
           noun={changeRequestNoun(row.main.provider)}
           onArchive={() => {
             onClose()
-            // The sidebar's own archive, as the row's menu runs it (session-actions-registry).
             sidebarSessionActions()?.archive(row.sessionId)
           }}
         />

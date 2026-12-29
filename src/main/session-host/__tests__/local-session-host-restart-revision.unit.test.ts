@@ -57,10 +57,10 @@ function decodeResponse(response: unknown) {
  * the request exactly and would reject both, so they go only to a revision-41 Host.
  */
 describe('Local Session Host restart revision (41)', () => {
-  it('is the current revision and adds the restart capability', () => {
+  it('is supported through the current revision and adds the restart capability from 41', () => {
     expect(LOCAL_SESSION_HOST_RESTART_REVISION).toBe(41)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(41)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([41])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(42)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([42])
     expect(LOCAL_SESSION_REVISION_40_CAPABILITIES).not.toContain('host:restart-v1')
     expect(LOCAL_SESSION_REVISION_41_CAPABILITIES).toContain('host:restart-v1')
   })
@@ -68,9 +68,9 @@ describe('Local Session Host restart revision (41)', () => {
   it.each([
     ['status', statusPayload],
     ['the restart stop', restartPayload],
-  ])('sends %s only to a revision-41 Host', (_label, payload) => {
+  ])('sends %s only to a revision-41 or later Host', (_label, payload) => {
     const command = decodeLocalSessionCommandPayload(payload)
-    expect(supportedRevisionsForCommand(command)).toEqual([41])
+    expect(supportedRevisionsForCommand(command)).toEqual([42])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 40)).toThrow(/revision 41/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 41)).toEqual(command)
   })

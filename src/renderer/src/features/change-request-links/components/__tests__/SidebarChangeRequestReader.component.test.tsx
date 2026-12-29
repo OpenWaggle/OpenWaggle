@@ -5,9 +5,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
 import { SidebarChangeRequestReader } from '../SidebarChangeRequestReader'
 
-const { summaries, summaryRows, read } = vi.hoisted(() => ({
+const { summaries, summaryRows, emptyIssueRows, read } = vi.hoisted(() => ({
   summaries: vi.fn(),
   summaryRows: new Map<string, unknown>(),
+  emptyIssueRows: new Map<string, unknown>(),
   read: { failed: false },
 }))
 
@@ -16,6 +17,15 @@ vi.mock('@/queries/linked-change-requests', () => ({
     summaries(ids)
     return { rows: summaryRows, truncated: false, loaded: !read.failed, failed: read.failed }
   },
+}))
+
+vi.mock('@/queries/linked-issues', () => ({
+  useLinkedIssueSummaries: () => ({
+    rows: emptyIssueRows,
+    truncated: false,
+    loaded: false,
+    failed: false,
+  }),
 }))
 
 vi.mock('../../lib/sidebar-change-request-open', () => ({

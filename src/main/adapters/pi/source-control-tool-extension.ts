@@ -59,7 +59,7 @@ async function execute(
  * a project Session and neither for a Chat, so the line never names tools the Run lacks.
  */
 const SOURCE_CONTROL_RULE =
-  'Pull requests (pull_request_*), host setup and View PR/MR failures (source_control) load with tool_search or codemode.'
+  'PRs (pull_request_*), issues (issue_*), host setup (source_control) load via tool_search or codemode.'
 
 export function createSourceControlToolExtension(input: SourceControlToolInput) {
   return ((pi) => {

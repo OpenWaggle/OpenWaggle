@@ -1,5 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
+import { isIssueUrl } from '@shared/utils/issue-url'
 import { invalidateLinkedChangeRequestSessions } from '@/queries/linked-change-request-events'
+import { invalidateLinkedIssueSessions } from '@/queries/linked-issue-events'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useUIStore } from '@/shell/ui-store'
@@ -9,23 +11,27 @@ function showRefusal(message: string) {
   useUIStore.getState().showToast(message, 'error')
 }
 
-/** Links one request as the person's, telling them only when the Host refused. */
 async function linkOne(sessionId: SessionId, url: string) {
+  const issue = isIssueUrl(url)
   try {
-    const result = await api.linkChangeRequest(sessionId, { url })
+    const result = issue
+      ? await api.linkIssue(sessionId, { url })
+      : await api.linkChangeRequest(sessionId, { url })
     if (result.status === 'refused') showRefusal(result.message)
-    return result.status === 'linked'
+    return { linked: result.status === 'linked', issue }
   } catch (error) {
-    showRefusal(ipcFailureMessage(error, 'Could not link the mentioned request to this session.'))
-    return false
+    showRefusal(
+      ipcFailureMessage(
+        error,
+        issue
+          ? 'Could not link the mentioned issue to this session.'
+          : 'Could not link the mentioned request to this session.',
+      ),
+    )
+    return { linked: false, issue }
   }
 }
 
-/**
- * Once the message is delivered, links each mentioned request to its Session, recorded as the
- * person's (the window's link channel carries no source). A refused link never fails the message:
- * it is a toast, as a refused model pick is.
- */
 export async function linkWhenDelivered(
   urls: readonly string[],
   delivered: Promise<boolean>,
@@ -34,8 +40,11 @@ export async function linkWhenDelivered(
   if (!(await delivered.catch(() => false))) return
   const sessionId = peers.deliveredTo()
   if (sessionId === null) return
-  const linked = await Promise.all(urls.map((url) => linkOne(sessionId, url)))
-  if (linked.some(Boolean)) {
+  const results = await Promise.all(urls.map((url) => linkOne(sessionId, url)))
+  if (results.some((r) => r.linked && !r.issue)) {
     await invalidateLinkedChangeRequestSessions(peers.queryClient, [sessionId])
+  }
+  if (results.some((r) => r.linked && r.issue)) {
+    await invalidateLinkedIssueSessions(peers.queryClient, [sessionId])
   }
 }

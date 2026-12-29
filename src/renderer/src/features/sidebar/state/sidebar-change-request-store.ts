@@ -1,4 +1,5 @@
 import type { SessionId } from '@shared/types/brand'
+import type { SessionLinkedIssueSummary } from '@shared/types/linked-issue'
 import type { SessionSummary } from '@shared/types/session'
 import { create } from 'zustand'
 import type { SidebarChangeRequestHost } from '@/features/change-request-links/model'
@@ -31,6 +32,7 @@ function savedLinkedSessions() {
  */
 interface SidebarChangeRequestState {
   readonly rows: ReadonlyMap<SessionId, SessionChangeRequestRow>
+  readonly issueRows: ReadonlyMap<SessionId, SessionLinkedIssueSummary>
   readonly host: SidebarChangeRequestHost | null
   /** Null once a read landed: the rows say it then. */
   readonly linked: ReadonlySet<string> | null
@@ -48,19 +50,30 @@ interface SidebarChangeRequestState {
     rows: ReadonlyMap<SessionId, SessionChangeRequestRow>,
     host: SidebarChangeRequestHost,
   ) => void
+  readonly setIssueRows: (issueRows: ReadonlyMap<SessionId, SessionLinkedIssueSummary>) => void
 }
 
 function sameSessions(left: readonly SessionSummary[], right: readonly SessionSummary[]) {
   return left.length === right.length && left.every((session, at) => session.id === right[at]?.id)
 }
 
+export function hasSessionLinkedRow(state: SidebarChangeRequestState, sessionId: SessionId) {
+  return (
+    state.rows.has(sessionId) ||
+    state.issueRows.has(sessionId) ||
+    state.linked?.has(sessionId) === true
+  )
+}
+
 export const useSidebarChangeRequestStore = create<SidebarChangeRequestState>((set) => ({
   rows: new Map(),
+  issueRows: new Map(),
   host: null,
   linked: savedLinkedSessions(),
   paletteQuery: '',
   paletteFound: [],
   setRows: (rows, host) => set({ rows, host, linked: null }),
+  setIssueRows: (issueRows) => set({ issueRows }),
   setPaletteQuery: (paletteQuery) => set({ paletteQuery }),
   setPaletteFound: (paletteFound) =>
     set((state) => (sameSessions(state.paletteFound, paletteFound) ? state : { paletteFound })),

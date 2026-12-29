@@ -12,6 +12,7 @@ import type {
 } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
 import type { ChangeRequestDriver } from '../../../ports/change-request-driver'
+import type { IssueTrackerDriver } from '../../../ports/issue-tracker-driver'
 import type {
   SourceControlCliProviderId,
   SourceControlProvider,
@@ -21,6 +22,7 @@ import { createGitlabProvider } from '../glab-cli-adapter'
 import { createGithubApiClient, type GithubApiClient } from '../github-api/github-api-client'
 import type { GithubApiFetch } from '../github-api/github-api-http'
 import { createGithubChangeRequestDriver } from '../github-driver/github-change-request-driver'
+import { createGithubIssueDriver } from '../github-driver/github-issue-driver'
 import type { GithubCredentialFor } from '../github-driver/github-driver-context'
 import { createGithubCompares } from '../github-driver/github-driver-compares'
 import { createPullRequestNodeIds } from '../github-driver/github-driver-node-ids'
@@ -31,11 +33,14 @@ import {
 } from '../github-driver/github-driver-failure'
 import { createAccountRetryingDriver, type GithubAccountReadOptions } from './github-account-reads'
 import { lazyChangeRequestDriver } from '../../../services/source-control/change-request-lazy-driver'
+import { lazyIssueTrackerDriver } from '../../../services/source-control/issue-tracker-lazy-driver'
 import { GITLAB_CHANGE_REQUEST_CAPABILITIES } from '../gitlab-driver/gitlab-capabilities'
+import { GITLAB_ISSUE_CAPABILITIES } from '../gitlab-driver/gitlab-issue-capabilities'
 import {
   TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES,
   TANSTACK_SOURCE_PROVIDER_ID,
 } from '../tanstack-source-driver/tanstack-source-capabilities'
+import { TANSTACK_SOURCE_ISSUE_CAPABILITIES } from '../tanstack-source-driver/tanstack-source-issue-capabilities'
 
 export interface GithubChangeRequestsOptions {
   readonly fetch: GithubApiFetch
@@ -223,8 +228,13 @@ export function createGithubChangeRequests(options: GithubChangeRequestsOptions)
           driverFor,
           accounts: options.accounts,
         })
+  const issueDriver = createGithubIssueDriver({
+    client,
+    credentialFor: options.credentialFor,
+  })
   return {
     driver,
+    issueDriver,
     tokenLogin: (host: string, token: string) => tokenLogin(client, host, token),
   }
 }
@@ -237,6 +247,7 @@ export type GithubChangeRequests = ReturnType<typeof createGithubChangeRequests>
  * loads it, and with it this file; the GitHub driver object is made for a GitHub call only.
  */
 export { createChangeRequestService } from '../../../services/source-control/change-request-service'
+export { createIssueTrackerService } from '../../../services/source-control/issue-tracker-service'
 
 /**
  * The TanStack Source driver, registered by its declared capabilities; `load` brings its own lazy
@@ -255,6 +266,17 @@ export function lazyGitlabDriver(load: () => Promise<ChangeRequestDriver>) {
     { id: 'gitlab', capabilities: GITLAB_CHANGE_REQUEST_CAPABILITIES },
     load,
   )
+}
+
+export function lazyTanstackSourceIssueDriver(load: () => Promise<IssueTrackerDriver>) {
+  return lazyIssueTrackerDriver(
+    { id: TANSTACK_SOURCE_PROVIDER_ID, capabilities: TANSTACK_SOURCE_ISSUE_CAPABILITIES },
+    load,
+  )
+}
+
+export function lazyGitlabIssueDriver(load: () => Promise<IssueTrackerDriver>) {
+  return lazyIssueTrackerDriver({ id: 'gitlab', capabilities: GITLAB_ISSUE_CAPABILITIES }, load)
 }
 
 /**

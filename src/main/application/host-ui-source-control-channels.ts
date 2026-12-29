@@ -12,6 +12,11 @@ import {
   type HostUiSourceControlChannel as SessionSourceControlChannel,
   isHostUiSourceControlChannel as isSessionSourceControlChannel,
 } from './host-ui-source-control-operation'
+import {
+  dispatchHostUiLinkedIssueOperation,
+  isHostUiLinkedIssueChannel,
+} from './host-ui-linked-issue-dispatcher'
+import type { HostUiLinkedIssueChannel } from '@shared/types/host-ui-revision-42'
 import type {
   HostUiChangeRequestPageChannel,
   HostUiLinkedChangeRequestChannel,
@@ -25,6 +30,7 @@ type HostUiSourceControlChannel =
   | SessionSourceControlChannel
   | HostUiLinkedChangeRequestChannel
   | HostUiChangeRequestPageChannel
+  | HostUiLinkedIssueChannel
 
 export function isHostUiSourceControlChannel(
   channel: HostBackedGuiChannel,
@@ -32,7 +38,8 @@ export function isHostUiSourceControlChannel(
   return (
     isSessionSourceControlChannel(channel) ||
     isHostUiLinkedChangeRequestChannel(channel) ||
-    isHostUiChangeRequestPageChannel(channel)
+    isHostUiChangeRequestPageChannel(channel) ||
+    isHostUiLinkedIssueChannel(channel)
   )
 }
 
@@ -41,6 +48,9 @@ export function dispatchHostUiSourceControlOperation(
   args: readonly unknown[],
   negotiatedRevision?: number,
 ) {
+  if (isHostUiLinkedIssueChannel(channel)) {
+    return dispatchHostUiLinkedIssueOperation(channel, args)
+  }
   if (isHostUiLinkedChangeRequestChannel(channel)) {
     return dispatchHostUiLinkedChangeRequestOperation(channel, args)
   }

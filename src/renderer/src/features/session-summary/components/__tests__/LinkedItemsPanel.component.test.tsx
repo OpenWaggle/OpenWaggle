@@ -37,6 +37,7 @@ const SOURCE_LINK = link({
 
 const mocks = vi.hoisted(() => ({
   listLinkedChangeRequests: vi.fn(),
+  listLinkedIssues: vi.fn(),
   getChangeRequestOpenDestination: vi.fn(),
   openExternal: vi.fn(),
 }))
@@ -58,6 +59,7 @@ function renderPanel(openInInspector = vi.fn<(url: string) => boolean>(() => tru
 describe('Linked items', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mocks.listLinkedIssues.mockResolvedValue([])
     mocks.getChangeRequestOpenDestination.mockResolvedValue({ destination: 'inspector' })
   })
 

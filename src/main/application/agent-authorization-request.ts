@@ -1,8 +1,8 @@
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import {
   type AgentAuthorizationScopeKey,
+  isMachineOnlyAuthorizationRequester,
   modeConsultsGrants,
-  PULL_REQUEST_REQUESTER_ID,
 } from '@shared/types/agent-authorization-grants'
 import type { AgentLoopConfirmInteraction } from '@shared/types/agent-loop-interaction'
 import type { SessionId } from '@shared/types/brand'
@@ -42,7 +42,7 @@ interface KeptDecision {
 }
 
 async function persistDecision(input: KeptDecision) {
-  if (input.scopeKey.requesterId === PULL_REQUEST_REQUESTER_ID) {
+  if (isMachineOnlyAuthorizationRequester(input.scopeKey.requesterId)) {
     // Kept only as far as the write's choices reach, and "Always allow" on this machine (ADR 0101).
     const keepForSession = () => grantForSession(input.sessionId, input.scopeKey)
     await (

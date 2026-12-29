@@ -51,10 +51,10 @@ const REQUEST = { url: 'https://github.com/acme/widgets/pull/7' }
 describe('Local Session Memory providers revision (40)', () => {
   beforeEach(() => vi.clearAllMocks())
 
-  it('advertises Memory providers from revision 40, one behind the current one', () => {
+  it('advertises Memory providers from revision 40 through the current one', () => {
     expect(LOCAL_SESSION_MEMORY_PROVIDERS_REVISION).toBe(40)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(41)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([41])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(42)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([42])
     expect(LOCAL_SESSION_REVISION_39_CAPABILITIES).not.toContain('memory:providers-v1')
     expect(LOCAL_SESSION_REVISION_40_CAPABILITIES).toContain('memory:providers-v1')
   })
@@ -76,7 +76,7 @@ describe('Local Session Memory providers revision (40)', () => {
   ] as const)('sends %s only to a revision-40 Host', (channel, args) => {
     expect(HOST_UI_REVISION_40_REQUIRED_CHANNELS).toContain(channel)
     const command = hostUi(channel, args)
-    expect(supportedRevisionsForCommand(command)).toEqual([41])
+    expect(supportedRevisionsForCommand(command)).toEqual([42])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 39)).toThrow(/revision 40/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 40)).toEqual(command)
   })
@@ -179,6 +179,6 @@ describe('Local Session Memory providers revision (40)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [41] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [42] })
   })
 })

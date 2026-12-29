@@ -1,9 +1,13 @@
+import type { LinkedIssue } from '@shared/types/linked-issue'
 import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
+import { isIssueUrl, linkedIssueIdentityFromUrl, linkedIssueKey } from '@shared/utils/issue-url'
 import { type ReactNode, type RefObject, useEffect, useEffectEvent, useRef, useState } from 'react'
+import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests'
+import { useSessionLinkedIssues } from '@/queries/linked-issues'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { loadSessionSummaryComponents } from '@/features/session-summary'
 import { useUIStore } from '@/shell/ui-store'
@@ -11,6 +15,7 @@ import type { ArmedLink } from '../lib/link-arming'
 import type { ChangeRequestLinkSession, TranscriptLinkPeers } from '../model/chunk-peers'
 import { ChangeRequestLinkMenu } from './ChangeRequestLinkMenu'
 import { LinkedRequestPreview, UnlinkedRequestPreview } from './ChangeRequestPreviewCard'
+import { IssuePreviewCard } from './IssuePreviewCard'
 import { LinkHoverCard, useLinkHoverCard } from './LinkHoverCard'
 import { QuietBoundary } from './QuietBoundary'
 
@@ -149,17 +154,99 @@ export function ChangeRequestLinkPreview({
   )
 }
 
+function resolvePreviewTarget(
+  url: string,
+  requests: readonly LinkedChangeRequestView[],
+  issues: readonly LinkedIssue[],
+) {
+  if (isIssueUrl(url)) {
+    const issueIdentity = linkedIssueIdentityFromUrl(url)
+    const issueKey = issueIdentity === null ? null : linkedIssueKey(issueIdentity)
+    const linkedIssue = issues.find((item) => item.key === issueKey) ?? null
+    return { kind: 'issue' as const, issueIdentity, linkedIssue }
+  }
+  const identity = linkedChangeRequestIdentityFromUrl(url)
+  const key = identity === null ? null : linkedChangeRequestKey(identity)
+  const view = requests.find((request) => request.key === key) ?? null
+  return { kind: 'change-request' as const, identity, view }
+}
+
+function PreviewOverlay({
+  target,
+  sessionId,
+  anchorRef,
+  card,
+  peers,
+  menuAt,
+  onCloseMenu,
+}: {
+  readonly target: ReturnType<typeof resolvePreviewTarget>
+  readonly sessionId: ChangeRequestLinkSession['sessionId']
+  readonly anchorRef: RefObject<HTMLAnchorElement>
+  readonly card: ReturnType<typeof useLinkHoverCard>
+  readonly peers: TranscriptLinkPeers
+  readonly menuAt: MenuPosition | null
+  readonly onCloseMenu: () => void
+}) {
+  if (target.kind === 'issue') {
+    if (target.issueIdentity === null) return null
+    return (
+      <>
+        <LinkHoverCard anchorRef={anchorRef} card={card} peers={peers}>
+          <IssuePreviewCard
+            identity={target.issueIdentity}
+            linkedIssue={target.linkedIssue}
+            canLink={sessionId !== null}
+          />
+        </LinkHoverCard>
+        {sessionId === null ? null : (
+          <ChangeRequestLinkMenu
+            sessionId={sessionId}
+            url={target.linkedIssue?.identity.url ?? target.issueIdentity.url}
+            linked={target.linkedIssue !== null}
+            kind="issue"
+            position={menuAt}
+            peers={peers}
+            onClose={onCloseMenu}
+          />
+        )}
+      </>
+    )
+  }
+  if (target.identity === null) return null
+  return (
+    <>
+      <LinkHoverCard anchorRef={anchorRef} card={card} peers={peers}>
+        {target.view === null ? (
+          <UnlinkedRequestPreview identity={target.identity} canLink={sessionId !== null} />
+        ) : (
+          <LinkedRequestPreview view={target.view} />
+        )}
+      </LinkHoverCard>
+      {sessionId === null ? null : (
+        <ChangeRequestLinkMenu
+          sessionId={sessionId}
+          url={target.view?.url ?? target.identity.url}
+          linked={target.view !== null}
+          position={menuAt}
+          peers={peers}
+          onClose={onCloseMenu}
+        />
+      )}
+    </>
+  )
+}
+
 function LinkPreview({ link, session, peers, onDetached }: LinkPreviewProps) {
   const { arming } = link
   const anchorRef = useRef(link.anchor)
   const url = link.anchor.getAttribute('href') ?? ''
   const { sessionId } = session
   const { requests, loaded, error } = useSessionLinkedChangeRequests(sessionId)
+  const { issues } = useSessionLinkedIssues(sessionId)
   // A draft links nothing; a Session's links are known once read, or once the read failed.
   const ready = sessionId === null || loaded || error !== null
-  const identity = linkedChangeRequestIdentityFromUrl(url)
-  const key = identity === null ? null : linkedChangeRequestKey(identity)
-  const view = requests.find((request) => request.key === key) ?? null
+  const target = resolvePreviewTarget(url, requests, issues)
   const [menuAt, setMenuAt] = useState<MenuPosition | null>(
     arming.by === 'menu' && sessionId !== null ? { x: arming.x, y: arming.y } : null,
   )
@@ -168,31 +255,20 @@ function LinkPreview({ link, session, peers, onDetached }: LinkPreviewProps) {
     openOnMount: arming.by !== 'menu',
     suppressed: menuAt !== null,
   })
-  const linkedUrl = view?.url ?? null
+  const linkedUrl = target.kind === 'change-request' ? (target.view?.url ?? null) : null
   useLinkGestures({ anchorRef, ready, linkedUrl, session, onMenu: setMenuAt })
   useHeldClick(link, ready, linkedUrl, session)
   useDropWhenDetached(link.anchor, onDetached)
 
-  if (identity === null) return null
   return (
-    <>
-      <LinkHoverCard anchorRef={anchorRef} card={card} peers={peers}>
-        {view === null ? (
-          <UnlinkedRequestPreview identity={identity} canLink={sessionId !== null} />
-        ) : (
-          <LinkedRequestPreview view={view} />
-        )}
-      </LinkHoverCard>
-      {sessionId === null ? null : (
-        <ChangeRequestLinkMenu
-          sessionId={sessionId}
-          url={view?.url ?? identity.url}
-          linked={view !== null}
-          position={menuAt}
-          peers={peers}
-          onClose={() => setMenuAt(null)}
-        />
-      )}
-    </>
+    <PreviewOverlay
+      target={target}
+      sessionId={sessionId}
+      anchorRef={anchorRef}
+      card={card}
+      peers={peers}
+      menuAt={menuAt}
+      onCloseMenu={() => setMenuAt(null)}
+    />
   )
 }
