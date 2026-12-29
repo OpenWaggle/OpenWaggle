@@ -42,10 +42,10 @@ Two sessions in the same checkout share its files and its branch. Separate conve
 A Git worktree is another checkout of the same repository, in its own folder, with its own files and checked-out branch. It shares the repository's history.
 
 1. Start a new session in your project.
-2. Choose **New worktree** above the message box, or pick **Previous worktree** or another entry under **Existing worktrees** to continue in a ready worktree you already have.
-3. For a new worktree, open the branch control next to it to pick a base branch, toggle **Start from remote**, or type an optional branch name. By default, OpenWaggle selects the repository's default branch with **Start from remote** turned on, following **Start new worktrees from remote by default** in **Settings > Worktrees**. Branches already checked out in a linked worktree show a **worktree** badge. Uncommitted changes in your checkout are not copied into the worktree.
+2. Choose **New worktree** above the message box, or pick **Previous worktree** or another entry under **Existing worktrees** to continue in a ready worktree you already have. When your opened checkout has uncommitted files, turn on **Carry uncommitted changes** in the workspace menu to copy those changes into the new worktree starting from your current checkout HEAD.
+3. For a new worktree, open the branch control next to it to search branches with the keyboard, pick a base branch, toggle **Start from remote**, or type an optional branch name. By default, OpenWaggle selects the repository's default branch with **Start from remote** turned on, following **Start new worktrees from remote by default** in **Settings > Worktrees**. Remote branches that already have a local copy stay hidden until you type a slash such as `origin/`. Pasting a pull request URL or `#123` fetches that pull request as the worktree base without touching your opened checkout, and typing an unused branch name sets the new worktree's branch. Branches already checked out in a linked worktree show a **worktree** badge.
 4. If the project has several setup profiles, choose one for this worktree.
-5. Send your first message. OpenWaggle creates the worktree and its branch, then starts the agent.
+5. Send your first message with Enter, or press Cmd+Shift+Enter (Ctrl+Shift+Enter on Windows and Linux) to launch the new session in the background and stay on a fresh draft for your next task. OpenWaggle creates the worktree and its branch, then starts the agent.
 
 Until a base branch is picked, sending stops with:
 
