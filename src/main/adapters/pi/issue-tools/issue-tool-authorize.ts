@@ -46,7 +46,7 @@ export interface IssueToolCall {
 }
 
 export interface IssueWriteApproval {
-  readonly grant: 'create' | 'comment' | 'edit' | 'close' | 'reopen'
+  readonly grant: 'create' | 'comment' | 'edit' | 'labels' | 'assignees' | 'close' | 'reopen'
   readonly tracker: IssueTrackerId
   readonly resource: string
   readonly action: string

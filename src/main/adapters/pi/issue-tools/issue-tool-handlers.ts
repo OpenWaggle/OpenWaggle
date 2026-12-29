@@ -1,4 +1,6 @@
+import { SOURCE_CONTROL_PROVIDER_NAMES } from '@shared/types/change-request'
 import type { IssueOutcome, IssueRepositoryTarget, IssueTarget } from '@shared/types/issue-tracker'
+import type { SourceControlProviderSource } from '@shared/types/source-control'
 import { isKnownIssueHost, parseIssueUrl } from '@shared/utils/issue-url'
 import type { IssueTrackerService } from '../../../services/source-control/issue-tracker-service'
 import type { PullRequestToolEnv } from '../pull-request-tools/pull-request-tool-context'
@@ -15,6 +17,10 @@ import type {
 } from './issue-tools-parameters'
 
 const DEFAULT_LIST_LIMIT = 30
+const GUESSED_SOURCES: ReadonlySet<SourceControlProviderSource> = new Set([
+  'host-name',
+  'repository-path',
+])
 
 export interface IssueToolEnv {
   readonly call: IssueToolCall
@@ -60,6 +66,47 @@ async function resolveIssueRepo(env: IssueToolEnv, repository: string | undefine
   return { ok: true as const, target }
 }
 
+async function resolveIssueFromUrl(env: IssueToolEnv, url: string) {
+  const parsed = parseIssueUrl(url, isKnownIssueHost)
+  if (!parsed?.host || !parsed.owner || !parsed.repository || parsed.number === null) {
+    return failed('invalid-target', `"${url}" is not the web address of an issue.`)
+  }
+  // Always verify the host against settings/built-ins; never trust path shapes on untrusted hosts.
+  const resolved = await env.call.backend.resolveRemoteRepository(
+    env.workingPath,
+    `https://${parsed.host}/${parsed.owner}/${parsed.repository}.git`,
+  )
+  if (!resolved || resolved.source === null || GUESSED_SOURCES.has(resolved.source)) {
+    return failed(
+      'invalid-target',
+      `OpenWaggle does not know which provider runs ${parsed.host}. Ask the user to choose GitHub, GitLab or TanStack Source for it in Settings > Connections > Source control, or to let you set it with source_control.`,
+    )
+  }
+  const { repository } = resolved
+  if (parsed.tracker !== null && repository.provider !== parsed.tracker) {
+    const known: Readonly<Record<string, string>> = SOURCE_CONTROL_PROVIDER_NAMES
+    const actualName = known[repository.provider] ?? repository.provider
+    const urlName = known[parsed.tracker] ?? parsed.tracker
+    return failed(
+      'invalid-target',
+      `${parsed.host} runs ${actualName} in the user's settings, but "${url}" is a ${urlName} address.`,
+    )
+  }
+  const target: IssueTarget = {
+    tracker: repository.provider,
+    host: parsed.host,
+    owner: parsed.owner,
+    repository: parsed.repository,
+    number: parsed.number,
+    workingPath: env.workingPath,
+  }
+  return {
+    ok: true as const,
+    target,
+    label: `${parsed.owner}/${parsed.repository}#${parsed.number}`,
+  }
+}
+
 export async function resolveIssueTarget(
   env: IssueToolEnv,
   params: { readonly url?: string; readonly number?: number; readonly repository?: string },
@@ -71,37 +118,7 @@ export async function resolveIssueTarget(
         'Name the issue by url, or by number and repository, not both.',
       )
     }
-    const parsed = parseIssueUrl(params.url, isKnownIssueHost)
-    if (!parsed?.host || !parsed.owner || !parsed.repository || parsed.number === null) {
-      return failed('invalid-target', `"${params.url}" is not the web address of an issue.`)
-    }
-    let tracker = parsed.tracker
-    if (tracker === null) {
-      const resolved = await env.call.backend.resolveRemoteRepository(
-        env.workingPath,
-        `https://${parsed.host}/${parsed.owner}/${parsed.repository}.git`,
-      )
-      tracker = resolved?.repository.provider ?? null
-    }
-    if (tracker === null) {
-      return failed(
-        'invalid-target',
-        `OpenWaggle does not know which issue tracker runs on ${parsed.host}.`,
-      )
-    }
-    const target: IssueTarget = {
-      tracker,
-      host: parsed.host,
-      owner: parsed.owner,
-      repository: parsed.repository,
-      number: parsed.number,
-      workingPath: env.workingPath,
-    }
-    return {
-      ok: true as const,
-      target,
-      label: `${parsed.owner}/${parsed.repository}#${parsed.number}`,
-    }
+    return resolveIssueFromUrl(env, params.url)
   }
   if (params.number === undefined) {
     return failed('invalid-target', 'Provide either url or number to identify the issue.')
@@ -173,6 +190,20 @@ export async function handleIssueRead(env: IssueToolEnv, params: IssueReadParame
   })
 }
 
+function createApprovalPreview(params: IssueCreateParameters) {
+  const lines = [`Title: ${params.title}`]
+  if (params.labels && params.labels.length > 0) {
+    lines.push(`Labels: ${params.labels.join(', ')}`)
+  }
+  if (params.assignees && params.assignees.length > 0) {
+    lines.push(`Assignees: ${params.assignees.join(', ')}`)
+  }
+  if (params.body) {
+    lines.push('', params.body)
+  }
+  return lines.join('\n')
+}
+
 export async function handleIssueCreate(env: IssueToolEnv, params: IssueCreateParameters) {
   const repo = await resolveIssueRepo(env, params.repository)
   if (!repo.ok) return repo
@@ -182,7 +213,7 @@ export async function handleIssueCreate(env: IssueToolEnv, params: IssueCreatePa
     tracker: repo.target.tracker,
     resource,
     action: `create an issue in ${repo.target.owner}/${repo.target.repository}`,
-    content: params.body ? `${params.title}\n\n${params.body}` : params.title,
+    content: createApprovalPreview(params),
   })
   if (denied !== null) return denied
   const created = await env.service((s) =>

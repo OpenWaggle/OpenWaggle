@@ -11,6 +11,7 @@ import {
   commentSourceIssue,
   createSourceIssue,
   setSourceIssueState,
+  updateSourceIssue,
 } from '../tanstack-source-issue-driver-writes'
 
 const TARGET = {
@@ -93,7 +94,7 @@ describe('TanStack Source issue driver', () => {
     expect(held).toEqual({ ok: false, code: 'not-found', message: HELD_ISSUE_MESSAGE })
   })
 
-  it('surfaces moderation notices on create and comment writes', async () => {
+  it('surfaces moderation notices on create, comment, update, and state writes', async () => {
     const json = vi.fn(async ({ path }) => {
       if (path.endsWith('/comments')) {
         return { ok: true as const, value: { moderation: 'held' } }
@@ -116,7 +117,11 @@ describe('TanStack Source issue driver', () => {
     const commented = await commentSourceIssue(session, TARGET, 'Hello')
     expect(commented.ok && commented.notice).toContain('moderation')
 
+    const updated = await updateSourceIssue(session, TARGET, { title: 'Edited title' })
+    expect(updated.ok && updated.notice).toContain('moderation')
+
     const closed = await setSourceIssueState(session, TARGET, { state: 'closed' })
     expect(closed.ok && closed.value?.state).toBe('closed')
+    expect(closed.ok && closed.notice).toContain('moderation')
   })
 })

@@ -3,6 +3,7 @@ import type {
   IssueTemplate,
   IssueTemplateFormField,
 } from '@shared/types/issue-tracker'
+import { httpsLink } from '../change-request-driver-support'
 import {
   type CheckboxOption,
   indentOf,
@@ -165,6 +166,17 @@ function assignContactField(
   if (key === 'name' || key === 'url' || key === 'about') target[key] = unquote(value)
 }
 
+function filterSafeContactLinks(links: readonly IssueContactLink[]) {
+  const safe: IssueContactLink[] = []
+  for (const link of links) {
+    const safeUrl = httpsLink(link.url)
+    if (link.name.length > 0 && safeUrl !== null) {
+      safe.push({ name: link.name, url: safeUrl, about: link.about })
+    }
+  }
+  return safe
+}
+
 /** Parse `.github/ISSUE_TEMPLATE/config.yml`. */
 export function parseGithubTemplateConfig(raw: string) {
   const lines = raw.replace(/\r\n/gu, '\n').split('\n')
@@ -205,6 +217,6 @@ export function parseGithubTemplateConfig(raw: string) {
 
   return {
     blankIssuesEnabled,
-    contactLinks: contactLinks.filter((link) => link.name.length > 0 && link.url.length > 0),
+    contactLinks: filterSafeContactLinks(contactLinks),
   }
 }

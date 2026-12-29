@@ -128,7 +128,7 @@ body:
     })
 
     const cfg = parseGithubTemplateConfig(
-      `blank_issues_enabled: false\ncontact_links:\n  - name: Discussions\n    url: https://github.com/acme/widgets/discussions\n    about: Ask questions here`,
+      'blank_issues_enabled: false\ncontact_links:\n  - name: Discussions\n    url: https://github.com/acme/widgets/discussions\n    about: Ask questions here\n  - name: Script\n    url: javascript:alert(1)\n  - name: Local\n    url: file:///etc/passwd\n  - name: Http\n    url: http://example.com/forum',
     )
     expect(cfg).toEqual({
       blankIssuesEnabled: false,

@@ -2,8 +2,9 @@ import * as Effect from 'effect/Effect'
 import type * as SqlClient from 'effect/sql/SqlClient'
 
 /**
- * A forked or cloned Session preserves its source Session's linked issues (dismissed rows
- * included) so issue links travel with the Session.
+ * A forked Session (including `sessions:clone-to-new`, which calls `forkSession(..., 'at')`) keeps
+ * its source Session's linked issues, dismissed ones included, so unlinked rows stay dismissed on
+ * the copy.
  */
 export function copySessionIssueLinks(
   sql: SqlClient.SqlClient,

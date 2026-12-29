@@ -80,7 +80,9 @@ export async function updateSourceIssue(
     `${target.owner}/${target.repository}`,
     reply.value,
   )
-  return ok(detail)
+  return isHeld(reply.value)
+    ? { ok: true as const, value: detail, notice: HELD_WRITE_NOTICE }
+    : ok(detail)
 }
 
 export async function setSourceIssueState(
@@ -100,7 +102,9 @@ export async function setSourceIssueState(
     `${target.owner}/${target.repository}`,
     reply.value,
   )
-  return ok(detail)
+  return isHeld(reply.value)
+    ? { ok: true as const, value: detail, notice: HELD_WRITE_NOTICE }
+    : ok(detail)
 }
 
 export async function commentSourceIssue(

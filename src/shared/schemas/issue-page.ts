@@ -141,6 +141,16 @@ export const issueWriteSchema = Schema.Union([
   }),
 ])
 
+const httpsUrl = bounded(MAX_PATH_LENGTH).pipe(
+  Schema.check(SchemaCheck.pattern(/^https:\/\/[a-z0-9.-]+(?::\d+)?(?:\/[^\s]*)?$/iu)),
+)
+
+export const issueContactLinkSchema = Schema.Struct({
+  name: bounded(MAX_NAME_LENGTH),
+  url: httpsUrl,
+  about: Schema.String.pipe(Schema.check(SchemaCheck.maxLength(MAX_TITLE_LENGTH))),
+})
+
 export const issueCreateRequestSchema = Schema.Struct({
   target: issueRepositoryReadTargetSchema,
   title: bounded(MAX_TITLE_LENGTH),

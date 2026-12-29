@@ -1,6 +1,7 @@
 import { safeDecodeUnknown } from '@shared/schema'
 import { changeRequestReadOptionsSchema } from '@shared/schemas/change-request-page'
 import {
+  issueContactLinkSchema,
   issueRepositoryReadTargetSchema,
   issueSectionRequestSchema,
 } from '@shared/schemas/issue-page'
@@ -56,15 +57,22 @@ export async function resolveIssueTarget(target: LinkedIssueTarget, backend: Iss
       code: 'invalid-target' as const,
     }
   }
-  const tracker = parsed.tracker ?? (await backend.trackerForHost(parsed.host))
-  if (tracker === null) {
+  // Always confirm the host's tracker against configured/known hosts; never trust path shape alone.
+  const hostTracker = await backend.trackerForHost(parsed.host)
+  if (hostTracker === null) {
     return {
       error: `OpenWaggle does not know which issue tracker serves ${parsed.host}.`,
       code: 'unsupported' as const,
     }
   }
+  if (parsed.tracker !== null && parsed.tracker !== hostTracker) {
+    return {
+      error: `${parsed.host} is configured for ${hostTracker}, not ${parsed.tracker}.`,
+      code: 'unsupported' as const,
+    }
+  }
   const issueTarget: IssueTarget = {
-    tracker,
+    tracker: hostTracker,
     host: parsed.host,
     owner: parsed.owner,
     repository: parsed.repository,
@@ -214,5 +222,23 @@ export async function readIssueTemplatesFromWindow(
     repository: split.repository,
   }
   const outcome = await backend.service((service) => service.templates(target))
-  return windowOk<IssueOutcome<IssueTemplatesResult>>(outcome)
+  if (!outcome.ok) return windowOk<IssueOutcome<IssueTemplatesResult>>(outcome)
+  const safeLinks = outcome.value.contactLinks.filter((link) => {
+    if (!safeDecodeUnknown(issueContactLinkSchema, link).success) return false
+    try {
+      const parsed = new URL(link.url)
+      return (
+        parsed.protocol === 'https:' &&
+        parsed.host.length > 0 &&
+        !parsed.username &&
+        !parsed.password
+      )
+    } catch {
+      return false
+    }
+  })
+  return windowOk<IssueOutcome<IssueTemplatesResult>>({
+    ...outcome,
+    value: { ...outcome.value, contactLinks: safeLinks },
+  })
 }

@@ -5,7 +5,13 @@ import type {
   LinkedIssueSnapshot,
 } from '@shared/types/linked-issue'
 import { sourceControlHostKey } from '@shared/types/source-control'
-import { issueWebUrl, linkedIssueIdentityFromUrl, linkedIssueKey } from '@shared/utils/issue-url'
+import { sourceControlHostName } from '@shared/utils/change-request-url'
+import {
+  isKnownIssueHost,
+  issueWebUrl,
+  linkedIssueIdentityFromUrl,
+  linkedIssueKey,
+} from '@shared/utils/issue-url'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../logger'
 import type { LinkedIssueRepository } from '../ports/linked-issue-repository'
@@ -14,6 +20,7 @@ import {
   installIssueNoticeListener,
 } from '../services/source-control/found-issue-listener'
 import { issueTrackerService } from '../services/source-control/issue-tracker-service-runtime'
+import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
 import { SessionId } from '@shared/types/brand'
 import { linkIssue, onIssueLinked, updateLinkedIssueSnapshot } from './linked-issues'
@@ -185,13 +192,35 @@ function snapshotFromIssue(
   return snapshot
 }
 
+async function isTrustedIssueHostTarget(target: IssueTarget) {
+  const settings = await sourceControlSettingsAccess().read()
+  const key = sourceControlHostKey(target.host)
+  const bare = sourceControlHostName(key)
+  const chosen =
+    settings.sourceControlHostProviders[bare] ?? settings.sourceControlHostProviders[key]
+  if (chosen !== undefined) return chosen !== 'unsupported' && chosen === target.tracker
+  const detected =
+    settings.sourceControlDetectedHostProviders[bare] ??
+    settings.sourceControlDetectedHostProviders[key]
+  if (detected !== undefined) return detected === target.tracker
+  return isKnownIssueHost(bare) === target.tracker
+}
+
 export const installLinkedIssueRefresh = Effect.gen(function* () {
   const runFork = Effect.runForkWith(yield* Effect.context<LinkedIssueRepository>())
   const runPromise = Effect.runPromiseWith(yield* Effect.context<LinkedIssueRepository>())
 
   const refresher = createLinkedIssueRefresher({
-    read: (target) =>
-      issueTrackerService().use((service) => service.detail({ ...target, background: true })),
+    read: async (target) => {
+      if (!(await isTrustedIssueHostTarget(target))) {
+        return {
+          ok: false,
+          code: 'unsupported',
+          message: `OpenWaggle will not contact unconfigured host ${target.host}.`,
+        }
+      }
+      return issueTrackerService().use((service) => service.detail({ ...target, background: true }))
+    },
     now: () => Date.now(),
   })
   active = refresher

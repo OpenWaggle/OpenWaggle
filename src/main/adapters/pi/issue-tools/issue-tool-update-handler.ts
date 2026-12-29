@@ -1,100 +1,151 @@
-import type { IssueTarget } from '@shared/types/issue-tracker'
+import type { IssueOutcome, IssueTarget } from '@shared/types/issue-tracker'
 import { answered, failed } from '../pull-request-tools/pull-request-tool-result'
-import { authorizeIssueWrite } from './issue-tool-authorize'
+import { authorizeIssueWrite, type IssueWriteApproval } from './issue-tool-authorize'
 import type { IssueToolEnv } from './issue-tool-handlers'
 import { resolveIssueTarget } from './issue-tool-handlers'
 import type { IssueUpdateParameters } from './issue-tools-parameters'
 
-function hasAnyUpdateField(params: IssueUpdateParameters) {
-  return (
-    params.title !== undefined ||
-    params.body !== undefined ||
-    params.state !== undefined ||
-    (params.addLabels?.length ?? 0) > 0 ||
-    (params.removeLabels?.length ?? 0) > 0 ||
-    (params.addAssignees?.length ?? 0) > 0 ||
-    (params.removeAssignees?.length ?? 0) > 0
-  )
+interface IssueChange {
+  readonly name: string
+  readonly grant: IssueWriteApproval['grant']
+  readonly describe: string
+  readonly content?: string
+  readonly run: (env: IssueToolEnv, target: IssueTarget) => Promise<IssueOutcome<unknown>>
 }
 
-function updateGrantKind(state: IssueUpdateParameters['state']) {
-  if (state === 'closed') return 'close' as const
-  if (state === 'open') return 'reopen' as const
-  return 'edit' as const
+function buildFieldChange(params: IssueUpdateParameters) {
+  if (params.title === undefined && params.body === undefined) return null
+  const parts = [
+    ...(params.title === undefined ? [] : [`set the title to "${params.title}"`]),
+    ...(params.body === undefined ? [] : ['replace the body with the text below']),
+  ]
+  const change: IssueChange = {
+    name: 'fields',
+    grant: 'edit',
+    describe: parts.join(', '),
+    ...(params.body === undefined ? {} : { content: params.body }),
+    run: (env, target) =>
+      env.service((s) =>
+        s.update(target, {
+          ...(params.title === undefined ? {} : { title: params.title }),
+          ...(params.body === undefined ? {} : { body: params.body }),
+        }),
+      ),
+  }
+  return change
 }
 
-async function applyTextAndStateUpdates(
-  env: IssueToolEnv,
-  target: IssueTarget,
-  params: IssueUpdateParameters,
-) {
-  if (params.title !== undefined || params.body !== undefined) {
-    const edited = await env.service((s) =>
-      s.update(target, {
-        ...(params.title === undefined ? {} : { title: params.title }),
-        ...(params.body === undefined ? {} : { body: params.body }),
-      }),
-    )
-    if (!edited.ok) return edited
+function buildLabelChanges(params: IssueUpdateParameters) {
+  const changes: IssueChange[] = []
+  for (const [labels, applied] of [
+    [params.addLabels, true],
+    [params.removeLabels, false],
+  ] as const) {
+    if (labels === undefined || labels.length === 0) continue
+    changes.push({
+      name: applied ? 'addLabels' : 'removeLabels',
+      grant: 'labels',
+      describe: `${applied ? 'add' : 'remove'} labels ${labels.join(', ')}`,
+      run: (env, target) => env.service((s) => s.setLabels(target, { labels, applied })),
+    })
   }
-  if (params.state !== undefined) {
-    const nextState = params.state
-    const stateResult = await env.service((s) =>
-      s.setState(target, {
-        state: nextState,
-        ...(params.stateReason === undefined ? {} : { stateReason: params.stateReason }),
-      }),
-    )
-    if (!stateResult.ok) return stateResult
-  }
-  return null
+  return changes
 }
 
-async function applyLabelAndAssigneeUpdates(
-  env: IssueToolEnv,
-  target: IssueTarget,
-  params: IssueUpdateParameters,
-) {
-  if (params.addLabels && params.addLabels.length > 0) {
-    const labels = params.addLabels
-    const added = await env.service((s) => s.setLabels(target, { labels, applied: true }))
-    if (!added.ok) return added
+function buildAssigneeChanges(params: IssueUpdateParameters) {
+  const changes: IssueChange[] = []
+  for (const [assignees, assigned] of [
+    [params.addAssignees, true],
+    [params.removeAssignees, false],
+  ] as const) {
+    if (assignees === undefined || assignees.length === 0) continue
+    changes.push({
+      name: assigned ? 'addAssignees' : 'removeAssignees',
+      grant: 'assignees',
+      describe: `${assigned ? 'add' : 'remove'} assignees ${assignees.join(', ')}`,
+      run: (env, target) => env.service((s) => s.setAssignees(target, { assignees, assigned })),
+    })
   }
-  if (params.removeLabels && params.removeLabels.length > 0) {
-    const labels = params.removeLabels
-    const removed = await env.service((s) => s.setLabels(target, { labels, applied: false }))
-    if (!removed.ok) return removed
+  return changes
+}
+
+function buildStateChange(params: IssueUpdateParameters) {
+  if (params.state === undefined) return null
+  const nextState = params.state
+  const grant = nextState === 'closed' ? ('close' as const) : ('reopen' as const)
+  const reasonSuffix = params.stateReason ? ` (${params.stateReason})` : ''
+  const change: IssueChange = {
+    name: 'state',
+    grant,
+    describe: `${grant}${reasonSuffix}`,
+    run: (env, target) =>
+      env.service((s) =>
+        s.setState(target, {
+          state: nextState,
+          ...(params.stateReason === undefined ? {} : { stateReason: params.stateReason }),
+        }),
+      ),
   }
-  if (params.addAssignees && params.addAssignees.length > 0) {
-    const assignees = params.addAssignees
-    const added = await env.service((s) => s.setAssignees(target, { assignees, assigned: true }))
-    if (!added.ok) return added
-  }
-  if (params.removeAssignees && params.removeAssignees.length > 0) {
-    const assignees = params.removeAssignees
-    const removed = await env.service((s) => s.setAssignees(target, { assignees, assigned: false }))
-    if (!removed.ok) return removed
-  }
-  return null
+  return change
+}
+
+function buildApprovalWrites(target: IssueTarget, label: string, changes: readonly IssueChange[]) {
+  const resource = `${target.host}/${label}`
+  const grants = [...new Set(changes.map((change) => change.grant))]
+  const writes: readonly IssueWriteApproval[] = grants.map((grant) => {
+    const group = changes.filter((change) => change.grant === grant)
+    const described = group.map((change) => change.describe).join('; ')
+    const content = group.find((change) => change.content !== undefined)?.content
+    return {
+      grant,
+      tracker: target.tracker,
+      resource,
+      action: `update issue ${label}: ${described}`,
+      ...(content === undefined ? {} : { content }),
+    }
+  })
+  return writes
 }
 
 export async function handleIssueUpdate(env: IssueToolEnv, params: IssueUpdateParameters) {
-  const resolved = await resolveIssueTarget(env, params)
-  if (!resolved.ok) return resolved
-  if (!hasAnyUpdateField(params)) {
+  const fieldChange = buildFieldChange(params)
+  const stateChange = buildStateChange(params)
+  const changes: IssueChange[] = [
+    ...(fieldChange === null ? [] : [fieldChange]),
+    ...buildLabelChanges(params),
+    ...buildAssigneeChanges(params),
+    ...(stateChange === null ? [] : [stateChange]),
+  ]
+  if (changes.length === 0) {
     return failed('invalid-target', 'Provide at least one field to update on the issue.')
   }
-  const denied = await authorizeIssueWrite(env.call, {
-    grant: updateGrantKind(params.state),
+  const resolved = await resolveIssueTarget(env, params)
+  if (!resolved.ok) return resolved
+  // Authorize every distinct grant before applying any mutation so a close grant never covers edits.
+  for (const write of buildApprovalWrites(resolved.target, resolved.label, changes)) {
+    const denied = await authorizeIssueWrite(env.call, write)
+    if (denied !== null) return denied
+  }
+  const applied: string[] = []
+  for (const change of changes) {
+    const outcome = await change.run(env, resolved.target)
+    if (!outcome.ok) {
+      if (applied.length === 0) return outcome
+      return answered({
+        tracker: resolved.target.tracker,
+        issue: resolved.label,
+        applied,
+        failed: change.name,
+        error: outcome.message,
+        code: outcome.code,
+      })
+    }
+    applied.push(change.name)
+  }
+  return answered({
     tracker: resolved.target.tracker,
-    resource: `${resolved.target.host}/${resolved.label}`,
-    action: `update issue ${resolved.label}`,
-    ...(params.title !== undefined ? { content: params.title } : {}),
+    issue: resolved.label,
+    updated: true,
+    applied,
   })
-  if (denied !== null) return denied
-  const textFailure = await applyTextAndStateUpdates(env, resolved.target, params)
-  if (textFailure !== null) return textFailure
-  const metaFailure = await applyLabelAndAssigneeUpdates(env, resolved.target, params)
-  if (metaFailure !== null) return metaFailure
-  return answered({ tracker: resolved.target.tracker, issue: resolved.label, updated: true })
 }
