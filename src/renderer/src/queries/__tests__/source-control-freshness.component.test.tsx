@@ -61,29 +61,37 @@ describe('useSourceControlQueryFreshness', () => {
     expect(invalidate).not.toHaveBeenCalled()
   })
 
-  it('invalidates Pull requests cached snapshots, lists and figure on credential or config changes', async () => {
+  it('clears inactive Pull requests cached snapshots, lists and figure on credential or config changes', async () => {
     mocks.configureSourceControl.mockResolvedValue({ ok: true })
     mocks.saveSourceControlHostToken.mockResolvedValue({ ok: true })
     const { client } = renderHookWithQueryClient(() => useSourceControlQueryFreshness())
-    const invalidate = vi.spyOn(client, 'invalidateQueries')
+    const cachedKey = ['changeRequestCachedList', { view: 'mine', state: 'open', filters: {} }]
+    const listKey = ['changeRequestList', { view: 'mine', state: 'open', filters: {} }]
+    const figureKey = ['changeRequestFigure']
+    const seedInactive = () => {
+      client.setQueryData(cachedKey, { hosts: [{ host: 'github.com' }] })
+      client.setQueryData(listKey, { hosts: [{ host: 'github.com' }] })
+      client.setQueryData(figureKey, { count: 2, capped: false, hosts: [] })
+    }
 
+    seedInactive()
     await configureSourceControl(client, {
       kind: 'set-host-provider',
       host: 'gitlab.example.test',
       provider: 'gitlab',
     })
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['changeRequestCachedList'] })
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['changeRequestList'] })
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['changeRequestFigure'] })
+    expect(client.getQueryData(cachedKey)).toBeUndefined()
+    expect(client.getQueryData(listKey)).toBeUndefined()
+    expect(client.getQueryData(figureKey)).toBeUndefined()
 
-    invalidate.mockClear()
+    seedInactive()
     await saveSourceControlHostToken(client, {
       provider: 'github',
       host: 'github.com',
       token: 'ghp_example_token_value',
     })
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['changeRequestCachedList'] })
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['changeRequestList'] })
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['changeRequestFigure'] })
+    expect(client.getQueryData(cachedKey)).toBeUndefined()
+    expect(client.getQueryData(listKey)).toBeUndefined()
+    expect(client.getQueryData(figureKey)).toBeUndefined()
   })
 })

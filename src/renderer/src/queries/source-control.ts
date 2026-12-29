@@ -25,19 +25,13 @@ export function changeRequestOpenDestinationQueryOptions(projectPath: string | n
 }
 
 /**
- * Pull requests page query prefixes (defined without importing the lazy page's keys file) so
- * credential or host configuration changes clear stale lists, snapshots and counts too.
+ * Clears Pull requests page queries (defined without importing the lazy page's keys file) so
+ * credential or host configuration changes never flash an older account's rows or counts.
  */
-const CHANGE_REQUEST_PAGE_QUERY_PREFIXES = [
-  ['changeRequestCachedList'],
-  ['changeRequestList'],
-  ['changeRequestFigure'],
-] as const
-
-function invalidateChangeRequestPageQueries(queryClient: QueryClient) {
-  return CHANGE_REQUEST_PAGE_QUERY_PREFIXES.map((queryKey) =>
-    queryClient.invalidateQueries({ queryKey }),
-  )
+function clearChangeRequestPageQueries(queryClient: QueryClient) {
+  queryClient.removeQueries({ queryKey: ['changeRequestCachedList'] })
+  queryClient.removeQueries({ queryKey: ['changeRequestList'] })
+  return queryClient.resetQueries({ queryKey: ['changeRequestFigure'] })
 }
 
 /**
@@ -54,7 +48,7 @@ export async function configureSourceControl(
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.sourceControl }),
       queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestPanels }),
-      ...invalidateChangeRequestPageQueries(queryClient),
+      clearChangeRequestPageQueries(queryClient),
     ])
   }
   return result
@@ -70,7 +64,7 @@ async function afterTokenChange(queryClient: QueryClient, result: SourceControlC
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: queryKeys.sourceControlHosts }),
       queryClient.invalidateQueries({ queryKey: queryKeys.changeRequestPanels }),
-      ...invalidateChangeRequestPageQueries(queryClient),
+      clearChangeRequestPageQueries(queryClient),
     ])
   }
   return result

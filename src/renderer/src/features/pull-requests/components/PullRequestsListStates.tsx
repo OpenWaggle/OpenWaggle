@@ -161,7 +161,10 @@ export function RefreshingListNotice({ readAt }: { readonly readAt: number }) {
       data-qa="pull-request-refreshing-notice"
       className="flex min-w-0 shrink-0 items-center gap-2 border-t border-border bg-bg px-3 py-1.5 text-xs text-text-tertiary"
     >
-      <RefreshCw aria-hidden="true" className="size-3 shrink-0 animate-spin" />
+      <RefreshCw
+        aria-hidden="true"
+        className="size-3 shrink-0 animate-spin motion-reduce:animate-none"
+      />
       <span className="min-w-0 truncate">
         {readAt > 0 ? `Refreshing… · Updated ${formatRelativeTime(readAt, now)}` : 'Refreshing…'}
       </span>
@@ -181,7 +184,10 @@ export function HostLoadingNotice({ hosts }: { readonly hosts: readonly string[]
       data-qa="pull-request-host-loading"
       className="flex min-w-0 items-center gap-2 px-2.5 py-1.5 text-xs text-text-tertiary"
     >
-      <RefreshCw aria-hidden="true" className="size-3 shrink-0 animate-spin" />
+      <RefreshCw
+        aria-hidden="true"
+        className="size-3 shrink-0 animate-spin motion-reduce:animate-none"
+      />
       <span className="min-w-0 truncate">Loading {hosts.join(', ')}…</span>
     </div>
   )
