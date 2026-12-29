@@ -83,9 +83,18 @@ function scrubEventIdentity(
 ) {
   if (event.name !== 'visualization.shown') return event
   const { provider, model } = event.properties
-  if (typeof provider !== 'string' || typeof model !== 'string') return event
-  const catalog = resolveCatalogIdentity(provider, model)
-  return { ...event, properties: { ...event.properties, ...catalog } }
+  const hasProvider = typeof provider === 'string'
+  const hasModel = typeof model === 'string'
+  if (!hasProvider && !hasModel) return event
+  const catalog = resolveCatalogIdentity(hasProvider ? provider : '', hasModel ? model : '')
+  return {
+    ...event,
+    properties: {
+      ...event.properties,
+      ...(hasProvider ? { provider: catalog.provider } : {}),
+      ...(hasModel ? { model: catalog.model } : {}),
+    },
+  }
 }
 
 function acceptedEvents(

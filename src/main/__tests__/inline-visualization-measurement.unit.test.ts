@@ -173,6 +173,29 @@ describe('Inline visualization measurement in the window main process (ADR 0111)
     })
   })
 
+  it('drops a previously cached source summary when a later load is unavailable', async () => {
+    readSource = async () => ({
+      status: 'loaded',
+      contents: '<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>',
+      sizeBytes: 80,
+    })
+    await serve('session-deleted', '/deleted.html')
+
+    recordInlineVisualizationOutcome(
+      report({
+        sessionId: 'session-deleted',
+        sourcePath: '/deleted.html',
+        ready: false,
+        unavailableReason: 'missing',
+      }),
+    )
+
+    expect(recordMock.mock.calls[0]?.[0]).toEqual({
+      kind: 'visualization-shown',
+      properties: { outcome: 'unavailable', unavailable_reason: 'missing', skill_version: '1' },
+    })
+  })
+
   it('records nothing for a visualization that was never shown', () => {
     recordInlineVisualizationOutcome(report({ ready: false }))
 

@@ -63,7 +63,10 @@ export function recordInlineVisualizationOutcome(report: InlineVisualizationOutc
   try {
     const properties = visualizationShownProperties({
       report,
-      source: rememberedSources.get(sourceKey(report.sessionId, report.sourcePath)),
+      source:
+        report.unavailableReason === undefined
+          ? rememberedSources.get(sourceKey(report.sessionId, report.sourcePath))
+          : undefined,
     })
     if (properties !== null) recordUsageStatistics({ kind: 'visualization-shown', properties })
   } catch {

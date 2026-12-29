@@ -129,6 +129,22 @@ describe('Usage statistics reporter visualization events (ADR 0111)', () => {
           skill_version: '1',
         },
       },
+      {
+        kind: 'visualization-shown',
+        properties: {
+          outcome: 'ok',
+          provider: 'acme-only-provider',
+          skill_version: '1',
+        },
+      },
+      {
+        kind: 'visualization-shown',
+        properties: {
+          outcome: 'ok',
+          model: 'acme-only-model',
+          skill_version: '1',
+        },
+      },
     ])
     const { requests, dependencies } = harness({
       state: hostState({ install: REPORTED, days: { '2026-10-02': observed } }),
@@ -149,10 +165,14 @@ describe('Usage statistics reporter visualization events (ADR 0111)', () => {
       { provider: 'custom', model: 'custom' },
       { provider: 'anthropic', model: 'custom' },
       { provider: 'anthropic', model: builtinModel },
+      { provider: 'custom', model: undefined },
+      { provider: undefined, model: 'custom' },
     ])
     expect(JSON.stringify(requests)).not.toContain('acme-private-ollama')
     expect(JSON.stringify(requests)).not.toContain('acme-secret-finetune')
     expect(JSON.stringify(requests)).not.toContain('my-private-finetune')
+    expect(JSON.stringify(requests)).not.toContain('acme-only-provider')
+    expect(JSON.stringify(requests)).not.toContain('acme-only-model')
     expectValidRequests(requests)
   })
 })
