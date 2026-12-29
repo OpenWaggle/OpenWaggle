@@ -86,10 +86,19 @@ const PAGE_ORDER_BEFORE_PULL_REQUESTS: readonly SidebarPageId[] = [
   'waggle',
 ]
 
-function isOrderBeforePullRequests(order: readonly SidebarPageId[]) {
+const PAGE_ORDER_BEFORE_ISSUES: readonly SidebarPageId[] = [
+  'pull-requests',
+  ...PAGE_ORDER_BEFORE_PULL_REQUESTS,
+]
+
+function matchesOrder(order: readonly SidebarPageId[], expected: readonly SidebarPageId[]) {
+  return order.length === expected.length && order.every((id, index) => id === expected[index])
+}
+
+function isPreviousDefaultPageOrder(order: readonly SidebarPageId[]) {
   return (
-    order.length === PAGE_ORDER_BEFORE_PULL_REQUESTS.length &&
-    order.every((id, index) => id === PAGE_ORDER_BEFORE_PULL_REQUESTS[index])
+    matchesOrder(order, PAGE_ORDER_BEFORE_PULL_REQUESTS) ||
+    matchesOrder(order, PAGE_ORDER_BEFORE_ISSUES)
   )
 }
 
@@ -100,7 +109,7 @@ export function sanitizePageOrder(value: unknown) {
       if (typeof entry === 'string' && isSidebarPageId(entry)) order.add(entry)
     }
   }
-  if (isOrderBeforePullRequests([...order])) return [...SIDEBAR_PAGE_IDS]
+  if (isPreviousDefaultPageOrder([...order])) return [...SIDEBAR_PAGE_IDS]
   for (const id of SIDEBAR_PAGE_IDS) order.add(id)
   return [...order]
 }

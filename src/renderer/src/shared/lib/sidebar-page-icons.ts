@@ -3,6 +3,7 @@ import {
   Brain,
   CalendarClock,
   ChartColumn,
+  CircleDot,
   GitPullRequest,
   type LucideIcon,
   Network,
@@ -20,6 +21,7 @@ import type { SidebarPageId } from './sidebar-pages'
  */
 export const SIDEBAR_PAGE_ICONS: Readonly<Record<SidebarPageId, LucideIcon>> = {
   'pull-requests': GitPullRequest,
+  issues: CircleDot,
   scheduled: CalendarClock,
   memory: Brain,
   usage: ChartColumn,

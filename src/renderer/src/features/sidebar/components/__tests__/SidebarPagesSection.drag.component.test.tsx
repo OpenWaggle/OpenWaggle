@@ -56,61 +56,61 @@ describe('dragging among the shown rows (ADR 0093, decision 4)', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
     const dataTransfer = makeDataTransfer()
 
-    fireEvent.dragStart(row('archived'), { dataTransfer })
-    expect(row('archived')).toHaveAttribute('data-dragging', 'true')
-    fireEvent.dragOver(row('memory'), { dataTransfer })
-    fireEvent.drop(row('memory'), { dataTransfer })
-    fireEvent.dragEnd(row('archived'), { dataTransfer })
-    fireEvent.click(row('archived'), pointerClick)
+    fireEvent.dragStart(row('usage'), { dataTransfer })
+    expect(row('usage')).toHaveAttribute('data-dragging', 'true')
+    fireEvent.dragOver(row('scheduled'), { dataTransfer })
+    fireEvent.drop(row('scheduled'), { dataTransfer })
+    fireEvent.dragEnd(row('usage'), { dataTransfer })
+    fireEvent.click(row('usage'), pointerClick)
 
     expect(pageOrder().slice(0, 5)).toEqual([
       'pull-requests',
-      'scheduled',
-      'archived',
-      'memory',
+      'issues',
       'usage',
+      'scheduled',
+      'memory',
     ])
-    expect(row('memory')).not.toHaveAttribute('data-drop-target')
-    expect(row('archived')).not.toHaveAttribute('data-dragging')
+    expect(row('scheduled')).not.toHaveAttribute('data-drop-target')
+    expect(row('usage')).not.toHaveAttribute('data-dragging')
     expect(navigateMock).not.toHaveBeenCalled()
 
     // The next press is a click again.
-    fireEvent.pointerDown(row('archived'))
-    fireEvent.click(row('archived'), pointerClick)
-    expect(navigateMock).toHaveBeenCalledWith({ to: '/pages/$page', params: { page: 'archived' } })
+    fireEvent.pointerDown(row('usage'))
+    fireEvent.click(row('usage'), pointerClick)
+    expect(navigateMock).toHaveBeenCalledWith({ to: '/pages/$page', params: { page: 'usage' } })
   })
 
   it('draws the drop line on the edge the row lands on', () => {
     render(<SidebarPagesSection layout={LAYOUT} />)
     const down = makeDataTransfer()
 
-    // From above, Memory lands after Archived items.
-    fireEvent.dragStart(row('memory'), { dataTransfer: down })
-    fireEvent.dragOver(row('archived'), { dataTransfer: down })
-    expect(row('archived')).toHaveAttribute('data-drop-target', 'after')
-    expect(row('archived').className).toContain(
+    // From above, Scheduled tasks lands after Usage & Cost.
+    fireEvent.dragStart(row('scheduled'), { dataTransfer: down })
+    fireEvent.dragOver(row('usage'), { dataTransfer: down })
+    expect(row('usage')).toHaveAttribute('data-drop-target', 'after')
+    expect(row('usage').className).toContain(
       'data-[drop-target=after]:shadow-[inset_0_-2px_0_var(--color-accent)]',
     )
-    fireEvent.dragLeave(row('archived'), { dataTransfer: down })
+    fireEvent.dragLeave(row('usage'), { dataTransfer: down })
     // Over itself there is no line.
-    fireEvent.dragOver(row('memory'), { dataTransfer: down })
-    expect(row('memory')).not.toHaveAttribute('data-drop-target')
-    fireEvent.drop(row('archived'), { dataTransfer: down })
+    fireEvent.dragOver(row('scheduled'), { dataTransfer: down })
+    expect(row('scheduled')).not.toHaveAttribute('data-drop-target')
+    fireEvent.drop(row('usage'), { dataTransfer: down })
     expect(pageOrder().slice(0, 5)).toEqual([
       'pull-requests',
-      'scheduled',
-      'usage',
-      'archived',
+      'issues',
       'memory',
+      'usage',
+      'scheduled',
     ])
 
-    // From below, Memory lands before Scheduled tasks.
+    // From below, Scheduled tasks lands before Issues.
     const up = makeDataTransfer()
-    fireEvent.dragStart(row('memory'), { dataTransfer: up })
-    fireEvent.dragOver(row('scheduled'), { dataTransfer: up })
-    expect(row('scheduled')).toHaveAttribute('data-drop-target', 'before')
-    fireEvent.drop(row('scheduled'), { dataTransfer: up })
-    expect(pageOrder().slice(0, 3)).toEqual(['pull-requests', 'memory', 'scheduled'])
+    fireEvent.dragStart(row('scheduled'), { dataTransfer: up })
+    fireEvent.dragOver(row('issues'), { dataTransfer: up })
+    expect(row('issues')).toHaveAttribute('data-drop-target', 'before')
+    fireEvent.drop(row('issues'), { dataTransfer: up })
+    expect(pageOrder().slice(0, 3)).toEqual(['pull-requests', 'scheduled', 'issues'])
   })
 
   it('ignores a drag that carries no page', () => {
@@ -141,19 +141,20 @@ describe('dragging into and out of More (ADR 0093, decision 4)', () => {
 
     expect(pageOrder()).toEqual([
       'pull-requests',
+      'issues',
       'memory',
       'usage',
       'archived',
-      'skills',
       'scheduled',
+      'skills',
       'agents',
       'extensions',
       'mcp',
       'waggle',
     ])
     expect(more()).not.toHaveAttribute('data-drop-target')
-    expect(row('skills')).toBeTruthy()
-    expect(screen.getByRole('status')).toHaveTextContent('Scheduled tasks, 6 of 10, in More')
+    expect(row('archived')).toBeTruthy()
+    expect(screen.getByRole('status')).toHaveTextContent('Scheduled tasks, 6 of 11, in More')
   })
 
   it('drags a More item onto a shown row, which pushes the last shown row into More', () => {
@@ -179,6 +180,7 @@ describe('dragging into and out of More (ADR 0093, decision 4)', () => {
 
     expect(pageOrder()).toEqual([
       'pull-requests',
+      'issues',
       'scheduled',
       'mcp',
       'memory',
