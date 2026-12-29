@@ -198,6 +198,27 @@ describe('inline visualization outcome reporting (ADR 0111)', () => {
     expect(sentReports()[0]?.outcome).not.toHaveProperty('model')
   })
 
+  it('keeps the reply model when switching away from the Session before unmount', () => {
+    chatState.activeSession = {
+      id: SESSION_ID,
+      messages: [
+        {
+          role: 'assistant',
+          model: 'anthropic/claude-opus-4-7',
+          parts: [{ type: 'text', text: `visualize${JSON.stringify({ path: SOURCE_PATH })}` }],
+        },
+      ],
+    }
+    mount()
+    reportInlineVisualizationDiagnostics({ kind: 'ready', instanceId: 'instance-1' })
+    // Session switches update activeSession before React unmounts the previous Session's tree.
+    chatState.activeSession = { id: 'another', messages: [] }
+
+    reportInlineVisualizationDiagnostics({ kind: 'unmounted', instanceId: 'instance-1' })
+
+    expect(sentReports()[0]?.outcome).toMatchObject({ model: 'anthropic/claude-opus-4-7' })
+  })
+
   describe('what main decodes', () => {
     function decodedReports() {
       return sentReports().map((input) => decodeInlineVisualizationUnregisterInput(input))

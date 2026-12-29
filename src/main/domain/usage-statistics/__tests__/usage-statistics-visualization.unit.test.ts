@@ -267,6 +267,17 @@ describe('visualizationShownProperties', () => {
       expect(['message', 'url', 'path', 'session_id', 'line', 'stack']).not.toContain(key)
     }
   })
+
+  it('emits only the reason matching the outcome when both endReason and unavailableReason are set', () => {
+    const properties = visualizationShownProperties({
+      report: report({ endReason: 'unresponsive', unavailableReason: 'missing' }),
+      source: undefined,
+    })
+
+    expect(properties).toMatchObject({ outcome: 'unavailable', unavailable_reason: 'missing' })
+    expect(properties).not.toHaveProperty('end_reason')
+    expect(accepted(properties ?? {})).toMatchObject({ ok: true })
+  })
 })
 
 describe('the visualization lists agree with the frame contract', () => {

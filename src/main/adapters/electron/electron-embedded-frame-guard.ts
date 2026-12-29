@@ -1,4 +1,4 @@
-import { type WebContents, type WebFrameMain, webFrameMain } from 'electron'
+import { type Session, type WebContents, type WebFrameMain, webFrameMain } from 'electron'
 import {
   isInlineVisualizationUrl,
   isMcpAppFrameUrl,
@@ -9,8 +9,27 @@ import {
 import { shouldBlockSessionResourceRequest } from '../../session-resource-protocol'
 import { createLocalNetworkRequestCheck } from './visualization-local-network-guard'
 
+interface WindowGuardState {
+  readonly webContents: WebContents
+  readonly visualizationFrames: ReadonlySet<string>
+}
+
+interface SessionGuardState {
+  readonly reachesLocalNetwork: ReturnType<typeof createLocalNetworkRequestCheck>
+  readonly windows: Set<WindowGuardState>
+}
+
+const guardedSessions = new WeakMap<Session, SessionGuardState>()
+
 function frameKey(frame: WebFrameMain) {
   return `${String(frame.processId)}:${frame.frameToken}`
+}
+
+function hasTrackedVisualizationFrame(windows: ReadonlySet<WindowGuardState>, key: string) {
+  for (const entry of windows) {
+    if (!entry.webContents.isDestroyed() && entry.visualizationFrames.has(key)) return true
+  }
+  return false
 }
 
 /**
@@ -19,10 +38,13 @@ function frameKey(frame: WebFrameMain) {
  */
 function isFromVisualizationTree(
   frame: WebFrameMain | null | undefined,
-  visualizationFrames: ReadonlySet<string>,
+  windows: ReadonlySet<WindowGuardState>,
 ) {
   for (let current = frame; current; current = current.parent) {
-    if (isInlineVisualizationUrl(current.url) || visualizationFrames.has(frameKey(current))) {
+    if (
+      isInlineVisualizationUrl(current.url) ||
+      hasTrackedVisualizationFrame(windows, frameKey(current))
+    ) {
       return true
     }
   }
@@ -60,11 +82,78 @@ function isAppOriginRequest(webContents: WebContents, requestUrl: string) {
   }
 }
 
+function hasLiveVisualizationFrame(windows: ReadonlySet<WindowGuardState>) {
+  for (const entry of windows) {
+    if (!entry.webContents.isDestroyed() && entry.visualizationFrames.size > 0) return true
+  }
+  return false
+}
+
+function isLiveAppOriginRequest(windows: ReadonlySet<WindowGuardState>, requestUrl: string) {
+  for (const entry of windows) {
+    if (isAppOriginRequest(entry.webContents, requestUrl)) return true
+  }
+  return false
+}
+
+function ensureSessionRequestGuard(session: Session) {
+  const existing = guardedSessions.get(session)
+  if (existing) return existing
+  const state: SessionGuardState = {
+    reachesLocalNetwork: createLocalNetworkRequestCheck(),
+    windows: new Set(),
+  }
+  guardedSessions.set(session, state)
+  // Electron keeps one `onBeforeRequest` listener per session: install once per Session so
+  // main and pop-out windows sharing `session.defaultSession` never overwrite each other.
+  session.webRequest.onBeforeRequest((details, callback) => {
+    const blockedByPolicy =
+      shouldBlockSessionResourceRequest({
+        url: details.url,
+        ownerId: details.webContentsId,
+        frameUrl: details.frame?.url,
+        isMainFrame: details.frame?.parent === null,
+      }) ||
+      shouldBlockInlineVisualizationDocumentRequest({
+        resourceType: details.resourceType,
+        requestUrl: details.url,
+        ...(details.frame ? { frameUrl: details.frame.url } : {}),
+      })
+    if (blockedByPolicy) {
+      callback({ cancel: true })
+      return
+    }
+    // Electron 45 attributes a dedicated worker's requests to a frame, but a request with none
+    // (a shared or service worker's) cannot be tied to a visualization: while any live window in
+    // the session shows one, it fails closed, except for a live app window's own origin.
+    const isFrameless = !details.frame
+    const checked = isFrameless
+      ? hasLiveVisualizationFrame(state.windows) &&
+        !isLiveAppOriginRequest(state.windows, details.url)
+      : isFromVisualizationTree(details.frame, state.windows)
+    if (!checked) {
+      callback({ cancel: false })
+      return
+    }
+    // The content policy opens the public web to the frame; a local address is refused here, after
+    // resolving the name. Nothing is logged per request.
+    void state.reachesLocalNetwork(details.url).then((cancel) => callback({ cancel }))
+  })
+  return state
+}
+
 export function installInlineVisualizationNavigationGuard(webContents: WebContents) {
-  const reachesLocalNetwork = createLocalNetworkRequestCheck()
   const visualizationFrames = new Set<string>()
   /** Frames that loaded an MCP App document; they may not be navigated off it (ADR 0053). */
   const mcpAppFrames = new Set<string>()
+  const sessionGuard = ensureSessionRequestGuard(webContents.session)
+  const windowState: WindowGuardState = { webContents, visualizationFrames }
+  sessionGuard.windows.add(windowState)
+  webContents.once('destroyed', () => {
+    sessionGuard.windows.delete(windowState)
+    visualizationFrames.clear()
+    mcpAppFrames.clear()
+  })
   const pruneDetachedFrames = () => {
     const activeFrames = new Set(webContents.mainFrame.framesInSubtree.map(frameKey))
     for (const frames of [visualizationFrames, mcpAppFrames]) {
@@ -105,38 +194,5 @@ export function installInlineVisualizationNavigationGuard(webContents: WebConten
       frameIsMcpApp: event.frame ? mcpAppFrames.has(frameKey(event.frame)) : false,
     })
     if (shouldBlock || leavesMcpApp) event.preventDefault()
-  })
-  // Electron keeps one `onBeforeRequest` listener per session: every request rule lives here.
-  webContents.session.webRequest.onBeforeRequest((details, callback) => {
-    const blockedByPolicy =
-      shouldBlockSessionResourceRequest({
-        url: details.url,
-        ownerId: details.webContentsId,
-        frameUrl: details.frame?.url,
-        isMainFrame: details.frame?.parent === null,
-      }) ||
-      shouldBlockInlineVisualizationDocumentRequest({
-        resourceType: details.resourceType,
-        requestUrl: details.url,
-        ...(details.frame ? { frameUrl: details.frame.url } : {}),
-      })
-    if (blockedByPolicy) {
-      callback({ cancel: true })
-      return
-    }
-    // Electron 45 attributes a dedicated worker's requests to a frame, but a request with none
-    // (a shared or service worker's) cannot be tied to a visualization: while the window shows any,
-    // it fails closed, except for the app's own origin.
-    const isFrameless = !details.frame
-    const checked = isFrameless
-      ? visualizationFrames.size > 0 && !isAppOriginRequest(webContents, details.url)
-      : isFromVisualizationTree(details.frame, visualizationFrames)
-    if (!checked) {
-      callback({ cancel: false })
-      return
-    }
-    // The content policy opens the public web to the frame; a local address is refused here, after
-    // resolving the name. Nothing is logged per request.
-    void reachesLocalNetwork(details.url).then((cancel) => callback({ cancel }))
   })
 }

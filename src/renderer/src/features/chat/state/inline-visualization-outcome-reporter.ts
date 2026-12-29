@@ -6,6 +6,7 @@ import {
   MAX_INLINE_VISUALIZATION_PATH_LENGTH,
 } from '@shared/constants/inline-visualization'
 import type { Message } from '@shared/types/agent'
+import type { SessionId } from '@shared/types/brand'
 import type {
   InlineVisualizationFrameEndReason,
   InlineVisualizationFrameError,
@@ -25,13 +26,18 @@ export interface ActiveSessionForVisualizationReporting {
   }[]
 }
 
+export type VisualizationReportingSessionReader = (
+  sessionId: SessionId,
+) => ActiveSessionForVisualizationReporting | null
+
 /** The errors one visualization's report keeps; the first ones say what went wrong. */
 const MAX_REPORTED_ERRORS = MAX_INLINE_VISUALIZATION_OUTCOME_ERRORS
 
 interface TrackedVisualization {
-  readonly sessionId: string
+  readonly sessionId: SessionId
   readonly sourcePath: string
   ready: boolean
+  model?: string
   readonly errors: InlineVisualizationFrameError[]
   endReason?: InlineVisualizationFrameEndReason
   unavailableReason?: InlineVisualizationUnavailableReason
@@ -51,12 +57,12 @@ function isReplyNaming(
 
 /**
  * The model of the reply that showed a visualization: the physical model of the newest assistant
- * message of the open Session whose text names the source's path. Undefined when that Session is
- * not the one open or no reply names it.
+ * message of that Session whose text names the source's path. Undefined when the Session is not
+ * loaded or no reply names it.
  */
 function modelOfReply(
   session: ActiveSessionForVisualizationReporting | null,
-  sessionId: string,
+  sessionId: SessionId,
   sourcePath: string,
 ) {
   if (session?.id !== sessionId) return undefined
@@ -108,11 +114,11 @@ let reportingStarted = false
 
 /** Starts the outcome reporter once per window, only when `main.tsx` enabled it. */
 export function ensureInlineVisualizationOutcomeReporting(
-  readActiveSession: () => ActiveSessionForVisualizationReporting | null,
+  readSession: VisualizationReportingSessionReader,
 ) {
   if (reportingStarted || !isInlineVisualizationOutcomeReportingEnabled()) return
   reportingStarted = true
-  startInlineVisualizationOutcomeReporting(readActiveSession)
+  startInlineVisualizationOutcomeReporting(readSession)
 }
 
 /**
@@ -123,30 +129,37 @@ export function ensureInlineVisualizationOutcomeReporting(
  * Returns the unsubscribe function.
  */
 export function startInlineVisualizationOutcomeReporting(
-  readActiveSession: () => ActiveSessionForVisualizationReporting | null,
+  readSession: VisualizationReportingSessionReader,
 ) {
   const tracked = new Map<string, TrackedVisualization>()
-  const report = (visualization: TrackedVisualization) => {
-    if (visualization.reported) return
-    visualization.reported = true
+  const resolveModel = (visualization: TrackedVisualization) => {
     const model = modelOfReply(
-      readActiveSession(),
+      readSession(visualization.sessionId),
       visualization.sessionId,
       visualization.sourcePath,
     )
+    if (model !== undefined) visualization.model = model
+    return visualization.model
+  }
+  const report = (visualization: TrackedVisualization) => {
+    if (visualization.reported) return
+    visualization.reported = true
+    const model = resolveModel(visualization)
     void api
       .unregisterInlineVisualizationFrame({ outcome: outcomeReport(visualization, model) })
       .catch(() => undefined)
   }
   const unsubscribe = subscribeInlineVisualizationDiagnostics((event) => {
     if (event.kind === 'mounted') {
-      tracked.set(event.instanceId, {
+      const visualization: TrackedVisualization = {
         sessionId: event.sessionId,
         sourcePath: event.sourcePath,
         ready: false,
         errors: [],
         reported: false,
-      })
+      }
+      resolveModel(visualization)
+      tracked.set(event.instanceId, visualization)
       return
     }
     const visualization = tracked.get(event.instanceId)
@@ -155,6 +168,7 @@ export function startInlineVisualizationOutcomeReporting(
     matchBy(event, 'kind')
       .with('ready', () => {
         visualization.ready = true
+        resolveModel(visualization)
       })
       .with('error', ({ error }) => {
         if (visualization.errors.length < MAX_REPORTED_ERRORS) visualization.errors.push(error)

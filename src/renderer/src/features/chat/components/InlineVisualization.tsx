@@ -5,7 +5,7 @@ import { Maximize2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
-import type { ActiveSessionForVisualizationReporting } from '../state/inline-visualization-outcome-reporter'
+import type { VisualizationReportingSessionReader } from '../state/inline-visualization-outcome-reporter'
 import {
   clearInlineVisualizationState,
   reportInlineVisualizationState,
@@ -118,14 +118,14 @@ interface InlineVisualizationProps {
   readonly sessionId: SessionId
   readonly interactionSessionId: SessionId | null
   readonly reference: InlineVisualizationReference
-  readonly readActiveSession?: () => ActiveSessionForVisualizationReporting | null
+  readonly readSession?: VisualizationReportingSessionReader
 }
 
 export function InlineVisualization({
   sessionId,
   interactionSessionId,
   reference,
-  readActiveSession,
+  readSession,
 }: InlineVisualizationProps) {
   const title = reference.title ?? 'Interactive visualization'
   const sectionRef = useRef<HTMLElement>(null)
@@ -180,7 +180,7 @@ export function InlineVisualization({
     sessionId,
     sourcePath: reference.path,
     registrationFailed: registrationError !== null,
-    ...(readActiveSession ? { readActiveSession } : {}),
+    ...(readSession ? { readSession } : {}),
   })
 
   useEffect(() => {

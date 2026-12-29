@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events'
 import { fromPartial } from '@total-typescript/shoehorn'
-import type { WebContents } from 'electron'
+import type { Session, WebContents } from 'electron'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 interface FakeFrame {
@@ -32,25 +32,42 @@ type RequestListener = (details: unknown, callback: (response: { cancel: boolean
 const APP_URL = 'openwaggle://app/index.html'
 const VISUALIZATION_URL = 'openwaggle-visualization://frame-12345678/document'
 
-function guardedWebContents(appUrl = APP_URL) {
+function createFakeSession() {
+  const onBeforeRequest = vi.fn<(listener: RequestListener) => void>()
+  const session = fromPartial<Session>({ webRequest: { onBeforeRequest } })
+  return { session, onBeforeRequest }
+}
+
+function guardedWebContents(
+  appUrl = APP_URL,
+  sharedSession: ReturnType<typeof createFakeSession> = createFakeSession(),
+) {
   const events = new EventEmitter()
   const mainFrame: { framesInSubtree: FakeFrame[] } = { framesInSubtree: [] }
-  const onBeforeRequest = vi.fn<(listener: RequestListener) => void>()
+  let destroyed = false
   installInlineVisualizationNavigationGuard(
     fromPartial<WebContents>({
       on: (event: string, listener: (...args: unknown[]) => void) => {
         events.on(event, listener)
         return fromPartial<WebContents>({})
       },
+      once: (event: string, listener: (...args: unknown[]) => void) => {
+        events.once(event, listener)
+        return fromPartial<WebContents>({})
+      },
       mainFrame: fromPartial(mainFrame),
-      isDestroyed: () => false,
+      isDestroyed: () => destroyed,
       getURL: () => appUrl,
-      session: fromPartial({ webRequest: { onBeforeRequest } }),
+      session: sharedSession.session,
     }),
   )
-  const listener = onBeforeRequest.mock.calls[0]?.[0]
+  const listener = sharedSession.onBeforeRequest.mock.calls[0]?.[0]
   if (!listener) throw new Error('Expected the guard to install a request listener.')
-  return { events, mainFrame, onBeforeRequest, listener }
+  const destroy = () => {
+    destroyed = true
+    events.emit('destroyed')
+  }
+  return { events, mainFrame, onBeforeRequest: sharedSession.onBeforeRequest, listener, destroy }
 }
 
 function frame(token: string, url: string, parent: FakeFrame | null) {
@@ -174,11 +191,12 @@ describe('the request guard for inline visualizations', () => {
   })
 
   describe('a request that no frame is attributed to', () => {
-    function registerVisualization(harness: ReturnType<typeof guardedWebContents>) {
-      const visualization = frame('t', VISUALIZATION_URL, frame('m', APP_URL, null))
-      frames.set('7:t', visualization)
+    function registerVisualization(harness: ReturnType<typeof guardedWebContents>, token = 't') {
+      const visualization = frame(token, VISUALIZATION_URL, frame('m', APP_URL, null))
+      frames.set(`7:${token}`, visualization)
       harness.mainFrame.framesInSubtree = [visualization]
-      harness.events.emit('did-frame-navigate', {}, VISUALIZATION_URL, 200, 'OK', false, 7, 't')
+      harness.events.emit('did-frame-navigate', {}, VISUALIZATION_URL, 200, 'OK', false, 7, token)
+      return visualization
     }
 
     it.each([
@@ -234,6 +252,48 @@ describe('the request guard for inline visualizations', () => {
       expect(await cancelled(harness.listener, { url: 'http://localhost:9222/json' })).toBe(true)
       expect(await cancelled(harness.listener, { url: 'http://127.0.0.1:5173/' })).toBe(true)
       expect(await cancelled(harness.listener, { url: 'https://localhost:5173/' })).toBe(true)
+    })
+
+    it('keeps guarding the main window when a pop-out window shares the session and then closes', async () => {
+      const shared = createFakeSession()
+      const mainWindow = guardedWebContents('http://localhost:5173/', shared)
+      const popOut = guardedWebContents('http://localhost:5173/popout', shared)
+      expect(shared.onBeforeRequest).toHaveBeenCalledTimes(1)
+
+      const mainVisualization = registerVisualization(mainWindow, 'main-v')
+      expect(await cancelled(mainWindow.listener, { url: 'http://localhost:9222/json' })).toBe(true)
+      mainVisualization.url = 'about:blank'
+      expect(
+        await cancelled(mainWindow.listener, {
+          url: 'https://localhost/',
+          frame: frame('embed', '', mainVisualization),
+        }),
+      ).toBe(true)
+
+      registerVisualization(popOut, 'pop-v')
+      popOut.destroy()
+      expect(
+        await cancelled(mainWindow.listener, { url: 'http://localhost:5173/src/main.tsx' }),
+      ).toBe(false)
+      expect(await cancelled(mainWindow.listener, { url: 'http://localhost:9222/json' })).toBe(true)
+    })
+
+    it('stops failing frameless requests closed once the only window showing a visualization closes', async () => {
+      const shared = createFakeSession()
+      const mainWindow = guardedWebContents('http://localhost:5173/', shared)
+      const popOut = guardedWebContents('http://localhost:5173/popout', shared)
+      registerVisualization(popOut)
+
+      expect(await cancelled(mainWindow.listener, { url: 'http://localhost:9222/json' })).toBe(true)
+
+      popOut.destroy()
+
+      expect(await cancelled(mainWindow.listener, { url: 'http://localhost:9222/json' })).toBe(
+        false,
+      )
+      expect(
+        await cancelled(mainWindow.listener, { url: 'http://localhost:5173/src/main.tsx' }),
+      ).toBe(false)
     })
   })
 

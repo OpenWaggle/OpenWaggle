@@ -28,20 +28,20 @@ export function createFrameLiveness(onUnresponsive: () => void) {
     window.clearTimeout(loadCap)
     loadCap = null
   }
-  const expire = () => {
-    deadline = null
-    onUnresponsive()
-  }
-  const armDeadline = () => {
-    clearDeadline()
-    deadline = window.setTimeout(expire, FRAME_UNRESPONSIVE_TIMEOUT_MS)
-  }
   const stop = () => {
     clearDeadline()
     clearLoadCap()
     if (heartbeat !== null) window.clearInterval(heartbeat)
     heartbeat = null
     pingPending = false
+  }
+  const expire = () => {
+    stop()
+    onUnresponsive()
+  }
+  const armDeadline = () => {
+    clearDeadline()
+    deadline = window.setTimeout(expire, FRAME_UNRESPONSIVE_TIMEOUT_MS)
   }
   const startHeartbeat = (ping: () => void) => {
     if (heartbeat !== null) return

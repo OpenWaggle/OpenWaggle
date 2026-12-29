@@ -97,10 +97,12 @@ export function visualizationShownProperties(input: {
   if (outcome === null) return null
   const properties: Record<string, UsageStatisticsValue> = {
     outcome,
-    ...(report.endReason === undefined ? {} : { end_reason: report.endReason }),
-    ...(report.unavailableReason === undefined
-      ? {}
-      : { unavailable_reason: report.unavailableReason }),
+    ...(outcome === 'ended' && report.endReason !== undefined
+      ? { end_reason: report.endReason }
+      : {}),
+    ...(outcome === 'unavailable' && report.unavailableReason !== undefined
+      ? { unavailable_reason: report.unavailableReason }
+      : {}),
     ...nonEmpty('failure_kinds', uniqueSorted(report.errors.map((error) => error.kind))),
     ...nonEmpty('phases', uniqueSorted(report.errors.map((error) => error.phase))),
     ...nonEmpty(

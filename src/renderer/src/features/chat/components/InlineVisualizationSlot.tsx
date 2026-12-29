@@ -9,8 +9,12 @@ const LazyInlineVisualization = lazy(async () => {
   return { default: module.InlineVisualization }
 })
 
-function readActiveSession() {
-  return useChatStore.getState().activeSession
+function readSessionForReporting(sessionId: SessionId) {
+  const state = useChatStore.getState()
+  return (
+    state.sessionById.get(sessionId) ??
+    (state.activeSession?.id === sessionId ? state.activeSession : null)
+  )
 }
 
 /**
@@ -50,7 +54,7 @@ export function InlineVisualizationSlot({
         sessionId={sessionId}
         interactionSessionId={interactionSessionId}
         reference={reference}
-        readActiveSession={readActiveSession}
+        readSession={readSessionForReporting}
       />
     </Suspense>
   )
