@@ -147,6 +147,20 @@ export function isInlineVisualizationUrl(url: string | undefined) {
   }
 }
 
+function isHttpsUrl(url: string | undefined) {
+  if (!url) return false
+  try {
+    return new URL(url).protocol === 'https:'
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The visualization frame itself never navigates (ADR 0031). A frame inside it, which its content
+ * policy limits to `https:` (ADR 0111), may load and navigate within itself: a navigation the
+ * visualization starts in another frame is allowed only to an `https:` destination.
+ */
 export function shouldBlockInlineVisualizationFrameNavigation(input: {
   readonly isMainFrame: boolean
   readonly destinationUrl?: string
@@ -154,14 +168,13 @@ export function shouldBlockInlineVisualizationFrameNavigation(input: {
   readonly frameIsVisualization?: boolean
   readonly initiatorUrl?: string
 }) {
+  if (input.isMainFrame) return false
   const currentVisualizationIsLeaving =
     isInlineVisualizationUrl(input.frameUrl) && input.frameUrl !== input.destinationUrl
-  return (
-    !input.isMainFrame &&
-    (input.frameIsVisualization === true ||
-      currentVisualizationIsLeaving ||
-      isInlineVisualizationUrl(input.initiatorUrl))
-  )
+  if (input.frameIsVisualization === true || currentVisualizationIsLeaving) return true
+  if (!isInlineVisualizationUrl(input.initiatorUrl)) return false
+  const isNestedFrameLoad = input.frameUrl !== undefined && isHttpsUrl(input.destinationUrl)
+  return !isNestedFrameLoad
 }
 
 export function isMcpAppFrameUrl(url: string | undefined) {
@@ -199,7 +212,8 @@ export function shouldBlockInlineVisualizationDocumentRequest(input: {
   return (
     input.resourceType === 'subFrame' &&
     isInlineVisualizationUrl(input.frameUrl) &&
-    input.requestUrl !== input.frameUrl
+    input.requestUrl !== input.frameUrl &&
+    !isHttpsUrl(input.requestUrl)
   )
 }
 

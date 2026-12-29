@@ -113,16 +113,8 @@ The skill itself lives in Pi's agent folder, in `~/.pi/agent/openwaggle-built-in
 
 A visualization runs in a sandboxed frame, in a process of its own, apart from the app. It can't read your files, your sessions or the rest of the app, and it can't open other pages.
 
-It can't make network requests of its own, such as `fetch` or WebSocket calls. Its code may load scripts, styles, fonts, images and media only from these sites, and OpenWaggle blocks everything else:
+It can use the public web over `https`. Its code may load scripts, styles, fonts, images, media, workers and embedded frames from any `https` site, and it may fetch data from `https` and `wss` addresses. Loading a chart library or font, or fetching data, contacts that site, the same as a web page would.
 
-- `cdnjs.cloudflare.com`
-- `cdn.jsdelivr.net`
-- `esm.sh`
-- `unpkg.com`
-- `fonts.googleapis.com`
-- `fonts.gstatic.com`
-- `fonts.bunny.net`
-
-Loading a chart library or font from one of them does contact that site, the same as a web page would.
+OpenWaggle blocks everything else. A visualization can't use plain `http` or `ws`, and it can't reach your computer or your local network. That covers `localhost`, names ending in `.local`, and loopback, private and link-local addresses such as `127.0.0.1`, `192.168.1.1` and `10.0.0.1`. OpenWaggle looks up the site's address before the request, so a public name that points to a local address is blocked too. The same limits apply to a page embedded in a visualization.
 
 OpenWaggle stops a visualization whose scripts keep the page busy for more than 1 second within any 5 seconds, or that stops responding. A visualization that can't load or stops shows why, for example **The visualization source file could not be found.** or **The visualization stopped because one of its scripts failed.**, with a **Retry visualization** button. Retrying starts it fresh, without the state it had.

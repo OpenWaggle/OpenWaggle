@@ -17,32 +17,20 @@ _REMOTE_LUCIDE_SCRIPT = (
 _MAX_FRAGMENT_BYTES = 1_000_000
 _DOCUMENT_MARKUP = re.compile(r"<!doctype\s|<\s*(?:html|head|body)(?:\s|>)", re.IGNORECASE)
 _HOST_API_REFERENCE = re.compile(r"\b(?:window|globalThis)\.openai\b")
-# Host-provided runtimes are embedded below. Keep these origins for explicitly authored
-# visualization dependencies: the documented CDN allowlist is part of the Visualize contract.
-_RESOURCE_SOURCES = " ".join(
-    (
-        "blob:",
-        "data:",
-        "https://cdnjs.cloudflare.com",
-        "https://cdn.jsdelivr.net",
-        "https://esm.sh",
-        "https://fonts.bunny.net",
-        "https://fonts.googleapis.com",
-        "https://fonts.gstatic.com",
-        "https://unpkg.com",
-    ),
-)
+# Host-provided runtimes are embedded below. The public web is open over https: and plain http:,
+# ws: and the person's local network stay closed; keep this in step with
+# VISUALIZATION_CONTENT_SECURITY_POLICY in the app (ADR 0111).
 _FRAME_CSP = "; ".join(
     (
         "default-src 'none'",
-        f"script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' {_RESOURCE_SOURCES}",
-        f"style-src 'unsafe-inline' {_RESOURCE_SOURCES}",
-        f"img-src {_RESOURCE_SOURCES}",
-        f"font-src {_RESOURCE_SOURCES}",
-        f"media-src {_RESOURCE_SOURCES}",
-        "worker-src blob:",
-        "connect-src blob: data:",
-        "frame-src 'none'",
+        "script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https:",
+        "style-src 'unsafe-inline' blob: data: https:",
+        "img-src data: blob: https:",
+        "font-src blob: data: https:",
+        "media-src blob: data: https:",
+        "connect-src https: wss: blob: data:",
+        "worker-src https: blob:",
+        "frame-src https:",
         "object-src 'none'",
         "base-uri 'none'",
         "form-action 'none'",
@@ -50,7 +38,7 @@ _FRAME_CSP = "; ".join(
 )
 # A srcdoc frame inherits the shell CSP, so the shell must permit resources
 # which the stricter inner frame policy may load.
-_SHELL_CSP = _FRAME_CSP.replace("frame-src 'none'", "frame-src 'self'")
+_SHELL_CSP = _FRAME_CSP.replace("frame-src https:", "frame-src 'self' https:")
 
 
 def _read_fragment(source: Path) -> str:
