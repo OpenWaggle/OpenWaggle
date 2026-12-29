@@ -1,10 +1,12 @@
 import { SessionId } from '@shared/types/brand'
 import type { LinkedIssue, LinkedIssueGlyph } from '@shared/types/linked-issue'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { describe, expect, it, vi } from 'vitest'
+import { api } from '@/shared/lib/ipc'
 import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
+import { useChangeRequestMentions } from '../../hooks/useChangeRequestMentions'
 import { changeRequestMentionItems } from '../../lib/change-request-mention-items'
 import { ChangeRequestMentionList } from '../ChangeRequestMentionList'
 import { IssuePreviewCard } from '../IssuePreviewCard'
@@ -17,6 +19,44 @@ vi.mock('@/shared/lib/ipc', () => ({
     onSessionHostResyncRequired: vi.fn(() => () => undefined),
     listLinkedChangeRequests: vi.fn(async () => []),
     listLinkedIssues: vi.fn(async () => []),
+    listChangeRequests: vi.fn(async () => ({ ok: true, changeRequests: [] })),
+    listHostIssues: vi.fn(async () => ({
+      hosts: [
+        {
+          tracker: 'github',
+          host: 'github.com',
+          scope: 'host',
+          capabilities: null,
+          outcome: {
+            ok: true,
+            value: {
+              items: [
+                {
+                  tracker: 'github',
+                  host: 'github.com',
+                  repository: 'acme/other',
+                  number: 99,
+                  url: 'https://github.com/acme/other/issues/99',
+                  title: 'Unrelated repo issue',
+                  state: 'open',
+                  stateReason: null,
+                  author: { login: 'mona', name: 'Mona', avatarUrl: null },
+                  assignees: [],
+                  labels: [],
+                  commentCount: 0,
+                  createdAt: '2026-12-01T00:00:00Z',
+                  updatedAt: '2026-12-02T00:00:00Z',
+                  closedAt: null,
+                  projectPath: '/other-repo',
+                },
+              ],
+              nextCursor: null,
+            },
+          },
+        },
+      ],
+      projects: [],
+    })),
     readIssue: vi.fn(async () => ({
       section: 'detail',
       outcome: {
@@ -93,6 +133,17 @@ const SAMPLE_LINKED_ISSUE: LinkedIssue = {
 function renderWithQuery(node: ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(<QueryClientProvider client={client}>{node}</QueryClientProvider>)
+}
+
+function MentionProbe({ projectPath }: { readonly projectPath: string }) {
+  const { items, status } = useChangeRequestMentions(projectPath, SESSION, true)
+  return (
+    <div data-status={status.kind}>
+      {items.map((item) => (
+        <span key={item.key}>{item.title}</span>
+      ))}
+    </div>
+  )
 }
 
 describe('linked issues UI components', () => {
@@ -209,5 +260,14 @@ describe('linked issues UI components', () => {
     }
     const glyphIcon = container.querySelector('[data-qa="sidebar-row-issue"] span')
     expect(glyphIcon?.className).toContain('text-review')
+  })
+
+  it('excludes issues belonging to unrelated project paths from # composer mentions', async () => {
+    const { container } = renderWithQuery(<MentionProbe projectPath="/repo" />)
+    await waitFor(() => {
+      expect(container.querySelector('[data-status="ready"]')).toBeTruthy()
+      expect(api.listHostIssues).toHaveBeenCalled()
+    })
+    expect(screen.queryByText('Unrelated repo issue')).toBeNull()
   })
 })
