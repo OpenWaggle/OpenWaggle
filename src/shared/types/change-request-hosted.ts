@@ -158,7 +158,7 @@ export interface ChangeRequestCheck {
    * approve its workflow run (a fork's or a first-time contributor's, `author` being who pushed),
    * or a reviewer of the deployment environment its job targets. Its status stays `pending`, so a
    * window that ignores the field shows it waiting, never failed. A watch does not count it as
-   * running and names it once per head (`watch-progress.ts`). Absent for every other check.
+   * running and names it once per head (`watch-check-findings.ts`). Absent for every other check.
    * No Local Session revision carries it: no client decodes a check exactly, so a revision-41
    * window ignores it and a window reading an older Host finds it absent, as for `hasLog`.
    */

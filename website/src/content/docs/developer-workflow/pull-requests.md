@@ -64,7 +64,7 @@ OpenWaggle reads the request every 2 minutes. It sends the session a message whe
 - a check failed,
 - every required check passed,
 - a check waits for a person to approve it, such as a GitHub deployment waiting for a reviewer of its environment,
-- no checks started on a new head commit within 10 minutes, if checks ran on the request before. It says so once for each commit,
+- no checks started on a new head commit within 10 minutes, if checks ran on the request before. It says so once for each commit. A push that only changes files your workflows skip, such as a docs-only change, can bring this message too,
 - someone other than the session's account commented or reviewed,
 - the request now conflicts with its base branch,
 - the request merged or closed.

@@ -13,7 +13,9 @@ import { oneLine, oneLineOrNull, oneLineUrl } from './watch-text'
  *
  * A head that shows no checks for `WATCH_NO_CHECKS_MS` is news once: a watch until checks ends with
  * it, and a watch until the request closes tells it when an earlier read found checks on this
- * request, so a repository that runs none never hears it.
+ * request, so a repository that runs none never hears it. The watch cannot see a workflow's path
+ * filters, so a push that only touches paths every workflow skips (a docs-only change) brings this
+ * message too; the playbook and the `pull_request_watch` description say it may need no fix.
  */
 
 /** A log tail kept for the message, in characters. */
