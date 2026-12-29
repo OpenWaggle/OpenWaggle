@@ -101,11 +101,12 @@ export const SECRET_REDACTION_RULES = [
      * Labelled credentials: `x-api-key: ...`, `api_key=...`, `"token": "..."`, `password=...`,
      * whole environment-variable names such as `ANTHROPIC_API_KEY=...`, `AWS_SECRET_ACCESS_KEY=...`
      * or `NPM_TOKEN=...`, and prose such as `API key: ...`. The label must end with the credential
-     * word, so `token_count=483` is left alone.
+     * word, so `token_count=483` is left alone. Anchoring the run with `(?<![A-Za-z0-9_-])`
+     * instead of `\b` keeps long hyphenated identifier runs linear: `\b` retries at every `-`.
      */
     kind: 'labelled-credential',
     pattern:
-      /\b([A-Za-z0-9_-]*?(?:api[_ -]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?access[_-]?key|secret[_-]?key|secret|password|passwd|token))(["']?\s*[:=]\s*["']?)(?!\[REDACTED)[^\s"',;&]{6,}/gi,
+      /(?<![A-Za-z0-9_-])([A-Za-z0-9_-]*?(?:api[_ -]?key|access[_-]?token|refresh[_-]?token|auth[_-]?token|client[_-]?secret|secret[_-]?access[_-]?key|secret[_-]?key|secret|password|passwd|token))(["']?\s*[:=]\s*["']?)(?!\[REDACTED)[^\s"',;&]{6,}/gi,
     replacement: '$1$2[REDACTED]',
   },
 ] as const satisfies readonly SecretRedactionRule[]

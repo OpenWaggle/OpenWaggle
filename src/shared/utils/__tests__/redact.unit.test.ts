@@ -244,6 +244,18 @@ describe('redactSensitiveText', () => {
     expect(redactSensitiveText(text)).toBe(text)
     expect(performance.now() - started).toBeLessThan(1_000)
   })
+
+  // Issue #796: labelled-credential's \b + lazy [A-Za-z0-9_-]*? retried from every hyphen boundary.
+  it.each([
+    ['hyphenated identifiers', 'a-'.repeat(500_000)],
+    ['underscored identifiers', 'a_'.repeat(500_000)],
+    ['repeated credential words', 'token-'.repeat(170_000)],
+  ])('stays linear on a 1 MB run of %s with no separator', (_name, text) => {
+    const started = performance.now()
+
+    expect(redactSensitiveText(text)).toBe(text)
+    expect(performance.now() - started).toBeLessThan(1_000)
+  })
 })
 
 describe('redactSecrets', () => {
