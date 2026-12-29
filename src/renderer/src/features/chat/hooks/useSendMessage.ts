@@ -32,6 +32,7 @@ import { useWaggleStore } from '@/features/waggle/state'
 import { api } from '@/shared/lib/ipc'
 import { type CreateChat, sendFirstChatMessage } from './useSendMessage.first-chat'
 import { endFailedFirstSend } from './useSendMessage.first-send-failure'
+import { buildSessionWorktreePlan } from './useSendMessage.worktree-plan'
 
 interface SendMessageDeps {
   readonly activeSessionId: SessionId | null
@@ -59,16 +60,6 @@ interface SendMessageDeps {
   ) => Promise<void>
   readonly sendWaggleMessage: (payload: AgentSendPayload, config: WaggleConfig) => Promise<void>
   readonly startWaggleCollaboration: (sessionId: SessionId, config: WaggleConfig) => void
-}
-
-function sessionWorktreePlan(snapshot: ReturnType<typeof snapshotDraftWorktreePlan>) {
-  const workspaceKind = snapshot?.plan.workspaceKind
-  if (!snapshot || !workspaceKind) return undefined
-  return {
-    workspaceKind,
-    baseRef: snapshot.plan.baseRef ?? null,
-    startFromOrigin: snapshot.plan.startFromOrigin ?? false,
-  } satisfies SessionWorktreePlan
 }
 
 function firstSendFailure(error: unknown, sessionId: SessionId) {
@@ -102,6 +93,7 @@ export function createSendHandlers(deps: SendMessageDeps) {
    */
   async function sendFirstMessage(
     draftProjectPath: string,
+    promptText: string,
     deliver: (sessionId: SessionId) => Promise<void>,
   ) {
     // Locked before the first await, so no pick lands after this send has started reading them.
@@ -109,7 +101,7 @@ export function createSendHandlers(deps: SendMessageDeps) {
     try {
       const worktreePlan = snapshotDraftWorktreePlan(draftProjectPath)
       const preparationProfileId =
-        worktreePlan?.plan.workspaceKind === 'worktree'
+        worktreePlan?.plan.workspaceKind === 'worktree' && !worktreePlan.plan.existingWorkspaceId
           ? await validateDraftWorkspacePreparation(
               draftProjectPath,
               worktreePlan.plan.preparationProfileId,
@@ -123,7 +115,7 @@ export function createSendHandlers(deps: SendMessageDeps) {
       const thinkingLevel = draftThinkingLevel(readDefaultThinkingLevel?.() ?? defaultThinkingLevel)
       const sessionId = await createSession(
         draftProjectPath,
-        sessionWorktreePlan(worktreePlan),
+        buildSessionWorktreePlan(worktreePlan, promptText),
         thinkingLevel,
       )
       await withForegroundSend(sessionId, async () => {
@@ -158,7 +150,7 @@ export function createSendHandlers(deps: SendMessageDeps) {
        * the send had succeeded: a review submitted as a session's first message was cleared and never
        * restored, because the promise that would have signalled the failure was dropped.
        */
-      await sendFirstMessage(projectPath, (sessionId) =>
+      await sendFirstMessage(projectPath, payload.text, (sessionId) =>
         sendMessageToSession(sessionId, payload, null),
       )
       return
@@ -180,7 +172,7 @@ export function createSendHandlers(deps: SendMessageDeps) {
        * first message was cleared and never restored, and the rejection surfaced as an unhandled error instead
        * of reaching the caller that was holding the work.
        */
-      await sendFirstMessage(projectPath, async (sessionId) => {
+      await sendFirstMessage(projectPath, payload.text, async (sessionId) => {
         startWaggleCollaboration(sessionId, config)
         await sendMessageToSession(sessionId, payload, config)
       })

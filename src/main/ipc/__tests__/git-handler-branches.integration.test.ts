@@ -33,16 +33,16 @@ describe('registerGitHandlers branches', () => {
           .with('rev-parse --abbrev-ref HEAD', () => cb(null, 'main\n', ''))
           .with('remote', () => cb(null, 'origin\n', ''))
           .with(
-            'for-each-ref --format=%(refname)%09%(refname:short)%09%(upstream:short)%09%(HEAD)%09%(upstream:track)%09%(committerdate:unix)%09%(symref) refs/heads refs/remotes',
+            'for-each-ref --format=%(refname)%09%(refname:short)%09%(upstream:short)%09%(HEAD)%09%(upstream:track)%09%(committerdate:unix)%09%(symref)%09%(worktreepath) refs/heads refs/remotes',
             () =>
               cb(
                 null,
                 [
-                  'refs/heads/older\tolder\torigin/older\t\t\t200\t',
-                  'refs/heads/main\tmain\torigin/main\t*\t[ahead 2, behind 1]\t100\t',
-                  'refs/remotes/origin/main\torigin/main\t\t\t\t500\t',
-                  'refs/heads/newest\tnewest\torigin/newest\t\t\t300\t',
-                  'refs/remotes/origin/HEAD\torigin\t\t\t\t600\trefs/remotes/origin/main',
+                  'refs/heads/older\tolder\torigin/older\t\t\t200\t\t/wt/older',
+                  'refs/heads/main\tmain\torigin/main\t*\t[ahead 2, behind 1]\t100\t\t/tmp/repo',
+                  'refs/remotes/origin/main\torigin/main\t\t\t\t500\t\t',
+                  'refs/heads/newest\tnewest\torigin/newest\t\t\t300\t\t',
+                  'refs/remotes/origin/HEAD\torigin\t\t\t\t600\trefs/remotes/origin/main\t',
                 ].join('\n'),
                 '',
               ),
@@ -60,9 +60,17 @@ describe('registerGitHandlers branches', () => {
     expect(result).toMatchObject({
       currentBranch: 'main',
       branches: [
-        { name: 'main', isRemote: false, isCurrent: true, isDefault: true, ahead: 2, behind: 1 },
+        {
+          name: 'main',
+          isRemote: false,
+          isCurrent: true,
+          isDefault: true,
+          worktreePath: '/tmp/repo',
+          ahead: 2,
+          behind: 1,
+        },
         { name: 'newest', isDefault: false },
-        { name: 'older', isDefault: false },
+        { name: 'older', isDefault: false, worktreePath: '/wt/older' },
         { name: 'origin/main', isDefault: false },
       ],
     })
@@ -82,14 +90,14 @@ describe('registerGitHandlers branches', () => {
           .with('rev-parse --abbrev-ref HEAD', () => cb(null, 'main\n', ''))
           .with('remote', () => cb(null, 'origin\n', ''))
           .with(
-            'for-each-ref --format=%(refname)%09%(refname:short)%09%(upstream:short)%09%(HEAD)%09%(upstream:track)%09%(committerdate:unix)%09%(symref) refs/heads refs/remotes',
+            'for-each-ref --format=%(refname)%09%(refname:short)%09%(upstream:short)%09%(HEAD)%09%(upstream:track)%09%(committerdate:unix)%09%(symref)%09%(worktreepath) refs/heads refs/remotes',
             () =>
               cb(
                 null,
                 [
-                  'refs/heads/main\tmain\t\t*\t\t100\t',
-                  'refs/heads/older\tolder\t\t\t\t999\t',
-                  'refs/heads/newer\tnewer\t\t\t\t300\t',
+                  'refs/heads/main\tmain\t\t*\t\t100\t\t',
+                  'refs/heads/older\tolder\t\t\t\t999\t\t',
+                  'refs/heads/newer\tnewer\t\t\t\t300\t\t',
                 ].join('\n'),
                 '',
               ),

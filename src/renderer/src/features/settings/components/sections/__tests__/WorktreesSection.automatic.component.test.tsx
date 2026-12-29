@@ -196,3 +196,22 @@ it('toggles Start new worktrees from remote by default and settles failed writes
     ),
   )
 })
+
+it('updates Branch naming mode, branch prefix, and Worktrees folder', async () => {
+  api.selectProjectFolder.mockResolvedValue('/fast-ssd/worktrees')
+  renderWithQueryClient(<WorktreesSection />)
+
+  const naming = await screen.findByRole('combobox', { name: 'Branch naming' })
+  fireEvent.change(naming, { target: { value: 'custom' } })
+  expect(preferences.setWorktreeBranchNamingMode).toHaveBeenCalledWith('custom')
+
+  const prefix = screen.getByLabelText('Branch prefix')
+  fireEvent.change(prefix, { target: { value: 'feat' } })
+  fireEvent.blur(prefix)
+  expect(preferences.setWorktreeBranchPrefix).toHaveBeenCalledWith('feat')
+
+  fireEvent.click(screen.getByRole('button', { name: 'Choose…' }))
+  await waitFor(() =>
+    expect(preferences.setWorktreesDirectory).toHaveBeenCalledWith('/fast-ssd/worktrees'),
+  )
+})

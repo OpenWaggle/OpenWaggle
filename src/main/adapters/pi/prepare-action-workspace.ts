@@ -2,11 +2,17 @@ import { isChatSession } from '@shared/domain/chat-session'
 import type { WorktreeLaunchProgress } from '@shared/types/background-run'
 import type { WorkspacePreparation } from '@shared/types/workspace-preparation'
 import * as Effect from 'effect/Effect'
+import { generateSemanticWorktreeBranch } from '../../application/worktree-branch-naming-service'
 import type { PreparedEnvironment } from '../../domain/prepared-environment'
 import type { ActionRunWorkspace } from '../../ports/action-run-service'
 import type { AgentKernelRunInput } from '../../ports/agent-kernel-service'
+import {
+  SessionTitleGenerator,
+  type SessionTitleGeneratorShape,
+} from '../../ports/session-title-generator'
 import type { SessionWorkspaceResourceRepositoryShape } from '../../ports/session-workspace-resource-repository'
 import type { WorkspacePreparationServiceShape } from '../../ports/workspace-preparation-service'
+import { SettingsService, type SettingsServiceShape } from '../../services/settings-service'
 import { readPreparedWorkspaceEnvironment } from '../project-actions/action-workspace-environment'
 import { runsSetupOnSend } from '../project-actions/preparation-review-commit'
 import {
@@ -45,11 +51,59 @@ function failRunOnThrow<A>(evaluate: () => A) {
   return Effect.try({ try: evaluate, catch: asRunError })
 }
 
+function buildBranchNamingContext(input: {
+  readonly run: AgentKernelRunInput
+  readonly projectPath: string
+  readonly settingsService: SettingsServiceShape | null
+  readonly titleGenerator: SessionTitleGeneratorShape | null
+}) {
+  return Effect.gen(function* () {
+    const { run, projectPath, settingsService, titleGenerator } = input
+    const namingSettings =
+      settingsService && run.session.workspaceKind === 'worktree' && !run.session.worktreePath
+        ? yield* settingsService.get().pipe(Effect.orElseSucceed(() => null))
+        : null
+    const abortController = new AbortController()
+    const onInputAbort = () => abortController.abort()
+    if (run.signal.aborted) abortController.abort()
+    else run.signal.addEventListener('abort', onInputAbort, { once: true })
+    const cleanup = () => {
+      abortController.abort()
+      run.signal.removeEventListener('abort', onInputAbort)
+    }
+    const branchNaming =
+      namingSettings && settingsService
+        ? {
+            mode: namingSettings.worktreeBranchNamingMode,
+            prefix: namingSettings.worktreeBranchPrefix,
+            promptText: run.payload.text,
+            resolveSemanticBranch: () => {
+              if (!titleGenerator || abortController.signal.aborted) return Promise.resolve(null)
+              return Effect.runPromise(
+                generateSemanticWorktreeBranch({
+                  projectPath,
+                  sessionModel: run.model,
+                  promptText: run.payload.text,
+                }).pipe(
+                  Effect.provideService(SettingsService, settingsService),
+                  Effect.provideService(SessionTitleGenerator, titleGenerator),
+                ),
+                { signal: abortController.signal },
+              )
+            },
+          }
+        : undefined
+    return { branchNaming, cleanup }
+  })
+}
+
 export function prepareActionWorkspace(
   input: AgentKernelRunInput,
   services: {
     readonly workspaces: Pick<SessionWorkspaceResourceRepositoryShape, 'getBound'>
     readonly preparation: WorkspacePreparationServiceShape
+    readonly settings?: SettingsServiceShape
+    readonly titleGenerator?: SessionTitleGeneratorShape
   },
 ) {
   return Effect.gen(function* () {
@@ -84,35 +138,53 @@ export function prepareActionWorkspace(
         yield* services.preparation.requireSetup(workspace)
         if (reportsSetup) input.onWorktreeLaunch?.(SETUP_FINISHED)
       })
+    const settingsServiceOption = yield* Effect.serviceOption(SettingsService)
+    const titleGeneratorOption = yield* Effect.serviceOption(SessionTitleGenerator)
+    const { branchNaming, cleanup: cleanupBranchNaming } = yield* buildBranchNamingContext({
+      run: input,
+      projectPath,
+      settingsService:
+        services.settings ??
+        (settingsServiceOption._tag === 'Some' ? settingsServiceOption.value : null),
+      titleGenerator:
+        services.titleGenerator ??
+        (titleGeneratorOption._tag === 'Some' ? titleGeneratorOption.value : null),
+    })
     const executionPath = yield* Effect.tryPromise({
-      try: () =>
-        ensureSessionWorktreeProjectPath(input.session, {
-          ...(input.onWorktreeLaunch ? { onProgress: input.onWorktreeLaunch } : {}),
-          onBeforeWorktreeCreate: () =>
-            Effect.runPromise(
-              resolveWorkspace().pipe(
-                Effect.flatMap((workspace) => services.preparation.prepareBirth(workspace)),
-                Effect.asVoid,
+      try: async () => {
+        try {
+          return await ensureSessionWorktreeProjectPath(input.session, {
+            ...(input.onWorktreeLaunch ? { onProgress: input.onWorktreeLaunch } : {}),
+            ...(branchNaming ? { branchNaming } : {}),
+            onBeforeWorktreeCreate: () =>
+              Effect.runPromise(
+                resolveWorkspace().pipe(
+                  Effect.flatMap((workspace) => services.preparation.prepareBirth(workspace)),
+                  Effect.asVoid,
+                ),
               ),
-            ),
-          onSetupPending: ({ worktreePath, resumingClaim }) =>
-            Effect.runPromise(
-              Effect.gen(function* () {
-                const workspace = { ...(yield* resolveWorkspace()), workspacePath: worktreePath }
-                const existing = yield* services.preparation.read(workspace)
-                yield* services.preparation.capture(workspace)
-                if (resumingClaim && !existing) {
-                  return yield* Effect.fail(
-                    new Error(
-                      'A previous setup dispatch has no confirmed result. Review Workspace setup in Project Actions or Session Summary and explicitly run setup or continue.',
-                    ),
-                  )
-                }
-                yield* requireSetup(workspace)
-              }),
-            ),
-          signal: input.signal,
-        }),
+            onSetupPending: ({ worktreePath, resumingClaim }) =>
+              Effect.runPromise(
+                Effect.gen(function* () {
+                  const workspace = { ...(yield* resolveWorkspace()), workspacePath: worktreePath }
+                  const existing = yield* services.preparation.read(workspace)
+                  yield* services.preparation.capture(workspace)
+                  if (resumingClaim && !existing) {
+                    return yield* Effect.fail(
+                      new Error(
+                        'A previous setup dispatch has no confirmed result. Review Workspace setup in Project Actions or Session Summary and explicitly run setup or continue.',
+                      ),
+                    )
+                  }
+                  yield* requireSetup(workspace)
+                }),
+              ),
+            signal: input.signal,
+          })
+        } finally {
+          cleanupBranchNaming()
+        }
+      },
       catch: (error) => (error instanceof Error ? error : new Error(String(error))),
     })
     const workspace = { ...(yield* resolveWorkspace()), workspacePath: executionPath }

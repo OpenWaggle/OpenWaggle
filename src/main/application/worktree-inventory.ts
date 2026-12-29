@@ -16,7 +16,7 @@ import {
 import { GitWorktreeService } from '../ports/git-worktree-service'
 import { SessionWorkspaceResourceRepository } from '../ports/session-workspace-resource-repository'
 import { WorktreeSpaceService } from '../ports/worktree-space-service'
-import { managedWorktreeRoot } from '../services/git/session-worktree-path'
+import { managedWorktreeRoots } from '../services/git/session-worktree-path'
 import { SettingsService } from '../services/settings-service'
 import { yieldToHostForeground } from './host-background-turn'
 import { listRetainedPreparation } from './retained-workspace-preparation'
@@ -132,25 +132,24 @@ function inventoryCandidates(
   repositories: readonly ListedRepository[],
   managedPaths: ReadonlySet<string>,
   canonical: (candidate: string) => Promise<string>,
+  configuredWorktreesRoot?: string | null,
 ) {
   return Effect.promise(async () => {
-    const root = await canonical(managedWorktreeRoot())
+    const roots = await Promise.all(
+      managedWorktreeRoots(undefined, configuredWorktreesRoot).map(canonical),
+    )
     const linked = repositories.flatMap((repository) =>
-      repository.worktrees
-        .filter((worktree) => !worktree.isMain)
-        .map((worktree) => ({ repository, worktree })),
+      repository.worktrees.filter((wt) => !wt.isMain).map((worktree) => ({ repository, worktree })),
     )
     const resolved = await Promise.all(
       linked.map(async ({ repository, worktree }) => {
         const canonicalPath = await canonical(worktree.path)
         const managed = managedPaths.has(canonicalPath)
-        const underManagedRoot = isWithin(canonicalPath, root)
+        const underManagedRoot = roots.some((root) => isWithin(canonicalPath, root))
         return { repository, worktree, canonicalPath, managed, underManagedRoot }
       }),
     )
-    return resolved.filter(
-      (candidate) => candidate.managed || candidate.underManagedRoot || candidate.repository.opened,
-    )
+    return resolved.filter((c) => c.managed || c.underManagedRoot || c.repository.opened)
   })
 }
 
@@ -175,10 +174,8 @@ function readCleanupFailures(
     )
     for (const { projectPath, workspaces } of results) {
       for (const { path: workspacePath, ...failure } of workspaces) {
-        failures.set(yield* Effect.promise(() => canonical(workspacePath)), {
-          projectPath,
-          ...failure,
-        })
+        const key = yield* Effect.promise(() => canonical(workspacePath))
+        failures.set(key, { projectPath, ...failure })
       }
     }
     return failures
@@ -196,7 +193,7 @@ export interface ListWorktreeInventoryOptions {
  * reads one worktree afresh, as Automatic worktree removal does just before removing it.
  */
 export function listWorktreeInventory(
-  now: number = Date.now(),
+  now = Date.now(),
   options: ListWorktreeInventoryOptions = {},
 ) {
   return Effect.gen(function* () {
@@ -216,7 +213,12 @@ export function listWorktreeInventory(
       canonical,
       problems,
     )
-    const listed = yield* inventoryCandidates(repositories, managedPaths, canonical)
+    const listed = yield* inventoryCandidates(
+      repositories,
+      managedPaths,
+      canonical,
+      settings.worktreesDirectory,
+    )
     const { onlyPath, background = false, isDraining } = options
     const candidates =
       onlyPath === undefined ? listed : listed.filter((c) => c.worktree.path === onlyPath)

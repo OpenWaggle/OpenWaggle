@@ -246,7 +246,7 @@ describe('new-worktree post-persistence launch hook', () => {
       SessionId('setup-session'),
       'worktree',
       worktreePath,
-      undefined,
+      'main',
     )
     expect(adoptSessionWorktreeForSetupMock).toHaveBeenCalledWith(
       SessionId('setup-session'),

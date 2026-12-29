@@ -1,7 +1,9 @@
 import type { WorkspaceKind } from '@shared/types/git'
 import { WORKSPACE_KINDS } from '@shared/types/git'
-import { Check, ChevronDown, GitFork, Laptop } from 'lucide-react'
+import { formatWorktreePathForDisplay } from '@shared/utils/worktree'
+import { Check, ChevronDown, GitFork, History, Laptop } from 'lucide-react'
 import { useState } from 'react'
+import type { ReusableProjectWorktree } from '@/features/git/hooks/useProjectWorktrees'
 import type { SessionContextRowState } from '@/features/git/hooks/useSessionContextRow'
 import { Button } from '@/shared/ui/Button'
 import {
@@ -22,6 +24,7 @@ const WORKSPACE_KIND_DESCRIPTIONS: Record<WorkspaceKind, string> = {
   worktree: 'Create an isolated checkout on first send',
 }
 
+const MAX_ADDITIONAL_WORKTREES = 4
 const NOTICE_ACTION_CLASS =
   'shrink-0 whitespace-nowrap rounded-md border border-border px-1.5 py-0.5 text-xs text-text-secondary transition-colors hover:bg-bg-hover'
 
@@ -29,20 +32,17 @@ interface SessionContextRowProps {
   readonly strip: SessionContextRowState
 }
 
-/**
- * Left half of the composer context row (WS1b): where the next send will run.
- *
- * This owns only the Workspace kind. The ref it runs on is owned by the single
- * run-target picker on the right of the same row, so no branch string is shown
- * twice. Deliberately one fixed-height row that never grows — rendering worktree
- * options inline used to stack the row and shift the composer on every mode change.
- */
-/**
- * A vanished worktree stops the send and offers the two ways out, rather than the
- * agent silently receiving a fresh empty tree while the session's earlier work is
- * gone. Recreate reattaches the session's own branch; switching runs in the opened
- * checkout, which is a real change of isolation and is recorded on the session.
- */
+function worktreeSubtitle(worktree: ReusableProjectWorktree) {
+  const folder = formatWorktreePathForDisplay(worktree.path)
+  return worktree.branch ? `${worktree.branch} · ${folder}` : folder
+}
+
+function activeTriggerLabel(strip: SessionContextRowState) {
+  if (!strip.existingWorkspaceId) return WORKSPACE_KIND_LABELS[strip.workspaceKind]
+  const previousId = strip.reusableWorktrees?.[0]?.workspaceId
+  return strip.existingWorkspaceId === previousId ? 'Previous worktree' : 'Existing worktree'
+}
+
 function MissingWorktreeNotice({
   reason,
   strip,
@@ -73,16 +73,79 @@ function MissingWorktreeNotice({
   )
 }
 
+function ReusableWorktreeMenuItems({
+  reusableWorktrees,
+  existingWorkspaceId,
+  onSelect,
+}: {
+  readonly reusableWorktrees: readonly ReusableProjectWorktree[]
+  readonly existingWorkspaceId: string | null | undefined
+  readonly onSelect: (worktree: ReusableProjectWorktree) => void
+}) {
+  const previous = reusableWorktrees[0]
+  if (!previous) return null
+  const additional = reusableWorktrees.slice(1, 1 + MAX_ADDITIONAL_WORKTREES)
+  const previousChecked = existingWorkspaceId === previous.workspaceId
+  return (
+    <>
+      <Button
+        aria-checked={previousChecked}
+        className={DENSE_MENU_ITEM_CLASS}
+        onClick={() => onSelect(previous)}
+        role="menuitemradio"
+        variant="unstyled"
+      >
+        <History aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
+        <span className="flex min-w-0 flex-1 flex-col items-start">
+          <span className="font-medium text-text-primary">Previous worktree</span>
+          <span className="w-full truncate text-xs font-normal text-text-tertiary">
+            {worktreeSubtitle(previous)}
+          </span>
+        </span>
+        {previousChecked ? (
+          <Check aria-hidden="true" className="size-4 shrink-0 text-accent" />
+        ) : null}
+      </Button>
+      {additional.length > 0 ? (
+        <div className="mt-1 border-t border-border pt-1">
+          <div className={MENU_SECTION_LABEL_CLASS}>Existing worktrees</div>
+          {additional.map((worktree) => {
+            const checked = existingWorkspaceId === worktree.workspaceId
+            return (
+              <Button
+                key={worktree.workspaceId}
+                aria-checked={checked}
+                className={DENSE_MENU_ITEM_CLASS}
+                onClick={() => onSelect(worktree)}
+                role="menuitemradio"
+                variant="unstyled"
+              >
+                <GitFork aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
+                <span className="flex min-w-0 flex-1 flex-col items-start">
+                  <span className="w-full truncate font-medium text-text-primary">
+                    {worktree.branch ?? formatWorktreePathForDisplay(worktree.path)}
+                  </span>
+                  <span className="w-full truncate text-xs font-normal text-text-tertiary">
+                    {formatWorktreePathForDisplay(worktree.path)}
+                  </span>
+                </span>
+                {checked ? (
+                  <Check aria-hidden="true" className="size-4 shrink-0 text-accent" />
+                ) : null}
+              </Button>
+            )
+          })}
+        </div>
+      ) : null}
+    </>
+  )
+}
+
 export function SessionContextRow({ strip }: SessionContextRowProps) {
   const [open, setOpen] = useState(false)
 
   if (!strip.visible) return null
 
-  /*
-   * A vanished worktree replaces the compact mode row rather than squeezing into it:
-   * the message and its two actions need the full width, and "Use current checkout"
-   * already IS the switch to local mode, so a mode dropdown beside it duplicates it.
-   */
   if (strip.sendPlan.kind === 'worktree-missing') {
     return <MissingWorktreeNotice reason={strip.sendPlan.reason} strip={strip} />
   }
@@ -104,6 +167,9 @@ export function SessionContextRow({ strip }: SessionContextRowProps) {
     )
   }
 
+  const triggerLabel = activeTriggerLabel(strip)
+  const reusableWorktrees = strip.reusableWorktrees ?? []
+
   return (
     <div className="flex min-w-0 items-center gap-1.5 text-sm text-text-tertiary">
       <Popover
@@ -113,19 +179,21 @@ export function SessionContextRow({ strip }: SessionContextRowProps) {
         placement="top-start"
         role="menu"
         trigger={({ toggle }) => {
-          const Icon = strip.workspaceKind === 'worktree' ? GitFork : Laptop
+          const Icon = strip.existingWorkspaceId
+            ? History
+            : strip.workspaceKind === 'worktree'
+              ? GitFork
+              : Laptop
           return (
             <Button
-              aria-label={`Workspace kind: ${WORKSPACE_KIND_LABELS[strip.workspaceKind]}`}
+              aria-label={`Workspace kind: ${triggerLabel}`}
               className={CONTEXT_MENU_TRIGGER_CLASS}
               onClick={toggle}
-              title={WORKSPACE_KIND_LABELS[strip.workspaceKind]}
+              title={triggerLabel}
               variant="unstyled"
             >
               <Icon aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
-              <span className="min-w-0 truncate @max-xl/session-dock:hidden">
-                {WORKSPACE_KIND_LABELS[strip.workspaceKind]}
-              </span>
+              <span className="min-w-0 truncate @max-xl/session-dock:hidden">{triggerLabel}</span>
               <ChevronDown aria-hidden="true" className="size-3.5 shrink-0 text-text-muted" />
             </Button>
           )
@@ -134,7 +202,7 @@ export function SessionContextRow({ strip }: SessionContextRowProps) {
         <div className={MENU_SECTION_LABEL_CLASS}>Workspace kind</div>
         {WORKSPACE_KINDS.map((mode) => {
           const Icon = mode === 'worktree' ? GitFork : Laptop
-          const checked = mode === strip.workspaceKind
+          const checked = !strip.existingWorkspaceId && mode === strip.workspaceKind
           return (
             <Button
               aria-checked={checked}
@@ -160,6 +228,16 @@ export function SessionContextRow({ strip }: SessionContextRowProps) {
             </Button>
           )
         })}
+        {strip.selectExistingWorktree && reusableWorktrees.length > 0 ? (
+          <ReusableWorktreeMenuItems
+            reusableWorktrees={reusableWorktrees}
+            existingWorkspaceId={strip.existingWorkspaceId}
+            onSelect={(worktree) => {
+              strip.selectExistingWorktree?.(worktree)
+              setOpen(false)
+            }}
+          />
+        ) : null}
       </Popover>
 
       {strip.sendPlan.kind === 'blocked' ? (

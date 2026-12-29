@@ -65,6 +65,8 @@ export interface SessionOrganizationRepositoryShape {
     readonly preparationRejectionMessage?: string
     /** Default remote-start preference for fresh `new-worktree` handoffs that omit `startFromOrigin`. */
     readonly defaultStartFromOrigin?: boolean
+    /** Configured custom worktrees root directory for fresh `new-worktree` handoffs. */
+    readonly configuredWorktreesRoot?: string | null
   }) => Effect.Effect<SessionControlMutationResponse, SessionControlRepositoryError>
   readonly admitExistingHandoff: (input: {
     readonly callerId: string

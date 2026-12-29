@@ -1,7 +1,12 @@
+import { isValidGitBranchName } from '@shared/utils/worktree'
+import { X } from 'lucide-react'
+import { useState } from 'react'
 import type { SessionContextRowState } from '@/features/git'
 import { selectWorkingTreeStatus, useGitStore } from '@/features/git'
+import { Button } from '@/shared/ui/Button'
 import { DOCK_MENU_POPOVER_CLASS } from '@/shared/ui/menu-styles'
 import { Popover } from '@/shared/ui/Popover'
+import { TextInput } from '@/shared/ui/TextInput'
 import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 import { useBranchPickerController } from '../hooks/useBranchPickerController'
 import { BranchPickerList } from './BranchPickerList'
@@ -28,27 +33,95 @@ interface RunTargetPickerProps {
   readonly onToast?: (message: string) => void
 }
 
-function StartFromRemoteFooter({
+function WorktreeTargetFooter({
   checked,
   onCheckedChange,
+  draftBranch,
+  branchInvalid,
+  onDraftBranchChange,
+  onCommitBranch,
+  onClearBranch,
+  showBranchInput,
 }: {
   readonly checked: boolean
   readonly onCheckedChange: (checked: boolean) => void
+  readonly draftBranch: string
+  readonly branchInvalid: boolean
+  readonly onDraftBranchChange: (value: string) => void
+  readonly onCommitBranch: () => void
+  readonly onClearBranch: () => void
+  readonly showBranchInput: boolean
 }) {
   return (
-    <div
-      className="mt-1 flex items-center justify-between gap-3 border-t border-border px-2.5 pb-1 pt-2 text-xs text-text-secondary"
-      title={START_FROM_REMOTE_TITLE}
-    >
-      <span className="truncate font-medium">Start from remote</span>
-      <ToggleSwitch
-        size="compact"
-        checked={checked}
-        onCheckedChange={onCheckedChange}
-        label="Start from remote"
-      />
+    <div className="mt-1 space-y-2 border-t border-border px-2.5 pb-1.5 pt-2 text-xs text-text-secondary">
+      <div className="flex items-center justify-between gap-3" title={START_FROM_REMOTE_TITLE}>
+        <span className="truncate font-medium">Start from remote</span>
+        <ToggleSwitch
+          size="compact"
+          checked={checked}
+          onCheckedChange={onCheckedChange}
+          label="Start from remote"
+        />
+      </div>
+      {showBranchInput ? (
+        <div className="space-y-1">
+          <div className="relative flex items-center">
+            <TextInput
+              aria-label="New worktree branch name"
+              aria-invalid={branchInvalid}
+              type="text"
+              inputSize="sm"
+              monospace
+              value={draftBranch}
+              onChange={(event) => onDraftBranchChange(event.target.value)}
+              onBlur={onCommitBranch}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault()
+                  onCommitBranch()
+                  return
+                }
+                if (event.key === 'Escape') onCommitBranch()
+              }}
+              placeholder="Branch name (auto from prompt)"
+              className="h-7 px-2 pr-6 text-xs"
+            />
+            {draftBranch ? (
+              <Button
+                variant="unstyled"
+                type="button"
+                aria-label="Clear custom branch name"
+                onClick={onClearBranch}
+                className="absolute right-1.5 rounded p-0.5 text-text-muted hover:bg-bg-hover hover:text-text-primary"
+              >
+                <X aria-hidden="true" className="size-3" />
+              </Button>
+            ) : null}
+          </div>
+          {branchInvalid ? (
+            <p className="text-xs text-error-text">Enter a valid Git branch name.</p>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
+}
+
+function resolveSelectedRunRef(
+  strip: SessionContextRowState | null,
+  isWorktree: boolean,
+  isExistingWorktree: boolean,
+  worktreeBranch: string | null,
+  currentBranch: string | null,
+) {
+  if (!isWorktree) return currentBranch
+  if (isExistingWorktree) {
+    const selected = strip?.reusableWorktrees?.find(
+      (worktree) => worktree.workspaceId === strip.existingWorkspaceId,
+    )
+    return selected?.branch ?? worktreeBranch ?? strip?.baseRef ?? null
+  }
+  return worktreeBranch ?? strip?.baseRef ?? null
 }
 
 function resolveRunTargetView(input: {
@@ -58,11 +131,15 @@ function resolveRunTargetView(input: {
   readonly allBranches: readonly { readonly name: string; readonly isRemote: boolean }[]
 }) {
   const isWorktree = input.strip?.workspaceKind === 'worktree'
-  const hasWorktree = isWorktree && input.strip?.worktreePath != null
-  const isWorktreeBase = isWorktree && !hasWorktree
-  const selectedRef = isWorktree
-    ? (input.worktreeBranch ?? input.strip?.baseRef ?? null)
-    : input.currentBranch
+  const isExistingWorktree = isWorktree && Boolean(input.strip?.existingWorkspaceId)
+  const isWorktreeBase = isWorktree && input.strip?.worktreePath == null && !isExistingWorktree
+  const selectedRef = resolveSelectedRunRef(
+    input.strip,
+    isWorktree,
+    isExistingWorktree,
+    input.worktreeBranch,
+    input.currentBranch,
+  )
   const selectedRefIsRemote =
     selectedRef !== null &&
     input.allBranches.some((branch) => branch.name === selectedRef && branch.isRemote)
@@ -74,6 +151,7 @@ function resolveRunTargetView(input: {
   })
   return {
     isWorktree,
+    isExistingWorktree,
     isWorktreeBase,
     selectedRef,
     displayLabel,
@@ -84,12 +162,6 @@ function resolveRunTargetView(input: {
 /**
  * The single ref chooser for the composer row: one control, one question — which
  * ref does the next send run on?
- *
- * Selecting a ref means different things per Workspace kind, and that is the
- * point of merging the two old controls: running in place checks the ref out,
- * while creating a worktree records it as the base to branch from. Previously
- * those were two chips showing the same branch string with no indication of
- * which one governed the send.
  */
 export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
   const controller = useBranchPickerController({ ...(onToast === undefined ? {} : { onToast }) })
@@ -98,6 +170,15 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
       ? null
       : (selectWorkingTreeStatus(state, strip.worktreePath).status?.branch ?? null),
   )
+  const persistedBranch = strip?.customBranch ?? ''
+  const [draftState, setDraftState] = useState<{
+    readonly synced: string
+    readonly value: string
+  }>({ synced: persistedBranch, value: persistedBranch })
+  const draftBranch = draftState.synced === persistedBranch ? draftState.value : persistedBranch
+  const trimmedDraft = draftBranch.trim()
+  const branchInvalid = trimmedDraft.length > 0 && !isValidGitBranchName(trimmedDraft)
+
   if (!controller.projectPath) return null
 
   const target = resolveRunTargetView({
@@ -107,7 +188,7 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
     allBranches: controller.allBranches,
   })
 
-  if (strip?.editable === false) {
+  if (strip?.editable === false || target.isExistingWorktree) {
     return (
       <RunTargetTrigger
         {...(target.displayLabel === undefined ? {} : { displayLabel: target.displayLabel })}
@@ -120,15 +201,29 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
     )
   }
 
+  function commitCustomBranch() {
+    if (!strip?.setCustomBranch) return
+    if (trimmedDraft.length > 0 && !isValidGitBranchName(trimmedDraft)) return
+    setDraftState({ synced: persistedBranch, value: trimmedDraft })
+    if (trimmedDraft !== persistedBranch.trim()) {
+      strip.setCustomBranch(trimmedDraft || null)
+    }
+  }
+
   function setBranchMenuOpen(open: boolean) {
-    if (!open) controller.setBranchQuery('')
+    if (!open) {
+      commitCustomBranch()
+      controller.setBranchQuery('')
+    }
     controller.openMenu(open ? 'branch' : null)
   }
 
   function selectRef(name: string) {
     if (target.isWorktree && strip) {
+      commitCustomBranch()
       strip.setBaseRef(name)
-      setBranchMenuOpen(false)
+      controller.setBranchQuery('')
+      controller.openMenu(null)
       return
     }
     void controller.checkoutBranch(name)
@@ -165,9 +260,18 @@ export function RunTargetPicker({ strip, onToast }: RunTargetPickerProps) {
         onSelectRef={selectRef}
       />
       {target.isWorktreeBase && strip ? (
-        <StartFromRemoteFooter
+        <WorktreeTargetFooter
           checked={strip.startFromOrigin}
           onCheckedChange={strip.setStartFromOrigin}
+          draftBranch={draftBranch}
+          branchInvalid={branchInvalid}
+          onDraftBranchChange={(value) => setDraftState({ synced: persistedBranch, value })}
+          onCommitBranch={commitCustomBranch}
+          onClearBranch={() => {
+            setDraftState({ synced: persistedBranch, value: '' })
+            strip.setCustomBranch?.(null)
+          }}
+          showBranchInput={Boolean(strip.setCustomBranch)}
         />
       ) : null}
     </Popover>

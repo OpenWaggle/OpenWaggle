@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   isSameWorkingTree,
+  isValidGitBranchName,
   legacySessionWorktreeBranch,
   resolveSessionWorkingDir,
   sessionWorktreeBranch,
@@ -88,5 +89,28 @@ describe('isSameWorkingTree', () => {
     { a: '/wt/repo/session-1', b: '/repo', same: false },
   ])('$a and $b are the same tree: $same', ({ a, b, same }) => {
     expect(isSameWorkingTree(a, b)).toBe(same)
+  })
+})
+
+describe('isValidGitBranchName', () => {
+  it.each([
+    { name: 'feat/fast-worktree', valid: true },
+    { name: 'ow/fix-sidebar-overlap', valid: true },
+    { name: 'release/v1.2.3', valid: true },
+    { name: '', valid: false },
+    { name: '   ', valid: false },
+    { name: 'HEAD', valid: false },
+    { name: '@', valid: false },
+    { name: 'bad branch', valid: false },
+    { name: 'feat..name', valid: false },
+    { name: 'feat//name', valid: false },
+    { name: '-leading-dash', valid: false },
+    { name: 'feat/foo.lock', valid: false },
+    { name: 'feat/.hidden', valid: false },
+    { name: 'feat/trailing/', valid: false },
+    { name: 'feat/@{1}', valid: false },
+    { name: 'feat/bad~1', valid: false },
+  ])('$name -> $valid', ({ name, valid }) => {
+    expect(isValidGitBranchName(name)).toBe(valid)
   })
 })

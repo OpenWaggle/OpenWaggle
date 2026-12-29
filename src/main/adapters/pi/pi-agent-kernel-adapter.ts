@@ -1,7 +1,9 @@
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
 import { createLogger } from '../../logger'
+import * as Option from 'effect/Option'
 import { ActionCatalogService } from '../../ports/action-catalog-service'
+import { SessionTitleGenerator } from '../../ports/session-title-generator'
 import { ActionRunService } from '../../ports/action-run-service'
 import {
   type AgentKernelRunInput,
@@ -102,30 +104,52 @@ function loadPiRuntimeExtensionIsolationInput(
   ) satisfies Effect.Effect<PiRuntimeExtensionIsolationInput>
 }
 
+function readPiAgentKernelDependencies() {
+  return Effect.gen(function* () {
+    const extensionSelectionServices = {
+      manager: yield* ExtensionManagerService,
+      lifecycleRepository: yield* ExtensionLifecycleRepository,
+      projectOverridesRepository: yield* ExtensionProjectOverridesRepository,
+    } satisfies OpenWagglePiExtensionSelectionServices
+    const settingsService = yield* SettingsService
+    const titleGenerator = Option.getOrUndefined(yield* Effect.serviceOption(SessionTitleGenerator))
+    return {
+      extensionSelectionServices,
+      inlineVisualizationService: yield* InlineVisualizationService,
+      projectActions: {
+        catalog: yield* ActionCatalogService,
+        runs: yield* ActionRunService,
+        workspaces: yield* SessionWorkspaceResourceRepository,
+      },
+      preparation: yield* WorkspacePreparationService,
+      terminalService: yield* TerminalService,
+      browserPreviewAutomationService: yield* BrowserPreviewAutomationService,
+      settingsService,
+      titleGenerator,
+      docs: createOpenWaggleDocsToolServices({
+        docsBundle: yield* DocsBundleService,
+        extensionSelection: extensionSelectionServices,
+      }),
+    }
+  })
+}
+
 /** The agent kernel; its Runs lease MCP connections from the Host's pool. */
 export const piAgentKernelLayer = (mcpPool: McpConnectionPool) =>
   Layer.effect(
     AgentKernelService,
     Effect.gen(function* () {
-      const extensionSelectionServices = {
-        manager: yield* ExtensionManagerService,
-        lifecycleRepository: yield* ExtensionLifecycleRepository,
-        projectOverridesRepository: yield* ExtensionProjectOverridesRepository,
-      } satisfies OpenWagglePiExtensionSelectionServices
-      const inlineVisualizationService = yield* InlineVisualizationService
-      const projectActions = {
-        catalog: yield* ActionCatalogService,
-        runs: yield* ActionRunService,
-        workspaces: yield* SessionWorkspaceResourceRepository,
-      }
-      const preparation = yield* WorkspacePreparationService
-      const terminalService = yield* TerminalService
-      const browserPreviewAutomationService = yield* BrowserPreviewAutomationService
-      const settingsService = yield* SettingsService
-      const docs = createOpenWaggleDocsToolServices({
-        docsBundle: yield* DocsBundleService,
-        extensionSelection: extensionSelectionServices,
-      })
+      const {
+        extensionSelectionServices,
+        inlineVisualizationService,
+        projectActions,
+        preparation,
+        terminalService,
+        browserPreviewAutomationService,
+        settingsService,
+        titleGenerator,
+        docs,
+      } = yield* readPiAgentKernelDependencies()
 
       return AgentKernelService.of({
         createSession: (input) =>
@@ -154,6 +178,8 @@ export const piAgentKernelLayer = (mcpPool: McpConnectionPool) =>
               enableBrowserPreviewAutomation,
               docs,
               mcpPool,
+              settings: settingsService,
+              ...(titleGenerator ? { titleGenerator } : {}),
             })
           }),
 

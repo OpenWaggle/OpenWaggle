@@ -143,7 +143,7 @@ The standalone Session Host uses the same Linux app data folder (`~/.config/open
 
 ## Managed worktrees
 
-OpenWaggle creates each managed worktree outside your project, at `~/.openwaggle/worktrees/<project folder name>/<workspace ID>`. A new worktree's branch is `ow/session-<workspace ID>`, the same ID as its folder. It can differ from the session ID. Sessions that share a workspace use the same checkout. Worktrees made by older versions keep the names they were created with, so check **Session Summary > Workspace** for a session's real path and branch. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).
+OpenWaggle creates each managed worktree outside your project, under your configured **Worktrees folder** in **Settings > Worktrees** (`~/.openwaggle/worktrees` by default), at `<worktrees folder>/<project folder name>/<slug>-<short ID>`. By default, OpenWaggle names the branch `<prefix>/<slug>` from your opening message (with `ow` as the prefix), or `ow/session-<workspace ID>` when **Branch naming** is set to **Off (session ID)**. The workspace ID can differ from the session ID, and several sessions can share one workspace. Existing worktrees keep the folders and branch names they were created with, so check **Session Summary > Workspace** for a session's real path and branch. See [Projects and worktrees](/docs/developer-workflow/projects-and-worktrees).
 
 ## Chat folders
 

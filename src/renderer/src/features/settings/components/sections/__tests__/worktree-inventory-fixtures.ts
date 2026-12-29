@@ -92,6 +92,7 @@ export function createWorktreeApiMocks() {
       (request: ActionManagementRequest) => Promise<ActionManagementResult>
     >(async (request) => preview(request)),
     revealPath: vi.fn(async () => undefined),
+    selectProjectFolder: vi.fn<() => Promise<string | null>>(async () => null),
     onSessionHostEvent: vi.fn((listener: (event: SessionHostEventEnvelope) => void) => {
       hostEventListener = listener
       return () => {
@@ -108,17 +109,29 @@ export function createWorktreeApiMocks() {
   }
 }
 
-export function createPreferencesMock() {
+export function createPreferencesMock(
+  overrides: { readonly worktreesDirectory?: string | null } = {},
+) {
   const rule: AutomaticWorktreeRemovalSettings = { enabled: false, archivedDays: 30 }
+  const worktreesDirectory: string | null = overrides.worktreesDirectory ?? null
+  const worktreeBranchNamingMode: 'prefix' | 'custom' | 'off' = 'prefix'
   const state = {
     settings: {
       projectPath: PROJECT,
       defaultWorkspaceKind: 'local',
       newWorktreesStartFromOrigin: true,
+      worktreeBranchNamingMode,
+      worktreeBranchPrefix: 'ow',
+      worktreeBranchCustomInstructions: '',
+      worktreesDirectory,
       automaticWorktreeRemoval: rule,
     },
     setDefaultWorkspaceKind: vi.fn(async () => undefined),
     setNewWorktreesStartFromOrigin: vi.fn(async () => undefined),
+    setWorktreeBranchNamingMode: vi.fn(async () => undefined),
+    setWorktreeBranchPrefix: vi.fn(async () => undefined),
+    setWorktreeBranchCustomInstructions: vi.fn(async () => undefined),
+    setWorktreesDirectory: vi.fn(async () => undefined),
     setAutomaticWorktreeRemoval: vi.fn(async () => undefined),
   }
   return state

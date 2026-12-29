@@ -10,7 +10,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const runGitMock = vi.hoisted(() => vi.fn())
 const worktreeRoot = vi.hoisted(() => ({ current: '' }))
 
-vi.mock('../session-worktree-path', () => ({ managedWorktreeRoot: () => worktreeRoot.current }))
+vi.mock('../session-worktree-path', () => ({
+  managedWorktreeRoot: () => worktreeRoot.current,
+  managedWorktreeRoots: () => [worktreeRoot.current],
+}))
 
 vi.mock('../shared', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../shared')>()),

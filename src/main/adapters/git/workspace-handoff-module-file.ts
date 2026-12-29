@@ -38,6 +38,7 @@ export const WORKSPACE_HANDOFF_PEER_SOURCES = [
   'src/main/application/worktree-inventory.ts',
   'src/main/application/worktree-usage.ts',
   'src/main/domain/workspace-generation.ts',
+  'src/main/domain/worktree-naming/worktree-branch-naming.ts',
   'src/main/logger.ts',
   'src/main/platform/platform-file-errors.ts',
   'src/main/platform/platform-services.ts',

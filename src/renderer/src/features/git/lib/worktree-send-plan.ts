@@ -14,6 +14,8 @@ export interface WorktreeSendPlanInput {
   readonly workspaceKind: WorkspaceKind
   readonly hasWorktree: boolean
   readonly baseRef: string | null
+  /** Set when attaching the new Session to an existing ready managed worktree. */
+  readonly existingWorkspaceId?: string | null
   /**
    * False when a worktree path is recorded for this session but no longer exists on
    * disk. Undefined while unknown (not yet checked), which must not block a send.
@@ -50,7 +52,10 @@ export function resolveWorktreeSendPlan(input: WorktreeSendPlanInput) {
   }
 
   const shouldCreateWorktree =
-    input.isFirstMessage && input.workspaceKind === 'worktree' && !input.hasWorktree
+    input.isFirstMessage &&
+    input.workspaceKind === 'worktree' &&
+    !input.hasWorktree &&
+    !input.existingWorkspaceId
   if (!shouldCreateWorktree) return { kind: 'proceed' } satisfies WorktreeSendPlan
 
   const baseRef = input.baseRef?.trim()
