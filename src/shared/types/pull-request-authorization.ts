@@ -1,5 +1,7 @@
 import {
   type AgentAuthorizationScopeKey,
+  isMachineOnlyAuthorizationRequester,
+  ISSUE_REQUESTER_ID,
   PULL_REQUEST_REQUESTER_ID,
 } from '@shared/types/agent-authorization-grants'
 import type { SourceControlProviderId } from '@shared/types/change-request'
@@ -23,7 +25,8 @@ import type { SourceControlProviderId } from '@shared/types/change-request'
 export { PULL_REQUEST_REQUESTER_ID }
 const PULL_REQUEST_REQUESTER = 'Pull requests'
 const MERGE_REQUEST_REQUESTER = 'Merge requests'
-/** The capability every pull request write is asked under, kept so stored grants still match. */
+const ISSUE_REQUESTER = 'Issues'
+/** The capability every pull request or issue write is asked under, kept so stored grants match. */
 const PULL_REQUEST_CAPABILITY = 'actions.execute'
 
 /**
@@ -33,6 +36,8 @@ const PULL_REQUEST_CAPABILITY = 'actions.execute'
 const STANDING_ACTIONS = {
   comment: 'comments on {noun}s in',
   edit: '{noun} edits in',
+  labels: '{noun} label changes in',
+  assignees: '{noun} assignee changes in',
   'close-or-reopen': 'closing and reopening {noun}s in',
   'rerun-checks': 're-running checks in',
   create: 'opening {noun}s in',
@@ -48,10 +53,12 @@ type PullRequestStandingAction = keyof typeof STANDING_ACTIONS
 const WRITES = {
   comment: ['comment', 'Comment on'],
   edit: ['edit', 'Edit'],
+  labels: ['labels', 'Change labels on'],
+  assignees: ['assignees', 'Change assignees on'],
   close: ['close-or-reopen', 'Close'],
   reopen: ['close-or-reopen', 'Reopen'],
   'rerun-checks': ['rerun-checks', 'Re-run checks on'],
-  create: ['create', 'Open a {noun} in'],
+  create: ['create', 'Open {aNoun} in'],
   merge: ['pinned', 'Merge'],
   'enable-auto-merge': ['pinned', 'Turn on auto-merge for'],
   'disable-auto-merge': ['session', 'Turn off auto-merge for'],
@@ -62,8 +69,19 @@ const WRITES = {
   readonly [PullRequestStandingAction | 'pinned' | 'session' | 'once', string]
 >
 
+const ISSUE_ONLY_WRITES: ReadonlySet<string> = new Set(['labels', 'assignees'])
+const ISSUE_ALLOWED_WRITES: ReadonlySet<string> = new Set([
+  'create',
+  'comment',
+  'edit',
+  'labels',
+  'assignees',
+  'close',
+  'reopen',
+])
+
 /** One kind of write a pull request tool asks to make. */
-export type PullRequestWriteKind = keyof typeof WRITES
+export type PullRequestWriteKind = Exclude<keyof typeof WRITES, 'labels' | 'assignees'>
 
 /** The host a label leaves out of a repository's name. */
 const DEFAULT_HOST = 'github.com'
@@ -87,15 +105,19 @@ function isKeyOf<Table extends object>(
  * template is worded, before the repository, host and head go in, so a `{noun}` in a name stays.
  */
 function worded(requester: string, template: string) {
-  return template.replaceAll(
-    '{noun}',
-    requester === MERGE_REQUEST_REQUESTER ? 'merge request' : 'pull request',
-  )
+  const noun =
+    requester === ISSUE_REQUESTER
+      ? 'issue'
+      : requester === MERGE_REQUEST_REQUESTER
+        ? 'merge request'
+        : 'pull request'
+  const aNoun = noun === 'issue' ? 'an issue' : `a ${noun}`
+  return template.replaceAll('{aNoun}', aNoun).replaceAll('{noun}', noun)
 }
 
 /** What a grant under the requester lets the agent do, in its host's words. */
 export function pullRequestCapabilityLabel(requester: string) {
-  return worded(requester, 'Change a {noun}')
+  return worded(requester, 'Change {aNoun}')
 }
 
 /** The sign the requester's host numbers its requests by: `!` on GitLab, `#` elsewhere. */
@@ -103,10 +125,10 @@ function requestSign(requester: string) {
   return requester === MERGE_REQUEST_REQUESTER ? '!' : '#'
 }
 
-function scopeKeyOf(resource: string, requester: string) {
+function scopeKeyOf(resource: string, requester: string, requesterId = PULL_REQUEST_REQUESTER_ID) {
   const key: AgentAuthorizationScopeKey = {
     requester,
-    requesterId: PULL_REQUEST_REQUESTER_ID,
+    requesterId,
     capability: PULL_REQUEST_CAPABILITY,
     resource,
   }
@@ -139,33 +161,56 @@ export interface PullRequestApprovalChoices {
   readonly standing: { readonly key: AgentAuthorizationScopeKey; readonly label: string } | null
 }
 
-/** A pull request write's resource, read back; null when it is not one this build writes. */
-function parsedWrite(resource: string | undefined) {
+function writeAllowedFor(requesterId: string, write: string) {
+  if (requesterId === ISSUE_REQUESTER_ID) return ISSUE_ALLOWED_WRITES.has(write)
+  return !ISSUE_ONLY_WRITES.has(write)
+}
+
+/** A pull request or issue write's resource, read back; null when not allowed for this requester. */
+function parsedWrite(requesterId: string, resource: string | undefined) {
   const [, write = '', host = '', path = '', , head] = RESOURCE_PATTERN.exec(resource ?? '') ?? []
-  return isKeyOf(WRITES, write) ? { write, host, path, pinned: head !== undefined } : null
+  return isKeyOf(WRITES, write) && writeAllowedFor(requesterId, write)
+    ? { write, host, path, pinned: head !== undefined }
+    : null
+}
+
+function displayRequesterOf(requesterId: string, requester: string) {
+  return requesterId === ISSUE_REQUESTER_ID ? ISSUE_REQUESTER : requester
+}
+
+function standingLabelFor(
+  kept: boolean,
+  number: string | undefined,
+  head: string | undefined,
+  requester: string,
+  action: string,
+  repository: string,
+) {
+  if (!kept || number || head || !isKeyOf(STANDING_ACTIONS, action)) return null
+  const covered = worded(requester, STANDING_ACTIONS[action])
+  return `${covered.charAt(0).toUpperCase()}${covered.slice(1)} ${repository}`
 }
 
 /**
- * A pull request grant's target in words, or null for another requester's key or one that does
- * not read as a pull request write. An asked write names its target (`Merge OpenWaggle/OpenWaggle
- * #12 at abc1234`); a `kept` key without a request is an "Always allow" (`Comments on pull
- * requests in OpenWaggle/OpenWaggle`).
+ * A pull request or issue grant's target in words, or null for another requester's key.
+ * An asked write names its target (`Merge OpenWaggle/OpenWaggle #12 at abc1234`,
+ * `Edit acme/widgets #42`); a `kept` key without a number is an "Always allow"
+ * (`Comments on pull requests in OpenWaggle/OpenWaggle`, `Issue edits in acme/widgets`).
  */
 export function pullRequestResourceLabel(
   key: Pick<AgentAuthorizationScopeKey, 'requester' | 'requesterId' | 'resource'>,
   kept = false,
 ) {
-  if (key.requesterId !== PULL_REQUEST_REQUESTER_ID) return null
+  if (!isMachineOnlyAuthorizationRequester(key.requesterId)) return null
   const [, action = '', host = '', path = '', number, head] =
     RESOURCE_PATTERN.exec(key.resource ?? '') ?? []
   const repository = approvalRepositoryName(host, path)
-  if (kept && !number && !head && isKeyOf(STANDING_ACTIONS, action)) {
-    const covered = worded(key.requester, STANDING_ACTIONS[action])
-    return `${covered.charAt(0).toUpperCase()}${covered.slice(1)} ${repository}`
-  }
-  if (!isKeyOf(WRITES, action)) return null
-  const request = number ? ` ${requestSign(key.requester)}${number}` : ''
-  return `${worded(key.requester, WRITES[action][1])} ${repository}${request}${head ? ` at ${head.slice(0, SHORT_HEAD_LENGTH)}` : ''}`
+  const requester = displayRequesterOf(key.requesterId, key.requester)
+  const standing = standingLabelFor(kept, number, head, requester, action, repository)
+  if (standing !== null) return standing
+  if (!isKeyOf(WRITES, action) || !writeAllowedFor(key.requesterId, action)) return null
+  const request = number ? ` ${requestSign(requester)}${number}` : ''
+  return `${worded(requester, WRITES[action][1])} ${repository}${request}${head ? ` at ${head.slice(0, SHORT_HEAD_LENGTH)}` : ''}`
 }
 
 function standingChoice(
@@ -173,19 +218,21 @@ function standingChoice(
   host: string,
   path: string,
   requester: string,
+  requesterId: string,
 ) {
-  const key = scopeKeyOf(`${action}:${host}/${path}`, requester)
-  const covered = `${worded(requester, STANDING_ACTIONS[action])} ${approvalRepositoryName(host, path)}`
+  const displayRequester = displayRequesterOf(requesterId, requester)
+  const key = scopeKeyOf(`${action}:${host}/${path}`, displayRequester, requesterId)
+  const covered = `${worded(displayRequester, STANDING_ACTIONS[action])} ${approvalRepositoryName(host, path)}`
   return { key, label: `Always allow ${covered} on this machine` }
 }
 
 /**
- * The choices for a key, or null when the key is not a pull request write. A key under the pull
- * request requester that does not read as one of its writes is offered "Allow once" only.
+ * The choices for a key, or null when the key is neither a pull request nor an issue write.
+ * Standing approvals are kept on this machine only (ADR 0101), never in the project file.
  */
 export function pullRequestApprovalChoices(key: AgentAuthorizationScopeKey) {
-  if (key.requesterId !== PULL_REQUEST_REQUESTER_ID) return null
-  const parsed = parsedWrite(key.resource)
+  if (!isMachineOnlyAuthorizationRequester(key.requesterId)) return null
+  const parsed = parsedWrite(key.requesterId, key.resource)
   if (key.capability !== PULL_REQUEST_CAPABILITY || parsed === null) {
     const onceOnly: PullRequestApprovalChoices = { session: false, atHead: false, standing: null }
     return onceOnly
@@ -196,7 +243,7 @@ export function pullRequestApprovalChoices(key: AgentAuthorizationScopeKey) {
     session: policy !== 'once' && (policy !== 'pinned' || parsed.pinned),
     atHead: policy === 'pinned' && parsed.pinned,
     standing: isKeyOf(STANDING_ACTIONS, policy)
-      ? standingChoice(policy, parsed.host, parsed.path, key.requester)
+      ? standingChoice(policy, parsed.host, parsed.path, key.requester, key.requesterId)
       : null,
   }
   return choices

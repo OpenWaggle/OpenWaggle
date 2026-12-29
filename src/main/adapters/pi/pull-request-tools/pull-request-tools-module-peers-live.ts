@@ -9,6 +9,8 @@ import {
   authorizationScopeKeysMatch,
   findMatchingGrant,
   isAgentAuthorizationCapability,
+  isMachineOnlyAuthorizationRequester,
+  ISSUE_REQUESTER_ID,
   PULL_REQUEST_REQUESTER_ID,
 } from '@shared/types/agent-authorization-grants'
 import { SessionId } from '@shared/types/brand'
@@ -221,6 +223,8 @@ export const PULL_REQUEST_TOOLS_PEERS: PullRequestToolsPeers = {
     authorizationScopeKeysMatch,
     findMatchingGrant,
     isAgentAuthorizationCapability,
+    isMachineOnlyAuthorizationRequester,
+    ISSUE_REQUESTER_ID,
     PULL_REQUEST_REQUESTER_ID,
   },
   'src/shared/types/brand.ts': { SessionId },

@@ -1,5 +1,6 @@
 import type { ExtensionContext } from '@earendil-works/pi-coding-agent'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
+import { ISSUE_REQUESTER_ID } from '@shared/types/agent-authorization-grants'
 import type { IssueTrackerId } from '@shared/types/issue-tracker'
 import type {
   LinkIssueResult,
@@ -13,7 +14,6 @@ import { failed } from '../pull-request-tools/pull-request-tool-result'
 import type { IssueToolName } from './issue-tools-parameters'
 
 const PREVIEW_CHARACTERS = 600
-const ISSUE_REQUESTER_ID = 'openwaggle:issues'
 const ISSUE_REQUESTER = 'Issues'
 const ISSUE_CAPABILITY = 'actions.execute'
 

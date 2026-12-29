@@ -1,7 +1,7 @@
 import {
   type AgentAuthorizationScopeKey,
   findMatchingGrant,
-  PULL_REQUEST_REQUESTER_ID,
+  isMachineOnlyAuthorizationRequester,
   type ScopedAuthorizationGrant,
 } from '@shared/types/agent-authorization-grants'
 import type { SessionId } from '@shared/types/brand'
@@ -47,7 +47,7 @@ export async function findGrantCovering(input: {
   readonly projectPath: string | null
   readonly key: AgentAuthorizationScopeKey
 }) {
-  if (input.key.requesterId === PULL_REQUEST_REQUESTER_ID) {
+  if (isMachineOnlyAuthorizationRequester(input.key.requesterId)) {
     const match: MatchedAuthorizationGrant | undefined = await (
       await pullRequestGrants()
     ).find(input.key, listSessionGrants(input.sessionId))
@@ -85,9 +85,9 @@ export async function findGrantCovering(input: {
  * in a file the project's teammates pull.
  */
 export async function grantForProject(projectPath: string, key: AgentAuthorizationScopeKey) {
-  if (key.requesterId === PULL_REQUEST_REQUESTER_ID) {
+  if (isMachineOnlyAuthorizationRequester(key.requesterId)) {
     throw new Error(
-      "A pull request approval is kept on this machine, not in the project's settings.",
+      "A pull request or issue approval is kept on this machine, not in the project's settings.",
     )
   }
   await grantProjectAuthorization(projectPath, key)
@@ -102,7 +102,7 @@ export async function grantForProject(projectPath: string, key: AgentAuthorizati
  */
 export async function revokeForProject(projectPath: string, key: AgentAuthorizationScopeKey) {
   let machineFailure: Error | null = null
-  if (key.requesterId === PULL_REQUEST_REQUESTER_ID) {
+  if (isMachineOnlyAuthorizationRequester(key.requesterId)) {
     try {
       if (await revokeForMachine(key)) return
     } catch (cause) {
