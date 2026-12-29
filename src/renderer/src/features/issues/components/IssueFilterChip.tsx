@@ -123,7 +123,14 @@ export function IssueFilterValueEditor({
   const inputId = useId()
   const errorId = `${inputId}-error`
   const needle = draft.trim().toLowerCase()
-  const filtered = suggestions
+  const normalizedSuggestions = [
+    ...new Set(
+      suggestions
+        .map((candidate) => normalize(candidate))
+        .filter((candidate): candidate is string => candidate !== null),
+    ),
+  ]
+  const filtered = normalizedSuggestions
     .filter((candidate) => candidate !== currentValue && candidate.toLowerCase().includes(needle))
     .slice(0, MAX_SUGGESTION_ITEMS)
 

@@ -11,8 +11,8 @@ import {
   initialIssueFormValues,
   type IssueFormFieldValue,
   type IssueFormValues,
-  parseCommaSeparatedList,
   parseHandleList,
+  parseLabelList,
   validateIssueForm,
 } from '../lib/issue-template-form'
 import {
@@ -38,7 +38,7 @@ function buildCreateIssueRequest(input: {
     input.template?.kind === 'form'
       ? compileIssueFormBody(input.template.fields, input.formValues)
       : input.body
-  const labels = parseCommaSeparatedList(input.labelsText)
+  const labels = parseLabelList(input.labelsText)
   const assignees = parseHandleList(input.assigneesText)
   return {
     target: input.target,

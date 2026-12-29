@@ -14,7 +14,6 @@ import { readIssueSection } from './issue-page'
 import { issuePageKeys } from './issue-page-keys'
 
 const ISSUE_IMAGE_STALE_MS = 5 * 60_000
-const HOST_PAGE_KEY_LENGTH = 5
 
 function subscribeIssueListCache(queryClient: QueryClient, onChange: () => void) {
   return queryClient.getQueryCache().subscribe((event) => {
@@ -23,25 +22,39 @@ function subscribeIssueListCache(queryClient: QueryClient, onChange: () => void)
   })
 }
 
+export interface IssuePageStartCursor {
+  readonly host: string
+  readonly tracker: string
+  readonly cursor: string
+}
+
 /**
- * URLs from currently-opened later pages (`page 2+`) for `query`, so roving `tabIndex` in
- * `IssuesList` stays on a focused/selected page-2+ row without ever pointing at an unmounted page.
+ * URLs from currently-opened later pages (`page 2+`) reachable from `initialCursors`, so roving
+ * `tabIndex` in `IssuesList` stays on a focused/selected page-2+ row without ever pointing at an
+ * unmounted page or a rotated cursor after page-1 refresh.
  */
 export function useReadIssueHostPageUrls(
   query: IssueListQuery,
+  initialCursors: readonly IssuePageStartCursor[],
   isPageOpen: (pageId: string) => boolean,
 ) {
   const queryClient = useQueryClient()
-  const baseHash = hashKey([query])
   const snapshot = () => {
-    const entries = queryClient.getQueriesData<IssuePageList>({ queryKey: issuePageKeys.lists })
     const urls: string[] = []
-    for (const [key, data] of entries) {
-      if (key.length < HOST_PAGE_KEY_LENGTH || data === undefined) continue
-      if (hashKey([key[1]]) !== baseHash || !isPageOpen(hashKey(key))) continue
-      for (const part of data.hosts) {
-        if (!part.outcome.ok) continue
+    for (const start of initialCursors) {
+      let cursor: string | null = start.cursor
+      const visited = new Set<string>()
+      while (cursor !== null && !visited.has(cursor)) {
+        visited.add(cursor)
+        const key = issuePageKeys.hostPage(query, start.host, start.tracker, cursor)
+        if (!isPageOpen(hashKey(key))) break
+        const data = queryClient.getQueryData<IssuePageList>(key)
+        const part = data?.hosts.find(
+          (entry) => entry.host === start.host && entry.tracker === start.tracker,
+        )
+        if (part?.outcome.ok !== true) break
         for (const item of part.outcome.value.items) urls.push(item.url)
+        cursor = part.outcome.value.nextCursor
       }
     }
     return urls.join('\n')

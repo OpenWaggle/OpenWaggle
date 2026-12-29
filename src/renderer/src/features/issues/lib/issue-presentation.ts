@@ -32,8 +32,8 @@ export function issueStateVisual(state: IssueState, reason: IssueStateReason) {
   if (reason === 'not-planned') {
     const visual: IssueStateVisual = {
       label: 'Not planned',
-      badgeTone: 'border-border-light text-text-tertiary',
-      iconTone: 'text-text-tertiary',
+      badgeTone: 'border-border-light text-neutral',
+      iconTone: 'text-neutral',
       Icon: CircleSlash,
     }
     return visual

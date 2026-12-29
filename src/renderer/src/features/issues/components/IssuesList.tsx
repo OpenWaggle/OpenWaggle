@@ -50,17 +50,17 @@ export function IssuesList({
     loading: list.loading,
     error: list.error,
   })
-  const rows = content.kind === 'rows' ? content.rows : []
+  const { rows, more: initialMore } = content.kind === 'rows' ? content : { rows: [], more: [] }
+  const failures = content.kind === 'empty' || content.kind === 'rows' ? content.failures : []
   const rowKeys = rows.map(issueKeyOf)
   const linkedByKey = useIssueLinkedSessions(rowKeys)
   const rowUrls = rows.map((row) => row.url)
   const seenUrls = new Set(rowUrls)
-  const laterPageUrls = useReadIssueHostPageUrls(list.query, pages.has)
+  const laterPageUrls = useReadIssueHostPageUrls(list.query, initialMore, pages.has)
   const shownUrls = new Set([...rowUrls, ...laterPageUrls])
   const tabStop =
     [focused, selected].find((url) => url !== null && shownUrls.has(url)) ?? rowUrls[0] ?? null
-  const showStale =
-    list.result !== null && list.error !== null && list.error !== undefined && list.readAt > 0
+  const showStale = list.result !== null && Boolean(list.error) && list.readAt > 0
   const retry = () => {
     void list.refetch()
   }
@@ -78,15 +78,13 @@ export function IssuesList({
       {content.kind === 'error' ? <IssueListReadError error={list.error} onRetry={retry} /> : null}
       {content.kind === 'no-host' ? <NoIssueHostConnected /> : null}
       {showStale ? <StaleIssueListNotice readAt={list.readAt} onRetry={retry} /> : null}
-      {content.kind === 'empty' || content.kind === 'rows'
-        ? content.failures.map((failure) => (
-            <IssuesHostFailureRow
-              key={`${failure.tracker}:${failure.host}`}
-              entry={failure}
-              onRetry={retry}
-            />
-          ))
-        : null}
+      {failures.map((failure) => (
+        <IssuesHostFailureRow
+          key={`${failure.tracker}:${failure.host}`}
+          entry={failure}
+          onRetry={retry}
+        />
+      ))}
       {content.kind === 'empty' ? (
         <NoIssuesToList view={list.view} filtered={filtered} onClearFilters={clearFilters} />
       ) : null}

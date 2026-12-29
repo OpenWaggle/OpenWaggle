@@ -12,20 +12,14 @@ import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { Select } from '@/shared/ui/Select'
 import { TextInput } from '@/shared/ui/TextInput'
+import { ISSUE_FILTER_MAX_LENGTH } from '../lib/issue-filters'
 import { creatableProjects } from '../lib/issue-list-model'
+import { isValidIssueRepoSlug } from '../lib/issue-template-form'
 import { CreateIssueEditor, type IssueCreateSubmission } from './CreateIssueEditor'
 import { IssueTemplateChooser } from './IssueTemplateChooser'
 
 const CUSTOM_REPO_VALUE = '__custom__'
 const CUSTOM_REPO_DEBOUNCE_MS = 400
-const MIN_REPO_SEGMENTS = 2
-
-function isValidRepoSlug(value: string) {
-  const trimmed = value.trim()
-  if (trimmed === '' || /\s/u.test(trimmed)) return false
-  const segments = trimmed.split('/')
-  return segments.length >= MIN_REPO_SEGMENTS && segments.every((segment) => segment.length > 0)
-}
 
 interface TargetSelection {
   readonly key: string
@@ -60,7 +54,7 @@ function resolveTarget(
     (entry) => `${entry.tracker}:${entry.host}` === customHostKey,
   )
   const repo = customRepo.trim()
-  if (hostEntry === undefined || !isValidRepoSlug(repo)) {
+  if (hostEntry === undefined || !isValidIssueRepoSlug(repo)) {
     const none: TargetSelection = { key: CUSTOM_REPO_VALUE, target: null }
     return none
   }
@@ -170,6 +164,7 @@ function CustomRepositoryInputs({
       <TextInput
         aria-label="Repository owner and name"
         inputSize="sm"
+        maxLength={ISSUE_FILTER_MAX_LENGTH}
         placeholder="owner/repository"
         value={repoDraft}
         readOnly={pending}

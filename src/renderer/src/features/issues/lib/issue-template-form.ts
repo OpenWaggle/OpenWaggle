@@ -1,6 +1,9 @@
 import { matchBy } from '@openwaggle/ts-match'
 import type { IssueTemplateFormField } from '@shared/types/issue-tracker'
-import { normalizeIssueHandle } from './issue-filters'
+import { ISSUE_FILTER_MAX_LENGTH, normalizeIssueHandle, normalizeIssueLabel } from './issue-filters'
+
+const MAX_CREATE_LIST_ITEMS = 100
+const MIN_REPO_SEGMENTS = 2
 
 export type IssueFormFieldValue = string | readonly string[] | readonly boolean[]
 export type IssueFormValues = Readonly<Record<string, IssueFormFieldValue>>
@@ -139,15 +142,23 @@ export function compileIssueFormBody(
   return sections.join('\n\n')
 }
 
-export function parseCommaSeparatedList(value: string) {
-  return [
-    ...new Set(
-      value
-        .split(',')
-        .map((entry) => entry.trim())
-        .filter((entry) => entry.length > 0),
-    ),
-  ]
+export function isValidIssueRepoSlug(value: string) {
+  const trimmed = value.trim()
+  if (trimmed === '' || trimmed.length > ISSUE_FILTER_MAX_LENGTH || /\s/u.test(trimmed)) {
+    return false
+  }
+  const segments = trimmed.split('/')
+  return segments.length >= MIN_REPO_SEGMENTS && segments.every((segment) => segment.length > 0)
+}
+
+export function parseLabelList(value: string) {
+  const seen = new Set<string>()
+  for (const entry of value.split(',')) {
+    const normalized = normalizeIssueLabel(entry)
+    if (normalized !== null) seen.add(normalized)
+    if (seen.size >= MAX_CREATE_LIST_ITEMS) break
+  }
+  return [...seen]
 }
 
 export function parseHandleList(value: string) {
@@ -155,6 +166,7 @@ export function parseHandleList(value: string) {
   for (const entry of value.split(',')) {
     const normalized = normalizeIssueHandle(entry)
     if (normalized !== null) seen.add(normalized)
+    if (seen.size >= MAX_CREATE_LIST_ITEMS) break
   }
   return [...seen]
 }

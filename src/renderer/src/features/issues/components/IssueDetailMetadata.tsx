@@ -86,7 +86,7 @@ export function IssueStateAction({ page }: { readonly page: IssuePageDetail }) {
             onClick={() => void setState('closed', 'not-planned')}
             className="min-h-8 gap-2 px-3"
           >
-            <CircleSlash aria-hidden="true" className="size-3.5 shrink-0 text-text-tertiary" />
+            <CircleSlash aria-hidden="true" className="size-3.5 shrink-0 text-neutral" />
             <span>Close as not planned</span>
           </Button>
         </Popover>

@@ -9,7 +9,7 @@ import {
   toHostIssueFilters,
 } from '../issue-filters'
 import { creatableProjects } from '../issue-list-model'
-import { httpsUrlOrNull } from '../issue-presentation'
+import { httpsUrlOrNull, issueStateVisual } from '../issue-presentation'
 import {
   buildIssueSavedViewQuery,
   openIssueSavedView,
@@ -19,8 +19,9 @@ import {
 import {
   compileIssueFormBody,
   initialIssueFormValues,
-  parseCommaSeparatedList,
+  isValidIssueRepoSlug,
   parseHandleList,
+  parseLabelList,
   validateIssueForm,
 } from '../issue-template-form'
 import { MAX_ISSUE_SAVED_VIEWS, useIssueSavedViewsStore } from '../../state/issue-saved-views-store'
@@ -142,11 +143,20 @@ describe('issue template form helpers', () => {
     )
   })
 
-  it('parses and deduplicates comma-separated lists and sanitizes handles and labels', () => {
-    expect(parseCommaSeparatedList(' bug , triage, bug ,  ')).toEqual(['bug', 'triage'])
+  it('sanitizes and caps label/handle lists at 100 items and validates repo slugs up to 256 chars', () => {
+    expect(parseLabelList(' "good first issue" , bug\t\n , bug , "" ,  ')).toEqual([
+      'good first issue',
+      'bug',
+    ])
+    const manyLabels = Array.from({ length: 120 }, (_, idx) => `label-${String(idx)}`).join(',')
+    expect(parseLabelList(manyLabels)).toHaveLength(100)
+
+    const manyHandles = Array.from({ length: 120 }, (_, idx) => `@user${String(idx)}`).join(',')
+    expect(parseHandleList(manyHandles)).toHaveLength(100)
     expect(
       parseHandleList(' @mona , @@alex , mona , bad user , -invalid , dependabot[bot] '),
     ).toEqual(['mona', 'alex', 'dependabot[bot]'])
+
     expect(normalizeIssueHandle('  @mona ')).toBe('mona')
     expect(normalizeIssueHandle('@@@')).toBeNull()
     expect(normalizeIssueHandle('mona octocat')).toBeNull()
@@ -161,6 +171,18 @@ describe('issue template form helpers', () => {
         assignee: '@@alex',
       }),
     ).toEqual({ labels: ['priority:high'], author: 'mona', assignee: 'alex' })
+
+    expect(isValidIssueRepoSlug('acme/widgets')).toBe(true)
+    expect(isValidIssueRepoSlug('acme/group/widgets')).toBe(true)
+    expect(isValidIssueRepoSlug('acme/')).toBe(false)
+    expect(isValidIssueRepoSlug('/widgets')).toBe(false)
+    expect(isValidIssueRepoSlug('acme / widgets')).toBe(false)
+    expect(isValidIssueRepoSlug(`acme/${'a'.repeat(252)}`)).toBe(false)
+    expect(isValidIssueRepoSlug(`acme/${'a'.repeat(251)}`)).toBe(true)
+
+    const notPlanned = issueStateVisual('closed', 'not-planned')
+    expect(notPlanned.iconTone).toBe('text-neutral')
+    expect(notPlanned.badgeTone).toContain('text-neutral')
   })
 
   it('deduplicates creatable projects sharing tracker, host, and repository', () => {
