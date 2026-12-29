@@ -80,6 +80,14 @@ function resolveEffectiveStartFromOrigin(
   return workspaceKind === 'worktree' ? defaultStartFromOrigin : false
 }
 
+export function existingWorktreeClearPatch(override: WorktreePlanOverride | undefined) {
+  return (
+    override?.existingWorkspaceId || override?.existingWorktreePath
+      ? { existingWorkspaceId: null, existingWorktreePath: null }
+      : {}
+  ) satisfies WorktreePlanOverride
+}
+
 export function resolveActiveExistingWorktree(
   effectivePlan: {
     readonly existingWorkspaceId: string | null

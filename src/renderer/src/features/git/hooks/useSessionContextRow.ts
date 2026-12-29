@@ -5,6 +5,7 @@ import { sessionWorktreeBranch } from '@shared/utils/worktree'
 import { useEffect, useState } from 'react'
 import {
   beginPlanPick,
+  confirmPlanPick,
   refusedPickRollback,
   type SessionWorkspacePlan,
   SessionWorkspacePlanRefusal,
@@ -29,6 +30,7 @@ import { type ReusableProjectWorktree, useProjectWorktrees } from './useProjectW
 const logger = createRendererLogger('composer-context-strip')
 
 import {
+  existingWorktreeClearPatch,
   resolveActiveExistingWorktree,
   resolveEffectivePlan,
   type SessionContextRowCoreState,
@@ -147,7 +149,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     if (!sessionKey) return
     writeOverride(picked)
     if (!sessionId) return
-    const pickId = beginPlanPick(sessionKey)
+    const pickId = beginPlanPick(sessionKey, picked, previous)
     const latestOverride = useWorktreePlanStore.getState().bySessionId[sessionKey]
     const resolvedNext = resolveEffectivePlan(
       { ...latestOverride, ...picked },
@@ -157,38 +159,37 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
       branches.defaultBranch,
       defaultStartFromOrigin,
     )
-    const nextPlan = {
-      ...resolvedNext,
-      ...resolveActiveExistingWorktree(resolvedNext, projectWorktrees),
-    }
+    const active = resolveActiveExistingWorktree(resolvedNext, projectWorktrees)
     void enqueueWorktreePlanWrite(sessionKey, () =>
-      writeSessionWorkspacePlan(sessionId, nextPlan).catch((error: unknown) => {
-        logger.warn('Failed to hand off Session Workspace', { error: String(error) })
-        if (!(error instanceof SessionWorkspacePlanRefusal)) return
-        const rollback = refusedPickRollback({ key: sessionKey, pick: pickId, picked, previous })
-        if (rollback) setOverride(sessionKey, rollback)
-        useUIStore
-          .getState()
-          .showToast(`Could not change where this Session runs: ${error.message}`, 'error')
-      }),
+      writeSessionWorkspacePlan(sessionId, { ...resolvedNext, ...active }).then(
+        () => confirmPlanPick(sessionKey, pickId),
+        (error: unknown) => {
+          logger.warn('Failed to hand off Session Workspace', { error: String(error) })
+          if (!(error instanceof SessionWorkspacePlanRefusal)) return
+          const rollback = refusedPickRollback({ key: sessionKey, pick: pickId, picked, previous })
+          if (rollback) setOverride(sessionKey, rollback)
+          useUIStore
+            .getState()
+            .showToast(`Could not change where this Session runs: ${error.message}`, 'error')
+        },
+      ),
     )
   }
 
-  const clearExisting =
-    override?.existingWorkspaceId || override?.existingWorktreePath
-      ? { existingWorkspaceId: null, existingWorktreePath: null }
-      : {}
-  const setWorkspaceKind = (mode: WorkspaceKind) => pick({ workspaceKind: mode, ...clearExisting })
-  const setBaseRef = (nextBaseRef: string) =>
-    pick({ baseRef: nextBaseRef.trim() || null, ...clearExisting })
-  const setStartFromOrigin = (next: boolean) => pick({ startFromOrigin: next, ...clearExisting })
-  const setCustomBranch = (nextBranch: string | null) =>
-    pick({ customBranch: nextBranch?.trim() || null, ...clearExisting })
-  const selectExistingWorktree = (worktree: ReusableProjectWorktree) =>
+  const pickClearingExisting = (picked: WorktreePlanOverride) => {
+    const latest = sessionKey ? useWorktreePlanStore.getState().bySessionId[sessionKey] : undefined
+    pick({ ...picked, ...existingWorktreeClearPatch(latest) })
+  }
+  const setWorkspaceKind = (mode: WorkspaceKind) => pickClearingExisting({ workspaceKind: mode })
+  const setBaseRef = (next: string) => pickClearingExisting({ baseRef: next.trim() || null })
+  const setStartFromOrigin = (next: boolean) => pickClearingExisting({ startFromOrigin: next })
+  const setCustomBranch = (next: string | null) =>
+    pickClearingExisting({ customBranch: next?.trim() || null })
+  const selectExistingWorktree = (wt: ReusableProjectWorktree) =>
     pick({
       workspaceKind: 'worktree',
-      existingWorkspaceId: worktree.workspaceId,
-      existingWorktreePath: worktree.path,
+      existingWorkspaceId: wt.workspaceId,
+      existingWorktreePath: wt.path,
       customBranch: null,
     })
 

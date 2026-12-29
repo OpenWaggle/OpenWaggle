@@ -165,12 +165,18 @@ export class SettingsService extends Context.Service<SettingsService, SettingsSe
         Effect.tryPromise({
           try: async () => {
             if (!isAppDatabaseClientIsolated()) await initializeSettingsStore()
-            getSettings()
+            setActiveConfiguredWorktreesRoot(getSettings().worktreesDirectory)
           },
           catch: toSettingsReadError,
         }),
       flushForTests: () =>
-        Effect.tryPromise({ try: () => flushSettingsStoreForTests(), catch: toError }),
+        Effect.tryPromise({
+          try: async () => {
+            await flushSettingsStoreForTests()
+            setActiveConfiguredWorktreesRoot(null)
+          },
+          catch: toError,
+        }),
     } satisfies SettingsServiceShape)
   }).pipe(Layer.unwrap)
 }
