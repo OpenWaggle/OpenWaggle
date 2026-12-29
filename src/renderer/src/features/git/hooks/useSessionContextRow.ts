@@ -12,6 +12,7 @@ import {
   writeSessionWorkspacePlan,
 } from '@/features/git/lib/session-workspace-plan-write'
 import { resolveWorktreeSendPlan } from '@/features/git/lib/worktree-send-plan'
+import { selectWorkingTreeStatus, useGitStore } from '@/features/git/state/git-store'
 import {
   PROJECTLESS_DRAFT_WORKTREE_PLAN_KEY,
   useWorktreePlanStore,
@@ -34,9 +35,11 @@ import {
 const logger = createRendererLogger('composer-context-strip')
 
 import {
+  carryUncommittedChangesPatch,
   existingWorktreeClearPatch,
   resolveActiveExistingWorktree,
   resolveEffectivePlan,
+  selectExistingWorktreePatch,
   type SessionContextRowCoreState,
   type UseSessionContextRowInput,
 } from './session-context-row-model'
@@ -95,13 +98,16 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
   const branches = useProjectBranchState(projectPath)
   const projectWorktrees = useProjectWorktrees(projectPath, isFirstMessage)
   const reusableWorktrees = projectWorktrees.worktrees
+  const dirtyFileCount = useGitStore((state) =>
+    projectPath ? (selectWorkingTreeStatus(state, projectPath).status?.filesChanged ?? 0) : 0,
+  )
   const [changeRequests, setChangeRequests] = useState<readonly VcsChangeRequest[]>([])
   const recordedWorktreePath = session?.worktreePath?.trim() ?? null
   const worktreePresence = useRecordedWorktreeExists(recordedWorktreePath)
   const worktreeExists = worktreePresence.exists
 
   const effectivePlan = resolveRowPlan(override, input, branches)
-  const { workspaceKind, baseRef, startFromOrigin } = effectivePlan
+  const { workspaceKind, baseRef, startFromOrigin, carryUncommittedChanges } = effectivePlan
   const { existingWorkspaceId, existingWorktreePath } = resolveActiveExistingWorktree(
     effectivePlan,
     projectWorktrees,
@@ -146,18 +152,24 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     const latest = sessionKey ? useWorktreePlanStore.getState().bySessionId[sessionKey] : undefined
     pick({ ...picked, ...existingWorktreeClearPatch(latest) })
   }
-  const setWorkspaceKind = (mode: WorkspaceKind) => pickClearingExisting({ workspaceKind: mode })
-  const setBaseRef = (next: string) => pickClearingExisting({ baseRef: next.trim() || null })
-  const setStartFromOrigin = (next: boolean) => pickClearingExisting({ startFromOrigin: next })
+  const setWorkspaceKind = (mode: WorkspaceKind) =>
+    pickClearingExisting({
+      workspaceKind: mode,
+      ...(mode === 'local' ? { carryUncommittedChanges: false } : {}),
+    })
+  const setBaseRef = (next: string) =>
+    pickClearingExisting({ baseRef: next.trim() || null, carryUncommittedChanges: false })
+  const setStartFromOrigin = (next: boolean) =>
+    pickClearingExisting({
+      startFromOrigin: next,
+      ...(next ? { carryUncommittedChanges: false } : {}),
+    })
   const setCustomBranch = (next: string | null) =>
     pickClearingExisting({ customBranch: next?.trim() || null })
+  const setCarryUncommittedChanges = (carry: boolean) =>
+    pickClearingExisting(carryUncommittedChangesPatch(carry, branches.currentBranch))
   const selectExistingWorktree = (wt: ReusableProjectWorktree) =>
-    pick({
-      workspaceKind: 'worktree',
-      existingWorkspaceId: wt.workspaceId,
-      existingWorktreePath: wt.path,
-      customBranch: null,
-    })
+    pick(selectExistingWorktreePatch(wt))
 
   const loadChangeRequests = async () => {
     if (!projectPath) return
@@ -260,6 +272,8 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     editable: isFirstMessage && sendPlan.kind !== 'worktree-missing',
     worktreePath: recordedWorktreePath,
     reusableWorktrees,
+    dirtyFileCount,
+    carryUncommittedChanges: dirtyFileCount > 0 ? carryUncommittedChanges : false,
     branchNames: branches.names,
     branchStatus: branches.status,
     changeRequests,
@@ -269,6 +283,7 @@ export function useSessionContextRow(input: UseSessionContextRowInput) {
     setStartFromOrigin,
     setCustomBranch,
     selectExistingWorktree,
+    setCarryUncommittedChanges,
     loadChangeRequests,
     checkoutChangeRequest,
     recreateWorktree,

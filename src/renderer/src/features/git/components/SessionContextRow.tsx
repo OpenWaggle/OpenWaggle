@@ -13,6 +13,7 @@ import {
   MENU_SECTION_LABEL_CLASS,
 } from '@/shared/ui/menu-styles'
 import { Popover } from '@/shared/ui/Popover'
+import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 
 const WORKSPACE_KIND_LABELS: Record<WorkspaceKind, string> = {
   local: 'Current checkout',
@@ -141,6 +142,36 @@ function ReusableWorktreeMenuItems({
   )
 }
 
+function CarryUncommittedFooter({ strip }: { readonly strip: SessionContextRowState }) {
+  const dirtyCount = strip.dirtyFileCount ?? 0
+  if (
+    strip.existingWorkspaceId ||
+    strip.workspaceKind !== 'worktree' ||
+    dirtyCount <= 0 ||
+    !strip.setCarryUncommittedChanges
+  ) {
+    return null
+  }
+  return (
+    <div className="mt-1 space-y-1 border-t border-border px-2.5 pb-1.5 pt-2 text-xs text-text-secondary">
+      <div className="flex items-center justify-between gap-3">
+        <span className="truncate font-medium">
+          Carry {dirtyCount} uncommitted {dirtyCount === 1 ? 'change' : 'changes'}
+        </span>
+        <ToggleSwitch
+          size="compact"
+          checked={strip.carryUncommittedChanges === true}
+          onCheckedChange={strip.setCarryUncommittedChanges}
+          label="Carry uncommitted changes"
+        />
+      </div>
+      {strip.carryUncommittedChanges ? (
+        <p className="text-xs text-text-tertiary">Starts from current checkout HEAD.</p>
+      ) : null}
+    </div>
+  )
+}
+
 export function SessionContextRow({ strip }: SessionContextRowProps) {
   const [open, setOpen] = useState(false)
 
@@ -238,6 +269,7 @@ export function SessionContextRow({ strip }: SessionContextRowProps) {
             }}
           />
         ) : null}
+        <CarryUncommittedFooter strip={strip} />
       </Popover>
 
       {strip.sendPlan.kind === 'blocked' ? (

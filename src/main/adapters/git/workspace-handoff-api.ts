@@ -11,6 +11,7 @@ export {
 export { gitSessionWorkspaceHandoffService } from '../git-session-workspace-handoff-operations'
 export { editedFlaggedFilesOfIndex } from './workspace-handoff-flagged-files'
 export { snapshotCommit, workspaceTrees } from './workspace-handoff-git'
+export { captureNewWorkspaceSeed } from './session-workspace-handoff-preparation'
 export {
   applyWorkspaceHandoffSeed,
   releaseWorkspaceHandoffSeed,

@@ -4,6 +4,7 @@ import * as Layer from 'effect/Layer'
 import { SessionLifecyclePreparationError } from '../errors'
 import { AgentKernelService, type AgentKernelServiceShape } from '../ports/agent-kernel-service'
 import { ProviderService, type ProviderServiceShape } from '../ports/provider-service'
+import type { SessionLifecycleWorkspacePlan } from '../ports/session-lifecycle-repository'
 import {
   type PreparedSessionLifecycleAttempt,
   type PrepareSessionLifecycleInput,
@@ -41,6 +42,7 @@ import {
 } from './session-lifecycle-preparation-policy'
 import { lifecyclePreparationError } from './session-lifecycle-refusal'
 import { prepareLifecycleRoot } from './session-lifecycle-root'
+import { releaseProvisionedCarrySeed } from './session-lifecycle-new-worktree-plan'
 import { prepareLifecycleWorkspacePlan } from './session-lifecycle-workspace-plan'
 import { withFileSystem } from '../platform/platform-file-errors'
 
@@ -165,6 +167,7 @@ function prepareLifecycleAttempt(
     const attemptId = globalThis.crypto.randomUUID()
     let piSessionFile: string | undefined
     let chatFolder: string | undefined
+    let workspacePlan: SessionLifecycleWorkspacePlan | undefined
     return Effect.gen(function* () {
       const attemptCreatedAt = Date.now()
       yield* recordPreparationAttempt(sql, {
@@ -192,6 +195,7 @@ function prepareLifecycleAttempt(
             defaultStartFromOrigin: settings.newWorktreesStartFromOrigin,
             configuredWorktreesRoot: settings.worktreesDirectory,
           })
+      workspacePlan = plan
       const { profile, forkModelId } = yield* resolveSessionModels({
         command,
         parent,
@@ -256,6 +260,7 @@ function prepareLifecycleAttempt(
           ? Effect.void
           : cleanupFailedPreparation(sql, attemptId, piSessionFile).pipe(
               Effect.andThen(removeEmptyChatFolder(chatFolder)),
+              Effect.andThen(releaseProvisionedCarrySeed(workspacePlan)),
               Effect.catch(() => Effect.void),
             ),
       ),
@@ -285,6 +290,7 @@ export const SessionLifecyclePreparationServiceLive = Layer.effect(
         ),
       discard: ({ attempt }) =>
         discardAttempt(sql, attempt).pipe(
+          Effect.andThen(releaseProvisionedCarrySeed(attempt.workspacePlan)),
           Effect.mapError((cause) => preparationError('discard-session-lifecycle-attempt', cause)),
         ),
       commit: ({ attempt }) =>

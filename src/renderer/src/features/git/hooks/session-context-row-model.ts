@@ -33,6 +33,8 @@ export interface SessionContextRowCoreState {
   readonly existingWorkspaceId?: string | null
   readonly existingWorktreePath?: string | null
   readonly reusableWorktrees?: readonly ReusableProjectWorktree[]
+  readonly dirtyFileCount?: number
+  readonly carryUncommittedChanges?: boolean
   readonly branchNames: readonly string[]
   readonly changeRequests: readonly VcsChangeRequest[]
   readonly sendPlan: WorktreeSendPlan
@@ -41,6 +43,7 @@ export interface SessionContextRowCoreState {
   readonly setStartFromOrigin: (startFromOrigin: boolean) => void
   readonly setCustomBranch?: (branch: string | null) => void
   readonly selectExistingWorktree?: (worktree: ReusableProjectWorktree) => void
+  readonly setCarryUncommittedChanges?: (carry: boolean) => void
   readonly loadChangeRequests: () => Promise<void>
   readonly checkoutChangeRequest: (headRef: string) => Promise<boolean>
   readonly recreateWorktree: () => Promise<boolean>
@@ -68,7 +71,12 @@ function resolveWorktreeFields(
   session: UseSessionContextRowInput['session'],
 ) {
   if (workspaceKind !== 'worktree') {
-    return { customBranch: null, existingWorkspaceId: null, existingWorktreePath: null }
+    return {
+      customBranch: null,
+      existingWorkspaceId: null,
+      existingWorktreePath: null,
+      carryUncommittedChanges: false,
+    }
   }
   const existingWorkspaceId = override?.existingWorkspaceId ?? null
   const hydratedBranch =
@@ -82,6 +90,9 @@ function resolveWorktreeFields(
     customBranch: override?.customBranch !== undefined ? override.customBranch : hydratedBranch,
     existingWorkspaceId,
     existingWorktreePath: override?.existingWorktreePath ?? null,
+    carryUncommittedChanges: existingWorkspaceId
+      ? false
+      : override?.carryUncommittedChanges === true,
   }
 }
 
@@ -104,6 +115,25 @@ export function existingWorktreeClearPatch(override: WorktreePlanOverride | unde
       ? { existingWorkspaceId: null, existingWorktreePath: null }
       : {}
   ) satisfies WorktreePlanOverride
+}
+
+export function carryUncommittedChangesPatch(carry: boolean, currentBranch: string | null) {
+  return {
+    carryUncommittedChanges: carry,
+    ...(carry
+      ? { startFromOrigin: false, ...(currentBranch ? { baseRef: currentBranch } : {}) }
+      : {}),
+  } satisfies WorktreePlanOverride
+}
+
+export function selectExistingWorktreePatch(wt: ReusableProjectWorktree) {
+  return {
+    workspaceKind: 'worktree',
+    existingWorkspaceId: wt.workspaceId,
+    existingWorktreePath: wt.path,
+    customBranch: null,
+    carryUncommittedChanges: false,
+  } satisfies WorktreePlanOverride
 }
 
 export function resolveActiveExistingWorktree(
