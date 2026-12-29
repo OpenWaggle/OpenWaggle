@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from 'vitest'
-import { withPatchedProperties } from './inline-visualization-frame-patches.test-harness'
 import {
   LUCIDE_RUNTIME_URL,
   runtimeHarness,
@@ -203,7 +202,6 @@ describe('inline visualization host runtime', () => {
     const { dispatchHostMessage, documentElement, rootStyleValues, runtimeWindow } = runtimeHarness(
       false,
       true,
-      true,
     )
 
     const reducedMotionQuery = runtimeWindow.matchMedia?.('(prefers-reduced-motion: reduce)')
@@ -268,61 +266,5 @@ describe('inline visualization host runtime', () => {
     expect(onceListener).toHaveBeenCalledOnce()
     expect(onceListener).toHaveBeenCalledWith(expect.objectContaining({ matches: true }))
     expect(abortableListener).not.toHaveBeenCalled()
-  })
-
-  it('reports a resource limit when long tasks exceed the trusted runtime budget', () => {
-    const { dispatchLongTasks, postedMessages } = runtimeHarness()
-
-    dispatchLongTasks(600, 600)
-
-    expect(postedMessages).toContainEqual(
-      expect.objectContaining({ type: 'openwaggle:inline-visualization:resource-limit' }),
-    )
-  })
-
-  it('fails closed when browser long-task accounting is unavailable', () => {
-    const { postedMessages } = runtimeHarness(false, false)
-
-    expect(postedMessages.slice(0, 2)).toEqual([
-      expect.objectContaining({ type: 'openwaggle:inline-visualization:bootstrap' }),
-      expect.objectContaining({ type: 'openwaggle:inline-visualization:resource-limit' }),
-    ])
-  })
-
-  it('measures the resource budget over a rolling window', () => {
-    const { advanceRuntimeTime, dispatchLongTasks, postedMessages } = runtimeHarness()
-
-    dispatchLongTasks(600)
-    advanceRuntimeTime(5_001)
-    dispatchLongTasks(600)
-
-    expect(postedMessages).not.toContainEqual(
-      expect.objectContaining({ type: 'openwaggle:inline-visualization:resource-limit' }),
-    )
-  })
-
-  it('keeps resource accounting independent from fragment-patched intrinsics', () => {
-    const { dispatchLongTasks, performancePrototypes, postedMessages } = runtimeHarness()
-
-    withPatchedProperties(
-      [
-        [Array.prototype, 'push', () => 0],
-        [Array.prototype, 'shift', () => undefined],
-        [Array.prototype, 'reduce', () => 0],
-        [Number, 'isFinite', () => false],
-        [performancePrototypes.entryList, 'getEntries', () => []],
-      ],
-      () => {
-        Object.defineProperty(performancePrototypes.entry, 'duration', {
-          configurable: true,
-          get: () => 0,
-        })
-        dispatchLongTasks(600, 600)
-      },
-    )
-
-    expect(postedMessages).toContainEqual(
-      expect.objectContaining({ type: 'openwaggle:inline-visualization:resource-limit' }),
-    )
   })
 })

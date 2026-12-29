@@ -1,10 +1,11 @@
 import { SessionId } from '@shared/types/brand'
-import { render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { act } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const FRAME_HEALTH_TIMEOUT_MS = 2_000
-const FRAME_HEALTH_INTERVAL_MS = 5_000
+const FRAME_DEADLINE_MS = 10_000
+const FRAME_HEARTBEAT_INTERVAL_MS = 5_000
+const CAPABILITY = 'test-capability-1234567890'
 const apiMock = vi.hoisted(() => ({
   registerInlineVisualizationFrame: vi.fn(),
   unregisterInlineVisualizationFrame: vi.fn(),
@@ -13,6 +14,7 @@ const apiMock = vi.hoisted(() => ({
 vi.mock('@/shared/lib/ipc', () => ({ api: apiMock }))
 
 import { InlineVisualization } from '../InlineVisualization'
+import { visualizationFrameWindow } from './inline-visualization-test-helpers'
 
 function currentVisualizationFrame(title: string) {
   const element = screen.getByTitle(title)
@@ -22,34 +24,24 @@ function currentVisualizationFrame(title: string) {
   return element
 }
 
-function dispatchReady(frame: HTMLIFrameElement) {
-  const url = new URL(frame.src)
-  for (const type of [
-    'openwaggle:inline-visualization:bootstrap',
-    'openwaggle:inline-visualization:ready',
-  ]) {
-    window.dispatchEvent(
-      new MessageEvent('message', {
-        source: frame.contentWindow,
-        origin: `${url.protocol}//${url.host}`,
-        data: { type, capability: 'test-capability-1234567890' },
-      }),
-    )
-  }
-}
-
-function dispatchResourceLimit(frame: HTMLIFrameElement) {
+function dispatchProtocol(frame: HTMLIFrameElement, type: string, capability = CAPABILITY) {
   const url = new URL(frame.src)
   window.dispatchEvent(
     new MessageEvent('message', {
       source: frame.contentWindow,
       origin: `${url.protocol}//${url.host}`,
-      data: {
-        type: 'openwaggle:inline-visualization:resource-limit',
-        capability: 'test-capability-1234567890',
-      },
+      data: { type, capability },
     }),
   )
+}
+
+function dispatchBootstrap(frame: HTMLIFrameElement, capability = CAPABILITY) {
+  dispatchProtocol(frame, 'openwaggle:inline-visualization:bootstrap', capability)
+}
+
+function dispatchReady(frame: HTMLIFrameElement) {
+  dispatchBootstrap(frame)
+  dispatchProtocol(frame, 'openwaggle:inline-visualization:ready')
 }
 
 function dispatchResize(frame: HTMLIFrameElement, height: number) {
@@ -60,7 +52,7 @@ function dispatchResize(frame: HTMLIFrameElement, height: number) {
       origin: `${url.protocol}//${url.host}`,
       data: {
         type: 'openwaggle:inline-visualization:resize',
-        capability: 'test-capability-1234567890',
+        capability: CAPABILITY,
         height,
       },
     }),
@@ -78,6 +70,18 @@ function dispatchUnauthenticatedMessage(frame: HTMLIFrameElement) {
   )
 }
 
+async function renderFrame(path: string, title: string) {
+  render(
+    <InlineVisualization
+      sessionId={SessionId('session-visualization-1')}
+      interactionSessionId={SessionId('session-visualization-1')}
+      reference={{ path, title }}
+    />,
+  )
+  await act(async () => undefined)
+  return currentVisualizationFrame(title)
+}
+
 describe('InlineVisualization health checks', () => {
   beforeEach(() => {
     apiMock.registerInlineVisualizationFrame.mockImplementation(
@@ -91,100 +95,129 @@ describe('InlineVisualization health checks', () => {
   })
 
   afterEach(() => {
+    cleanup()
     vi.useRealTimers()
     for (const mock of Object.values(apiMock)) mock.mockReset()
   })
 
-  it('removes and replaces a frame that blocks before its load event', async () => {
-    render(
-      <InlineVisualization
-        sessionId={SessionId('session-visualization-1')}
-        interactionSessionId={SessionId('session-visualization-1')}
-        reference={{ path: '/repo/unresponsive-map.html', title: 'Unresponsive map' }}
-      />,
-    )
-    await act(async () => undefined)
-    currentVisualizationFrame('Unresponsive map')
+  it('ends a frame that never starts after ten seconds, not before', async () => {
+    await renderFrame('/repo/unresponsive-map.html', 'Unresponsive map')
     act(() => {
-      vi.advanceTimersByTime(FRAME_HEALTH_TIMEOUT_MS)
+      vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1)
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(1)
     })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('visualization could not be loaded')
+    expect(screen.getByRole('alert')).toHaveTextContent('stopped responding')
     expect(screen.queryByTitle('Unresponsive map')).toBeNull()
-  })
-
-  it('removes a loaded frame that stops answering periodic health checks', async () => {
-    render(
-      <InlineVisualization
-        sessionId={SessionId('session-visualization-1')}
-        interactionSessionId={SessionId('session-visualization-1')}
-        reference={{ path: '/repo/silent-map.html', title: 'Silent map' }}
-      />,
-    )
-    await act(async () => undefined)
-    const frame = currentVisualizationFrame('Silent map')
-    act(() => {
-      dispatchReady(frame)
-      vi.advanceTimersByTime(FRAME_HEALTH_INTERVAL_MS + FRAME_HEALTH_TIMEOUT_MS)
-    })
-
-    expect(screen.getByRole('alert')).toHaveTextContent('visualization could not be loaded')
-  })
-
-  it('removes a responsive frame when the trusted runtime reports exhausted resources', async () => {
-    render(
-      <InlineVisualization
-        sessionId={SessionId('session-visualization-1')}
-        interactionSessionId={SessionId('session-visualization-1')}
-        reference={{ path: '/repo/resource-heavy-map.html', title: 'Resource-heavy map' }}
-      />,
-    )
-    await act(async () => undefined)
-    const frame = currentVisualizationFrame('Resource-heavy map')
-    act(() => {
-      dispatchReady(frame)
-      dispatchResourceLimit(frame)
-    })
-
-    expect(screen.getByRole('alert')).toHaveTextContent('visualization could not be loaded')
-    expect(screen.queryByTitle('Resource-heavy map')).toBeNull()
     expect(apiMock.unregisterInlineVisualizationFrame).toHaveBeenCalledOnce()
   })
 
-  it('removes a frame that floods authenticated telemetry', async () => {
-    render(
-      <InlineVisualization
-        sessionId={SessionId('session-visualization-1')}
-        interactionSessionId={SessionId('session-visualization-1')}
-        reference={{ path: '/repo/flood-map.html', title: 'Flood map' }}
-      />,
-    )
-    await act(async () => undefined)
-    const frame = currentVisualizationFrame('Flood map')
+  it('gives a page ten more seconds from its bootstrap message to finish parsing', async () => {
+    const frame = await renderFrame('/repo/slow-parse.html', 'Slow parse')
     act(() => {
-      dispatchReady(frame)
-      for (let index = 0; index < 200; index += 1) dispatchResize(frame, 320 + index)
+      vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1_000)
+      dispatchBootstrap(frame)
+      vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1)
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(1)
     })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('visualization could not be loaded')
-    expect(apiMock.unregisterInlineVisualizationFrame).toHaveBeenCalledOnce()
+    expect(screen.getByRole('alert')).toHaveTextContent('stopped responding')
   })
 
-  it('removes a frame that floods messages before authenticating', async () => {
-    render(
-      <InlineVisualization
-        sessionId={SessionId('session-visualization-1')}
-        interactionSessionId={SessionId('session-visualization-1')}
-        reference={{ path: '/repo/unauthenticated-flood.html', title: 'Flood map' }}
-      />,
-    )
-    await act(async () => undefined)
-    const frame = currentVisualizationFrame('Flood map')
+  it('stops the load deadline when the page is ready', async () => {
+    const frame = await renderFrame('/repo/ready-map.html', 'Ready map')
     act(() => {
-      for (let index = 0; index < 200; index += 1) dispatchUnauthenticatedMessage(frame)
+      dispatchReady(frame)
+      vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS - 1)
     })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('visualization could not be loaded')
-    expect(apiMock.unregisterInlineVisualizationFrame).toHaveBeenCalledOnce()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByTitle('Ready map')).toBeInTheDocument()
+  })
+
+  it('ends a loaded frame that gives no heartbeat answer for ten seconds', async () => {
+    const frame = await renderFrame('/repo/silent-map.html', 'Silent map')
+    const postMessage = vi.spyOn(visualizationFrameWindow(frame), 'postMessage')
+    act(() => {
+      dispatchReady(frame)
+      // The first ping goes out at five seconds; its answer is due ten seconds later.
+      vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS + FRAME_DEADLINE_MS - 1)
+    })
+    expect(postMessage).toHaveBeenCalledWith(
+      { type: 'openwaggle:inline-visualization:health-check' },
+      expect.any(String),
+    )
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    act(() => {
+      vi.advanceTimersByTime(1)
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('stopped responding')
+    expect(screen.queryByTitle('Silent map')).toBeNull()
+  })
+
+  it('keeps a frame that answers every heartbeat', async () => {
+    const frame = await renderFrame('/repo/answering-map.html', 'Answering map')
+    act(() => {
+      dispatchReady(frame)
+    })
+    for (let beat = 0; beat < 6; beat += 1) {
+      act(() => {
+        vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS)
+        dispatchProtocol(frame, 'openwaggle:inline-visualization:ready')
+      })
+    }
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByTitle('Answering map')).toBeInTheDocument()
+  })
+
+  it('does not end a frame for flooding messages: there is no message-rate limit', async () => {
+    const frame = await renderFrame('/repo/busy-map.html', 'Busy map')
+    act(() => {
+      dispatchReady(frame)
+      for (let index = 0; index < 400; index += 1) {
+        dispatchResize(frame, 320 + index)
+        dispatchUnauthenticatedMessage(frame)
+      }
+    })
+
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByTitle('Busy map')).toBeInTheDocument()
+  })
+
+  it('ends a frame that loads another page after its runtime started', async () => {
+    const frame = await renderFrame('/repo/navigating-map.html', 'Navigating map')
+    act(() => {
+      dispatchReady(frame)
+      fireEvent.load(frame)
+    })
+    expect(screen.queryByRole('alert')).toBeNull()
+
+    act(() => {
+      fireEvent.load(frame)
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('navigated away')
+    expect(screen.queryByTitle('Navigating map')).toBeNull()
+  })
+
+  it('ends a frame whose document is replaced by one with a new capability', async () => {
+    const frame = await renderFrame('/repo/reloading-map.html', 'Reloading map')
+    act(() => {
+      dispatchReady(frame)
+      dispatchBootstrap(frame, 'another-capability-1234567890')
+    })
+
+    expect(screen.getByRole('alert')).toHaveTextContent('navigated away')
   })
 })

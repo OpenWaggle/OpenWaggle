@@ -171,7 +171,7 @@ const config: DoctorConfig = {
         // The iframe has a literal `sandbox="allow-scripts allow-same-origin"`
         // attribute. The rule misses it because `src` is assigned in a layout
         // effect after the watchdog is armed instead of being a JSX prop.
-        files: ['src/renderer/src/features/chat/components/InlineVisualization.tsx'],
+        files: ['src/renderer/src/features/chat/components/InlineVisualizationContent.tsx'],
         rules: ['react-doctor/iframe-missing-sandbox'],
       },
       {

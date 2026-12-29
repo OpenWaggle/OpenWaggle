@@ -29,7 +29,11 @@ async function visualizationFrame() {
   return frame
 }
 
-function dispatchFrameMessage(frame: HTMLIFrameElement, data: Record<string, unknown>) {
+function dispatchFrameMessage(
+  frame: HTMLIFrameElement,
+  data: Record<string, unknown>,
+  capability = 'test-capability-1234567890',
+) {
   const frameWindow = frame.contentWindow
   if (!frameWindow) throw new Error('Expected the visualization iframe window.')
   const url = new URL(frame.src)
@@ -37,7 +41,7 @@ function dispatchFrameMessage(frame: HTMLIFrameElement, data: Record<string, unk
     new MessageEvent('message', {
       source: frameWindow,
       origin: `${url.protocol}//${url.host}`,
-      data: { capability: 'test-capability-1234567890', ...data },
+      data: { capability, ...data },
     }),
   )
 }
@@ -126,7 +130,7 @@ describe('InlineVisualization interaction state', () => {
     expect(latestInlineVisualizationContext(activeSessionId)).toBeNull()
   })
 
-  it('clears captured state as soon as its frame fails', async () => {
+  it('stops contributing context as soon as its frame ends, but keeps the state for a retry', async () => {
     const activeSessionId = SessionId('active-session')
     render(
       <InlineVisualization
@@ -142,19 +146,21 @@ describe('InlineVisualization interaction state', () => {
         type: 'openwaggle:inline-visualization:state',
         state: { selectedService: 'api' },
       })
-      dispatchFrameMessage(frame, {
-        type: 'openwaggle:inline-visualization:error',
-        reason: 'crashed',
-      })
+    })
+    act(() => {
+      // The page loaded another document, which bootstraps under a capability of its own.
+      dispatchFrameMessage(
+        frame,
+        { type: 'openwaggle:inline-visualization:bootstrap' },
+        'another-capability-1234567890',
+      )
     })
 
     expect(latestInlineVisualizationContext(activeSessionId)).toBeNull()
     expect(
       retainedInlineVisualizationState(SessionId('source-session'), '/repo/service-map.html'),
-    ).toBeNull()
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'visualization stopped because one of its scripts failed',
-    )
+    ).toEqual({ selectedService: 'api' })
+    expect(screen.getByRole('alert')).toHaveTextContent('navigated away')
     expect(apiMock.unregisterInlineVisualizationFrame).toHaveBeenCalledOnce()
   })
 })

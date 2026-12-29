@@ -81,6 +81,7 @@ describe('inline visualization host runtime state', () => {
       flushAnimationFrames,
       mutationObserverOptions,
       postedMessages,
+      setContentHeight,
     } = runtimeHarness()
     const resizeMessages = () =>
       postedMessages.filter(
@@ -106,6 +107,7 @@ describe('inline visualization host runtime state', () => {
     }
     expect(resizeMessages()).toHaveLength(1)
 
+    setContentHeight(500)
     flushAnimationFrames()
     expect(resizeMessages()).toHaveLength(2)
   })
@@ -115,7 +117,6 @@ describe('inline visualization host runtime restored state', () => {
   it('exposes the restored state before fragment scripts run and tracks later reports', () => {
     const { restoredStateMetadata, runtimeWindow } = runtimeHarness(
       false,
-      true,
       false,
       JSON.stringify({ selected: 'B' }),
     )
@@ -136,14 +137,13 @@ describe('inline visualization host runtime restored state', () => {
   it('starts without restored state on a first load or a malformed restore', () => {
     expect(runtimeHarness().runtimeWindow.openai?.visualizationState).toBeNull()
     expect(
-      runtimeHarness(false, true, false, '{not json').runtimeWindow.openai?.visualizationState,
+      runtimeHarness(false, false, '{not json').runtimeWindow.openai?.visualizationState,
     ).toBeNull()
   })
 
   it('ignores an oversized restored state but still removes its metadata', () => {
     const { restoredStateMetadata, runtimeWindow } = runtimeHarness(
       false,
-      true,
       false,
       JSON.stringify({ value: 'x'.repeat(17 * 1024) }),
     )

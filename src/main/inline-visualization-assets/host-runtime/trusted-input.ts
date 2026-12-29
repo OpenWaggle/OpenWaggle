@@ -1,5 +1,7 @@
 import { findNativeGetter, type InlineVisualizationFrame } from './frame'
 
+const INTERACTION_EVENTS = ['pointerdown', 'keydown', 'click', 'touchstart']
+
 /**
  * Whether the frame has transient user activation, read through the native `isActive` getter found
  * at start, so fragment code that shadows `navigator.userActivation` cannot claim one.
@@ -45,4 +47,22 @@ export function currentTrustedClickReader(frame: InlineVisualizationFrame) {
       return false
     }
   }
+}
+
+/**
+ * Whether the person has used the fragment yet: a trusted pointer, key, click or touch event. It
+ * marks an error as happening during `interaction` rather than `load`.
+ */
+export function trustedInteractionReader(frame: InlineVisualizationFrame) {
+  let interacted = false
+  for (const type of INTERACTION_EVENTS) {
+    frame.addEventListener(
+      type,
+      (event) => {
+        if (event.isTrusted) interacted = true
+      },
+      true,
+    )
+  }
+  return () => interacted
 }

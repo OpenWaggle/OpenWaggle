@@ -168,6 +168,12 @@ export function unavailableVisualizationMessage(reason: string) {
   if (reason === 'too-large') return 'The visualization is too large to load safely.'
   if (reason === 'session-missing') return 'The visualization no longer belongs to this session.'
   if (reason === 'invalid-path') return 'The visualization source is outside this session.'
-  if (reason === 'crashed') return 'The visualization stopped because one of its scripts failed.'
+  if (reason === 'navigated') {
+    return 'The visualization navigated away from its page, so it was stopped.'
+  }
+  if (reason === 'protocol-lost') {
+    return 'The visualization stopped answering OpenWaggle correctly, so it was stopped.'
+  }
+  if (reason === 'unresponsive') return 'The visualization stopped responding, so it was stopped.'
   return 'The visualization could not be loaded.'
 }
