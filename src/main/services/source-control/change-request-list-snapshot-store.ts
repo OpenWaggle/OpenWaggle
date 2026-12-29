@@ -230,7 +230,9 @@ export function createChangeRequestListSnapshotStore(options: ChangeRequestListS
       const key = entryKey(part.provider, part.host, 'review-requested', 'open')
       const existing = entries.get(key)
       const githubConnected = figureOptions?.githubConnected === true
-      const canSeedEmpty = existing === undefined && (complete || persistence.canSeedEmpty())
+      const canSeedEmpty =
+        existing === undefined &&
+        ((complete && !hasMissingSourceHead(part, githubConnected)) || persistence.canSeedEmpty())
       const canOverwrite =
         canSeedEmpty ||
         (existing !== undefined &&

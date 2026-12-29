@@ -291,17 +291,19 @@ describe('Pull requests snapshot concurrency, merging, and epoch fences', () => 
     }
   })
 
-  it('does not overwrite a complete snapshot with a draft TanStack Source row missing headCommit', async () => {
-    let time = 10_000
-    const store = createChangeRequestListSnapshotStore({
-      directory: () => null,
-      now: () => time,
-    })
-    store.rememberHostList('review-requested', 'open', sourceDraftPart('abc123'))
-    time = 20_000
-    store.rememberFigure(sourceDraftPart(null), true, { githubConnected: true })
+  it('does not overwrite an in-memory or cold on-disk snapshot with a Source row missing headCommit', async () => {
+    const dir = makeTempDir()
+    const seed = createChangeRequestListSnapshotStore({ directory: () => dir, now: () => 10_000 })
+    seed.rememberHostList('review-requested', 'open', sourceDraftPart('abc123'))
+    seed.rememberFigure(sourceDraftPart(null), true, { githubConnected: true })
+    await seed.flush()
 
-    const cached = await store.readCached(REVIEW_QUERY, [
+    // Cold relaunched store receives figure with missing headCommit before loading disk.
+    const cold = createChangeRequestListSnapshotStore({ directory: () => dir, now: () => 20_000 })
+    cold.rememberFigure(sourceDraftPart(null), true, { githubConnected: true })
+    await cold.flush()
+
+    const cached = await cold.readCached(REVIEW_QUERY, [
       { provider: 'tanstack-source', host: SOURCE.host },
     ])
     expect(cached.hosts[0]?.outcome).toMatchObject({
