@@ -60,25 +60,26 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'chat-shared-ui',
-    test: /(?:src[\\/]shared[\\/]utils[\\/]source-control-presentation\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]terminal-shell\.ts$|features[\\/]session-summary[\\/]model[\\/]session-summary-layout\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-right|circle-exclamation-point|circle-slash|file-spreadsheet|file-text|heart-pulse|link-horizontal|minus|radio|rotate-cw|send|shield-check|square-arrow-up-right-exit|square-pen|upload|user)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/](?:issue-url|source-control-presentation)\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]terminal-shell\.ts$|features[\\/]session-summary[\\/]model[\\/]session-summary-layout\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-right|circle-exclamation-point|circle-slash|file-spreadsheet|file-text|heart-pulse|link-horizontal|minus|radio|rotate-cw|send|shield-check|square-arrow-up-right-exit|square-pen|upload|user)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**
    * Small non-initial UI primitives, helpers, and icons shared across secondary pages and dialogs
-   * (Settings, Onboarding, Hive, Pull Requests, Issues) without touching the initial or chat bundles.
+   * (Settings, Onboarding, Hive, Pull Requests) without touching the initial or chat bundles.
    */
   {
     name: 'lazy-shared-ui',
-    test: /(?:src[\\/]shared[\\/]utils[\\/](?:change-request-url|issue-url)\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]hooks[\\/]useNearViewport\.ts$|shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup|SidebarPageHeaderActions)\.tsx$|shared[\\/]lib[\\/]composer-keys\.ts$|shell[\\/]open-workspace-web-link\.ts$|queries[\\/](?:linked-change-request-keys|session-saved-notes|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:face-slightly-smiling-plus|lock|mail|message-square-plus|panel-left-open|plug-zap|star)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/]change-request-url\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|queries[\\/](?:linked-change-request-keys|session-saved-notes|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|mail|message-square-plus|plug-zap|star)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**
-   * Non-initial change-request query and inspector helpers shared between the Pull Requests page
-   * and the change-request detail/inspector surfaces.
+   * Non-initial change-request and issue query/UI helpers shared between the Pull Requests page,
+   * the Issues page, and the change-request detail/inspector surfaces (never loaded by the chat
+   * surface).
    */
   {
     name: 'change-request-shared',
-    test: /src[\\/]renderer[\\/]src[\\/](?:queries[\\/]change-request-(?:check-reruns|figure-counts|linked-sessions|page|page-events|page-keys|page-sections|page-writes|read-rounds|reads|refresh)\.ts$|features[\\/]change-request-inspector[\\/](?:model[\\/](?:change-request-check-groups|change-request-merge-blockers|change-request-time|head-branch|merge-method-labels)\.ts$|components[\\/](?:ChangeRequestCheckRerun|ChangeRequestCheckRow|ChangeRequestReadFailure|change-request-write-parts|inspector-links)\.tsx$))/,
+    test: /(?:src[\\/]renderer[\\/]src[\\/](?:shared[\\/]hooks[\\/]useNearViewport\.ts$|shared[\\/]ui[\\/]SidebarPageHeaderActions\.tsx$|shared[\\/]lib[\\/]composer-keys\.ts$|shell[\\/]open-workspace-web-link\.ts$|queries[\\/]change-request-(?:check-reruns|figure-counts|linked-sessions|page|page-events|page-keys|page-sections|page-writes|read-rounds|reads|refresh)\.ts$|features[\\/]change-request-inspector[\\/](?:model[\\/](?:change-request-check-groups|change-request-merge-blockers|change-request-time|head-branch|merge-method-labels)\.ts$|components[\\/](?:ChangeRequestCheckRerun|ChangeRequestCheckRow|ChangeRequestReadFailure|change-request-write-parts|inspector-links)\.tsx$))|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:bookmark-plus|bookmark|face-slightly-smiling-plus|funnel|panel-left-close|panel-left-open|search-x)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**

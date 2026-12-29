@@ -294,4 +294,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'preload.bytes', from: 28_416, to: 28_928 },
   { name: 'renderer.assets.files', from: 572, to: 568 },
   { name: 'renderer.assets.bytes', from: 21_692_416, to: 21_757_952 },
+  // Issues page (#702 PR 6b): lazy `IssuesPage` chunk (21,846,761 raw vs 21,757,952); shared
+  // lazy helpers sit in `change-request-shared` so initial, chat-surface, and asset files hold.
+  { name: 'renderer.assets.bytes', from: 21_757_952, to: 21_889_024 },
 ]
