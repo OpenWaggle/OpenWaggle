@@ -4,6 +4,7 @@ import { LIVE_RUN_STATUSES } from '@shared/domain/running-workers'
 import type { LocalSessionProfileAuthority } from '@shared/types/local-session-profile'
 import type { SessionQueryRequest } from '@shared/types/session-query'
 import * as Effect from 'effect/Effect'
+import { catalogSearchFilter } from './sqlite-session-catalog-search'
 import {
   authorizedSessionScope,
   decodeSessionQueryCursor,
@@ -22,7 +23,6 @@ interface ListResultRow extends SessionQuerySummaryRow {
   readonly total_count: number | null
 }
 
-const MINIMUM_TRIGRAM_SEARCH_LENGTH = 3
 const INTERRUPTED_RUN_STATUSES = [
   'interrupted',
   'interrupted-by-host-loss',
@@ -167,47 +167,6 @@ function projectPathsFilter(sql: SqlClient.SqlClient, projectPaths: readonly str
     : sql`sessions.project_path IN ${sql.in(projectPaths)}`
 }
 
-function catalogSearchFilter(sql: SqlClient.SqlClient, searchText: string | undefined) {
-  const query = searchText?.trim().toLowerCase() ?? ''
-  if (query === '') return sql.literal('TRUE')
-  if (Array.from(query).length >= MINIMUM_TRIGRAM_SEARCH_LENGTH) {
-    const ftsQuery = `"${query.replaceAll('"', '""')}"`
-    return sql`sessions.id IN (
-      SELECT session_id FROM session_catalog_search
-      WHERE session_catalog_search MATCH ${ftsQuery}
-    )`
-  }
-  const patterns = shortQueryCasings(query).map(
-    (casing) =>
-      `%${casing.replaceAll('\\', '\\\\').replaceAll('%', '\\%').replaceAll('_', '\\_')}%`,
-  )
-  return sql.or(
-    patterns.flatMap((pattern) => [
-      sql`sessions.title LIKE ${pattern} ESCAPE '\\'`,
-      sql`COALESCE(sessions.project_path, '') LIKE ${pattern} ESCAPE '\\'`,
-    ]),
-  )
-}
-
-/**
- * Every lower/upper casing of a query too short for the trigram index. LIKE folds only ASCII
- * case, so `üb` must also be tried as `Üb`, `üB`, and `ÜB` to find "Über"; the query has at
- * most two characters, so that is at most four patterns.
- */
-function shortQueryCasings(query: string) {
-  return Array.from(query).reduce<readonly string[]>(
-    (casings, character) => [
-      ...new Set(
-        casings.flatMap((casing) => [
-          `${casing}${character.toLowerCase()}`,
-          `${casing}${character.toUpperCase()}`,
-        ]),
-      ),
-    ],
-    [''],
-  )
-}
-
 function listResult(request: ListRequest, rows: readonly ListResultRow[]) {
   const page = rows.slice(0, request.query.limit)
   const last = page.at(-1)
@@ -246,7 +205,6 @@ export function listSessions(
   const hasInterruptedRun = interruptedFilter(sql, request.query.interrupted)
   const hasUnreadTerminalRun = unreadTerminalFilter(sql, request.query.unreadTerminalStatus)
   const hasProjectPath = projectPathsFilter(sql, request.query.projectPaths)
-  const searchFilter = catalogSearchFilter(sql, request.query.searchText)
   const workingPathFilter = request.query.workingPath
     ? sql`sessions.id IN (
         SELECT catalog_binding.session_id
@@ -257,6 +215,7 @@ export function listSessions(
       )`
     : sql.literal('TRUE')
   return Effect.gen(function* () {
+    const searchFilter = yield* catalogSearchFilter(sql, request.query.searchText)
     const rows = yield* sql<ListResultRow>`
       SELECT
         sessions.id AS session_id, sessions.title, sessions.project_path, sessions.archived,

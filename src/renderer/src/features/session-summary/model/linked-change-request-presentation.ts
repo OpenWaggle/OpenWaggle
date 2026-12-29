@@ -74,7 +74,7 @@ export function linkedChangeRequestSource(request: LinkedChangeRequestView) {
 }
 
 export interface LinkedChangeRequestFact {
-  readonly key: 'failed' | 'pending' | 'passed' | 'review' | 'comments'
+  readonly key: 'failed' | 'waiting' | 'pending' | 'passed' | 'review' | 'comments'
   /** The short form a narrow row shows. */
   readonly short: string
   /** The words a wide row and screen readers get. */
@@ -89,7 +89,7 @@ function plural(count: number, one: string, many: string) {
 }
 
 function checkFacts(request: LinkedChangeRequestView) {
-  const { failed, pending, passed, failedNames } = request.checks
+  const { failed, pending, waiting, passed, failedNames } = request.checks
   const facts: LinkedChangeRequestFact[] = []
   if (failed > 0) {
     const long = plural(failed, 'check failed', 'checks failed')
@@ -102,9 +102,14 @@ function checkFacts(request: LinkedChangeRequestView) {
       title: names,
     })
   }
-  if (pending > 0) {
-    const long = plural(pending, 'check running', 'checks running')
-    facts.push({ key: 'pending', short: String(pending), long, tone: 'text-warning', title: long })
+  if (waiting > 0) {
+    const long = `${plural(waiting, 'check', 'checks')} waiting for approval`
+    facts.push({ key: 'waiting', short: String(waiting), long, tone: 'text-warning', title: long })
+  }
+  const running = pending - waiting
+  if (running > 0) {
+    const long = plural(running, 'check running', 'checks running')
+    facts.push({ key: 'pending', short: String(running), long, tone: 'text-warning', title: long })
   }
   if (passed > 0) {
     const long = plural(passed, 'check passed', 'checks passed')

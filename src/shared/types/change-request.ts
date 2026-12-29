@@ -75,10 +75,17 @@ export type ChangeRequestCheckStatus =
   | 'cancelled'
   | 'unknown'
 
+/** What a `pending` check waits on a person for (`ChangeRequestCheck.waitingOn`). */
+export type ChangeRequestCheckWaitingOn =
+  | { readonly kind: 'workflow-approval'; readonly author: string | null }
+  | { readonly kind: 'environment-review'; readonly environment: string | null }
+
 export interface VcsChangeRequestCheck {
   readonly name: string
   readonly status: ChangeRequestCheckStatus
   readonly url: string | null
+  /** As on `ChangeRequestCheck`: a detail's check carries it so a link's counts can show it. */
+  readonly waitingOn?: ChangeRequestCheckWaitingOn
 }
 
 export interface VcsChangeRequestFile {

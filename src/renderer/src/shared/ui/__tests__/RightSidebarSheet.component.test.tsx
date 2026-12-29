@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { describe, expect, it, vi } from 'vitest'
 import { Button } from '../Button'
 import { Popover } from '../Popover'
@@ -16,7 +16,48 @@ function sheet(open: boolean, onOpenChange: (open: boolean) => void) {
   )
 }
 
+/** A panel that opens at one place: it moves focus to its second control as it mounts. */
+function PanelOpenedAtAPlace() {
+  const place = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    place.current?.focus()
+  }, [])
+  return (
+    <>
+      <Button>First control</Button>
+      <Button ref={place}>The place</Button>
+    </>
+  )
+}
+
 describe('RightSidebarSheet', () => {
+  // Fails when the open effect samples the opener after the panel's mount effect has moved focus
+  // inside (`!aside.contains(document.activeElement) ? document.activeElement : null`), so it keeps
+  // none and closing focuses `focusFallback`.
+  it('keeps focus its panel moved inside as it opened, and gives it back to the opener', async () => {
+    function sheetAtAPlace(open: boolean) {
+      return (
+        <>
+          <Button>Open sidebar</Button>
+          <Button ref={fallback}>Fallback</Button>
+          <RightSidebarSheet open={open} onOpenChange={vi.fn()} focusFallback={fallback}>
+            {open ? <PanelOpenedAtAPlace /> : null}
+          </RightSidebarSheet>
+        </>
+      )
+    }
+    const fallback: { current: HTMLButtonElement | null } = { current: null }
+    const view = render(sheetAtAPlace(false))
+    screen.getByRole('button', { name: 'Open sidebar' }).focus()
+
+    view.rerender(sheetAtAPlace(true))
+    await Promise.resolve()
+    expect(screen.getByRole('button', { name: 'The place' })).toHaveFocus()
+
+    view.rerender(sheetAtAPlace(false))
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Open sidebar' })).toHaveFocus())
+  })
+
   it('traps focus, handles Escape, and restores its opener on close', async () => {
     const onOpenChange = vi.fn()
     const view = render(sheet(false, onOpenChange))

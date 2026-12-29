@@ -85,8 +85,21 @@ function MethodItems({
   )
 }
 
-/** The menu's auto-merge switch: on where the host allows it and it is off, else off. */
-function AutoMergeItem({
+/**
+ * Whether auto-merge is on (true) or off (false) where the person can switch it, or null where the
+ * request offers no merge or the host or the person's permissions do not allow the switch.
+ */
+export function autoMergeSwitch(page: ChangeRequestPageDetail) {
+  if (mergeMethods(page).length === 0) return null
+  return mergeOffer(page)?.autoMergeOn ?? null
+}
+
+/**
+ * The auto-merge switch as a menu item, in the page's Merge menu and the inspector's "More
+ * actions" menu: "Merge when checks pass" while it is off, pinned to the head the person sees, and
+ * "Turn off auto-merge" while it is on.
+ */
+export function AutoMergeItem({
   autoMergeOn,
   start,
   write,

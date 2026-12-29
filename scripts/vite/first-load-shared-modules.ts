@@ -66,6 +66,7 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'types/worktree-inventory',
     'utils/automatic-worktree-removal',
     'utils/browser-preview-url',
+    'utils/change-request-search-match',
     'utils/code-point-length',
     'utils/default-model-resolution',
     'utils/logger-methods',

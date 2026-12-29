@@ -6,13 +6,26 @@ import {
 } from '@shared/types/source-control'
 
 /*
- * What an API driver says of the credential a refused request carried (ADR 0098). Only the
- * drivers read it, so it loads with them in the GitHub and TanStack Source modules and no startup
+ * What a driver says of the credential a refused request carried (ADR 0098). Only the drivers
+ * read it, so it loads with them in the GitHub, GitLab and TanStack Source modules and no startup
  * graph holds it. It repeats the page name of provider-credential-text.ts, which would otherwise
- * be a peer of both modules for one string.
+ * be a peer of those modules for one string.
  */
 
 const SETTINGS_PAGE = 'Settings > Connections > Source control'
+
+/**
+ * GitLab calls run on glab's own sign-in (ADR 0109): Settings keeps no GitLab token and picks no
+ * GitLab account, so the remedy is a glab sign-in. `account` is who glab said it is signed in as;
+ * null when it named nobody, so GitLab may have answered an anonymous caller.
+ */
+function glabHint(host: string, account: string | null) {
+  const login = `\`glab auth login --hostname ${host}\``
+  if (account === null) {
+    return `glab named no account signed in to ${host}, so GitLab may have answered an anonymous caller. Run ${login} as an account that has access.`
+  }
+  return `OpenWaggle used the glab account ${account} for ${host}. GitLab calls use glab's own sign-in, which Settings does not change: if another account has access, run ${login} as that account.`
+}
 
 /** Which credential a request carried: everything a refusal may say about it. */
 export interface ProviderCredentialUse {
@@ -36,6 +49,7 @@ export function providerCredentialAccessHint(use: ProviderCredentialUse) {
   const as = use.account === null ? '' : ` (account ${use.account})`
   return match(use.source)
     .with('cli', () => {
+      if (use.provider === 'gitlab') return glabHint(use.host, use.account)
       const account =
         use.account === null ? `the active ${cli} account` : `the ${cli} account ${use.account}`
       const fellBack =

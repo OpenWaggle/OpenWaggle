@@ -1,6 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
 import type { SessionSummary } from '@shared/types/session'
+import { findChangeRequestSearchMatch } from '@shared/utils/change-request-search-match'
 import { GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft } from 'lucide-react'
 import { useState } from 'react'
 import { useSessionPrefetchIntent } from '@/features/chat/hooks'
@@ -14,6 +15,7 @@ import { sessionRowMenuState } from '../lib/session-row-menu-state'
 import type { SidebarSessionActions } from '../model'
 import { usePinnedSessionsStore } from '../state/pinned-sessions-store'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
+import { useSidebarFilterStore } from '../state/sidebar-filter-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 import { SessionItemContextMenu } from './SessionItemContextMenu'
 import { SessionRowGlyph } from './SessionRowParts'
@@ -62,20 +64,45 @@ function changeRequestBadgeStyle(state: LinkedChangeRequestGlyph['state']) {
 }
 
 /**
- * Read-only change-request badge for combobox `role="option"` rows: never nests an interactive
- * `<button>` or `<HoverCard>` inside the option button.
+ * The request a result shows: the one the query matched, which is why the Session is listed, else
+ * the Session's main request. Null when the Session links none, or when the person hides requests
+ * on rows and none matched.
  */
-function SearchResultChangeRequestBadge({ session }: { readonly session: SessionSummary }) {
+function useShownChangeRequest(session: SessionSummary, rowsShowRequests: boolean) {
   const row = useSidebarChangeRequestStore((state) => state.rows.get(session.id))
+  const query = useSidebarFilterStore((state) => state.query)
   if (row === undefined) return null
-  const { main, count } = row
-  const badge = changeRequestBadgeStyle(main.state)
-  const prefix = main.provider === 'gitlab' ? '!' : '#'
-  const num = main.number === null ? '' : `${prefix}${String(main.number)}`
+  const matched = findChangeRequestSearchMatch(row.requests, query)
+  if (matched === null && !rowsShowRequests) return null
+  return { request: matched?.request ?? row.main, matched: matched !== null, count: row.count }
+}
+
+/**
+ * Read-only change-request badge for combobox `role="option"` rows: never nests an interactive
+ * `<button>` or `<HoverCard>` inside the option button. A request the query matched shows in place
+ * of the main one, with its title as the badge's tooltip (#702).
+ */
+function SearchResultChangeRequestBadge({
+  session,
+  rowsShowRequests,
+}: {
+  readonly session: SessionSummary
+  readonly rowsShowRequests: boolean
+}) {
+  const shown = useShownChangeRequest(session, rowsShowRequests)
+  if (shown === null) return null
+  const { request, count } = shown
+  const badge = changeRequestBadgeStyle(request.state)
+  const prefix = request.provider === 'gitlab' ? '!' : '#'
+  const num = request.number === null ? '' : `${prefix}${String(request.number)}`
   const words = [num, badge.word].filter(Boolean).join(' ')
   return (
     <span
       data-qa="sidebar-search-change-request"
+      data-matched={shown.matched ? '' : undefined}
+      title={
+        shown.matched ? [num, request.title].filter(Boolean).join(' ') || undefined : undefined
+      }
       className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-text-tertiary"
     >
       <badge.Icon aria-hidden="true" className={cn('size-3 shrink-0', badge.tone)} />
@@ -134,7 +161,10 @@ function SearchResultRowContent({
             <span className="min-w-0 truncate font-mono text-text-muted">{gitBranch}</span>
           ) : null}
         </span>
-        {prefs.showChangeRequest ? <SearchResultChangeRequestBadge session={session} /> : null}
+        <SearchResultChangeRequestBadge
+          session={session}
+          rowsShowRequests={prefs.showChangeRequest}
+        />
       </span>
       {status.isInFlight && prefs.showTint ? (
         <span aria-hidden="true" className="sidebar-card-shimmer" />

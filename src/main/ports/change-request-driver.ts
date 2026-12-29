@@ -136,6 +136,15 @@ export interface ChangeRequestDriver {
     target: ChangeRequestTarget,
     input: ChangeRequestCheckSelection,
   ) => Outcome<readonly ChangeRequestCheckRerun[]>
+  /**
+   * `approveWorkflowRuns`: approves the head's workflow runs that wait for a maintainer, so they
+   * run. Refused (`head-moved`) when the head is no longer `expectedHeadCommit`. Some runs refused
+   * while others were approved is a value whose `notice` names them.
+   */
+  readonly approveWorkflowRuns?: (
+    target: ChangeRequestTarget,
+    input: { readonly expectedHeadCommit: string },
+  ) => Outcome<null>
 
   /** `diff` */
   readonly diffFiles?: (

@@ -1,7 +1,9 @@
 import type { SessionSummary } from '@shared/types/session'
+import { isChangeRequestReferenceQuery } from '@shared/utils/change-request-search-match'
 import { codePointLength } from '@shared/utils/code-point-length'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSessionRemovalStore, withoutRemovedSessions } from '@/features/sessions/state'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import {
   hydrateSidebarSessions,
   querySidebarSearchPage,
@@ -17,9 +19,18 @@ import { useRemovedRemoteSessions } from './useRemovedRemoteSessions'
 const REMOTE_SIDEBAR_SEARCH_MINIMUM_LENGTH = 3
 const REMOTE_SIDEBAR_SEARCH_DEBOUNCE_MS = 150
 
+/** A query too short for the Host's search, unless it names a change request by number (`#7`). */
+function tooShortForHost(query: string) {
+  return (
+    codePointLength(query) < REMOTE_SIDEBAR_SEARCH_MINIMUM_LENGTH &&
+    !isChangeRequestReferenceQuery(query)
+  )
+}
+
 /**
  * Sidebar search's matches: the loaded catalog's, and Host pages of the Sessions it has not
- * loaded, which match a title or a project's folder or display name.
+ * loaded, which match a title, a project's folder or display name, or a linked change request's
+ * number or title.
  */
 export function useRemoteSidebarSessions(input: {
   readonly query: string
@@ -95,10 +106,7 @@ export function useRemoteSidebarSessions(input: {
     const requestGeneration = generation.current
     setSessions([])
     setHasMore(false)
-    if (
-      normalizedQuery === '' ||
-      codePointLength(normalizedQuery) < REMOTE_SIDEBAR_SEARCH_MINIMUM_LENGTH
-    ) {
+    if (normalizedQuery === '' || tooShortForHost(normalizedQuery)) {
       mode.current = { kind: 'none' }
       return
     }
@@ -130,6 +138,7 @@ export function useRemoteSidebarSessions(input: {
   }, [publishSearchPage, runPage])
 
   const removals = useSessionRemovalStore((state) => state.removals)
+  const requestRows = useSidebarChangeRequestStore((state) => state.rows)
 
   // The compiler memoizes this merge; it is not an identity any caller depends on.
   const visibleSessions = mergeVisibleSidebarSessions({
@@ -137,6 +146,7 @@ export function useRemoteSidebarSessions(input: {
     remoteSessions: sessions.filter((session) => !removal.removed.has(String(session.id))),
     normalizedQuery,
     projectDisplayNames: input.projectDisplayNames,
+    requestsOf: (sessionId) => requestRows.get(sessionId)?.requests ?? [],
   })
 
   return {

@@ -1,6 +1,6 @@
 import type { SessionId } from '@shared/types/brand'
 import type { LinkedChangeRequestGlyph } from '@shared/types/linked-change-request'
-import { Archive, ExternalLink } from 'lucide-react'
+import { Archive, ExternalLink, Link } from 'lucide-react'
 import { Fragment, type MouseEvent } from 'react'
 import type {
   LinkedChangeRequestView,
@@ -17,25 +17,44 @@ import {
   changeRequestSiteName,
   isPlainChangeRequestLink,
 } from '../lib/change-request-glyph'
+import {
+  askInspectorFocus,
+  type InspectorFocusTarget,
+  settleInspectorFocus,
+} from '@/features/change-request-inspector/model'
 import { sidebarSessionActions } from '@/features/sidebar/lib'
 import { useSidebarChangeRequestStore } from '@/features/sidebar/state'
-import { ChangeRequestCardDetails } from './SessionChangeRequestCardDetails'
+import { type CardPlaceOpeners, ChangeRequestCardDetails } from './SessionChangeRequestCardDetails'
 import {
   openSessionChangeRequest,
   openSessionChangeRequestOnSite,
 } from '../lib/session-change-request-destination'
 
-interface CardOpeners {
+interface CardOpeners extends CardPlaceOpeners {
   /** The title: the person's Change request open destination, the inspector by default. */
   readonly openAtDestination: (url: string) => void
   /** The number: the provider's own page, wherever web links open. */
   readonly openOnSite: (url: string) => void
+  readonly copyLink: (url: string) => void
 }
 
 function useCardOpeners(sessionId: SessionId, projectPath: string | null, onClose: () => void) {
   const host = useSidebarChangeRequestStore((state) => state.host)
   function failed(cause: unknown) {
     host?.showError(ipcFailureMessage(cause, 'Could not open this request.'))
+  }
+  // A failed check's name and the comment count open the inspector at that place, whatever the
+  // open destination says: the provider's page has no single place to land on.
+  function openInInspector(url: string, target: InspectorFocusTarget) {
+    onClose()
+    if (host === null) return
+    const request = { sessionId: String(sessionId), url, target }
+    askInspectorFocus(request)
+    host.openInApp(sessionId, url).catch((cause: unknown) => {
+      // The inspector did not open: the next time it shows this request, it opens as usual.
+      settleInspectorFocus(request)
+      failed(cause)
+    })
   }
   const openers: CardOpeners = {
     openAtDestination: (url) => {
@@ -46,6 +65,9 @@ function useCardOpeners(sessionId: SessionId, projectPath: string | null, onClos
       onClose()
       openSessionChangeRequestOnSite({ sessionId, projectPath, url }).catch(failed)
     },
+    openCheckLog: (url, checkName) => openInInspector(url, { kind: 'check-log', checkName }),
+    openUnresolvedThread: (url) => openInInspector(url, { kind: 'unresolved-thread' }),
+    copyLink: (url) => host?.copyLink(url),
   }
   return openers
 }
@@ -152,25 +174,42 @@ function ChangeRequestCardItem({
         >
           {plainLink ? <BreaksAfterSlashes address={address} /> : title}
         </Button>
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-tertiary">
+        <div className="flex min-w-0 items-start gap-1">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-text-tertiary">
+            <Button
+              variant="unstyled"
+              title={`Open on ${site}`}
+              aria-label={`${reference === '' || plainLink ? 'Open' : reference} on ${site}`}
+              onClick={() => openers.openOnSite(request.url)}
+              className="inline-flex min-h-5 min-w-0 items-center gap-1 text-accent underline-offset-2 hover:underline"
+            >
+              <span className="truncate">
+                {plainLink ? `Opens on ${site}` : reference === '' ? site : reference}
+              </span>
+              <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+            </Button>
+            {state.word === '' ? null : (
+              <span className={cn('shrink-0', state.tone)}>{state.word}</span>
+            )}
+            <ReviewWord decision={request.reviewDecision} />
+          </div>
+          {/* Its own column, so a full row of words never wraps it onto a line of its own. */}
           <Button
-            variant="unstyled"
-            title={`Open on ${site}`}
-            aria-label={`${reference === '' || plainLink ? 'Open' : reference} on ${site}`}
-            onClick={() => openers.openOnSite(request.url)}
-            className="inline-flex min-h-5 min-w-0 items-center gap-1 text-accent underline-offset-2 hover:underline"
+            variant="ghost"
+            size="icon-xs"
+            aria-label={`Copy link to ${number === '' ? address : number}`}
+            title="Copy link"
+            onClick={() => openers.copyLink(request.url)}
+            className="shrink-0 text-text-tertiary"
           >
-            <span className="truncate">
-              {plainLink ? `Opens on ${site}` : reference === '' ? site : reference}
-            </span>
-            <ExternalLink aria-hidden="true" className="size-3 shrink-0" />
+            <Link aria-hidden="true" className="size-3" />
           </Button>
-          {state.word === '' ? null : (
-            <span className={cn('shrink-0', state.tone)}>{state.word}</span>
-          )}
-          <ReviewWord decision={request.reviewDecision} />
         </div>
-        <ChangeRequestCardDetails request={request} view={view} />
+        <ChangeRequestCardDetails
+          request={request}
+          view={view}
+          openers={plainLink ? null : openers}
+        />
       </div>
     </li>
   )

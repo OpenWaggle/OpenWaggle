@@ -2,6 +2,7 @@ import type { SessionId } from '@shared/types/brand'
 import {
   CircleCheck,
   CircleDashed,
+  CirclePause,
   CircleX,
   GitMerge,
   GitPullRequest,
@@ -44,6 +45,7 @@ const GLYPHS: Readonly<Record<LinkedChangeRequestGlyphKind, LucideIcon>> = {
 
 const FACT_ICONS: Readonly<Partial<Record<LinkedChangeRequestFact['key'], LucideIcon>>> = {
   failed: CircleX,
+  waiting: CirclePause,
   pending: CircleDashed,
   passed: CircleCheck,
   comments: MessageSquare,

@@ -18,6 +18,7 @@ export const TANSTACK_SOURCE_PEER_SOURCES = [
   'src/shared/types/change-request.ts',
   'src/shared/types/change-request-driver.ts',
   'src/shared/types/change-request-hosted.ts',
+  'src/shared/types/source-control.ts',
   'src/shared/utils/git-patch-paths.ts',
   'src/shared/utils/redact.ts',
   'src/shared/utils/turn-diff-parse.ts',

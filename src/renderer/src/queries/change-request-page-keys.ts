@@ -23,6 +23,9 @@ export const changeRequestPageKeys = {
   /** The Sessions linking these request keys, sorted so one set has one key. */
   linkedSessions: (keys: readonly string[]) =>
     ['changeRequestLinkedSessions', [...new Set(keys)].sort()] as const,
+  /** The Sessions "Link to session…" found in a project for the typed text (story 21). */
+  sessionLinkChoices: (projectPath: string, searchText: string) =>
+    ['changeRequestSessionLinkChoices', projectPath, searchText] as const,
   /** A request's review draft as read against the head the window shows. */
   reviewDraft: (url: string, headCommit: string | null) =>
     ['changeRequestReviewDraft', url, headCommit] as const,

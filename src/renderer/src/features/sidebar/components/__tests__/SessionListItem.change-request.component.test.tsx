@@ -33,7 +33,7 @@ const MAIN: LinkedChangeRequestGlyph = {
   watch: null,
 }
 
-const host = { openInApp: vi.fn(async () => undefined), showError: vi.fn() }
+const host = { openInApp: vi.fn(async () => undefined), copyLink: vi.fn(), showError: vi.fn() }
 
 function linkRequest(overrides: Partial<SessionChangeRequestRow> = {}) {
   const row: SessionChangeRequestRow = {

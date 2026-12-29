@@ -1,13 +1,15 @@
 import { match } from '@openwaggle/ts-match'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import { providerCredentialAccessHint } from '../../../services/source-control/provider-credential-hint'
 import { driverFailure } from '../change-request-driver-support'
 import type { SourceApiFailure } from './source-api-failure'
 
 /*
  * TanStack Source failures as contract failures a person can act on: which credential the call
  * used and the remedy for where it came from (ADR 0098: a token saved in Settings, then
- * `SRC_TOKEN`, then the src CLI's sign-in). A write whose answer was lost says its outcome is
- * unknown, since Source may have applied it.
+ * `SRC_TOKEN`, then the src CLI's sign-in). A refusal of access (403, 404) adds what GitHub's
+ * does (`providerCredentialAccessHint`): the source, the account and how to use another. A write
+ * whose answer was lost says its outcome is unknown, since Source may have applied it.
  */
 
 export type SourceCredentialSource = 'settings' | 'environment' | 'cli'
@@ -18,6 +20,8 @@ export interface SourceCredentialUse {
   readonly source: SourceCredentialSource
   readonly account: string | null
   readonly environmentVariable?: string
+  /** For a read on the src CLI's active account: the remembered account it stood in for. */
+  readonly fellBackFrom?: string
 }
 
 const SETTINGS_PAGE = 'Settings > Connections > Source control'
@@ -46,6 +50,18 @@ export function usedCredential(use: SourceCredentialUse) {
         `OpenWaggle used ${variableOf(use)} from the Session Host's environment for ${use.host}${accountOf(use)}.`,
     )
     .exhaustive()
+}
+
+/** Which credential an access refusal used, and how to change it. */
+function accessHint(use: SourceCredentialUse) {
+  return providerCredentialAccessHint({
+    provider: 'tanstack-source',
+    host: use.host,
+    source: use.source,
+    account: use.account,
+    environmentVariable: use.source === 'environment' ? variableOf(use) : null,
+    fellBackFrom: use.fellBackFrom ?? null,
+  })
 }
 
 /** Source refused the token itself: the remedy depends on where the token came from. */
@@ -82,8 +98,8 @@ export function sourceChangeRequestFailure(
   const used = usedCredential(use)
   return match(failure.kind)
     .with('unauthenticated', () => refusedToken(use))
-    .with('forbidden', () => driverFailure('forbidden', `${failure.message} ${used}`))
-    .with('not-found', () => driverFailure('not-found', `${failure.message} ${used}`))
+    .with('forbidden', () => driverFailure('forbidden', `${failure.message} ${accessHint(use)}`))
+    .with('not-found', () => driverFailure('not-found', `${failure.message} ${accessHint(use)}`))
     .with('conflict', 'rejected', () => driverFailure('rejected', `${failure.message} ${used}`))
     .with('rate-limited', () =>
       driverFailure(

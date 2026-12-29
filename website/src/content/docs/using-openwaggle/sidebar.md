@@ -94,9 +94,9 @@ From the keyboard, **Arrange pages…** is the way to bring a page out of **More
 
 ### Search
 
-Click **Search**, or press `Cmd+F` on macOS or `Ctrl+F` on Windows and Linux, and type. The **Search** row turns into the search field. While it holds text, one list of matching sessions takes the place of **Pages**, **Pinned**, **Projects** and **Chats**. Search matches a session's title and its project's name. The best matches come first: a title that starts with what you typed, then a title with a word that starts with it, then a title that contains it, then sessions whose project's name matched. Within each of those, the most recent session comes first.
+Click **Search**, or press `Cmd+F` on macOS or `Ctrl+F` on Windows and Linux, and type. The **Search** row turns into the search field. While it holds text, one list of matching sessions takes the place of **Pages**, **Pinned**, **Projects** and **Chats**. Search matches a session's title, its project's name and the pull or merge requests it links. Type a request's number, such as `#212`, `!212` for a GitLab merge request, or just `212`, or words from its title. A request you unlinked doesn't count. The best matches come first: a session whose request has the number you typed, then a title that starts with what you typed, then a title with a word that starts with it, then a title that contains it, then sessions whose project's name or request title matched. Within each of those, the most recent session comes first.
 
-Each row names the session's project, or says **Chat** for a chat. A worker found this way names the session that started it. When nothing matches, the list says **No sessions match**.
+Each row names the session's project, or says **Chat** for a chat. A worker found this way names the session that started it. A session found by a request shows that request's number and state on its row, with its title when you point at it. When nothing matches, the list says **No sessions match**.
 
 ![Search with "the" typed, listing chats first, then sessions in jotter and OpenWaggle, with two workers named by the session that spawned them](/screenshots/sidebar-search.png)
 
@@ -106,7 +106,7 @@ While you type in the field:
 - `Enter` opens the highlighted session, or the first one when none is highlighted.
 - `Escape` clears the search and brings the sections back.
 
-With fewer than three characters, search looks only at the sessions the sidebar has already loaded. From three characters it also searches the sessions the sidebar has not loaded yet, and adds them at the end of the list as they arrive. Archived sessions are never in the list. Find them on the **Archived items** page.
+With fewer than three characters, search looks only at the sessions the sidebar has already loaded, unless you typed a request's number. From three characters it also searches the sessions the sidebar has not loaded yet, and adds them at the end of the list as they arrive. Archived sessions are never in the list. Find them on the **Archived items** page.
 
 Search never hides rows inside **Projects** or **Chats**. Those lists always show every session. OpenWaggle forgets the search and any active state chip when you quit.
 
@@ -179,7 +179,7 @@ A red dot on the glyph means the request's checks failed or a reviewer requested
 
 When idle, unpinned project sessions have merged requests, a cleanup banner appears under the project heading with a one-click **Archive** button and an **Undo** toast. You can turn off the banner or turn on automatic archiving for merged idle sessions in **Settings > Appearance > Sidebar session rows**.
 
-Point at the glyph, or press it, to open its card, **Linked to this session**. The card lists every request the session links, the main one first. Each shows its state, its review, which checks failed or how many still run, its unresolved comments, and whether OpenWaggle watches it. Click a title to open the request where your requests open, the inspector unless you changed it. Click a number to open the request on its website. When the main request merged, the card says **This session's pull request merged.** and offers **Archive session**.
+Point at the glyph, or press it, to open its card, **Linked to this session**. The card lists every request the session links, the main one first. Each shows its state, its review, which checks failed or how many still run, its unresolved comments, and whether OpenWaggle watches it. Click a title to open the request where your requests open, the inspector unless you changed it. Click a number to open the request on its website. Click a failed check's name to open the inspector on **Checks** with that check's log open, or the unresolved comments to open it on **Conversation** at the first unresolved thread. Either way the card closes and focus moves into the inspector. **Copy link** beside each request copies its address. With the keyboard, Tab moves through each request's title, number, **Copy link** and these links in order, and `Escape` closes the card and puts focus back on the glyph. When the main request merged, the card says **This session's pull request merged.** and offers **Archive session**.
 
 [Follow the session's pull requests](/docs/using-openwaggle/session-summary#follow-the-sessions-pull-requests) shows how to link and unlink them.
 

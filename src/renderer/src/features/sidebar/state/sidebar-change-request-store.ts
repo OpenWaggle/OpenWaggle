@@ -1,4 +1,5 @@
 import type { SessionId } from '@shared/types/brand'
+import type { SessionSummary } from '@shared/types/session'
 import { create } from 'zustand'
 import type { SidebarChangeRequestHost } from '@/features/change-request-links/model'
 import type { SessionChangeRequestRow } from '@/queries/linked-change-request-view'
@@ -33,15 +34,34 @@ interface SidebarChangeRequestState {
   readonly host: SidebarChangeRequestHost | null
   /** Null once a read landed: the rows say it then. */
   readonly linked: ReadonlySet<string> | null
+  /**
+   * The command palette's query while it shows one (#702). The sidebar runs its Host Session
+   * search for it (`usePaletteHostSearch`), reads the requests of the Sessions found, and lists
+   * them in `paletteFound`, where the palette finds them by those requests. The search and the read
+   * stay with the sidebar, so the palette's chunk imports neither.
+   */
+  readonly paletteQuery: string
+  readonly paletteFound: readonly SessionSummary[]
+  readonly setPaletteQuery: (query: string) => void
+  readonly setPaletteFound: (sessions: readonly SessionSummary[]) => void
   readonly setRows: (
     rows: ReadonlyMap<SessionId, SessionChangeRequestRow>,
     host: SidebarChangeRequestHost,
   ) => void
 }
 
+function sameSessions(left: readonly SessionSummary[], right: readonly SessionSummary[]) {
+  return left.length === right.length && left.every((session, at) => session.id === right[at]?.id)
+}
+
 export const useSidebarChangeRequestStore = create<SidebarChangeRequestState>((set) => ({
   rows: new Map(),
   host: null,
   linked: savedLinkedSessions(),
+  paletteQuery: '',
+  paletteFound: [],
   setRows: (rows, host) => set({ rows, host, linked: null }),
+  setPaletteQuery: (paletteQuery) => set({ paletteQuery }),
+  setPaletteFound: (paletteFound) =>
+    set((state) => (sameSessions(state.paletteFound, paletteFound) ? state : { paletteFound })),
 }))

@@ -1,3 +1,4 @@
+import type { ChangeRequestCheckWaitingOn } from '@shared/types/change-request'
 import type { ChangeRequestCheckStatus, VcsChangeRequestDetails } from '@shared/types/git'
 
 /*
@@ -5,7 +6,9 @@ import type { ChangeRequestCheckStatus, VcsChangeRequestDetails } from '@shared/
  * Only a failed or running check that branch protection requires blocks a merge: GitHub merges
  * an `UNSTABLE` pull request (a check that is not required failed), so such a check is a note.
  * A check the host said nothing about is of unknown requirement: a note beside checks it did say
- * about, and "may block" only when nothing else explains a merge the host refuses.
+ * about, and "may block" only when nothing else explains a merge the host refuses. A required check
+ * that waits on a person (an environment's reviewer) blocks until that person approves it; a
+ * workflow run that waits for approval has no checks yet, so it is a note that more may come.
  */
 
 interface BlockerCheck {
@@ -13,6 +16,8 @@ interface BlockerCheck {
   readonly status: ChangeRequestCheckStatus
   /** Absent when the host did not say whether branch protection requires it. */
   readonly required?: boolean
+  /** What a pending check waits on a person for. */
+  readonly waitingOn?: ChangeRequestCheckWaitingOn
 }
 
 interface MergeBlockerInput {
@@ -37,9 +42,10 @@ export type MergeVerdict =
 
 /**
  * What kind of thing a blocker is, which its glyph says. `blocks` needs someone to fix it: a
- * conflict, a failed required check, requested changes, a review still required, or a host's
- * refusal. `waits` clears on its own: required checks still running, or the host still working
- * out whether the request can merge. `draft` is the author's choice, not a fault.
+ * conflict, a failed required check, a required check waiting for an environment's reviewer,
+ * requested changes, a review still required, or a host's refusal. `waits` clears on its own:
+ * required checks still running, or the host still working out whether the request can merge.
+ * `draft` is the author's choice, not a fault.
  */
 export type BlockerKind = 'blocks' | 'waits' | 'draft'
 
@@ -104,18 +110,50 @@ function checkBlockers(checks: readonly BlockerCheck[]) {
   const knowsRequired = checks.some((check) => check.required !== undefined)
   if (!knowsRequired) {
     // Nothing says what is required: a failure may block, as only the host's verdict can tell.
-    return { failed: [], running: [], mayBlock: failureSentences('', checks, mayBlock) }
+    return {
+      failed: [],
+      running: [],
+      reviewed: [],
+      mayBlock: failureSentences('', checks, mayBlock),
+    }
   }
   const required = checks.filter((check) => check.required === true)
-  const running = namesWhere(required, (check) => check.status === 'pending')
+  const running = namesWhere(
+    required,
+    (check) => check.status === 'pending' && check.waitingOn === undefined,
+  )
+  const reviewed = namesWhere(
+    required,
+    (check) => check.status === 'pending' && check.waitingOn?.kind === 'environment-review',
+  )
   return {
     failed: failureSentences('required ', required),
     running:
       running.length > 0
         ? [checkSentence('required ', running, ['is still running', 'are still running'])]
         : [],
+    reviewed:
+      reviewed.length > 0
+        ? [
+            checkSentence('required ', reviewed, [
+              'waits for a reviewer to approve its environment',
+              'wait for a reviewer to approve their environments',
+            ]),
+          ]
+        : [],
     mayBlock: [],
   }
+}
+
+/** Workflow runs that wait for approval have started no check yet, so the verdict may change. */
+function approvalNotes(checks: readonly BlockerCheck[]) {
+  const runs = checks.filter((check) => check.waitingOn?.kind === 'workflow-approval').length
+  if (runs === 0) return []
+  return [
+    runs === 1
+      ? '1 workflow run waits for approval; the checks it starts are not counted yet.'
+      : `${String(runs)} workflow runs wait for approval; the checks they start are not counted yet.`,
+  ]
 }
 
 /** Failed checks that do not block: those not required, and, beside known ones, the unknown. */
@@ -184,6 +222,7 @@ export function mergeVerdict(input: MergeBlockerInput) {
       : []),
     ...checks.failed,
     ...checks.running,
+    ...checks.reviewed,
     ...reviewBlocker(details),
   ]
   // What the reads cannot name (an out-of-date branch, rules, the account's permission, a
@@ -208,7 +247,7 @@ export function mergeVerdict(input: MergeBlockerInput) {
     kind: blockers.length === 0 ? 'clear' : 'blocked',
     blockers,
     kinds: new Map(blockers.map((blocker) => [blocker, kindOf(blocker)])),
-    notes: failureNotes(input.checks, input.site),
+    notes: [...failureNotes(input.checks, input.site), ...approvalNotes(input.checks)],
   }
   return verdict
 }

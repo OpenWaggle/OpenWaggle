@@ -10,7 +10,7 @@ import { useSidebarSearchNavigation } from '../hooks/useSidebarSearchNavigation'
 import { queenWorkerAttention } from '../lib/worker-attention'
 import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
-import { LazySidebarChangeRequestReader } from './SessionRowChangeRequest'
+import { SidebarChangeRequestReads } from './SidebarChangeRequestReads'
 import { SidebarPrimaryActions, SidebarSettingsButton } from './SidebarNavigation'
 import { SidebarSearchResults } from './SidebarSearchResults'
 import { SidebarSections } from './SidebarSections'
@@ -127,10 +127,7 @@ export function Sidebar() {
         />
         <SidebarSettingsButton onOpenSettings={controller.handleOpenSettings} />
       </nav>
-      {/* One read of every listed row's change request glyph, not one per row. */}
-      <Suspense fallback={null}>
-        <LazySidebarChangeRequestReader sessions={controller.listedSessions} />
-      </Suspense>
+      <SidebarChangeRequestReads listed={controller.listedSessions} search={controller.search} />
       {standaloneSessions !== null ? (
         <Suspense fallback={null}>
           <LazySidebarAutoArchiveMergedRunner

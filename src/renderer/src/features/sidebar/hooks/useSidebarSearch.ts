@@ -6,6 +6,7 @@ import {
   normalizeSidebarSearchQuery,
   rankSidebarSearchResults,
 } from '../lib/sidebar-search-ranking'
+import { useSidebarChangeRequestStore } from '../state/sidebar-change-request-store'
 import { useSidebarFilterStore } from '../state/sidebar-filter-store'
 import { sidebarSessionMatchesText } from './remote-sidebar-session-results'
 import { useRemoteSidebarSessions } from './useRemoteSidebarSessions'
@@ -47,6 +48,8 @@ export function useSidebarSearch(input: SidebarSearchInput) {
   const setQuery = useSidebarFilterStore((s) => s.setQuery)
   const normalizedQuery = normalizeSidebarSearchQuery(query)
   const active = searchState !== null || normalizedQuery !== ''
+  const requestRows = useSidebarChangeRequestStore((s) => s.rows)
+  const requestsOf = (session: SessionSummary) => requestRows.get(session.id)?.requests ?? []
 
   const projectPaths = useMemo(
     () => [
@@ -73,11 +76,16 @@ export function useSidebarSearch(input: SidebarSearchInput) {
           (session) =>
             session.archived !== true &&
             input.stateOf(session) === searchState &&
-            sidebarSessionMatchesText(session, normalizedQuery, input.projectDisplayNames),
+            sidebarSessionMatchesText(
+              session,
+              normalizedQuery,
+              input.projectDisplayNames,
+              requestsOf(session),
+            ),
         )
 
   const key = active ? `${searchState ?? ''}\u0001${normalizedQuery}` : ''
-  const ranked = active ? rankSidebarSearchResults(candidates, normalizedQuery) : []
+  const ranked = active ? rankSidebarSearchResults(candidates, normalizedQuery, requestsOf) : []
   const [shown, setShown] = useState(NO_SHOWN_ORDER)
   const results = keepShownSearchOrder(shown.key === key ? shown.ids : [], ranked)
   const resultIds = results.map((session) => String(session.id))

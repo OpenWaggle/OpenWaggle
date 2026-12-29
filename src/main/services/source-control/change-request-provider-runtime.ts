@@ -209,6 +209,7 @@ export function tanstackSourceCredentialFor(
       ...(credential.environmentVariable === 'SRC_TOKEN'
         ? { environmentVariable: 'SRC_TOKEN' as const }
         : {}),
+      ...(credential.fellBackFrom === null ? {} : { fellBackFrom: credential.fellBackFrom }),
     }
   }
 }

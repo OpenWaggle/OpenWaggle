@@ -1,11 +1,11 @@
 import type { ChangeRequestCheck } from '@shared/types/change-request-hosted'
-import { CheckCircle2, CircleDashed, MinusCircle, XCircle } from 'lucide-react'
+import { CheckCircle2, CircleDashed, CirclePause, MinusCircle, XCircle } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import {
   type CheckGroupId,
-  checkGroupOf,
+  checkGroupOfCheck,
   checkStatusNote,
   checkTiming,
 } from '../model/change-request-check-groups'
@@ -19,6 +19,7 @@ const GROUP_ICON: Readonly<
   Record<CheckGroupId, { readonly Icon: typeof XCircle; readonly tone: string }>
 > = {
   failed: { Icon: XCircle, tone: 'text-error' },
+  waiting: { Icon: CirclePause, tone: 'text-warning' },
   running: { Icon: CircleDashed, tone: 'text-warning' },
   passed: { Icon: CheckCircle2, tone: 'text-success' },
   skipped: { Icon: MinusCircle, tone: 'text-text-tertiary' },
@@ -110,8 +111,14 @@ function logOf(check: ChangeRequestCheck, log: CheckLogSlot | undefined) {
  * not one it copied from elsewhere (`rerunnable`).
  */
 export function offersRerun(check: ChangeRequestCheck, hostReruns: boolean) {
-  const group = checkGroupOf(check.status)
-  return hostReruns && check.rerunnable !== false && group !== 'running' && group !== 'skipped'
+  const group = checkGroupOfCheck(check)
+  return (
+    hostReruns &&
+    check.rerunnable !== false &&
+    group !== 'running' &&
+    group !== 'waiting' &&
+    group !== 'skipped'
+  )
 }
 
 /** The refusal the row says: of its own re-run, else the host's reason from Re-run failed. */
@@ -127,7 +134,7 @@ export function CheckRow({
   readonly row: RowProps
 }) {
   const { url, context, now, log, paneId, rerun } = row
-  const group = checkGroupOf(check.status)
+  const group = checkGroupOfCheck(check)
   const rerunWrite = useCheckRerun(url)
   const refusal = refusalOf(rerunWrite.error, row.notRerun, check.id)
   const { Icon, tone } = GROUP_ICON[group]

@@ -126,7 +126,31 @@ export function threadsSection(activity: ChangeRequestActivity, budget: number) 
   }
 }
 
-/** Failed checks first. */
+/**
+ * What the model must know of checks that wait on a person: only a person on the host approves
+ * them, so the agent says so and waits. It has no tool that approves, and must not look for one.
+ */
+function waitingNote(checks: ChangeRequestChecks) {
+  const approvals = checks.checks.filter((check) => check.waitingOn?.kind === 'workflow-approval')
+  const reviews = checks.checks.filter((check) => check.waitingOn?.kind === 'environment-review')
+  if (approvals.length === 0 && reviews.length === 0) return {}
+  const parts = [
+    ...(approvals.length > 0
+      ? [
+          `${String(approvals.length)} workflow ${approvals.length === 1 ? 'run waits' : 'runs wait'} for a maintainer to approve ${approvals.length === 1 ? 'it' : 'them'} before ${approvals.length === 1 ? 'it runs' : 'they run'}.`,
+        ]
+      : []),
+    ...(reviews.length > 0
+      ? [
+          `${String(reviews.length)} ${reviews.length === 1 ? 'job waits' : 'jobs wait'} for a reviewer of ${reviews.length === 1 ? 'its' : 'their'} deployment environment.`,
+        ]
+      : []),
+    'Only a person approves these on the host. Tell the person which ones wait. Do not try to approve them, re-run them or push to get past them.',
+  ]
+  return { waitingForPerson: parts.join(' ') }
+}
+
+/** Failed checks first; a check that waits on a person says on what. */
 export function checksSection(checks: ChangeRequestChecks, budget: number) {
   const failedFirst = [
     ...checks.checks.filter((check) => check.status === 'failed' || check.status === 'cancelled'),
@@ -135,6 +159,7 @@ export function checksSection(checks: ChangeRequestChecks, budget: number) {
     id: check.id,
     name: check.name,
     status: check.status,
+    ...(check.waitingOn === undefined ? {} : { waitingOn: check.waitingOn }),
     ...(check.required === undefined ? {} : { required: check.required }),
     ...(check.description === undefined ? {} : { description: check.description }),
     url: check.url,
@@ -143,6 +168,7 @@ export function checksSection(checks: ChangeRequestChecks, budget: number) {
   return {
     headCommit: checks.headCommit,
     state: checks.state,
+    ...waitingNote(checks),
     checks: kept,
     ...(omitted > 0 || checks.truncated === true
       ? {

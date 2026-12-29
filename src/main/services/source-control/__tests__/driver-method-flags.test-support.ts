@@ -26,6 +26,7 @@ export const METHOD_FLAGS: Readonly<
   checks: (driver) => driver.capabilities.checks,
   checkLogs: (driver) => driver.capabilities.checkLogs,
   rerunChecks: (driver) => driver.capabilities.rerunChecks,
+  approveWorkflowRuns: (driver) => driver.capabilities.approveWorkflowRuns,
   diffFiles: (driver) => driver.capabilities.diff,
   filePatch: (driver) => driver.capabilities.diff,
   diffFilesAtCommit: (driver) => driver.capabilities.diffAtCommit,

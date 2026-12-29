@@ -8,7 +8,7 @@ import type {
 } from '@shared/types/change-request-driver'
 import { createLogger } from '../../../logger'
 import { createGitlabApi, type GlabRun } from './gitlab-api-client'
-import { gitlabFailure } from './gitlab-api-failure'
+import { accessFailure, gitlabFailure } from './gitlab-api-failure'
 import type { HostFields } from './gitlab-api-fields'
 import { fullPathOf } from './gitlab-driver-schemas'
 
@@ -40,9 +40,11 @@ export function apiFor(
 }
 
 export function projectNotFound(repository: SourceControlRepositoryIdentity) {
-  return gitlabFailure(
-    'not-found',
-    `GitLab at ${repository.host} has no project ${fullPathOf(repository)}, or the glab account cannot see it.`,
+  return accessFailure(
+    gitlabFailure(
+      'not-found',
+      `GitLab at ${repository.host} has no project ${fullPathOf(repository)}, or the account cannot see it.`,
+    ),
   )
 }
 

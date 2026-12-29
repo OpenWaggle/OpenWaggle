@@ -1,4 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query'
+import { useRef } from 'react'
 import { useChangeRequestWrite } from '@/queries/change-request-page-writes'
 import { useChangeRequestConversation } from '@/queries/change-request-reads'
 import { changeRequestQueryKeys } from '@/queries/linked-change-request-keys'
@@ -15,6 +16,7 @@ import {
   TimelineEventEntry,
 } from './ChangeRequestConversationExtras'
 import { ChangeRequestComposer } from './ChangeRequestComposer'
+import { useUnresolvedThreadLanding } from './inspector-focus-landing'
 import {
   type InspectorContext,
   providerName,
@@ -81,6 +83,9 @@ export function ChangeRequestConversationTab({
   const abilities = useChangeRequestAbilities(url)
   const queryClient = useQueryClient()
   const now = useNow()
+  const container = useRef<HTMLDivElement>(null)
+  // Asked to open at the first unresolved thread (the sidebar card's comment count).
+  useUnresolvedThreadLanding({ read: outcome !== null, container })
   const retry = () =>
     void queryClient.invalidateQueries({
       queryKey: changeRequestQueryKeys.changeRequestConversation(url),
@@ -118,7 +123,7 @@ export function ChangeRequestConversationTab({
   const entry = { url, context, abilities, site, now }
   const tally = `${counted(comments, 'comment')} · ${counted(threads, 'thread')}${threads > 0 ? `, ${String(unresolved)} unresolved` : ''}`
   return (
-    <div className="pb-4">
+    <div ref={container} className="pb-4">
       <p className="flex min-h-8 items-center px-4 text-xs text-text-tertiary">
         <span className="truncate" title={tally}>
           {tally}

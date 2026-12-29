@@ -101,9 +101,9 @@ export interface IpcLinkedChangeRequestInvokeChannelMap {
   }
   /**
    * The person writes to a request from the Pull requests page (ADR 0108). The desktop app asks
-   * the Host for the write's candidate, confirms a merge, a close or a branch deletion with a
-   * native dialog, then has the Host apply it. A merge and a review stay pinned to the head the
-   * person saw and answer `head-moved` when it moved.
+   * the Host for the write's candidate, confirms a merge, a close, a branch deletion or an approval
+   * of workflow runs with a native dialog, then has the Host apply it. A merge, an approval and a
+   * review stay pinned to the head the person saw and answer `head-moved` when it moved.
    */
   'change-requests:write': {
     args: [target: LinkedChangeRequestTarget, write: ChangeRequestWrite]

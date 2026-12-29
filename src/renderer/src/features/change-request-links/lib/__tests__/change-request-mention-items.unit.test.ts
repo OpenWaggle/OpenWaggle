@@ -35,7 +35,7 @@ function linkedView(number: number, title: string | null) {
     title,
     state: 'merged',
     draft: false,
-    checks: { state: 'unknown', passed: 0, failed: 0, pending: 0, failedNames: [] },
+    checks: { state: 'unknown', passed: 0, failed: 0, pending: 0, waiting: 0, failedNames: [] },
     reviewDecision: null,
     unresolvedCommentCount: null,
     source: 'person',

@@ -30,6 +30,7 @@ const FLAG_METHODS: readonly (readonly [ChangeRequestCapabilityFlag, readonly Op
     ['checks', ['checks']],
     ['checkLogs', ['checkLogs']],
     ['rerunChecks', ['rerunChecks']],
+    ['approveWorkflowRuns', ['approveWorkflowRuns']],
     ['diff', ['diffFiles', 'filePatch']],
     ['diffAtCommit', ['diffFilesAtCommit', 'filePatchAtCommit']],
     ['images', ['image']],

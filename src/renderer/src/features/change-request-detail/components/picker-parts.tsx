@@ -32,11 +32,14 @@ export function PickerButton({
   )
 }
 
-/** Up and Down move between the filter and the options, as a list of choices reads. */
-function moveBetweenFields(event: KeyboardEvent<HTMLInputElement>) {
+/**
+ * Up and Down move between the filter and the options, as a list of choices reads. An option is a
+ * checkbox, or a button marked `data-picker-row`.
+ */
+export function moveBetweenFields(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
   const panel = event.currentTarget.closest('[data-picker-panel]')
-  const fields = [...(panel?.querySelectorAll<HTMLInputElement>('input') ?? [])]
+  const fields = [...(panel?.querySelectorAll<HTMLElement>('input, [data-picker-row]') ?? [])]
   const current = fields.indexOf(event.currentTarget)
   const next = event.key === 'ArrowDown' ? current + 1 : current - 1
   const target = fields[Math.min(Math.max(next, 0), fields.length - 1)]
@@ -152,7 +155,7 @@ export function PickerNote({
 }
 
 /** Rows the size of the options, while they load, so the panel does not jump. */
-function PickerSkeleton({ label }: { readonly label: string }) {
+export function PickerSkeleton({ label }: { readonly label: string }) {
   return (
     <div role="status" aria-label={label}>
       {SKELETON_ROWS.map((width) => (

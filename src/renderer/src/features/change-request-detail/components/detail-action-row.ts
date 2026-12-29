@@ -1,6 +1,6 @@
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import type { ActionRow } from '../model/action-fold'
-import { hasLifecycleItems } from './DetailLifecycleMenu'
+import { hasMenuItems } from './DetailLifecycleMenu'
 import { mergeLabels } from './DetailMerge'
 import { isClosed } from './detail-work-on-words'
 import type { WorkOn } from './DetailWorkOn'
@@ -17,7 +17,7 @@ export function actionRowOf(page: ChangeRequestPageDetail, work: WorkOn, site: s
     watch: linked,
     merge: mergeLabels(page),
     host: site,
-    menu: hasLifecycleItems(page),
+    menu: hasMenuItems(page),
   }
   return row
 }

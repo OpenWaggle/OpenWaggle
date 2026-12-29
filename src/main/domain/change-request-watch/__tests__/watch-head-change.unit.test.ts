@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { WATCH_NO_CHECKS_MS } from '../watch-check-findings'
 import { WATCH_MAX_HEAD_WAITS } from '../watch-model'
 import { WATCH_HEAD_WAIT_MS } from '../watch-head-move'
 import { WATCH_POLL_MS } from '../watch-progress'
@@ -138,10 +139,11 @@ describe('a watch started soon after a push', () => {
 
     catchUp(request)
     expect((await harness.poll()).ending).toBeNull()
+    harness.advance(WATCH_NO_CHECKS_MS - 1)
     expect((await harness.poll()).ending).toBeNull()
-    expect((await harness.poll()).ending).toBeNull()
+    harness.advance(1)
     expect((await harness.poll()).ending).toBe('checks-finished')
-    expect(harness.wake()?.text).toContain('No checks ran on commit bbbbbbb')
+    expect(harness.wake()?.text).toContain('No checks started on commit bbbbbbb')
   })
 
   // QA of 51c9af6fb: a watch started 3 to 5 seconds after a push read the new head before the

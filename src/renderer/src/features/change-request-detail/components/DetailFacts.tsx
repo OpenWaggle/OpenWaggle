@@ -100,7 +100,7 @@ function Blockers({
     site: providerName(provider, detail.url),
   })
   if (verdict.kind === 'finished') return null
-  if (verdict.kind === 'clear') {
+  if (verdict.kind === 'clear' && verdict.notes.length === 0) {
     return (
       <p className="flex items-center gap-1.5 text-text-secondary">
         <MergeVerdictGlyph kind="clear" />
@@ -113,6 +113,12 @@ function Blockers({
   return (
     <div>
       <ul id={listId} className="space-y-1">
+        {verdict.kind === 'clear' ? (
+          <li className="flex min-w-0 items-center gap-1.5 text-text-secondary">
+            <MergeVerdictGlyph kind="clear" />
+            Nothing blocks a merge.
+          </li>
+        ) : null}
         {shown.map((blocker) => (
           <li key={blocker} className="flex min-w-0 gap-1.5 text-text-secondary">
             <MergeVerdictGlyph kind={verdict.kinds.get(blocker) ?? 'blocks'} className="mt-0.5" />

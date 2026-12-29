@@ -19,7 +19,11 @@ vi.mock('@/queries/linked-change-requests', () => ({
 }))
 
 vi.mock('../../lib/sidebar-change-request-open', () => ({
-  useSidebarChangeRequestHost: () => ({ openInApp: vi.fn(), showError: vi.fn() }),
+  useSidebarChangeRequestHost: () => ({
+    openInApp: vi.fn(),
+    copyLink: vi.fn(),
+    showError: vi.fn(),
+  }),
 }))
 
 function listed(...ids: string[]) {
