@@ -143,6 +143,5 @@ export function unavailableVisualizationMessage(reason: string) {
   if (reason === 'protocol-lost') {
     return 'The visualization stopped answering OpenWaggle correctly, so it was stopped.'
   }
-  if (reason === 'unresponsive') return 'The visualization stopped responding, so it was stopped.'
   return 'The visualization could not be loaded.'
 }

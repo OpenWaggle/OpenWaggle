@@ -125,7 +125,7 @@ describe('InlineVisualization load liveness: a page whose parser waits on a slow
     unsubscribe()
   })
 
-  it('is ended ten seconds after its last answer', async () => {
+  it('shows Not responding ten seconds after its last answer while keeping the frame mounted', async () => {
     const frame = await renderFrame('/repo/stalling-cdn.html', 'Stalling CDN')
     act(() => {
       dispatchBootstrap(frame)
@@ -133,16 +133,19 @@ describe('InlineVisualization load liveness: a page whose parser waits on a slow
       dispatchPong(frame)
       vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1)
     })
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
 
     act(() => {
       vi.advanceTimersByTime(1)
     })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('stopped responding')
+    expect(screen.getByTitle('Stalling CDN')).toBe(frame)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('Not responding')
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
   })
 
-  it('is ended at the overall load cap when it answers but never becomes ready', async () => {
+  it('shows Not responding at the overall load cap when it answers but never becomes ready', async () => {
     const frame = await renderFrame('/repo/never-ready.html', 'Never ready')
     act(() => {
       dispatchBootstrap(frame)
@@ -157,13 +160,15 @@ describe('InlineVisualization load liveness: a page whose parser waits on a slow
         dispatchPong(frame)
       })
     }
-    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
 
     act(() => {
       vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS)
     })
 
-    expect(screen.getByRole('alert')).toHaveTextContent('stopped responding')
+    expect(screen.getByTitle('Never ready')).toBe(frame)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('status')).toHaveTextContent('Not responding')
   })
 
   it('is not ended by the load cap once it is ready', async () => {

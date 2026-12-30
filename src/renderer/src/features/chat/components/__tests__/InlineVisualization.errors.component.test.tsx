@@ -77,66 +77,31 @@ describe('InlineVisualization errors', () => {
     for (const mock of Object.values(apiMock)) mock.mockReset()
   })
 
-  it('keeps a visualization on screen when its script throws, and shows an error badge', async () => {
-    renderVisualization()
-    const frame = await startFrame()
+  it('keeps a visualization on screen as written when its script throws, with no error badge or error text', async () => {
+    const events: InlineVisualizationDiagnosticsEvent[] = []
+    const unsubscribe = subscribeInlineVisualizationDiagnostics((event) => events.push(event))
+    try {
+      renderVisualization()
+      const frame = await startFrame()
 
-    act(() => {
-      dispatchFrameMessage(frame, frameError())
-      dispatchFrameMessage(frame, frameError({ message: 'second failure', phase: 'interaction' }))
-    })
+      act(() => {
+        dispatchFrameMessage(frame, frameError())
+        dispatchFrameMessage(frame, frameError({ message: 'second failure', phase: 'interaction' }))
+        dispatchFrameMessage(frame, { type: `${PREFIX}error-repeats`, count: 41 })
+      })
 
-    expect(screen.getByTitle(TITLE)).toBe(frame)
-    expect(screen.queryByRole('alert')).toBeNull()
-    expect(apiMock.unregisterInlineVisualizationFrame).not.toHaveBeenCalled()
-    const badge = screen.getByRole('button', { name: /2 errors/u })
-    expect(badge).toHaveTextContent('2 errors')
-    expect(badge).toHaveTextContent('second failure')
-    expect(screen.queryByRole('button', { name: /fix with agent/iu })).toBeNull()
-  })
+      expect(screen.getByTitle(TITLE)).toBe(frame)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByRole('button')).toBeNull()
+      expect(screen.queryByText(/x is not a function/u)).toBeNull()
+      expect(screen.queryByText(/second failure/u)).toBeNull()
+      expect(screen.queryByText(/error/iu)).toBeNull()
+      expect(apiMock.unregisterInlineVisualizationFrame).not.toHaveBeenCalled()
+    } finally {
+      unsubscribe()
+    }
 
-  it('lists the messages when the badge is clicked', async () => {
-    renderVisualization()
-    const frame = await startFrame()
-    act(() => {
-      dispatchFrameMessage(
-        frame,
-        frameError({
-          kind: 'load-failed',
-          message: 'Failed to load script',
-          url: 'https://cdn.example/a.js',
-        }),
-      )
-      dispatchFrameMessage(frame, frameError({ line: 7, column: 3 }))
-    })
-    expect(screen.queryByRole('list', { name: 'Visualization errors' })).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: /2 errors/u }))
-
-    const list = screen.getByRole('list', { name: 'Visualization errors' })
-    expect(list).toHaveTextContent('Failed to load script')
-    expect(list).toHaveTextContent('https://cdn.example/a.js')
-    expect(list).toHaveTextContent('x is not a function')
-    expect(list).toHaveTextContent('line 7:3')
-  })
-
-  it('counts repeats the runtime did not post', async () => {
-    renderVisualization()
-    const frame = await startFrame()
-
-    act(() => {
-      dispatchFrameMessage(frame, frameError())
-      dispatchFrameMessage(frame, { type: `${PREFIX}error-repeats`, count: 41 })
-    })
-
-    expect(screen.getByRole('button', { name: /42 errors/u })).toBeInTheDocument()
-  })
-
-  it('shows no badge for a visualization that reported no errors', async () => {
-    renderVisualization()
-    await startFrame()
-
-    expect(screen.queryByRole('button', { name: /error/u })).toBeNull()
+    expect(events.filter((event) => event.kind === 'error')).toHaveLength(2)
   })
 
   it('holds the frame height of a page that keeps chasing its own height', async () => {

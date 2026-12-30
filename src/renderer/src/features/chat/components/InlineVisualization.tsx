@@ -16,8 +16,8 @@ import { InlineVisualizationCheckStatus } from './InlineVisualizationCheckStatus
 import {
   InlineVisualizationContent,
   type InlineVisualizationRecovery,
+  InlineVisualizationUnresponsiveBar,
 } from './InlineVisualizationContent'
-import { InlineVisualizationErrorBadge } from './InlineVisualizationErrorBadge'
 import { useInlineVisualizationFocusLayer } from './use-inline-visualization-focus-layer'
 import { useInlineVisualizationFrame } from './use-inline-visualization-frame'
 import { useInlineVisualizationMountDiagnostics } from './use-inline-visualization-mount-diagnostics'
@@ -189,7 +189,7 @@ export function InlineVisualization({
     unpin,
     releaseRegistration,
   })
-  const { frameRef, height, errorReason, errorLog, handleLoad, reset } =
+  const { frameRef, height, errorReason, unresponsive, handleLoad, reset } =
     useInlineVisualizationFrame({
       interactionSessionId,
       frameUrl: registration?.frameUrl ?? null,
@@ -254,7 +254,17 @@ export function InlineVisualization({
         height={height}
         onLoad={handleLoad}
       />
-      {unavailableReason ? null : <InlineVisualizationErrorBadge log={errorLog} />}
+      {unavailableReason === null && unresponsive ? (
+        <InlineVisualizationUnresponsiveBar
+          hasSavedState={hasSavedState}
+          onReload={() => {
+            restart(false)
+          }}
+          onStartFresh={() => {
+            restart(true)
+          }}
+        />
+      ) : null}
     </VisualizationSurface>
   )
 }

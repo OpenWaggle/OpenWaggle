@@ -91,6 +91,9 @@ export function useInlineVisualizationRegistration(input: {
     registrationError,
     releaseRegistration,
     retryRegistration: () => {
+      // Unmount the previous iframe (for example a still-mounted hung frame) so Electron treats
+      // the reload as a fresh frame rather than a blocked cross-origin navigation of the old one.
+      setRegistration(null)
       setRegistrationError(null)
       setEnabled(true)
       setFrameId(globalThis.crypto.randomUUID())

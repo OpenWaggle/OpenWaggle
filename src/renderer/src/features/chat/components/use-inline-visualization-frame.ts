@@ -4,8 +4,6 @@ import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import {
   createFrameControls,
   DEFAULT_VISUALIZATION_HEIGHT,
-  EMPTY_FRAME_ERROR_LOG,
-  type InlineVisualizationFrameErrorLog,
 } from './inline-visualization-frame-controls'
 import {
   subscribeInlineVisualizationFrame,
@@ -32,7 +30,7 @@ export function useInlineVisualizationFrame(input: {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(DEFAULT_VISUALIZATION_HEIGHT)
   const [errorReason, setErrorReason] = useState<string | null>(null)
-  const [errorLog, setErrorLog] = useState<InlineVisualizationFrameErrorLog>(EMPTY_FRAME_ERROR_LOG)
+  const [unresponsive, setUnresponsive] = useState(false)
   const capabilityRef = useRef<string | null>(null)
   const brokerPendingRef = useRef(false)
   const { registrationId, instanceId, onDismiss, onUnavailable, onStateChange } = input
@@ -41,7 +39,7 @@ export function useInlineVisualizationFrame(input: {
   const [controls] = useState(() =>
     createFrameControls({ registrationId, onDismiss, onUnavailable, onStateChange }, instanceId, {
       setErrorReason,
-      setErrorLog,
+      setUnresponsive,
       setHeight,
     }),
   )
@@ -101,7 +99,6 @@ export function useInlineVisualizationFrame(input: {
         postToFrame,
         onSourceUnavailable: controls.sourceUnavailable,
         onFrameError: controls.errorReported,
-        onErrorRepeats: controls.errorRepeated,
         setHeight: controls.reportHeight,
         onDismiss: controls.onDismiss,
         scheduleStateChange: controls.scheduleStateChange,
@@ -133,9 +130,9 @@ export function useInlineVisualizationFrame(input: {
     controls.clearPendingState()
     controls.resetHeight()
     setErrorReason(null)
-    setErrorLog(EMPTY_FRAME_ERROR_LOG)
+    setUnresponsive(false)
     capabilityRef.current = null
   }
 
-  return { frameRef, height, errorReason, errorLog, handleLoad, reset }
+  return { frameRef, height, errorReason, unresponsive, handleLoad, reset }
 }
