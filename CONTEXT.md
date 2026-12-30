@@ -915,7 +915,7 @@ The durable chat-transcript surface for rendering Pi tool progress, tool results
 _Avoid_: ephemeral-only tool UI
 
 **Inline visualization**:
-The complete in-conversation capability in which an agent following the Visualize authoring contract emits a structured `visualize` content reference to an agent-authored HTML fragment and OpenWaggle presents it as interactive sandboxed transcript content. The capability spans authoring, content reference handling, storage and replay, host-provided runtime services, failure fallback, and explicit export; it is not merely an HTML renderer.
+The complete in-conversation capability in which an agent following the Visualize authoring contract emits a structured `visualize` content reference to an agent-authored HTML fragment and OpenWaggle presents it as interactive sandboxed transcript content. The page renders as written with 16px default inner padding (`data-full-bleed` opts out) and no error badge; hung frames stay mounted with a quiet "Not responding" reload line, while navigation away, protocol loss, or an unreadable source replace the frame with a fallback card. The capability spans authoring, content reference handling, storage and replay, host-provided runtime services, failure fallback, and explicit export; it is not merely an HTML renderer.
 _Avoid_: HTML attachment, workspace-file preview, extension frame, MCP App, hosted site
 
 **Visualize compatibility**:
@@ -935,7 +935,7 @@ The versioned, OpenWaggle-owned sandbox and host runtime shared by every Inline 
 _Avoid_: extension-augmented visualization sandbox, per-extension CSP
 
 **Visualization check**:
-A render of an Inline visualization source under the same rules as the transcript, outside the person's view, that reports what would go wrong: errors, failed loads, a blank result, or a frame the host would end. The producing agent runs one before it replies, and the host runs one on each new reference the agent did not already check; a failed host check gives the agent the failure to fix, a bounded number of times.
+A render of an Inline visualization source under the same rules as the transcript, outside the person's view, that reports what would go wrong: errors, failed loads, a blank result, horizontally clipped or overflowing text, visible content touching the frame edge, or a frame the host would end or mark unresponsive. The producing agent runs one before it replies, and the host runs one on each new reference the agent did not already check; a failed host check gives the agent the failure to fix, a bounded number of times.
 _Avoid_: screenshot QA, preview server, render test
 
 **Visualization focus layer**:
