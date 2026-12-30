@@ -132,6 +132,21 @@ export async function saveBrokeredVisualizationDownload(input: {
   return api.saveInlineVisualizationDownload(input)
 }
 
+export async function openVisualizationInBrowser(input: {
+  readonly sessionId: string
+  readonly sourcePath: string
+  readonly title: string
+}) {
+  return api.saveInlineVisualizationDownload({
+    openInBrowser: {
+      sessionId: input.sessionId,
+      sourcePath: input.sourcePath,
+      title: input.title,
+      theme: hostVisualizationTheme().colorScheme,
+    },
+  })
+}
+
 export function unavailableVisualizationMessage(reason: string) {
   if (reason === 'missing') return 'The visualization source file could not be found.'
   if (reason === 'too-large') return 'The visualization is too large to load safely.'
@@ -143,6 +158,5 @@ export function unavailableVisualizationMessage(reason: string) {
   if (reason === 'protocol-lost') {
     return 'The visualization stopped answering OpenWaggle correctly, so it was stopped.'
   }
-  if (reason === 'unresponsive') return 'The visualization stopped responding, so it was stopped.'
   return 'The visualization could not be loaded.'
 }

@@ -146,7 +146,7 @@ The app works out every value on your machine. Error messages, page source, file
 
 | Field | Values |
 | --- | --- |
-| `outcome` | `ok` (it rendered with no failure), `errors` (it reported failures and kept running), `ended` (the app ended its frame) or `unavailable` (its source could not be read) |
+| `outcome` | `ok` (it rendered with no failure), `errors` (it reported failures and kept running), `ended` (the app ended or marked its frame unresponsive) or `unavailable` (its source could not be read) |
 | `end_reason` | Only when `outcome` is `ended`: `navigated`, `protocol-lost` or `unresponsive` |
 | `unavailable_reason` | Only when `outcome` is `unavailable`: `invalid-path`, `missing`, `too-large`, `read-failed` or `session-missing` |
 | `failure_kinds` | Any of `script-error`, `unhandled-rejection`, `load-failed` and `request-refused` |
@@ -157,7 +157,7 @@ The app works out every value on your machine. Error messages, page source, file
 | `cdn_hosts` | The hosts it loads from, from a fixed list: `cdn.jsdelivr.net`, `fastly.jsdelivr.net`, `unpkg.com`, `esm.sh`, `esm.run`, `cdnjs.cloudflare.com`, `cdn.skypack.dev`, `ga.jspm.io`, `cdn.plot.ly`, `d3js.org`, `code.jquery.com`, `fonts.googleapis.com` and `fonts.gstatic.com`. Any other host is `other` |
 | `packages` | Known library packages named in jsDelivr `npm/`, unpkg, esm.sh and cdnjs `ajax/libs/` URLs, from a fixed list: `alpinejs`, `animejs`, `chart.js`, `d3`, `dayjs`, `echarts`, `gsap`, `highcharts`, `highlight.js`, `jquery`, `katex`, `konva`, `leaflet`, `lucide`, `lucide-static`, `maplibre-gl`, `marked`, `matter-js`, `mathjs`, `mermaid`, `moment`, `p5`, `p5.js`, `papaparse`, `plotly.js`, `plotly.js-dist`, `plotly.js-dist-min`, `prismjs`, `react`, `sortable`, `sortablejs`, `three`, `three.js`, `vega-embed`, `vue`. Any other package is `other`. The version is never sent, and a GitHub path gives no entry |
 | `provider`, `model` | The provider and model of the reply that showed it, as in `run.finished`. Sent only when the app knows the reply |
-| `skill_version` | Which version of the built-in `visualize` skill this build gives the agent: `1` or `2`. This build sends `2` |
+| `skill_version` | Which version of the built-in `visualize` skill this build gives the agent: `1`, `2` or `3`. This build sends `3` |
 
 The app sends `end_reason`, `unavailable_reason`, the lists, `provider` and `model` only when they have a value. The endpoint counts each list item on its own, so the totals never show which libraries or errors came together.
 

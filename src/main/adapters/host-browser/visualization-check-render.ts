@@ -1,6 +1,6 @@
 import type { InlineVisualizationFrameError } from '@shared/types/inline-visualization'
 import type { VisualizationCheckAppearance } from '@shared/types/inline-visualization-check'
-import type { Browser, BrowserContext, Frame, Page } from 'playwright-core'
+import type { Browser, BrowserContext, Page } from 'playwright-core'
 import type { HostnameResolver } from '../../platform/dns-lookup'
 import { sleep, within } from './visualization-check-async'
 import { startVisualizationCheckProxy } from './visualization-check-proxy'
@@ -14,12 +14,9 @@ import {
 import { type CheckServedResponse, type CheckServedSite } from './visualization-check-routing'
 import {
   pingVisualizationCheckHost,
-  probeVisualizationBoxes,
-  probeVisualizationReplacedElements,
-  probeVisualizationText,
   readVisualizationCheckHost,
-  readVisualizationHeight,
 } from './visualization-check-page-functions'
+import { probeVisualizationPaint, type VisualizationPaintProbe } from './visualization-check-paint'
 import type { CheckHostSnapshot } from '../../inline-visualization-assets/check-host/check-host'
 import { decodeCheckHostSnapshot } from './visualization-check-snapshot'
 
@@ -64,7 +61,7 @@ export interface RenderedVisualization {
   readonly appearance: VisualizationCheckAppearance
   readonly snapshot: CheckHostSnapshot | null
   /** What the frame's page shows, read when it was still running. */
-  readonly probe: { readonly painted: boolean; readonly scrollHeight: number } | null
+  readonly probe: VisualizationPaintProbe | null
   readonly requestErrors: readonly InlineVisualizationFrameError[]
   readonly screenshotBase64?: string
 }
@@ -159,24 +156,6 @@ async function proveFrameAlive(page: Page, input: RenderInput) {
   return readSnapshot(page, input.timing.callMs, input.signal)
 }
 
-async function probePaint(frame: Frame | null, callMs: number, signal?: AbortSignal) {
-  if (frame === null || signal?.aborted) return null
-  const scrollHeight = await within(callMs, frame.evaluate(readVisualizationHeight), signal)
-  if (scrollHeight === null) return null
-  const probes = [
-    probeVisualizationReplacedElements,
-    probeVisualizationText,
-    probeVisualizationBoxes,
-  ]
-  for (const probe of probes) {
-    if (signal?.aborted) return null
-    if ((await within(callMs, frame.evaluate(probe), signal)) === true) {
-      return { painted: true, scrollHeight }
-    }
-  }
-  return { painted: false, scrollHeight }
-}
-
 async function takeScreenshot(
   page: Page,
   width: number,
@@ -211,7 +190,7 @@ async function observe(page: Page, requests: RequestWatch, input: RenderInput) {
   const proven = running && !signal?.aborted ? await proveFrameAlive(page, input) : ready
   const probe =
     !signal?.aborted && proven?.endReason === null
-      ? await probePaint(frameOf(page), timing.callMs, signal)
+      ? await probeVisualizationPaint(frameOf(page), timing.callMs, signal)
       : null
   return { snapshot: proven, probe }
 }

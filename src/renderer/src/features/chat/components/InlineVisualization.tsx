@@ -1,9 +1,10 @@
 import type { SessionId } from '@shared/types/brand'
 import type { InlineVisualizationReference } from '@shared/types/inline-visualization'
 import type { JsonValue } from '@shared/types/json'
-import { Maximize2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
+import { useUIStore } from '@/shell'
 import { Button } from '@/shared/ui/Button'
 import type { VisualizationReportingSessionReader } from '../state/inline-visualization-outcome-reporter'
 import {
@@ -14,10 +15,11 @@ import {
 import { useVisualizationCheckStatus } from '../state/visualization-check-status-store'
 import { InlineVisualizationCheckStatus } from './InlineVisualizationCheckStatus'
 import {
+  InlineVisualizationActions,
   InlineVisualizationContent,
   type InlineVisualizationRecovery,
 } from './InlineVisualizationContent'
-import { InlineVisualizationErrorBadge } from './InlineVisualizationErrorBadge'
+import { openVisualizationInBrowser } from './inline-visualization-host'
 import { useInlineVisualizationFocusLayer } from './use-inline-visualization-focus-layer'
 import { useInlineVisualizationFrame } from './use-inline-visualization-frame'
 import { useInlineVisualizationMountDiagnostics } from './use-inline-visualization-mount-diagnostics'
@@ -29,36 +31,8 @@ import {
 import { useInlineVisualizationRecovery } from './use-inline-visualization-recovery'
 import { useInlineVisualizationRegistration } from './use-inline-visualization-registration'
 
-function VisualizationToolbar({
-  expanded,
-  buttonRef,
-  onToggle,
-}: {
-  readonly expanded: boolean
-  readonly buttonRef: React.RefObject<HTMLButtonElement | null>
-  readonly onToggle: () => void
-}) {
-  const label = expanded ? 'Close expanded visualization' : 'Expand visualization'
-  return (
-    <div className="sticky top-0 z-10 flex justify-end border-b border-border bg-bg-secondary/95 p-1 backdrop-blur">
-      <Button
-        ref={buttonRef}
-        variant="unstyled"
-        type="button"
-        aria-label={label}
-        title={label}
-        className="flex size-11 shrink-0 items-center justify-center rounded-md p-0 text-text-tertiary hover:bg-bg-hover hover:text-text-primary"
-        onClick={onToggle}
-      >
-        {expanded ? <X className="size-4" /> : <Maximize2 className="size-4" />}
-      </Button>
-    </div>
-  )
-}
-
 function VisualizationSurface({
   expanded,
-  mode,
   sectionRef,
   title,
   sourcePath,
@@ -66,7 +40,6 @@ function VisualizationSurface({
   children,
 }: {
   readonly expanded: boolean
-  readonly mode: InlineVisualizationReference['mode']
   readonly sectionRef: React.RefObject<HTMLElement | null>
   readonly title: string
   readonly sourcePath: string
@@ -86,9 +59,8 @@ function VisualizationSurface({
       data-visualization-path={sourcePath}
       data-visualization-focus-layer={expanded ? 'true' : undefined}
       className={cn(
-        'inline-visualization-surface overflow-hidden bg-bg-secondary p-0 text-text-primary',
-        !expanded && 'relative left-1/2 mx-0 my-3 -translate-x-1/2 rounded-lg border border-border',
-        !expanded && mode === 'wide' && 'inline-visualization-wide',
+        'text-text-primary',
+        !expanded && 'group/visualization relative my-3 w-full',
         expanded &&
           'inline-visualization-expanded fixed inset-0 z-[80] m-0 flex h-dvh w-screen max-w-none items-center justify-center overflow-hidden rounded-none border-0 p-3 sm:p-6',
       )}
@@ -110,7 +82,6 @@ function VisualizationSurface({
           !expanded && 'contents',
           expanded &&
             'inline-visualization-dialog relative z-10 flex flex-col overflow-auto rounded-xl border border-border bg-bg shadow-2xl',
-          expanded && mode === 'wide' && 'inline-visualization-dialog-wide',
         )}
       >
         {children}
@@ -143,6 +114,24 @@ function recoveryOf(
       restart(true)
     },
   } satisfies InlineVisualizationRecovery
+}
+
+function useOpenInBrowserAction(sessionId: SessionId, sourcePath: string, title: string) {
+  const [openingInBrowser, setOpeningInBrowser] = useState(false)
+  const openInBrowser = () => {
+    if (openingInBrowser) return
+    setOpeningInBrowser(true)
+    void openVisualizationInBrowser({ sessionId, sourcePath, title })
+      .catch((error: unknown) => {
+        useUIStore
+          .getState()
+          .showToast(`Couldn't open visualization in browser: ${ipcErrorMessage(error)}`)
+      })
+      .finally(() => {
+        setOpeningInBrowser(false)
+      })
+  }
+  return { openingInBrowser, openInBrowser }
 }
 
 export function InlineVisualization({
@@ -189,16 +178,15 @@ export function InlineVisualization({
     unpin,
     releaseRegistration,
   })
-  const { frameRef, height, errorReason, errorLog, handleLoad, reset } =
-    useInlineVisualizationFrame({
-      interactionSessionId,
-      frameUrl: registration?.frameUrl ?? null,
-      registrationId: registration?.registrationId ?? null,
-      instanceId: stateInstanceId,
-      onDismiss: dismiss,
-      onUnavailable: handleUnavailable,
-      onStateChange: handleStateChange,
-    })
+  const { frameRef, height, errorReason, handleLoad, reset } = useInlineVisualizationFrame({
+    interactionSessionId,
+    frameUrl: registration?.frameUrl ?? null,
+    registrationId: registration?.registrationId ?? null,
+    instanceId: stateInstanceId,
+    onDismiss: dismiss,
+    onUnavailable: handleUnavailable,
+    onStateChange: handleStateChange,
+  })
 
   useInlineVisualizationMountDiagnostics({
     instanceId: stateInstanceId,
@@ -207,54 +195,61 @@ export function InlineVisualization({
     registrationFailed: registrationError !== null,
     ...(readSession ? { readSession } : {}),
   })
-
   useEffect(() => {
     if (stateScope.length > 0) clearInlineVisualizationState(stateInstanceId)
     return () => clearInlineVisualizationState(stateInstanceId)
   }, [stateInstanceId, stateScope])
-
   useInlineVisualizationEngagement({
     frameRegistered: registration !== null,
     frameRef,
     onEngage: pin,
   })
-
   useInlineVisualizationModal({ expanded, sectionRef, closeButtonRef, onDismiss: dismiss })
 
+  const { openingInBrowser, openInBrowser } = useOpenInBrowserAction(
+    sessionId,
+    reference.path,
+    title,
+  )
   const restart = (fresh: boolean) => {
     prepareRestart(fresh)
     reset()
     retryRegistration()
   }
   const unavailableReason = errorReason ?? (registrationError ? 'read-failed' : null)
+  const canOpenInBrowser = unavailableReason === null && registration !== null
 
   return (
     <VisualizationSurface
       expanded={expanded}
-      mode={reference.mode}
       sectionRef={sectionRef}
       title={title}
       sourcePath={reference.path}
       onDismiss={dismiss}
     >
-      {reference.mode === 'wide' ? (
-        <VisualizationToolbar
+      {expanded || canOpenInBrowser ? (
+        <InlineVisualizationActions
           expanded={expanded}
+          title={title}
+          canOpenInBrowser={canOpenInBrowser}
+          openingInBrowser={openingInBrowser}
           buttonRef={closeButtonRef}
-          onToggle={expanded ? dismiss : expand}
+          onToggleExpand={expanded ? dismiss : expand}
+          onOpenInBrowser={openInBrowser}
         />
       ) : null}
       <InlineVisualizationCheckStatus status={checkStatus} />
-      <InlineVisualizationContent
-        registration={registration}
-        recovery={recoveryOf(unavailableReason, hasSavedState, restart)}
-        frameRef={frameRef}
-        title={title}
-        mode={reference.mode}
-        height={height}
-        onLoad={handleLoad}
-      />
-      {unavailableReason ? null : <InlineVisualizationErrorBadge log={errorLog} />}
+      <div className={expanded ? 'p-4' : 'contents'}>
+        <InlineVisualizationContent
+          registration={registration}
+          recovery={recoveryOf(unavailableReason, hasSavedState, restart)}
+          frameRef={frameRef}
+          title={title}
+          mode={reference.mode}
+          height={height}
+          onLoad={handleLoad}
+        />
+      </div>
     </VisualizationSurface>
   )
 }

@@ -19,7 +19,7 @@ To make sure the agent uses the skill, type `/visualize` in the message box and 
 
 The visualization appears in the reply, where the agent put it. For that request in the jotter project, it is a chart of upload retries by status, before and after the fix:
 
-![A wide chart in the agent's reply comparing the jotter project's upload retries by status before and after a fix](/screenshots/visualization-inline.png)
+![A chart in the agent's reply comparing the jotter project's upload retries by status before and after a fix](/screenshots/visualization-inline.png)
 
 The agent doesn't draw a visualization for everything:
 
@@ -46,11 +46,15 @@ When you do send a message, OpenWaggle includes the state of the one visualizati
 
 ### Open it large
 
-A visualization made for a wide layout, such as a full app mockup or several charts side by side, has an **Expand visualization** button at its top right. In the conversation it is up to 1,024 pixels wide, and the button opens it over the whole window:
+Visualizations render borderless at the width of the chat transcript. Hover over any visualization to reveal two buttons at its top right:
 
-![The same retry chart opened over the window with Expand visualization, with its close button in the corner](/screenshots/visualization-expanded.png)
+- **Expand visualization** opens the same live visualization over the whole window without losing your place or choices:
 
-To close it, click × in the corner, press `Escape`, or click outside it. Visualizations at the normal width have no expand button.
+![The same retry chart opened over the window with Expand visualization, showing its title, Open in browser, and close buttons](/screenshots/visualization-expanded.png)
+
+- **Open in browser** wraps the visualization into a standalone HTML page and opens it in your default browser so you can inspect it full screen.
+
+To close the expanded view, click × in the corner, press `Escape`, or click outside it.
 
 ### Scroll away and come back
 
@@ -115,16 +119,20 @@ A visualization runs in a sandboxed frame, in a process of its own, apart from t
 
 It can use the public web over `https`. Its code may load scripts, styles, fonts, images, media, workers and embedded frames from any `https` site, and it may fetch data from `https` and `wss` addresses. Loading a chart library or font, or fetching data, contacts that site, the same as a web page would.
 
-OpenWaggle blocks everything else. A visualization's own code can't use plain `http` or `ws`, and it, and any page embedded in it, can't reach your computer or your local network. That covers `localhost`, names ending in `.local`, and loopback, private and link-local addresses such as `127.0.0.1`, `192.168.1.1` and `10.0.0.1`. OpenWaggle looks up the site's address before the request, so a public name that points to a local address is blocked too. An embedded `https` page follows its own site's rules, so it can still load plain `http` content from public sites. These checks don't cover every browser feature: a lookup that changes between OpenWaggle's check and the browser's own, and WebRTC and WebTransport connections, can still get past them.
+OpenWaggle blocks everything else. A visualization's own code can't use plain `http` or `ws`, and it, and any page embedded in it, can't reach your computer or your local network while it runs in OpenWaggle. That covers `localhost`, names ending in `.local`, and loopback, private and link-local addresses such as `127.0.0.1`, `192.168.1.1` and `10.0.0.1`. OpenWaggle looks up the site's address before the request, so a public name that points to a local address is blocked too. An embedded `https` page follows its own site's rules, so it can still load plain `http` content from public sites. These checks don't cover every browser feature: a lookup that changes between OpenWaggle's check and the browser's own, and WebRTC and WebTransport connections, can still get past them.
 
-A script error doesn't stop a visualization. It stays on screen, and an error badge appears under it with the number of errors and the latest message. Select the badge to read them all. The badge counts uncaught errors, rejected promises, scripts, styles and images that failed to load, and requests OpenWaggle refused. Chromium's harmless `ResizeObserver loop` warning isn't counted. The badge doesn't ask the agent to fix anything, and neither does an error that happens while you use a visualization.
+The local-network block doesn't apply to **Open in browser**. That page runs in your own browser, outside OpenWaggle, with the same `https`-only rules but without OpenWaggle's check of local addresses, so it could reach a local service that answers over `https`. Your browser also applies its own cookie rules to requests that page sends to public sites, so it may send your logins there. It opens only when you click the button.
 
-OpenWaggle stops a visualization only when its page navigates away, when it stops answering OpenWaggle correctly, or when it doesn't respond for about 10 seconds. A page that is still loading a slow script keeps answering, so it gets up to a minute to finish. A visualization that can't load or stops shows why, for example **The visualization source file could not be found.** or **The visualization stopped responding, so it was stopped.**, with a **Retry visualization** button. Retrying brings back the choices the visualization last reported. **Start fresh** loads it without them.
+A script error doesn't stop a visualization, and OpenWaggle doesn't show error banners or error text under it. The page stays on screen as written, and an error while you use a visualization never starts a run.
+
+If a visualization doesn't respond for about 10 seconds, OpenWaggle keeps whatever it last drew on screen with no extra banner underneath. A page that is still loading a slow script keeps answering, so it gets up to a minute to finish.
+
+OpenWaggle replaces a visualization with a fallback message only when its source file can't be read, when the page navigates away, or when it stops answering OpenWaggle correctly, for example **The visualization source file could not be found.**. That card offers **Retry visualization**, and **Start fresh** when saved choices exist.
 
 ## Automatic check after a reply
 
 After a reply, OpenWaggle checks each visualization in it that the agent didn't already check. It loads the file in a browser it runs in the background, with the same limits as the chat, and **Checking…** shows over the visualization until it finishes. A clean result changes nothing.
 
-If the check finds a real failure, OpenWaggle asks the agent to fix the file. A real failure is an uncaught error, a script that didn't load, a blank page, or a page OpenWaggle would stop. **Fixing…** shows over the visualization until the agent replies, and the conversation gets a short notice such as **Visualization check failed: Revenue chart**. The request is a follow-up that OpenWaggle writes, not something you typed, and it runs with your session's permissions like any follow-up. If the agent is busy or the queue is paused, it waits its turn.
+If the check finds a real failure, OpenWaggle asks the agent to fix the file. A real failure is an uncaught error, a script that didn't load, a blank page, text that overflows or is clipped horizontally, or a page OpenWaggle would stop or mark unresponsive. **Fixing…** shows over the visualization until the agent replies, and the conversation gets a short notice such as **Visualization check failed: Revenue chart**. The request is a follow-up that OpenWaggle writes, not something you typed, and it runs with your session's permissions like any follow-up. If the agent is busy or the queue is paused, it waits its turn.
 
-OpenWaggle asks at most twice for one reply, and a new message from you starts the count again. After that the visualization stays on screen with its error badge.
+OpenWaggle asks at most twice for one reply, and a new message from you starts the count again. After that the visualization stays on screen as written.

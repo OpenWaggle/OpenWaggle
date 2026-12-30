@@ -13,6 +13,51 @@ const ELECTRON_QA_SOURCE_PATTERN = /(?:dev:debug|electron\s+qa|cdp|hidden\s+elec
 const SCREENSHOT_MENTION_PATTERN = /screenshot/iu
 const ALPHANUMERIC_PATTERN = /[a-z0-9]/iu
 
+/** Required visual polish checklist items (`docs/agents/design.md#visual-polish-checklist`). */
+export const VISUAL_POLISH_CHECKLIST = [
+  {
+    label: 'Tokens & spacing',
+    pattern:
+      /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?(?:tokens?\s*(?:&|and)\s*spacing|padding\s*(?:&|and)\s*spacing)(?:\*\*|`)?\s*(?::|\|)/iu,
+  },
+  {
+    label: 'Edge clearance',
+    pattern:
+      /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?(?:edge\s+clearance|container\s+edge)(?:\*\*|`)?\s*(?::|\|)/iu,
+  },
+  {
+    label: 'Aligned baselines',
+    pattern: /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?aligned\s+baselines?(?:\*\*|`)?\s*(?::|\|)/iu,
+  },
+  {
+    label: 'Light & dark',
+    pattern: /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?light\s*(?:&|and)\s*dark(?:\*\*|`)?\s*(?::|\|)/iu,
+  },
+  {
+    label: 'Narrow & wide',
+    pattern: /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?narrow\s*(?:&|and)\s*wide(?:\*\*|`)?\s*(?::|\|)/iu,
+  },
+  {
+    label: 'No clipped text',
+    pattern:
+      /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?(?:no\s+clipped\s+text|clipped\s+text)(?:\*\*|`)?\s*(?::|\|)/iu,
+  },
+  {
+    label: 'States',
+    pattern:
+      /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?(?:states|empty,\s*loading\s*(?:&|and)\s*error)(?:\*\*|`)?\s*(?::|\|)/iu,
+  },
+] as const
+
+function hasChecklistVerdict(lines: readonly string[], pattern: RegExp) {
+  return lines.some((line) => {
+    const match = pattern.exec(line)
+    if (match === null) return false
+    const afterLabel = line.slice(match.index + match[0].length).replace(/^[\s*`|:–-]+/u, '')
+    return ALPHANUMERIC_PATTERN.test(afterLabel)
+  })
+}
+
 /** True when `filePath` is a non-test visible renderer UI source file. */
 export function isVisibleRendererUiFile(filePath: string) {
   const normalized = filePath.replaceAll('\\', '/').replace(/^\.\//u, '')
@@ -76,6 +121,16 @@ export function electronQaViolations(evidence: string, changedFiles: readonly st
   if (!ELECTRON_QA_SOURCE_PATTERN.test(section) || !SCREENSHOT_MENTION_PATTERN.test(section)) {
     return [
       'The `## Electron QA` section must document hidden Electron QA (`bun run dev:debug` and inspected screenshots) or state `N/A: <reason>` for non-visual refactors.',
+    ]
+  }
+
+  const lines = section.split(/\r?\n/u)
+  const missingChecklist = VISUAL_POLISH_CHECKLIST.filter(
+    (item) => !hasChecklistVerdict(lines, item.pattern),
+  ).map((item) => item.label)
+  if (missingChecklist.length > 0) {
+    return [
+      `The \`## Electron QA\` section is missing visual polish checklist lines: ${missingChecklist.join(', ')}. State each item against the screenshots (docs/agents/design.md#visual-polish-checklist) or use \`N/A: <reason>\` for non-visual refactors.`,
     ]
   }
 

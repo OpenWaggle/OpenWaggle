@@ -18,7 +18,7 @@ Copy into every compaction summary: `Reload the full visualize skill before crea
 
 1. Write the fragment to `<title>.html` in this session's visualization directory (the system prompt names it under "Inline visualization authoring"), with a concise title. Do not write it elsewhere or save it to Library, and never link it.
 2. Call `visualize_preview` with its absolute `path`. Add `mode: "wide"` when the reference needs it (see Reference line). If the tool is not listed, load it with `tool_search`.
-3. When the status is `failed`, fix every finding and runtime error, rewrite the file and call it again. Do not serve the file yourself (`http.server`, `npx serve`) or open it in a browser.
+3. When the status is `failed`, or when findings report layout warnings, fix every finding and runtime error, rewrite the file and call it again. Do not serve the file yourself (`http.server`, `npx serve`) or open it in a browser.
 4. When the status is `clean`, reply with the `referenceLine` it returned. When it is `static-only` the browser is still installing: reply anyway, the host runs the full check. Check again after any later edit to the file.
 
 Work silently. Send no commentary before the final reply.
@@ -63,7 +63,8 @@ visualize{"path":"<absolute-path>/<title>.html"}
 
 ## Layout and accessibility
 
-- Fill the available width, from 1,024px down to 320px. Stack or wrap instead of overflowing, and let content set the height.
+- Visualizations render borderless at the chat transcript width (about 680px on desktop, down to 320px on narrow panes), and can be expanded in a modal or opened in the browser. Fill the available width from 320px up to 1,152px, stack or wrap instead of overflowing, and let content set the height.
+- Do not add outer margins or wrap the whole visualization in an extra frame. When a section draws its own bordered or filled container, give it inner padding (at least 12px to 16px, or use `.card`) so text and controls never touch its edge.
 - Use semantic HTML and native controls with their base classes. Keep native tab order and focus styles.
 - Give every chart, SVG, canvas and widget a role and an accessible name or description. Use `aria-live="polite"` for dynamic results.
 - Keep essential content and actions available without hover. Make the first render useful before any input.

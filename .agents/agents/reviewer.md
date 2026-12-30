@@ -58,10 +58,11 @@ When the diff touches `src/renderer/src/`:
 - **ADR 0021 / ADR 0105 colour roles:** Never repurpose semantic status colours (`text-success`,
   `text-warning`, `text-error`, `text-info-text`) or brand amber accents (`text-accent`,
   `bg-accent-fill`) for syntax tokens or passive metadata badges.
+- **Visual polish (`docs/agents/design.md#visual-polish-checklist`):** On visible UI changes, check padding and spacing from design tokens, edge clearance (nothing flush against a container border), aligned baselines, Light and Dark appearance, narrow and wide widths (wrapping/fluidity), no clipped text, and consistent empty, loading and error states.
 - **Electron QA screenshot evidence:** On visible renderer UI diffs (`features/**/components/**` or
-  `shared/ui/**`, excluding tests), confirm hidden Electron QA (`bun run dev:debug`) and screenshot
-  inspection (or a justified `N/A: <reason>` for non-visual refactors) are documented before the PR
-  leaves draft.
+  `shared/ui/**`, excluding tests), confirm hidden Electron QA (`bun run dev:debug`), screenshot
+  inspection, and all visual polish checklist items (or a justified `N/A: <reason>` for non-visual
+  refactors) are documented before the PR leaves draft.
 
 ## Report
 

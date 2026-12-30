@@ -33,6 +33,7 @@ describe('the Visualization check, on the Host headless browser', () => {
         referenceLine: 'visualize{"path":"/work/plain-svg.html"}',
       })
       expect(result.wouldEnd).toBeUndefined()
+      expect(codes(result)).not.toContain('content-near-edge')
       expect(
         result.renders.map((render) => `${render.appearance}-${String(render.width)}`),
       ).toEqual(['light-360', 'light-736', 'light-1024', 'dark-360', 'dark-736', 'dark-1024'])
@@ -71,6 +72,7 @@ describe('the Visualization check, on the Host headless browser', () => {
       expect(result.errors).toEqual([])
       expect(result.status).toBe('clean')
       expect(result.wouldEnd).toBeUndefined()
+      expect(codes(result)).not.toContain('content-near-edge')
       expect(result.renders[0]?.contentHeight).toBeGreaterThan(8)
     },
     TEST_TIMEOUT_MS,
@@ -90,6 +92,7 @@ describe('the Visualization check, on the Host headless browser', () => {
         }),
       ])
       expect(result.wouldEnd).toBeUndefined()
+      expect(codes(result)).not.toContain('content-near-edge')
       expect(result.referenceLine).toBeUndefined()
       expect(result.renders[0]?.screenshotBase64).toBeDefined()
     },
@@ -120,6 +123,67 @@ describe('the Visualization check, on the Host headless browser', () => {
       expect(result.status).toBe('failed')
       expect(codes(result)).toContain('viewport-height-unit')
       expect(result.renders).toHaveLength(1)
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'keeps borderless fragments clean and warns when text or controls touch a bordered container edge',
+    async () => {
+      const borderless = await check('borderless', '<div>Aligned with transcript prose</div>')
+      const paddedCard = await check(
+        'padded-card',
+        '<div class="card"><p style="margin:0">Padded inside its own card</p></div>',
+      )
+      const flush = await check('edge-flush', fixture('s16-edge-flush'))
+      const fullBleedMap = await check('full-bleed-map', fixture('s18-full-bleed-map'))
+
+      expect(borderless.status).toBe('clean')
+      expect(codes(borderless)).not.toContain('content-near-edge')
+      expect(paddedCard.status).toBe('clean')
+      expect(codes(paddedCard)).not.toContain('content-near-edge')
+      expect(flush.status).toBe('clean')
+      expect(flush.findings).toContainEqual(
+        expect.objectContaining({ severity: 'warning', code: 'content-near-edge' }),
+      )
+      expect(fullBleedMap.status).toBe('clean')
+      expect(codes(fullBleedMap)).not.toContain('content-near-edge')
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'fails when visible text is clipped horizontally or overflows the frame, and exempts ellipsis and scroll containers',
+    async () => {
+      const clipped = await check('clipped-text', fixture('s17-horizontal-text-overflow'))
+      expect(clipped.status).toBe('failed')
+      expect(clipped.findings).toContainEqual(
+        expect.objectContaining({ severity: 'failure', code: 'horizontal-text-overflow' }),
+      )
+      expect(clipped.referenceLine).toBeUndefined()
+
+      const frameOverflow = await check(
+        'frame-overflow-text',
+        '<div style="white-space:nowrap;font-size:16px">This single uncontained heading line extends well past a narrow 360px frame without wrapping or scrolling</div>',
+      )
+      expect(frameOverflow.status).toBe('failed')
+      expect(frameOverflow.findings).toContainEqual(
+        expect.objectContaining({ severity: 'failure', code: 'horizontal-text-overflow' }),
+      )
+
+      const ellipsized = await check(
+        'ellipsized-text',
+        `<div style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${'Long_filename_segment_'.repeat(30)}</div>`,
+      )
+      expect(ellipsized.status).toBe('clean')
+      expect(codes(ellipsized)).not.toContain('horizontal-text-overflow')
+
+      const scrollableTable = await check(
+        'scrollable-table',
+        '<div class="table-responsive" style="overflow-x:auto"><table><tr><td style="white-space:nowrap">Column A value with plenty of horizontal width</td><td style="white-space:nowrap">Column B value with plenty of horizontal width</td><td style="white-space:nowrap">Column C value with plenty of horizontal width</td></tr></table></div>',
+      )
+      expect(scrollableTable.status).toBe('clean')
+      expect(codes(scrollableTable)).not.toContain('horizontal-text-overflow')
     },
     TEST_TIMEOUT_MS,
   )

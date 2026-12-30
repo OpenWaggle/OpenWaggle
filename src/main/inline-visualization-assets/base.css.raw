@@ -157,7 +157,7 @@ html > body {
   );
 
   margin: 0;
-  padding: var(--visualize-paint-gutter, 0px);
+  padding: 0;
   color: var(--foreground);
   background: transparent !important;
   font-family: var(--font-sans) !important;
