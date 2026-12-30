@@ -8,8 +8,8 @@ import type { UsageStatisticsFieldSpec } from './contract'
 
 /**
  * What one shown Inline visualization went through (ADR 0111): `ok` (ready, nothing failed),
- * `errors` (it kept running and reported failures), `ended` (the host ended its frame) or
- * `unavailable` (its source could not be read).
+ * `errors` (it kept running and reported failures), `ended` (the host ended or marked its frame
+ * unresponsive) or `unavailable` (its source could not be read).
  */
 export const USAGE_STATISTICS_VISUALIZATION_OUTCOMES = [
   'ok',

@@ -33,6 +33,7 @@ describe('the Visualization check, on the Host headless browser', () => {
         referenceLine: 'visualize{"path":"/work/plain-svg.html"}',
       })
       expect(result.wouldEnd).toBeUndefined()
+      expect(codes(result)).not.toContain('content-near-edge')
       expect(
         result.renders.map((render) => `${render.appearance}-${String(render.width)}`),
       ).toEqual(['light-360', 'light-736', 'light-1024', 'dark-360', 'dark-736', 'dark-1024'])
@@ -71,6 +72,7 @@ describe('the Visualization check, on the Host headless browser', () => {
       expect(result.errors).toEqual([])
       expect(result.status).toBe('clean')
       expect(result.wouldEnd).toBeUndefined()
+      expect(codes(result)).not.toContain('content-near-edge')
       expect(result.renders[0]?.contentHeight).toBeGreaterThan(8)
     },
     TEST_TIMEOUT_MS,
@@ -90,6 +92,7 @@ describe('the Visualization check, on the Host headless browser', () => {
         }),
       ])
       expect(result.wouldEnd).toBeUndefined()
+      expect(codes(result)).not.toContain('content-near-edge')
       expect(result.referenceLine).toBeUndefined()
       expect(result.renders[0]?.screenshotBase64).toBeDefined()
     },
@@ -125,17 +128,28 @@ describe('the Visualization check, on the Host headless browser', () => {
   )
 
   it(
-    'warns when visible content sits flush against the frame edge, and allows full-bleed graphics with padded text',
+    'applies default 16px padding, supports data-full-bleed opt-out, and warns when visible content sits flush against the frame edge',
     async () => {
+      const defaultPadded = await check('default-padded', '<div>Padded by host base CSS</div>')
       const flush = await check('edge-flush', fixture('s16-edge-flush'))
-      const fullBleed = await check('full-bleed-map', fixture('s18-full-bleed-map'))
+      const fullBleedMap = await check('full-bleed-map', fixture('s18-full-bleed-map'))
+      const fullBleedFlushText = await check(
+        'full-bleed-flush-text',
+        '<div data-full-bleed>Text sitting at the edge when full-bleed removes body padding</div>',
+      )
 
+      expect(defaultPadded.status).toBe('clean')
+      expect(codes(defaultPadded)).not.toContain('content-near-edge')
       expect(flush.status).toBe('clean')
       expect(flush.findings).toContainEqual(
         expect.objectContaining({ severity: 'warning', code: 'content-near-edge' }),
       )
-      expect(fullBleed.status).toBe('clean')
-      expect(codes(fullBleed)).not.toContain('content-near-edge')
+      expect(fullBleedMap.status).toBe('clean')
+      expect(codes(fullBleedMap)).not.toContain('content-near-edge')
+      expect(fullBleedFlushText.status).toBe('clean')
+      expect(fullBleedFlushText.findings).toContainEqual(
+        expect.objectContaining({ severity: 'warning', code: 'content-near-edge' }),
+      )
     },
     TEST_TIMEOUT_MS,
   )
