@@ -80,5 +80,16 @@ describe('resolveMessageSenderOrigin', () => {
     if (transportDecoded.success) {
       expect(transportDecoded.data.sender).toEqual(sender)
     }
+
+    const oversized = resolveMessageSenderOrigin({
+      callerId: 'session-agent:worker-1:run-2',
+      senderSession: { title: 'x'.repeat(200), isWorker: true },
+    })
+    expect(oversized?.label).toHaveLength(120)
+    expect(
+      safeDecodeUnknown(messageMetadataSchema, {
+        sender: { kind: 'worker', label: 'x'.repeat(200) },
+      }).success,
+    ).toBe(false)
   })
 })
