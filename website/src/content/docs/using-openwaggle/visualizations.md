@@ -46,11 +46,15 @@ When you do send a message, OpenWaggle includes the state of the one visualizati
 
 ### Open it large
 
-A visualization made for a wide layout, such as a full app mockup or several charts side by side, has an **Expand visualization** button at its top right. In the conversation it is up to 1,024 pixels wide, and the button opens it over the whole window:
+Visualizations render borderless at the width of the chat transcript. Hover over any visualization to reveal two buttons at its top right:
+
+- **Expand visualization** opens the same live visualization over the whole window without losing your place or choices:
 
 ![The same retry chart opened over the window with Expand visualization, with its close button in the corner](/screenshots/visualization-expanded.png)
 
-To close it, click × in the corner, press `Escape`, or click outside it. Visualizations at the normal width have no expand button.
+- **Open in browser** wraps the visualization into a standalone HTML page and opens it in your default browser so you can inspect it full screen.
+
+To close the expanded view, click × in the corner, press `Escape`, or click outside it.
 
 ### Scroll away and come back
 
@@ -119,7 +123,7 @@ OpenWaggle blocks everything else. A visualization's own code can't use plain `h
 
 A script error doesn't stop a visualization, and OpenWaggle doesn't show error banners or error text under it. The page stays on screen as written, and an error while you use a visualization never starts a run.
 
-If a visualization doesn't respond for about 10 seconds, OpenWaggle keeps whatever it last drew on screen and shows a quiet **Not responding** line with **Reload** under it. A page that is still loading a slow script keeps answering, so it gets up to a minute to finish. **Reload** brings back the choices the visualization last reported, and **Start fresh** appears beside it when saved choices exist so you can load it without them.
+If a visualization doesn't respond for about 10 seconds, OpenWaggle keeps whatever it last drew on screen with no extra banner underneath. A page that is still loading a slow script keeps answering, so it gets up to a minute to finish.
 
 OpenWaggle replaces a visualization with a fallback message only when its source file can't be read, when the page navigates away, or when it stops answering OpenWaggle correctly, for example **The visualization source file could not be found.**. That card offers **Retry visualization**, and **Start fresh** when saved choices exist.
 

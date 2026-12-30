@@ -77,7 +77,7 @@ export function visualizePreviewSummary(
       ? []
       : [
           result.wouldEnd === 'unresponsive'
-            ? `The transcript frame would END as unresponsive: ${END_REASON_TEXT.unresponsive}. The frame stays mounted with a "Not responding" reload bar.`
+            ? `The transcript frame would END as unresponsive: ${END_REASON_TEXT.unresponsive}. The frame stays mounted with whatever it last painted.`
             : `The transcript frame would END: ${END_REASON_TEXT[result.wouldEnd]}. This shows the person an unavailable placeholder.`,
         ]),
     ...section('Findings:', result.findings.map(findingLine)),

@@ -134,26 +134,16 @@ describe('a blank page', () => {
 })
 
 describe('layout polish findings', () => {
-  it('warns when visible content sits near a frame edge and names the affected widths', () => {
+  it('warns when visible text or controls sit near a container edge and names the affected widths', () => {
     const finding = edgeProximityFinding([
-      { width: 736, proximity: { edge: 'top', distancePx: 2, fullBleed: false } },
-      { width: 360, proximity: { edge: 'left', distancePx: 0, fullBleed: false } },
+      { width: 736, proximity: { edge: 'top', distancePx: 2 } },
+      { width: 360, proximity: { edge: 'left', distancePx: 0 } },
     ])
 
     expect(finding).toMatchObject({ severity: 'warning', code: 'content-near-edge' })
     expect(finding?.message).toContain('0px')
     expect(finding?.message).toContain('left edge')
     expect(finding?.message).toContain('360px, 736px')
-    expect(finding?.message).toContain('16px default padding')
-  })
-
-  it('tailors the edge-proximity fix when data-full-bleed is set', () => {
-    const finding = edgeProximityFinding([
-      { width: 360, proximity: { edge: 'left', distancePx: 1, fullBleed: true } },
-    ])
-
-    expect(finding).toMatchObject({ severity: 'warning', code: 'content-near-edge' })
-    expect(finding?.message).toContain('data-full-bleed')
     expect(finding?.message).toContain('inner padding')
   })
 

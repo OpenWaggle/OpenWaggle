@@ -157,21 +157,13 @@ html > body {
   );
 
   margin: 0;
+  padding: 0;
   color: var(--foreground);
   background: transparent !important;
   font-family: var(--font-sans) !important;
   font-size: var(--font-size-normal);
   font-weight: var(--font-weight-normal);
   line-height: var(--line-height-normal);
-}
-
-/* Default inner padding matching the transcript; zero specificity so body overrides and data-full-bleed win. */
-:where(html > body) {
-  padding: var(--visualize-paint-gutter, 16px);
-}
-
-:where(html > body:has(> [data-full-bleed])) {
-  padding: 0;
 }
 
 a {

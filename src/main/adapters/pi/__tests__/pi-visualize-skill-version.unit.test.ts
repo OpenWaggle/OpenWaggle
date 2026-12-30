@@ -19,7 +19,7 @@ import visualizeSkillSource from '../visualize-skill/SKILL.md.raw?raw'
 const SKILL_SHA256_BY_VERSION: Readonly<Record<string, string>> = {
   '1': 'b4e3a3213ada8ff09e3ff7eff53eb9de2324658d7d9bf36fd4a84eae81e8673b',
   '2': '994bc7b420eccb5e23127ca7aee6f2dd7d3db9e349bf0c3d5655a1dcd6f5af27',
-  '3': '3e4b7ba7cd7a116b54f643b7b2c137ffa337159514ba14fafb2bb9e9ff574964',
+  '3': 'f62fe41c061e662b167ef9bfddb0a449fa08c8857f7c8d17a51038fbf24fddb9',
 }
 
 function skillDigest() {

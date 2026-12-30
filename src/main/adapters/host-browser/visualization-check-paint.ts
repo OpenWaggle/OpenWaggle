@@ -3,18 +3,16 @@ import { within } from './visualization-check-async'
 import {
   probeVisualizationBoxes,
   probeVisualizationClippedText,
-  probeVisualizationControlEdgeProximity,
+  probeVisualizationContainerEdgeProximity,
   probeVisualizationFrameTextOverflow,
-  probeVisualizationGraphicEdgeProximity,
   probeVisualizationReplacedElements,
   probeVisualizationText,
-  probeVisualizationTextEdgeProximity,
   readVisualizationHeight,
   type VisualizationEdgeProximity,
   type VisualizationHorizontalTextOverflow,
 } from './visualization-check-page-functions'
 
-/** Visible content closer than this to the frame border triggers a layout warning. */
+/** Visible text or controls closer than this to a bordered/filled container edge trigger a warning. */
 const EDGE_PROXIMITY_THRESHOLD_PX = 4
 
 export interface VisualizationPaintProbe {
@@ -25,20 +23,12 @@ export interface VisualizationPaintProbe {
 }
 
 async function probeEdgeProximity(frame: Frame, callMs: number, signal?: AbortSignal) {
-  const probes = [
-    probeVisualizationTextEdgeProximity,
-    probeVisualizationControlEdgeProximity,
-    probeVisualizationGraphicEdgeProximity,
-  ]
-  let closest: VisualizationEdgeProximity | null = null
-  for (const probe of probes) {
-    if (signal?.aborted) return null
-    const hit = await within(callMs, frame.evaluate(probe, EDGE_PROXIMITY_THRESHOLD_PX), signal)
-    if (hit !== null && (closest === null || hit.distancePx < closest.distancePx)) {
-      closest = hit
-    }
-  }
-  return closest
+  if (signal?.aborted) return null
+  return within(
+    callMs,
+    frame.evaluate(probeVisualizationContainerEdgeProximity, EDGE_PROXIMITY_THRESHOLD_PX),
+    signal,
+  )
 }
 
 async function probeHorizontalTextOverflow(frame: Frame, callMs: number, signal?: AbortSignal) {

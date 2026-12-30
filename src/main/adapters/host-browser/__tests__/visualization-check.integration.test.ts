@@ -128,28 +128,26 @@ describe('the Visualization check, on the Host headless browser', () => {
   )
 
   it(
-    'applies default 16px padding, supports data-full-bleed opt-out, and warns when visible content sits flush against the frame edge',
+    'keeps borderless fragments clean and warns when text or controls touch a bordered container edge',
     async () => {
-      const defaultPadded = await check('default-padded', '<div>Padded by host base CSS</div>')
+      const borderless = await check('borderless', '<div>Aligned with transcript prose</div>')
+      const paddedCard = await check(
+        'padded-card',
+        '<div class="card"><p style="margin:0">Padded inside its own card</p></div>',
+      )
       const flush = await check('edge-flush', fixture('s16-edge-flush'))
       const fullBleedMap = await check('full-bleed-map', fixture('s18-full-bleed-map'))
-      const fullBleedFlushText = await check(
-        'full-bleed-flush-text',
-        '<div data-full-bleed>Text sitting at the edge when full-bleed removes body padding</div>',
-      )
 
-      expect(defaultPadded.status).toBe('clean')
-      expect(codes(defaultPadded)).not.toContain('content-near-edge')
+      expect(borderless.status).toBe('clean')
+      expect(codes(borderless)).not.toContain('content-near-edge')
+      expect(paddedCard.status).toBe('clean')
+      expect(codes(paddedCard)).not.toContain('content-near-edge')
       expect(flush.status).toBe('clean')
       expect(flush.findings).toContainEqual(
         expect.objectContaining({ severity: 'warning', code: 'content-near-edge' }),
       )
       expect(fullBleedMap.status).toBe('clean')
       expect(codes(fullBleedMap)).not.toContain('content-near-edge')
-      expect(fullBleedFlushText.status).toBe('clean')
-      expect(fullBleedFlushText.findings).toContainEqual(
-        expect.objectContaining({ severity: 'warning', code: 'content-near-edge' }),
-      )
     },
     TEST_TIMEOUT_MS,
   )

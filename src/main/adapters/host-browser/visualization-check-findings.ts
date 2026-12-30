@@ -92,7 +92,7 @@ const END_MESSAGES = {
   'protocol-lost':
     'The frame stopped speaking the host protocol (a message under another capability), so the host ends it. Do not replace the document or post to window.parent yourself.',
   unresponsive:
-    'The frame did not answer the host within about ten seconds (no ready message, or an unanswered heartbeat), so the transcript shows a "Not responding" reload bar under it. Something blocks the main thread for that long: an endless loop, a huge synchronous computation or a script that never lets the page finish parsing. Do the work in chunks, in a worker, or on demand.',
+    'The frame did not answer the host within about ten seconds (no ready message, or an unanswered heartbeat), so it stops responding to input while staying mounted with whatever it last painted. Something blocks the main thread for that long: an endless loop, a huge synchronous computation or a script that never lets the page finish parsing. Do the work in chunks, in a worker, or on demand.',
 } as const satisfies Record<InlineVisualizationFrameEndReason, string>
 
 export function frameEndFinding(reason: InlineVisualizationFrameEndReason) {
@@ -221,11 +221,10 @@ function formattedWidths(widths: readonly number[]) {
 }
 
 /**
- * Visible content within a few pixels of the frame's edge is a warning: the host gives fragments
- * 16px default padding, so hitting this means the fragment overrode padding, used negative margins,
- * or placed text/controls flush inside a data-full-bleed layout. Warning rather than failure so
- * legitimate full-bleed visuals do not trigger automatic Host fix loops while still giving the
- * authoring agent a concrete fix in visualize_preview.
+ * Visible text or controls within a few pixels of a bordered or filled container's edge is a
+ * warning: inline visualizations render borderless in the transcript, so hitting this means a
+ * card or panel inside the fragment lacks inner padding. Warning rather than failure so intentional
+ * tight layouts do not trigger automatic Host fix loops while still giving the agent a clear fix.
  */
 export function edgeProximityFinding(
   hits: readonly { readonly width: number; readonly proximity: VisualizationEdgeProximity }[],
@@ -237,13 +236,11 @@ export function edgeProximityFinding(
   )
   if (worst === null) return null
   const widths = formattedWidths(hits.map((hit) => hit.width))
-  const { distancePx, edge, fullBleed } = worst.proximity
+  const { distancePx, edge } = worst.proximity
   return {
     severity: 'warning',
     code: 'content-near-edge',
-    message: fullBleed
-      ? `Text or controls sit ${String(distancePx)}px from the frame's ${edge} edge at ${widths} inside a data-full-bleed fragment. Keep full-bleed graphics at the edge, and give text and interactive controls inner padding so they stay away from the frame border.`
-      : `Visible content sits ${String(distancePx)}px from the frame's ${edge} edge at ${widths}. Remove overrides on body padding (the host adds 16px default padding) or add inner padding so text and controls never touch the frame border.`,
+    message: `Visible text or controls sit ${String(distancePx)}px from a container's ${edge} edge at ${widths}. Add inner padding (at least 12px to 16px, or use .card) so content never touches a visible border or filled surface edge.`,
   } satisfies VisualizationCheckFinding
 }
 

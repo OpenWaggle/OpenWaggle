@@ -63,8 +63,8 @@ visualize{"path":"<absolute-path>/<title>.html"}
 
 ## Layout and accessibility
 
-- Fill the available width, from 1,024px down to 320px. Stack or wrap instead of overflowing, and let content set the height.
-- The host adds 16px inner padding around the fragment; do not add outer padding to the root element. Put `data-full-bleed` on the root element to opt out when content should reach the frame edge (maps, full-page mockups), and keep text and controls padded inside it.
+- Visualizations render borderless at the chat transcript width (about 680px on desktop, down to 320px on narrow panes), and can be expanded in a modal or opened in the browser. Fill the available width from 320px up to 1,152px, stack or wrap instead of overflowing, and let content set the height.
+- Do not add outer margins or wrap the whole visualization in an extra frame. When a section draws its own bordered or filled container, give it inner padding (at least 12px to 16px, or use `.card`) so text and controls never touch its edge.
 - Use semantic HTML and native controls with their base classes. Keep native tab order and focus styles.
 - Give every chart, SVG, canvas and widget a role and an accessible name or description. Use `aria-live="polite"` for dynamic results.
 - Keep essential content and actions available without hover. Make the first render useful before any input.

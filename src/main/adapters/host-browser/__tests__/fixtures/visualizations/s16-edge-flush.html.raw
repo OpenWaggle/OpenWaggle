@@ -1,1 +1,1 @@
-<div id="s16"><style>body{padding:0}</style><p>Flush against the border</p><button class="btn" type="button">Action</button></div>
+<div id="s16" style="border:1px solid var(--border);border-radius:8px;padding:0"><p style="margin:0">Flush against the card border</p><button class="btn" type="button">Action</button></div>
