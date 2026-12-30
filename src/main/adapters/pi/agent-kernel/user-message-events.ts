@@ -57,6 +57,7 @@ export function incorporatedUserMessageDisplay(
     ...(projection?.visualizationCheck
       ? { visualizationCheck: projection.visualizationCheck }
       : {}),
+    ...(projection?.sender ? { sender: projection.sender } : {}),
   }
   return result
 }

@@ -6,6 +6,7 @@ import type {
 } from '@shared/types/session-control'
 import * as Effect from 'effect/Effect'
 import type { SessionControlFollowUp } from '../domain/session-control/message-aggregate'
+import { resolveMessageSenderOrigin } from '../domain/session-control/message-sender-origin'
 import { planSteeringMessage, steeringRunSnapshot } from '../domain/session-control/steering'
 import { queueHasRoomForReturnableSteer } from '../domain/session-control/undelivered-steering'
 import { SessionControlOperationPendingError } from '../errors'
@@ -116,6 +117,7 @@ export function steerSessionRun(input: SteerSessionRunInput) {
       Effect.result,
     )
     const returnable = yield* returnableSteer(input)
+    const sender = resolveMessageSenderOrigin({ callerId: input.callerId })
     const steering =
       attachments._tag === 'Failure'
         ? ({ accepted: false, code: 'attachment_resolution_failed' } as const)
@@ -128,6 +130,7 @@ export function steerSessionRun(input: SteerSessionRunInput) {
                 ...(input.request.command.input.visualizationContext
                   ? { visualizationContext: input.request.command.input.visualizationContext }
                   : {}),
+                ...(sender ? { sender } : {}),
                 delivery: { kind: 'steer', followUp: returnable },
               }),
             ),

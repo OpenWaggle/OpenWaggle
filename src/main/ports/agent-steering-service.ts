@@ -2,6 +2,7 @@ import type {
   AgentSteerDeliveryReceipt,
   HydratedAttachment,
   InlineVisualizationContext,
+  MessageSenderOrigin,
 } from '@shared/types/agent'
 import { Context, type Effect } from 'effect'
 import type {
@@ -14,6 +15,7 @@ export interface AgentSteeringInput {
   readonly text: string
   readonly attachments: readonly HydratedAttachment[]
   readonly visualizationContext?: InlineVisualizationContext
+  readonly sender?: MessageSenderOrigin
   readonly requireDurableDelivery?: boolean
   /**
    * Where the steer came from. The runtime tracks incorporation for every steer, so a Run that

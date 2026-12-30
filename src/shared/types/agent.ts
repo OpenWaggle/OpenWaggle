@@ -8,6 +8,7 @@ import type {
   toolCallPartSchema,
 } from '@shared/schemas/message'
 import type { messageScheduledTaskOriginSchema } from '@shared/schemas/message-scheduled-task-origin'
+import type { messageSenderOriginSchema } from '@shared/schemas/message-sender-origin'
 import type {
   attachmentKindSchema,
   attachmentOriginSchema,
@@ -103,6 +104,12 @@ export interface InlineVisualizationContext {
  * so a message cannot claim to be scheduled. It survives the task's later rename or deletion.
  */
 export type MessageScheduledTaskOrigin = SchemaType<typeof messageScheduledTaskOriginSchema>
+
+/**
+ * Who sent a user message when it did not come from the desktop app's composer (`gui:local-user`).
+ * Omitted for ordinary desktop user messages so they show no sender attribution.
+ */
+export type MessageSenderOrigin = SchemaType<typeof messageSenderOriginSchema>
 
 export type MessageMetadata = SchemaType<typeof messageMetadataSchema>
 export type Message = SchemaType<typeof messageSchema>

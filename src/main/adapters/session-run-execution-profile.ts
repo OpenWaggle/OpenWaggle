@@ -1,4 +1,4 @@
-import type { MessageScheduledTaskOrigin } from '@shared/types/agent'
+import type { MessageScheduledTaskOrigin, MessageSenderOrigin } from '@shared/types/agent'
 import type { MessageChangeRequestWatchOrigin } from '@shared/types/change-request-watch'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
 import type { ResolvedAgentDefinitionSnapshot } from '@shared/types/agent-definition'
@@ -46,6 +46,8 @@ export interface SessionRunExecutionProfileRow {
   /** The Scheduled task run that sent this Run's request (ADR 0057), as JSON. */
   readonly scheduled_task_json?: string | null
   readonly change_request_watch_json?: string | null
+  /** Effective caller (`authorCallerId ?? callerId`) from `session_runs.intent_json`. */
+  readonly run_sender_caller_id?: string | null
 }
 
 export interface ResolvedSessionRunExecution {
@@ -70,6 +72,8 @@ export interface ResolvedSessionRunExecution {
   readonly scheduledTask?: MessageScheduledTaskOrigin
   /** The Change request watch whose wake sent this Run's request, which its message records. */
   readonly changeRequestWatch?: MessageChangeRequestWatchOrigin
+  /** Non-desktop caller that sent this Run's prompt (omitted for `gui:local-user`). */
+  readonly sender?: MessageSenderOrigin
   /** The Session is a Worker: it has a parent Session. */
   readonly worker?: true
   /** Its Agent definition says `memory: false`: the Run gets no notes (#622). */
@@ -215,11 +219,7 @@ function isoTime(value: unknown) {
   return typeof value === 'number' && Number.isFinite(value) ? new Date(value).toISOString() : null
 }
 
-/**
- * The Scheduled task whose run started this Run, as the model sees it: Host-authored, never the
- * prompt's own text, so a prompt cannot claim to be scheduled (ADR 0057). Its message came from
- * the task, not from a person typing it now.
- */
+/** The Scheduled task whose run started this Run, Host-authored so prompts cannot spoof it (ADR 0057). */
 function scheduledTaskOrigin(value: string | null | undefined) {
   const task = scheduledTaskRecord(value)
   if (!task) return undefined

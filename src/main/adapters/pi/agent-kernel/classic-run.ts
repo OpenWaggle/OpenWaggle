@@ -245,6 +245,7 @@ export async function runPiSession(
             ...(input.scheduledTask ? { scheduledTask: input.scheduledTask } : {}),
             ...(input.changeRequestWatch ? { changeRequestWatch: input.changeRequestWatch } : {}),
             ...(input.visualizationCheck ? { visualizationCheck: input.visualizationCheck } : {}),
+            ...(input.sender ? { sender: input.sender } : {}),
           }),
     buildErrorMessages: (appended) => buildClassicRunMessages(input, appended),
     buildSuccessMessages: (appended) => buildClassicRunMessages(input, appended),

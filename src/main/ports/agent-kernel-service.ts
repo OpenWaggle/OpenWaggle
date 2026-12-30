@@ -3,6 +3,7 @@ import type {
   HydratedAgentSendPayload,
   Message,
   MessageScheduledTaskOrigin,
+  MessageSenderOrigin,
 } from '@shared/types/agent'
 import type { MessageChangeRequestWatchOrigin } from '@shared/types/change-request-watch'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
@@ -49,7 +50,10 @@ export interface AgentKernelSessionSnapshot {
 }
 
 export interface AgentKernelRunControl {
-  readonly steer: (payload: HydratedAgentSendPayload) => Promise<AgentSteerDeliveryResult>
+  readonly steer: (
+    payload: HydratedAgentSendPayload,
+    origin?: { readonly sender?: MessageSenderOrigin },
+  ) => Promise<AgentSteerDeliveryResult>
 }
 
 export interface AgentKernelRunInput {
@@ -74,6 +78,8 @@ export interface AgentKernelRunInput {
   readonly changeRequestWatch?: MessageChangeRequestWatchOrigin
   /** The failed Visualization check whose automatic Follow-up sent this Run's request, recorded with its prompt message. */
   readonly visualizationCheck?: MessageVisualizationCheckOrigin
+  /** Non-desktop caller that sent this Run's prompt (omitted for `gui:local-user`). */
+  readonly sender?: MessageSenderOrigin
   /** Prompt with the Host's Hive wake message instead of a user message (`hive-wake-prompt.ts`). */
   readonly hiveWake?: true
   readonly peerAgentReports?: readonly PeerAgentReportContext[]

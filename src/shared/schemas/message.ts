@@ -14,6 +14,7 @@ import { memoryTranscriptMarkerSchema } from './memory'
 import { messageChangeRequestWatchOriginSchema } from './change-request-watch'
 import { messageVisualizationCheckOriginSchema } from './visualization-check'
 import { messageScheduledTaskOriginSchema } from './message-scheduled-task-origin'
+import { messageSenderOriginSchema } from './message-sender-origin'
 import { nestedToolCallsSchema } from './nested-tool-calls'
 import { jsonValueSchema, preparedAttachmentSchema } from './validation'
 import { waggleInvocationMetadataSchema, waggleMetadataSchema } from './waggle'
@@ -116,6 +117,8 @@ export const messageMetadataSchema = Schema.Struct({
   changeRequestWatch: Schema.optionalKey(messageChangeRequestWatchOriginSchema),
   /** A message the Host sent after its own Visualization check of a reply failed (ADR 0111). */
   visualizationCheck: Schema.optionalKey(messageVisualizationCheckOriginSchema),
+  /** Non-desktop caller that sent a user message (Queen, Worker, Session, CLI, CLI profile, MCP). */
+  sender: Schema.optionalKey(messageSenderOriginSchema),
   /**
    * The notice of a Hive wake: the Host started this Run because Worker updates reached an idle
    * parent. Its row holds the Host's notice text, never anything the user wrote.

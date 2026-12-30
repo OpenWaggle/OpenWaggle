@@ -6,6 +6,7 @@ import {
   resolveSessionRunExecution,
   type SessionRunExecutionProfileRow,
 } from './session-run-execution-profile'
+import { loadRunSenderOrigin } from './session-run-sender'
 
 export function loadRunExecutionProfile(
   sql: SqlClient.SqlClient,
@@ -64,7 +65,17 @@ export function loadRunExecutionProfile(
           WHERE session_runs.id = ${durableSessionRunId(input.runId)}
             AND session_runs.session_id = sessions.id
           LIMIT 1
-        ) AS change_request_watch_json
+        ) AS change_request_watch_json,
+        (
+          SELECT COALESCE(
+            json_extract(session_runs.intent_json, '$.authorCallerId'),
+            json_extract(session_runs.intent_json, '$.callerId')
+          )
+          FROM session_runs
+          WHERE session_runs.id = ${durableSessionRunId(input.runId)}
+            AND session_runs.session_id = sessions.id
+          LIMIT 1
+        ) AS run_sender_caller_id
       FROM sessions
       JOIN session_execution_profiles ON session_execution_profiles.session_id = sessions.id
       JOIN session_workspace_bindings ON session_workspace_bindings.session_id = sessions.id
@@ -84,12 +95,20 @@ export function loadRunExecutionProfile(
         new Error(`Session ${input.sessionId} has no durable execution profile or Workspace.`),
       )
     }
-    return yield* Effect.try({
+    const resolved = yield* Effect.try({
       try: () => resolveSessionRunExecution(row, input.runId),
       catch: (cause) =>
         new Error(`Session ${input.sessionId} has an invalid durable execution profile.`, {
           cause,
         }),
     })
+    if (resolved.scheduledTask || resolved.changeRequestWatch) {
+      return resolved
+    }
+    const sender = yield* loadRunSenderOrigin(sql, {
+      callerId: row.run_sender_caller_id,
+      targetHiveRootSessionId: row.hive_root_session_id,
+    })
+    return sender ? { ...resolved, sender } : resolved
   })
 }

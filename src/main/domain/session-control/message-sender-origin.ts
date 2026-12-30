@@ -1,0 +1,78 @@
+import type { MessageSenderOrigin } from '@shared/types/agent'
+import {
+  callerProfileId,
+  isTransientMcpCallerId,
+  parseSessionAgentCallerId,
+} from './root-session-project-reach'
+
+const DESKTOP_USER_CALLER_ID = 'gui:local-user'
+const LOCAL_USER_CALLER_ID = 'local-user'
+const LOCAL_USER_CALLER_PREFIX = 'local-user:'
+
+export interface ResolveMessageSenderOriginInput {
+  readonly callerId: string | null | undefined
+  readonly targetHiveRootSessionId?: string | null
+  readonly senderSession?: {
+    readonly title: string | null
+    readonly isWorker: boolean
+  }
+  readonly profileName?: string | null
+}
+
+function trimmedLabel(value: string | null | undefined) {
+  const trimmed = value?.trim()
+  return trimmed && trimmed.length > 0 ? trimmed : undefined
+}
+
+function resolveSessionAgentSender(sessionId: string, input: ResolveMessageSenderOriginInput) {
+  if (input.targetHiveRootSessionId && sessionId === input.targetHiveRootSessionId) {
+    const queen: MessageSenderOrigin = { kind: 'queen', sessionId }
+    return queen
+  }
+  const label = trimmedLabel(input.senderSession?.title)
+  const kind = input.senderSession?.isWorker ? 'worker' : 'session'
+  const sender: MessageSenderOrigin = {
+    kind,
+    sessionId,
+    ...(label === undefined ? {} : { label }),
+  }
+  return sender
+}
+
+function isCliCallerId(callerId: string) {
+  return callerId === LOCAL_USER_CALLER_ID || callerId.startsWith(LOCAL_USER_CALLER_PREFIX)
+}
+
+/**
+ * Classifies a user message's caller into display provenance, or `undefined` for ordinary desktop
+ * composer messages (`gui:local-user`) which carry no sender badge in the transcript.
+ */
+export function resolveMessageSenderOrigin(input: ResolveMessageSenderOriginInput) {
+  const callerId = input.callerId?.trim()
+  if (!callerId || callerId === DESKTOP_USER_CALLER_ID) return undefined
+
+  const agent = parseSessionAgentCallerId(callerId)
+  if (agent) return resolveSessionAgentSender(agent.sessionId, input)
+
+  const profileId = callerProfileId(callerId)
+  if (profileId !== undefined) {
+    const label = trimmedLabel(input.profileName)
+    const profile: MessageSenderOrigin = {
+      kind: 'cli-profile',
+      ...(label === undefined ? {} : { label }),
+    }
+    return profile
+  }
+
+  if (isTransientMcpCallerId(callerId)) {
+    const mcp: MessageSenderOrigin = { kind: 'mcp' }
+    return mcp
+  }
+
+  if (isCliCallerId(callerId)) {
+    const cli: MessageSenderOrigin = { kind: 'cli' }
+    return cli
+  }
+
+  return undefined
+}
