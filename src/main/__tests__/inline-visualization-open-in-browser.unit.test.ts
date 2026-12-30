@@ -22,7 +22,7 @@ afterEach(async () => {
 })
 
 describe('openInlineVisualizationInBrowser', () => {
-  it('keeps the standalone frame policy equal to the in-app one apart from the desktop asset scheme (ADR 0111)', () => {
+  it('keeps the standalone frame policy equal to the in-app one apart from the desktop asset scheme and an inherited script-src-elem (ADR 0111)', () => {
     const inApp = cspDirectives(
       VISUALIZATION_CONTENT_SECURITY_POLICY.replaceAll(
         `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}:`,
@@ -30,6 +30,7 @@ describe('openInlineVisualizationInBrowser', () => {
       ),
     )
     // `script-src-elem` repeats `script-src`, so the standalone policy leaves it to inherit.
+    expect(inApp.get('script-src-elem')).toEqual(inApp.get('script-src'))
     inApp.delete('script-src-elem')
     expect(cspDirectives(STANDALONE_FRAME_CSP)).toEqual(inApp)
     // Plain http: and ws: stay closed: a fragment cannot downgrade out of https.
