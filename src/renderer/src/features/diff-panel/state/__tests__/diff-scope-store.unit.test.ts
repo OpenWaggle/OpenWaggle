@@ -11,16 +11,16 @@ function reset() {
 describe('diff-scope-store', () => {
   beforeEach(reset)
 
-  it('defaults an unseen thread to its working tree', () => {
-    /*
-     * This used to assert a Branch default plus an "unstaged when dirty" override selected by a
-     * `hasWorkingTreeChanges` argument. The only caller passed a hardcoded `true`, so the Branch
-     * default was unreachable in production and this test was a false green: it verified a path
-     * nothing could take. The argument and that branch are gone.
-     */
+  it('defaults an unseen thread to the smart All scope', () => {
     const { byThreadKey } = useDiffScopeStore.getState()
-    expect(selectThreadDiffScopeSelection(byThreadKey, 't1')).toEqual({ kind: 'unstaged' })
-    expect(selectThreadDiffScopeSelection(byThreadKey, null)).toEqual({ kind: 'unstaged' })
+    expect(selectThreadDiffScopeSelection(byThreadKey, 't1')).toEqual({
+      kind: 'all',
+      baseRef: null,
+    })
+    expect(selectThreadDiffScopeSelection(byThreadKey, null)).toEqual({
+      kind: 'all',
+      baseRef: null,
+    })
   })
 
   it('remembers the base ref across scope switches (base-ref memory)', () => {
@@ -29,10 +29,15 @@ describe('diff-scope-store', () => {
     store.selectGitScope('t1', 'unstaged')
     expect(useDiffScopeStore.getState().byThreadKey[THREAD_KEY]).toEqual({ kind: 'unstaged' })
 
-    // Switching back to branch restores the remembered base ref.
+    // Switching back to branch or all restores the remembered base ref.
     useDiffScopeStore.getState().selectGitScope('t1', 'branch')
     expect(useDiffScopeStore.getState().byThreadKey[THREAD_KEY]).toEqual({
       kind: 'branch',
+      baseRef: 'origin/main',
+    })
+    useDiffScopeStore.getState().selectGitScope('t1', 'all')
+    expect(useDiffScopeStore.getState().byThreadKey[THREAD_KEY]).toEqual({
+      kind: 'all',
       baseRef: 'origin/main',
     })
   })
@@ -115,7 +120,10 @@ describe('diff-scope-store', () => {
      */
     const byThreadKey = { '/repo': { kind: 'branch', baseRef: 'origin/main' } } as const
 
-    expect(selectThreadDiffScopeSelection(byThreadKey, 'session-1')).toEqual({ kind: 'unstaged' })
+    expect(selectThreadDiffScopeSelection(byThreadKey, 'session-1')).toEqual({
+      kind: 'all',
+      baseRef: null,
+    })
     expect(selectThreadDiffScopeSelection(byThreadKey, '/repo')).toEqual({
       kind: 'branch',
       baseRef: 'origin/main',

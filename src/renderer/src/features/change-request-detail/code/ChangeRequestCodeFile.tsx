@@ -4,10 +4,11 @@ import type {
   ChangeRequestFileChange,
   ChangeRequestFilePatch,
 } from '@shared/types/change-request-hosted'
-import { ExternalLink } from 'lucide-react'
+import { ChevronDown, ChevronRight, ExternalLink } from 'lucide-react'
 import { use } from 'react'
 import {
   DiffCodeView,
+  type DiffCodeViewRemoteReview,
   type DiffCodeViewReview,
   useDiffViewOptions,
 } from '@/features/diff-panel/components'
@@ -59,10 +60,24 @@ function OpenOnHostButton({ words, onOpenOnHost }: FileActions) {
   )
 }
 
-function FileDiff({ file, patch }: { file: ChangeRequestDiffFile; patch: ChangeRequestFilePatch }) {
+function FileDiff({
+  file,
+  patch,
+  remoteReview,
+}: {
+  file: ChangeRequestDiffFile
+  patch: ChangeRequestFilePatch
+  remoteReview?: DiffCodeViewRemoteReview | null
+}) {
   const { viewOptions } = useDiffViewOptions()
   const codeReview = use(CodeReviewContext)
   const comments = codeReview?.lineComments === true ? codeReview.drafts : null
+  const baseReview =
+    comments === null ? NO_REVIEW : draftReview(comments, file.path, patchLines(patch.patch))
+  const review: DiffCodeViewReview =
+    remoteReview === undefined || remoteReview === null
+      ? baseReview
+      : { ...baseReview, remote: remoteReview }
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       <DiffCodeView
@@ -71,9 +86,7 @@ function FileDiff({ file, patch }: { file: ChangeRequestDiffFile; patch: ChangeR
         loadError={null}
         onRetryLoad={() => undefined}
         viewOptions={viewOptions}
-        review={
-          comments === null ? NO_REVIEW : draftReview(comments, file.path, patchLines(patch.patch))
-        }
+        review={review}
         lineSelection={comments !== null}
         fileHeaders={false}
       />
@@ -82,9 +95,13 @@ function FileDiff({ file, patch }: { file: ChangeRequestDiffFile; patch: ChangeR
 }
 
 function ReadPatch(
-  props: FileActions & { file: ChangeRequestDiffFile; patch: ChangeRequestFilePatch },
+  props: FileActions & {
+    file: ChangeRequestDiffFile
+    patch: ChangeRequestFilePatch
+    remoteReview?: DiffCodeViewRemoteReview | null
+  },
 ) {
-  const { file, patch, words } = props
+  const { file, patch, words, remoteReview } = props
   const open = <OpenOnHostButton {...props} />
   return match(patchWithholding(file, patch))
     .with('binary', () => (
@@ -107,14 +124,32 @@ function ReadPatch(
             See all on {words.site}
           </Button>
         </p>
-        <FileDiff key={file.path} file={file} patch={patch} />
+        <FileDiff
+          key={file.path}
+          file={file}
+          patch={patch}
+          {...(remoteReview === undefined ? {} : { remoteReview })}
+        />
       </>
     ))
-    .with('none', () => <FileDiff key={file.path} file={file} patch={patch} />)
+    .with('none', () => (
+      <FileDiff
+        key={file.path}
+        file={file}
+        patch={patch}
+        {...(remoteReview === undefined ? {} : { remoteReview })}
+      />
+    ))
     .exhaustive()
 }
 
-function PatchBody(props: FileActions & { file: ChangeRequestDiffFile; patch: PatchRead }) {
+function PatchBody(
+  props: FileActions & {
+    file: ChangeRequestDiffFile
+    patch: PatchRead
+    remoteReview?: DiffCodeViewRemoteReview | null
+  },
+) {
   const { file, patch, words } = props
   return matchBy(patch, 'kind')
     .with('ready', (ready) => <ReadPatch {...props} patch={ready.patch} />)
@@ -151,23 +186,44 @@ function PatchBody(props: FileActions & { file: ChangeRequestDiffFile; patch: Pa
     .exhaustive()
 }
 
-/** One changed file: its header with counts, Viewed mark and host link, then its changes. */
+export interface CodeFileDisplay {
+  readonly headingId: string
+  readonly collapsed?: boolean
+  readonly onToggleCollapse?: () => void
+  readonly remoteReview?: DiffCodeViewRemoteReview | null
+}
+
+/** One changed file: its collapsible header with counts, Viewed mark and host link, then its changes. */
 export function ChangeRequestCodeFile(
   props: FileActions & {
     readonly file: ChangeRequestDiffFile
     readonly patch: PatchRead
-    /** The id of the file's heading, which takes focus when the narrow tab's tree closes. */
-    readonly headingId: string
+    readonly display: CodeFileDisplay
   },
 ) {
-  const { file, words } = props
+  const { file, words, display } = props
+  const collapsed = display.collapsed === true
+  const onToggleCollapse = display.onToggleCollapse
   const change = CHANGE_LABEL[file.change]
   const title = file.previousPath === null ? file.path : `${file.previousPath} → ${file.path}`
+  const CollapseIcon = collapsed ? ChevronRight : ChevronDown
   return (
     <section aria-label={file.path} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className="flex h-9 shrink-0 items-center gap-2 border-b border-border pl-3 pr-1.5">
+      <header className="flex h-9 shrink-0 items-center gap-2 border-b border-border pl-2 pr-1.5">
+        {onToggleCollapse ? (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={collapsed ? `Expand ${file.path}` : `Collapse ${file.path}`}
+            aria-expanded={!collapsed}
+            title={collapsed ? 'Expand file' : 'Collapse file'}
+            onClick={onToggleCollapse}
+          >
+            <CollapseIcon className="size-3.5" aria-hidden="true" />
+          </Button>
+        ) : null}
         <h3
-          id={props.headingId}
+          id={display.headingId}
           tabIndex={-1}
           title={title}
           className="min-w-0 flex-1 truncate font-mono text-xs text-text-primary outline-none"
@@ -198,7 +254,12 @@ export function ChangeRequestCodeFile(
           <ExternalLink className="size-3.5" aria-hidden="true" />
         </Button>
       </header>
-      <PatchBody {...props} />
+      {collapsed ? null : (
+        <PatchBody
+          {...props}
+          {...(display.remoteReview === undefined ? {} : { remoteReview: display.remoteReview })}
+        />
+      )}
     </section>
   )
 }

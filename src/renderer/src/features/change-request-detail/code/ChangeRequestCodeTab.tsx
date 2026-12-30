@@ -1,6 +1,12 @@
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import type { ChangeRequestCapabilities } from '@shared/types/change-request-driver'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import {
+  AUTO_COLLAPSE_FILE_THRESHOLD,
+  changeRequestShortNoun,
+  threadCountsByPath,
+  useInlineChangeRequestThreads,
+} from '@/features/diff-panel/components'
 import { hostFilesUrl, hostFileUrl } from './change-request-code-files'
 import { ChangeRequestCodePanes } from './ChangeRequestCodePanes'
 import { NewCommitsBanner } from './ChangeRequestCodeStates'
@@ -61,6 +67,95 @@ function useFocusAfterRender(
   }
 }
 
+function useCodeTabViewControls(
+  files: readonly { readonly path: string }[],
+  selectedPath: string | null,
+) {
+  const [hideWhitespace, setHideWhitespace] = useState(false)
+  const [hideTests, setHideTests] = useState(false)
+  const [singleFileMode, setSingleFileMode] = useState(false)
+  const [collapsedPaths, setCollapsedPaths] = useState<ReadonlySet<string>>(() => new Set())
+  const [allCollapsed, setAllCollapsed] = useState(false)
+
+  const effectiveCollapsed = useMemo(() => {
+    const autoCollapse = files.length > AUTO_COLLAPSE_FILE_THRESHOLD
+    const next = new Set(collapsedPaths)
+    for (const file of files) {
+      if (allCollapsed) {
+        next.add(file.path)
+        continue
+      }
+      if (autoCollapse && file.path !== selectedPath && !collapsedPaths.has(file.path)) {
+        next.add(file.path)
+      }
+    }
+    return next
+  }, [files, selectedPath, collapsedPaths, allCollapsed])
+
+  return {
+    hideWhitespace,
+    hideTests,
+    singleFileMode,
+    allCollapsed,
+    effectiveCollapsed,
+    onToggleHideWhitespace: () => setHideWhitespace((value) => !value),
+    onToggleHideTests: () => setHideTests((value) => !value),
+    onToggleSingleFileMode: () => setSingleFileMode((value) => !value),
+    onToggleCollapseAll: () => {
+      const nextCollapsed = !allCollapsed
+      setAllCollapsed(nextCollapsed)
+      setCollapsedPaths(nextCollapsed ? new Set(files.map((file) => file.path)) : new Set())
+    },
+    onToggleFileCollapse: (path: string) => {
+      setAllCollapsed(false)
+      setCollapsedPaths((current) => {
+        const next = new Set(current)
+        if (next.has(path)) next.delete(path)
+        else next.add(path)
+        return next
+      })
+    },
+    expandFile: (path: string) => {
+      setCollapsedPaths((current) => {
+        if (!current.has(path)) return current
+        const next = new Set(current)
+        next.delete(path)
+        return next
+      })
+    },
+  }
+}
+
+function buildCutShortNote(
+  reads: ReturnType<typeof usePinnedCodeReads>,
+  total: number | null,
+  words: CodeTabWords,
+  onSeeAll: () => void,
+) {
+  const loaded = reads.files.length
+  if (reads.cutShort === null || total === null || loaded >= total || reads.hasMore) return null
+  return {
+    text: cutShortText(reads.cutShort, { loaded, total }, words),
+    seeAll: `See all files on ${words.site}`,
+    onSeeAll,
+  }
+}
+
+function buildRemoteThreadReview(
+  inlineThreads: ReturnType<typeof useInlineChangeRequestThreads>,
+  provider: SourceControlProviderId | null,
+) {
+  if (inlineThreads.threads.length === 0) return null
+  return {
+    threads: inlineThreads.threads,
+    changeRequestNoun: changeRequestShortNoun(provider),
+    canReply: inlineThreads.canReply,
+    canResolve: inlineThreads.canResolve,
+    onReplyToThread: inlineThreads.replyToThread,
+    onToggleResolveThread: inlineThreads.toggleResolveThread,
+  }
+}
+
 function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTabWords }) {
   const { url, words, provider, onOpenLink } = props
   const [requestedPath, setRequestedPath] = useState<string | null>(null)
@@ -76,6 +171,16 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
   useReportCodePin(reads.pin)
   const focusAfterRender = useFocusAfterRender(ids, treeOpen, reads.pin)
   const review = useCodeReview(url, reads.pin, props.capabilities, reads.patches)
+  const inlineThreads = useInlineChangeRequestThreads({ url, headCommit: reads.pin })
+  const viewControls = useCodeTabViewControls(reads.files, reads.selected?.path ?? null)
+
+  const commentCounts = useMemo(() => {
+    const counts = threadCountsByPath(inlineThreads.threads)
+    for (const draft of review.drafts.comments) {
+      counts.set(draft.path, (counts.get(draft.path) ?? 0) + 1)
+    }
+    return counts
+  }, [inlineThreads.threads, review.drafts.comments])
 
   const setTree = (open: boolean) => {
     if (open === treeOpen) return
@@ -86,16 +191,9 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
     focusAfterRender('panes')
     reads.loadNewCommits()
   }
-  const total = props.changedFiles
-  const loaded = reads.files.length
-  const cutShort =
-    reads.cutShort !== null && total !== null && loaded < total && !reads.hasMore
-      ? {
-          text: cutShortText(reads.cutShort, { loaded, total }, words),
-          seeAll: `See all files on ${words.site}`,
-          onSeeAll: () => onOpenLink(hostFilesUrl(provider, url)),
-        }
-      : null
+  const cutShort = buildCutShortNote(reads, props.changedFiles, words, () =>
+    onOpenLink(hostFilesUrl(provider, url)),
+  )
   return (
     <CodeReviewContext value={review}>
       <div className="@container/code flex min-h-0 min-w-0 flex-1 flex-col">
@@ -114,8 +212,8 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
             viewedCount: review.viewed.count,
             cutShort,
           }}
+          viewControls={viewControls}
         />
-        {/* Always mounted, so the banner is announced when the head moves. */}
         <div role="status">
           {reads.moved ? (
             <NewCommitsBanner words={words} pin={reads.pin} onLoad={loadNewCommits} />
@@ -142,11 +240,24 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
             reads={reads}
             cutShort={cutShort}
             words={words}
-            view={{ treeOpen, filter, ids }}
+            view={{
+              treeOpen,
+              filter,
+              ids,
+              hideTests: viewControls.hideTests,
+              hideWhitespace: viewControls.hideWhitespace,
+              singleFileMode: viewControls.singleFileMode,
+              collapsedPaths: viewControls.effectiveCollapsed,
+              viewedCount: review.viewed.count,
+              viewedStatusOf: (path) => review.viewed.statusOf(path),
+              commentCountOf: (path) => commentCounts.get(path) ?? 0,
+            }}
+            remoteReview={buildRemoteThreadReview(inlineThreads, provider)}
             actions={{
               onFilterChange: setFilter,
               onOpenFile: (path) => {
                 setRequestedPath(path)
+                viewControls.expandFile(path)
                 setTree(false)
               },
               onCloseTree: () => setTree(false),
@@ -155,6 +266,7 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
               onOpenFileOnHost: (path) => {
                 void hostFileUrl(provider, url, path).then(onOpenLink, () => onOpenLink(url))
               },
+              onToggleFileCollapse: viewControls.onToggleFileCollapse,
             }}
           />
         </div>

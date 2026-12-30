@@ -1,30 +1,37 @@
-import type { CodeViewItem } from '@pierre/diffs'
 import { CodeView, type CodeViewAnnotationArgs, type CodeViewHandle } from '@pierre/diffs/react'
+import type { ChangeRequestReviewThread } from '@shared/types/change-request-conversation'
+import type { ChangeRequestReviewDraftComment } from '@shared/types/change-request-review-draft'
 import type { GitFileDiff } from '@shared/types/git'
-import { type ReactNode, useCallback, useMemo, useRef } from 'react'
+import { type ReactNode, type RefObject, useCallback, useEffect, useMemo, useRef } from 'react'
 import { useDiffCodeSelection } from '@/features/diff-panel/hooks/useDiffCodeSelection'
-import { useDiffCodeViewReady } from '@/features/diff-panel/hooks/useDiffCodeViewReady'
+import type { ThreadActionResult } from '@/features/diff-panel/hooks/useInlineChangeRequestThreads'
 import {
   type DiffFileNavigation,
   usePreparedDiffFileNavigation,
 } from '@/features/diff-panel/hooks/usePreparedDiffFileNavigation'
 import { useProgressiveCodeViewItems } from '@/features/diff-panel/hooks/useProgressiveCodeViewItems'
-import type { ReviewAnnotationMetadata } from '@/features/diff-panel/lib/code-view-items'
+import { uncountedSidesKey } from '@/features/diff-panel/lib/card-header-counts'
 import {
-  cardHeaderCountsArranger,
-  uncountedSidesKey,
-} from '@/features/diff-panel/lib/card-header-counts'
-import { fileChangeNote } from '@/features/diff-panel/lib/navigator-tree'
+  codeViewItemId,
+  type ReviewAnnotationMetadata,
+} from '@/features/diff-panel/lib/code-view-items'
+import {
+  diffCardPostRenderer,
+  type LocalHunkActionHandlers,
+} from '@/features/diff-panel/lib/hunk-actions-post-render'
 import { buildAnnotationsByPath } from '@/features/diff-panel/lib/review-annotations'
 import type { ReviewCommentWithSnippet } from '@/features/diff-panel/lib/review-comment-payload'
 import type { ReviewCommentLocation } from '@/features/diff-panel/state/review-store'
 import { registerPendingPierreSyntaxResources } from '@/shared/lib/syntax/pierre-syntax-runtime'
 import { PierreWorkerPool } from '@/shared/ui/PierreWorkerPool'
-import { Spinner } from '@/shared/ui/Spinner'
-import { DiffLoadError } from './DiffLoadError'
-import { FileModeNote, OmittedCardCounts, OmittedCardSuffix } from './FileTreeNotes'
-import { InlineComment } from './InlineComment'
-import { PendingComment } from './PendingComment'
+import { renderDiffAnnotation } from './diff-annotation-renderer'
+import {
+  DiffCodeViewReadiness,
+  DiffPlaceholder,
+  resolveCodeViewPlaceholder,
+  useDiffCardHeaderSlots,
+} from './diff-code-view-chrome'
+import type { DiffCardLocalFileHandlers, DiffCardViewedHandlers } from './DiffCardHeaderControls'
 
 export type DiffViewLayout = 'unified' | 'split'
 
@@ -34,12 +41,37 @@ export interface DiffViewOptions {
   readonly wrapLines: boolean
 }
 
+export interface DiffLineScrollTarget {
+  readonly filePath: string
+  readonly lineNumber: number
+  readonly requestId: number
+}
+
+/** Remote PR/MR inline review threads and Host drafts shown inside the diff surface. */
+export interface DiffCodeViewRemoteReview {
+  readonly threads: readonly ChangeRequestReviewThread[]
+  readonly draftComments?: readonly ChangeRequestReviewDraftComment[]
+  readonly changeRequestNoun?: 'PR' | 'MR'
+  readonly canReply?: boolean
+  readonly canResolve?: boolean
+  readonly onReplyToThread?: (threadId: string, body: string) => Promise<ThreadActionResult>
+  readonly onToggleResolveThread?: (
+    threadId: string,
+    resolved: boolean,
+  ) => Promise<ThreadActionResult>
+  readonly onAskAgentThread?: (thread: ChangeRequestReviewThread) => void
+  readonly onAddToChangeRequest?: (
+    location: ReviewCommentLocation,
+    content: string,
+  ) => void | Promise<void>
+  readonly onDeleteDraftComment?: (commentId: string) => void | Promise<void>
+}
+
 /** Review state and callbacks, grouped so the call site stays a focused boundary. */
 export interface DiffCodeViewReview {
   readonly comments: readonly ReviewCommentWithSnippet[]
   readonly activeCommentLocation: ReviewCommentLocation | null
   readonly onSetActiveComment: (location: ReviewCommentLocation | null) => void
-  /** `patch` is the one on screen for the commented file, which the comment quotes. */
   readonly onAddSingleComment: (
     location: ReviewCommentLocation,
     content: string,
@@ -47,180 +79,76 @@ export interface DiffCodeViewReview {
   ) => void
   readonly onAddToReview: (location: ReviewCommentLocation, content: string, patch: string) => void
   readonly onRemoveComment: (id: string) => void
-  /** Draws each annotation in place of the panel's composer and pending comment. */
   readonly renderAnnotation?: (metadata: ReviewAnnotationMetadata) => ReactNode
+  readonly remote?: DiffCodeViewRemoteReview | null
+}
+
+/** Optional file-card chrome controls (collapse, viewed, local stage/revert, host link). */
+export interface DiffCodeViewCardControls {
+  readonly collapsedPaths?: ReadonlySet<string>
+  readonly onToggleFileCollapse?: (filePath: string) => void
+  readonly viewed?: DiffCardViewedHandlers | null
+  readonly localFileActions?: DiffCardLocalFileHandlers | null
+  readonly hunkActions?: LocalHunkActionHandlers | null
+  readonly onOpenFileOnHost?: ((filePath: string) => void) | null
+  readonly hostSiteName?: string
+  readonly fileNavigation?: DiffFileNavigation | null
+  readonly lineScrollTarget?: DiffLineScrollTarget | null
 }
 
 interface DiffCodeViewProps {
   readonly files: readonly GitFileDiff[]
   readonly isLoading: boolean
-  /** A failed load, which must never be presented as an empty diff. */
   readonly loadError: string | null
   readonly onRetryLoad: () => void
   readonly viewOptions: DiffViewOptions
   readonly review: DiffCodeViewReview
+  readonly cardControls?: DiffCodeViewCardControls
   readonly fileNavigation?: DiffFileNavigation | null
-  /**
-   * Which diff this is (scope and tree). While a refresh of the same diff is prepared, the last
-   * prepared one stays on screen; another diff never borrows it.
-   */
   readonly contentKey?: string
-  /** Lines can be selected to comment on them. On by default. */
   readonly lineSelection?: boolean
-  /** Each file's card draws its header; off where the caller draws the file's header itself. */
   readonly fileHeaders?: boolean
-}
-
-type DiffCodeViewReadinessProps = Readonly<{ children: ReactNode; complete: boolean }>
-
-function DiffCodeViewReadiness(props: DiffCodeViewReadinessProps) {
-  const { rootRef, ready } = useDiffCodeViewReady()
-  return (
-    <div
-      ref={rootRef}
-      data-diff-code-ready={ready ? 'true' : 'false'}
-      data-diff-preparation-complete={props.complete ? 'true' : 'false'}
-      className="relative flex min-h-0 min-w-0 flex-1 overflow-hidden"
-    >
-      {props.children}
-      {!ready ? (
-        <div className="absolute inset-0 flex items-center justify-center bg-diff-bg">
-          <Spinner />
-        </div>
-      ) : null}
-    </div>
-  )
 }
 
 const CODE_VIEW_LAYOUT = { paddingTop: 10, paddingBottom: 10, gap: 10 } as const
 
-/**
- * Which non-diff state to show, if any.
- *
- * The order matters: a failed load must be checked before emptiness, or every failure - not a
- * repository, an unresolvable base ref, a vanished worktree, a transport error - reads as "no
- * changes", telling the user their work is committed when the tree could not be read at all.
- */
-function resolveDiffPlaceholder(input: {
-  readonly isLoading: boolean
-  readonly loadError: string | null
-  readonly fileCount: number
-}) {
-  if (input.loadError !== null) return 'error'
-  if (input.isLoading) return 'loading'
-  return input.fileCount === 0 ? 'empty' : 'diff'
-}
-
-function resolveCodeViewPlaceholder(
-  isLoading: boolean,
-  loadError: string | null,
-  fileCount: number,
-  itemsReady: boolean,
+function useDiffCodeViewOptions(
+  viewOptions: DiffViewOptions,
+  shownFiles: readonly GitFileDiff[],
+  cardControls: DiffCodeViewCardControls | undefined,
+  lineSelection: boolean,
+  fileHeaders: boolean,
 ) {
-  return resolveDiffPlaceholder({
-    isLoading: isLoading || (fileCount > 0 && !itemsReady),
-    loadError,
-    fileCount,
-  })
-}
-
-/** Loading, failed, or empty - anything other than an actual diff. */
-function DiffPlaceholder({
-  kind,
-  message,
-  onRetryLoad,
-}: {
-  readonly kind: 'loading' | 'error' | 'empty'
-  readonly message: string
-  readonly onRetryLoad: () => void
-}) {
-  if (kind === 'loading') {
-    return (
-      <div className="flex flex-1 items-center justify-center">
-        <Spinner />
-      </div>
-    )
-  }
-  if (kind === 'error') return <DiffLoadError message={message} onRetry={onRetryLoad} />
-  return (
-    <div className="flex flex-1 items-center justify-center text-xs text-text-tertiary">
-      No changes to review
-    </div>
+  const uncountedKey = uncountedSidesKey(shownFiles)
+  const hunkActions = cardControls?.hunkActions
+  return useMemo(
+    () => ({
+      theme: viewOptions.syntaxTheme,
+      diffStyle: viewOptions.diffView,
+      overflow: viewOptions.wrapLines ? ('wrap' as const) : ('scroll' as const),
+      stickyHeaders: true,
+      enableLineSelection: lineSelection,
+      disableFileHeader: !fileHeaders,
+      layout: CODE_VIEW_LAYOUT,
+      onPostRender: diffCardPostRenderer(uncountedKey, hunkActions),
+    }),
+    [viewOptions, uncountedKey, hunkActions, lineSelection, fileHeaders],
   )
 }
 
-function filePathOfItem(item: CodeViewItem<ReviewAnnotationMetadata>) {
-  return item.type === 'diff' ? item.fileDiff.name : item.file.name
-}
-
-/**
- * Match the item id exactly. A suffix test resolves `diff:docs/README.md` to `README.md` whenever
- * both exist, moving review comments and their snippets onto a file the reviewer never selected.
- */
-function buildPatchByPath(files: readonly GitFileDiff[]) {
-  return new Map(files.map((file) => [file.path, file.diff] as const))
-}
-
-/**
- * The header of a card without lines: a collapsed file item's note and counts, as its tree row
- * shows them, or a mode-only diff's mode, where a binary card says "Binary".
- */
-function useOmittedCardHeader(files: readonly GitFileDiff[]) {
-  const fileByPath = useMemo(() => new Map(files.map((file) => [file.path, file])), [files])
-  const fileOf = useCallback(
-    (item: CodeViewItem<ReviewAnnotationMetadata>) =>
-      item.type === 'file' ? fileByPath.get(item.file.name) : undefined,
-    [fileByPath],
-  )
-  return {
-    renderHeaderFilenameSuffix: (item: CodeViewItem<ReviewAnnotationMetadata>) => {
-      if (item.type === 'diff') {
-        const diffFile = fileByPath.get(item.fileDiff.name)
-        const note = diffFile === undefined ? null : fileChangeNote(diffFile)
-        return note === null ? null : <FileModeNote text={note} />
-      }
-      const file = fileOf(item)
-      return file === undefined ? null : <OmittedCardSuffix file={file} />
-    },
-    renderHeaderMetadata: (item: CodeViewItem<ReviewAnnotationMetadata>) => {
-      const file = fileOf(item)
-      return file === undefined ? null : <OmittedCardCounts file={file} />
-    },
-  }
-}
-
-function useDiffAnnotationRenderer(
-  review: DiffCodeViewReview,
-  patchByPath: ReadonlyMap<string, string>,
+function useScrollToDiffLine(
+  viewerRef: RefObject<CodeViewHandle<ReviewAnnotationMetadata, undefined> | null>,
+  target: DiffLineScrollTarget | null,
+  preparedPaths: ReadonlySet<string>,
 ) {
-  return useCallback(
-    (...[annotation, , item]: CodeViewAnnotationArgs<ReviewAnnotationMetadata>) => {
-      const metadata = annotation.metadata
-      if (metadata === undefined) return null
-      if (review.renderAnnotation !== undefined) return review.renderAnnotation(metadata)
-      if (metadata.kind === 'pending') {
-        const comment = review.comments.find((entry) => entry.id === metadata.commentId)
-        if (comment === undefined) return null
-        return (
-          <PendingComment comment={comment} onRemove={() => review.onRemoveComment(comment.id)} />
-        )
-      }
-      const location = review.activeCommentLocation
-      if (location === null || location.filePath !== filePathOfItem(item)) return null
-      const patch = patchByPath.get(location.filePath) ?? ''
-      return (
-        <InlineComment
-          startLine={location.line}
-          endLine={location.endLine ?? location.line}
-          hasPendingReview={review.comments.length > 0}
-          onAddSingleComment={(content) => review.onAddSingleComment(location, content, patch)}
-          onAddToReview={(content) => review.onAddToReview(location, content, patch)}
-          onCancel={() => review.onSetActiveComment(null)}
-        />
-      )
-    },
-    [review, patchByPath],
-  )
+  useEffect(() => {
+    if (target === null || !preparedPaths.has(target.filePath)) return
+    viewerRef.current?.scrollTo({
+      type: 'line',
+      id: codeViewItemId(target.filePath),
+      lineNumber: target.lineNumber,
+    })
+  }, [viewerRef, target, preparedPaths])
 }
 
 export function DiffCodeView({
@@ -230,15 +158,23 @@ export function DiffCodeView({
   onRetryLoad,
   viewOptions,
   review,
+  cardControls,
   fileNavigation = null,
   contentKey = '',
   lineSelection = true,
   fileHeaders = true,
 }: DiffCodeViewProps) {
   const viewerRef = useRef<CodeViewHandle<ReviewAnnotationMetadata, undefined>>(null)
+  const remote = review.remote
   const annotationsByPath = useMemo(
-    () => buildAnnotationsByPath(review.comments, review.activeCommentLocation),
-    [review.comments, review.activeCommentLocation],
+    () =>
+      buildAnnotationsByPath(
+        review.comments,
+        review.activeCommentLocation,
+        remote?.threads,
+        remote?.draftComments,
+      ),
+    [review.comments, review.activeCommentLocation, remote],
   )
   const {
     items,
@@ -246,40 +182,39 @@ export function DiffCodeView({
     preparationComplete,
     error: preparationError,
     shownFiles,
-  } = useProgressiveCodeViewItems(files, annotationsByPath, contentKey)
-  // From the files on screen: during a refresh those are older than `files`, and a selection or a
-  // comment must name and quote what the reader sees, not the patch still being prepared.
-  const patchByPath = useMemo(() => buildPatchByPath(shownFiles), [shownFiles])
+  } = useProgressiveCodeViewItems(
+    files,
+    annotationsByPath,
+    contentKey,
+    cardControls?.collapsedPaths,
+  )
+  const patchByPath = useMemo(
+    () => new Map(shownFiles.map((file) => [file.path, file.diff] as const)),
+    [shownFiles],
+  )
   const [selection, handleSelectionChange] = useDiffCodeSelection(
     patchByPath,
     review.onSetActiveComment,
   )
-  usePreparedDiffFileNavigation(viewerRef, fileNavigation, preparedPaths)
-  const uncountedKey = uncountedSidesKey(shownFiles)
+  const uncountedNavigation = fileNavigation ?? cardControls?.fileNavigation ?? null
+  usePreparedDiffFileNavigation(viewerRef, uncountedNavigation, preparedPaths)
+  useScrollToDiffLine(viewerRef, cardControls?.lineScrollTarget ?? null, preparedPaths)
 
-  const options = useMemo(
-    () => ({
-      theme: viewOptions.syntaxTheme,
-      diffStyle: viewOptions.diffView,
-      overflow: viewOptions.wrapLines ? ('wrap' as const) : ('scroll' as const),
-      stickyHeaders: true,
-      enableLineSelection: lineSelection,
-      disableFileHeader: !fileHeaders,
-      layout: CODE_VIEW_LAYOUT,
-      onPostRender: cardHeaderCountsArranger(uncountedKey),
-    }),
-    [
-      viewOptions.syntaxTheme,
-      viewOptions.diffView,
-      viewOptions.wrapLines,
-      uncountedKey,
-      lineSelection,
-      fileHeaders,
-    ],
+  const options = useDiffCodeViewOptions(
+    viewOptions,
+    shownFiles,
+    cardControls,
+    lineSelection,
+    fileHeaders,
   )
-  const renderAnnotation = useDiffAnnotationRenderer(review, patchByPath)
-  const omittedCardHeader = useOmittedCardHeader(shownFiles)
-
+  const renderAnnotation = useCallback(
+    (...[annotation, , item]: CodeViewAnnotationArgs<ReviewAnnotationMetadata>) =>
+      annotation.metadata === undefined
+        ? null
+        : renderDiffAnnotation(annotation.metadata, item, review, patchByPath),
+    [review, patchByPath],
+  )
+  const headerSlots = useDiffCardHeaderSlots(shownFiles, cardControls)
   const effectiveLoadError = loadError ?? preparationError
   const placeholder = resolveCodeViewPlaceholder(
     isLoading,
@@ -309,7 +244,7 @@ export function DiffCodeView({
           selectedLines={selection}
           onSelectedLinesChange={handleSelectionChange}
           renderAnnotation={renderAnnotation}
-          {...omittedCardHeader}
+          {...headerSlots}
         />
       </PierreWorkerPool>
     </DiffCodeViewReadiness>

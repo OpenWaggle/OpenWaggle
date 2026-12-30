@@ -14,7 +14,11 @@ import { Button } from '@/shared/ui/Button'
 export interface StubAnnotation {
   readonly side: string
   readonly lineNumber: number
-  readonly metadata?: { readonly kind: string; readonly commentId?: string }
+  readonly metadata?: {
+    readonly kind: string
+    readonly commentId?: string
+    readonly threadId?: string
+  }
 }
 
 export function StubWorkerPoolContextProvider({ children }: { readonly children: ReactNode }) {
@@ -30,6 +34,7 @@ export interface StubCodeViewItem {
     readonly hunks?: readonly { readonly additionLines: number; readonly deletionLines: number }[]
   }
   readonly file?: { readonly name: string }
+  readonly collapsed?: boolean
   readonly annotations?: readonly StubAnnotation[]
 }
 
@@ -53,6 +58,7 @@ function stubHeaderCounts(item: StubCodeViewItem) {
 export interface StubCodeViewProps {
   ref?: Ref<StubCodeViewHandle>
   items: readonly StubCodeViewItem[]
+  renderHeaderPrefix?: (item: StubCodeViewItem) => ReactNode
   renderHeaderFilenameSuffix?: (item: StubCodeViewItem) => ReactNode
   renderHeaderMetadata?: (item: StubCodeViewItem) => ReactNode
   options?: { readonly unsafeCSS?: string }
@@ -74,6 +80,7 @@ export function StubCodeView({
   ref,
   items,
   renderAnnotation,
+  renderHeaderPrefix,
   renderHeaderFilenameSuffix,
   renderHeaderMetadata,
   options,
@@ -97,9 +104,10 @@ export function StubCodeView({
     >
       <code data-testid="code-view-ready" />
       {items.map((item) => (
-        <div key={item.id}>
-          {/* Pierre's header: the title and its suffix slot, then the counts and the metadata slot. */}
+        <div key={item.id} data-collapsed={item.collapsed ? 'true' : 'false'}>
+          {/* Pierre's header: prefix, title + suffix slot, counts + metadata slot. */}
           <div data-testid="card-header" data-card-id={item.id}>
+            {renderHeaderPrefix?.(item)}
             <span data-testid="card-title">
               {stubItemName(item)} {renderHeaderFilenameSuffix?.(item)}
             </span>{' '}
@@ -107,25 +115,27 @@ export function StubCodeView({
               {stubHeaderCounts(item)} {renderHeaderMetadata?.(item)}
             </span>
           </div>
-          <Button
-            variant="unstyled"
-            type="button"
-            onClick={() =>
-              onSelectedLinesChange?.({
-                id: item.id,
-                range: {
-                  start: STUB_SELECTED_LINE,
-                  end: STUB_SELECTED_LINE,
-                  side: 'additions',
-                },
-              })
-            }
-          >
-            select {stubItemName(item)}
-          </Button>
+          {item.collapsed ? null : (
+            <Button
+              variant="unstyled"
+              type="button"
+              onClick={() =>
+                onSelectedLinesChange?.({
+                  id: item.id,
+                  range: {
+                    start: STUB_SELECTED_LINE,
+                    end: STUB_SELECTED_LINE,
+                    side: 'additions',
+                  },
+                })
+              }
+            >
+              select {stubItemName(item)}
+            </Button>
+          )}
           {(item.annotations ?? []).map((annotation) => (
             <div
-              key={`${annotation.side}:${String(annotation.lineNumber)}:${annotation.metadata?.kind ?? ''}`}
+              key={`${annotation.side}:${String(annotation.lineNumber)}:${annotation.metadata?.kind ?? ''}:${annotation.metadata?.commentId ?? annotation.metadata?.threadId ?? ''}`}
             >
               {renderAnnotation?.(annotation, item.fileDiff, item)}
             </div>

@@ -9,6 +9,11 @@ export { type SessionContextRowState, useSessionContextRow } from './hooks/useSe
 export { useStackedGitActions } from './hooks/useStackedGitActions'
 export { invalidateVcsStatus } from './lib/vcs-status-invalidation'
 export { WORKTREE_MISSING_REASON } from './lib/worktree-send-plan'
-export { prepareDraftWorktreePlan, selectWorkingTreeStatus, useGitStore } from './state'
+export {
+  prepareDraftWorktreePlan,
+  selectWorkingTreeStatus,
+  useGitStore,
+  useSessionDiffRollupStore,
+} from './state'
 export { snapshotDraftWorktreePlan, stashDraftWorktreePlan } from './state/worktree-plan-draft'
 export { pendingWorktreePlanWrite, worktreePlanKey } from './state/worktree-plan-writes'

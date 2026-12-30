@@ -38,8 +38,8 @@ function persistWidth(width: number) {
   }
 }
 
-/** Shared width controller for the right-docked workspace tree in every code surface. */
-export function useWorkspaceTreeResize() {
+/** Shared width controller for the workspace tree (right-docked on Files, left-docked on diffs). */
+export function useWorkspaceTreeResize(side: 'left' | 'right' = 'right') {
   const [width, setWidth] = useState(readStoredWidth)
   const widthRef = useRef(width)
 
@@ -54,7 +54,7 @@ export function useWorkspaceTreeResize() {
 
   const resize = useResizeGesture<HTMLButtonElement>({
     getWidth: () => widthRef.current,
-    growDirection: 'left',
+    growDirection: side === 'left' ? 'right' : 'left',
     keyboardStep: NUDGE_STEP,
     maxWidth: MAX_WIDTH,
     minWidth: MIN_WIDTH,

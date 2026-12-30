@@ -90,4 +90,50 @@ describe('the top bar Git capsule counts', () => {
     expect(screen.queryByRole('button', { name: 'Changes' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Open commit dialog' })).toBeNull()
   })
+
+  it('shows combined branchChanges counts when the working tree is clean on a feature branch', () => {
+    render(
+      <HeaderGitCapsule
+        diffOpen={false}
+        isChatRoute
+        isCommitting={false}
+        status={status(0, 0, {
+          branch: 'feat/pr-branch',
+          filesChanged: 0,
+          clean: true,
+          branchChanges: { filesChanged: 4, additions: 120, deletions: 35 },
+        })}
+        onToggleDiff={vi.fn()}
+        onOpenCommit={vi.fn()}
+      />,
+    )
+
+    const button = screen.getByRole('button', { name: 'Changes' })
+    expect(button.textContent).toBe('+120-35')
+    expect(button).toHaveAttribute('title', 'Changes: +120 -35')
+    expect(screen.queryByRole('button', { name: 'Open commit dialog' })).toBeNull()
+  })
+
+  it('prefers Hive rollupCounts when provided so Header matches the All diff scope', () => {
+    render(
+      <HeaderGitCapsule
+        diffOpen={false}
+        isChatRoute
+        isCommitting={false}
+        status={status(1, 1, {
+          branch: 'feat/queen',
+          filesChanged: 1,
+          clean: false,
+          branchChanges: { filesChanged: 2, additions: 10, deletions: 2 },
+        })}
+        rollupCounts={{ filesChanged: 7, additions: 250, deletions: 40 }}
+        onToggleDiff={vi.fn()}
+        onOpenCommit={vi.fn()}
+      />,
+    )
+
+    const button = screen.getByRole('button', { name: 'Changes' })
+    expect(button.textContent).toBe('+250-40')
+    expect(button).toHaveAttribute('title', 'Changes: +250 -40')
+  })
 })

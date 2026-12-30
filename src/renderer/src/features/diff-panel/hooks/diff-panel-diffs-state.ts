@@ -179,7 +179,8 @@ function reuseUnchangedFiles(previous: readonly GitFileDiff[], next: readonly Gi
  */
 export function diffScopeKey(workingPath: string | null, selection: DiffScopeSelection) {
   if (workingPath === null || selection.kind === 'turn') return null
-  const baseRef = selection.kind === 'branch' ? (selection.baseRef ?? '') : ''
+  const baseRef =
+    selection.kind === 'branch' || selection.kind === 'all' ? (selection.baseRef ?? '') : ''
   return [workingPath, selection.kind, baseRef].join(SCOPE_KEY_SEPARATOR)
 }
 

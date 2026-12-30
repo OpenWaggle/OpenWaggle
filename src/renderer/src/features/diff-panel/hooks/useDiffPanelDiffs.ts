@@ -34,12 +34,31 @@ function isStaleDiffRequest(
  * refresh did not: "Try again" on a failed turn diff shelled out to `git diff` and replaced the failure
  * with the working tree's file list under the turn's label.
  */
-function fetchDiffsForScope(workingPath: WorkingPath, selection: DiffScopeSelection) {
+function fetchDiffsForScope(
+  workingPath: WorkingPath,
+  selection: DiffScopeSelection,
+  preferredBaseRef: string | null,
+) {
   if (selection.kind === 'turn') return null
   if (selection.kind === 'branch') {
     return api.getGitBranchDiff(workingPath, selection.baseRef ?? '')
   }
+  if (selection.kind === 'all') {
+    const targetBase = selection.baseRef ?? preferredBaseRef ?? ''
+    const hasAllDiff = 'getGitAllChangesDiff' in api
+    return hasAllDiff
+      ? api.getGitAllChangesDiff(workingPath, targetBase)
+      : api.getGitDiff(workingPath)
+  }
   return api.getGitDiff(workingPath)
+}
+
+function resolveEffectiveSelection(selection: DiffScopeSelection, preferredBaseRef: string | null) {
+  const effective: DiffScopeSelection =
+    selection.kind === 'all' && selection.baseRef === null && preferredBaseRef !== null
+      ? { kind: 'all', baseRef: preferredBaseRef }
+      : selection
+  return effective
 }
 
 /**
@@ -58,24 +77,32 @@ export function useDiffPanelDiffs(
    * folders, the line selection, and the commit message the user was in the middle of typing.
    */
   refreshToken = 0,
+  /** Linked Change request target branch when known, prioritized in `all` scope. */
+  preferredBaseRef: string | null = null,
 ) {
-  const key = diffScopeKey(workingPath, selection)
+  const effectiveSelection = resolveEffectiveSelection(selection, preferredBaseRef)
+  const key = diffScopeKey(workingPath, effectiveSelection)
   const [state, dispatch] = useReducer(diffPanelReducer, key, initialDiffState)
   const currentWorkingPath = useRef(workingPath)
   const diffRequestId = useRef(0)
   /** The scope the diff on screen was loaded for; null while none is. */
   const loadedScope = useRef<string | null>(null)
   const selectionRef = useRef(selection)
+  const preferredBaseRefRef = useRef(preferredBaseRef)
   useEffect(() => {
     selectionRef.current = selection
-  }, [selection])
+    preferredBaseRefRef.current = preferredBaseRef
+  }, [selection, preferredBaseRef])
 
   useEffect(() => {
     currentWorkingPath.current = workingPath
   }, [workingPath])
 
-  const scopeKind = selection.kind
-  const branchBaseRef = selection.kind === 'branch' ? (selection.baseRef ?? '') : ''
+  const scopeKind = effectiveSelection.kind
+  const branchBaseRef =
+    effectiveSelection.kind === 'branch' || effectiveSelection.kind === 'all'
+      ? (effectiveSelection.baseRef ?? '')
+      : ''
 
   // Remember what a scope shows once it settled, with the file objects the reducer kept.
   useEffect(() => {
@@ -110,9 +137,13 @@ export function useDiffPanelDiffs(
       return
     }
     const scopedSelection: DiffScopeSelection =
-      scopeKind === 'branch' ? { kind: 'branch', baseRef: branchBaseRef } : { kind: 'unstaged' }
+      scopeKind === 'branch'
+        ? { kind: 'branch', baseRef: branchBaseRef }
+        : scopeKind === 'all'
+          ? { kind: 'all', baseRef: branchBaseRef || null }
+          : { kind: 'unstaged' }
     // Never null here: the turn scope returned above.
-    const pending = fetchDiffsForScope(workingPath, scopedSelection)
+    const pending = fetchDiffsForScope(workingPath, scopedSelection, preferredBaseRef)
     if (pending === null) return
 
     const read: DiffRead = {
@@ -142,11 +173,19 @@ export function useDiffPanelDiffs(
     return () => {
       cancelled = true
     }
-  }, [workingPath, scopeKind, branchBaseRef, refreshToken])
+  }, [workingPath, scopeKind, branchBaseRef, preferredBaseRef, refreshToken])
 
   async function refreshDiff(workingPathToRefresh: WorkingPath) {
     // Nothing to refresh for a turn: its diff is owned by the checkpoint store, not this loader.
-    const pending = fetchDiffsForScope(workingPathToRefresh, selectionRef.current)
+    const currentEffective = resolveEffectiveSelection(
+      selectionRef.current,
+      preferredBaseRefRef.current,
+    )
+    const pending = fetchDiffsForScope(
+      workingPathToRefresh,
+      currentEffective,
+      preferredBaseRefRef.current,
+    )
     if (pending === null) return
 
     diffRequestId.current += 1
@@ -154,7 +193,7 @@ export function useDiffPanelDiffs(
     const read: DiffRead = {
       loadedScope,
       dispatch,
-      scope: diffScopeKey(workingPathToRefresh, selectionRef.current),
+      scope: diffScopeKey(workingPathToRefresh, currentEffective),
     }
     beginRead(read)
     try {

@@ -1,5 +1,5 @@
 import type { WorkingPath } from '@shared/types/brand'
-import type { GitWorkingTreeMutationResult } from '@shared/types/git'
+import type { GitWorkingTreeItemAction, GitWorkingTreeMutationResult } from '@shared/types/git'
 import { useEffect, useRef, useState } from 'react'
 import { selectWorkingTreeStatus, useGitStore } from '@/features/git'
 import { api } from '@/shared/lib/ipc'
@@ -9,7 +9,7 @@ import { useUIStore } from '@/shell/ui-store'
 interface UseDiffPanelGitActionsOptions {
   readonly workingPath: WorkingPath | null
   readonly fallbackHasChanges: boolean
-  /** Working-tree mutations are only valid when the panel shows the working tree. */
+  /** Working-tree mutations are only valid when showing the working tree or All scope. */
   readonly canMutateWorkingTree: boolean
   readonly refreshDiff: (workingPath: WorkingPath) => Promise<void>
 }
@@ -78,7 +78,32 @@ export function useDiffPanelGitActions({
     })
   }
 
+  function mutateItem(
+    action: GitWorkingTreeItemAction,
+    filePath: string,
+    patch?: string,
+    targetWorkingPath?: WorkingPath,
+  ) {
+    const pathToUse = targetWorkingPath ?? workingPath
+    if (!pathToUse || isActionRunning || !('mutateGitWorkingTree' in api)) return
+
+    setIsActionRunning(true)
+    void executeGitAction(
+      pathToUse,
+      (path) =>
+        api.mutateGitWorkingTree(path, {
+          action,
+          filePath,
+          ...(patch === undefined ? {} : { patch }),
+        }),
+      `Failed to update ${filePath}.`,
+    ).finally(() => {
+      setIsActionRunning(false)
+    })
+  }
+
   return {
+    gitStatus,
     canRevertAll:
       canMutateWorkingTree &&
       workingPath !== null &&
@@ -90,5 +115,17 @@ export function useDiffPanelGitActions({
     isActionRunning,
     handleRevertAll,
     handleStageAll,
+    handleStageFile: (filePath: string, targetPath?: WorkingPath) =>
+      mutateItem('stage-file', filePath, undefined, targetPath),
+    handleUnstageFile: (filePath: string, targetPath?: WorkingPath) =>
+      mutateItem('unstage-file', filePath, undefined, targetPath),
+    handleRevertFile: (filePath: string, targetPath?: WorkingPath) =>
+      mutateItem('revert-file', filePath, undefined, targetPath),
+    handleStageHunk: (filePath: string, patch: string, targetPath?: WorkingPath) =>
+      mutateItem('stage-hunk', filePath, patch, targetPath),
+    handleUnstageHunk: (filePath: string, patch: string, targetPath?: WorkingPath) =>
+      mutateItem('unstage-hunk', filePath, patch, targetPath),
+    handleRevertHunk: (filePath: string, patch: string, targetPath?: WorkingPath) =>
+      mutateItem('revert-hunk', filePath, patch, targetPath),
   }
 }

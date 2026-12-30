@@ -25,11 +25,13 @@ export function useDisplayedDiff(input: {
   readonly workingPath: WorkingPath | null
   readonly selection: DiffScopeSelection
   readonly refreshToken: number
+  readonly preferredBaseRef?: string | null
 }) {
   const branchOrTreeDiffs = useDiffPanelDiffs(
     input.workingPath,
     input.selection,
     input.refreshToken,
+    input.preferredBaseRef ?? null,
   )
   const turnFiles = useTurnDiffFiles(input.sessionId, input.selection)
   const isTurnScope = input.selection.kind === 'turn'

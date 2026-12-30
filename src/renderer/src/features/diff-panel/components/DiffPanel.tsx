@@ -1,23 +1,10 @@
 import type { RepositoryPath, SessionId, WorkingPath } from '@shared/types/brand'
 import type { GitStackedAction, GitStatusSummary, VcsStatus } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
-import type { TurnCheckpointSummary } from '@shared/types/turn-diff'
-import { useState } from 'react'
-import { useDiffPanelGitActions } from '@/features/diff-panel/hooks/useDiffPanelGitActions'
-import {
-  selectThreadDiffScopeSelection,
-  useDiffScopeStore,
-} from '@/features/diff-panel/state/diff-scope-store'
 import { CommitMessageDialog } from '@/features/git/components'
 import { ChangeRequestComposer } from '@/features/session-summary/components'
-import { useUIStore } from '@/shell/ui-store'
-import { useBaseRefChoices } from '../hooks/useBaseRefChoices'
-import { type CommitPaths, useCommitPaths } from '../hooks/useCommitPaths'
-import { reviewBodyDiff, useDisplayedDiff } from '../hooks/useDisplayedDiff'
-import { useDiffGitWorkflow } from '../hooks/useDiffGitWorkflow'
-import { useReconcileTurnSelection } from '../hooks/useReconcileTurnSelection'
-import { useReviewKey } from '../hooks/useReviewKey'
-import { useSessionTurns } from '../hooks/useSessionTurns'
+import type { CommitPaths } from '../hooks/useCommitPaths'
+import { useDiffPanelController } from '../hooks/useDiffPanelController'
 import { openSessionChangeRequest } from '../lib/open-session-change-request'
 import { DiffBottomBar } from './DiffBottomBar'
 import { DiffPanelHeader } from './DiffPanelHeader'
@@ -29,45 +16,13 @@ interface DiffPanelProps {
   repositoryPath: RepositoryPath | null
   sessionId?: SessionId | null
   onSendMessage: (content: string) => void | Promise<void>
-  /**
-   * Bumped when the diff should be reloaded.
-   *
-   * Refresh used to remount this panel via `key=`, which discarded every piece of panel-local
-   * state: the scroll position in a long diff, the navigator's collapsed folders, the line
-   * selection, and a commit message the user was part-way through typing. Refreshes fire on every
-   * turn end, every working-tree broadcast and every window focus, so that was routine.
-   */
   refreshToken?: number
-  /** Opens a change request in the Change request inspector. */
   onOpenChangeRequest?: (url: string) => void
-}
-
-/** Switching to Turns means the latest captured turn, which the tabs do not know about. */
-function selectScope(input: {
-  readonly scope: 'branch' | 'unstaged' | 'turn'
-  readonly scopeKey: string
-  readonly turns: readonly TurnCheckpointSummary[]
-  readonly selectTurn: (scopeKey: string, turnId: string) => void
-  readonly selectGitScope: (scopeKey: string, scope: 'branch' | 'unstaged') => void
-}) {
-  if (input.scope === 'turn') {
-    const latestTurn = input.turns.at(-1)
-    if (latestTurn) input.selectTurn(input.scopeKey, latestTurn.turnId)
-    return
-  }
-  input.selectGitScope(input.scopeKey, input.scope)
 }
 
 const NOTHING_TO_COMMIT_MESSAGE = 'No changes in this working tree to commit.'
 const STILL_READING_MESSAGE = 'Still reading this working tree - try again in a moment.'
 
-/**
- * Dispatch a quick action, collecting a commit message first when one is needed.
- *
- * Nothing to commit is reported rather than dispatched: an empty set produced a `nothing-to-commit`
- * failure whose message blamed the user for not selecting files, with no dialog shown - an enabled
- * button that silently did nothing.
- */
 export function requestStackedAction(input: {
   readonly action: GitStackedAction
   readonly commitPaths: CommitPaths
@@ -84,7 +39,6 @@ export function requestStackedAction(input: {
     input.run(input.action, { paths: input.commitPaths.paths })
     return
   }
-  // A tree that could not be read - or has not been read yet - is not a clean tree.
   if (input.commitPaths.error !== null) {
     input.showToast(`Could not read this working tree: ${input.commitPaths.error}`, 'error')
     return
@@ -150,76 +104,35 @@ export function DiffPanel({
   refreshToken = 0,
   onOpenChangeRequest,
 }: DiffPanelProps) {
-  const scopeByThreadKey = useDiffScopeStore((s) => s.byThreadKey)
-  const selectGitScope = useDiffScopeStore((s) => s.selectGitScope)
-  const selectBranchBaseRef = useDiffScopeStore((s) => s.selectBranchBaseRef)
-  const selectTurn = useDiffScopeStore((s) => s.selectTurn)
-  const scopeKey = sessionId ?? workingPath ?? ''
-
-  const commitPaths = useCommitPaths(workingPath, refreshToken)
-  const showToast = useUIStore((state) => state.showToast)
-  const selection = selectThreadDiffScopeSelection(scopeByThreadKey, scopeKey || null)
-  const branchBaseRef = selection.kind === 'branch' ? selection.baseRef : null
-  const baseRefChoices = useBaseRefChoices(repositoryPath)
-  const turns = useSessionTurns(sessionId, refreshToken)
-  const displayed = useDisplayedDiff({ sessionId, workingPath, selection, refreshToken })
-  const { reviewKey, keyForSession } = useReviewKey({ scopeKey, selection })
-  const { fileDiffs, refreshDiff } = displayed
-
-  useReconcileTurnSelection(scopeKey, turns)
-
-  const gitActions = useDiffPanelGitActions({
-    workingPath,
-    fallbackHasChanges: selection.kind === 'unstaged' && fileDiffs.length > 0,
-    canMutateWorkingTree: selection.kind === 'unstaged',
-    refreshDiff,
-  })
-
-  const workflow = useDiffGitWorkflow({
+  const controller = useDiffPanelController({
     session,
-    sessionId,
     workingPath,
+    repositoryPath,
+    sessionId,
     refreshToken,
-    refreshDiff,
-    showToast,
+    ...(onOpenChangeRequest === undefined ? {} : { onOpenChangeRequest }),
   })
+  const { workflow, gitActions, commitPaths, showToast } = controller
 
-  const [fileNavigation, setFileNavigation] = useState<{
-    readonly path: string
-    readonly requestId: number
-  } | null>(null)
-  /**
-   * Commit-bearing actions must collect an explicit message first (review B2);
-   * everything else dispatches immediately.
-   */
   return (
     <div className="relative flex flex-col size-full bg-diff-bg">
       {workingPath ? (
         <DiffPanelHeader
-          selection={selection}
-          baseRefControl={{
-            current: branchBaseRef,
-            choices: baseRefChoices.choices,
-            choicesLoaded: baseRefChoices.loaded,
-            resolvedAutomatic: displayed.resolvedAutomaticBaseRef,
-            fellBackToWorkingTree: displayed.automaticFellBackToWorkingTree,
-            onChange: (baseRef) => selectBranchBaseRef(scopeKey, baseRef),
-          }}
-          turns={turns}
-          onSelectScope={(scope) =>
-            selectScope({ scope, scopeKey, turns, selectTurn, selectGitScope })
-          }
-          onSelectTurn={(turnId) => selectTurn(scopeKey, turnId)}
+          selection={controller.selection}
+          baseRefControl={controller.baseRefControl}
+          turns={controller.turns}
+          onSelectScope={controller.onSelectScope}
+          onSelectTurn={controller.onSelectTurn}
+          toolbarControls={controller.toolbarControls}
         />
       ) : null}
       <DiffReviewBody
-        diff={reviewBodyDiff(displayed, selection, workingPath)}
+        diff={controller.bodyDiff}
         onSendMessage={onSendMessage}
-        onFileClick={(path) =>
-          setFileNavigation((current) => ({ path, requestId: (current?.requestId ?? 0) + 1 }))
-        }
-        fileNavigation={fileNavigation}
-        reviewKeys={{ reviewKey, keyForSession }}
+        onFileClick={controller.navigateToFile}
+        fileNavigation={controller.fileNavigation}
+        reviewKeys={controller.reviewKeys}
+        extras={controller.bodyExtras}
       />
       <DiffBottomBar
         onRevertAll={gitActions.handleRevertAll}
@@ -257,7 +170,10 @@ export function DiffPanel({
           setPendingCommitAction: workflow.setPendingCommitAction,
           setChangeRequestOpen: workflow.setChangeRequestOpen,
           run: workflow.stackedActions.start,
-          onCompleted: workflow.refreshAfterAction,
+          onCompleted: () => {
+            workflow.refreshAfterAction()
+            if (workingPath) void controller.displayed.refreshDiff(workingPath)
+          },
         }}
       />
     </div>

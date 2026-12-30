@@ -1,4 +1,10 @@
-import type { GitBranchInfo, GitStatusSummary, VcsStatus, WorkspaceKind } from '@shared/types/git'
+import type {
+  GitBranchInfo,
+  GitChangeStats,
+  GitStatusSummary,
+  VcsStatus,
+  WorkspaceKind,
+} from '@shared/types/git'
 import type { SessionResource } from '@shared/types/session-resource'
 import { ChevronRight, FileOutput, FolderOpen, GitBranch, GitCommit, Images } from 'lucide-react'
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
@@ -24,6 +30,8 @@ interface WorkspaceSummarySectionInput {
   readonly workspaceKind: WorkspaceKind
   readonly workingPath: string | null
   readonly gitStatus: GitStatusSummary | null
+  /** Optional Hive rollup totals synced with Changes `All` scope. */
+  readonly rollupCounts?: GitChangeStats | null
   readonly vcsStatus: VcsStatus | null
   readonly remoteVcsState: 'loading' | 'loaded' | 'error' | 'unavailable'
   readonly localVcsState: 'loading' | 'loaded' | 'error' | 'unavailable'
@@ -59,6 +67,53 @@ function MissingFolderRow({ problem }: { readonly problem: string | null | undef
   return <SessionSummaryRow icon={<GitBranch className="size-4" />} label={problem} />
 }
 
+function WorkspaceGitRows({ input }: { readonly input: WorkspaceSummarySectionInput }) {
+  const {
+    gitStatus,
+    vcsStatus,
+    localVcsState,
+    branches,
+    branchBusy,
+    branchError,
+    onRefreshBranches,
+    onSelectBranch,
+    onCreateBranch,
+    quickAction,
+    onQuickAction,
+  } = input
+  const branchKnown = gitStatus !== null || vcsStatus?.isRepo === true
+  const gitAvailable = branchKnown || localVcsState === 'loading' || localVcsState === 'error'
+  if (!gitAvailable) return null
+  return (
+    <>
+      {branchKnown ? (
+        <SessionBranchRow
+          branch={gitStatus?.branch ?? vcsStatus?.refName ?? null}
+          branches={branches}
+          busy={branchBusy}
+          error={branchError}
+          onRefresh={onRefreshBranches}
+          onSelect={onSelectBranch}
+          onCreate={onCreateBranch}
+        />
+      ) : (
+        <SessionSummaryRow
+          icon={<GitBranch className="size-4" />}
+          label={localVcsState === 'loading' ? 'Loading branch…' : 'Branch unavailable'}
+        />
+      )}
+      <SessionSummaryRow
+        icon={<GitCommit className="size-4" />}
+        label={quickAction.label}
+        {...(quickAction.disabled && quickAction.hint !== undefined
+          ? { disabledReason: quickAction.hint }
+          : {})}
+        onClick={onQuickAction}
+      />
+    </>
+  )
+}
+
 export function WorkspaceSummarySection({
   input,
 }: {
@@ -69,33 +124,24 @@ export function WorkspaceSummarySection({
     workspaceKind,
     workingPath,
     gitStatus,
+    rollupCounts = null,
     vcsStatus,
     remoteVcsState,
-    localVcsState,
     localVcsProblem,
-    branches,
-    branchBusy,
-    branchError,
     onExpandedChange,
     onOpenDiff,
     onCreateChangeRequest,
     sourceControlTerminal,
     onToggleTerminal,
-    onRefreshBranches,
     onRefreshVcsStatus,
     onRecheckSourceControl,
-    onSelectBranch,
-    onCreateBranch,
-    quickAction,
-    onQuickAction,
   } = input
   // A source-control fix swaps the row's notice for another element, or for nothing.
   const changeRequestFocus = useFocusHandoff<HTMLDivElement>({
     target: 'button, a[href]',
     fallback: sectionTrigger,
   })
-  const branchKnown = gitStatus !== null || vcsStatus?.isRepo === true
-  const gitAvailable = branchKnown || localVcsState === 'loading' || localVcsState === 'error'
+  const effectiveCounts = rollupCounts ?? gitStatus?.branchChanges ?? gitStatus
   return (
     <SessionSummarySection
       id="workspace"
@@ -104,44 +150,22 @@ export function WorkspaceSummarySection({
       onExpandedChange={onExpandedChange}
       actions={<WorkspaceActions workingPath={workingPath} onToggleTerminal={onToggleTerminal} />}
     >
-      {gitStatus ? (
+      {effectiveCounts ? (
         <SessionSummaryRow
           icon={<FolderOpen className="size-4" />}
           label="Changes"
-          value={<DiffCounts additions={gitStatus.additions} deletions={gitStatus.deletions} />}
+          value={
+            <DiffCounts
+              additions={effectiveCounts.additions}
+              deletions={effectiveCounts.deletions}
+            />
+          }
           onClick={onOpenDiff}
         />
       ) : null}
       <WorkspaceKindRow workspaceKind={workspaceKind} workingPath={workingPath} />
       <MissingFolderRow problem={localVcsProblem} />
-      {gitAvailable ? (
-        <>
-          {branchKnown ? (
-            <SessionBranchRow
-              branch={gitStatus?.branch ?? vcsStatus?.refName ?? null}
-              branches={branches}
-              busy={branchBusy}
-              error={branchError}
-              onRefresh={onRefreshBranches}
-              onSelect={onSelectBranch}
-              onCreate={onCreateBranch}
-            />
-          ) : (
-            <SessionSummaryRow
-              icon={<GitBranch className="size-4" />}
-              label={localVcsState === 'loading' ? 'Loading branch…' : 'Branch unavailable'}
-            />
-          )}
-          <SessionSummaryRow
-            icon={<GitCommit className="size-4" />}
-            label={quickAction.label}
-            {...(quickAction.disabled && quickAction.hint !== undefined
-              ? { disabledReason: quickAction.hint }
-              : {})}
-            onClick={onQuickAction}
-          />
-        </>
-      ) : null}
+      <WorkspaceGitRows input={input} />
       <div ref={changeRequestFocus}>
         <ChangeRequestSummaryRow
           gitStatus={gitStatus}

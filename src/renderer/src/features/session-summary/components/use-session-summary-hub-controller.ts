@@ -2,7 +2,12 @@ import { chatFolderOf } from '@shared/domain/chat-session'
 import { useState } from 'react'
 import { insertComposerInvocation } from '@/features/composer/lib'
 import { useComposerActionStore } from '@/features/composer/state'
-import { invalidateVcsStatus, useCombinedVcsStatus, useStackedGitActions } from '@/features/git'
+import {
+  invalidateVcsStatus,
+  useCombinedVcsStatus,
+  useSessionDiffRollupStore,
+  useStackedGitActions,
+} from '@/features/git'
 import { useGit } from '@/features/git/hooks'
 import { terminalOwnerContext, useTerminalCommands } from '@/features/terminal'
 import { api } from '@/shared/lib/ipc'
@@ -75,6 +80,12 @@ function repositoryBranches(git: ReturnType<typeof useGit>) {
   return matches ? (git.branches?.branches ?? []) : []
 }
 
+function useSessionRollupCounts(sessionId: string | null) {
+  return useSessionDiffRollupStore((state) =>
+    sessionId ? (state.bySessionId[sessionId] ?? null) : null,
+  )
+}
+
 function useSessionSummaryGitController(input: SessionSummaryHubInput, panelVisible: boolean) {
   const [composerOpen, setComposerOpen] = useState(false)
   const [commitCommandOpen, setCommitCommandOpen] = useState(false)
@@ -82,6 +93,7 @@ function useSessionSummaryGitController(input: SessionSummaryHubInput, panelVisi
   const { toggleTerminal } = useTerminalCommands()
   const diffRefreshKey = useUIStore((state) => state.diffRefreshKey)
   const git = useGit()
+  const rollupCounts = useSessionRollupCounts(input.session ? String(input.session.id) : null)
   const branches = repositoryBranches(git)
   const vcsVisible = panelVisible || composerOpen || commitCommandOpen
   const combined = useCombinedVcsStatus(
@@ -105,7 +117,6 @@ function useSessionSummaryGitController(input: SessionSummaryHubInput, panelVisi
   )
 
   const recheckSourceControl = async () => {
-    // The Host caches remote status for a while; a fresh sign-in must not read the old answer.
     const workingPath = git.workingPath
     if (!workingPath) {
       await combined.refresh()
@@ -114,7 +125,6 @@ function useSessionSummaryGitController(input: SessionSummaryHubInput, panelVisi
     await api.refreshSourceControlStatus(workingPath).catch((error: unknown) => {
       logger.warn('Could not drop the source-control status cache', { error: String(error) })
     })
-    // Every surface showing this tree re-reads, this Summary included.
     await invalidateVcsStatus(workingPath)
   }
 
@@ -154,6 +164,7 @@ function useSessionSummaryGitController(input: SessionSummaryHubInput, panelVisi
       workspaceKind: input.session?.workspaceKind ?? 'local',
       workingPath: git.workingPath,
       gitStatus: git.status,
+      rollupCounts,
       vcsStatus: combined.status,
       remoteVcsState: combined.remoteState,
       localVcsState: combined.localState,

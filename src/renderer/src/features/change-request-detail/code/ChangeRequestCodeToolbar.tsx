@@ -10,6 +10,16 @@ interface CodeToolbarProps {
   /** The file tree in place of the file, on a narrow tab. */
   readonly tree: { readonly open: boolean; readonly id: string; readonly onToggle: () => void }
   readonly counts: CodeCounts
+  readonly viewControls?: {
+    readonly hideWhitespace: boolean
+    readonly onToggleHideWhitespace: () => void
+    readonly hideTests: boolean
+    readonly onToggleHideTests: () => void
+    readonly singleFileMode: boolean
+    readonly onToggleSingleFileMode: () => void
+    readonly allCollapsed: boolean
+    readonly onToggleCollapseAll: () => void
+  }
 }
 
 interface CodeCounts {
@@ -98,6 +108,7 @@ export function ChangeRequestCodeToolbar(props: CodeToolbarProps) {
         viewOptions={viewOptions}
         onSetDiffView={setDiffView}
         onToggleWrapLines={toggleWrapLines}
+        {...(props.viewControls ?? {})}
       />
     </div>
   )

@@ -247,6 +247,7 @@ export function useProgressiveCodeViewItems(
   files: readonly GitFileDiff[],
   annotationsByPath: ReadonlyMap<string, readonly ReviewAnnotation[]>,
   contentKey = '',
+  collapsedPaths?: ReadonlySet<string>,
 ) {
   // Pierre compares controlled item prefixes by reference. This per-view WeakMap cache is an
   // identity contract with that external API; old parsed snapshots are not retained by the cache.
@@ -271,8 +272,9 @@ export function useProgressiveCodeViewItems(
   const showsSettled = !complete && settled !== null
   const parsedItems = showsSettled ? settled.items : freshItems
   const items = useMemo(
-    () => (parsedItems === null ? null : decorateItems(parsedItems, annotationsByPath)),
-    [parsedItems, annotationsByPath, decorateItems],
+    () =>
+      parsedItems === null ? null : decorateItems(parsedItems, annotationsByPath, collapsedPaths),
+    [parsedItems, annotationsByPath, collapsedPaths, decorateItems],
   )
   const preparedPaths = useMemo(
     () => new Set(parsedItems?.map((item) => item.filePath) ?? []),

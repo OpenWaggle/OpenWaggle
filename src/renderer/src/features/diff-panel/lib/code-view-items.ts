@@ -4,10 +4,16 @@ import type { GitDiffOmission, GitFileDiff } from '@shared/types/git'
 
 /** Metadata carried on each rendered annotation so the renderer can dispatch back to us. */
 export interface ReviewAnnotationMetadata {
-  /** 'draft' is the open composer; 'pending' is a saved comment awaiting review submit. */
-  readonly kind: 'draft' | 'pending'
+  /**
+   * 'draft': open new-comment composer;
+   * 'pending': saved agent review comment;
+   * 'thread': existing remote PR/MR review thread;
+   * 'pr-draft': Host-persisted PR/MR draft comment.
+   */
+  readonly kind: 'draft' | 'pending' | 'thread' | 'pr-draft'
   readonly filePath: string
   readonly commentId?: string
+  readonly threadId?: string
 }
 
 export type ReviewAnnotation = DiffLineAnnotation<ReviewAnnotationMetadata>
@@ -38,7 +44,7 @@ const HASH_RADIX = 36
  * per key, so the key must change whenever the patch text changes -- keying by
  * file path alone would serve a stale diff after the agent edits the same file.
  */
-function hashPatch(patch: string) {
+export function hashPatch(patch: string) {
   let hash = FNV_OFFSET_BASIS_32
   for (let index = 0; index < patch.length; index += 1) {
     hash ^= patch.charCodeAt(index)
@@ -104,21 +110,26 @@ export function createCodeViewItemDecorator() {
     ParsedReviewCodeViewItem,
     {
       readonly annotations: readonly ReviewAnnotation[] | undefined
+      readonly collapsed: boolean
       readonly item: ReviewCodeViewItem
     }
   >()
   return (
     parsedItems: readonly ParsedReviewCodeViewItem[],
     annotationsByPath: ReadonlyMap<string, readonly ReviewAnnotation[]>,
+    collapsedPaths?: ReadonlySet<string>,
   ) =>
     parsedItems.map((parsed) => {
       const annotations = annotationsByPath.get(parsed.filePath)
+      const collapsed = collapsedPaths?.has(parsed.filePath) === true
       const previous = cache.get(parsed)
-      if (previous && previous.annotations === annotations) return previous.item
+      if (previous && previous.annotations === annotations && previous.collapsed === collapsed) {
+        return previous.item
+      }
       const currentAnnotations = annotations ?? []
       const item = parsed.omitted === undefined ? null : omittedFileItem(parsed)
       if (item !== null) {
-        cache.set(parsed, { annotations, item })
+        cache.set(parsed, { annotations, collapsed: true, item })
         return item
       }
       const diffItem: ReviewCodeViewItem = {
@@ -126,9 +137,10 @@ export function createCodeViewItemDecorator() {
         type: 'diff',
         fileDiff: parsed.fileDiff,
         annotations: [...currentAnnotations],
-        version: versionFor(parsed.patchHash, currentAnnotations),
+        ...(collapsed ? { collapsed: true } : {}),
+        version: versionFor(parsed.patchHash, currentAnnotations, collapsed),
       }
-      cache.set(parsed, { annotations, item: diffItem })
+      cache.set(parsed, { annotations, collapsed, item: diffItem })
       return diffItem
     })
 }
@@ -152,16 +164,24 @@ function omittedFileItem(parsed: ParsedReviewCodeViewItem) {
       cacheKey: `file:${parsed.filePath}-${parsed.patchHash}`,
     },
     collapsed: true,
-    version: versionFor(parsed.patchHash, []),
+    version: versionFor(parsed.patchHash, [], true),
   }
   return item
 }
 
-function versionFor(patchHash: string, annotations: readonly ReviewAnnotation[]) {
+function versionFor(
+  patchHash: string,
+  annotations: readonly ReviewAnnotation[],
+  collapsed = false,
+) {
   const annotationSignature = annotations
     .map(
-      (a) => `${a.side}:${String(a.lineNumber)}:${a.metadata.kind}:${a.metadata.commentId ?? ''}`,
+      (a) =>
+        `${a.side}:${String(a.lineNumber)}:${a.metadata.kind}:${a.metadata.commentId ?? a.metadata.threadId ?? ''}`,
     )
     .join('|')
-  return Number.parseInt(hashPatch(`${patchHash}##${annotationSignature}`), HASH_RADIX)
+  return Number.parseInt(
+    hashPatch(`${patchHash}##${collapsed ? '1' : '0'}##${annotationSignature}`),
+    HASH_RADIX,
+  )
 }

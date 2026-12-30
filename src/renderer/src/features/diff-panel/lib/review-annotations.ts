@@ -1,3 +1,5 @@
+import type { ChangeRequestReviewThread } from '@shared/types/change-request-conversation'
+import type { ChangeRequestReviewDraftComment } from '@shared/types/change-request-review-draft'
 import type { ReviewAnnotationMetadata } from '@/features/diff-panel/lib/code-view-items'
 import type { ReviewCommentWithSnippet } from '@/features/diff-panel/lib/review-comment-payload'
 import type { ReviewCommentLocation } from '@/features/diff-panel/state/review-store'
@@ -10,10 +12,12 @@ function annotationSide(lineType: ReviewCommentLocation['lineType']) {
   return lineType === 'remove' ? ('deletions' as const) : ('additions' as const)
 }
 
-/** Where each saved comment and the open composer draw on the diff, by file. */
+/** Where each saved comment, PR/MR thread, PR/MR draft, and open composer draw on the diff. */
 export function buildAnnotationsByPath(
   comments: readonly ReviewCommentWithSnippet[],
   draft: ReviewCommentLocation | null,
+  remoteThreads: readonly ChangeRequestReviewThread[] = [],
+  prDraftComments: readonly ChangeRequestReviewDraftComment[] = [],
 ) {
   const byPath = new Map<string, ReviewAnnotationMetadataAnnotation[]>()
   const push = (filePath: string, annotation: ReviewAnnotationMetadataAnnotation) => {
@@ -23,6 +27,31 @@ export function buildAnnotationsByPath(
       return
     }
     existing.push(annotation)
+  }
+
+  for (const thread of remoteThreads) {
+    if (thread.path === null || thread.line === null || thread.line <= 0) continue
+    push(thread.path, {
+      side: thread.side === 'left' ? 'deletions' : 'additions',
+      lineNumber: thread.line,
+      metadata: {
+        kind: 'thread',
+        filePath: thread.path,
+        threadId: thread.id,
+      },
+    })
+  }
+
+  for (const prDraft of prDraftComments) {
+    push(prDraft.path, {
+      side: prDraft.side === 'left' ? 'deletions' : 'additions',
+      lineNumber: prDraft.line,
+      metadata: {
+        kind: 'pr-draft',
+        filePath: prDraft.path,
+        commentId: prDraft.id,
+      },
+    })
   }
 
   for (const comment of comments) {

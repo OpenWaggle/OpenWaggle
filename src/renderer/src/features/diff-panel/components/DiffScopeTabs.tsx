@@ -5,7 +5,7 @@ import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
 import { diffCountsText } from '@/shared/lib/diff-counts'
 
-type ScopeKind = 'branch' | 'unstaged' | 'turn'
+type ScopeKind = 'all' | 'branch' | 'unstaged' | 'turn'
 
 /**
  * Everything the base-ref control needs, grouped because it is one concern.
@@ -62,6 +62,15 @@ export function DiffScopeTabs({
         reviewing - and the active scope decides both what is shown and what the quick action
         operates on. The sibling view toolbar in this same header already does this.
       */}
+      <Button
+        variant="unstyled"
+        type="button"
+        aria-pressed={selection.kind === 'all'}
+        onClick={() => onSelectScope('all')}
+        className={tabClass(selection.kind === 'all')}
+      >
+        All
+      </Button>
       <Button
         variant="unstyled"
         type="button"

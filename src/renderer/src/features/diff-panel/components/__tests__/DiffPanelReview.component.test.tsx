@@ -23,7 +23,7 @@ function makeReviewComment(id: string) {
 }
 
 /** The panel keys pending reviews by tree and scope; these tests use the default scope. */
-const REVIEW_KEY = reviewKeyFor('/repo', { kind: 'unstaged' })
+const REVIEW_KEY = reviewKeyFor('/repo', { kind: 'all', baseRef: null })
 
 // Async factory + dynamic import: vi.mock is hoisted above imports, so the stub
 // cannot be referenced from an ordinary top-level import here.
@@ -135,7 +135,7 @@ describe('Diff panel review flow', () => {
     fireEvent.change(screen.getByPlaceholderText('Leave feedback on this change…'), {
       target: { value: 'rename this' },
     })
-    fireEvent.click(screen.getByRole('button', { name: 'Add comment' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Send to agent' }))
 
     await waitFor(() => expect(onSendMessage).toHaveBeenCalledOnce())
     expect(onSendMessage.mock.calls[0]?.[0]).toContain('**Review comment**')
@@ -165,7 +165,7 @@ describe('Diff panel review flow', () => {
     expect(screen.getAllByText('-1').length).toBeGreaterThan(0)
   })
 
-  it('collapses and restores the shared right-side workspace navigator', async () => {
+  it('collapses and restores the left-docked changed-file navigator', async () => {
     vi.mocked(api.getGitDiff).mockResolvedValue({ ok: true, files: [fileDiff()] })
 
     render(
@@ -176,9 +176,8 @@ describe('Diff panel review flow', () => {
       />,
     )
 
-    expect(
-      await screen.findByRole('complementary', { name: 'Workspace navigator' }),
-    ).toBeInTheDocument()
+    const navigator = await screen.findByRole('complementary', { name: 'Workspace navigator' })
+    expect(navigator).toHaveClass('border-r')
 
     fireEvent.click(screen.getByRole('button', { name: 'Toggle workspace navigator' }))
     expect(screen.queryByRole('complementary', { name: 'Workspace navigator' })).toBeNull()
@@ -201,7 +200,10 @@ describe('pending review isolation', () => {
 
     useReviewStore
       .getState()
-      .addComment(reviewKeyFor('session-a', { kind: 'unstaged' }), makeReviewComment('from-a'))
+      .addComment(
+        reviewKeyFor('session-a', { kind: 'all', baseRef: null }),
+        makeReviewComment('from-a'),
+      )
 
     const { rerender } = render(
       <DiffPanel
@@ -226,8 +228,10 @@ describe('pending review isolation', () => {
     // Session B has its own (empty) review, and A's comment is not discarded either.
     await waitFor(() => expect(screen.queryByText('1 pending comment')).not.toBeInTheDocument())
     expect(
-      selectReviewThread(useReviewStore.getState(), reviewKeyFor('session-a', { kind: 'unstaged' }))
-        .comments,
+      selectReviewThread(
+        useReviewStore.getState(),
+        reviewKeyFor('session-a', { kind: 'all', baseRef: null }),
+      ).comments,
     ).toHaveLength(1)
   })
 })
