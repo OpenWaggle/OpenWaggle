@@ -282,11 +282,11 @@ function failure(code: 'unknown' | 'diff-too-large', message: string) {
  * untracked files are listed; the rest are counted in `untrackedNotListed`. Past
  * `WORKING_TREE_DIFF_HEADER_BUDGET` of rows the answer is diff-too-large.
  */
-export async function getWorkingTreeDiff(projectPath: string) {
+export async function getWorkingTreeDiff(projectPath: string, explicitBase?: string) {
   const root = (await resolveRepositoryRoot(projectPath)) ?? projectPath
   const untrackedHidden = untrackedFilesHidden(root)
   const [base, listing, submodules] = await Promise.all([
-    baseRevision(root),
+    explicitBase === undefined ? baseRevision(root) : Promise.resolve(explicitBase),
     untrackedHidden.then((hidden) => listShownUntrackedFiles(root, hidden)),
     untrackedHidden.then((hidden) => submoduleDiffConfig(root, hidden)),
   ])

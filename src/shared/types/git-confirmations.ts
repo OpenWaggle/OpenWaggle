@@ -1,3 +1,5 @@
+import type { SchemaType } from '@shared/schema'
+import type { gitWorkingTreeMutatePayloadSchema } from '@shared/schemas/git-requests'
 import type { GitRunStackedActionFailure, GitRunStackedActionResult } from './vcs'
 
 /**
@@ -40,3 +42,6 @@ export type GitStackedActionPlan =
 export type GitStackedActionRunConfirmedResult =
   | { readonly kind: 'ran'; readonly result: GitRunStackedActionResult }
   | { readonly kind: 'target-changed' }
+
+export type GitWorkingTreeMutatePayload = SchemaType<typeof gitWorkingTreeMutatePayloadSchema>
+export type GitWorkingTreeItemAction = GitWorkingTreeMutatePayload['action']

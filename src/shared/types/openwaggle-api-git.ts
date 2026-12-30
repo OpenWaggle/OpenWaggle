@@ -9,8 +9,10 @@ export interface OpenWaggleGitApi extends OpenWaggleWorktreesApi {
   commitGit: IpcInvokeMethod<'git:commit'>
   getGitDiff: IpcInvokeMethod<'git:diff'>
   getGitBranchDiff: IpcInvokeMethod<'git:branch-diff'>
+  getGitAllChangesDiff: IpcInvokeMethod<'git:all-diff'>
   stageAllGitChanges: IpcInvokeMethod<'git:working-tree:stage-all'>
   revertAllGitChanges: IpcInvokeMethod<'git:working-tree:revert-all'>
+  mutateGitWorkingTree: IpcInvokeMethod<'git:working-tree:mutate'>
   listGitBranches: IpcInvokeMethod<'git:branches:list'>
   checkoutGitBranch: IpcInvokeMethod<'git:branches:checkout'>
   createGitBranch: IpcInvokeMethod<'git:branches:create'>

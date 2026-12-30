@@ -14,6 +14,21 @@ export const HOST_UI_REVISION_43_REPOSITORY_CLONE_CHANNELS = [
 export type HostUiRepositoryCloneChannel =
   (typeof HOST_UI_REVISION_43_REPOSITORY_CLONE_CHANNELS)[number]
 
+/**
+ * Revision 43 also adds combined branch + working-tree diff reads (`git:all-diff`) and per-file /
+ * per-hunk working-tree staging, unstaging, and revert (`git:working-tree:mutate`), added before
+ * revision 43 shipped.
+ */
+export const HOST_UI_REVISION_43_GIT_DIFF_CHANNELS = [
+  'git:all-diff',
+  'git:working-tree:mutate',
+] as const satisfies readonly IpcInvokeChannel[]
+
+export const HOST_UI_REVISION_43_GIT_READ_ONLY_CHANNELS = [
+  'git:all-diff',
+] as const satisfies readonly (typeof HOST_UI_REVISION_43_GIT_DIFF_CHANNELS)[number][]
+
 export const HOST_UI_REVISION_43_REQUIRED_CHANNELS = [
   ...HOST_UI_REVISION_43_REPOSITORY_CLONE_CHANNELS,
+  ...HOST_UI_REVISION_43_GIT_DIFF_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]

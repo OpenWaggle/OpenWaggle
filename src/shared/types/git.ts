@@ -51,6 +51,8 @@ export interface GitStatusSummary {
   readonly stagedChanges?: GitChangeStats
   /** Exact working-tree-only totals from `git diff --numstat`. */
   readonly unstagedChanges?: GitChangeStats
+  /** Combined branch + working-tree totals relative to the default branch merge-base. */
+  readonly branchChanges?: GitChangeStats
   readonly clean: boolean
   readonly ahead: number
   readonly behind: number

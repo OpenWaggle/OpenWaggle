@@ -20,6 +20,7 @@ import type {
   GitRunStackedActionResult,
   GitStackedActionPlan,
   GitStackedActionRunConfirmedResult,
+  GitWorkingTreeMutatePayload,
   GitWorkingTreeMutationResult,
   GitWorktreeCreatePayload,
   GitWorktreeListResult,
@@ -80,8 +81,17 @@ export interface IpcGitInvokeChannelMap {
     args: [workingPath: WorkingPath, baseRef: string]
     return: GitDiffResult
   }
+  /** Combined branch + working-tree diff relative to merge-base with baseRef (or default branch). */
+  'git:all-diff': {
+    args: [workingPath: WorkingPath, baseRef: string]
+    return: GitDiffResult
+  }
   'git:working-tree:stage-all': {
     args: [workingPath: WorkingPath]
+    return: GitWorkingTreeMutationResult
+  }
+  'git:working-tree:mutate': {
+    args: [workingPath: WorkingPath, payload: GitWorkingTreeMutatePayload]
     return: GitWorkingTreeMutationResult
   }
   'git:working-tree:revert-all': {

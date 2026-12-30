@@ -139,3 +139,19 @@ export const changeRequestPreflightPayloadSchema = Schema.Struct({
   draft: Schema.optionalKey(Schema.Boolean),
   createFeatureBranch: Schema.optionalKey(Schema.Boolean),
 })
+
+export const GIT_WORKING_TREE_ITEM_ACTIONS = [
+  'stage-file',
+  'unstage-file',
+  'revert-file',
+  'stage-hunk',
+  'unstage-hunk',
+  'revert-hunk',
+] as const
+
+export const gitWorkingTreeMutatePayloadSchema = Schema.Struct({
+  action: Schema.Literals(GIT_WORKING_TREE_ITEM_ACTIONS),
+  filePath: selectedGitPathSchema,
+  /** Unified patch of a single section when staging, unstaging, or reverting a partial change. */
+  patch: Schema.optionalKey(Schema.String),
+})

@@ -2,6 +2,7 @@ import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/ty
 import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import type { GitExecResult } from '../../adapters/git/run-git'
+import { readBranchChangesStats } from './all-changes-diff'
 import { resolveDefaultBranchRevision } from './default-ref'
 import {
   resolveRepositoryRoot,
@@ -58,6 +59,7 @@ export async function getGitStatus(projectPath: string) {
     untracked.numstat,
   )
   const changedFiles = buildChangedFiles(porcelain, numstat)
+  const branchChanges = await readBranchChangesStats(projectPath, branch, untracked.numstat)
 
   return {
     branch,
@@ -67,6 +69,7 @@ export async function getGitStatus(projectPath: string) {
     changedFiles,
     stagedChanges: summarizeChangeKind(porcelain, stagedNumstat, 'staged'),
     unstagedChanges: summarizeChangeKind(porcelain, unstagedNumstat, 'unstaged'),
+    ...(branchChanges === undefined ? {} : { branchChanges }),
     clean: changedFiles.length === 0,
     ahead: aheadBehind.ahead,
     behind: aheadBehind.behind,

@@ -3,6 +3,7 @@ import {
   MACHINE_V1_GIT_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/git'
 import { HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS } from '@shared/types/host-ui-revision-40'
+import { HOST_UI_REVISION_43_GIT_DIFF_CHANNELS } from '@shared/types/host-ui-revision-43'
 import * as Effect from 'effect/Effect'
 import { lazyModule } from '../utils/lazy-module'
 import type { HostMachineDispatchContext, HostUiDispatchContext } from './host-machine-connection'
@@ -15,6 +16,8 @@ export const isHostUiGitChannel = areaChannelGuard(HOST_UI_REVISION_35_GIT_CHANN
 export const isHostUiSourceControlTokenChannel = areaChannelGuard(
   HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS,
 )
+/** Revision 43 combined branch + working-tree diff and per-item working-tree mutations. */
+export const isHostUiGitDiffChannel = areaChannelGuard(HOST_UI_REVISION_43_GIT_DIFF_CHANNELS)
 export const isGitMachineChannel = areaChannelGuard(MACHINE_V1_GIT_CHANNELS)
 
 // Every process loads the main bundle's static graph, so Git loads on the first Git request.
@@ -34,6 +37,17 @@ export function dispatchHostUiGitOperation(
 /** A source-control token channel, answered by the same lazily loaded Git operations. */
 export function dispatchHostUiSourceControlTokenOperation(
   channel: (typeof HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS)[number],
+  args: readonly unknown[],
+) {
+  const operation: Effect.Effect<unknown, HostUiGitError, HostUiGitServices> = Effect.promise(
+    loadGitOperations,
+  ).pipe(Effect.flatMap((operations) => operations.runHostUiGitOperation(channel, args)))
+  return operation
+}
+
+/** A revision-43 Git diff or per-item working-tree mutation channel. */
+export function dispatchHostUiGitDiffOperation(
+  channel: (typeof HOST_UI_REVISION_43_GIT_DIFF_CHANNELS)[number],
   args: readonly unknown[],
 ) {
   const operation: Effect.Effect<unknown, HostUiGitError, HostUiGitServices> = Effect.promise(

@@ -5,6 +5,7 @@ import type {
   GitDiffResult,
   GitBranchCreatePayload,
   GitBranchMutationResult,
+  GitWorkingTreeMutatePayload,
   SessionWorktreeCheck,
 } from '@shared/types/git'
 import * as Effect from 'effect/Effect'
@@ -23,8 +24,10 @@ import {
 } from './git-mutation-bounds'
 import { refusedGitMutation, withGitMutationLock } from './mutation-lock'
 import { joinPendingGitRead, type PendingGitRead } from './pending-read'
+import { getGitAllChangesDiff } from './all-changes-diff'
 import { getGitBranchDiff, getGitDiff, getGitStatus } from './status-service'
 import { invalidateVcsStatus, readLocalVcsStatus, readRemoteVcsStatus } from './vcs-status-cache'
+import { mutateWorkingTreeItem } from './working-tree-item-mutations'
 import { stageAllGitChanges } from './working-tree-service'
 import { isWarmPoolWorktreePath } from './session-worktree-path'
 import { listGitWorktrees } from './worktree-service'
@@ -78,6 +81,10 @@ export function readGitBranchDiff(projectPath: string, baseRef: string) {
   return Effect.promise(() => boundGitRead(() => getGitBranchDiff(projectPath, baseRef)))
 }
 
+export function readGitAllChangesDiff(projectPath: string, baseRef: string) {
+  return Effect.promise(() => boundGitRead(() => getGitAllChangesDiff(projectPath, baseRef)))
+}
+
 export function listGitBranchesCached(projectPath: string) {
   return Effect.promise(() => boundGitRead(() => readGitBranchList(projectPath)))
 }
@@ -126,6 +133,21 @@ export function stageAll(projectPath: string) {
       )
       // Scoped to the tree we mutated: a global invalidation made every other session's panel
       // re-run a full diff for a change that did not touch it.
+      invalidateGitStatusCache(projectPath)
+      invalidateVcsStatus(projectPath)
+      return result
+    }),
+    { refused: refusedGitMutation, waitLimitMs: GIT_LOCAL_MUTATION_WAIT_LIMIT_MS },
+  ).pipe(Effect.uninterruptible)
+}
+
+export function mutateWorkingTree(projectPath: string, payload: GitWorkingTreeMutatePayload) {
+  return withGitMutationLock(
+    projectPath,
+    Effect.promise(async () => {
+      const result = await boundGitMutation(GIT_LOCAL_MUTATION_CHILD_LIMIT_MS, () =>
+        mutateWorkingTreeItem(projectPath, payload),
+      )
       invalidateGitStatusCache(projectPath)
       invalidateVcsStatus(projectPath)
       return result
