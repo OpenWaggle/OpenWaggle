@@ -92,6 +92,7 @@ describe('openInlineVisualizationInBrowser', () => {
       ),
     ).rejects.toThrow('missing')
 
+    let rejectedUrl = ''
     await expect(
       openInlineVisualizationInBrowser(
         {
@@ -103,11 +104,46 @@ describe('openInlineVisualizationInBrowser', () => {
         {
           readSource: async () => ({ status: 'loaded', contents: '<p>ok</p>', sizeBytes: 9 }),
           loadLucide: async () => ({ body: '' }),
-          openUrl: async () => {
+          openUrl: async (url) => {
+            rejectedUrl = url
             throw new Error('No browser available')
           },
         },
       ),
     ).rejects.toThrow('No browser available')
+    expect((await fetch(rejectedUrl)).status).toBe(404)
+  })
+
+  it('evicts the oldest stored page after 20 opens and stops serving on close', async () => {
+    const urls: string[] = []
+    for (let index = 0; index < 21; index += 1) {
+      await openInlineVisualizationInBrowser(
+        {
+          sessionId: 'session-1',
+          sourcePath: `/work/chart-${String(index)}.html`,
+          title: `Chart ${String(index)}`,
+          theme: 'light',
+        },
+        {
+          readSource: async () => ({
+            status: 'loaded',
+            contents: `<p>Chart ${String(index)}</p>`,
+            sizeBytes: 16,
+          }),
+          loadLucide: async () => ({ body: '' }),
+          openUrl: async (url) => {
+            urls.push(url)
+          },
+        },
+      )
+    }
+
+    const firstUrl = urls[0] ?? ''
+    const latestUrl = urls.at(-1) ?? ''
+    expect((await fetch(firstUrl)).status).toBe(404)
+    expect((await fetch(latestUrl)).status).toBe(200)
+
+    await closeStandaloneVisualizationBrowserServer()
+    await expect(fetch(latestUrl)).rejects.toThrow()
   })
 })

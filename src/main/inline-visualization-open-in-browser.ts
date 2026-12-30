@@ -142,6 +142,7 @@ async function startStandaloneBrowserServer() {
       'referrer-policy': 'no-referrer',
       'x-content-type-options': 'nosniff',
       'cache-control': 'no-store',
+      connection: 'close',
     })
     response.end(html)
   })
@@ -213,6 +214,11 @@ export async function openInlineVisualizationInBrowser(
   const server = await ensureStandaloneBrowserServer()
   const route = storeStandalonePage(html)
   const url = `http://${LOOPBACK_HOST}:${String(server.port)}${route}`
-  await (dependencies.openUrl ?? openExternal)(url)
+  try {
+    await (dependencies.openUrl ?? openExternal)(url)
+  } catch (error) {
+    storedPages.delete(route)
+    throw error
+  }
   return true
 }

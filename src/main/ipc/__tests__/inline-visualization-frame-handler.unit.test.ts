@@ -9,6 +9,7 @@ const {
   registerFrameMock,
   unregisterFrameMock,
   openInBrowserMock,
+  closeInBrowserMock,
 } = vi.hoisted(() => ({
   typedHandleMock: vi.fn(),
   reportErrorMock: vi.fn(),
@@ -16,6 +17,7 @@ const {
   registerFrameMock: vi.fn(),
   unregisterFrameMock: vi.fn(),
   openInBrowserMock: vi.fn(),
+  closeInBrowserMock: vi.fn(),
 }))
 
 vi.mock('electron', () => ({ protocol: { handle: vi.fn() } }))
@@ -30,6 +32,7 @@ vi.mock('../../inline-visualization-outcome', () => ({
 }))
 vi.mock('../../inline-visualization-open-in-browser', () => ({
   openInlineVisualizationInBrowser: openInBrowserMock,
+  closeStandaloneVisualizationBrowserServer: closeInBrowserMock,
 }))
 vi.mock('../../inline-visualization-protocol', () => ({
   RESTORED_STATE_REFUSAL: 'Invalid visualization restored state',
@@ -66,6 +69,8 @@ describe('inline visualization frame handlers (ADR 0111)', () => {
     unregisterFrameMock.mockReset()
     openInBrowserMock.mockReset()
     openInBrowserMock.mockResolvedValue(true)
+    closeInBrowserMock.mockReset()
+    closeInBrowserMock.mockResolvedValue(undefined)
     registerInlineVisualizationFrameHandlers()
   })
 
@@ -214,5 +219,10 @@ describe('inline visualization frame handlers (ADR 0111)', () => {
         ),
       ),
     ).rejects.toThrow(/openInBrowser\.theme/u)
+
+    sender.emit('destroyed')
+    await vi.waitFor(() => {
+      expect(closeInBrowserMock).toHaveBeenCalledTimes(1)
+    })
   })
 })

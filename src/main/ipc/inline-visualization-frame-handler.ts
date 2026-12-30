@@ -107,6 +107,7 @@ export function registerInlineVisualizationFrameHandlers() {
       try: async () => {
         const decoded = decodeSaveOrOpen(input)
         if ('openInBrowser' in decoded) {
+          monitorRendererOwner(event.sender)
           standaloneBrowserOpened = true
           const { openInlineVisualizationInBrowser } =
             await import('../inline-visualization-open-in-browser')
