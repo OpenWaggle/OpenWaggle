@@ -12,6 +12,8 @@ import {
 import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests'
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { RightPanelMaximizeButton } from '@/shared/ui/RightPanelMaximizeButton'
 import { retryTime } from '../model/change-request-time'
@@ -80,12 +82,10 @@ function ChangeRequestPanelHeader({
   const url = controller.selected?.url ?? null
   const limitedUntil = useReadRateLimit(url, tab)
   const read = controller.snapshot?.provider.id ?? null
-  // Before a detail is read, or when its read fails, the link's own address names the provider.
   const address = controller.selected?.url ?? controller.requestUrl
-  const provider = read ?? (address === null ? null : providerOfUrl(address))
-  // The site by the provider the Host read the request through, else by its address.
   const site = providerName(read, url ?? '')
-  const noun = requestNoun(provider)
+  const noun = requestNoun(read ?? (address === null ? null : providerOfUrl(address)))
+  const { spinning, trigger } = useRefreshFeedback(controller.query.isFetching)
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
       <GitPullRequest className="size-4 shrink-0 text-text-tertiary" aria-hidden="true" />
@@ -97,6 +97,7 @@ function ChangeRequestPanelHeader({
         variant="ghost"
         size="icon-sm"
         aria-label="Refresh change request"
+        aria-busy={controller.query.isFetching}
         title={
           limitedUntil === null
             ? undefined
@@ -107,10 +108,15 @@ function ChangeRequestPanelHeader({
         aria-disabled={!controller.bound || controller.query.isFetching || limitedUntil !== null}
         className={limitedUntil === null ? undefined : 'cursor-not-allowed opacity-50'}
         onClick={() => {
-          if (limitedUntil === null) controller.refresh()
+          if (limitedUntil !== null || controller.query.isFetching) return
+          trigger()
+          controller.refresh()
         }}
       >
-        <RefreshCw className="size-4" aria-hidden="true" />
+        <RefreshCw
+          className={cn('size-4', spinning && REFRESH_ICON_SPIN_CLASS)}
+          aria-hidden="true"
+        />
       </Button>
       <RightPanelMaximizeButton />
       <Button variant="ghost" size="icon-sm" aria-label="Close change request" onClick={onClose}>
@@ -214,16 +220,11 @@ function ChangeRequestPanelBody({ controller, plainLink, ...content }: BodyProps
   return <ChangeRequestPanelContent controller={controller} {...content} />
 }
 
-/** The key a request URL has among a Session's links, whatever form the URL came in. */
-function linkKeyOf(url: string | null) {
-  const identity = url === null ? null : linkedChangeRequestIdentityFromUrl(url)
-  return identity === null ? null : linkedChangeRequestKey(identity)
-}
-
 /** The Session's link of this request, or null when the Session does not link it. */
 function useLinkedRequest(sessionId: string | null, requestUrl: string | null) {
   const { requests } = useSessionLinkedChangeRequests(sessionId ? SessionId(sessionId) : null)
-  const key = linkKeyOf(requestUrl)
+  const identity = requestUrl === null ? null : linkedChangeRequestIdentityFromUrl(requestUrl)
+  const key = identity === null ? null : linkedChangeRequestKey(identity)
   return requests.find((request) => request.url === requestUrl || request.key === key) ?? null
 }
 

@@ -138,6 +138,7 @@ describe('IssuesPage review regressions (links, pagination, host filter, images,
     await screen.findByRole('button', { name: /GitLab issue/ })
 
     fireEvent.click(screen.getByRole('button', { name: 'All hosts' }))
+    expect(screen.getByRole('menu', { name: 'Hosts' })).toHaveAttribute('popover', 'manual')
     fireEvent.click(await screen.findByRole('menuitemradio', { name: 'gitlab.example.test' }))
 
     const hostTrigger = await screen.findByRole('button', { name: 'gitlab.example.test' })

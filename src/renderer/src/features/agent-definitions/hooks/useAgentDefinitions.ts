@@ -81,6 +81,7 @@ export function useAgentDefinitions(projectPath: string | null) {
     selectAgent: setExplicitName,
     previewMarkdown: previewQuery.data?.markdown ?? '',
     isLoading: listQuery.isPending,
+    isRefreshing: listQuery.isFetching || previewQuery.isFetching,
     isPreviewLoading: previewQuery.isPending,
     error:
       listQuery.error ??

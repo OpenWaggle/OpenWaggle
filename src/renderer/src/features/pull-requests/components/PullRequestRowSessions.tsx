@@ -69,6 +69,7 @@ export function PullRequestRowSessions({
   }
   return (
     <Popover
+      escapeClipping
       open={open}
       onOpenChange={setOpen}
       placement="bottom-start"

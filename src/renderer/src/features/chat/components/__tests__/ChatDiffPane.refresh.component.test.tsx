@@ -1,22 +1,28 @@
 import { RepositoryPath, SessionId, WorkingPath } from '@shared/types/brand'
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { MIN_REFRESH_SPIN_MS } from '@/shared/hooks/useRefreshFeedback'
 import { useUIStore } from '@/shell/ui-store'
 import { ChatDiffPane } from '../ChatDiffPane'
 
-/**
- * A stand-in panel that reports the token it was given, so the difference between passing the
- * refresh key as data and remounting on it is visible.
- *
- * The fix under test is one attribute: `refreshToken=` rather than `key=`. Every existing stub
- * ignored both, so restoring the remount left the suite green while each refresh again destroyed the
- * scroll position, the navigator's collapsed folders and a commit message being typed - and refreshes
- * fire on every turn end, every working-tree broadcast and every window focus.
- */
+const diffPanelControls = vi.hoisted(() => {
+  const controls: { onRefreshingChange: ((refreshing: boolean) => void) | null } = {
+    onRefreshingChange: null,
+  }
+  return controls
+})
+
 vi.mock('@/features/diff-panel/components', () => ({
-  DiffPanel: ({ refreshToken }: { readonly refreshToken?: number }) => (
-    <div data-testid="diff-panel">token {String(refreshToken)}</div>
-  ),
+  DiffPanel: ({
+    refreshToken,
+    onRefreshingChange,
+  }: {
+    readonly refreshToken?: number
+    readonly onRefreshingChange?: (refreshing: boolean) => void
+  }) => {
+    diffPanelControls.onRefreshingChange = onRefreshingChange ?? null
+    return <div data-testid="diff-panel">token {String(refreshToken)}</div>
+  },
 }))
 
 function diffSection() {
@@ -47,5 +53,32 @@ describe('ChatDiffPane refresh', () => {
     // The same DOM node survived the refresh, and the new token reached the panel as a prop.
     expect(container.querySelector('[data-testid="diff-panel"]')).toBe(firstNode)
     expect(screen.getByTestId('diff-panel')).toHaveTextContent('token 2')
+  })
+
+  it('spins the refresh icon on click and while the diff panel reports refreshing', () => {
+    vi.useFakeTimers()
+    try {
+      render(<ChatDiffPane section={diffSection()} onClose={vi.fn()} />)
+      const button = screen.getByRole('button', { name: 'Refresh diff' })
+      expect(button.querySelector('svg')).not.toHaveClass('animate-spin')
+
+      fireEvent.click(button)
+      expect(button.querySelector('svg')).toHaveClass('animate-spin')
+
+      act(() => {
+        diffPanelControls.onRefreshingChange?.(true)
+        vi.advanceTimersByTime(MIN_REFRESH_SPIN_MS + 100)
+      })
+      expect(button).toHaveAttribute('aria-busy', 'true')
+      expect(button.querySelector('svg')).toHaveClass('animate-spin')
+
+      act(() => {
+        diffPanelControls.onRefreshingChange?.(false)
+      })
+      expect(button).toHaveAttribute('aria-busy', 'false')
+      expect(button.querySelector('svg')).not.toHaveClass('animate-spin')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

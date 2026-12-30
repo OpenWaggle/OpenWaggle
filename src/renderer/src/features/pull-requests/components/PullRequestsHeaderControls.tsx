@@ -1,6 +1,7 @@
 import { ChevronDown, Filter, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useChangeRequestFigure } from '@/queries/change-request-page'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
@@ -27,6 +28,7 @@ function HostMenu({ lists }: { readonly lists: PullRequestLists }) {
 
   return (
     <Popover
+      escapeClipping
       open={open}
       onOpenChange={setOpen}
       placement="bottom-end"
@@ -75,6 +77,7 @@ export function PullRequestsHeaderControls({
 }) {
   const { running, refresh } = usePageRefresh(selected)
   const busy = running || lists.refreshing
+  const { spinning, trigger } = useRefreshFeedback(busy)
   return (
     <SidebarPageHeaderActions>
       <HostMenu lists={lists} />
@@ -85,11 +88,16 @@ export function PullRequestsHeaderControls({
         title={busy ? 'Refreshing…' : 'Refresh'}
         aria-busy={busy}
         onClick={() => {
-          if (!busy) void refresh()
+          if (busy) return
+          trigger()
+          void refresh()
         }}
         className="size-7"
       >
-        <RefreshCw aria-hidden="true" className={cn('size-3.5', busy && 'animate-spin')} />
+        <RefreshCw
+          aria-hidden="true"
+          className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
+        />
       </Button>
     </SidebarPageHeaderActions>
   )
