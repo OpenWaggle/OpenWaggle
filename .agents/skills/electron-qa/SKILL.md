@@ -89,9 +89,10 @@ curl -s http://127.0.0.1:9224/json/version
 5. Interact with the changed feature using `click`, `type_text`, `fill`, and `press_key`.
 6. `list_console_messages` filtered to errors: verify no unexpected console errors.
 7. Capture at least one representative final-state screenshot, plus additional states needed to prove the interaction.
-8. Save QA evidence in `$OPENWAGGLE_EVIDENCE_DIR` when it is set (an OpenWaggle agent shell; it survives archiving, so a Queen can render a Worker's screenshots), otherwise under a run-specific directory in the OS temporary directory, never inside the repository. Intentional visual-regression baselines are separate test assets and do not count as QA evidence.
-9. Render every evidence screenshot in the final user response using its absolute path.
-10. Report the result with pass/fail rows and any gaps.
+8. Inspect captured screenshots against every item of the visual polish checklist (`docs/agents/design.md#visual-polish-checklist`): tokens & spacing, edge clearance, aligned baselines, light & dark, narrow & wide, no clipped text, and states (empty, loading, error). State each item against the screenshots in the QA report.
+9. Save QA evidence in `$OPENWAGGLE_EVIDENCE_DIR` when it is set (an OpenWaggle agent shell; it survives archiving, so a Queen can render a Worker's screenshots), otherwise under a run-specific directory in the OS temporary directory, never inside the repository. Intentional visual-regression baselines are separate test assets and do not count as QA evidence.
+10. Render every evidence screenshot in the final user response using its absolute path.
+11. Report the result with pass/fail rows and any gaps.
 
 ## Useful Evaluation
 
@@ -137,6 +138,13 @@ IPC/preload:
 | Feature interaction | Pass/Fail | |
 | Screenshot/snapshot reviewed | Pass/Fail | |
 | Console errors checked | Pass/Fail | |
+| Tokens & spacing | Pass/Fail | padding and spacing from design tokens |
+| Edge clearance | Pass/Fail | nothing touching a container edge |
+| Aligned baselines | Pass/Fail | inline text, icons and controls aligned |
+| Light & dark | Pass/Fail | inspected in Light and Dark |
+| Narrow & wide | Pass/Fail | inspected at narrow and wide widths |
+| No clipped text | Pass/Fail | no clipped or overflowing text |
+| States | Pass/Fail/N/A | empty, loading and error states consistent |
 ```
 
 After the table, render the evidence images. A path alone is not sufficient.

@@ -11,7 +11,7 @@ Move a draft PR to ready for review once an independent reviewer has reviewed it
 
 - The reviewer is a fresh Hive Worker Session created from the `reviewer` Agent definition (`.agents/agents/reviewer.md`), with no memory of writing the code. It reviews against `.agents/standards.md`, reports only, and has no edit or write tools. Never review your own work and call it independent.
 - `bun run pr:ready` is the only way to mark ready. It refuses unless `--reviewed-sha` equals local `HEAD` and the PR head, runs `bun run check` and `build`, publishes the blast radius, posts the review evidence, then runs `gh pr ready`.
-- For PRs touching visible renderer UI (`src/renderer/src/features/**/components/**` or `src/renderer/src/shared/ui/**`, excluding tests), hidden Electron QA (`bun run dev:debug`, `.agents/skills/electron-qa/SKILL.md`) and inspecting captured screenshots (Light and Dark when styling changes) are mandatory before `bun run pr:ready`. `bun run pr:ready` enforces an `## Electron QA` section in `--review-file` documenting the QA findings and screenshots, or `N/A: <reason>` for non-visual refactors.
+- For PRs touching visible renderer UI (`src/renderer/src/features/**/components/**` or `src/renderer/src/shared/ui/**`, excluding tests), hidden Electron QA (`bun run dev:debug`, `.agents/skills/electron-qa/SKILL.md`) and inspecting captured screenshots against the visual polish checklist (`docs/agents/design.md#visual-polish-checklist`) are mandatory before `bun run pr:ready`. `bun run pr:ready` enforces an `## Electron QA` section in `--review-file` stating each checklist item against the screenshots, or `N/A: <reason>` for non-visual refactors.
 - Any commit after a review makes it stale. Push, then review the new head. After replaying the branch onto a moved main (a lease push to the same `ow/*` branch, see the git-guardrails skill), the new round reviews only the replay's difference: `git range-diff origin/main <old-head> HEAD`.
 - Hooks always run; never skip them. When a hook or the gate fails, fix the cause. When the cause is outside the branch, stop and report it.
 - Do not merge. The maintainer merges. The one exception is the Session running the `dependency-bump` skill, for the PR it opened from its own `ow/deps-YYYY-MM-DD` branch: it merges under that skill's rules. A Session that only runs `ready` never merges.
@@ -89,7 +89,14 @@ A fresh reviewer almost always finds one more P3, so a review with zero findings
 
    ## Electron QA
 
-   - Ran hidden Electron QA (`bun run dev:debug`, CDP 9223) and inspected screenshots in Dark and Light (`/tmp/.../screenshot.png`); verified layout and interactions with zero console errors.
+   - Ran hidden Electron QA (`bun run dev:debug`, CDP 9223) and inspected screenshots (`/tmp/.../light.png`, `/tmp/.../dark.png`); zero console errors.
+   - Tokens & spacing: Pass — uses transcript spacing and colour tokens.
+   - Edge clearance: Pass — nothing touches a container edge.
+   - Aligned baselines: Pass — inline text, icons and controls sit on aligned baselines.
+   - Light & dark: Pass — verified in Light and Dark.
+   - Narrow & wide: Pass — verified at 360px and 1024px.
+   - No clipped text: Pass — no clipped or overflowing text.
+   - States: Pass — loading, error and recovery states consistent.
    <!-- Or, for a non-visual refactor with zero rendered change: -->
    <!-- - N/A: pure TypeScript prop rename with zero rendered change. -->
 
