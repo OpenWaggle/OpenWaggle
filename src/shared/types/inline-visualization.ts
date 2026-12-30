@@ -65,6 +65,16 @@ export interface InlineVisualizationDownloadInput {
   readonly base64Data: string
 }
 
+/** Explicit user request to wrap a visualization fragment as standalone HTML and open it in the browser. */
+export interface InlineVisualizationOpenInBrowserInput {
+  readonly openInBrowser: {
+    readonly sessionId: string
+    readonly sourcePath: string
+    readonly title: string
+    readonly theme: 'light' | 'dark'
+  }
+}
+
 /**
  * An error a visualization frame reported without ending (ADR 0111). `message` is the fragment's
  * own text, trimmed by the frame runtime; it stays on this machine.

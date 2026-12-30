@@ -30,7 +30,6 @@ export function useInlineVisualizationFrame(input: {
   const frameRef = useRef<HTMLIFrameElement>(null)
   const [height, setHeight] = useState(DEFAULT_VISUALIZATION_HEIGHT)
   const [errorReason, setErrorReason] = useState<string | null>(null)
-  const [unresponsive, setUnresponsive] = useState(false)
   const capabilityRef = useRef<string | null>(null)
   const brokerPendingRef = useRef(false)
   const { registrationId, instanceId, onDismiss, onUnavailable, onStateChange } = input
@@ -39,7 +38,6 @@ export function useInlineVisualizationFrame(input: {
   const [controls] = useState(() =>
     createFrameControls({ registrationId, onDismiss, onUnavailable, onStateChange }, instanceId, {
       setErrorReason,
-      setUnresponsive,
       setHeight,
     }),
   )
@@ -130,9 +128,8 @@ export function useInlineVisualizationFrame(input: {
     controls.clearPendingState()
     controls.resetHeight()
     setErrorReason(null)
-    setUnresponsive(false)
     capabilityRef.current = null
   }
 
-  return { frameRef, height, errorReason, unresponsive, handleLoad, reset }
+  return { frameRef, height, errorReason, handleLoad, reset }
 }

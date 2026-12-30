@@ -8,12 +8,14 @@ const {
   recordOutcomeMock,
   registerFrameMock,
   unregisterFrameMock,
+  openInBrowserMock,
 } = vi.hoisted(() => ({
   typedHandleMock: vi.fn(),
   reportErrorMock: vi.fn(),
   recordOutcomeMock: vi.fn(),
   registerFrameMock: vi.fn(),
   unregisterFrameMock: vi.fn(),
+  openInBrowserMock: vi.fn(),
 }))
 
 vi.mock('electron', () => ({ protocol: { handle: vi.fn() } }))
@@ -25,6 +27,9 @@ vi.mock('../../desktop-ui', () => ({
 vi.mock('../../error-reporting', () => ({ reportError: reportErrorMock }))
 vi.mock('../../inline-visualization-outcome', () => ({
   recordInlineVisualizationOutcome: recordOutcomeMock,
+}))
+vi.mock('../../inline-visualization-open-in-browser', () => ({
+  openInlineVisualizationInBrowser: openInBrowserMock,
 }))
 vi.mock('../../inline-visualization-protocol', () => ({
   RESTORED_STATE_REFUSAL: 'Invalid visualization restored state',
@@ -59,6 +64,8 @@ describe('inline visualization frame handlers (ADR 0111)', () => {
     recordOutcomeMock.mockReset()
     registerFrameMock.mockReset()
     unregisterFrameMock.mockReset()
+    openInBrowserMock.mockReset()
+    openInBrowserMock.mockResolvedValue(true)
     registerInlineVisualizationFrameHandlers()
   })
 
@@ -182,5 +189,30 @@ describe('inline visualization frame handlers (ADR 0111)', () => {
       Effect.runPromise(handler('visualizations:register-frame')({ sender }, REGISTRATION)),
     ).rejects.toBeDefined()
     expect(reportErrorMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('routes explicit Open in browser requests on the download channel and validates input', async () => {
+    const request = {
+      sessionId: 'session-1',
+      sourcePath: '/visualizations/a.html',
+      title: 'Latency chart',
+      theme: 'dark' as const,
+    }
+
+    const result = await Effect.runPromise(
+      handler('visualizations:save-download')({ sender }, { openInBrowser: request }),
+    )
+
+    expect(result).toBe(true)
+    expect(openInBrowserMock).toHaveBeenCalledWith(request)
+
+    await expect(
+      Effect.runPromise(
+        handler('visualizations:save-download')(
+          { sender },
+          { openInBrowser: { ...request, theme: 'sepia' } },
+        ),
+      ),
+    ).rejects.toThrow(/openInBrowser\.theme/u)
   })
 })

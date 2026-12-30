@@ -4,6 +4,7 @@ import type {
   InlineVisualizationFrameRegisterInput,
   InlineVisualizationFrameRegisterResult,
   InlineVisualizationFrameUnregisterInput,
+  InlineVisualizationOpenInBrowserInput,
   InlineVisualizationOutcomeInput,
   InlineVisualizationReadResult,
 } from './inline-visualization'
@@ -29,8 +30,12 @@ export interface IpcInlineVisualizationInvokeChannelMap {
     args: [input: InlineVisualizationFrameUnregisterInput | InlineVisualizationOutcomeInput]
     return: undefined
   }
+  /**
+   * Saves a visualization download, or wraps and opens a visualization as standalone HTML in the
+   * person's browser (ADR 0111). Shared channel keeps preload size within its budget.
+   */
   'visualizations:save-download': {
-    args: [input: InlineVisualizationDownloadInput]
+    args: [input: InlineVisualizationDownloadInput | InlineVisualizationOpenInBrowserInput]
     return: boolean
   }
 }

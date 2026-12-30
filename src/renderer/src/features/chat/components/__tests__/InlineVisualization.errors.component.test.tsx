@@ -92,7 +92,10 @@ describe('InlineVisualization errors', () => {
 
       expect(screen.getByTitle(TITLE)).toBe(frame)
       expect(screen.queryByRole('alert')).toBeNull()
-      expect(screen.queryByRole('button')).toBeNull()
+      expect(screen.queryByRole('status')).toBeNull()
+      expect(
+        screen.getAllByRole('button').map((button) => button.getAttribute('aria-label')),
+      ).toEqual(['Open visualization in browser', 'Expand visualization'])
       expect(screen.queryByText(/x is not a function/u)).toBeNull()
       expect(screen.queryByText(/second failure/u)).toBeNull()
       expect(screen.queryByText(/error/iu)).toBeNull()

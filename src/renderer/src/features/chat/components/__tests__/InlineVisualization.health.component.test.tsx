@@ -109,7 +109,7 @@ describe('InlineVisualization health checks', () => {
     for (const mock of Object.values(apiMock)) mock.mockReset()
   })
 
-  it('keeps a frame mounted with a quiet Not responding bar when it never starts after ten seconds', async () => {
+  it('keeps a frame mounted silently and measures unresponsive when it never starts after ten seconds', async () => {
     const events: InlineVisualizationDiagnosticsEvent[] = []
     const unsubscribe = subscribeInlineVisualizationDiagnostics((event) => events.push(event))
     try {
@@ -117,6 +117,7 @@ describe('InlineVisualization health checks', () => {
       act(() => {
         vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1)
       })
+      expect(events.some((event) => event.kind === 'ended')).toBe(false)
       expect(screen.queryByRole('status')).toBeNull()
       expect(screen.queryByRole('alert')).toBeNull()
 
@@ -126,9 +127,8 @@ describe('InlineVisualization health checks', () => {
 
       expect(screen.getByTitle('Unresponsive map')).toBe(frame)
       expect(screen.queryByRole('alert')).toBeNull()
-      expect(screen.getByRole('status')).toHaveTextContent('Not responding')
-      expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
-      expect(screen.queryByRole('button', { name: 'Start fresh' })).toBeNull()
+      expect(screen.queryByRole('status')).toBeNull()
+      expect(screen.queryByText(/Not responding/u)).toBeNull()
       expect(apiMock.unregisterInlineVisualizationFrame).not.toHaveBeenCalled()
     } finally {
       unsubscribe()
@@ -140,20 +140,30 @@ describe('InlineVisualization health checks', () => {
   })
 
   it('gives a page ten more seconds from its bootstrap message to finish parsing', async () => {
-    const frame = await renderFrame('/repo/slow-parse.html', 'Slow parse')
-    act(() => {
-      vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1_000)
-      dispatchBootstrap(frame)
-      vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1)
-    })
-    expect(screen.queryByRole('status')).toBeNull()
+    const events: InlineVisualizationDiagnosticsEvent[] = []
+    const unsubscribe = subscribeInlineVisualizationDiagnostics((event) => events.push(event))
+    try {
+      const frame = await renderFrame('/repo/slow-parse.html', 'Slow parse')
+      act(() => {
+        vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1_000)
+        dispatchBootstrap(frame)
+        vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1)
+      })
+      expect(events.some((event) => event.kind === 'ended')).toBe(false)
 
-    act(() => {
-      vi.advanceTimersByTime(1)
-    })
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
 
-    expect(screen.getByTitle('Slow parse')).toBe(frame)
-    expect(screen.getByRole('status')).toHaveTextContent('Not responding')
+      expect(screen.getByTitle('Slow parse')).toBe(frame)
+      expect(screen.queryByRole('status')).toBeNull()
+      expect(screen.queryByRole('alert')).toBeNull()
+    } finally {
+      unsubscribe()
+    }
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: 'ended', reason: 'unresponsive' }),
+    )
   })
 
   it('stops the load deadline when the page is ready', async () => {
@@ -168,60 +178,49 @@ describe('InlineVisualization health checks', () => {
     expect(screen.getByTitle('Ready map')).toBeInTheDocument()
   })
 
-  it('keeps a hung frame mounted with Reload and Start fresh when a saved state exists', async () => {
-    const frame = await renderFrame('/repo/silent-map.html', 'Silent map')
-    const postMessage = vi.spyOn(visualizationFrameWindow(frame), 'postMessage')
-    act(() => {
-      dispatchReady(frame)
-      const url = new URL(frame.src)
-      window.dispatchEvent(
-        new MessageEvent('message', {
-          source: frame.contentWindow,
-          origin: `${url.protocol}//${url.host}`,
-          data: {
-            type: 'openwaggle:inline-visualization:state',
-            capability: CAPABILITY,
-            state: { tab: 'details' },
-          },
-        }),
+  it('keeps a hung frame mounted silently after a missed heartbeat while measuring unresponsive', async () => {
+    const events: InlineVisualizationDiagnosticsEvent[] = []
+    const unsubscribe = subscribeInlineVisualizationDiagnostics((event) => events.push(event))
+    try {
+      const frame = await renderFrame('/repo/silent-map.html', 'Silent map')
+      const postMessage = vi.spyOn(visualizationFrameWindow(frame), 'postMessage')
+      act(() => {
+        dispatchReady(frame)
+        const url = new URL(frame.src)
+        window.dispatchEvent(
+          new MessageEvent('message', {
+            source: frame.contentWindow,
+            origin: `${url.protocol}//${url.host}`,
+            data: {
+              type: 'openwaggle:inline-visualization:state',
+              capability: CAPABILITY,
+              state: { tab: 'details' },
+            },
+          }),
+        )
+        // The first ping goes out at five seconds; its answer is due ten seconds later.
+        vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS + FRAME_DEADLINE_MS - 1)
+      })
+      expect(postMessage).toHaveBeenCalledWith(
+        { type: 'openwaggle:inline-visualization:health-check' },
+        expect.any(String),
       )
-      // The first ping goes out at five seconds; its answer is due ten seconds later.
-      vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS + FRAME_DEADLINE_MS - 1)
-    })
-    expect(postMessage).toHaveBeenCalledWith(
-      { type: 'openwaggle:inline-visualization:health-check' },
-      expect.any(String),
-    )
-    expect(screen.queryByRole('status')).toBeNull()
+      expect(events.some((event) => event.kind === 'ended')).toBe(false)
 
-    act(() => {
-      vi.advanceTimersByTime(1)
-    })
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
 
-    expect(screen.getByTitle('Silent map')).toBe(frame)
-    expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent('Not responding')
-    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Start fresh' })).toBeInTheDocument()
+      expect(screen.getByTitle('Silent map')).toBe(frame)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByRole('status')).toBeNull()
+      expect(apiMock.unregisterInlineVisualizationFrame).not.toHaveBeenCalled()
+    } finally {
+      unsubscribe()
+    }
 
-    // Reload unmounts the hung iframe and mounts a fresh frame with the last reported state
-    // (reusing the same iframe would be blocked by Electron's cross-origin frame navigation guard).
-    fireEvent.click(screen.getByRole('button', { name: 'Reload' }))
-    await act(async () => undefined)
-    expect(apiMock.registerInlineVisualizationFrame).toHaveBeenLastCalledWith(
-      expect.objectContaining({ restoredState: { tab: 'details' } }),
-    )
-    expect(currentVisualizationFrame('Silent map')).not.toBe(frame)
-    expect(screen.queryByRole('status')).toBeNull()
-
-    // Hang again and choose Start fresh to drop the saved state.
-    act(() => {
-      vi.advanceTimersByTime(FRAME_DEADLINE_MS)
-    })
-    fireEvent.click(screen.getByRole('button', { name: 'Start fresh' }))
-    await act(async () => undefined)
-    expect(apiMock.registerInlineVisualizationFrame).toHaveBeenLastCalledWith(
-      expect.objectContaining({ restoredState: null }),
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: 'ended', reason: 'unresponsive' }),
     )
   })
 

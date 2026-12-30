@@ -125,50 +125,67 @@ describe('InlineVisualization load liveness: a page whose parser waits on a slow
     unsubscribe()
   })
 
-  it('shows Not responding ten seconds after its last answer while keeping the frame mounted', async () => {
-    const frame = await renderFrame('/repo/stalling-cdn.html', 'Stalling CDN')
-    act(() => {
-      dispatchBootstrap(frame)
-      vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS)
-      dispatchPong(frame)
-      vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1)
+  it('measures unresponsive ten seconds after its last answer while keeping the frame mounted silently', async () => {
+    const events: string[] = []
+    const unsubscribe = subscribeInlineVisualizationDiagnostics((event) => {
+      if (event.kind === 'ended') events.push(event.reason)
     })
-    expect(screen.queryByRole('status')).toBeNull()
-
-    act(() => {
-      vi.advanceTimersByTime(1)
-    })
-
-    expect(screen.getByTitle('Stalling CDN')).toBe(frame)
-    expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent('Not responding')
-    expect(screen.getByRole('button', { name: 'Reload' })).toBeInTheDocument()
-  })
-
-  it('shows Not responding at the overall load cap when it answers but never becomes ready', async () => {
-    const frame = await renderFrame('/repo/never-ready.html', 'Never ready')
-    act(() => {
-      dispatchBootstrap(frame)
-    })
-    for (
-      let elapsed = 0;
-      elapsed < FRAME_LOAD_CAP_MS - FRAME_HEARTBEAT_INTERVAL_MS;
-      elapsed += 5_000
-    ) {
+    try {
+      const frame = await renderFrame('/repo/stalling-cdn.html', 'Stalling CDN')
       act(() => {
+        dispatchBootstrap(frame)
         vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS)
         dispatchPong(frame)
+        vi.advanceTimersByTime(FRAME_DEADLINE_MS - 1)
       })
+      expect(events).toEqual([])
+
+      act(() => {
+        vi.advanceTimersByTime(1)
+      })
+
+      expect(screen.getByTitle('Stalling CDN')).toBe(frame)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByRole('status')).toBeNull()
+    } finally {
+      unsubscribe()
     }
-    expect(screen.queryByRole('status')).toBeNull()
+    expect(events).toEqual(['unresponsive'])
+  })
 
-    act(() => {
-      vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS)
+  it('measures unresponsive at the overall load cap when it answers but never becomes ready', async () => {
+    const events: string[] = []
+    const unsubscribe = subscribeInlineVisualizationDiagnostics((event) => {
+      if (event.kind === 'ended') events.push(event.reason)
     })
+    try {
+      const frame = await renderFrame('/repo/never-ready.html', 'Never ready')
+      act(() => {
+        dispatchBootstrap(frame)
+      })
+      for (
+        let elapsed = 0;
+        elapsed < FRAME_LOAD_CAP_MS - FRAME_HEARTBEAT_INTERVAL_MS;
+        elapsed += 5_000
+      ) {
+        act(() => {
+          vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS)
+          dispatchPong(frame)
+        })
+      }
+      expect(events).toEqual([])
 
-    expect(screen.getByTitle('Never ready')).toBe(frame)
-    expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByRole('status')).toHaveTextContent('Not responding')
+      act(() => {
+        vi.advanceTimersByTime(FRAME_HEARTBEAT_INTERVAL_MS)
+      })
+
+      expect(screen.getByTitle('Never ready')).toBe(frame)
+      expect(screen.queryByRole('alert')).toBeNull()
+      expect(screen.queryByRole('status')).toBeNull()
+    } finally {
+      unsubscribe()
+    }
+    expect(events).toEqual(['unresponsive'])
   })
 
   it('is not ended by the load cap once it is ready', async () => {

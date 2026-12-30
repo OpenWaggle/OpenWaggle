@@ -38,7 +38,6 @@ export interface FrameCallbacks {
 
 interface FrameControlSetters {
   readonly setErrorReason: (reason: string | null) => void
-  readonly setUnresponsive: (unresponsive: boolean) => void
   readonly setHeight: (height: number) => void
 }
 
@@ -70,15 +69,14 @@ export function createFrameControls(
     state.clear()
   }
   /**
-   * A hung frame stays mounted with whatever it last painted (ADR 0111). Flush its latest state
-   * for Reload, measure the `unresponsive` outcome, and show the quiet reload line under it.
+   * A hung frame stays mounted with whatever it last painted and shows no extra chrome (ADR 0111).
+   * Flush its latest state and measure the `unresponsive` outcome silently.
    */
   function markUnresponsive() {
     if (ended || unresponsive) return
     unresponsive = true
     state.flush()
     stop()
-    setters.setUnresponsive(true)
     reportInlineVisualizationDiagnostics({ kind: 'ended', instanceId, reason: 'unresponsive' })
     callbacks.onUnavailable('unresponsive')
   }
@@ -90,7 +88,6 @@ export function createFrameControls(
     // What the visualization last reported is kept: Retry restores it (ADR 0111).
     state.flush()
     stop()
-    setters.setUnresponsive(false)
     setters.setErrorReason(reason)
     reportInlineVisualizationDiagnostics({ kind: 'ended', instanceId, reason })
     callbacks.onUnavailable(reason)
@@ -110,7 +107,6 @@ export function createFrameControls(
       ended = false
       unresponsive = false
       loaded = false
-      setters.setUnresponsive(false)
       liveness.begin(callbacks.registrationId !== null)
     },
     /** The frame could not be reached at all. */
@@ -124,7 +120,6 @@ export function createFrameControls(
       ended = true
       unresponsive = false
       stop()
-      setters.setUnresponsive(false)
       setters.setErrorReason(reason)
       reportInlineVisualizationDiagnostics({
         kind: 'source-unavailable',

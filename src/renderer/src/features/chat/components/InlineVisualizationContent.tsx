@@ -34,7 +34,10 @@ export function InlineVisualizationContent({
 }) {
   if (recovery) {
     return (
-      <div role="alert" className="flex min-h-40 flex-col items-start justify-center gap-3 p-4">
+      <div
+        role="alert"
+        className="flex min-h-40 flex-col items-start justify-center gap-3 rounded-lg border border-border bg-bg-secondary p-4"
+      >
         <p className="text-sm text-text-secondary">
           {unavailableVisualizationMessage(recovery.reason)}
         </p>
@@ -58,7 +61,7 @@ export function InlineVisualizationContent({
     return (
       <div
         role="status"
-        className="flex min-h-40 items-center p-4 text-sm text-text-tertiary"
+        className="flex min-h-40 items-center rounded-lg border border-border bg-bg-secondary p-4 text-sm text-text-tertiary"
         style={{ height: `${String(height)}px` }}
       >
         Loading visualization…
@@ -77,52 +80,5 @@ export function InlineVisualizationContent({
       style={{ height: `${String(height)}px` }}
       onLoad={onLoad}
     />
-  )
-}
-
-/**
- * Quiet status line shown under a hung visualization frame while keeping the last painted frame
- * mounted (ADR 0111). Reload restores the last reported state; Start fresh appears only when one
- * exists.
- */
-export function InlineVisualizationUnresponsiveBar({
-  hasSavedState,
-  onReload,
-  onStartFresh,
-}: {
-  readonly hasSavedState: boolean
-  readonly onReload: () => void
-  readonly onStartFresh: () => void
-}) {
-  return (
-    <div
-      role="status"
-      data-visualization-unresponsive="true"
-      className="flex flex-wrap items-baseline gap-x-2 gap-y-1 border-t border-border bg-bg-secondary px-4 py-2 text-xs text-text-tertiary"
-    >
-      <span>Not responding</span>
-      <span aria-hidden="true">·</span>
-      <Button
-        variant="unstyled"
-        type="button"
-        className="font-medium text-text-secondary underline-offset-2 hover:text-text-primary hover:underline"
-        onClick={onReload}
-      >
-        Reload
-      </Button>
-      {hasSavedState ? (
-        <>
-          <span aria-hidden="true">·</span>
-          <Button
-            variant="unstyled"
-            type="button"
-            className="text-text-tertiary underline-offset-2 hover:text-text-primary hover:underline"
-            onClick={onStartFresh}
-          >
-            Start fresh
-          </Button>
-        </>
-      ) : null}
-    </div>
   )
 }

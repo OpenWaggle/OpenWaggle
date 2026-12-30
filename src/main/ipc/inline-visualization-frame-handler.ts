@@ -1,8 +1,8 @@
 import { safeDecodeUnknown } from '@shared/schema'
 import {
-  inlineVisualizationDownloadInputSchema,
-  inlineVisualizationFrameRegisterInputSchema,
+  decodeInlineVisualizationSaveOrOpenInput,
   decodeInlineVisualizationUnregisterInput,
+  inlineVisualizationFrameRegisterInputSchema,
 } from '@shared/schemas/inline-visualization'
 import * as Effect from 'effect/Effect'
 import { decodeInlineVisualizationDownload } from '../application/inline-visualization-download'
@@ -56,10 +56,10 @@ function reportRegistrationFailure() {
   reportError(new Error('Inline visualization frame registration failed'), 'application')
 }
 
-function decodeDownload(value: unknown) {
-  const decoded = safeDecodeUnknown(inlineVisualizationDownloadInputSchema, value)
+function decodeSaveOrOpen(value: unknown) {
+  const decoded = decodeInlineVisualizationSaveOrOpenInput(value)
   if (!decoded.success) throw new Error(decoded.issues.join('; '))
-  return decodeInlineVisualizationDownload(decoded.data)
+  return decoded.data
 }
 
 export function registerInlineVisualizationFrameHandlers() {
@@ -96,7 +96,13 @@ export function registerInlineVisualizationFrameHandlers() {
   typedHandle('visualizations:save-download', (event, input: unknown) =>
     Effect.tryPromise({
       try: async () => {
-        const download = decodeDownload(input)
+        const decoded = decodeSaveOrOpen(input)
+        if ('openInBrowser' in decoded) {
+          const { openInlineVisualizationInBrowser } =
+            await import('../inline-visualization-open-in-browser')
+          return openInlineVisualizationInBrowser(decoded.openInBrowser)
+        }
+        const download = decodeInlineVisualizationDownload(decoded)
         const result = await showSaveDialog(browserWindowFromWebContents(event.sender), {
           defaultPath: download.suggestedName,
           title: 'Save visualization download',
