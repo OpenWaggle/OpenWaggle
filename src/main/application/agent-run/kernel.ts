@@ -43,6 +43,16 @@ export function hydrateAgentRunPayload(
   })
 }
 
+function runOriginContextOptions(input: AgentRunInput) {
+  return {
+    ...(input.scheduledTask ? { scheduledTask: input.scheduledTask } : {}),
+    ...(input.changeRequestWatch ? { changeRequestWatch: input.changeRequestWatch } : {}),
+    ...(input.visualizationCheck ? { visualizationCheck: input.visualizationCheck } : {}),
+    ...(input.sender ? { sender: input.sender } : {}),
+    ...(input.hiveWake ? { hiveWake: input.hiveWake } : {}),
+  }
+}
+
 function runContextOptions(input: AgentRunInput) {
   return {
     ...(input.runAuthorizationOverride
@@ -54,10 +64,7 @@ function runContextOptions(input: AgentRunInput) {
       ? { sessionIdentityContext: input.sessionIdentityContext }
       : {}),
     ...(input.runIdentityContext ? { runIdentityContext: input.runIdentityContext } : {}),
-    ...(input.scheduledTask ? { scheduledTask: input.scheduledTask } : {}),
-    ...(input.changeRequestWatch ? { changeRequestWatch: input.changeRequestWatch } : {}),
-    ...(input.visualizationCheck ? { visualizationCheck: input.visualizationCheck } : {}),
-    ...(input.hiveWake ? { hiveWake: input.hiveWake } : {}),
+    ...runOriginContextOptions(input),
     ...runDeliveryContextOptions(input),
     ...(input.toolAllowlist ? { toolAllowlist: input.toolAllowlist } : {}),
     ...(input.skillAllowlist ? { skillAllowlist: input.skillAllowlist } : {}),

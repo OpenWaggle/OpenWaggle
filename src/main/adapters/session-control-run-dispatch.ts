@@ -114,13 +114,7 @@ function trackTerminalEvent() {
   }
 }
 
-/**
- * Ends a Run that failed, publishing its terminal event exactly once. When Pi (or the kernel) has
- * already published the failure there is nothing to add; publishing it again sent clients a
- * second `agent_end`. When no terminal event went out, as when the Run never reached Pi, the
- * Host publishes it. A failure found after a clean `agent_end`, such as the turn failing to save,
- * is returned for the settlement to report instead.
- */
+/** Ends a failed Run, publishing its terminal event once if Pi or the kernel did not. */
 function endFailedRun(
   request: SessionControlRunExecutionInput,
   result: Extract<AgentRunResult, { outcome: 'error' | 'invalid-model' | 'not-found' }>,
@@ -194,6 +188,22 @@ function noteHeartbeatRunEnd(input: RegisteredRunInput, result: AgentRunResult) 
   })
 }
 
+function runOriginFields(input: RegisteredRunInput) {
+  const { execution, request } = input
+  const includeSender =
+    execution.sender && !request.intent.hiveWake && !request.intent.visualizationCheck
+  return {
+    ...(execution.scheduledTask ? { scheduledTask: execution.scheduledTask } : {}),
+    ...(execution.changeRequestWatch ? { changeRequestWatch: execution.changeRequestWatch } : {}),
+    ...(includeSender ? { sender: execution.sender } : {}),
+    ...(execution.worker ? { worker: true as const } : {}),
+    ...(request.intent.hiveWake ? { hiveWake: true as const } : {}),
+    ...(request.intent.visualizationCheck
+      ? { visualizationCheck: { sources: request.intent.visualizationCheck.sources } }
+      : {}),
+  }
+}
+
 function runClassic(input: RegisteredRunInput, context: RegisteredRunContext) {
   return Effect.gen(function* () {
     const payload = runPayload(input, context)
@@ -207,15 +217,7 @@ function runClassic(input: RegisteredRunInput, context: RegisteredRunContext) {
       payload,
       hydratedAttachments: context.resolvedAttachments,
       ...executionContext(input, context),
-      ...(input.execution.scheduledTask ? { scheduledTask: input.execution.scheduledTask } : {}),
-      ...(input.execution.changeRequestWatch
-        ? { changeRequestWatch: input.execution.changeRequestWatch }
-        : {}),
-      ...(input.execution.worker ? { worker: true } : {}),
-      ...(input.request.intent.hiveWake ? { hiveWake: true } : {}),
-      ...(input.request.intent.visualizationCheck
-        ? { visualizationCheck: { sources: input.request.intent.visualizationCheck.sources } }
-        : {}),
+      ...runOriginFields(input),
       signal: input.controller.signal,
       onEvent: (event) => {
         terminal.observe(event)
@@ -280,9 +282,7 @@ function runClassic(input: RegisteredRunInput, context: RegisteredRunContext) {
         messages: result.newMessages,
         model: input.execution.model,
         controller: input.controller,
-        // The classic Run already delivered its reports. The Waggle inherits who it acts for and
-        // what it may do, and the Worker updates still pending: one the classic Run's final turn
-        // put on the branch counts as delivered once a Waggle model request sees it.
+        // The classic Run already delivered its reports; Waggle inherits authority and pending updates.
         authority: {
           ...authority,
           orchestrationUpdates: yield* pendingUpdatesForRequestedWaggle(

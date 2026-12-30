@@ -2,6 +2,7 @@ import { Schema, SchemaCheck } from '@shared/schema'
 import { messageChangeRequestWatchOriginSchema } from './change-request-watch'
 import { messageVisualizationCheckOriginSchema } from './visualization-check'
 import { messageScheduledTaskOriginSchema } from './message-scheduled-task-origin'
+import { messageSenderOriginSchema } from './message-sender-origin'
 import { preparedAttachmentSchema } from './validation'
 import { waggleInvocationMetadataSchema } from './waggle'
 
@@ -27,6 +28,7 @@ export const agentTransportUserMessageSchema = Schema.Struct({
   scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
   changeRequestWatch: Schema.optionalKey(messageChangeRequestWatchOriginSchema),
   visualizationCheck: Schema.optionalKey(messageVisualizationCheckOriginSchema),
+  sender: Schema.optionalKey(messageSenderOriginSchema),
   hiveWake: Schema.optionalKey(Schema.Literal(true)),
 })
 
