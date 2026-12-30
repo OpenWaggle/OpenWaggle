@@ -223,18 +223,18 @@ export function probeVisualizationFrameTextOverflow() {
     const rect = range.getBoundingClientRect()
     const overflow = Math.max(rect.right - frameWidth, -rect.left)
     if (rect.width <= 0 || overflow <= TOLERANCE_PX) continue
-    let scrollable = false
+    let contained = false
     for (
       let el: Element | null = parent;
       el && el !== document.documentElement;
       el = el.parentElement
     ) {
-      if (['auto', 'scroll'].includes(getComputedStyle(el).overflowX)) {
-        scrollable = true
+      if (['auto', 'scroll', 'hidden', 'clip'].includes(getComputedStyle(el).overflowX)) {
+        contained = true
         break
       }
     }
-    if (!scrollable) {
+    if (!contained) {
       return {
         sample: text.slice(0, MAX_SAMPLE_LENGTH),
         kind: 'frame-overflow',

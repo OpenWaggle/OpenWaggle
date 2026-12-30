@@ -141,15 +141,37 @@ describe('the Visualization check, on the Host headless browser', () => {
   )
 
   it(
-    'fails when visible text is clipped horizontally',
+    'fails when visible text is clipped horizontally or overflows the frame, and exempts ellipsis and scroll containers',
     async () => {
-      const result = await check('clipped-text', fixture('s17-horizontal-text-overflow'))
-
-      expect(result.status).toBe('failed')
-      expect(result.findings).toContainEqual(
+      const clipped = await check('clipped-text', fixture('s17-horizontal-text-overflow'))
+      expect(clipped.status).toBe('failed')
+      expect(clipped.findings).toContainEqual(
         expect.objectContaining({ severity: 'failure', code: 'horizontal-text-overflow' }),
       )
-      expect(result.referenceLine).toBeUndefined()
+      expect(clipped.referenceLine).toBeUndefined()
+
+      const frameOverflow = await check(
+        'frame-overflow-text',
+        '<div style="white-space:nowrap;font-size:16px">This single uncontained heading line extends well past a narrow 360px frame without wrapping or scrolling</div>',
+      )
+      expect(frameOverflow.status).toBe('failed')
+      expect(frameOverflow.findings).toContainEqual(
+        expect.objectContaining({ severity: 'failure', code: 'horizontal-text-overflow' }),
+      )
+
+      const ellipsized = await check(
+        'ellipsized-text',
+        `<div style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${'Long_filename_segment_'.repeat(30)}</div>`,
+      )
+      expect(ellipsized.status).toBe('clean')
+      expect(codes(ellipsized)).not.toContain('horizontal-text-overflow')
+
+      const scrollableTable = await check(
+        'scrollable-table',
+        '<div class="table-responsive" style="overflow-x:auto"><table><tr><td style="white-space:nowrap">Column A value with plenty of horizontal width</td><td style="white-space:nowrap">Column B value with plenty of horizontal width</td><td style="white-space:nowrap">Column C value with plenty of horizontal width</td></tr></table></div>',
+      )
+      expect(scrollableTable.status).toBe('clean')
+      expect(codes(scrollableTable)).not.toContain('horizontal-text-overflow')
     },
     TEST_TIMEOUT_MS,
   )
