@@ -19,7 +19,7 @@ To make sure the agent uses the skill, type `/visualize` in the message box and 
 
 The visualization appears in the reply, where the agent put it. For that request in the jotter project, it is a chart of upload retries by status, before and after the fix:
 
-![A wide chart in the agent's reply comparing the jotter project's upload retries by status before and after a fix](/screenshots/visualization-inline.png)
+![A chart in the agent's reply comparing the jotter project's upload retries by status before and after a fix](/screenshots/visualization-inline.png)
 
 The agent doesn't draw a visualization for everything:
 
@@ -50,7 +50,7 @@ Visualizations render borderless at the width of the chat transcript. Hover over
 
 - **Expand visualization** opens the same live visualization over the whole window without losing your place or choices:
 
-![The same retry chart opened over the window with Expand visualization, with its close button in the corner](/screenshots/visualization-expanded.png)
+![The same retry chart opened over the window with Expand visualization, showing its title, Open in browser, and close buttons](/screenshots/visualization-expanded.png)
 
 - **Open in browser** wraps the visualization into a standalone HTML page and opens it in your default browser so you can inspect it full screen.
 
