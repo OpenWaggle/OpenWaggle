@@ -219,8 +219,33 @@ describe('inline visualization frame handlers (ADR 0111)', () => {
         ),
       ),
     ).rejects.toThrow(/openInBrowser\.theme/u)
+  })
 
-    sender.emit('destroyed')
+  it('closes the loopback server when the last owner of an Open in browser request is destroyed', async () => {
+    // A fresh module with no monitored owners, so only the Open in browser path can attach the
+    // `destroyed` listener this test depends on.
+    vi.resetModules()
+    typedHandleMock.mockReset()
+    const { registerInlineVisualizationFrameHandlers: registerFresh } =
+      await import('../inline-visualization-frame-handler')
+    registerFresh()
+    const openOnlySender = Object.assign(new EventEmitter(), { id: 8 })
+    await Effect.runPromise(
+      handler('visualizations:save-download')(
+        { sender: openOnlySender },
+        {
+          openInBrowser: {
+            sessionId: 'session-1',
+            sourcePath: '/visualizations/a.html',
+            title: 'Latency chart',
+            theme: 'dark',
+          },
+        },
+      ),
+    )
+    expect(closeInBrowserMock).not.toHaveBeenCalled()
+
+    openOnlySender.emit('destroyed')
     await vi.waitFor(() => {
       expect(closeInBrowserMock).toHaveBeenCalledTimes(1)
     })

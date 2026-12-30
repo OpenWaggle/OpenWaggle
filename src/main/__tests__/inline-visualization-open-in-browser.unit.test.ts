@@ -139,9 +139,16 @@ describe('openInlineVisualizationInBrowser', () => {
     }
 
     const firstUrl = urls[0] ?? ''
+    const oldestRetainedUrl = urls[1] ?? ''
     const latestUrl = urls.at(-1) ?? ''
-    expect((await fetch(firstUrl)).status).toBe(404)
-    expect((await fetch(latestUrl)).status).toBe(200)
+    const evicted = await fetch(firstUrl)
+    expect(evicted.status).toBe(404)
+    expect(evicted.headers.get('connection')).toBe('close')
+    // Exactly 20 pages are retained: the second of 21 opens is the oldest one kept.
+    expect((await fetch(oldestRetainedUrl)).status).toBe(200)
+    const latest = await fetch(latestUrl)
+    expect(latest.status).toBe(200)
+    expect(latest.headers.get('connection')).toBe('close')
 
     await closeStandaloneVisualizationBrowserServer()
     await expect(fetch(latestUrl)).rejects.toThrow()

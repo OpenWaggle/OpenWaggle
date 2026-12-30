@@ -132,7 +132,10 @@ async function startStandaloneBrowserServer() {
     const pathOnly = (request.url ?? '').split('?')[0] ?? ''
     const html = request.method === 'GET' ? storedPages.get(pathOnly) : undefined
     if (html === undefined) {
-      response.writeHead(HTTP_NOT_FOUND, { 'content-type': 'text/plain; charset=utf-8' })
+      response.writeHead(HTTP_NOT_FOUND, {
+        'content-type': 'text/plain; charset=utf-8',
+        connection: 'close',
+      })
       response.end('Not found')
       return
     }
