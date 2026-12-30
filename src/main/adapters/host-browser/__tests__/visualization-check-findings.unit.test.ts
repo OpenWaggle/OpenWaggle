@@ -4,8 +4,10 @@ import {
   BLANK_CONTENT_HEIGHT,
   blankFinding,
   distinctErrors,
+  edgeProximityFinding,
   errorFindings,
   frameEndFinding,
+  horizontalTextOverflowFinding,
 } from '../visualization-check-findings'
 
 function frameError(
@@ -128,5 +130,58 @@ describe('a blank page', () => {
 
   it('fails when it has height and paints nothing', () => {
     expect(blankFinding(400, false)?.message).toContain('paints nothing')
+  })
+})
+
+describe('layout polish findings', () => {
+  it('warns when visible content sits near a frame edge and names the affected widths', () => {
+    const finding = edgeProximityFinding([
+      { width: 736, proximity: { edge: 'top', distancePx: 2, fullBleed: false } },
+      { width: 360, proximity: { edge: 'left', distancePx: 0, fullBleed: false } },
+    ])
+
+    expect(finding).toMatchObject({ severity: 'warning', code: 'content-near-edge' })
+    expect(finding?.message).toContain('0px')
+    expect(finding?.message).toContain('left edge')
+    expect(finding?.message).toContain('360px, 736px')
+    expect(finding?.message).toContain('16px default padding')
+  })
+
+  it('tailors the edge-proximity fix when data-full-bleed is set', () => {
+    const finding = edgeProximityFinding([
+      { width: 360, proximity: { edge: 'left', distancePx: 1, fullBleed: true } },
+    ])
+
+    expect(finding).toMatchObject({ severity: 'warning', code: 'content-near-edge' })
+    expect(finding?.message).toContain('data-full-bleed')
+    expect(finding?.message).toContain('inner padding')
+  })
+
+  it('returns null when no render hits an edge or overflows text', () => {
+    expect(edgeProximityFinding([])).toBeNull()
+    expect(horizontalTextOverflowFinding([])).toBeNull()
+  })
+
+  it('fails when text overflows the frame or is clipped horizontally', () => {
+    const overflow = horizontalTextOverflowFinding([
+      {
+        width: 360,
+        overflow: { kind: 'frame-overflow', overflowPx: 120, sample: 'Wide label text' },
+      },
+    ])
+    const clipped = horizontalTextOverflowFinding([
+      { width: 736, overflow: { kind: 'clipped', overflowPx: 12, sample: 'Clipped header' } },
+      { width: 360, overflow: { kind: 'clipped', overflowPx: 48, sample: 'Clipped header' } },
+    ])
+
+    expect(overflow).toMatchObject({ severity: 'failure', code: 'horizontal-text-overflow' })
+    expect(overflow?.message).toContain('Wide label text')
+    expect(overflow?.message).toContain('120px')
+    expect(overflow?.message).toContain('.table-responsive')
+    expect(clipped).toMatchObject({ severity: 'failure', code: 'horizontal-text-overflow' })
+    expect(clipped?.message).toContain('Clipped header')
+    expect(clipped?.message).toContain('48px')
+    expect(clipped?.message).toContain('360px, 736px')
+    expect(clipped?.message).toContain('min-width: 0')
   })
 })

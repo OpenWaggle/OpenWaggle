@@ -76,10 +76,15 @@ export function visualizePreviewSummary(
     ...(result.wouldEnd === undefined
       ? []
       : [
-          `The transcript frame would END: ${END_REASON_TEXT[result.wouldEnd]}. This shows the person an unavailable placeholder.`,
+          result.wouldEnd === 'unresponsive'
+            ? `The transcript frame would END as unresponsive: ${END_REASON_TEXT.unresponsive}. The frame stays mounted with a "Not responding" reload bar.`
+            : `The transcript frame would END: ${END_REASON_TEXT[result.wouldEnd]}. This shows the person an unavailable placeholder.`,
         ]),
     ...section('Findings:', result.findings.map(findingLine)),
-    ...section('Errors the frame reported (they do not end it, the person sees a badge):', errors),
+    ...section(
+      'Errors the frame reported (they do not end it; the person sees the page as written):',
+      errors,
+    ),
     ...section('Content height:', heights),
     ...(attached.length === 0
       ? []

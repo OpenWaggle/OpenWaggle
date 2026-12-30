@@ -123,4 +123,34 @@ describe('the Visualization check, on the Host headless browser', () => {
     },
     TEST_TIMEOUT_MS,
   )
+
+  it(
+    'warns when visible content sits flush against the frame edge, and allows full-bleed graphics with padded text',
+    async () => {
+      const flush = await check('edge-flush', fixture('s16-edge-flush'))
+      const fullBleed = await check('full-bleed-map', fixture('s18-full-bleed-map'))
+
+      expect(flush.status).toBe('clean')
+      expect(flush.findings).toContainEqual(
+        expect.objectContaining({ severity: 'warning', code: 'content-near-edge' }),
+      )
+      expect(fullBleed.status).toBe('clean')
+      expect(codes(fullBleed)).not.toContain('content-near-edge')
+    },
+    TEST_TIMEOUT_MS,
+  )
+
+  it(
+    'fails when visible text is clipped horizontally',
+    async () => {
+      const result = await check('clipped-text', fixture('s17-horizontal-text-overflow'))
+
+      expect(result.status).toBe('failed')
+      expect(result.findings).toContainEqual(
+        expect.objectContaining({ severity: 'failure', code: 'horizontal-text-overflow' }),
+      )
+      expect(result.referenceLine).toBeUndefined()
+    },
+    TEST_TIMEOUT_MS,
+  )
 })
