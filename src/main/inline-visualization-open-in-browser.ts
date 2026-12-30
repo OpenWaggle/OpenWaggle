@@ -29,7 +29,7 @@ const HTTP_NOT_FOUND = 404
 const MAX_STORED_PAGES = 20
 
 // Keep aligned with render.py.raw and VISUALIZATION_CONTENT_SECURITY_POLICY (ADR 0111).
-const STANDALONE_FRAME_CSP = [
+export const STANDALONE_FRAME_CSP = [
   "default-src 'none'",
   "script-src 'unsafe-inline' 'unsafe-eval' 'wasm-unsafe-eval' blob: data: https:",
   "style-src 'unsafe-inline' blob: data: https:",

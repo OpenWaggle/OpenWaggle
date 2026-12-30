@@ -1,15 +1,41 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { INLINE_VISUALIZATION_PROTOCOL } from '@shared/constants/inline-visualization'
+import { VISUALIZATION_CONTENT_SECURITY_POLICY } from '../inline-visualization-content-security-policy'
 import {
   closeStandaloneVisualizationBrowserServer,
   openInlineVisualizationInBrowser,
   renderStandaloneInlineVisualizationHtml,
+  STANDALONE_FRAME_CSP,
 } from '../inline-visualization-open-in-browser'
+
+function cspDirectives(policy: string) {
+  return new Map(
+    policy.split(';').map((directive) => {
+      const [name = '', ...sources] = directive.trim().split(/\s+/u)
+      return [name, [...sources].sort()] as const
+    }),
+  )
+}
 
 afterEach(async () => {
   await closeStandaloneVisualizationBrowserServer()
 })
 
 describe('openInlineVisualizationInBrowser', () => {
+  it('keeps the standalone frame policy equal to the in-app one apart from the desktop asset scheme (ADR 0111)', () => {
+    const inApp = cspDirectives(
+      VISUALIZATION_CONTENT_SECURITY_POLICY.replaceAll(
+        `${INLINE_VISUALIZATION_PROTOCOL.SCHEME}:`,
+        '',
+      ),
+    )
+    // `script-src-elem` repeats `script-src`, so the standalone policy leaves it to inherit.
+    inApp.delete('script-src-elem')
+    expect(cspDirectives(STANDALONE_FRAME_CSP)).toEqual(inApp)
+    // Plain http: and ws: stay closed: a fragment cannot downgrade out of https.
+    expect(STANDALONE_FRAME_CSP).not.toMatch(/(?:^|\s)(?:http|ws):/u)
+  })
+
   it('wraps a fragment in a sandboxed srcdoc document with theme, styles, lucide, and kit', () => {
     const html = renderStandaloneInlineVisualizationHtml({
       contents: '<h1>Latency</h1>',
