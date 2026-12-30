@@ -6,7 +6,6 @@ import {
 } from './root-session-project-reach'
 
 const DESKTOP_USER_CALLER_ID = 'gui:local-user'
-const LOCAL_USER_CALLER_ID = 'local-user'
 const LOCAL_USER_CALLER_PREFIX = 'local-user:'
 
 export interface ResolveMessageSenderOriginInput {
@@ -40,7 +39,7 @@ function resolveSessionAgentSender(sessionId: string, input: ResolveMessageSende
 }
 
 function isCliCallerId(callerId: string) {
-  return callerId === LOCAL_USER_CALLER_ID || callerId.startsWith(LOCAL_USER_CALLER_PREFIX)
+  return callerId.startsWith(LOCAL_USER_CALLER_PREFIX)
 }
 
 /**

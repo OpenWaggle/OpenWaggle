@@ -44,7 +44,7 @@ describe('resolveMessageSenderOrigin', () => {
       { kind: 'session', sessionId: 'other-1', label: 'Release prep' },
     ],
     ['local CLI machine caller', { callerId: 'local-user:laptop' }, { kind: 'cli' }],
-    ['bare local-user CLI caller', { callerId: 'local-user' }, { kind: 'cli' }],
+    ['bare local-user fallback', { callerId: 'local-user' }, undefined],
     [
       'named CLI profile',
       { callerId: 'profile:prof-1', profileName: 'ci-bot' },
