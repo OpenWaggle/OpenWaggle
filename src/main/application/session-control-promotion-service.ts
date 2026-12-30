@@ -42,14 +42,14 @@ function releasePromotedAttachments(input: {
 }
 
 function promotedSteeringInput(
+  sessionId: string,
   runId: string,
   followUpId: FollowUpId,
   intent: SessionControlIntentSnapshot,
   attachments: AgentSteeringInput['attachments'],
 ) {
-  const sender = resolveMessageSenderOrigin({
-    callerId: intent.authorCallerId ?? intent.callerId,
-  })
+  const callerId = intent.authorCallerId ?? intent.callerId
+  const sender = resolveMessageSenderOrigin({ callerId })
   return {
     runId,
     text: intent.text,
@@ -57,7 +57,7 @@ function promotedSteeringInput(
     requireDurableDelivery: true,
     delivery: { kind: 'promoted-follow-up', followUpId },
     ...(intent.visualizationContext ? { visualizationContext: intent.visualizationContext } : {}),
-    ...(sender ? { sender } : {}),
+    ...(sender ? { sender, senderContext: { sessionId, callerId } } : {}),
   } satisfies AgentSteeringInput
 }
 
@@ -125,6 +125,7 @@ function completeClaimedPromotion(input: {
               Effect.flatMap((service) =>
                 service.steer(
                   promotedSteeringInput(
+                    input.operation.request.command.sessionId,
                     input.expectedRunId,
                     input.followUpId,
                     input.intent,

@@ -16,6 +16,10 @@ interface SenderProfileRow {
   readonly name: string | null
 }
 
+interface HiveRootRow {
+  readonly hive_root_session_id: string | null
+}
+
 /**
  * Resolves a Run's non-desktop message sender with its Session title or CLI profile name.
  * Desktop composer (`gui:local-user`), CLI, MCP, and Queen callers issue zero extra SQL queries.
@@ -70,5 +74,32 @@ export function loadRunSenderOrigin(
       targetHiveRootSessionId: input.targetHiveRootSessionId,
     })
     return sender
+  })
+}
+
+/**
+ * Resolves a steer or promoted Follow-up's sender against the target Session's Hive root and
+ * durable session/profile names, matching `loadRunSenderOrigin`.
+ */
+export function loadSteerSenderOrigin(
+  sql: SqlClient.SqlClient,
+  input: { readonly sessionId: string; readonly callerId: string },
+) {
+  return Effect.gen(function* () {
+    const agent = parseSessionAgentCallerId(input.callerId.trim())
+    let targetHiveRootSessionId: string | null = null
+    if (agent) {
+      const rows = yield* sql<HiveRootRow>`
+        SELECT hive_root_session_id
+        FROM session_spawn_lineage
+        WHERE child_session_id = ${input.sessionId}
+        LIMIT 1
+      `
+      targetHiveRootSessionId = rows[0]?.hive_root_session_id ?? null
+    }
+    return yield* loadRunSenderOrigin(sql, {
+      callerId: input.callerId,
+      targetHiveRootSessionId,
+    })
   })
 }

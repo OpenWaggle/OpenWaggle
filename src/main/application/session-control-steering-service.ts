@@ -130,7 +130,15 @@ export function steerSessionRun(input: SteerSessionRunInput) {
                 ...(input.request.command.input.visualizationContext
                   ? { visualizationContext: input.request.command.input.visualizationContext }
                   : {}),
-                ...(sender ? { sender } : {}),
+                ...(sender
+                  ? {
+                      sender,
+                      senderContext: {
+                        sessionId: input.request.command.sessionId,
+                        callerId: input.callerId,
+                      },
+                    }
+                  : {}),
                 delivery: { kind: 'steer', followUp: returnable },
               }),
             ),

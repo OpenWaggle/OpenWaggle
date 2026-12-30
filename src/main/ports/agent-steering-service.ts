@@ -16,6 +16,8 @@ export interface AgentSteeringInput {
   readonly attachments: readonly HydratedAttachment[]
   readonly visualizationContext?: InlineVisualizationContext
   readonly sender?: MessageSenderOrigin
+  /** Target session and caller for full SQL sender resolution (Queen, Worker title, CLI profile). */
+  readonly senderContext?: { readonly sessionId: string; readonly callerId: string }
   readonly requireDurableDelivery?: boolean
   /**
    * Where the steer came from. The runtime tracks incorporation for every steer, so a Run that

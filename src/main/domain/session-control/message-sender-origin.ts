@@ -1,12 +1,21 @@
 import type { MessageSenderOrigin } from '@shared/types/agent'
 import {
+  APP_UPDATE_CALLER_ID,
   callerProfileId,
+  HOST_RESTART_CALLER_ID,
+  HOST_SHUTDOWN_CALLER_ID,
   isTransientMcpCallerId,
   parseSessionAgentCallerId,
 } from './root-session-project-reach'
 
 const DESKTOP_USER_CALLER_ID = 'gui:local-user'
 const LOCAL_USER_CALLER_PREFIX = 'local-user:'
+const INTERNAL_LOCAL_USER_CALLER_IDS = new Set<string>([
+  APP_UPDATE_CALLER_ID,
+  HOST_RESTART_CALLER_ID,
+  HOST_SHUTDOWN_CALLER_ID,
+  'local-user:cutover',
+])
 
 export interface ResolveMessageSenderOriginInput {
   readonly callerId: string | null | undefined
@@ -39,12 +48,14 @@ function resolveSessionAgentSender(sessionId: string, input: ResolveMessageSende
 }
 
 function isCliCallerId(callerId: string) {
-  return callerId.startsWith(LOCAL_USER_CALLER_PREFIX)
+  return (
+    callerId.startsWith(LOCAL_USER_CALLER_PREFIX) && !INTERNAL_LOCAL_USER_CALLER_IDS.has(callerId)
+  )
 }
 
 /**
  * Classifies a user message's caller into display provenance, or `undefined` for ordinary desktop
- * composer messages (`gui:local-user`) which carry no sender badge in the transcript.
+ * composer messages (`gui:local-user`) and internal Host callers, which carry no sender badge.
  */
 export function resolveMessageSenderOrigin(input: ResolveMessageSenderOriginInput) {
   const callerId = input.callerId?.trim()

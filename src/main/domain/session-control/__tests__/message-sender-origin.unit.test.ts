@@ -45,6 +45,10 @@ describe('resolveMessageSenderOrigin', () => {
     ],
     ['local CLI machine caller', { callerId: 'local-user:laptop' }, { kind: 'cli' }],
     ['bare local-user fallback', { callerId: 'local-user' }, undefined],
+    ['app update caller', { callerId: 'local-user:app-update' }, undefined],
+    ['host restart caller', { callerId: 'local-user:host-restart' }, undefined],
+    ['host shutdown caller', { callerId: 'local-user:host-shutdown' }, undefined],
+    ['cutover caller', { callerId: 'local-user:cutover' }, undefined],
     [
       'named CLI profile',
       { callerId: 'profile:prof-1', profileName: 'ci-bot' },
