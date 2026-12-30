@@ -60,7 +60,7 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'chat-shared-ui',
-    test: /(?:src[\\/]shared[\\/]utils[\\/]source-control-presentation\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]hooks[\\/]useRefreshFeedback\.ts$|shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]terminal-shell\.ts$|features[\\/]session-summary[\\/]model[\\/]session-summary-layout\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-right|circle-exclamation-point|circle-slash|file-spreadsheet|file-text|heart-pulse|link-horizontal|minus|radio|rotate-cw|send|shield-check|square-arrow-up-right-exit|square-pen|upload)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/]source-control-presentation\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]hooks[\\/]useRefreshFeedback\.ts$|shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]terminal-shell\.ts$|features[\\/]session-summary[\\/]model[\\/]session-summary-layout\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-right|circle-exclamation-point|circle-slash|file-spreadsheet|file-text|heart-pulse|link-horizontal|mail|minus|radio|rotate-cw|send|shield-check|square-arrow-up-right-exit|square-pen|upload|user)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**
@@ -70,7 +70,7 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'lazy-shared-ui',
-    test: /(?:src[\\/]shared[\\/]utils[\\/](?:change-request|issue)-url\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|queries[\\/](?:linked-change-request-keys|session-saved-notes|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|mail|message-square-plus|plug-zap|star|user)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/](?:change-request|issue)-url\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]ui[\\/](?:CopyButton|SegmentedRadioGroup)\.tsx$|queries[\\/](?:linked-change-request-keys|session-saved-notes|shared-query-subscription)\.ts$|features[\\/]scheduled-tasks[\\/]lib[\\/]schedule-presets\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:lock|message-square-plus|plug-zap|star)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**

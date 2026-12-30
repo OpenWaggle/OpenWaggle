@@ -282,9 +282,12 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // Concurrent merges of #802 and #812 pushed main's startup bundle 1,377 B over 10,420,224
   // (measured 10,421,601 raw across gui, session-host, hive, run, and mcp).
   ...startupEntrySteps(10_420_224, 10_485_760),
-  // Long user message collapse and non-desktop sender provenance chips (#817):
-  // `UserMessageOriginChip`, `CollapsibleUserMessageBody`, and `user-message-collapse.ts` replace
-  // `ScheduledMessageProvenance` and `useUserMessageProseFold` in the chat surface, crossing one
-  // 4 KiB quantum (937,984 -> 942,080); main startup, initial bytes, assets, and preload hold.
-  { name: 'renderer.chat-surface.bytes', from: 937_984, to: 942_080 },
+  // Long user message collapse and non-desktop sender provenance chips (#817): moving the `mail`
+  // and `user` icons from `lazy-shared-ui` to `chat-shared-ui` stops the chat surface from
+  // pulling in the 10.9 KiB `lazy-shared-ui` chunk, so `renderer.chat-surface.bytes` drops one
+  // 4 KiB quantum below main (930,496 raw -> 933,888 vs 937,984) and `chat-ready` drops one chunk
+  // and request (82/77 -> 81/76) while initial bytes, assets, preload, and main startup hold.
+  { name: 'renderer.chat-surface.bytes', from: 937_984, to: 933_888 },
+  { name: 'renderer.chat-ready.requests', from: 82, to: 81 },
+  { name: 'renderer.chat-ready.chunks', from: 77, to: 76 },
 ]
