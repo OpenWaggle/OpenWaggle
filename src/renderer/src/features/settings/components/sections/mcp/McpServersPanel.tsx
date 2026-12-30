@@ -1,9 +1,11 @@
 import type { McpConfigurationView } from '@shared/types/mcp-configuration'
 import { useQueryClient } from '@tanstack/react-query'
 import { Download, Plus, RefreshCw } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { type RefObject, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { mcpQueryKeys } from '@/queries/mcp-configuration'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
 import { useMcpConfiguration, useMcpConfigurationActions } from '../../../hooks/useMcpConfiguration'
@@ -107,6 +109,70 @@ function useServerSelection() {
   return { selected, setSelected, serversHeading, backToList }
 }
 
+function McpServersHeader({
+  serversHeading,
+  isFetching,
+  canAdd,
+  onRefresh,
+  onTogglePanel,
+}: {
+  readonly serversHeading: RefObject<HTMLHeadingElement | null>
+  readonly isFetching: boolean
+  readonly canAdd: boolean
+  readonly onRefresh: () => void
+  readonly onTogglePanel: (next: 'add' | 'import') => void
+}) {
+  const { spinning, trigger } = useRefreshFeedback(isFetching)
+  return (
+    <div className="flex items-center justify-between gap-3">
+      <h3
+        id="mcp-servers-heading"
+        ref={serversHeading}
+        tabIndex={-1}
+        className="text-sm font-semibold text-text-primary outline-none"
+      >
+        Servers
+      </h3>
+      <div className="flex gap-1.5">
+        <Button
+          variant="ghost"
+          size="xs"
+          aria-busy={isFetching}
+          leftIcon={
+            <RefreshCw
+              aria-hidden="true"
+              className={cn('size-3', spinning && REFRESH_ICON_SPIN_CLASS)}
+            />
+          }
+          onClick={() => {
+            trigger()
+            onRefresh()
+          }}
+        >
+          Refresh
+        </Button>
+        <Button
+          variant="secondary"
+          size="xs"
+          leftIcon={<Download className="size-3" />}
+          onClick={() => onTogglePanel('import')}
+        >
+          Import
+        </Button>
+        <Button
+          variant="secondary"
+          size="xs"
+          leftIcon={<Plus className="size-3" />}
+          disabled={!canAdd}
+          onClick={() => onTogglePanel('add')}
+        >
+          Add server
+        </Button>
+      </div>
+    </div>
+  )
+}
+
 export function McpServersPanel({ projectPath }: { readonly projectPath: string | null }) {
   const queryClient = useQueryClient()
   const configuration = useMcpConfiguration(projectPath)
@@ -142,50 +208,20 @@ export function McpServersPanel({ projectPath }: { readonly projectPath: string 
   return (
     <div className="space-y-6">
       <section aria-labelledby="mcp-servers-heading" className="space-y-3">
-        <div className="flex items-center justify-between gap-3">
-          <h3
-            id="mcp-servers-heading"
-            ref={serversHeading}
-            tabIndex={-1}
-            className="text-sm font-semibold text-text-primary outline-none"
-          >
-            Servers
-          </h3>
-          <div className="flex gap-1.5">
-            <Button
-              variant="ghost"
-              size="xs"
-              leftIcon={<RefreshCw className="size-3" />}
-              onClick={() => {
-                void queryClient.invalidateQueries({
-                  queryKey: mcpQueryKeys.configuration(projectPath),
-                })
-                void queryClient.invalidateQueries({
-                  queryKey: mcpQueryKeys.statuses(projectPath),
-                })
-              }}
-            >
-              Refresh
-            </Button>
-            <Button
-              variant="secondary"
-              size="xs"
-              leftIcon={<Download className="size-3" />}
-              onClick={() => setPanel(panel === 'import' ? null : 'import')}
-            >
-              Import
-            </Button>
-            <Button
-              variant="secondary"
-              size="xs"
-              leftIcon={<Plus className="size-3" />}
-              disabled={!view}
-              onClick={() => setPanel(panel === 'add' ? null : 'add')}
-            >
-              Add server
-            </Button>
-          </div>
-        </div>
+        <McpServersHeader
+          serversHeading={serversHeading}
+          isFetching={configuration.isFetching}
+          canAdd={Boolean(view)}
+          onRefresh={() => {
+            void queryClient.invalidateQueries({
+              queryKey: mcpQueryKeys.configuration(projectPath),
+            })
+            void queryClient.invalidateQueries({
+              queryKey: mcpQueryKeys.statuses(projectPath),
+            })
+          }}
+          onTogglePanel={(target) => setPanel(panel === target ? null : target)}
+        />
         {panel === 'add' && view ? (
           <McpAddServerForm
             view={view}

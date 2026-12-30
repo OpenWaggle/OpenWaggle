@@ -1,6 +1,7 @@
 import { RefreshCw } from 'lucide-react'
 import type { KeyboardEvent } from 'react'
 import type { ExtensionInstallNotice } from '@/features/settings/hooks/useExtensionInstallActions'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 
@@ -47,6 +48,7 @@ export function ExtensionsTabs({
     { id: 'installed', label: `Installed (${installedCount})` },
     { id: 'browse', label: 'Browse' },
   ] as const
+  const { spinning, trigger } = useRefreshFeedback(loading)
   return (
     <div className="flex items-end justify-between border-b border-border">
       <div role="tablist" aria-label="Extensions" className="flex gap-5">
@@ -76,8 +78,17 @@ export function ExtensionsTabs({
           variant="ghost"
           className="mb-1"
           disabled={loading}
-          onClick={onRefresh}
-          leftIcon={<RefreshCw className="size-3" aria-hidden="true" />}
+          aria-busy={loading}
+          onClick={() => {
+            trigger()
+            onRefresh()
+          }}
+          leftIcon={
+            <RefreshCw
+              className={cn('size-3', spinning && REFRESH_ICON_SPIN_CLASS)}
+              aria-hidden="true"
+            />
+          }
         >
           Refresh
         </Button>

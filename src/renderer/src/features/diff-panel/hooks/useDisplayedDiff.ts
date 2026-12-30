@@ -37,6 +37,7 @@ export function useDisplayedDiff(input: {
   return {
     fileDiffs: isTurnScope ? turnFiles.files : branchOrTreeDiffs.fileDiffs,
     isLoading: isTurnScope ? turnFiles.isLoading : branchOrTreeDiffs.isLoading,
+    isRefreshing: isTurnScope ? turnFiles.isLoading : branchOrTreeDiffs.isRefreshing,
     loadError: isTurnScope ? turnFiles.error : branchOrTreeDiffs.error,
     refreshDiff: branchOrTreeDiffs.refreshDiff,
     /**

@@ -188,6 +188,7 @@ describe('the Sessions that link a row (story 37)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: '2 sessions, 1 watching' }))
     const menu = screen.getByRole('menu', { name: 'Linked sessions' })
+    expect(menu).toHaveAttribute('popover', 'manual')
     const items = within(menu).getAllByRole('menuitem')
     expect(items.map((item) => item.textContent)).toEqual(['Session a', 'Session b'])
     expect(within(items[1] ?? menu).getByRole('img', { name: 'Watching' })).toBeTruthy()

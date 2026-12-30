@@ -4,6 +4,7 @@ import { Check, ChevronDown, Filter, Plus, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { refreshIssuesPage } from '@/queries/issue-page'
 import { useKnownIssueHosts } from '@/queries/issue-page-cache'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
@@ -24,6 +25,7 @@ function HostFilterMenu({ result }: { readonly result: IssuePageList | null }) {
 
   return (
     <Popover
+      escapeClipping
       open={open}
       onOpenChange={setOpen}
       placement="bottom-end"
@@ -93,9 +95,11 @@ export function IssuesHeaderControls({
   const [manualRefreshing, setManualRefreshing] = useState(false)
   const canCreate = canCreateAnyIssue(result)
   const busy = manualRefreshing || refreshing
+  const { spinning, trigger } = useRefreshFeedback(busy)
 
   async function handleRefresh() {
     if (busy) return
+    trigger()
     setManualRefreshing(true)
     try {
       await refreshIssuesPage(queryClient, selected)
@@ -116,7 +120,10 @@ export function IssuesHeaderControls({
         onClick={() => void handleRefresh()}
         className="size-7"
       >
-        <RefreshCw aria-hidden="true" className={cn('size-3.5', busy && 'animate-spin')} />
+        <RefreshCw
+          aria-hidden="true"
+          className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
+        />
       </Button>
       <Button
         variant="primary"

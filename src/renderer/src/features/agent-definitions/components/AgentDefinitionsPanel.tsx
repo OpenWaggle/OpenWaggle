@@ -1,6 +1,7 @@
 import type { AgentDefinitionDisplayItem } from '@shared/types/agent-definition'
 import { RefreshCw } from 'lucide-react'
 import { useResourceProject } from '@/features/settings'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { cn } from '@/shared/lib/cn'
 import { formatDisplayPath } from '@/shared/lib/display-path'
 import { Button } from '@/shared/ui/Button'
@@ -135,6 +136,7 @@ export function AgentDefinitionsPanel() {
     loadProjectsPage,
   } = useResourceProject()
   const agents = useAgentDefinitions(projectPath)
+  const { spinning, trigger } = useRefreshFeedback(agents.isRefreshing)
 
   const selected = agents.items.find((item) => item.name === agents.selectedName) ?? null
   return (
@@ -156,10 +158,19 @@ export function AgentDefinitionsPanel() {
           />
           <Button
             disabled={!projectPath}
+            aria-busy={agents.isRefreshing}
             variant="secondary"
             size="sm"
-            leftIcon={<RefreshCw className="size-3.5" />}
-            onClick={() => void agents.refresh()}
+            leftIcon={
+              <RefreshCw
+                aria-hidden="true"
+                className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
+              />
+            }
+            onClick={() => {
+              trigger()
+              void agents.refresh()
+            }}
           >
             Refresh
           </Button>

@@ -101,6 +101,7 @@ export function useMcpConfiguration(projectPath: string | null) {
     view: view ?? null,
     rows,
     isLoading: configuration.isPending || statuses.isPending,
+    isFetching: configuration.isFetching || statuses.isFetching,
     loadError: failure ? ipcErrorMessage(failure) : null,
   }
 }
