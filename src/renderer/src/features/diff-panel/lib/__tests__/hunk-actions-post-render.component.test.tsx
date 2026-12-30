@@ -141,4 +141,38 @@ describe('diffCardPostRenderer', () => {
       ?.dispatchEvent(new MouseEvent('click', { bubbles: true }))
     expect(onStageHunk).toHaveBeenCalledWith('src/app.ts', 0)
   })
+
+  it('maps virtualized separators via data-line-index and omits hunk 0 overlay when hunk 0 is scrolled out', () => {
+    const item = makeItemFromPatch(LINE_ONE_AND_LATER_HUNK_PATCH)
+    const hunk1UnifiedStart =
+      item.type === 'diff' ? (item.fileDiff.hunks[1]?.unifiedLineStart ?? 4) : 4
+
+    const card = document.createElement('div')
+    const shadow = card.attachShadow({ mode: 'open' })
+    const code = document.createElement('div')
+    code.setAttribute('data-code', '')
+    const content = document.createElement('div')
+    content.setAttribute('data-content', '')
+
+    // Virtualized window starts at hunk 1 (hunk 0 is off-screen above renderRange).
+    const sep = createSeparator(document)
+    const firstVisibleLine = document.createElement('div')
+    firstVisibleLine.setAttribute('data-line', '')
+    firstVisibleLine.setAttribute('data-line-index', `${String(hunk1UnifiedStart)},0`)
+    content.append(sep, firstVisibleLine)
+
+    code.append(content)
+    shadow.append(code)
+
+    const { handlers, onRevertHunk } = makeHandlers()
+    const postRender = diffCardPostRenderer('key', handlers)
+    postRender(card, null, 'render', { item })
+
+    // Hunk 0 overlay must NOT mount because hunk 0 is outside the virtualized window.
+    expect(content.querySelector('[data-openwaggle-hunk-actions="0"]')).toBeNull()
+    const hunk1Cluster = content.querySelector('[data-openwaggle-hunk-actions="1"]')
+    expect(hunk1Cluster).not.toBeNull()
+    hunk1Cluster?.querySelectorAll('button')[1]?.click()
+    expect(onRevertHunk).toHaveBeenCalledWith('src/app.ts', 1)
+  })
 })

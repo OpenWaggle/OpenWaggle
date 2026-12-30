@@ -3,7 +3,11 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getGitAllChangesDiff } from '../all-changes-diff'
 import { getGitStatus } from '../status-service'
-import { mutateWorkingTreeItem, patchTargetsOnlyFile } from '../working-tree-item-mutations'
+import {
+  isSafeRepoRelativePath,
+  mutateWorkingTreeItem,
+  patchTargetsOnlyFile,
+} from '../working-tree-item-mutations'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 import { repositoryStatus } from './repository-status.test-support'
 
@@ -145,11 +149,22 @@ describe('working-tree item mutations and all-changes diff', () => {
     })
   })
 
-  it('refuses path traversal, Windows paths, and patches targeting another file', async () => {
+  it('refuses path traversal, dot/directory paths, Windows paths, and multi-file or rename patches', async () => {
     const { worktree } = await createRepositoryWithWorktree()
-    for (const badPath of ['../outside.txt', '..\\outside.txt', 'C:secret.txt', '/etc/passwd']) {
+    for (const badPath of [
+      '../outside.txt',
+      '..\\outside.txt',
+      'C:secret.txt',
+      '/etc/passwd',
+      '.',
+      './README.md',
+      'src/.',
+      'src//app.ts',
+      'src/',
+    ]) {
+      expect(isSafeRepoRelativePath(badPath)).toBe(false)
       const result = await mutateWorkingTreeItem(worktree, {
-        action: 'stage-file',
+        action: 'revert-file',
         filePath: badPath,
       })
       expect(result.ok).toBe(false)
@@ -161,17 +176,46 @@ describe('working-tree item mutations and all-changes diff', () => {
       patch: twoHunkPatchForSecondHunk(),
     })
     expect(mismatched.ok).toBe(false)
-    expect(
-      patchTargetsOnlyFile(
-        `${twoHunkPatchForSecondHunk()}diff --git a/other.txt b/other.txt\n`,
-        'multi.txt',
-      ),
-    ).toBe(false)
+
+    // Post-hunk traditional unified header injection without `diff --git` must be rejected.
+    const postHunkInjection = [
+      twoHunkPatchForSecondHunk().trimEnd(),
+      '--- a/other.txt',
+      '+++ b/other.txt',
+      '@@ -1,1 +1,1 @@',
+      '-x',
+      '+y',
+      '',
+    ].join('\n')
+    expect(patchTargetsOnlyFile(postHunkInjection, 'multi.txt')).toBe(false)
+
+    // Rename headers must be rejected for single-file hunk patches.
+    const renamePatch = [
+      'diff --git a/multi.txt b/multi.txt',
+      'rename from multi.txt',
+      'rename to other.txt',
+      '--- a/multi.txt',
+      '+++ b/multi.txt',
+      '@@ -1,1 +1,1 @@',
+      '-a',
+      '+b',
+    ].join('\n')
+    expect(patchTargetsOnlyFile(renamePatch, 'multi.txt')).toBe(false)
   })
 
-  it('combines committed branch changes, working-tree edits, and untracked files in getGitAllChangesDiff', async () => {
+  it('combines committed branch changes, working-tree edits, and untracked files in getGitAllChangesDiff and status.branchChanges', async () => {
     const { worktree } = await createRepositoryWithWorktree()
     const defaultBranch = (await git(worktree, ['branch', '--show-current'])).trim()
+
+    // On the default branch, Automatic `All` falls back to working tree and status.branchChanges is undefined.
+    const onDefaultDiff = await getGitAllChangesDiff(worktree, '')
+    expect(onDefaultDiff.ok).toBe(true)
+    if (onDefaultDiff.ok) {
+      expect(onDefaultDiff.automaticFellBackToWorkingTree).toBe(true)
+    }
+    const onDefaultStatus = await getGitStatus(worktree).then(repositoryStatus)
+    expect(onDefaultStatus.branchChanges).toBeUndefined()
+
     await git(worktree, ['checkout', '-b', 'feat/all-scope'])
     await writeFile(path.join(worktree, 'committed.ts'), 'export const committed = 1\n')
     await git(worktree, ['add', 'committed.ts'])
@@ -188,5 +232,11 @@ describe('working-tree item mutations and all-changes diff', () => {
       'committed.ts',
       'untracked.ts',
     ])
+
+    const featureStatus = await getGitStatus(worktree).then(repositoryStatus)
+    expect(featureStatus.branchChanges).toMatchObject({
+      filesChanged: 3,
+      additions: 3,
+    })
   })
 })

@@ -72,7 +72,7 @@ export function HiveSourceGroupsList({
                 {source.kind === 'local' && source.hasRunningWorker ? (
                   <span
                     title="Worker is running"
-                    className="size-1.5 shrink-0 rounded-full bg-accent"
+                    className="size-1.5 shrink-0 rounded-full bg-progress"
                   />
                 ) : null}
                 <DiffCounts

@@ -7,19 +7,39 @@ import { numstatRead } from './status-untracked-stats'
 import { NOT_A_REPOSITORY_MESSAGE } from './status-work-tree'
 import { getWorkingTreeDiff } from './working-tree-diff'
 
+async function resolveExistingBaseCandidate(projectPath: string, requested: string) {
+  // Linked PR/MR baseRef is often a bare branch name (e.g. "develop" or "main") that may only
+  // exist locally as a remote-tracking ref (`origin/<name>`). Prefer `origin/<name>` first so
+  // worktrees and stale local branches compare against the tracked target, then fall back to raw.
+  const candidates = requested.includes('/') ? [requested] : [`origin/${requested}`, requested]
+  for (const candidate of candidates) {
+    const verify = await runGit(projectPath, ['rev-parse', '--verify', `${candidate}^{commit}`])
+    if (verify.code === 0) return candidate
+  }
+  return null
+}
+
 async function resolveAutomaticOrExplicitBase(projectPath: string, baseRef: string) {
   const requested = baseRef.trim()
   const automatic = requested === ''
-  const resolved = automatic ? await resolveDefaultBranchRevision(projectPath) : requested
-  return { automatic, resolved }
+  if (automatic) {
+    const resolved = await resolveDefaultBranchRevision(projectPath)
+    return { automatic, resolved, alreadyVerified: resolved !== null }
+  }
+  const resolved = await resolveExistingBaseCandidate(projectPath, requested)
+  return { automatic, resolved, alreadyVerified: resolved !== null, missingRef: requested }
 }
 
-async function resolveMergeBaseAgainstHead(projectPath: string, baseRef: string) {
-  const [verify, headResult] = await Promise.all([
-    runGit(projectPath, ['rev-parse', '--verify', `${baseRef}^{commit}`]),
-    runGit(projectPath, ['rev-parse', '--verify', '--quiet', 'HEAD']),
-  ])
-  if (verify.code !== 0) return { ok: false as const, code: 'bad-revision' as const }
+async function resolveMergeBaseAgainstHead(
+  projectPath: string,
+  baseRef: string,
+  alreadyVerified = false,
+) {
+  const headResult = await runGit(projectPath, ['rev-parse', '--verify', '--quiet', 'HEAD'])
+  if (!alreadyVerified) {
+    const verify = await runGit(projectPath, ['rev-parse', '--verify', `${baseRef}^{commit}`])
+    if (verify.code !== 0) return { ok: false as const, code: 'bad-revision' as const }
+  }
   if (headResult.code !== 0) return { ok: true as const, mergeBase: null }
 
   const mergeBaseResult = await runGit(projectPath, ['merge-base', baseRef, 'HEAD'])
@@ -46,20 +66,34 @@ export async function getGitAllChangesDiff(projectPath: string, baseRef: string)
     return failure
   }
 
-  const { automatic, resolved } = await resolveAutomaticOrExplicitBase(projectPath, baseRef)
-  if (resolved === null || resolved === '') {
+  const base = await resolveAutomaticOrExplicitBase(projectPath, baseRef)
+  if (!base.automatic && base.resolved === null) {
+    const failure: GitDiffResult = {
+      ok: false,
+      code: 'bad-revision',
+      message: `Base ref "${base.missingRef}" could not be resolved.`,
+    }
+    return failure
+  }
+  if (base.resolved === null || base.resolved === '') {
     const fallback = await getWorkingTreeDiff(projectPath)
     const returned: GitDiffResult =
-      fallback.ok && automatic ? { ...fallback, automaticFellBackToWorkingTree: true } : fallback
+      fallback.ok && base.automatic
+        ? { ...fallback, automaticFellBackToWorkingTree: true }
+        : fallback
     return returned
   }
 
-  const resolvedBase = await resolveMergeBaseAgainstHead(projectPath, resolved)
+  const resolvedBase = await resolveMergeBaseAgainstHead(
+    projectPath,
+    base.resolved,
+    base.alreadyVerified,
+  )
   if (!resolvedBase.ok) {
     const failure: GitDiffResult = {
       ok: false,
       code: 'bad-revision',
-      message: `Base ref "${resolved}" could not be resolved.`,
+      message: `Base ref "${base.resolved}" could not be resolved.`,
     }
     return failure
   }
@@ -67,8 +101,8 @@ export async function getGitAllChangesDiff(projectPath: string, baseRef: string)
   if (resolvedBase.mergeBase === null) {
     const workingTree = await getWorkingTreeDiff(projectPath)
     const returned: GitDiffResult =
-      workingTree.ok && automatic
-        ? { ...workingTree, resolvedBaseRef: resolved, automaticFellBackToWorkingTree: true }
+      workingTree.ok && base.automatic
+        ? { ...workingTree, resolvedBaseRef: base.resolved, automaticFellBackToWorkingTree: true }
         : workingTree
     return returned
   }
@@ -77,7 +111,7 @@ export async function getGitAllChangesDiff(projectPath: string, baseRef: string)
   if (!combined.ok) return combined
   return {
     ...combined,
-    ...(automatic ? { resolvedBaseRef: resolved } : {}),
+    ...(base.automatic ? { resolvedBaseRef: base.resolved } : {}),
   } satisfies GitDiffResult
 }
 
@@ -96,7 +130,7 @@ export async function readBranchChangesStats(
   const defaultRef = await resolveLocalDefaultBranchRevision(projectPath)
   if (!defaultRef) return undefined
 
-  const resolvedBase = await resolveMergeBaseAgainstHead(projectPath, defaultRef)
+  const resolvedBase = await resolveMergeBaseAgainstHead(projectPath, defaultRef, true)
   if (!resolvedBase.ok || resolvedBase.mergeBase === null) return undefined
 
   const numstatResult = await runGit(

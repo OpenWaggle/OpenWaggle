@@ -1,4 +1,4 @@
-import type { CodeViewItem } from '@pierre/diffs'
+import type { CodeViewItem, FileDiffMetadata } from '@pierre/diffs'
 import { cardHeaderCountsArranger } from './card-header-counts'
 
 export interface LocalHunkActionHandlers {
@@ -12,6 +12,7 @@ export interface LocalHunkActionHandlers {
 }
 
 const HUNK_ACTIONS_ATTR = 'data-openwaggle-hunk-actions'
+const RADIX_DECIMAL = 10
 
 function makeActionButton(
   doc: Document,
@@ -88,9 +89,69 @@ function buildHunkButtons(
  */
 function findPrimaryContentColumn(root: ShadowRoot) {
   const splitAdditions = root.querySelector<HTMLElement>('[data-additions] [data-content]')
-  if (splitAdditions !== null) return splitAdditions
+  if (splitAdditions !== null) return { column: splitAdditions, isSplit: true }
   const contents = root.querySelectorAll<HTMLElement>('[data-content]')
-  return contents.item(contents.length - 1)
+  const column = contents.item(contents.length - 1)
+  return column === null ? null : { column, isSplit: false }
+}
+
+/**
+ * Map a Pierre `[data-line][data-line-index="<unified>,<split>"]` element back to its exact
+ * hunk index in `fileDiff.hunks`, safe under `CodeView` virtualization (`renderRange`).
+ */
+function hunkIndexForLineElement(
+  lineEl: Element | null,
+  hunks: FileDiffMetadata['hunks'],
+  isSplit: boolean,
+) {
+  const raw = lineEl?.getAttribute('data-line-index')
+  if (!raw) return null
+  const [unifiedText, splitText] = raw.split(',')
+  const parsed = Number.parseInt(isSplit ? (splitText ?? '') : (unifiedText ?? ''), RADIX_DECIMAL)
+  if (Number.isNaN(parsed)) return null
+
+  for (let index = 0; index < hunks.length; index += 1) {
+    const hunk = hunks[index]
+    if (!hunk) continue
+    const start = isSplit ? hunk.splitLineStart : hunk.unifiedLineStart
+    const count = isSplit ? hunk.splitLineCount : hunk.unifiedLineCount
+    if (parsed >= start && parsed < start + count) return index
+  }
+  return null
+}
+
+function nextRenderedLineAfter(separator: Element) {
+  let cursor = separator.nextElementSibling
+  while (cursor !== null) {
+    if (cursor.hasAttribute('data-line')) return cursor
+    if (cursor.hasAttribute('data-separator')) return null
+    cursor = cursor.nextElementSibling
+  }
+  return null
+}
+
+function resolveHunkIndexForSeparator(
+  separator: Element,
+  separatorIndex: number,
+  separatorHunkIndices: readonly number[],
+  hunks: FileDiffMetadata['hunks'],
+  isSplit: boolean,
+) {
+  const nextLine = nextRenderedLineAfter(separator)
+  const fromLineIndex = hunkIndexForLineElement(nextLine, hunks, isSplit)
+  if (fromLineIndex !== null) return fromLineIndex
+  return separatorHunkIndices[separatorIndex] ?? null
+}
+
+function shouldMountLineOneOverlay(
+  contentColumn: HTMLElement,
+  hunks: FileDiffMetadata['hunks'],
+  isSplit: boolean,
+) {
+  if (hunks[0]?.collapsedBefore !== 0) return false
+  const firstLine = contentColumn.querySelector('[data-line][data-line-index]')
+  if (firstLine === null) return true
+  return hunkIndexForLineElement(firstLine, hunks, isSplit) === 0
 }
 
 /**
@@ -98,11 +159,9 @@ function findPrimaryContentColumn(root: ShadowRoot) {
  * mounted onto Pierre's rendered hunk separators in the card shadow root (without `unsafeCSS`,
  * keeping Pierre on its fast block layout path).
  *
- * Maps each rendered leading separator back to its exact index in `fileDiff.hunks` (accounting
- * for `collapsedBefore === 0` line-1 hunks that omit a leading separator) and mounts line-1 hunk
- * actions cleanly at top-right of the content column without shifting gutter alignment.
- *
- * Uses plain action labels ("Stage", "Unstage", "Revert") — never the word "hunk".
+ * Maps each rendered leading separator back to its exact index in `fileDiff.hunks` via Pierre's
+ * `data-line-index` attributes (safe under `CodeView` virtualization and `collapsedBefore === 0`
+ * line-1 hunks). Uses plain action labels ("Stage", "Unstage", "Revert") — never "hunk".
  */
 export function diffCardPostRenderer(
   uncountedKey: string,
@@ -133,8 +192,9 @@ export function diffCardPostRenderer(
     }
     if (!flags.stage && !flags.unstage && !flags.revert) return
 
-    const contentColumn = findPrimaryContentColumn(root)
-    if (contentColumn === null) return
+    const target = findPrimaryContentColumn(root)
+    if (target === null) return
+    const { column: contentColumn, isSplit } = target
 
     const hunks = context.item.fileDiff.hunks
     const separatorHunkIndices = hunks.flatMap((hunk, index) =>
@@ -142,11 +202,19 @@ export function diffCardPostRenderer(
     )
 
     const separators = contentColumn.querySelectorAll<HTMLElement>(
-      ':scope > [data-separator]:not([data-separator-last]) [data-separator-content]',
+      ':scope > [data-separator]:not([data-separator-last])',
     )
-    separators.forEach((content, separatorIndex) => {
-      const actualHunkIndex = separatorHunkIndices[separatorIndex]
-      if (actualHunkIndex === undefined) return
+    separators.forEach((separator, separatorIndex) => {
+      const content = separator.querySelector<HTMLElement>('[data-separator-content]')
+      if (content === null) return
+      const actualHunkIndex = resolveHunkIndexForSeparator(
+        separator,
+        separatorIndex,
+        separatorHunkIndices,
+        hunks,
+        isSplit,
+      )
+      if (actualHunkIndex === null) return
       content.style.display = 'flex'
       content.style.alignItems = 'center'
       content.style.width = '100%'
@@ -162,11 +230,9 @@ export function diffCardPostRenderer(
       content.append(container)
     })
 
-    // Hunk 0 starting at line 1 emits no leading separator in Pierre (`collapsedBefore === 0`).
-    // Anchor its controls at top-right of `[data-content]` so line alignment with `[data-gutter]`
-    // stays untouched while still giving hunk 0 exact Stage / Unstage / Revert actions.
-    const firstHunk = hunks[0]
-    if (firstHunk?.collapsedBefore === 0) {
+    // Hunk 0 starting at line 1 emits no leading separator (`collapsedBefore === 0`).
+    // Mount its controls at top-right only while hunk 0 is actually in the virtualized window.
+    if (shouldMountLineOneOverlay(contentColumn, hunks, isSplit)) {
       contentColumn.style.position = 'relative'
       const overlay = buildHunkButtons(root.ownerDocument, filePath, 0, flags, hunkActions)
       overlay.style.position = 'absolute'

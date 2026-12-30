@@ -121,6 +121,15 @@ function canMutateDisplayedHunks(
   return selectionKind === 'all' && !hasActiveHiveGroup && automaticFellBackToWorkingTree
 }
 
+function canMutatePrimaryBulk(
+  canMutateLocal: boolean,
+  activeContext: ReturnType<typeof resolveActiveHiveContext>,
+) {
+  return (
+    canMutateLocal && !activeContext.activeWorktreeRunning && activeContext.activeHiveGroup === null
+  )
+}
+
 export function useDiffPanelController(input: {
   readonly session: SessionDetail | null
   readonly workingPath: WorkingPath | null
@@ -165,7 +174,7 @@ export function useDiffPanelController(input: {
     workingPath,
     selection,
     refreshToken,
-    preferredBaseRef: workflow.vcsStatus?.changeRequest?.baseRef ?? preferredBaseRef,
+    preferredBaseRef: workflow.vcsStatus?.changeRequest?.baseRef || preferredBaseRef,
   })
   useEffect(() => {
     refreshDiffRef.current = displayed.refreshDiff
@@ -189,13 +198,6 @@ export function useDiffPanelController(input: {
   useReconcileTurnSelection(scopeKey, turns)
 
   const canMutateLocal = selection.kind === 'unstaged' || selection.kind === 'all'
-  const gitActions = useDiffPanelGitActions({
-    workingPath,
-    fallbackHasChanges: canMutateLocal && displayed.fileDiffs.length > 0,
-    canMutateWorkingTree: canMutateLocal,
-    refreshDiff: displayed.refreshDiff,
-    onExternalTreeMutated: () => setHiveRefreshNonce((count) => count + 1),
-  })
   const activeContext = resolveActiveHiveContext({
     isAllScope: selection.kind === 'all',
     activeHiveGroupId,
@@ -203,6 +205,14 @@ export function useDiffPanelController(input: {
     workingPath,
     primaryRunActive,
     vcsStatus: workflow.vcsStatus,
+  })
+  const allowPrimaryBulk = canMutatePrimaryBulk(canMutateLocal, activeContext)
+  const gitActions = useDiffPanelGitActions({
+    workingPath,
+    fallbackHasChanges: allowPrimaryBulk && displayed.fileDiffs.length > 0,
+    canMutateWorkingTree: allowPrimaryBulk,
+    refreshDiff: displayed.refreshDiff,
+    onExternalTreeMutated: () => setHiveRefreshNonce((count) => count + 1),
   })
   const inlineThreads = useInlineChangeRequestThreads({
     url: activeContext.activeChangeRequestUrl,

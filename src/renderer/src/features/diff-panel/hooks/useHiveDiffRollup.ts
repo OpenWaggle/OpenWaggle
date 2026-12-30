@@ -1,13 +1,18 @@
 import { type SessionId, WorkingPath } from '@shared/types/brand'
 import type { GitFileDiff, GitStatusSummary } from '@shared/types/git'
 import type { LinkedChangeRequest } from '@shared/types/linked-change-request'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useBackgroundRunStore } from '@/features/chat/state'
 import { useSessionDiffRollupStore } from '@/features/git'
 import type { HiveSession } from '@/queries/session-hive-contract'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
-import { buildHiveRollupSources, type HiveDiffSource } from '../lib/hive-rollup'
+import {
+  applyLiveRunStateToSources,
+  buildHiveRollupSources,
+  buildRemoteFileDiff,
+  type HiveDiffSource,
+} from '../lib/hive-rollup'
 
 const logger = createRendererLogger('hive-diff-rollup')
 const HIVE_TREE_PAGE_LIMIT = 50
@@ -75,34 +80,6 @@ async function fetchLinkedChangeRequestsForSessions(sessionIds: readonly Session
 }
 
 const MAX_REMOTE_PATCH_FETCH = 30
-
-function buildRemoteFileDiff(
-  file: {
-    readonly path: string
-    readonly previousPath: string | null
-    readonly change: string
-    readonly additions: number
-    readonly deletions: number
-  },
-  rawPatch: string | null,
-) {
-  const from = file.previousPath ?? file.path
-  const header = [`diff --git a/${from} b/${file.path}`]
-  if (file.change === 'added') header.push('new file mode 100644')
-  if (file.change === 'deleted') header.push('deleted file mode 100644')
-  const trimmed = rawPatch?.trim() ?? ''
-  const diff = trimmed.startsWith('diff --git ')
-    ? `${trimmed}\n`
-    : trimmed.length > 0
-      ? `${header.join('\n')}\n--- a/${from}\n+++ b/${file.path}\n${trimmed}\n`
-      : `${header.join('\n')}\n`
-  return {
-    path: file.path,
-    diff,
-    additions: file.additions,
-    deletions: file.deletions,
-  } satisfies GitFileDiff
-}
 
 async function loadExtraSourceGroup(source: HiveDiffSource) {
   if (source.kind === 'local') {
@@ -179,7 +156,6 @@ async function loadRollupSources(input: {
   readonly sessionTitle: string
   readonly workingPath: WorkingPath | null
   readonly currentBranch: string | null
-  readonly activeRunIds: ReadonlySet<SessionId>
   readonly loadExtraStatuses: boolean
 }) {
   const descendants = await fetchAllHiveDescendants(input.sessionId)
@@ -198,13 +174,13 @@ async function loadRollupSources(input: {
     descendants,
     linkedChangeRequestsBySessionId: linkedBySession,
     branchByWorkingPath: workerStatuses.branchByPath,
-    isSessionRunning: (id) => [...input.activeRunIds].some((activeId) => String(activeId) === id),
   })
   const primaryLocal = sources.find(
     (source): source is Extract<HiveDiffSource, { kind: 'local' }> =>
       source.kind === 'local' && source.isPrimary,
   )
   return {
+    descendants,
     sources,
     primaryChangeRequest: primaryLocal?.changeRequest ?? null,
     extraSources: sources.filter((source) => !(source.kind === 'local' && source.isPrimary)),
@@ -239,8 +215,9 @@ export function useHiveDiffRollup(input: {
   const setRollupCounts = useSessionDiffRollupStore((state) => state.setRollupCounts)
   const [state, setState] = useState<{
     readonly sessionId: SessionId | null
+    readonly descendants: readonly HiveSession[]
     readonly data: HiveDiffRollupState
-  }>({ sessionId: null, data: EMPTY_ROLLUP })
+  }>({ sessionId: null, descendants: [], data: EMPTY_ROLLUP })
   const requestRef = useRef(0)
 
   useEffect(() => {
@@ -252,33 +229,35 @@ export function useHiveDiffRollup(input: {
     const isStale = () => cancelled || requestId !== requestRef.current
     const run = async () => {
       try {
-        const { sources, primaryChangeRequest, extraSources, workerStatusByPath } =
+        const { descendants, sources, primaryChangeRequest, extraSources, workerStatusByPath } =
           await loadRollupSources({
             sessionId,
             sessionTitle,
             workingPath,
             currentBranch,
-            activeRunIds,
             loadExtraStatuses: enabled,
           })
         if (isStale()) return
         const preferredBaseRef = primaryChangeRequest?.snapshot?.baseRef ?? null
-        setState({
+        setState((prev) => ({
           sessionId,
+          descendants,
           data: {
             sources,
-            extraGroups: [],
+            // Retain existing extra groups during in-place refreshes so the active view does not snap back.
+            extraGroups: prev.sessionId === sessionId ? prev.data.extraGroups : [],
             workerStatusByPath,
             primaryChangeRequest,
             preferredBaseRef,
             isLoadingExtra: enabled && extraSources.length > 0,
           },
-        })
+        }))
         if (!enabled || extraSources.length === 0) return
         const loadedGroups = await Promise.all(extraSources.map(loadExtraSourceGroup))
         if (isStale()) return
         setState({
           sessionId,
+          descendants,
           data: {
             sources,
             extraGroups: loadedGroups.filter((group) => group.files.length > 0),
@@ -297,10 +276,26 @@ export function useHiveDiffRollup(input: {
     return () => {
       cancelled = true
     }
-  }, [enabled, sessionId, sessionTitle, workingPath, currentBranch, activeRunIds, refreshToken])
+  }, [enabled, sessionId, sessionTitle, workingPath, currentBranch, refreshToken])
 
-  const rollup: HiveDiffRollupState =
-    sessionId !== null && state.sessionId === sessionId ? state.data : EMPTY_ROLLUP
+  const rollup = useMemo<HiveDiffRollupState>(() => {
+    if (sessionId === null || state.sessionId !== sessionId) return EMPTY_ROLLUP
+    const liveSources = applyLiveRunStateToSources(
+      state.data.sources,
+      state.descendants,
+      sessionId,
+      activeRunIds,
+    )
+    const liveById = new Map(liveSources.map((source) => [source.id, source] as const))
+    return {
+      ...state.data,
+      sources: liveSources,
+      extraGroups: state.data.extraGroups.map((group) => ({
+        ...group,
+        source: liveById.get(group.source.id) ?? group.source,
+      })),
+    }
+  }, [sessionId, state, activeRunIds])
 
   useEffect(() => {
     if (sessionId === null) return

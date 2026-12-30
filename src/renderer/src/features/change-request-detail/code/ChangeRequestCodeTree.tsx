@@ -102,6 +102,23 @@ function MoreFiles({ pages, listed }: { readonly pages: CodeTreePages; readonly 
 
 const PERCENT_SCALE = 100
 
+function computeViewedProgress(
+  files: readonly ChangeRequestDiffFile[],
+  viewedCount: number | null,
+  viewedStatusOf?: (path: string) => 'unviewed' | 'viewed' | 'changed',
+) {
+  if (viewedCount === null || files.length === 0) return { visibleViewedCount: null, pct: 0 }
+  const visibleViewedCount =
+    viewedStatusOf !== undefined
+      ? files.filter((file) => viewedStatusOf(file.path) === 'viewed').length
+      : Math.min(viewedCount, files.length)
+  const pct = Math.min(
+    PERCENT_SCALE,
+    Math.round((visibleViewedCount / files.length) * PERCENT_SCALE),
+  )
+  return { visibleViewedCount, pct }
+}
+
 /** The changed files as the Changes panel's tree, with a filter and the next page at its end. */
 export function ChangeRequestCodeTree(props: CodeTreeProps) {
   const { files, patches, filter, pages, review } = props
@@ -122,10 +139,7 @@ export function ChangeRequestCodeTree(props: CodeTreeProps) {
   const shown = filterFiles(files, filter)
   const treeFiles = shown.map((file) => toGitFileDiff(file, patches.get(file.path) ?? null))
   const listed = files.length > 0
-  const pct =
-    viewedCount !== null && files.length > 0
-      ? Math.round((viewedCount / files.length) * PERCENT_SCALE)
-      : 0
+  const { visibleViewedCount, pct } = computeViewedProgress(files, viewedCount, viewedStatusOf)
   const onFilterKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'Enter') {
       event.preventDefault()
@@ -149,7 +163,7 @@ export function ChangeRequestCodeTree(props: CodeTreeProps) {
           onChange={(event) => props.onFilterChange(event.target.value)}
           onKeyDown={onFilterKeyDown}
         />
-        {viewedCount !== null && files.length > 0 ? (
+        {visibleViewedCount !== null && files.length > 0 ? (
           <div className="mt-1.5 flex items-center gap-2">
             <div
               aria-hidden="true"
@@ -161,7 +175,7 @@ export function ChangeRequestCodeTree(props: CodeTreeProps) {
               />
             </div>
             <span className="shrink-0 text-xs tabular-nums text-text-tertiary">
-              {viewedCount}/{files.length} viewed
+              {visibleViewedCount}/{files.length} viewed
             </span>
           </div>
         ) : null}

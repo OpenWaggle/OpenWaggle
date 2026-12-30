@@ -4,21 +4,33 @@ import type {
   GitWorkingTreeMutationFailure,
   GitWorkingTreeMutationResult,
 } from '@shared/types/git'
+import { namedGroups } from '@shared/utils/regex-named-groups'
 import { resolveRepositoryRoot } from './repository-root'
 import { isGitRepository, runGit } from './shared'
 
 const WINDOWS_DRIVE_PREFIX = /^[A-Za-z]:/u
-const HUNK_HEADER_PREFIX = /^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@/u
+const HUNK_HEADER_RE =
+  /^@@ -(?<oldStart>\d+)(?:,(?<oldCount>\d+))? \+(?<newStart>\d+)(?:,(?<newCount>\d+))? @@/u
 const DIFF_MARKER_PREFIX_LENGTH = 4
+const DECIMAL_RADIX = 10
+const FORBIDDEN_HEADER_PREFIXES = [
+  'rename from ',
+  'rename to ',
+  'copy from ',
+  'copy to ',
+  'GIT binary patch',
+  'Binary files ',
+] as const
 
 function workingTreeFailure(code: GitWorkingTreeMutationFailure['code'], message: string) {
   return { ok: false, code, message } satisfies GitWorkingTreeMutationFailure
 }
 
-function isSafeRepoRelativePath(filePath: string) {
+export function isSafeRepoRelativePath(filePath: string) {
   if (filePath.length === 0 || filePath.includes('\0') || filePath.includes('\\')) return false
   if (filePath.startsWith('/') || WINDOWS_DRIVE_PREFIX.test(filePath)) return false
-  return !filePath.split('/').includes('..')
+  const segments = filePath.split('/')
+  return !segments.some((segment) => segment === '' || segment === '.' || segment === '..')
 }
 
 function stripPatchHeaderPrefix(raw: string, prefix: 'a/' | 'b/') {
@@ -30,54 +42,89 @@ function stripPatchHeaderPrefix(raw: string, prefix: 'a/' | 'b/') {
   return unquoted.startsWith(prefix) ? unquoted.slice(prefix.length) : unquoted
 }
 
-function checkHeaderTarget(line: string, expectedFilePath: string) {
+function checkHeaderLine(line: string, expectedFilePath: string) {
+  if (FORBIDDEN_HEADER_PREFIXES.some((prefix) => line.startsWith(prefix))) {
+    return 'reject' as const
+  }
+  if (line.startsWith('diff --git ')) {
+    return line === `diff --git a/${expectedFilePath} b/${expectedFilePath}`
+      ? ('diff-header' as const)
+      : ('reject' as const)
+  }
   if (line.startsWith('--- ')) {
     const target = stripPatchHeaderPrefix(line.slice(DIFF_MARKER_PREFIX_LENGTH), 'a/')
-    if (target !== '/dev/null' && target !== expectedFilePath) return 'mismatch' as const
+    if (target !== '/dev/null' && target !== expectedFilePath) return 'reject' as const
     return target === expectedFilePath ? ('matched' as const) : ('neutral' as const)
   }
   if (line.startsWith('+++ ')) {
     const target = stripPatchHeaderPrefix(line.slice(DIFF_MARKER_PREFIX_LENGTH), 'b/')
-    if (target !== '/dev/null' && target !== expectedFilePath) return 'mismatch' as const
+    if (target !== '/dev/null' && target !== expectedFilePath) return 'reject' as const
     return target === expectedFilePath ? ('matched' as const) : ('neutral' as const)
   }
   return 'neutral' as const
 }
 
+function validateHunkBody(
+  bodyLines: readonly string[],
+  expectedOldCount: number,
+  expectedNewCount: number,
+) {
+  let seenOld = 0
+  let seenNew = 0
+  const lastIndex = bodyLines.length - 1
+  for (let index = 0; index < bodyLines.length; index += 1) {
+    const line = bodyLines[index] ?? ''
+    if (line === '' && index === lastIndex) continue
+    if (line.startsWith('\\')) continue
+    if (line.startsWith(' ')) {
+      seenOld += 1
+      seenNew += 1
+      continue
+    }
+    if (line.startsWith('-')) {
+      seenOld += 1
+      continue
+    }
+    if (line.startsWith('+')) {
+      seenNew += 1
+      continue
+    }
+    return false
+  }
+  return seenOld === expectedOldCount && seenNew === expectedNewCount
+}
+
 /**
- * Verify that `patch` is a single-file unified diff whose headers target `expectedFilePath` only.
- * Prevents a mismatched or multi-file patch from staging or reverting an unconfirmed file.
+ * Strictly verify that `patch` is a single-file, single-hunk unified diff targeting
+ * `expectedFilePath` only, with exact hunk line counts and no post-hunk headers or renames.
  */
 export function patchTargetsOnlyFile(patch: string, expectedFilePath: string) {
+  const lines = patch.split('\n')
   let seenDiffHeaders = 0
-  let seenHunk = false
   let matchedPath = false
-  let inHunk = false
 
-  for (const line of patch.split('\n')) {
-    if (line.startsWith('diff --git ')) {
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index] ?? ''
+    const hunkMatch = namedGroups(HUNK_HEADER_RE.exec(line), ['oldCount', 'newCount'])
+    if (hunkMatch !== null) {
+      if (!matchedPath) return false
+      const oldCount =
+        hunkMatch.oldCount === undefined ? 1 : Number.parseInt(hunkMatch.oldCount, DECIMAL_RADIX)
+      const newCount =
+        hunkMatch.newCount === undefined ? 1 : Number.parseInt(hunkMatch.newCount, DECIMAL_RADIX)
+      return validateHunkBody(lines.slice(index + 1), oldCount, newCount)
+    }
+    const status = checkHeaderLine(line, expectedFilePath)
+    if (status === 'reject') return false
+    if (status === 'diff-header') {
       seenDiffHeaders += 1
-      if (
-        seenDiffHeaders > 1 ||
-        line !== `diff --git a/${expectedFilePath} b/${expectedFilePath}`
-      ) {
-        return false
-      }
+      if (seenDiffHeaders > 1) return false
       matchedPath = true
-      inHunk = false
       continue
     }
-    if (HUNK_HEADER_PREFIX.test(line)) {
-      seenHunk = true
-      inHunk = true
-      continue
-    }
-    if (inHunk) continue
-    const status = checkHeaderTarget(line, expectedFilePath)
-    if (status === 'mismatch') return false
     if (status === 'matched') matchedPath = true
   }
-  return seenHunk && matchedPath
+  return false
 }
 
 async function hasHeadCommit(repoRoot: string) {
@@ -105,15 +152,22 @@ async function unstageFile(repoRoot: string, filePath: string) {
 }
 
 async function revertFile(repoRoot: string, filePath: string) {
-  const inHead =
-    (await hasHeadCommit(repoRoot)) &&
-    (await runGit(repoRoot, ['cat-file', '-e', `HEAD:${filePath}`])).code === 0
-  if (inHead) {
-    const result = await runGit(repoRoot, ['checkout', 'HEAD', '--', filePath])
-    if (result.code !== 0) {
-      return workingTreeFailure('unknown', result.stderr.trim() || `Failed to revert ${filePath}.`)
+  if (await hasHeadCommit(repoRoot)) {
+    const objectType = await runGit(repoRoot, ['cat-file', '-t', `HEAD:${filePath}`])
+    if (objectType.code === 0) {
+      const kind = objectType.stdout.trim()
+      if (kind !== 'blob' && kind !== 'commit') {
+        return workingTreeFailure('unknown', `Cannot revert non-file path ${filePath}.`)
+      }
+      const result = await runGit(repoRoot, ['checkout', 'HEAD', '--', filePath])
+      if (result.code !== 0) {
+        return workingTreeFailure(
+          'unknown',
+          result.stderr.trim() || `Failed to revert ${filePath}.`,
+        )
+      }
+      return { ok: true, message: `Reverted ${filePath}.` } satisfies GitWorkingTreeMutationResult
     }
-    return { ok: true, message: `Reverted ${filePath}.` } satisfies GitWorkingTreeMutationResult
   }
 
   const inIndex =

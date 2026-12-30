@@ -1,4 +1,5 @@
 import { type SessionId, WorkingPath } from '@shared/types/brand'
+import type { GitFileDiff } from '@shared/types/git'
 import type { LinkedChangeRequest } from '@shared/types/linked-change-request'
 import { isSameWorkingTree } from '@shared/utils/worktree'
 import type { HiveSession } from '@/queries/session-hive-contract'
@@ -215,4 +216,58 @@ export function buildHiveRollupSources(input: BuildHiveRollupSourcesInput) {
     })
   }
   return sources
+}
+
+/**
+ * Project live `activeRunIds` onto cached Hive rollup sources so running-worker guards stay
+ * reactive without re-running Git / PR network fetches on every unrelated session run event.
+ */
+export function applyLiveRunStateToSources(
+  sources: readonly HiveDiffSource[],
+  descendants: readonly HiveSession[],
+  sessionId: SessionId | null,
+  activeRunIds: ReadonlySet<SessionId>,
+) {
+  const runningPaths: WorkingPath[] = []
+  for (const worker of descendants) {
+    if (worker.archived === true || !activeRunIds.has(worker.id)) continue
+    const raw = worker.worktreePath ?? worker.projectPath ?? null
+    if (raw) runningPaths.push(WorkingPath(raw))
+  }
+  const primaryActive = sessionId !== null && activeRunIds.has(sessionId)
+  return sources.map((source) => {
+    if (source.kind !== 'local') return source
+    const liveRunning =
+      (source.isPrimary && primaryActive) ||
+      runningPaths.some((path) => isSameWorkingTree(path, source.workingPath))
+    return liveRunning && !source.hasRunningWorker ? { ...source, hasRunningWorker: true } : source
+  })
+}
+
+export function buildRemoteFileDiff(
+  file: {
+    readonly path: string
+    readonly previousPath: string | null
+    readonly change: string
+    readonly additions: number
+    readonly deletions: number
+  },
+  rawPatch: string | null,
+) {
+  const from = file.previousPath ?? file.path
+  const header = [`diff --git a/${from} b/${file.path}`]
+  if (file.change === 'added') header.push('new file mode 100644')
+  if (file.change === 'deleted') header.push('deleted file mode 100644')
+  const trimmed = rawPatch?.trim() ?? ''
+  const diff = trimmed.startsWith('diff --git ')
+    ? `${trimmed}\n`
+    : trimmed.length > 0
+      ? `${header.join('\n')}\n--- a/${from}\n+++ b/${file.path}\n${trimmed}\n`
+      : `${header.join('\n')}\n`
+  return {
+    path: file.path,
+    diff,
+    additions: file.additions,
+    deletions: file.deletions,
+  } satisfies GitFileDiff
 }

@@ -149,13 +149,9 @@ export function selectThreadDiffScopeSelection(
   threadKey: string | null | undefined,
 ) {
   /*
-   * One default: the working tree.
-   *
-   * There used to be a second, Branch, chosen by a `hasWorkingTreeChanges` argument - but the only
-   * caller passed a hardcoded `true`, so no real thread could ever reach it while its unit tests
-   * reported it working. Deriving the flag from the asynchronously loaded status would have been
-   * worse than the dead branch: the scope would start as Branch, fire a branch diff, then flip to
-   * the working tree once the status arrived. Removed rather than left as a false green.
+   * One default: the smart `All` scope (`{ kind: 'all', baseRef: null }`), which rolls up branch
+   * commits, working-tree edits, and Hive Workers/open PRs, falling back to the working tree on
+   * the default branch.
    */
   return (threadKey ? byThreadKey[threadKey] : undefined) ?? DEFAULT_SELECTION
 }
