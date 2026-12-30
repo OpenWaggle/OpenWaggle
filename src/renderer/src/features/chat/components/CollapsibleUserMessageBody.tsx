@@ -165,11 +165,9 @@ export function CollapsibleUserMessageBody({
         fullHeight={fullHeight}
         onToggleExpanded={onToggleExpanded}
         onToggleFullHeight={() => {
-          setFullHeight((previous) => {
-            const next = !previous
-            setUserMessageFullHeight(messageStateKey, next)
-            return next
-          })
+          const next = !fullHeight
+          setUserMessageFullHeight(messageStateKey, next)
+          setFullHeight(next)
         }}
       />
       {expanded ? (

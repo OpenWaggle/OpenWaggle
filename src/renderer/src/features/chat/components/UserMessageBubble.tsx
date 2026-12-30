@@ -206,11 +206,9 @@ export function UserMessageBubble({
             hasAttachments={parsed.hasAttachments}
             expanded={expanded}
             onToggleExpanded={() => {
-              setExpanded((previous) => {
-                const next = !previous
-                setUserMessageExpanded(messageNodeId, next)
-                return next
-              })
+              const next = !expanded
+              setUserMessageExpanded(messageNodeId, next)
+              setExpanded(next)
             }}
           >
             {attachmentsSlot}

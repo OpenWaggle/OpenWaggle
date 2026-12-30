@@ -35,7 +35,7 @@ function numberOfAddress(url: string, number: number) {
 function scheduledOrigin(origin: MessageScheduledTaskOrigin) {
   const resolved: ResolvedUserMessageOrigin = {
     icon: origin.kind === 'heartbeat' ? HeartPulse : CalendarClock,
-    iconClassName: 'text-progress',
+    iconClassName: 'text-series-6',
     label: `Scheduled · ${origin.name}`,
     detail: `Scheduled task: ${origin.name}`,
     data: { 'data-scheduled-task-provenance': origin.kind ?? 'unknown' },
@@ -48,7 +48,7 @@ function watchOrigin(origin: MessageChangeRequestWatchOrigin) {
   const title = origin.title === null || origin.title === '' ? '' : ` ${origin.title}`
   const resolved: ResolvedUserMessageOrigin = {
     icon: Eye,
-    iconClassName: 'text-progress',
+    iconClassName: 'text-series-6',
     label: `Watch · ${reference}${title}`,
     detail: `Change request watch: ${origin.url}`,
     data: { 'data-change-request-watch-provenance': origin.url },
@@ -61,42 +61,42 @@ function senderOrigin(sender: MessageSenderOrigin) {
     .returnType<ResolvedUserMessageOrigin>()
     .with('queen', () => ({
       icon: Crown,
-      iconClassName: 'text-accent',
+      iconClassName: 'text-series-1',
       label: 'Queen',
       detail: 'Sent by the Hive Queen',
       data: { 'data-message-sender-origin': 'queen' },
     }))
     .with('worker', ({ label }) => ({
       icon: MessageSquareText,
-      iconClassName: 'text-info-text',
+      iconClassName: 'text-series-2',
       label: label ? `Worker · ${label}` : 'Worker',
       detail: label ? `Sent by Worker: ${label}` : 'Sent by a Worker',
       data: { 'data-message-sender-origin': 'worker' },
     }))
     .with('session', ({ label }) => ({
       icon: MessageSquareText,
-      iconClassName: 'text-info-text',
+      iconClassName: 'text-series-2',
       label: label ? `Session · ${label}` : 'Another session',
       detail: label ? `Sent by Session: ${label}` : 'Sent by another Session',
       data: { 'data-message-sender-origin': 'session' },
     }))
     .with('cli', () => ({
       icon: Terminal,
-      iconClassName: 'text-success',
+      iconClassName: 'text-series-4',
       label: 'CLI',
       detail: 'Sent from the openwaggle CLI',
       data: { 'data-message-sender-origin': 'cli' },
     }))
     .with('cli-profile', ({ label }) => ({
       icon: Terminal,
-      iconClassName: 'text-success',
+      iconClassName: 'text-series-4',
       label: label ? `CLI · ${label}` : 'CLI profile',
       detail: label ? `Sent via CLI profile: ${label}` : 'Sent via a CLI profile',
       data: { 'data-message-sender-origin': 'cli-profile' },
     }))
     .with('mcp', () => ({
       icon: Plug,
-      iconClassName: 'text-review',
+      iconClassName: 'text-series-3',
       label: 'MCP',
       detail: 'Sent by an MCP client',
       data: { 'data-message-sender-origin': 'mcp' },
