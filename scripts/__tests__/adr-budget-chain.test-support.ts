@@ -282,4 +282,9 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   // Concurrent merges of #802 and #812 pushed main's startup bundle 1,377 B over 10,420,224
   // (measured 10,421,601 raw across gui, session-host, hive, run, and mcp).
   ...startupEntrySteps(10_420_224, 10_485_760),
+  // Long user message collapse and non-desktop sender provenance chips (#817):
+  // `UserMessageOriginChip`, `CollapsibleUserMessageBody`, and `user-message-collapse.ts` replace
+  // `ScheduledMessageProvenance` and `useUserMessageProseFold` in the chat surface, crossing one
+  // 4 KiB quantum (937,984 -> 942,080); main startup, initial bytes, assets, and preload hold.
+  { name: 'renderer.chat-surface.bytes', from: 937_984, to: 942_080 },
 ]
