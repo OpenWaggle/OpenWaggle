@@ -22,13 +22,18 @@ const README_DIFF: GitFileDiff = {
 
 interface ObservedDiff {
   readonly isLoading: boolean
+  readonly isRefreshing: boolean
   readonly files: readonly string[]
 }
 
 function observeDiffs(path: string, observed: ObservedDiff[]) {
   function Probe() {
     const diffs = useDiffPanelDiffs(WorkingPath(path), { kind: 'unstaged' })
-    observed.push({ isLoading: diffs.isLoading, files: diffs.fileDiffs.map((file) => file.path) })
+    observed.push({
+      isLoading: diffs.isLoading,
+      isRefreshing: diffs.isRefreshing,
+      files: diffs.fileDiffs.map((file) => file.path),
+    })
     return null
   }
   return render(<Probe />)
@@ -44,7 +49,7 @@ describe('useDiffPanelDiffs remembered diffs', () => {
     const first: ObservedDiff[] = []
     const view = observeDiffs('/repo', first)
     await waitFor(() => expect(first.at(-1)?.files).toEqual(['README.md']))
-    expect(first[0]).toEqual({ isLoading: true, files: [] })
+    expect(first[0]).toEqual({ isLoading: true, isRefreshing: true, files: [] })
     view.unmount()
 
     getGitDiffMock.mockImplementation(() => new Promise(() => {}))
@@ -54,6 +59,7 @@ describe('useDiffPanelDiffs remembered diffs', () => {
     // The refresh runs behind the remembered diff; no render shows the spinner or an empty panel.
     expect(getGitDiffMock).toHaveBeenCalledTimes(2)
     expect(revisit).not.toContainEqual(expect.objectContaining({ isLoading: true }))
+    expect(revisit.at(-1)?.isRefreshing).toBe(true)
     expect(revisit.every((frame) => frame.files.includes('README.md'))).toBe(true)
   })
 
@@ -62,7 +68,11 @@ describe('useDiffPanelDiffs remembered diffs', () => {
     const observed: ObservedDiff[] = []
     function Probe({ path }: { readonly path: string }) {
       const diffs = useDiffPanelDiffs(WorkingPath(path), { kind: 'unstaged' })
-      observed.push({ isLoading: diffs.isLoading, files: diffs.fileDiffs.map((file) => file.path) })
+      observed.push({
+        isLoading: diffs.isLoading,
+        isRefreshing: diffs.isRefreshing,
+        files: diffs.fileDiffs.map((file) => file.path),
+      })
       return null
     }
     const view = render(<Probe path="/repo-a" />)
@@ -75,6 +85,43 @@ describe('useDiffPanelDiffs remembered diffs', () => {
     expect(observed.slice(switchedAt)).not.toContainEqual(
       expect.objectContaining({ files: ['README.md'] }),
     )
-    expect(observed.at(-1)).toEqual({ isLoading: true, files: [] })
+    expect(observed.at(-1)).toEqual({ isLoading: true, isRefreshing: true, files: [] })
+  })
+
+  it('reports isRefreshing during a same-scope refresh without blanking the loaded diff', async () => {
+    getGitDiffMock.mockResolvedValueOnce({ ok: true, files: [README_DIFF] })
+    const observed: ObservedDiff[] = []
+    function Probe({ refreshToken }: { readonly refreshToken: number }) {
+      const diffs = useDiffPanelDiffs(
+        WorkingPath('/repo-refresh'),
+        { kind: 'unstaged' },
+        refreshToken,
+      )
+      observed.push({
+        isLoading: diffs.isLoading,
+        isRefreshing: diffs.isRefreshing,
+        files: diffs.fileDiffs.map((file) => file.path),
+      })
+      return null
+    }
+    const view = render(<Probe refreshToken={0} />)
+    await waitFor(() =>
+      expect(observed.at(-1)).toEqual({
+        isLoading: false,
+        isRefreshing: false,
+        files: ['README.md'],
+      }),
+    )
+
+    const deferred = Promise.withResolvers<GitDiffResult>()
+    getGitDiffMock.mockImplementationOnce(() => deferred.promise)
+    view.rerender(<Probe refreshToken={1} />)
+
+    await waitFor(() => expect(observed.at(-1)?.isRefreshing).toBe(true))
+    expect(observed.at(-1)?.isLoading).toBe(false)
+    expect(observed.at(-1)?.files).toEqual(['README.md'])
+
+    deferred.resolve({ ok: true, files: [README_DIFF] })
+    await waitFor(() => expect(observed.at(-1)?.isRefreshing).toBe(false))
   })
 })

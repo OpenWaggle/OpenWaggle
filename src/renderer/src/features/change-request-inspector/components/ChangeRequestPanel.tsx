@@ -3,7 +3,7 @@ import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
-import { GitPullRequest, RefreshCw, X } from 'lucide-react'
+import { GitPullRequest, X } from 'lucide-react'
 import { useRef } from 'react'
 import {
   ChangeRequestWatchToggle,
@@ -12,13 +12,11 @@ import {
 import type { LinkedChangeRequestView } from '@/queries/linked-change-request-view'
 import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests'
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
-import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
-import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { RightPanelMaximizeButton } from '@/shared/ui/RightPanelMaximizeButton'
-import { retryTime } from '../model/change-request-time'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestPanelContent } from './ChangeRequestPanelContent'
+import { ChangeRequestRefreshButton } from './ChangeRequestRefreshButton'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
 import { InspectorFocusContext } from './inspector-focus-landing'
 import { openOnLabel, providerName, providerOfUrl, requestNoun } from './inspector-links'
@@ -82,10 +80,12 @@ function ChangeRequestPanelHeader({
   const url = controller.selected?.url ?? null
   const limitedUntil = useReadRateLimit(url, tab)
   const read = controller.snapshot?.provider.id ?? null
+  // Before a detail is read, or when its read fails, the link's own address names the provider.
   const address = controller.selected?.url ?? controller.requestUrl
+  const provider = read ?? (address === null ? null : providerOfUrl(address))
+  // The site by the provider the Host read the request through, else by its address.
   const site = providerName(read, url ?? '')
-  const noun = requestNoun(read ?? (address === null ? null : providerOfUrl(address)))
-  const { spinning, trigger } = useRefreshFeedback(controller.query.isFetching)
+  const noun = requestNoun(provider)
   return (
     <header className="flex h-12 shrink-0 items-center gap-2 border-b border-border px-3">
       <GitPullRequest className="size-4 shrink-0 text-text-tertiary" aria-hidden="true" />
@@ -93,31 +93,13 @@ function ChangeRequestPanelHeader({
         {`${noun.charAt(0).toUpperCase()}${noun.slice(1)}`}
       </h2>
       <ChangeRequestWatchToggleSlot sessionId={sessionId} linked={linked} />
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Refresh change request"
-        aria-busy={controller.query.isFetching}
-        title={
-          limitedUntil === null
-            ? undefined
-            : `${site} is limiting how often OpenWaggle reads. Refresh after ${retryTime(limitedUntil)}.`
-        }
-        disabled={!controller.bound}
-        // A rate limit can start while focus is here: `disabled` would drop focus to the page.
-        aria-disabled={!controller.bound || controller.query.isFetching || limitedUntil !== null}
-        className={limitedUntil === null ? undefined : 'cursor-not-allowed opacity-50'}
-        onClick={() => {
-          if (limitedUntil !== null || controller.query.isFetching) return
-          trigger()
-          controller.refresh()
-        }}
-      >
-        <RefreshCw
-          className={cn('size-4', spinning && REFRESH_ICON_SPIN_CLASS)}
-          aria-hidden="true"
-        />
-      </Button>
+      <ChangeRequestRefreshButton
+        bound={controller.bound}
+        isFetching={controller.query.isFetching}
+        limitedUntil={limitedUntil}
+        site={site}
+        onRefresh={controller.refresh}
+      />
       <RightPanelMaximizeButton />
       <Button variant="ghost" size="icon-sm" aria-label="Close change request" onClick={onClose}>
         <X className="size-4" aria-hidden="true" />
@@ -220,11 +202,16 @@ function ChangeRequestPanelBody({ controller, plainLink, ...content }: BodyProps
   return <ChangeRequestPanelContent controller={controller} {...content} />
 }
 
+/** The key a request URL has among a Session's links, whatever form the URL came in. */
+function linkKeyOf(url: string | null) {
+  const identity = url === null ? null : linkedChangeRequestIdentityFromUrl(url)
+  return identity === null ? null : linkedChangeRequestKey(identity)
+}
+
 /** The Session's link of this request, or null when the Session does not link it. */
 function useLinkedRequest(sessionId: string | null, requestUrl: string | null) {
   const { requests } = useSessionLinkedChangeRequests(sessionId ? SessionId(sessionId) : null)
-  const identity = requestUrl === null ? null : linkedChangeRequestIdentityFromUrl(requestUrl)
-  const key = identity === null ? null : linkedChangeRequestKey(identity)
+  const key = linkKeyOf(requestUrl)
   return requests.find((request) => request.url === requestUrl || request.key === key) ?? null
 }
 

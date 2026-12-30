@@ -190,6 +190,7 @@ export function useDiffPanelDiffs(
   return {
     fileDiffs: shown.fileDiffs,
     isLoading: shown.isLoading,
+    isRefreshing: shown.isRefreshing,
     error: shown.error,
     resolvedBaseRef: shown.resolvedBaseRef,
     automaticFellBackToWorkingTree: shown.automaticFellBackToWorkingTree,

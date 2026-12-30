@@ -178,7 +178,7 @@ export function DiffPanel({
   const displayed = useDisplayedDiff({ sessionId, workingPath, selection, refreshToken })
   const { reviewKey, keyForSession } = useReviewKey({ scopeKey, selection })
   const { fileDiffs, refreshDiff } = displayed
-  useReportDiffRefreshing(displayed.isLoading, onRefreshingChange)
+  useReportDiffRefreshing(displayed.isRefreshing, onRefreshingChange)
   useReconcileTurnSelection(scopeKey, turns)
 
   const gitActions = useDiffPanelGitActions({

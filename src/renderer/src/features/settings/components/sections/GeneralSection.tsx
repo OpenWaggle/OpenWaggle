@@ -2,9 +2,7 @@ import { PRODUCT_NAME } from '@shared/build-identity-runtime'
 import { Loader2, RefreshCw, RotateCcw } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
-import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { useUpdateStatus } from '@/shared/hooks/useUpdateStatus'
-import { cn } from '@/shared/lib/cn'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { Button } from '@/shared/ui/Button'
@@ -146,7 +144,6 @@ export function GeneralSection() {
   const isWaitingForRuns =
     status.type === 'downloaded' && status.waitingForRuns !== undefined && status.waitingForRuns > 0
   const isChecking = status.type === 'checking'
-  const { spinning: checkSpinning, trigger: triggerCheckSpin } = useRefreshFeedback(isChecking)
 
   return (
     <SettingsSectionContainer className="space-y-6">
@@ -202,19 +199,14 @@ export function GeneralSection() {
                 <Button
                   variant="secondary"
                   size="xs"
-                  aria-busy={isChecking}
                   onClick={() => {
-                    triggerCheckSpin()
                     api.checkForUpdates().catch((err: unknown) => {
                       logger.warn('Failed to check for updates', { error: String(err) })
                     })
                   }}
                   className="h-7 border-border-light bg-bg-secondary text-text-secondary hover:bg-bg-hover"
                 >
-                  <RefreshCw
-                    aria-hidden="true"
-                    className={cn('size-3', checkSpinning && REFRESH_ICON_SPIN_CLASS)}
-                  />
+                  <RefreshCw className="size-3" />
                   Check now
                 </Button>
               )}

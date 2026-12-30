@@ -178,7 +178,7 @@ export function useSkills(projectPath: string | null) {
     selectedSkillId,
     previewMarkdown: previewQuery.data?.markdown ?? '',
     isLoading: skillResourcesQuery.isPending,
-    isRefreshing: skillResourcesQuery.isFetching || previewQuery.isFetching,
+    isRefreshing: skillResourcesQuery.isFetching,
     isPreviewLoading: previewQuery.isPending,
     error: getErrorMessage(),
     refresh,
