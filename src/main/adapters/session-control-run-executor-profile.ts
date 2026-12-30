@@ -3,6 +3,7 @@ import * as Effect from 'effect/Effect'
 import { durableSessionRunId } from '../domain/session-control/root-session-project-reach'
 import type { SessionControlRunExecutionInput } from '../ports/session-control-run-executor'
 import {
+  type ResolvedSessionRunExecution,
   resolveSessionRunExecution,
   type SessionRunExecutionProfileRow,
 } from './session-run-execution-profile'
@@ -103,12 +104,14 @@ export function loadRunExecutionProfile(
         }),
     })
     if (resolved.scheduledTask || resolved.changeRequestWatch) {
-      return resolved
+      const result: ResolvedSessionRunExecution = resolved
+      return result
     }
     const sender = yield* loadRunSenderOrigin(sql, {
       callerId: row.run_sender_caller_id,
       targetHiveRootSessionId: row.hive_root_session_id,
     })
-    return sender ? { ...resolved, sender } : resolved
+    const result: ResolvedSessionRunExecution = sender ? { ...resolved, sender } : resolved
+    return result
   })
 }

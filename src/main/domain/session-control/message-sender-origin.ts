@@ -1,3 +1,4 @@
+import { MAX_MESSAGE_SENDER_LABEL_LENGTH } from '@shared/schemas/message-sender-origin'
 import type { MessageSenderOrigin } from '@shared/types/agent'
 import {
   APP_UPDATE_CALLER_ID,
@@ -10,6 +11,8 @@ import {
 
 const DESKTOP_USER_CALLER_ID = 'gui:local-user'
 const LOCAL_USER_CALLER_PREFIX = 'local-user:'
+// Host-internal `local-user:*` callers that never represent a person running the CLI.
+// Extend this set whenever a new internal Host caller uses the `local-user:` prefix.
 const INTERNAL_LOCAL_USER_CALLER_IDS = new Set<string>([
   APP_UPDATE_CALLER_ID,
   HOST_RESTART_CALLER_ID,
@@ -29,7 +32,10 @@ export interface ResolveMessageSenderOriginInput {
 
 function trimmedLabel(value: string | null | undefined) {
   const trimmed = value?.trim()
-  return trimmed && trimmed.length > 0 ? trimmed : undefined
+  if (!trimmed || trimmed.length === 0) return undefined
+  return trimmed.length > MAX_MESSAGE_SENDER_LABEL_LENGTH
+    ? trimmed.slice(0, MAX_MESSAGE_SENDER_LABEL_LENGTH)
+    : trimmed
 }
 
 function resolveSessionAgentSender(sessionId: string, input: ResolveMessageSenderOriginInput) {
