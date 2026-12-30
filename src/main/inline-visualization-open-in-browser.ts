@@ -1,33 +1,32 @@
 /**
- * Explicit standalone export for opening an inline visualization in the system browser (ADR 0111).
- * Loaded lazily on click from `inline-visualization-frame-handler.ts` so the standalone kit stays
- * out of the main startup bundle.
+ * Explicit standalone export for opening an inline visualization in the system's default web
+ * browser (ADR 0111). Loaded lazily on click from `inline-visualization-frame-handler.ts` so the
+ * standalone kit stays out of the main startup bundle.
+ *
+ * Serves the sandboxed standalone HTML over an ephemeral `127.0.0.1` loopback HTTP URL opened via
+ * `openExternal` (rather than `openPath` on a `.html` file) so it always launches the default web
+ * browser even when a developer bound `.html` files to a code editor, and writes zero files to disk.
  */
 import { SessionId } from '@shared/types/brand'
 import type {
   InlineVisualizationOpenInBrowserInput,
   InlineVisualizationReadResult,
 } from '@shared/types/inline-visualization'
-import * as Effect from 'effect/Effect'
-import * as Option from 'effect/Option'
+import { loadHttpServer } from './adapters/http-server/http-server'
 import visualizeKitRuntime from './adapters/pi/visualize-skill/kit/visualize-kit-entry?frame-runtime'
 import { readInlineVisualizationSource } from './application/inline-visualization-source-service'
-import { appPaths } from './desktop-shell/app-paths'
-import { openPath } from './desktop-ui'
+import { openExternal } from './desktop-ui'
 import {
   baseStyleAsset,
   escapeHtmlAttribute,
   lucideRuntimeScriptAsset,
+  TEXT_HTML_CONTENT_TYPE,
 } from './inline-visualization-frame-document'
-import { withFileSystem } from './platform/platform-file-errors'
-import { platformPath } from './platform/platform-services'
 
-const STANDALONE_SUBDIRECTORY = ['tmp', 'visualizations'] as const
-const STANDALONE_DIR_MODE = 0o700
-const STANDALONE_FILE_MODE = 0o600
-const STANDALONE_MAX_AGE_MS = 24 * 60 * 60 * 1000
-const MAX_SLUG_LENGTH = 48
-const SHORT_ID_LENGTH = 8
+const LOOPBACK_HOST = '127.0.0.1'
+const HTTP_OK = 200
+const HTTP_NOT_FOUND = 404
+const MAX_STORED_PAGES = 20
 
 // Keep aligned with render.py.raw and VISUALIZATION_CONTENT_SECURITY_POLICY (ADR 0111).
 const STANDALONE_FRAME_CSP = [
@@ -55,20 +54,10 @@ function scriptSafeSource(runtime: string) {
   return runtime.replace(/<\/script/giu, '<\\/script')
 }
 
-function safeFileSlug(title: string, sourcePath: string) {
-  const path = platformPath()
-  const base = title.trim() || path.basename(sourcePath, path.extname(sourcePath))
-  const slug = base
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/gu, '-')
-    .replace(/^-+|-+$/gu, '')
-    .slice(0, MAX_SLUG_LENGTH)
-  return slug || 'visualization'
-}
-
 /**
  * Wraps an HTML fragment in a sandboxed standalone document (`sandbox="allow-scripts"`, no
- * `allow-same-origin` so the browser keeps it in an opaque origin that cannot read local files).
+ * `allow-same-origin` so the browser keeps it in an opaque origin that cannot reach loopback
+ * services or local files).
  */
 export function renderStandaloneInlineVisualizationHtml(input: {
   readonly contents: string
@@ -117,14 +106,75 @@ export function renderStandaloneInlineVisualizationHtml(input: {
   ].join('\n')
 }
 
+interface StandaloneBrowserServer {
+  readonly port: number
+  readonly close: () => Promise<void>
+}
+
+const storedPages = new Map<string, string>()
+let activeServerPromise: Promise<StandaloneBrowserServer> | null = null
+
+function storeStandalonePage(html: string) {
+  const token = globalThis.crypto.randomUUID()
+  const route = `/${token}.html`
+  storedPages.set(route, html)
+  while (storedPages.size > MAX_STORED_PAGES) {
+    const oldest = storedPages.keys().next().value
+    if (oldest === undefined) break
+    storedPages.delete(oldest)
+  }
+  return route
+}
+
+async function startStandaloneBrowserServer() {
+  const { serveNodeHttpListener } = await loadHttpServer()
+  return serveNodeHttpListener({ host: LOOPBACK_HOST, port: 0 }, (request, response) => {
+    const pathOnly = (request.url ?? '').split('?')[0] ?? ''
+    const html = request.method === 'GET' ? storedPages.get(pathOnly) : undefined
+    if (html === undefined) {
+      response.writeHead(HTTP_NOT_FOUND, { 'content-type': 'text/plain; charset=utf-8' })
+      response.end('Not found')
+      return
+    }
+    response.writeHead(HTTP_OK, {
+      'content-type': TEXT_HTML_CONTENT_TYPE,
+      'content-security-policy': STANDALONE_SHELL_CSP,
+      'referrer-policy': 'no-referrer',
+      'x-content-type-options': 'nosniff',
+      'cache-control': 'no-store',
+    })
+    response.end(html)
+  })
+}
+
+async function ensureStandaloneBrowserServer() {
+  if (activeServerPromise === null) {
+    activeServerPromise = startStandaloneBrowserServer().catch((error: unknown) => {
+      activeServerPromise = null
+      throw error
+    })
+  }
+  return activeServerPromise
+}
+
+/** Closes the loopback preview server and clears stored pages. */
+export async function closeStandaloneVisualizationBrowserServer() {
+  storedPages.clear()
+  const current = activeServerPromise
+  activeServerPromise = null
+  if (current !== null) {
+    const server = await current.catch(() => null)
+    await server?.close()
+  }
+}
+
 export interface OpenInlineVisualizationInBrowserDependencies {
   readonly readSource?: (input: {
     readonly sessionId: SessionId
     readonly sourcePath: string
   }) => Promise<InlineVisualizationReadResult>
   readonly loadLucide?: () => Promise<{ readonly body: string }>
-  readonly openFile?: (targetPath: string) => Promise<string>
-  readonly tempRoot?: string
+  readonly openUrl?: (url: string) => Promise<void>
 }
 
 async function defaultReadSource(input: {
@@ -135,28 +185,9 @@ async function defaultReadSource(input: {
   return runGuiEffect(readInlineVisualizationSource(input))
 }
 
-async function pruneStaleStandaloneFiles(dir: string, nowMs: number) {
-  const path = platformPath()
-  await withFileSystem((fs) =>
-    Effect.gen(function* () {
-      const entries = yield* fs.readDirectory(dir)
-      for (const entry of entries) {
-        if (!entry.endsWith('.html')) continue
-        const target = path.join(dir, entry)
-        const info = yield* fs.stat(target)
-        const mtimeMs = Option.isSome(info.mtime) ? info.mtime.value.getTime() : nowMs
-        if (nowMs - mtimeMs > STANDALONE_MAX_AGE_MS) {
-          yield* fs.remove(target)
-        }
-      }
-    }),
-  ).catch(() => undefined)
-}
-
 /**
- * Authorizes and reads the live visualization source, wraps it as a sandboxed standalone HTML
- * file in an app-private userData temp folder, and hands it to the system default browser via
- * `openPath`.
+ * Authorizes and reads the live visualization source, registers a sandboxed standalone HTML page
+ * on the loopback HTTP server, and opens its URL in the system's default web browser.
  */
 export async function openInlineVisualizationInBrowser(
   input: InlineVisualizationOpenInBrowserInput['openInBrowser'],
@@ -179,21 +210,9 @@ export async function openInlineVisualizationInBrowser(
     lucideRuntime: lucide.body,
     kitRuntime: visualizeKitRuntime,
   })
-  const path = platformPath()
-  const dir = path.join(dependencies.tempRoot ?? appPaths.userData(), ...STANDALONE_SUBDIRECTORY)
-  const slug = safeFileSlug(input.title, input.sourcePath)
-  const filePath = path.join(
-    dir,
-    `${slug}-${globalThis.crypto.randomUUID().slice(0, SHORT_ID_LENGTH)}.html`,
-  )
-  await withFileSystem((fs) =>
-    fs.makeDirectory(dir, { recursive: true, mode: STANDALONE_DIR_MODE }),
-  )
-  await pruneStaleStandaloneFiles(dir, Date.now())
-  await withFileSystem((fs) => fs.writeFileString(filePath, html, { mode: STANDALONE_FILE_MODE }))
-  const openError = await (dependencies.openFile ?? openPath)(filePath)
-  if (openError.length > 0) {
-    throw new Error(openError)
-  }
+  const server = await ensureStandaloneBrowserServer()
+  const route = storeStandalonePage(html)
+  const url = `http://${LOOPBACK_HOST}:${String(server.port)}${route}`
+  await (dependencies.openUrl ?? openExternal)(url)
   return true
 }

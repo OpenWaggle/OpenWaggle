@@ -24,6 +24,7 @@ import { typedHandle } from './typed-ipc'
 import { withFileSystem } from '../platform/platform-file-errors'
 
 const monitoredRendererOwners = new Map<number, RendererSurface>()
+let standaloneBrowserOpened = false
 
 function monitorRendererOwner(sender: RendererSurface) {
   if (monitoredRendererOwners.has(sender.id)) return
@@ -37,6 +38,14 @@ function monitorRendererOwner(sender: RendererSurface) {
     sender.removeListener('render-process-gone', onRenderProcessGone)
     sender.removeListener('destroyed', onDestroyed)
     monitoredRendererOwners.delete(sender.id)
+    if (monitoredRendererOwners.size === 0 && standaloneBrowserOpened) {
+      standaloneBrowserOpened = false
+      void import('../inline-visualization-open-in-browser')
+        .then(({ closeStandaloneVisualizationBrowserServer }) =>
+          closeStandaloneVisualizationBrowserServer(),
+        )
+        .catch(() => undefined)
+    }
   }
   const onRenderProcessGone = () => {
     purge()
@@ -98,6 +107,7 @@ export function registerInlineVisualizationFrameHandlers() {
       try: async () => {
         const decoded = decodeSaveOrOpen(input)
         if ('openInBrowser' in decoded) {
+          standaloneBrowserOpened = true
           const { openInlineVisualizationInBrowser } =
             await import('../inline-visualization-open-in-browser')
           return openInlineVisualizationInBrowser(decoded.openInBrowser)

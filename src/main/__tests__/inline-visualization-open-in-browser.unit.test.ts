@@ -1,22 +1,12 @@
-import fs from 'node:fs/promises'
-import os from 'node:os'
-import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+  closeStandaloneVisualizationBrowserServer,
   openInlineVisualizationInBrowser,
   renderStandaloneInlineVisualizationHtml,
 } from '../inline-visualization-open-in-browser'
 
-const tempDirs: string[] = []
-
-async function makeTempRoot() {
-  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'ow-viz-browser-test-'))
-  tempDirs.push(dir)
-  return dir
-}
-
 afterEach(async () => {
-  await Promise.all(tempDirs.splice(0).map((dir) => fs.rm(dir, { recursive: true, force: true })))
+  await closeStandaloneVisualizationBrowserServer()
 })
 
 describe('openInlineVisualizationInBrowser', () => {
@@ -39,21 +29,13 @@ describe('openInlineVisualizationInBrowser', () => {
     expect(html).toContain('&lt;\\/script')
   })
 
-  it('authorizes source reads, writes a private standalone HTML file, prunes stale files, and opens it via openPath', async () => {
-    const tempRoot = await makeTempRoot()
-    const targetDir = path.join(tempRoot, 'tmp', 'visualizations')
-    await fs.mkdir(targetDir, { recursive: true })
-    const staleFile = path.join(targetDir, 'old-export.html')
-    await fs.writeFile(staleFile, '<p>old</p>', 'utf8')
-    const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000)
-    await fs.utimes(staleFile, twoDaysAgo, twoDaysAgo)
-
+  it('authorizes source reads, serves sandboxed HTML on loopback HTTP, and opens via openExternal', async () => {
     const readSource = vi.fn(async () => ({
       status: 'loaded' as const,
       contents: '<p>Chart content</p>',
       sizeBytes: 20,
     }))
-    const openFile = vi.fn(async (_targetPath: string) => '')
+    const openUrl = vi.fn(async (_url: string) => undefined)
 
     const opened = await openInlineVisualizationInBrowser(
       {
@@ -65,8 +47,7 @@ describe('openInlineVisualizationInBrowser', () => {
       {
         readSource,
         loadLucide: async () => ({ body: 'window.lucide={};' }),
-        openFile,
-        tempRoot,
+        openUrl,
       },
     )
 
@@ -75,18 +56,26 @@ describe('openInlineVisualizationInBrowser', () => {
       sessionId: 'session-1',
       sourcePath: '/work/chart.html',
     })
-    expect(openFile).toHaveBeenCalledOnce()
-    const openedPath = openFile.mock.calls[0]?.[0] ?? ''
-    expect(openedPath).toContain(path.join(tempRoot, 'tmp', 'visualizations', 'retry-latency-'))
-    expect(openedPath.endsWith('.html')).toBe(true)
-    const written = await fs.readFile(openedPath, 'utf8')
-    expect(written).toContain('data-theme="light"')
-    expect(written).toContain('Chart content')
-    await expect(fs.stat(staleFile)).rejects.toThrow()
+    expect(openUrl).toHaveBeenCalledOnce()
+    const openedUrl = openUrl.mock.calls[0]?.[0] ?? ''
+    expect(openedUrl).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/[0-9a-f-]+\.html$/u)
+
+    const response = await fetch(openedUrl)
+    expect(response.status).toBe(200)
+    expect(response.headers.get('content-type')).toContain('text/html')
+    expect(response.headers.get('content-security-policy')).toContain("frame-src 'self' https:")
+    expect(response.headers.get('x-content-type-options')).toBe('nosniff')
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const body = await response.text()
+    expect(body).toContain('data-theme="light"')
+    expect(body).toContain('Chart content')
+
+    const unknownUrl = new URL('/missing.html', openedUrl).href
+    expect((await fetch(unknownUrl)).status).toBe(404)
+    expect((await fetch(openedUrl, { method: 'POST' })).status).toBe(404)
   })
 
-  it('fails closed when the source is unavailable or openPath reports an error', async () => {
-    const tempRoot = await makeTempRoot()
+  it('fails closed when the source is unavailable or openUrl rejects', async () => {
     await expect(
       openInlineVisualizationInBrowser(
         {
@@ -98,8 +87,7 @@ describe('openInlineVisualizationInBrowser', () => {
         {
           readSource: async () => ({ status: 'unavailable', reason: 'missing' }),
           loadLucide: async () => ({ body: '' }),
-          openFile: async () => '',
-          tempRoot,
+          openUrl: async () => undefined,
         },
       ),
     ).rejects.toThrow('missing')
@@ -115,8 +103,9 @@ describe('openInlineVisualizationInBrowser', () => {
         {
           readSource: async () => ({ status: 'loaded', contents: '<p>ok</p>', sizeBytes: 9 }),
           loadLucide: async () => ({ body: '' }),
-          openFile: async () => 'No browser available',
-          tempRoot,
+          openUrl: async () => {
+            throw new Error('No browser available')
+          },
         },
       ),
     ).rejects.toThrow('No browser available')
