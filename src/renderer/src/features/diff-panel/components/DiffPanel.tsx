@@ -2,7 +2,7 @@ import type { RepositoryPath, SessionId, WorkingPath } from '@shared/types/brand
 import type { GitStackedAction, GitStatusSummary, VcsStatus } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import type { TurnCheckpointSummary } from '@shared/types/turn-diff'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useDiffPanelGitActions } from '@/features/diff-panel/hooks/useDiffPanelGitActions'
 import {
   selectThreadDiffScopeSelection,
@@ -40,6 +40,8 @@ interface DiffPanelProps {
   refreshToken?: number
   /** Opens a change request in the Change request inspector. */
   onOpenChangeRequest?: (url: string) => void
+  /** Reports whether the active diff view is currently loading or refreshing. */
+  onRefreshingChange?: (refreshing: boolean) => void
 }
 
 /** Switching to Turns means the latest captured turn, which the tabs do not know about. */
@@ -141,6 +143,16 @@ function DiffPanelDialogs({ input }: { readonly input: DiffPanelDialogsInput }) 
   )
 }
 
+function useReportDiffRefreshing(
+  isLoading: boolean,
+  onRefreshingChange: ((refreshing: boolean) => void) | undefined,
+) {
+  useEffect(() => {
+    onRefreshingChange?.(isLoading)
+    return () => onRefreshingChange?.(false)
+  }, [isLoading, onRefreshingChange])
+}
+
 export function DiffPanel({
   session = null,
   workingPath,
@@ -149,6 +161,7 @@ export function DiffPanel({
   onSendMessage,
   refreshToken = 0,
   onOpenChangeRequest,
+  onRefreshingChange,
 }: DiffPanelProps) {
   const scopeByThreadKey = useDiffScopeStore((s) => s.byThreadKey)
   const selectGitScope = useDiffScopeStore((s) => s.selectGitScope)
@@ -165,7 +178,7 @@ export function DiffPanel({
   const displayed = useDisplayedDiff({ sessionId, workingPath, selection, refreshToken })
   const { reviewKey, keyForSession } = useReviewKey({ scopeKey, selection })
   const { fileDiffs, refreshDiff } = displayed
-
+  useReportDiffRefreshing(displayed.isRefreshing, onRefreshingChange)
   useReconcileTurnSelection(scopeKey, turns)
 
   const gitActions = useDiffPanelGitActions({

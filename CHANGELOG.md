@@ -214,6 +214,34 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
+## [1.0.0-beta.60] - 2026-12-29
+
+### Features
+
+- **worktree:** add fast checkout, carry changes, upgraded picker, and background send ([#812](https://github.com/OpenWaggle/OpenWaggle/pull/812))
+- **source-control:** clone non-project repository on Work on this ([#802](https://github.com/OpenWaggle/OpenWaggle/pull/802))
+- **issues:** add Issues page with filters, saved views, detail and templates ([#801](https://github.com/OpenWaggle/OpenWaggle/pull/801))
+- **source-control:** add issue tracker contract, drivers, links and agent tools ([#800](https://github.com/OpenWaggle/OpenWaggle/pull/800))
+- **visualization:** add Visualization check, visualize_preview tool, and short skill with references ([#808](https://github.com/OpenWaggle/OpenWaggle/pull/808))
+- **visualization:** keep visualizations on screen after errors and open them to the public web ([#806](https://github.com/OpenWaggle/OpenWaggle/pull/806))
+- **source-control:** match projects by any configured remote ([#811](https://github.com/OpenWaggle/OpenWaggle/pull/811))
+- **worktrees:** parallelize first-send launch, live checkout progress, background setup, and Variant A launch card ([#810](https://github.com/OpenWaggle/OpenWaggle/pull/810))
+- **worktrees:** semantic branch naming, readable folders, custom directory, and worktree reuse ([#807](https://github.com/OpenWaggle/OpenWaggle/pull/807))
+- **worktrees:** default to repo base branch, remote toggle, and parallel checkout ([#804](https://github.com/OpenWaggle/OpenWaggle/pull/804))
+- **sidebar:** make the left sidebar draggable to resize, collapse, and adapt to narrow viewports ([#794](https://github.com/OpenWaggle/OpenWaggle/pull/794))
+- **sidebar:** make 3-Zone idle card top strip signal-only ([#795](https://github.com/OpenWaggle/OpenWaggle/pull/795))
+- **chat:** add developer-tool brand marks and direct favicon fallback ([#789](https://github.com/OpenWaggle/OpenWaggle/pull/789))
+
+### Fixes
+
+- **source-control:** resolve four source-control and redaction faults ([#797](https://github.com/OpenWaggle/OpenWaggle/pull/797))
+- **hive:** answer worktrees_list in the query path the app uses ([#809](https://github.com/OpenWaggle/OpenWaggle/pull/809))
+- **workspace-files:** resolve bare chat file mentions and speed up file opens ([#793](https://github.com/OpenWaggle/OpenWaggle/pull/793))
+
+### Performance
+
+- **pull-requests:** make Pull requests page instant with progressive caching and intent prefetch ([#803](https://github.com/OpenWaggle/OpenWaggle/pull/803))
+
 ## [1.0.0-beta.59] - 2026-12-28
 
 ### Features

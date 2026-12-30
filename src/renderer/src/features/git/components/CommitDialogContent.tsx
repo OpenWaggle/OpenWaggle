@@ -1,5 +1,6 @@
 import type { GitStatusSummary } from '@shared/types/git'
 import { Loader2, RefreshCw } from 'lucide-react'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Checkbox } from '@/shared/ui/Checkbox'
@@ -79,6 +80,7 @@ function CommitStatusSummary({
   readonly isRefreshing: boolean
   readonly onRefresh: () => void
 }) {
+  const { spinning, trigger } = useRefreshFeedback(isRefreshing)
   return (
     <div className="flex items-center justify-between rounded-md border border-border bg-bg px-3 py-2">
       <div className="text-sm text-text-secondary">
@@ -94,11 +96,18 @@ function CommitStatusSummary({
       <Button
         variant="ghost"
         size="xs"
-        onClick={onRefresh}
+        onClick={() => {
+          trigger()
+          onRefresh()
+        }}
         title="Refresh status"
+        aria-busy={isRefreshing}
         disabled={isRefreshing}
       >
-        <RefreshCw className={cn('size-3.5', isRefreshing && 'animate-spin')} />
+        <RefreshCw
+          aria-hidden="true"
+          className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
+        />
         Refresh
       </Button>
     </div>

@@ -10,6 +10,7 @@ import { RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { providerUsageQueryOptions, refreshProviderUsage } from '@/queries/provider-usage'
 import { useNow } from '@/shared/hooks/useNow'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import {
@@ -99,6 +100,7 @@ function RefreshUsageButton({ providerId }: { readonly providerId: string }) {
   const queryClient = useQueryClient()
   const [refreshing, setRefreshing] = useState(false)
   const [failed, setFailed] = useState(false)
+  const { spinning, trigger } = useRefreshFeedback(refreshing)
   const label = failed ? 'Refresh usage (the last refresh failed)' : 'Refresh usage'
   return (
     <Button
@@ -106,9 +108,11 @@ function RefreshUsageButton({ providerId }: { readonly providerId: string }) {
       size="icon-sm"
       aria-label={label}
       title={label}
+      aria-busy={refreshing}
       aria-disabled={refreshing || undefined}
       onClick={() => {
         if (refreshing) return
+        trigger()
         setRefreshing(true)
         refreshProviderUsage(queryClient, providerId)
           .then(() => setFailed(false))
@@ -118,7 +122,7 @@ function RefreshUsageButton({ providerId }: { readonly providerId: string }) {
     >
       <RefreshCw
         aria-hidden="true"
-        className={cn('size-3.5', refreshing && 'animate-spin motion-reduce:animate-none')}
+        className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
       />
     </Button>
   )

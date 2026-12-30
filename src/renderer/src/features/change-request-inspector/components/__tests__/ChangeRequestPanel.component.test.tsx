@@ -126,7 +126,9 @@ describe('ChangeRequestPanel', () => {
 
     expect(await screen.findByRole('heading', { name: 'Ship lifecycle panel' })).toBeInTheDocument()
     expect(screen.getByText('src/panel.tsx')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh change request' }))
+    const refreshButton = screen.getByRole('button', { name: 'Refresh change request' })
+    fireEvent.click(refreshButton)
+    expect(refreshButton.querySelector('svg')).toHaveClass('animate-spin')
     await waitFor(() => expect(apiMocks.getPanel).toHaveBeenCalledTimes(2))
     fireEvent.change(screen.getByLabelText('This Session’s requests'), {
       target: { value: 'https://github.com/o/r/pull/8' },

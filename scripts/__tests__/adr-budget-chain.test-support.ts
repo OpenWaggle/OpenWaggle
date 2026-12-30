@@ -279,4 +279,7 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'main.startup.cli-node.bytes', from: 9_568_256, to: 9_633_792 },
   { name: 'main.startup.modules', from: 5_456, to: 5_472 },
   { name: 'renderer.initial.bytes', from: 2_039_808, to: 2_056_192 },
+  // Concurrent merges of #802 and #812 pushed main's startup bundle 1,377 B over 10,420,224
+  // (measured 10,421,601 raw across gui, session-host, hive, run, and mcp).
+  ...startupEntrySteps(10_420_224, 10_485_760),
 ]

@@ -17,6 +17,7 @@ import type { ExtensionDirectoryView } from '@shared/types/extension-directory'
 import { ExternalLink, LayoutGrid, List, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
 import { useExtensionsBrowseStore } from '@/features/settings/state/extensions-browse-store'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { cn } from '@/shared/lib/cn'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
@@ -132,6 +133,7 @@ function ListOrigin({
       ? 'openwaggle.ai could not be reached, so this is the list that shipped with OpenWaggle.'
       : 'openwaggle.ai could not be reached, so this is the list fetched earlier.'
     : 'Listed by their authors; OpenWaggle reviews none of them. The list updates every few hours.'
+  const { spinning, trigger } = useRefreshFeedback(refreshing)
   return (
     <div className="flex items-center justify-between gap-3 text-xs text-text-muted">
       <span role={offline ? 'status' : undefined}>{text}</span>
@@ -139,8 +141,17 @@ function ListOrigin({
         size="xs"
         variant="ghost"
         disabled={refreshing}
-        onClick={onRefresh}
-        leftIcon={<RefreshCw className="size-3" aria-hidden="true" />}
+        aria-busy={refreshing}
+        onClick={() => {
+          trigger()
+          onRefresh()
+        }}
+        leftIcon={
+          <RefreshCw
+            className={cn('size-3', spinning && REFRESH_ICON_SPIN_CLASS)}
+            aria-hidden="true"
+          />
+        }
       >
         {refreshing ? 'Checking…' : 'Check for new extensions'}
       </Button>

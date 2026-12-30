@@ -2,6 +2,7 @@ import type { SkillCatalogResult, SkillDiscoveryItem } from '@shared/types/stand
 import { RefreshCw, Sparkles } from 'lucide-react'
 import { SettingsSectionContainer, useResourceProject } from '@/features/settings'
 import { useSkills } from '@/features/skills/hooks/useSkills'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { cn } from '@/shared/lib/cn'
 import { formatDisplayPath } from '@/shared/lib/display-path'
 import { Button } from '@/shared/ui/Button'
@@ -16,11 +17,14 @@ type StandardsStatus = ReturnType<typeof useSkills>['standardsStatus']
 
 function SkillsPanelHeader({
   onRefresh,
+  isRefreshing = false,
   project,
 }: {
   readonly onRefresh: () => void
+  readonly isRefreshing?: boolean
   readonly project: ReturnType<typeof useResourceProject>
 }) {
+  const { spinning, trigger } = useRefreshFeedback(isRefreshing)
   return (
     <div className="flex items-center justify-between border-b border-border px-5 py-3">
       <div>
@@ -39,10 +43,19 @@ function SkillsPanelHeader({
         />
         <Button
           disabled={!project.projectPath}
+          aria-busy={isRefreshing}
           variant="secondary"
           size="sm"
-          leftIcon={<RefreshCw className="size-3.5" />}
-          onClick={onRefresh}
+          leftIcon={
+            <RefreshCw
+              aria-hidden="true"
+              className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
+            />
+          }
+          onClick={() => {
+            trigger()
+            onRefresh()
+          }}
         >
           Refresh
         </Button>
@@ -209,6 +222,7 @@ function SkillsPanelContent({
     selectedSkillId,
     previewMarkdown,
     isLoading,
+    isRefreshing,
     isPreviewLoading,
     error,
     refresh,
@@ -219,7 +233,11 @@ function SkillsPanelContent({
 
   return (
     <SettingsSectionContainer layout="fill" className="overflow-hidden bg-bg">
-      <SkillsPanelHeader project={project} onRefresh={() => void refresh()} />
+      <SkillsPanelHeader
+        project={project}
+        isRefreshing={isRefreshing}
+        onRefresh={() => void refresh()}
+      />
       {project.folderError && (
         <p
           role="alert"

@@ -1,5 +1,7 @@
 import type { UsageCostQuery } from '@shared/types/usage-cost'
 import { RotateCw } from 'lucide-react'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import {
@@ -47,7 +49,9 @@ export function UsageCostHeader() {
   const setPreset = useUsageCostPreferencesStore((state) => state.setPreset)
   const refresh = useRefreshUsageCost()
   const hasNumbers = useProjectsLayout().data !== null
-  const updating = useUsageCostIsFetching() && hasNumbers
+  const isFetching = useUsageCostIsFetching()
+  const updating = isFetching && hasNumbers
+  const { spinning, trigger } = useRefreshFeedback(isFetching)
 
   return (
     <header className="flex flex-col gap-3">
@@ -64,8 +68,20 @@ export function UsageCostHeader() {
           <output aria-live="polite" className="text-xs text-text-tertiary">
             {updating ? 'Updating…' : ''}
           </output>
-          <Button variant="secondary" size="icon-sm" aria-label="Refresh usage" onClick={refresh}>
-            <RotateCw aria-hidden="true" className="size-3.5" />
+          <Button
+            variant="secondary"
+            size="icon-sm"
+            aria-label="Refresh usage"
+            aria-busy={isFetching}
+            onClick={() => {
+              trigger()
+              refresh()
+            }}
+          >
+            <RotateCw
+              aria-hidden="true"
+              className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
+            />
           </Button>
         </div>
       </div>
