@@ -146,7 +146,7 @@ The app works out every value on your machine. Error messages, page source, file
 
 | Field | Values |
 | --- | --- |
-| `outcome` | `ok` (it rendered with no failure), `errors` (it reported failures and kept running), `ended` (the app ended its frame) or `unavailable` (its source could not be read) |
+| `outcome` | `ok` (it rendered with no failure), `errors` (it reported failures and kept running), `ended` (the app ended or marked its frame unresponsive) or `unavailable` (its source could not be read) |
 | `end_reason` | Only when `outcome` is `ended`: `navigated`, `protocol-lost` or `unresponsive` |
 | `unavailable_reason` | Only when `outcome` is `unavailable`: `invalid-path`, `missing`, `too-large`, `read-failed` or `session-missing` |
 | `failure_kinds` | Any of `script-error`, `unhandled-rejection`, `load-failed` and `request-refused` |
