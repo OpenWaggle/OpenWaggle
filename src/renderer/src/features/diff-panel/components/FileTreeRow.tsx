@@ -56,7 +56,7 @@ function handleRowKeyDown(
   }
 }
 
-function extractLibraryHandlers(itemProps: Record<string, unknown>) {
+function extractLibraryHandlers(itemProps: ReturnType<ItemInstance<NavigatorNode>['getProps']>) {
   const { onClick, onKeyDown } = uncheckedFields<{
     readonly onClick: RowClickHandler
     readonly onKeyDown: RowKeyHandler

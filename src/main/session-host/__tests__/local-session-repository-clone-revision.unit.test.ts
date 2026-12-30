@@ -51,8 +51,12 @@ describe('Local Session repository clone revision (43)', () => {
     expect(LOCAL_SESSION_REVISION_43_CAPABILITIES).toContain('host-ui:repository-clone-v1')
   })
 
-  it('keeps revision 42 untouched by repository clone channels and capabilities', () => {
-    expect(HOST_UI_REVISION_43_REQUIRED_CHANNELS).toEqual(['change-requests:repository-clone'])
+  it('keeps revision 42 untouched by revision 43 channels and capabilities', () => {
+    expect(HOST_UI_REVISION_43_REQUIRED_CHANNELS).toEqual([
+      'change-requests:repository-clone',
+      'git:all-diff',
+      'git:working-tree:mutate',
+    ])
     for (const channel of HOST_UI_REVISION_43_REQUIRED_CHANNELS) {
       expect(HOST_UI_REVISION_42_REQUIRED_CHANNELS).not.toContain(channel)
       expect(HOST_BACKED_GUI_CHANNELS).toContain(channel)
