@@ -95,9 +95,20 @@ function hasUIMetadata(metadata: MessageMetadata) {
     !metadata.scheduledTask &&
     !metadata.changeRequestWatch &&
     !metadata.visualizationCheck &&
+    !metadata.sender &&
     !metadata.hiveWake &&
     !metadata.memory
   )
+}
+
+function originMetadataToUI(metadata: MessageMetadata) {
+  return {
+    ...(metadata.scheduledTask ? { scheduledTask: metadata.scheduledTask } : {}),
+    ...(metadata.changeRequestWatch ? { changeRequestWatch: metadata.changeRequestWatch } : {}),
+    ...(metadata.visualizationCheck ? { visualizationCheck: metadata.visualizationCheck } : {}),
+    ...(metadata.sender ? { sender: metadata.sender } : {}),
+    ...(metadata.hiveWake ? { hiveWake: true as const } : {}),
+  }
 }
 
 /** The metadata of a stored message the transcript shows, whichever branch it is on. */
@@ -115,10 +126,7 @@ export function messageMetadataToUI(metadata: MessageMetadata | undefined) {
     ...(metadata.compactionSummary ? { compactionSummary: metadata.compactionSummary } : {}),
     ...(metadata.waggleInvocation ? { waggleInvocation: metadata.waggleInvocation } : {}),
     ...(metadata.error ? { error: metadata.error } : {}),
-    ...(metadata.scheduledTask ? { scheduledTask: metadata.scheduledTask } : {}),
-    ...(metadata.changeRequestWatch ? { changeRequestWatch: metadata.changeRequestWatch } : {}),
-    ...(metadata.visualizationCheck ? { visualizationCheck: metadata.visualizationCheck } : {}),
-    ...(metadata.hiveWake ? { hiveWake: true as const } : {}),
+    ...originMetadataToUI(metadata),
     ...(metadata.memory ? { memory: metadata.memory } : {}),
   }
   return result

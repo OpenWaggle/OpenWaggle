@@ -108,42 +108,29 @@ describe('UserMessageBubble structured JSON and prose folding', () => {
     expect(mockCopyToClipboard).toHaveBeenCalledWith(raw)
   })
 
-  it('folds tall non-JSON prose via ResizeObserver and expands on Show more', () => {
-    class MockResizeObserver {
-      private readonly callback: ResizeObserverCallback
-      constructor(callback: ResizeObserverCallback) {
-        this.callback = callback
-      }
-      observe(target: Element) {
-        this.callback(
-          [
-            {
-              target,
-              borderBoxSize: [{ blockSize: 500, inlineSize: 400 }],
-              contentBoxSize: [{ blockSize: 500, inlineSize: 400 }],
-              devicePixelContentBoxSize: [{ blockSize: 500, inlineSize: 400 }],
-              contentRect: target.getBoundingClientRect(),
-            },
-          ],
-          this,
-        )
-      }
-      unobserve() {}
-      disconnect() {}
-    }
+  it('collapses long non-JSON prose into a header bar and expands into a bounded scroll box', () => {
+    const longText = 'Long prose '.repeat(45).trim()
+    const message = createUserMessage('u-tall', longText)
+    const { container } = render(<UserMessageBubble message={message} />)
 
-    vi.stubGlobal('ResizeObserver', MockResizeObserver)
+    const toggle = container.querySelector('[data-user-message-collapse-toggle="true"]')
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(container.querySelector('[data-user-message-scroll-body]')).toBeNull()
 
-    const message = createUserMessage('u-tall', 'Long prose '.repeat(80))
-    render(<UserMessageBubble message={message} />)
-
-    const showMore = screen.getByRole('button', { name: 'Show more' })
-    expect(showMore).toHaveAttribute('aria-expanded', 'false')
-
-    fireEvent.click(showMore)
-    expect(screen.getByRole('button', { name: 'Show less' })).toHaveAttribute(
-      'aria-expanded',
-      'true',
+    if (toggle) fireEvent.click(toggle)
+    expect(container.querySelector('[data-user-message-scroll-body]')).toHaveAttribute(
+      'data-user-message-scroll-body',
+      'bounded',
     )
+
+    const fullHeightButton = screen.getByRole('button', { name: 'Expand full height' })
+    fireEvent.click(fullHeightButton)
+    expect(container.querySelector('[data-user-message-scroll-body]')).toHaveAttribute(
+      'data-user-message-scroll-body',
+      'full',
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse message' }))
+    expect(container.querySelector('[data-user-message-scroll-body]')).toBeNull()
   })
 })

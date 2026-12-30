@@ -1,18 +1,8 @@
 import type { UIMessage } from '@shared/types/chat-ui'
-import { ChevronDown, ChevronUp } from 'lucide-react'
-import {
-  Children,
-  cloneElement,
-  isValidElement,
-  lazy,
-  type ReactNode,
-  Suspense,
-  useState,
-} from 'react'
+import { Children, cloneElement, isValidElement, lazy, type ReactNode, Suspense } from 'react'
 import type { Components } from 'react-markdown'
 import ReactMarkdown from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
-import { useUserMessageProseFold } from '@/features/chat/hooks/useUserMessageProseFold'
 import {
   chatMarkdownRehypePlugins,
   chatMarkdownUrlTransform,
@@ -24,7 +14,6 @@ import { cn } from '@/shared/lib/cn'
 import { NonFetchingMarkdownImage } from '@/shared/lib/markdown-link-components'
 import { remarkGfmParse } from '@/shared/lib/remark-gfm-parse'
 import { createSyntaxMarkdownComponents } from '@/shared/lib/syntax/markdown-components'
-import { Button } from '@/shared/ui/Button'
 import { useChatDisplayTextFormatter } from './ChatDisplayPathContext'
 import { ChatMarkdownCode } from './ChatMarkdownCode'
 import { ChatFileLinkDisambiguationProvider, ChatMarkdownLink } from './ChatMarkdownLink'
@@ -114,58 +103,6 @@ function UserMarkdownBlock({ text }: { readonly text: string }) {
   )
 }
 
-function FoldableUserProse({
-  children,
-  className,
-}: {
-  readonly children: ReactNode
-  readonly className?: string
-}) {
-  const { contentRef, canFold } = useUserMessageProseFold()
-  const [expanded, setExpanded] = useState(false)
-  const folded = canFold && !expanded
-
-  return (
-    <div className="min-w-0">
-      <div className={cn('relative', folded && 'max-h-44 overflow-hidden')}>
-        <div ref={contentRef} className={className}>
-          {children}
-        </div>
-        {folded ? (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-10 bg-gradient-to-t from-bg-hover to-transparent"
-          />
-        ) : null}
-      </div>
-      {canFold ? (
-        <div className="mt-1.5 flex justify-end">
-          <Button
-            variant="ghost"
-            size="none"
-            radius="sm"
-            aria-expanded={expanded}
-            onClick={() => setExpanded((previous) => !previous)}
-            className="px-1.5 py-0.5 text-xs text-text-tertiary hover:text-text-primary"
-          >
-            {expanded ? (
-              <>
-                <ChevronUp className="size-3" />
-                <span>Show less</span>
-              </>
-            ) : (
-              <>
-                <ChevronDown className="size-3" />
-                <span>Show more</span>
-              </>
-            )}
-          </Button>
-        </div>
-      ) : null}
-    </div>
-  )
-}
-
 function UserMessagePartContent({
   content,
   proseClassName,
@@ -175,9 +112,9 @@ function UserMessagePartContent({
 }) {
   const formatDisplayText = useChatDisplayTextFormatter()
   const renderProse = (text: string) => (
-    <FoldableUserProse className={proseClassName}>
+    <div className={proseClassName}>
       <UserMarkdownBlock text={formatDisplayText(text)} />
-    </FoldableUserProse>
+    </div>
   )
 
   if (!mightEndWithJsonContainer(content)) {

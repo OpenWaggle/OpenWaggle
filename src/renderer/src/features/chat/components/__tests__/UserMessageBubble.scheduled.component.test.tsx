@@ -32,7 +32,7 @@ describe('UserMessageBubble Scheduled task provenance', () => {
     mockSessionMessageImageResources.mockReturnValue([])
   })
 
-  it('labels a Heartbeat delivery above the bubble with its task and time', () => {
+  it('labels a Heartbeat delivery with its task chip and a single timestamp', () => {
     const { container } = render(
       <UserMessageBubble
         message={scheduledMessage({
@@ -42,13 +42,13 @@ describe('UserMessageBubble Scheduled task provenance', () => {
     )
 
     expect(screen.getByText('Scheduled · Morning triage')).toBeInTheDocument()
-    const line = container.querySelector('[data-scheduled-task-provenance]')
-    expect(line).toHaveAttribute('data-scheduled-task-provenance', 'heartbeat')
-    expect(line?.querySelector('time')).toHaveAttribute('dateTime', CREATED_AT.toISOString())
-    expect(line?.querySelector('svg.lucide-heart-pulse')).toBeTruthy()
+    const chip = container.querySelector('[data-scheduled-task-provenance]')
+    expect(chip).toHaveAttribute('data-scheduled-task-provenance', 'heartbeat')
+    expect(chip?.querySelector('svg.lucide-heart-pulse')).toBeTruthy()
     expect(screen.getByText('Check the overnight CI runs')).toBeInTheDocument()
-    // The provenance line carries the send time, so the bubble does not repeat it.
-    expect(container.querySelectorAll('time')).toHaveLength(1)
+    const times = container.querySelectorAll('time')
+    expect(times).toHaveLength(1)
+    expect(times[0]).toHaveAttribute('dateTime', CREATED_AT.toISOString())
   })
 
   it('marks a Launch schedule delivery with its calendar icon', () => {
@@ -78,8 +78,8 @@ describe('UserMessageBubble Scheduled task provenance', () => {
     )
 
     expect(screen.getByText('Watch · #12 Fix CI')).toBeInTheDocument()
-    const line = container.querySelector('[data-change-request-watch-provenance]')
-    expect(line?.querySelector('svg.lucide-eye')).toBeTruthy()
+    const chip = container.querySelector('[data-change-request-watch-provenance]')
+    expect(chip?.querySelector('svg.lucide-eye')).toBeTruthy()
     expect(container.querySelectorAll('time')).toHaveLength(1)
   })
 
