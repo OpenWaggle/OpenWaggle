@@ -1,9 +1,9 @@
-import { readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { getGitAllChangesDiff } from '../all-changes-diff'
 import { getGitStatus } from '../status-service'
-import { mutateWorkingTreeItem } from '../working-tree-item-mutations'
+import { mutateWorkingTreeItem, patchTargetsOnlyFile } from '../working-tree-item-mutations'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 import { repositoryStatus } from './repository-status.test-support'
 
@@ -106,13 +106,67 @@ describe('working-tree item mutations and all-changes diff', () => {
     expect(content).not.toContain('line-10-edited')
   })
 
-  it('refuses path traversal outside the repository', async () => {
+  it('reverts a staged hunk from both the index and the working tree', async () => {
     const { worktree } = await createRepositoryWithWorktree()
-    const result = await mutateWorkingTreeItem(worktree, {
-      action: 'stage-file',
-      filePath: '../outside.txt',
+    const baseLines = Array.from({ length: 12 }, (_, idx) => `line-${String(idx + 1)}`)
+    await writeFile(path.join(worktree, 'multi.txt'), `${baseLines.join('\n')}\n`)
+    await git(worktree, ['add', 'multi.txt'])
+    await git(worktree, ['commit', '-m', 'add multi.txt'])
+
+    const editedLines = [...baseLines]
+    editedLines[9] = 'line-10-edited'
+    await writeFile(path.join(worktree, 'multi.txt'), `${editedLines.join('\n')}\n`)
+    await git(worktree, ['add', 'multi.txt'])
+
+    const reverted = await mutateWorkingTreeItem(worktree, {
+      action: 'revert-hunk',
+      filePath: 'multi.txt',
+      patch: twoHunkPatchForSecondHunk(),
     })
-    expect(result.ok).toBe(false)
+    expect(reverted.ok).toBe(true)
+    expect(await git(worktree, ['diff', '--cached', '--', 'multi.txt'])).toBe('')
+    expect(await readFile(path.join(worktree, 'multi.txt'), 'utf8')).toContain('line-10\n')
+  })
+
+  it('resolves the repository root when invoked from a subdirectory checkout', async () => {
+    const { worktree } = await createRepositoryWithWorktree()
+    const subdir = path.join(worktree, 'packages', 'app')
+    await mkdir(subdir, { recursive: true })
+    await writeFile(path.join(subdir, 'nested.txt'), 'hello\n')
+
+    const staged = await mutateWorkingTreeItem(subdir, {
+      action: 'stage-file',
+      filePath: 'packages/app/nested.txt',
+    })
+    expect(staged.ok).toBe(true)
+    const status = await getGitStatus(subdir).then(repositoryStatus)
+    expect(status.changedFiles.find((f) => f.path === 'packages/app/nested.txt')).toMatchObject({
+      staged: true,
+    })
+  })
+
+  it('refuses path traversal, Windows paths, and patches targeting another file', async () => {
+    const { worktree } = await createRepositoryWithWorktree()
+    for (const badPath of ['../outside.txt', '..\\outside.txt', 'C:secret.txt', '/etc/passwd']) {
+      const result = await mutateWorkingTreeItem(worktree, {
+        action: 'stage-file',
+        filePath: badPath,
+      })
+      expect(result.ok).toBe(false)
+    }
+
+    const mismatched = await mutateWorkingTreeItem(worktree, {
+      action: 'revert-hunk',
+      filePath: 'README.md',
+      patch: twoHunkPatchForSecondHunk(),
+    })
+    expect(mismatched.ok).toBe(false)
+    expect(
+      patchTargetsOnlyFile(
+        `${twoHunkPatchForSecondHunk()}diff --git a/other.txt b/other.txt\n`,
+        'multi.txt',
+      ),
+    ).toBe(false)
   })
 
   it('combines committed branch changes, working-tree edits, and untracked files in getGitAllChangesDiff', async () => {

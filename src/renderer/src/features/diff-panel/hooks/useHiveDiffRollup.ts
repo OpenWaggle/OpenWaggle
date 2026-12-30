@@ -1,7 +1,8 @@
-import type { SessionId, WorkingPath } from '@shared/types/brand'
-import type { GitFileDiff } from '@shared/types/git'
+import { type SessionId, WorkingPath } from '@shared/types/brand'
+import type { GitFileDiff, GitStatusSummary } from '@shared/types/git'
 import type { LinkedChangeRequest } from '@shared/types/linked-change-request'
 import { useEffect, useRef, useState } from 'react'
+import { useBackgroundRunStore } from '@/features/chat/state'
 import { useSessionDiffRollupStore } from '@/features/git'
 import type { HiveSession } from '@/queries/session-hive-contract'
 import { api } from '@/shared/lib/ipc'
@@ -21,6 +22,8 @@ export interface HiveDiffRollupState {
   readonly sources: readonly HiveDiffSource[]
   /** Extra groups beyond the primary working path (Worker worktrees and archived-Worker PR/MRs). */
   readonly extraGroups: readonly HiveSourceDiffGroup[]
+  /** Real GitStatusSummary per extra Worker worktree for accurate per-file Stage/Unstage/Revert. */
+  readonly workerStatusByPath: ReadonlyMap<string, GitStatusSummary>
   /** Primary open/draft Linked change request, if any (for inline threads and target branch). */
   readonly primaryChangeRequest: LinkedChangeRequest | null
   /** Target branch of the primary open/draft Linked change request, prioritized by `All` scope. */
@@ -31,6 +34,7 @@ export interface HiveDiffRollupState {
 const EMPTY_ROLLUP: HiveDiffRollupState = {
   sources: [],
   extraGroups: [],
+  workerStatusByPath: new Map(),
   primaryChangeRequest: null,
   preferredBaseRef: null,
   isLoadingExtra: false,
@@ -140,15 +144,52 @@ async function loadExtraSourceGroup(source: HiveDiffSource) {
   return group
 }
 
+const EMPTY_WORKER_STATUSES = {
+  statusByPath: new Map<string, GitStatusSummary>(),
+  branchByPath: new Map<string, string | null>(),
+}
+
+async function fetchWorkerWorktreeStatuses(
+  descendants: readonly HiveSession[],
+  primaryWorkingPath: WorkingPath | null,
+) {
+  if (!('getGitStatus' in api)) return EMPTY_WORKER_STATUSES
+  const statusByPath = new Map<string, GitStatusSummary>()
+  const branchByPath = new Map<string, string | null>()
+  const uniquePaths = new Set<WorkingPath>()
+  for (const worker of descendants) {
+    const raw =
+      worker.archived === true ? null : (worker.worktreePath ?? worker.projectPath ?? null)
+    if (raw && raw !== primaryWorkingPath) uniquePaths.add(WorkingPath(raw))
+  }
+  await Promise.all(
+    [...uniquePaths].map(async (workerPath) => {
+      const status = await api.getGitStatus(workerPath).catch(() => null)
+      if (status !== null && !('unavailable' in status)) {
+        statusByPath.set(workerPath, status)
+        branchByPath.set(workerPath, status.branch === 'unknown' ? null : status.branch)
+      }
+    }),
+  )
+  return { statusByPath, branchByPath }
+}
+
 async function loadRollupSources(input: {
   readonly sessionId: SessionId
   readonly sessionTitle: string
   readonly workingPath: WorkingPath | null
   readonly currentBranch: string | null
+  readonly activeRunIds: ReadonlySet<SessionId>
+  readonly loadExtraStatuses: boolean
 }) {
   const descendants = await fetchAllHiveDescendants(input.sessionId)
   const allSessionIds = [input.sessionId, ...descendants.map((worker) => worker.id)]
-  const linkedBySession = await fetchLinkedChangeRequestsForSessions(allSessionIds)
+  const [linkedBySession, workerStatuses] = input.loadExtraStatuses
+    ? await Promise.all([
+        fetchLinkedChangeRequestsForSessions(allSessionIds),
+        fetchWorkerWorktreeStatuses(descendants, input.workingPath),
+      ])
+    : [new Map<string, readonly LinkedChangeRequest[]>(), EMPTY_WORKER_STATUSES]
   const sources = buildHiveRollupSources({
     primarySessionId: input.sessionId,
     primaryTitle: input.sessionTitle,
@@ -156,19 +197,25 @@ async function loadRollupSources(input: {
     primaryBranch: input.currentBranch,
     descendants,
     linkedChangeRequestsBySessionId: linkedBySession,
+    branchByWorkingPath: workerStatuses.branchByPath,
+    isSessionRunning: (id) => [...input.activeRunIds].some((activeId) => String(activeId) === id),
   })
   const primaryLocal = sources.find(
     (source): source is Extract<HiveDiffSource, { kind: 'local' }> =>
       source.kind === 'local' && source.isPrimary,
   )
-  const primaryChangeRequest = primaryLocal?.changeRequest ?? null
-  const extraSources = sources.filter((source) => !(source.kind === 'local' && source.isPrimary))
-  return { sources, primaryChangeRequest, extraSources }
+  return {
+    sources,
+    primaryChangeRequest: primaryLocal?.changeRequest ?? null,
+    extraSources: sources.filter((source) => !(source.kind === 'local' && source.isPrimary)),
+    workerStatusByPath: workerStatuses.statusByPath,
+  }
 }
 
 /**
  * Loads Hive Worker worktree diffs and open/draft Linked change requests for the Session's default
- * `All` diff scope, and publishes combined counts so Header, Session Summary, and Changes agree.
+ * `All` diff scope, tracks idle-worktree guard state across scopes, and publishes combined counts
+ * so Header, Session Summary, and Changes agree.
  */
 export function useHiveDiffRollup(input: {
   readonly enabled: boolean
@@ -188,6 +235,7 @@ export function useHiveDiffRollup(input: {
     primaryFiles,
     refreshToken,
   } = input
+  const activeRunIds = useBackgroundRunStore((state) => state.activeRunIds)
   const setRollupCounts = useSessionDiffRollupStore((state) => state.setRollupCounts)
   const [state, setState] = useState<{
     readonly sessionId: SessionId | null
@@ -196,7 +244,7 @@ export function useHiveDiffRollup(input: {
   const requestRef = useRef(0)
 
   useEffect(() => {
-    if (!enabled || sessionId === null) return
+    if (sessionId === null) return
     requestRef.current += 1
     const requestId = requestRef.current
     let cancelled = false
@@ -204,12 +252,15 @@ export function useHiveDiffRollup(input: {
     const isStale = () => cancelled || requestId !== requestRef.current
     const run = async () => {
       try {
-        const { sources, primaryChangeRequest, extraSources } = await loadRollupSources({
-          sessionId,
-          sessionTitle,
-          workingPath,
-          currentBranch,
-        })
+        const { sources, primaryChangeRequest, extraSources, workerStatusByPath } =
+          await loadRollupSources({
+            sessionId,
+            sessionTitle,
+            workingPath,
+            currentBranch,
+            activeRunIds,
+            loadExtraStatuses: enabled,
+          })
         if (isStale()) return
         const preferredBaseRef = primaryChangeRequest?.snapshot?.baseRef ?? null
         setState({
@@ -217,12 +268,13 @@ export function useHiveDiffRollup(input: {
           data: {
             sources,
             extraGroups: [],
+            workerStatusByPath,
             primaryChangeRequest,
             preferredBaseRef,
-            isLoadingExtra: extraSources.length > 0,
+            isLoadingExtra: enabled && extraSources.length > 0,
           },
         })
-        if (extraSources.length === 0) return
+        if (!enabled || extraSources.length === 0) return
         const loadedGroups = await Promise.all(extraSources.map(loadExtraSourceGroup))
         if (isStale()) return
         setState({
@@ -230,6 +282,7 @@ export function useHiveDiffRollup(input: {
           data: {
             sources,
             extraGroups: loadedGroups.filter((group) => group.files.length > 0),
+            workerStatusByPath,
             primaryChangeRequest,
             preferredBaseRef,
             isLoadingExtra: false,
@@ -244,10 +297,10 @@ export function useHiveDiffRollup(input: {
     return () => {
       cancelled = true
     }
-  }, [enabled, sessionId, sessionTitle, workingPath, currentBranch, refreshToken])
+  }, [enabled, sessionId, sessionTitle, workingPath, currentBranch, activeRunIds, refreshToken])
 
   const rollup: HiveDiffRollupState =
-    enabled && sessionId !== null && state.sessionId === sessionId ? state.data : EMPTY_ROLLUP
+    sessionId !== null && state.sessionId === sessionId ? state.data : EMPTY_ROLLUP
 
   useEffect(() => {
     if (sessionId === null) return

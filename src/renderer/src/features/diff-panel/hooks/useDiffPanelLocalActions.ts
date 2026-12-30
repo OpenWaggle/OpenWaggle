@@ -1,12 +1,16 @@
 import type { WorkingPath } from '@shared/types/brand'
 import type { GitFileDiff, GitStatusSummary } from '@shared/types/git'
 import type { DiffCardLocalFileHandlers } from '../components/DiffCardHeaderControls'
+import type { DiffReviewBodyExtras } from '../components/DiffReviewBody'
 import { extractSingleHunkPatch } from '../lib/diff-filters'
+import { changeRequestShortNoun } from '../lib/inline-thread-helpers'
 import type { LocalHunkActionHandlers } from '../lib/hunk-actions-post-render'
 import type { DiffScopeSelection } from '../state/diff-scope-store'
 import type { useBaseRefChoices } from './useBaseRefChoices'
+import type { useDiffGitWorkflow } from './useDiffGitWorkflow'
 import type { useDisplayedDiff } from './useDisplayedDiff'
-import type { HiveSourceDiffGroup } from './useHiveDiffRollup'
+import type { HiveSourceDiffGroup, useHiveDiffRollup } from './useHiveDiffRollup'
+import type { useInlineChangeRequestThreads } from './useInlineChangeRequestThreads'
 
 export function buildBaseRefControl(
   selection: DiffScopeSelection,
@@ -24,10 +28,109 @@ export function buildBaseRefControl(
   }
 }
 
+function resolveActiveChangeRequest(
+  activeHiveGroup: HiveSourceDiffGroup | null,
+  hiveRollup: ReturnType<typeof useHiveDiffRollup>,
+  vcsStatus: ReturnType<typeof useDiffGitWorkflow>['vcsStatus'],
+) {
+  const link = activeHiveGroup?.source.changeRequest ?? hiveRollup.primaryChangeRequest ?? null
+  const url = link?.identity.url ?? vcsStatus?.changeRequest?.url ?? null
+  const provider = link?.identity.provider ?? vcsStatus?.sourceControlHost?.provider ?? null
+  return { url, noun: changeRequestShortNoun(provider) }
+}
+
+function resolveActiveWorktree(
+  activeHiveGroup: HiveSourceDiffGroup | null,
+  hiveRollup: ReturnType<typeof useHiveDiffRollup>,
+  workingPath: WorkingPath | null,
+  primaryRunActive: boolean,
+) {
+  if (activeHiveGroup?.source.kind === 'local') {
+    return {
+      workingPath: activeHiveGroup.source.workingPath,
+      running: activeHiveGroup.source.hasRunningWorker,
+    }
+  }
+  const primaryRunning = hiveRollup.sources.some(
+    (source) => source.kind === 'local' && source.isPrimary && source.hasRunningWorker,
+  )
+  return { workingPath, running: primaryRunActive || primaryRunning }
+}
+
+export function resolveActiveHiveContext(input: {
+  readonly isAllScope: boolean
+  readonly activeHiveGroupId: string | null
+  readonly hiveRollup: ReturnType<typeof useHiveDiffRollup>
+  readonly workingPath: WorkingPath | null
+  readonly primaryRunActive: boolean
+  readonly vcsStatus: ReturnType<typeof useDiffGitWorkflow>['vcsStatus']
+}) {
+  const { isAllScope, activeHiveGroupId, hiveRollup, workingPath, primaryRunActive, vcsStatus } =
+    input
+  const activeHiveGroup =
+    isAllScope && activeHiveGroupId !== null
+      ? (hiveRollup.extraGroups.find((group) => group.source.id === activeHiveGroupId) ?? null)
+      : null
+  const changeRequest = resolveActiveChangeRequest(activeHiveGroup, hiveRollup, vcsStatus)
+  const worktree = resolveActiveWorktree(activeHiveGroup, hiveRollup, workingPath, primaryRunActive)
+  return {
+    activeHiveGroup,
+    activeChangeRequestUrl: changeRequest.url,
+    changeRequestNoun: changeRequest.noun,
+    activeWorkingPath: worktree.workingPath,
+    activeWorktreeRunning: worktree.running,
+  }
+}
+
+export function resolveActiveGitStatus(
+  activeContext: ReturnType<typeof resolveActiveHiveContext>,
+  primaryGitStatus: GitStatusSummary | null,
+  hiveRollup: ReturnType<typeof useHiveDiffRollup>,
+) {
+  if (activeContext.activeHiveGroup === null) return primaryGitStatus
+  if (activeContext.activeWorkingPath === null) return null
+  return hiveRollup.workerStatusByPath.get(activeContext.activeWorkingPath) ?? null
+}
+
+export function buildBodyExtras(input: {
+  readonly viewControls: NonNullable<DiffReviewBodyExtras['viewControls']>
+  readonly localFileActions: NonNullable<DiffReviewBodyExtras['localFileActions']> | null
+  readonly hunkActions: NonNullable<DiffReviewBodyExtras['hunkActions']> | null
+  readonly isAllScope: boolean
+  readonly activeContext: ReturnType<typeof resolveActiveHiveContext>
+  readonly inlineThreads: ReturnType<typeof useInlineChangeRequestThreads>
+  readonly hiveRollup: ReturnType<typeof useHiveDiffRollup>
+  readonly activeHiveGroupId: string | null
+  readonly onSelectHiveGroup: (id: string | null) => void
+  readonly onOpenChangeRequest?: (url: string) => void
+}) {
+  const extras: DiffReviewBodyExtras = {
+    viewControls: input.viewControls,
+    localFileActions: input.localFileActions,
+    hunkActions: input.hunkActions,
+    remoteThreads: input.activeContext.activeChangeRequestUrl ? input.inlineThreads : null,
+    changeRequestNoun: input.activeContext.changeRequestNoun,
+    changeRequestUrl: input.activeContext.activeChangeRequestUrl,
+    ...(input.onOpenChangeRequest === undefined
+      ? {}
+      : { onOpenChangeRequest: input.onOpenChangeRequest }),
+    hiveGroups: input.isAllScope ? input.hiveRollup.extraGroups : [],
+    activeHiveGroupId: input.activeHiveGroupId,
+    onSelectHiveGroup: input.onSelectHiveGroup,
+  }
+  return extras
+}
+
 const WORKER_RUNNING_TOOLTIP = 'Worker is running'
 
 interface LocalActionsInput {
   readonly canMutateLocal: boolean
+  /**
+   * True only when the rendered patch is relative to `HEAD` (Working tree scope, or All scope
+   * after falling back to working tree). Combined `mergeBase..worktree` diffs include committed
+   * branch hunks that must never receive working-tree Stage / Revert buttons.
+   */
+  readonly canMutateHunks: boolean
   readonly activeWorkingPath: WorkingPath | null
   readonly activeHiveGroup: HiveSourceDiffGroup | null
   readonly activeWorktreeRunning: boolean
@@ -50,6 +153,7 @@ interface LocalActionsInput {
 export function buildDiffPanelLocalActions(input: LocalActionsInput) {
   const {
     canMutateLocal,
+    canMutateHunks,
     activeWorkingPath,
     activeHiveGroup,
     activeWorktreeRunning,
@@ -60,6 +164,7 @@ export function buildDiffPanelLocalActions(input: LocalActionsInput) {
   const enabled =
     canMutateLocal &&
     activeWorkingPath !== null &&
+    gitStatus !== null &&
     (activeHiveGroup === null || activeHiveGroup.source.kind === 'local')
 
   if (!enabled) {
@@ -71,22 +176,21 @@ export function buildDiffPanelLocalActions(input: LocalActionsInput) {
   }
 
   const changedByPath = new Map(
-    (gitStatus?.changedFiles ?? []).map((file) => [
+    gitStatus.changedFiles.map((file) => [
       file.path,
       { staged: file.staged, unstaged: file.unstaged },
     ]),
   )
   const patchByPath = new Map(shownFiles.map((file) => [file.path, file.diff] as const))
   const disabledReason = activeWorktreeRunning ? WORKER_RUNNING_TOOLTIP : undefined
-  const isPrimary = activeHiveGroup === null
 
   const localFileActions: DiffCardLocalFileHandlers = {
     actionStateOf: (filePath) => {
-      const entry = isPrimary ? changedByPath.get(filePath) : undefined
-      if (isPrimary && entry === undefined) return null
+      const entry = changedByPath.get(filePath)
+      if (entry === undefined) return null
       return {
-        canStage: entry ? entry.unstaged : true,
-        canUnstage: entry ? entry.staged : false,
+        canStage: entry.unstaged,
+        canUnstage: entry.staged,
         canRevert: true,
         ...(disabledReason === undefined ? {} : { disabledReason }),
       }
@@ -96,26 +200,26 @@ export function buildDiffPanelLocalActions(input: LocalActionsInput) {
     onRevertFile: (filePath) => handlers.handleRevertFile(filePath, activeWorkingPath),
   }
 
-  const hunkActions: LocalHunkActionHandlers = {
-    canStageFile: (filePath) =>
-      isPrimary ? (changedByPath.get(filePath)?.unstaged ?? false) : true,
-    canUnstageFile: (filePath) =>
-      isPrimary ? (changedByPath.get(filePath)?.staged ?? false) : false,
-    canRevertFile: (filePath) => (isPrimary ? changedByPath.has(filePath) : true),
-    ...(disabledReason === undefined ? {} : { disabledReason }),
-    onStageHunk: (filePath, hunkIndex) => {
-      const patch = extractSingleHunkPatch(patchByPath.get(filePath) ?? '', hunkIndex)
-      if (patch) handlers.handleStageHunk(filePath, patch, activeWorkingPath)
-    },
-    onUnstageHunk: (filePath, hunkIndex) => {
-      const patch = extractSingleHunkPatch(patchByPath.get(filePath) ?? '', hunkIndex)
-      if (patch) handlers.handleUnstageHunk(filePath, patch, activeWorkingPath)
-    },
-    onRevertHunk: (filePath, hunkIndex) => {
-      const patch = extractSingleHunkPatch(patchByPath.get(filePath) ?? '', hunkIndex)
-      if (patch) handlers.handleRevertHunk(filePath, patch, activeWorkingPath)
-    },
-  }
+  const hunkActions: LocalHunkActionHandlers | null = canMutateHunks
+    ? {
+        canStageFile: (filePath) => changedByPath.get(filePath)?.unstaged ?? false,
+        canUnstageFile: (filePath) => changedByPath.get(filePath)?.staged ?? false,
+        canRevertFile: (filePath) => changedByPath.has(filePath),
+        ...(disabledReason === undefined ? {} : { disabledReason }),
+        onStageHunk: (filePath, hunkIndex) => {
+          const patch = extractSingleHunkPatch(patchByPath.get(filePath) ?? '', hunkIndex)
+          if (patch) handlers.handleStageHunk(filePath, patch, activeWorkingPath)
+        },
+        onUnstageHunk: (filePath, hunkIndex) => {
+          const patch = extractSingleHunkPatch(patchByPath.get(filePath) ?? '', hunkIndex)
+          if (patch) handlers.handleUnstageHunk(filePath, patch, activeWorkingPath)
+        },
+        onRevertHunk: (filePath, hunkIndex) => {
+          const patch = extractSingleHunkPatch(patchByPath.get(filePath) ?? '', hunkIndex)
+          if (patch) handlers.handleRevertHunk(filePath, patch, activeWorkingPath)
+        },
+      }
+    : null
 
   return { localFileActions, hunkActions }
 }

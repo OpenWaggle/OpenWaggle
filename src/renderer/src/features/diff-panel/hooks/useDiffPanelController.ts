@@ -1,17 +1,22 @@
 import type { RepositoryPath, SessionId, WorkingPath } from '@shared/types/brand'
 import type { SessionDetail } from '@shared/types/session'
 import type { TurnCheckpointSummary } from '@shared/types/turn-diff'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useBackgroundRunStore } from '@/features/chat/state'
 import { useUIStore } from '@/shell/ui-store'
-import type { DiffReviewBodyExtras } from '../components/DiffReviewBody'
 import { AUTO_COLLAPSE_FILE_THRESHOLD } from '../lib/diff-filters'
-import { changeRequestShortNoun } from '../lib/inline-thread-helpers'
 import { selectThreadDiffScopeSelection, useDiffScopeStore } from '../state/diff-scope-store'
 import { useBaseRefChoices } from './useBaseRefChoices'
 import { useCommitPaths } from './useCommitPaths'
 import { useDiffGitWorkflow } from './useDiffGitWorkflow'
 import { useDiffPanelGitActions } from './useDiffPanelGitActions'
-import { buildBaseRefControl, buildDiffPanelLocalActions } from './useDiffPanelLocalActions'
+import {
+  buildBaseRefControl,
+  buildBodyExtras,
+  buildDiffPanelLocalActions,
+  resolveActiveGitStatus,
+  resolveActiveHiveContext,
+} from './useDiffPanelLocalActions'
 import { reviewBodyDiff, useDisplayedDiff } from './useDisplayedDiff'
 import { useHiveDiffRollup } from './useHiveDiffRollup'
 import { useInlineChangeRequestThreads } from './useInlineChangeRequestThreads'
@@ -62,57 +67,6 @@ function useDiffPanelToolbarState(defaultCollapsed: boolean) {
   }
 }
 
-function resolveActiveChangeRequest(
-  activeHiveGroup: ReturnType<typeof useHiveDiffRollup>['extraGroups'][number] | null,
-  hiveRollup: ReturnType<typeof useHiveDiffRollup>,
-  vcsStatus: ReturnType<typeof useDiffGitWorkflow>['vcsStatus'],
-) {
-  const link = activeHiveGroup?.source.changeRequest ?? hiveRollup.primaryChangeRequest ?? null
-  const url = link?.identity.url ?? vcsStatus?.changeRequest?.url ?? null
-  const provider = link?.identity.provider ?? vcsStatus?.sourceControlHost?.provider ?? null
-  return { url, noun: changeRequestShortNoun(provider) }
-}
-
-function resolveActiveWorktree(
-  activeHiveGroup: ReturnType<typeof useHiveDiffRollup>['extraGroups'][number] | null,
-  hiveRollup: ReturnType<typeof useHiveDiffRollup>,
-  workingPath: WorkingPath | null,
-) {
-  if (activeHiveGroup?.source.kind === 'local') {
-    return {
-      workingPath: activeHiveGroup.source.workingPath,
-      running: activeHiveGroup.source.hasRunningWorker,
-    }
-  }
-  const running = hiveRollup.sources.some(
-    (source) => source.kind === 'local' && source.isPrimary && source.hasRunningWorker,
-  )
-  return { workingPath, running }
-}
-
-function resolveActiveHiveContext(input: {
-  readonly isAllScope: boolean
-  readonly activeHiveGroupId: string | null
-  readonly hiveRollup: ReturnType<typeof useHiveDiffRollup>
-  readonly workingPath: WorkingPath | null
-  readonly vcsStatus: ReturnType<typeof useDiffGitWorkflow>['vcsStatus']
-}) {
-  const { isAllScope, activeHiveGroupId, hiveRollup, workingPath, vcsStatus } = input
-  const activeHiveGroup =
-    isAllScope && activeHiveGroupId !== null
-      ? (hiveRollup.extraGroups.find((group) => group.source.id === activeHiveGroupId) ?? null)
-      : null
-  const changeRequest = resolveActiveChangeRequest(activeHiveGroup, hiveRollup, vcsStatus)
-  const worktree = resolveActiveWorktree(activeHiveGroup, hiveRollup, workingPath)
-  return {
-    activeHiveGroup,
-    activeChangeRequestUrl: changeRequest.url,
-    changeRequestNoun: changeRequest.noun,
-    activeWorkingPath: worktree.workingPath,
-    activeWorktreeRunning: worktree.running,
-  }
-}
-
 function buildEffectiveBodyDiff(
   displayed: ReturnType<typeof useDisplayedDiff>,
   selection: ReturnType<typeof selectThreadDiffScopeSelection>,
@@ -126,35 +80,6 @@ function buildEffectiveBodyDiff(
     files: activeHiveGroup.files,
     contentKey: `hive:${activeHiveGroup.source.id}`,
   }
-}
-
-function buildBodyExtras(input: {
-  readonly viewControls: NonNullable<DiffReviewBodyExtras['viewControls']>
-  readonly localFileActions: NonNullable<DiffReviewBodyExtras['localFileActions']> | null
-  readonly hunkActions: NonNullable<DiffReviewBodyExtras['hunkActions']> | null
-  readonly isAllScope: boolean
-  readonly activeContext: ReturnType<typeof resolveActiveHiveContext>
-  readonly inlineThreads: ReturnType<typeof useInlineChangeRequestThreads>
-  readonly hiveRollup: ReturnType<typeof useHiveDiffRollup>
-  readonly activeHiveGroupId: string | null
-  readonly onSelectHiveGroup: (id: string | null) => void
-  readonly onOpenChangeRequest?: (url: string) => void
-}) {
-  const extras: DiffReviewBodyExtras = {
-    viewControls: input.viewControls,
-    localFileActions: input.localFileActions,
-    hunkActions: input.hunkActions,
-    remoteThreads: input.activeContext.activeChangeRequestUrl ? input.inlineThreads : null,
-    changeRequestNoun: input.activeContext.changeRequestNoun,
-    changeRequestUrl: input.activeContext.activeChangeRequestUrl,
-    ...(input.onOpenChangeRequest === undefined
-      ? {}
-      : { onOpenChangeRequest: input.onOpenChangeRequest }),
-    hiveGroups: input.isAllScope ? input.hiveRollup.extraGroups : [],
-    activeHiveGroupId: input.activeHiveGroupId,
-    onSelectHiveGroup: input.onSelectHiveGroup,
-  }
-  return extras
 }
 
 function useDiffScopeBindings(sessionId: SessionId | null, workingPath: WorkingPath | null) {
@@ -177,11 +102,23 @@ function usePanelFileNavigation() {
   return { fileNavigation, navigateToFile }
 }
 
-function resolvePreferredBaseRef(
-  workflow: ReturnType<typeof useDiffGitWorkflow>,
-  fallback: string | null,
+function useSessionScopedState<T>(sessionId: SessionId | null, initial: T) {
+  const [entry, setEntry] = useState<{ readonly sessionId: SessionId | null; readonly value: T }>({
+    sessionId,
+    value: initial,
+  })
+  const value = entry.sessionId === sessionId ? entry.value : initial
+  const setValue = (next: T) => setEntry({ sessionId, value: next })
+  return [value, setValue] as const
+}
+
+function canMutateDisplayedHunks(
+  selectionKind: 'all' | 'branch' | 'unstaged' | 'turn',
+  hasActiveHiveGroup: boolean,
+  automaticFellBackToWorkingTree: boolean,
 ) {
-  return workflow.vcsStatus?.changeRequest?.baseRef ?? fallback
+  if (selectionKind === 'unstaged') return true
+  return selectionKind === 'all' && !hasActiveHiveGroup && automaticFellBackToWorkingTree
 }
 
 export function useDiffPanelController(input: {
@@ -201,15 +138,26 @@ export function useDiffPanelController(input: {
   const baseRefChoices = useBaseRefChoices(repositoryPath)
   const turns = useSessionTurns(sessionId, refreshToken)
   const { fileNavigation, navigateToFile } = usePanelFileNavigation()
-  const [activeHiveGroupId, setActiveHiveGroupId] = useState<string | null>(null)
-  const [preferredBaseRef, setPreferredBaseRef] = useState<string | null>(null)
+  const [activeHiveGroupId, setActiveHiveGroupId] = useSessionScopedState<string | null>(
+    sessionId,
+    null,
+  )
+  const [preferredBaseRef, setPreferredBaseRef] = useSessionScopedState<string | null>(
+    sessionId,
+    null,
+  )
+  const [hiveRefreshNonce, setHiveRefreshNonce] = useState(0)
+  const primaryRunActive = useBackgroundRunStore((state) =>
+    sessionId !== null ? state.activeRunIds.has(sessionId) : false,
+  )
+  const refreshDiffRef = useRef<(path: WorkingPath) => Promise<void>>(() => Promise.resolve())
 
   const workflow = useDiffGitWorkflow({
     session,
     sessionId,
     workingPath,
     refreshToken,
-    refreshDiff: () => Promise.resolve(),
+    refreshDiff: (path) => refreshDiffRef.current(path),
     showToast,
   })
   const displayed = useDisplayedDiff({
@@ -217,8 +165,11 @@ export function useDiffPanelController(input: {
     workingPath,
     selection,
     refreshToken,
-    preferredBaseRef: resolvePreferredBaseRef(workflow, preferredBaseRef),
+    preferredBaseRef: workflow.vcsStatus?.changeRequest?.baseRef ?? preferredBaseRef,
   })
+  useEffect(() => {
+    refreshDiffRef.current = displayed.refreshDiff
+  }, [displayed.refreshDiff])
   const toolbar = useDiffPanelToolbarState(
     displayed.fileDiffs.length > AUTO_COLLAPSE_FILE_THRESHOLD,
   )
@@ -230,7 +181,7 @@ export function useDiffPanelController(input: {
     workingPath,
     currentBranch: workflow.git.status?.branch ?? null,
     primaryFiles: displayed.fileDiffs,
-    refreshToken,
+    refreshToken: refreshToken + hiveRefreshNonce,
   })
   if (hiveRollup.preferredBaseRef !== preferredBaseRef) {
     setPreferredBaseRef(hiveRollup.preferredBaseRef)
@@ -243,12 +194,14 @@ export function useDiffPanelController(input: {
     fallbackHasChanges: canMutateLocal && displayed.fileDiffs.length > 0,
     canMutateWorkingTree: canMutateLocal,
     refreshDiff: displayed.refreshDiff,
+    onExternalTreeMutated: () => setHiveRefreshNonce((count) => count + 1),
   })
   const activeContext = resolveActiveHiveContext({
     isAllScope: selection.kind === 'all',
     activeHiveGroupId,
     hiveRollup,
     workingPath,
+    primaryRunActive,
     vcsStatus: workflow.vcsStatus,
   })
   const inlineThreads = useInlineChangeRequestThreads({
@@ -257,10 +210,15 @@ export function useDiffPanelController(input: {
   })
   const { localFileActions, hunkActions } = buildDiffPanelLocalActions({
     canMutateLocal,
+    canMutateHunks: canMutateDisplayedHunks(
+      selection.kind,
+      activeContext.activeHiveGroup !== null,
+      displayed.automaticFellBackToWorkingTree,
+    ),
     activeWorkingPath: activeContext.activeWorkingPath,
     activeHiveGroup: activeContext.activeHiveGroup,
     activeWorktreeRunning: activeContext.activeWorktreeRunning,
-    gitStatus: gitActions.gitStatus,
+    gitStatus: resolveActiveGitStatus(activeContext, gitActions.gitStatus, hiveRollup),
     shownFiles: activeContext.activeHiveGroup?.files ?? displayed.fileDiffs,
     handlers: gitActions,
   })

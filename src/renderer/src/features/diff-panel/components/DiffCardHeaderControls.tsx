@@ -139,7 +139,7 @@ function ViewedToggleControl({
       {status === 'changed' ? (
         <span
           title="File changed since you marked it viewed"
-          className="rounded-sm bg-diff-stage-bg px-1 py-0.5 text-xs font-medium text-accent"
+          className="rounded-sm bg-bg-tertiary px-1 py-0.5 text-xs font-medium text-text-secondary"
         >
           Changed
         </span>

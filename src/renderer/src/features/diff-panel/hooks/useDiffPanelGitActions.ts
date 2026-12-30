@@ -12,6 +12,8 @@ interface UseDiffPanelGitActionsOptions {
   /** Working-tree mutations are only valid when showing the working tree or All scope. */
   readonly canMutateWorkingTree: boolean
   readonly refreshDiff: (workingPath: WorkingPath) => Promise<void>
+  /** Called when a mutation targets a Worker worktree outside the primary path. */
+  readonly onExternalTreeMutated?: (workingPath: WorkingPath) => void
 }
 
 export function useDiffPanelGitActions({
@@ -19,6 +21,7 @@ export function useDiffPanelGitActions({
   fallbackHasChanges,
   canMutateWorkingTree,
   refreshDiff,
+  onExternalTreeMutated,
 }: UseDiffPanelGitActionsOptions) {
   const [isActionRunning, setIsActionRunning] = useState(false)
   const currentWorkingPath = useRef(workingPath)
@@ -39,15 +42,21 @@ export function useDiffPanelGitActions({
     action: (path: WorkingPath) => Promise<GitWorkingTreeMutationResult>,
     fallbackError: string,
   ) {
+    const primaryAtStart = currentWorkingPath.current
     try {
       const result = await action(workingPathToMutate)
-      if (currentWorkingPath.current !== workingPathToMutate) return
+      if (currentWorkingPath.current !== primaryAtStart) return
       if (!result.ok && result.code === 'cancelled') return
-      await Promise.all([refreshGitStatus(workingPathToMutate), refreshDiff(workingPathToMutate)])
-      if (currentWorkingPath.current !== workingPathToMutate) return
+      const isPrimaryTarget = workingPathToMutate === primaryAtStart
+      await Promise.all([
+        refreshGitStatus(workingPathToMutate),
+        isPrimaryTarget ? refreshDiff(workingPathToMutate) : Promise.resolve(),
+      ])
+      if (!isPrimaryTarget) onExternalTreeMutated?.(workingPathToMutate)
+      if (currentWorkingPath.current !== primaryAtStart) return
       showToast(result.message, result.ok ? 'success' : 'error')
     } catch (error) {
-      if (currentWorkingPath.current !== workingPathToMutate) return
+      if (currentWorkingPath.current !== primaryAtStart) return
       showToast(ipcFailureMessage(error, fallbackError), 'error')
     }
   }

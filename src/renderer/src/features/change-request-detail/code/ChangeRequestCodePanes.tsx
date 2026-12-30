@@ -27,7 +27,6 @@ export interface CodePaneView {
   readonly ids: CodeTabIds
   readonly hideTests?: boolean
   readonly hideWhitespace?: boolean
-  readonly singleFileMode?: boolean
   readonly collapsedPaths?: ReadonlySet<string>
   readonly viewedCount?: number | null
   readonly viewedStatusOf?: (path: string) => 'unviewed' | 'viewed' | 'changed'

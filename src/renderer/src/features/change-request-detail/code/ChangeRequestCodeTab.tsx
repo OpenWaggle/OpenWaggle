@@ -73,7 +73,6 @@ function useCodeTabViewControls(
 ) {
   const [hideWhitespace, setHideWhitespace] = useState(false)
   const [hideTests, setHideTests] = useState(false)
-  const [singleFileMode, setSingleFileMode] = useState(false)
   const [collapsedPaths, setCollapsedPaths] = useState<ReadonlySet<string>>(() => new Set())
   const [allCollapsed, setAllCollapsed] = useState(false)
 
@@ -95,12 +94,10 @@ function useCodeTabViewControls(
   return {
     hideWhitespace,
     hideTests,
-    singleFileMode,
     allCollapsed,
     effectiveCollapsed,
     onToggleHideWhitespace: () => setHideWhitespace((value) => !value),
     onToggleHideTests: () => setHideTests((value) => !value),
-    onToggleSingleFileMode: () => setSingleFileMode((value) => !value),
     onToggleCollapseAll: () => {
       const nextCollapsed = !allCollapsed
       setAllCollapsed(nextCollapsed)
@@ -144,13 +141,14 @@ function buildCutShortNote(
 function buildRemoteThreadReview(
   inlineThreads: ReturnType<typeof useInlineChangeRequestThreads>,
   provider: SourceControlProviderId | null,
+  capabilities: ChangeRequestCapabilities,
 ) {
   if (inlineThreads.threads.length === 0) return null
   return {
     threads: inlineThreads.threads,
     changeRequestNoun: changeRequestShortNoun(provider),
-    canReply: inlineThreads.canReply,
-    canResolve: inlineThreads.canResolve,
+    canReply: inlineThreads.canReply && capabilities.threadReplies,
+    canResolve: inlineThreads.canResolve && capabilities.resolveThreads,
     onReplyToThread: inlineThreads.replyToThread,
     onToggleResolveThread: inlineThreads.toggleResolveThread,
   }
@@ -171,7 +169,11 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
   useReportCodePin(reads.pin)
   const focusAfterRender = useFocusAfterRender(ids, treeOpen, reads.pin)
   const review = useCodeReview(url, reads.pin, props.capabilities, reads.patches)
-  const inlineThreads = useInlineChangeRequestThreads({ url, headCommit: reads.pin })
+  const inlineThreads = useInlineChangeRequestThreads({
+    url,
+    headCommit: reads.pin,
+    loadDrafts: false,
+  })
   const viewControls = useCodeTabViewControls(reads.files, reads.selected?.path ?? null)
 
   const commentCounts = useMemo(() => {
@@ -246,13 +248,12 @@ function CodeTabBody(props: ChangeRequestCodeTabProps & { readonly words: CodeTa
               ids,
               hideTests: viewControls.hideTests,
               hideWhitespace: viewControls.hideWhitespace,
-              singleFileMode: viewControls.singleFileMode,
               collapsedPaths: viewControls.effectiveCollapsed,
               viewedCount: review.viewed.count,
               viewedStatusOf: (path) => review.viewed.statusOf(path),
               commentCountOf: (path) => commentCounts.get(path) ?? 0,
             }}
-            remoteReview={buildRemoteThreadReview(inlineThreads, provider)}
+            remoteReview={buildRemoteThreadReview(inlineThreads, provider, props.capabilities)}
             actions={{
               onFilterChange: setFilter,
               onOpenFile: (path) => {

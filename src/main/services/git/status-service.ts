@@ -59,7 +59,12 @@ export async function getGitStatus(projectPath: string) {
     untracked.numstat,
   )
   const changedFiles = buildChangedFiles(porcelain, numstat)
-  const branchChanges = await readBranchChangesStats(projectPath, branch, untracked.numstat)
+  const branchChanges = await readBranchChangesStats(
+    projectPath,
+    branch,
+    untracked.numstat,
+    results.submodules,
+  )
 
   return {
     branch,
@@ -77,9 +82,8 @@ export async function getGitStatus(projectPath: string) {
 }
 
 function gitStatusReadFailureMessage(stderr: string) {
-  const detail = stderr.trim()
-  return detail.length > 0
-    ? `Could not read the working tree: ${detail}`
+  return stderr.trim()
+    ? `Could not read the working tree: ${stderr.trim()}`
     : STATUS_READ_FAILED_MESSAGE
 }
 
@@ -214,6 +218,7 @@ async function loadGitStatusCommandResults(projectPath: string) {
     })),
     stagedNumstatResult,
     upstreamResult,
+    submodules,
   }
 }
 

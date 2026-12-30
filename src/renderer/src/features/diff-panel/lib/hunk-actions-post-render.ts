@@ -44,10 +44,63 @@ function makeActionButton(
   return button
 }
 
+function buildHunkButtons(
+  doc: Document,
+  filePath: string,
+  hunkIndex: number,
+  flags: { readonly stage: boolean; readonly unstage: boolean; readonly revert: boolean },
+  hunkActions: LocalHunkActionHandlers,
+) {
+  const container = doc.createElement('span')
+  container.setAttribute(HUNK_ACTIONS_ATTR, String(hunkIndex))
+  container.style.display = 'inline-flex'
+  container.style.alignItems = 'center'
+  container.style.gap = '4px'
+
+  if (flags.stage) {
+    container.append(
+      makeActionButton(doc, 'Stage', hunkActions.disabledReason, () =>
+        hunkActions.onStageHunk(filePath, hunkIndex),
+      ),
+    )
+  }
+  if (flags.unstage) {
+    container.append(
+      makeActionButton(doc, 'Unstage', hunkActions.disabledReason, () =>
+        hunkActions.onUnstageHunk(filePath, hunkIndex),
+      ),
+    )
+  }
+  if (flags.revert) {
+    container.append(
+      makeActionButton(doc, 'Revert', hunkActions.disabledReason, () =>
+        hunkActions.onRevertHunk(filePath, hunkIndex),
+      ),
+    )
+  }
+  return container
+}
+
+/**
+ * Pick the single visible `[data-content]` column for mounting per-section controls:
+ * in split view prefer the additions column so buttons render once (never duplicated in
+ * deletions or `[data-gutter]`); in unified view use the sole `[data-content]` column.
+ */
+function findPrimaryContentColumn(root: ShadowRoot) {
+  const splitAdditions = root.querySelector<HTMLElement>('[data-additions] [data-content]')
+  if (splitAdditions !== null) return splitAdditions
+  const contents = root.querySelectorAll<HTMLElement>('[data-content]')
+  return contents.item(contents.length - 1)
+}
+
 /**
  * Composes `cardHeaderCountsArranger` with per-section `Stage` / `Unstage` / `Revert` controls
- * mounted directly onto Pierre's rendered separator rows in the card shadow root (without
- * `unsafeCSS`, keeping Pierre on its fast block layout path).
+ * mounted onto Pierre's rendered hunk separators in the card shadow root (without `unsafeCSS`,
+ * keeping Pierre on its fast block layout path).
+ *
+ * Maps each rendered leading separator back to its exact index in `fileDiff.hunks` (accounting
+ * for `collapsedBefore === 0` line-1 hunks that omit a leading separator) and mounts line-1 hunk
+ * actions cleanly at top-right of the content column without shifting gutter alignment.
  *
  * Uses plain action labels ("Stage", "Unstage", "Revert") — never the word "hunk".
  */
@@ -73,50 +126,54 @@ export function diffCardPostRenderer(
     if (!hunkActions) return
 
     const filePath = context.item.fileDiff.name
-    const showStage = hunkActions.canStageFile(filePath)
-    const showUnstage = hunkActions.canUnstageFile(filePath)
-    const showRevert = hunkActions.canRevertFile(filePath)
-    if (!showStage && !showUnstage && !showRevert) return
+    const flags = {
+      stage: hunkActions.canStageFile(filePath),
+      unstage: hunkActions.canUnstageFile(filePath),
+      revert: hunkActions.canRevertFile(filePath),
+    }
+    if (!flags.stage && !flags.unstage && !flags.revert) return
 
-    const hunkCount = context.item.fileDiff.hunks.length
-    const separators = root.querySelectorAll<HTMLElement>(
-      '[data-separator]:not([data-separator-last]) [data-separator-content]',
+    const contentColumn = findPrimaryContentColumn(root)
+    if (contentColumn === null) return
+
+    const hunks = context.item.fileDiff.hunks
+    const separatorHunkIndices = hunks.flatMap((hunk, index) =>
+      hunk.collapsedBefore > 0 ? [index] : [],
     )
-    separators.forEach((content, hunkIndex) => {
-      if (hunkIndex >= hunkCount) return
+
+    const separators = contentColumn.querySelectorAll<HTMLElement>(
+      ':scope > [data-separator]:not([data-separator-last]) [data-separator-content]',
+    )
+    separators.forEach((content, separatorIndex) => {
+      const actualHunkIndex = separatorHunkIndices[separatorIndex]
+      if (actualHunkIndex === undefined) return
       content.style.display = 'flex'
       content.style.alignItems = 'center'
       content.style.width = '100%'
-      const container = root.ownerDocument.createElement('span')
-      container.setAttribute(HUNK_ACTIONS_ATTR, 'true')
-      container.style.display = 'inline-flex'
-      container.style.alignItems = 'center'
-      container.style.gap = '4px'
+      const container = buildHunkButtons(
+        root.ownerDocument,
+        filePath,
+        actualHunkIndex,
+        flags,
+        hunkActions,
+      )
       container.style.marginLeft = 'auto'
       container.style.paddingRight = '8px'
-
-      if (showStage) {
-        container.append(
-          makeActionButton(root.ownerDocument, 'Stage', hunkActions.disabledReason, () =>
-            hunkActions.onStageHunk(filePath, hunkIndex),
-          ),
-        )
-      }
-      if (showUnstage) {
-        container.append(
-          makeActionButton(root.ownerDocument, 'Unstage', hunkActions.disabledReason, () =>
-            hunkActions.onUnstageHunk(filePath, hunkIndex),
-          ),
-        )
-      }
-      if (showRevert) {
-        container.append(
-          makeActionButton(root.ownerDocument, 'Revert', hunkActions.disabledReason, () =>
-            hunkActions.onRevertHunk(filePath, hunkIndex),
-          ),
-        )
-      }
       content.append(container)
     })
+
+    // Hunk 0 starting at line 1 emits no leading separator in Pierre (`collapsedBefore === 0`).
+    // Anchor its controls at top-right of `[data-content]` so line alignment with `[data-gutter]`
+    // stays untouched while still giving hunk 0 exact Stage / Unstage / Revert actions.
+    const firstHunk = hunks[0]
+    if (firstHunk?.collapsedBefore === 0) {
+      contentColumn.style.position = 'relative'
+      const overlay = buildHunkButtons(root.ownerDocument, filePath, 0, flags, hunkActions)
+      overlay.style.position = 'absolute'
+      overlay.style.top = '4px'
+      overlay.style.right = '8px'
+      overlay.style.zIndex = '2'
+      contentColumn.append(overlay)
+    }
   }
 }

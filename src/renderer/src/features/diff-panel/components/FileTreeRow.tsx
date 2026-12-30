@@ -49,6 +49,8 @@ function handleRowKeyDown(
   filePath: string,
   onFileClick: (path: string) => void,
 ) {
+  // Never intercept Enter/Space from nested action buttons (Stage / Unstage / Revert).
+  if (event.target !== event.currentTarget) return
   libraryOnKeyDown?.(event)
   if (!isFolder && (event.key === 'Enter' || event.key === ' ')) {
     event.preventDefault()

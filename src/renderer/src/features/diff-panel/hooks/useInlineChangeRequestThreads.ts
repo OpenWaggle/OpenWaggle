@@ -84,8 +84,10 @@ export function useInlineChangeRequestThreads(input: {
   readonly url: string | null
   readonly headCommit?: string | null
   readonly refreshToken?: number
+  /** Set false when the caller (e.g. ChangeRequestCodeTab) already loads review drafts separately. */
+  readonly loadDrafts?: boolean
 }) {
-  const { url, headCommit: providedHeadCommit = null, refreshToken = 0 } = input
+  const { url, headCommit: providedHeadCommit = null, refreshToken = 0, loadDrafts = true } = input
   const [loaded, setLoaded] = useState<LoadedUrlState>(EMPTY_LOADED)
   const [reloadCounter, setReloadCounter] = useState(0)
   const requestIdRef = useRef(0)
@@ -133,7 +135,7 @@ export function useInlineChangeRequestThreads(input: {
         .catch(() => undefined)
     }
 
-    if ('changeRequestReviewDraft' in api) {
+    if (loadDrafts && 'changeRequestReviewDraft' in api) {
       void api
         .changeRequestReviewDraft({ url }, { op: 'read', headCommit: providedHeadCommit })
         .then((result) => {
@@ -152,7 +154,7 @@ export function useInlineChangeRequestThreads(input: {
     return () => {
       cancelled = true
     }
-  }, [url, providedHeadCommit, refreshToken, reloadCounter])
+  }, [url, providedHeadCommit, refreshToken, reloadCounter, loadDrafts])
 
   const replyToThread = useCallback(
     async (threadId: string, body: string) => {

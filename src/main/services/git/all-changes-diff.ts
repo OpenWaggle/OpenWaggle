@@ -1,5 +1,5 @@
 import type { GitChangeStats, GitDiffResult } from '@shared/types/git'
-import { resolveDefaultBranchRevision } from './default-ref'
+import { resolveDefaultBranchRevision, resolveLocalDefaultBranchRevision } from './default-ref'
 import { isGitRepository, runGit } from './shared'
 import { GIT_RAW_PATHS, NUMSTAT_OPTIONS } from './status-constants'
 import { type LineStats, parseNumstat } from './status-parse'
@@ -82,33 +82,50 @@ export async function getGitAllChangesDiff(projectPath: string, baseRef: string)
 }
 
 /**
- * Combined branch + working-tree stats relative to the default branch merge-base, computed only
- * when HEAD has diverged from the default branch so Header and Session Summary match Changes `All`.
+ * Combined branch + working-tree stats relative to the local default branch merge-base, computed
+ * offline whenever HEAD has diverged from the default ref so Header and Session Summary match
+ * Changes `All` without blocking `getGitStatus` on network calls.
  */
 export async function readBranchChangesStats(
   projectPath: string,
   branch: string,
   untrackedNumstat: ReadonlyMap<string, LineStats>,
+  submodules: readonly string[] = [],
 ) {
   if (branch === 'unknown') return undefined
-  const defaultRef = await resolveDefaultBranchRevision(projectPath)
+  const defaultRef = await resolveLocalDefaultBranchRevision(projectPath)
   if (!defaultRef) return undefined
-  const normalizedDefault = defaultRef.replace(/^origin\//u, '')
-  if (branch === defaultRef || branch === normalizedDefault) return undefined
 
   const resolvedBase = await resolveMergeBaseAgainstHead(projectPath, defaultRef)
   if (!resolvedBase.ok || resolvedBase.mergeBase === null) return undefined
 
   const numstatResult = await runGit(
     projectPath,
-    [...GIT_RAW_PATHS, 'diff', '--no-relative', ...NUMSTAT_OPTIONS, resolvedBase.mergeBase, '--'],
+    [
+      ...GIT_RAW_PATHS,
+      ...submodules,
+      'diff',
+      '--no-relative',
+      ...NUMSTAT_OPTIONS,
+      resolvedBase.mergeBase,
+      '--',
+    ],
     numstatRead(true),
   )
   if (numstatResult.code !== 0) return undefined
 
   const statsByPath = new Map(parseNumstat(numstatResult.stdout))
   for (const [filePath, stats] of untrackedNumstat) {
-    if (!statsByPath.has(filePath)) statsByPath.set(filePath, stats)
+    const existing = statsByPath.get(filePath)
+    statsByPath.set(
+      filePath,
+      existing === undefined
+        ? stats
+        : {
+            additions: existing.additions + stats.additions,
+            deletions: existing.deletions + stats.deletions,
+          },
+    )
   }
   let additions = 0
   let deletions = 0

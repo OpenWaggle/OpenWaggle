@@ -128,13 +128,16 @@ function buildPrimaryLocalSource(
     primaryLinks[0] ??
     null
   if (matchedCr !== null) claimedCrKeys.add(matchedCr.key)
+  const primaryRunning =
+    input.primarySessionId !== null &&
+    input.isSessionRunning?.(String(input.primarySessionId)) === true
   const source: MutableLocalSource = {
     id: `local:${input.primaryWorkingPath}`,
     label: input.primaryTitle || 'Current session',
     workingPath: input.primaryWorkingPath,
     branch: input.primaryBranch,
     isPrimary: true,
-    hasRunningWorker: false,
+    hasRunningWorker: primaryRunning,
     changeRequest: matchedCr,
   }
   return source

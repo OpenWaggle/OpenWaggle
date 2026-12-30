@@ -47,9 +47,10 @@ export function useViewedFiles(
   /** The last change of each file the person made. */
   const latest = useRef(new Map<string, number>())
 
-  const patchHashOf = (path: string) => {
+  /** Null when the file's patch has not been lazily fetched yet; string hash once loaded. */
+  const loadedPatchHashOf = (path: string) => {
     const patch = patches?.get(path)
-    return patch ? hashPatch(patch.patch) : ''
+    return patch === undefined ? null : hashPatch(patch.patch)
   }
 
   /** The person's change while it runs, and after it until a newer read shows the host's mark. */
@@ -60,19 +61,23 @@ export function useViewedFiles(
     return superseded ? undefined : change
   }
 
+  const localStatusOf = (path: string) => {
+    const entry = localEntries[viewedEntryKey(url, path)]
+    if (entry === undefined) return 'unviewed' as const
+    const loadedHash = loadedPatchHashOf(path)
+    // Preserve 'viewed' while the patch is still unloaded or if marked viewed before patch arrival.
+    if (loadedHash === null || entry.patchHash === '') return 'viewed' as const
+    return localViewedStatus(entry, loadedHash)
+  }
+
   const viewed = (path: string) => {
-    if (!onHost) {
-      const entry = localEntries[viewedEntryKey(url, path)]
-      return localViewedStatus(entry, patchHashOf(path)) === 'viewed'
-    }
+    if (!onHost) return localStatusOf(path) === 'viewed'
     if (marks === null) return null
     return changeOf(path)?.viewed ?? viewedOf(marks, path)
   }
 
   const statusOf = (path: string) => {
-    if (!onHost) {
-      return localViewedStatus(localEntries[viewedEntryKey(url, path)], patchHashOf(path))
-    }
+    if (!onHost) return localStatusOf(path)
     return viewed(path) === true ? ('viewed' as const) : ('unviewed' as const)
   }
 
@@ -86,7 +91,7 @@ export function useViewedFiles(
 
   const toggle = (path: string, next: boolean) => {
     if (!onHost) {
-      setLocalViewed(url, path, patchHashOf(path), next)
+      setLocalViewed(url, path, loadedPatchHashOf(path) ?? '', next)
       return
     }
     sequence.current += 1
@@ -105,7 +110,8 @@ export function useViewedFiles(
   const localCount = Object.entries(localEntries).filter(([key, entry]) => {
     if (!key.startsWith(localPrefix)) return false
     const path = key.slice(localPrefix.length)
-    return entry.patchHash === patchHashOf(path)
+    const loadedHash = loadedPatchHashOf(path)
+    return loadedHash === null || entry.patchHash === '' || entry.patchHash === loadedHash
   }).length
 
   const paths = marks === null ? [] : new Set([...marks.byPath.keys(), ...changes.keys()])

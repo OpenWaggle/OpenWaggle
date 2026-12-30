@@ -16,33 +16,51 @@ function normalizeWhitespace(line: string) {
   return line.replace(/\s+/gu, '')
 }
 
+function blockMatchesWithoutWhitespace(removed: readonly string[], added: readonly string[]) {
+  return removed.join('\n') === added.join('\n')
+}
+
 /**
- * True when every hunk in `patch` changes only whitespace (added and removed lines match once
- * whitespace is stripped). Header-only / omitted diffs return false so they are never hidden.
+ * True when every contiguous `-`/`+` edit block inside every hunk changes only whitespace.
+ * Comparing block-by-block prevents moving code across hunks from being hidden as whitespace-only,
+ * and inside hunks `+++`/`---` content lines (e.g. YAML `---` or `+++i`) are treated as real edits.
  */
 export function isWhitespaceOnlyDiff(patch: string) {
   const lines = patch.split('\n')
-  const removed: string[] = []
-  const added: string[] = []
+  let removed: string[] = []
+  let added: string[] = []
   let inHunk = false
+  let sawAnyEdit = false
+
+  const flushBlock = () => {
+    if (removed.length === 0 && added.length === 0) return true
+    sawAnyEdit = true
+    const matches = blockMatchesWithoutWhitespace(removed, added)
+    removed = []
+    added = []
+    return matches
+  }
 
   for (const line of lines) {
     if (HUNK_HEADER_LINE.test(line)) {
+      if (!flushBlock()) return false
       inHunk = true
       continue
     }
     if (!inHunk) continue
-    if (line.startsWith('+') && !line.startsWith('+++')) {
+    if (line.startsWith('+')) {
       added.push(normalizeWhitespace(line.slice(1)))
       continue
     }
-    if (line.startsWith('-') && !line.startsWith('---')) {
+    if (line.startsWith('-')) {
       removed.push(normalizeWhitespace(line.slice(1)))
+      continue
     }
+    if (!flushBlock()) return false
   }
 
-  if (added.length === 0 && removed.length === 0) return false
-  return added.join('\n') === removed.join('\n')
+  if (!flushBlock()) return false
+  return sawAnyEdit
 }
 
 export interface DiffFilterOptions {

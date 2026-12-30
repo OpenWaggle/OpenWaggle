@@ -107,7 +107,7 @@ export function FileTreeRowExtras({
   const actionState = localFileActions?.actionStateOf(filePath) ?? null
 
   return (
-    <span className="ml-auto flex shrink-0 items-center gap-1">
+    <span className="flex shrink-0 items-center gap-1">
       {actionState && localFileActions ? (
         <RowHoverActions
           filePath={filePath}
@@ -118,7 +118,7 @@ export function FileTreeRowExtras({
       {commentCount > 0 ? (
         <span
           title={`${String(commentCount)} review comment${commentCount === 1 ? '' : 's'}`}
-          className="inline-flex items-center gap-0.5 text-xs tabular-nums text-accent"
+          className="inline-flex items-center gap-0.5 text-xs tabular-nums text-text-tertiary"
         >
           <MessageSquare className="size-2.5" aria-hidden="true" />
           <span>{commentCount}</span>

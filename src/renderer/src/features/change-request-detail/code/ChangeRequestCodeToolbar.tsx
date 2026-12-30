@@ -15,8 +15,6 @@ interface CodeToolbarProps {
     readonly onToggleHideWhitespace: () => void
     readonly hideTests: boolean
     readonly onToggleHideTests: () => void
-    readonly singleFileMode: boolean
-    readonly onToggleSingleFileMode: () => void
     readonly allCollapsed: boolean
     readonly onToggleCollapseAll: () => void
   }

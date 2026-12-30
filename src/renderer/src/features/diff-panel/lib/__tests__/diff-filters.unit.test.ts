@@ -56,6 +56,31 @@ describe('diff filters and patch helpers', () => {
     expect(isWhitespaceOnlyDiff('diff --git a/bin.png b/bin.png\nBinary files differ\n')).toBe(
       false,
     )
+
+    // Moving a line between two hunks is a real logic change, never whitespace-only.
+    const movedAcrossHunks = [
+      'diff --git a/src/a.ts b/src/a.ts',
+      '--- a/src/a.ts',
+      '+++ b/src/a.ts',
+      '@@ -1,2 +1,1 @@',
+      '-return early()',
+      ' const keep = 1',
+      '@@ -10,1 +9,2 @@',
+      ' const after = 2',
+      '+return early()',
+    ].join('\n')
+    expect(isWhitespaceOnlyDiff(movedAcrossHunks)).toBe(false)
+
+    // Content lines starting with +++ / --- inside a hunk (e.g. YAML frontmatter) count as edits.
+    const yamlSeparatorEdit = [
+      'diff --git a/doc.md b/doc.md',
+      '--- a/doc.md',
+      '+++ b/doc.md',
+      '@@ -1,1 +1,2 @@',
+      '+---',
+      ' title: hi',
+    ].join('\n')
+    expect(isWhitespaceOnlyDiff(yamlSeparatorEdit)).toBe(false)
   })
 
   it('filters files by query, test toggle, and whitespace toggle', () => {
