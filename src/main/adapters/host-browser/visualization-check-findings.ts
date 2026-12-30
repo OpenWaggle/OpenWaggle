@@ -5,6 +5,10 @@ import type {
 } from '@shared/types/inline-visualization'
 import type { VisualizationCheckFinding } from '@shared/types/inline-visualization-check'
 import { visualizationDocumentContentLineOffset } from '../../inline-visualization-frame-document'
+import type {
+  VisualizationEdgeProximity,
+  VisualizationHorizontalTextOverflow,
+} from './visualization-check-page-functions'
 import type { RenderedVisualization } from './visualization-check-render'
 
 /**
@@ -88,7 +92,7 @@ const END_MESSAGES = {
   'protocol-lost':
     'The frame stopped speaking the host protocol (a message under another capability), so the host ends it. Do not replace the document or post to window.parent yourself.',
   unresponsive:
-    'The frame did not answer the host within about ten seconds (no ready message, or an unanswered heartbeat), so the host ends it. Something blocks the main thread for that long: an endless loop, a huge synchronous computation or a script that never lets the page finish parsing. Do the work in chunks, in a worker, or on demand.',
+    'The frame did not answer the host within about ten seconds (no ready message, or an unanswered heartbeat), so it stops responding to input while staying mounted with whatever it last painted. Something blocks the main thread for that long: an endless loop, a huge synchronous computation or a script that never lets the page finish parsing. Do the work in chunks, in a worker, or on demand.',
 } as const satisfies Record<InlineVisualizationFrameEndReason, string>
 
 export function frameEndFinding(reason: InlineVisualizationFrameEndReason) {
@@ -209,7 +213,97 @@ export function firstFrameEnd(renders: readonly RenderedVisualization[]) {
   return null
 }
 
-/** Frame-level findings (end reason, source read error, blank render) across all renders. */
+function formattedWidths(widths: readonly number[]) {
+  return [...new Set(widths)]
+    .toSorted((left, right) => left - right)
+    .map((w) => `${String(w)}px`)
+    .join(', ')
+}
+
+/**
+ * Visible text or controls within a few pixels of a bordered or filled container's edge is a
+ * warning: inline visualizations render borderless in the transcript, so hitting this means a
+ * card or panel inside the fragment lacks inner padding. Warning rather than failure so intentional
+ * tight layouts do not trigger automatic Host fix loops while still giving the agent a clear fix.
+ */
+export function edgeProximityFinding(
+  hits: readonly { readonly width: number; readonly proximity: VisualizationEdgeProximity }[],
+) {
+  const worst = hits.reduce<(typeof hits)[number] | null>(
+    (best, entry) =>
+      best === null || entry.proximity.distancePx < best.proximity.distancePx ? entry : best,
+    null,
+  )
+  if (worst === null) return null
+  const widths = formattedWidths(hits.map((hit) => hit.width))
+  const { distancePx, edge } = worst.proximity
+  return {
+    severity: 'warning',
+    code: 'content-near-edge',
+    message: `Visible text or controls sit ${String(distancePx)}px from a container's ${edge} edge at ${widths}. Add inner padding (at least 12px to 16px, or use .card) so content never touches a visible border or filled surface edge.`,
+  } satisfies VisualizationCheckFinding
+}
+
+/**
+ * Horizontally overflowing or clipped text is a failure: clipped text is unreadable to the person,
+ * is never intentional outside a horizontal scroll box or text-overflow: ellipsis, and has a
+ * deterministic layout fix.
+ */
+export function horizontalTextOverflowFinding(
+  hits: readonly {
+    readonly width: number
+    readonly overflow: VisualizationHorizontalTextOverflow
+  }[],
+) {
+  const worst = hits.reduce<(typeof hits)[number] | null>(
+    (best, entry) =>
+      best === null || entry.overflow.overflowPx > best.overflow.overflowPx ? entry : best,
+    null,
+  )
+  if (worst === null) return null
+  const widths = formattedWidths(hits.map((hit) => hit.width))
+  const { kind, overflowPx, sample } = worst.overflow
+  return {
+    severity: 'failure',
+    code: 'horizontal-text-overflow',
+    message:
+      kind === 'clipped'
+        ? `Text ("${sample}") is clipped horizontally by ${String(overflowPx)}px at ${widths}. Allow wrapping, add min-width: 0 on flex or grid children, wrap wide tables in .table-responsive (overflow-x: auto), or shorten labels so all text stays readable.`
+        : `Text ("${sample}") overflows the frame horizontally by ${String(overflowPx)}px at ${widths}. Use fluid widths, stack or wrap content at narrow widths, and wrap wide tables in .table-responsive (overflow-x: auto).`,
+  } satisfies VisualizationCheckFinding
+}
+
+function layoutFindings(renders: readonly RenderedVisualization[]) {
+  const findings: VisualizationCheckFinding[] = []
+  const edgeHits = renders.flatMap((rendered) =>
+    rendered.probe?.edgeProximity
+      ? [{ width: rendered.width, proximity: rendered.probe.edgeProximity }]
+      : [],
+  )
+  const edgeFinding = edgeProximityFinding(edgeHits)
+  if (edgeFinding !== null) findings.push(edgeFinding)
+  const overflowHits = renders.flatMap((rendered) =>
+    rendered.probe?.horizontalTextOverflow
+      ? [{ width: rendered.width, overflow: rendered.probe.horizontalTextOverflow }]
+      : [],
+  )
+  const overflowFinding = horizontalTextOverflowFinding(overflowHits)
+  if (overflowFinding !== null) findings.push(overflowFinding)
+  return findings
+}
+
+function firstBlankFinding(renders: readonly RenderedVisualization[]) {
+  for (const rendered of renders) {
+    const finding = blankFinding(
+      Math.ceil(rendered.snapshot?.height ?? rendered.probe?.scrollHeight ?? 0),
+      rendered.probe?.painted ?? false,
+    )
+    if (finding !== null) return finding
+  }
+  return null
+}
+
+/** Frame-level findings (end reason, source read error, blank render, layout polish) across renders. */
 export function renderedFindings(renders: readonly RenderedVisualization[]) {
   const findings: VisualizationCheckFinding[] = []
   const ended = firstFrameEnd(renders)
@@ -218,16 +312,12 @@ export function renderedFindings(renders: readonly RenderedVisualization[]) {
     ?.sourceError
   if (sourceError) findings.push(sourceErrorFinding(sourceError))
   if (ended === null) {
-    for (const rendered of renders) {
-      const finding = blankFinding(
-        Math.ceil(rendered.snapshot?.height ?? rendered.probe?.scrollHeight ?? 0),
-        rendered.probe?.painted ?? false,
-      )
-      if (finding !== null) {
-        findings.push(finding)
-        break
-      }
+    const blank = firstBlankFinding(renders)
+    if (blank !== null) {
+      findings.push(blank)
+      return findings
     }
+    findings.push(...layoutFindings(renders))
   }
   return findings
 }

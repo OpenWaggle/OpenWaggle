@@ -7,12 +7,10 @@ import {
   unknownField,
 } from '@shared/schema'
 import type { SessionId } from '@shared/types/brand'
-import type {
-  InlineVisualizationFrameEndReason,
-  InlineVisualizationFrameError,
-} from '@shared/types/inline-visualization'
+import type { InlineVisualizationFrameError } from '@shared/types/inline-visualization'
 import type { JsonValue } from '@shared/types/json'
 import { decodeInlineVisualizationState } from '../state/inline-visualization-state'
+import type { InlineVisualizationReplaceEndReason } from './inline-visualization-frame-controls'
 import {
   openBrokeredVisualizationLink,
   saveBrokeredVisualizationDownload,
@@ -47,16 +45,14 @@ interface FrameMessageContext {
   readonly onReady: () => void
   /** Any message the runtime authenticated: the frame is still running. */
   readonly onAlive: () => void
-  readonly endFrame: (reason: InlineVisualizationFrameEndReason) => void
+  readonly endFrame: (reason: InlineVisualizationReplaceEndReason) => void
   readonly flushStateChange: () => void
   readonly sendTheme: () => void
   readonly postToFrame: (message: FollowUpResultMessage) => void
   /** The host could not read the visualization's source. */
   readonly onSourceUnavailable: (reason: string) => void
-  /** An error the frame reported. It never ends the frame. */
+  /** An error the frame reported. It never ends the frame and is never shown in the transcript. */
   readonly onFrameError: (error: InlineVisualizationFrameError) => void
-  /** More of the same errors, counted by the runtime instead of posted. */
-  readonly onErrorRepeats: (count: number) => void
   readonly setHeight: (height: number) => void
   readonly onDismiss: () => void
   readonly scheduleStateChange: (state: JsonValue | null) => void
@@ -230,10 +226,8 @@ function handleBrokeredMessage(message: BrokeredMessage, context: FrameMessageCo
     .with(`${MESSAGE_PREFIX}frame-error`, (error) => {
       context.onFrameError(frameError(error))
     })
-    .with(`${MESSAGE_PREFIX}error-repeats`, (repeats) => {
-      if (Number.isInteger(repeats.count) && repeats.count > 0) {
-        context.onErrorRepeats(repeats.count)
-      }
+    .with(`${MESSAGE_PREFIX}error-repeats`, () => {
+      // Repeats are counted by the runtime to cap traffic; nothing in the transcript shows them.
     })
     .with(`${MESSAGE_PREFIX}resize`, (resize) => {
       const height = boundedVisualizationHeight(resize.height)

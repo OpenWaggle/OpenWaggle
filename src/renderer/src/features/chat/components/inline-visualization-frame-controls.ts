@@ -9,8 +9,6 @@ import { createStateCoalescer } from './inline-visualization-frame-state-coalesc
 import { createHeightFollower } from './inline-visualization-height-follower'
 
 export const DEFAULT_VISUALIZATION_HEIGHT = 320
-/** The host keeps this many distinct errors for the badge; the runtime posts no more than 20. */
-const MAX_KEPT_ERRORS = 20
 
 const SOURCE_UNAVAILABLE_REASONS = [
   'invalid-path',
@@ -24,19 +22,11 @@ function sourceUnavailableReason(reason: string) {
   return SOURCE_UNAVAILABLE_REASONS.find((known) => known === reason) ?? 'read-failed'
 }
 
-export interface LoggedInlineVisualizationFrameError {
-  /** Grows with every error and repeat the frame reported, so it names this entry for a list key. */
-  readonly id: number
-  readonly error: InlineVisualizationFrameError
-}
-
-/** What a frame reported without ending: the distinct errors, and how many happened in all. */
-export interface InlineVisualizationFrameErrorLog {
-  readonly count: number
-  readonly errors: readonly LoggedInlineVisualizationFrameError[]
-}
-
-export const EMPTY_FRAME_ERROR_LOG: InlineVisualizationFrameErrorLog = { count: 0, errors: [] }
+/** Reasons that still replace the frame with the fallback card (ADR 0111). */
+export type InlineVisualizationReplaceEndReason = Exclude<
+  InlineVisualizationFrameEndReason,
+  'unresponsive'
+>
 
 /** What the frame's controls read when they run: the latest render's, never one captured earlier. */
 export interface FrameCallbacks {
@@ -48,9 +38,6 @@ export interface FrameCallbacks {
 
 interface FrameControlSetters {
   readonly setErrorReason: (reason: string | null) => void
-  readonly setErrorLog: (
-    update: (log: InlineVisualizationFrameErrorLog) => InlineVisualizationFrameErrorLog,
-  ) => void
   readonly setHeight: (height: number) => void
 }
 
@@ -68,22 +55,36 @@ export function createFrameControls(
 ) {
   let callbacks = initial
   let ended = false
+  let unresponsive = false
   let loaded = false
   const follower = createHeightFollower(DEFAULT_VISUALIZATION_HEIGHT, setters.setHeight)
   const state = createStateCoalescer((next) => {
     callbacks.onStateChange(next)
   })
   const liveness = createFrameLiveness(() => {
-    endFrame('unresponsive')
+    markUnresponsive()
   })
   const stop = () => {
     liveness.stop()
     state.clear()
   }
-  /** Only the first reason counts: a frame is ended once. */
-  function endFrame(reason: InlineVisualizationFrameEndReason) {
+  /**
+   * A hung frame stays mounted with whatever it last painted and shows no extra chrome (ADR 0111).
+   * Flush its latest state and measure the `unresponsive` outcome silently.
+   */
+  function markUnresponsive() {
+    if (ended || unresponsive) return
+    unresponsive = true
+    state.flush()
+    stop()
+    reportInlineVisualizationDiagnostics({ kind: 'ended', instanceId, reason: 'unresponsive' })
+    callbacks.onUnavailable('unresponsive')
+  }
+  /** Only the first replacing reason counts: navigation away and protocol loss replace the frame. */
+  function endFrame(reason: InlineVisualizationReplaceEndReason) {
     if (ended) return
     ended = true
+    unresponsive = false
     // What the visualization last reported is kept: Retry restores it (ADR 0111).
     state.flush()
     stop()
@@ -104,19 +105,20 @@ export function createFrameControls(
     begin: () => {
       stop()
       ended = false
+      unresponsive = false
       loaded = false
-      setters.setErrorLog(() => EMPTY_FRAME_ERROR_LOG)
       liveness.begin(callbacks.registrationId !== null)
     },
     /** The frame could not be reached at all. */
     unreachable: () => {
-      endFrame('unresponsive')
+      markUnresponsive()
     },
     endFrame,
     /** The host could not read the source: the frame shows why instead of a visualization. */
     sourceUnavailable: (reason: string) => {
       if (ended) return
       ended = true
+      unresponsive = false
       stop()
       setters.setErrorReason(reason)
       reportInlineVisualizationDiagnostics({
@@ -140,14 +142,7 @@ export function createFrameControls(
       loaded = true
     },
     errorReported: (error: InlineVisualizationFrameError) => {
-      setters.setErrorLog((log) => ({
-        count: log.count + 1,
-        errors: [...log.errors, { id: log.count + 1, error }].slice(-MAX_KEPT_ERRORS),
-      }))
       reportInlineVisualizationDiagnostics({ kind: 'error', instanceId, error })
-    },
-    errorRepeated: (count: number) => {
-      setters.setErrorLog((log) => ({ ...log, count: log.count + count }))
     },
     reportHeight: follower.report,
     resetHeight: () => {

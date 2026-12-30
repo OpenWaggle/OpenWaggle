@@ -22,12 +22,18 @@ export function useInlineVisualizationRecovery(input: {
   const { sessionId, sourcePath, instanceId, registrationFailed, unpin, releaseRegistration } =
     input
   const [hasSavedState, setHasSavedState] = useState(false)
-  const handleUnavailable = useCallback(() => {
-    clearInlineVisualizationState(instanceId)
-    setHasSavedState(retainedInlineVisualizationState(sessionId, sourcePath) !== null)
-    unpin()
-    releaseRegistration()
-  }, [instanceId, releaseRegistration, sessionId, sourcePath, unpin])
+  const handleUnavailable = useCallback(
+    (reason: string) => {
+      clearInlineVisualizationState(instanceId)
+      setHasSavedState(retainedInlineVisualizationState(sessionId, sourcePath) !== null)
+      // A hung frame stays mounted and pinned with its last paint; only replacing ends release it.
+      if (reason !== 'unresponsive') {
+        unpin()
+        releaseRegistration()
+      }
+    },
+    [instanceId, releaseRegistration, sessionId, sourcePath, unpin],
+  )
   // An unavailable frame must stop contributing context in the same commit as its error UI,
   // before a user action can read the failed visualization state.
   useLayoutEffect(() => {

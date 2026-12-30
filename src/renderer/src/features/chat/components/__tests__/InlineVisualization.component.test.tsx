@@ -82,6 +82,15 @@ describe('InlineVisualization', () => {
     expect(frameUrl.href).not.toContain(sessionId)
     expect(frameUrl.href).not.toContain(sourcePath)
     expect(frame).toHaveAttribute('data-visualization-mode', 'wide')
+    fireEvent.click(screen.getByRole('button', { name: 'Open visualization in browser' }))
+    expect(apiMock.saveInlineVisualizationDownload).toHaveBeenCalledWith({
+      openInBrowser: {
+        sessionId,
+        sourcePath,
+        title: 'Latency map',
+        theme: expect.stringMatching(/^(?:light|dark)$/u),
+      },
+    })
     fireEvent.click(screen.getByRole('button', { name: 'Expand visualization' }))
     expect(screen.getByRole('button', { name: 'Close expanded visualization' })).toBeInTheDocument()
     expect(frame).toBeInTheDocument()

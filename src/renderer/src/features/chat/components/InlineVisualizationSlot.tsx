@@ -1,7 +1,6 @@
 import type { SessionId } from '@shared/types/brand'
 import type { InlineVisualizationReference } from '@shared/types/inline-visualization'
 import { lazy, Suspense } from 'react'
-import { cn } from '@/shared/lib/cn'
 import { useChatStore } from '../state/chat-store'
 
 const LazyInlineVisualization = lazy(async () => {
@@ -39,10 +38,7 @@ export function InlineVisualizationSlot({
         <section
           aria-label={title}
           data-visualization-path={reference.path}
-          className={cn(
-            'inline-visualization-surface relative left-1/2 mx-0 my-3 -translate-x-1/2 overflow-hidden rounded-lg border border-border bg-bg-secondary p-0 text-text-primary',
-            reference.mode === 'wide' && 'inline-visualization-wide',
-          )}
+          className="my-3 w-full overflow-hidden rounded-lg border border-border bg-bg-secondary p-0 text-text-primary"
         >
           <div role="status" className="flex min-h-40 items-center p-4 text-sm text-text-tertiary">
             Loading visualization…

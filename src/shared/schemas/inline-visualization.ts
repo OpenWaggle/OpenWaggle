@@ -10,6 +10,7 @@ import type {
   InlineVisualizationDownloadInput,
   InlineVisualizationFrameRegisterInput,
   InlineVisualizationFrameUnregisterInput,
+  InlineVisualizationOpenInBrowserInput,
   InlineVisualizationOutcomeInput,
   InlineVisualizationReadResult,
 } from '@shared/types/inline-visualization'
@@ -49,6 +50,30 @@ export const inlineVisualizationDownloadInputSchema: Schema.Codec<InlineVisualiz
     mimeType: Schema.String,
     base64Data: Schema.String,
   })
+
+const inlineVisualizationOpenInBrowserInputSchema: Schema.Codec<InlineVisualizationOpenInBrowserInput> =
+  Schema.Struct({
+    openInBrowser: Schema.Struct({
+      sessionId: Schema.String.pipe(
+        Schema.check(SchemaCheck.maxLength(MAX_INLINE_VISUALIZATION_OUTCOME_IDENTIFIER_LENGTH)),
+      ),
+      sourcePath: Schema.String.pipe(
+        Schema.check(SchemaCheck.maxLength(MAX_INLINE_VISUALIZATION_PATH_LENGTH)),
+      ),
+      title: Schema.String.pipe(
+        Schema.check(SchemaCheck.maxLength(MAX_INLINE_VISUALIZATION_OUTCOME_TEXT_LENGTH)),
+      ),
+      theme: Schema.Literals(['light', 'dark']),
+    }),
+  })
+
+/** Decodes `visualizations:save-download`: either a file download or an explicit Open in browser request. */
+export function decodeInlineVisualizationSaveOrOpenInput(input: unknown) {
+  const isOpen = typeof input === 'object' && input !== null && 'openInBrowser' in input
+  return isOpen
+    ? safeDecodeUnknown(inlineVisualizationOpenInBrowserInputSchema, input)
+    : safeDecodeUnknown(inlineVisualizationDownloadInputSchema, input)
+}
 
 function boundedText(max: number) {
   return Schema.String.pipe(Schema.check(SchemaCheck.maxLength(max)))

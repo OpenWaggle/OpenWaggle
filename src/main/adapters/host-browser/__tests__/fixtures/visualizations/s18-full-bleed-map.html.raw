@@ -1,0 +1,7 @@
+<div id="s18" data-full-bleed style="position:relative">
+  <svg viewBox="0 0 360 180" width="100%" role="img" aria-label="Full-bleed region map">
+    <rect x="0" y="0" width="360" height="180" fill="var(--card)" />
+    <path d="M40 120 L130 50 L240 70 L320 130 L180 155 Z" fill="var(--viz-series-1)" opacity="0.7" />
+  </svg>
+  <div style="padding:12px 16px"><span class="text-small">Full-bleed map with inset caption</span></div>
+</div>

@@ -2,7 +2,7 @@
 
 Read this for any map or geographic data. Network rules are the core skill's: any public `https:` origin, `fetch` allowed for public data, never a local or private address. `visualize_preview` reports a failed or refused request and a blank result.
 
-- Let the map dominate. Use at most one compact selection or detail area and only requested controls.
+- Let the map dominate, filling the transcript width cleanly with no extra outer frame. Keep any overlaid legend, callout, or control inset inside its container. Use at most one compact selection or detail area and only requested controls.
 - Always project published GeoJSON or TopoJSON and sourced longitude/latitude with `d3-geo`. Never hard-code or hand-draw geographic outlines. Use schematic maps only when asked.
 - Load geometry at runtime, either with `fetch` of public `https:` JSON, GeoJSON or TopoJSON, or with a `+esm` import from a CDN. Pin the package version.
 - World countries: import `https://esm.sh/@d3-maps/atlas@1.0.0/world/countries/countries-110m` and convert it with `topojson-client@3.1.0` using `feature(world, world.objects.features).features`. Join input ISO3 directly to `feature.properties.id`, which is already ISO3. Do not convert it to numbers.

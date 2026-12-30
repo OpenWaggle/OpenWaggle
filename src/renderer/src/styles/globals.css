@@ -1310,27 +1310,15 @@
     grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
   }
 
-  .inline-visualization-surface {
-    width: min(46rem, calc(100cqw - 2.5rem));
-  }
-
-  .inline-visualization-wide {
-    width: min(64rem, calc(100cqw - 2.5rem));
-  }
-
   .inline-visualization-dialog {
     animation: inline-visualization-dialog-enter 140ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
     max-height: calc(100dvh - 1.5rem);
     transform-origin: center;
-    width: min(46rem, calc(100vw - 1.5rem));
+    width: min(72rem, calc(100vw - 1.5rem));
   }
 
   .inline-visualization-backdrop {
     animation: inline-visualization-backdrop-enter 120ms ease-out both;
-  }
-
-  .inline-visualization-dialog-wide {
-    width: min(64rem, calc(100vw - 1.5rem));
   }
 
   /*
@@ -1361,11 +1349,7 @@
   @media (min-width: 640px) {
     .inline-visualization-dialog {
       max-height: calc(100dvh - 3rem);
-      width: min(46rem, calc(100vw - 3rem));
-    }
-
-    .inline-visualization-dialog-wide {
-      width: min(64rem, calc(100vw - 3rem));
+      width: min(72rem, calc(100vw - 3rem));
     }
   }
 

@@ -12,8 +12,8 @@ type UnavailableSourceReason = Extract<
 
 /**
  * What one mounted visualization frame went through, from registration until it unmounts (ADR
- * 0111). The frame code writes it; the error badge and the `visualization.shown` measurement read
- * it. Messages stay on this machine: only a structured summary of them leaves it.
+ * 0111). The frame code writes it; the `visualization.shown` measurement reads it. Messages stay
+ * on this machine: only a structured summary of them leaves it.
  */
 export type InlineVisualizationDiagnosticsEvent =
   | {
