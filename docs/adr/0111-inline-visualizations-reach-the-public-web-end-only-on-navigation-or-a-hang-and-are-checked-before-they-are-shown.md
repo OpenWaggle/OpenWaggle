@@ -2,9 +2,9 @@
 status: accepted
 ---
 
-# Inline visualizations reach the public web, end only on navigation or a hang, and are checked before they are shown
+# Inline visualizations reach the public web, keep hung frames mounted, and are checked before they are shown
 
-Date: 2026-12-29
+Date: 2026-12-29 (amended 2026-12-30)
 
 ADR 0031 gave Inline visualizations a deny-by-default sandbox: seven allowed CDN origins, no `fetch`, no workers, and a host that replaced the visualization with a fallback whenever a fragment script threw, a promise rejected, long tasks passed one second in five, the frame sent more than 120 messages a second, or it was not ready within two seconds. A replay of real fragments through the real frame runtime and those rules showed that this is why visualizations fail more often than t3code's `html_render` pages. The maintainer's history parsed and resolved 82 of 83 references, and all 62 saved visualizations loaded. But 6 of 15 fragments of the kind models usually write were ended while they were rendering correctly. One was a D3 chart that followed the skill's own `ResizeObserver` redraw rule, which made Chromium report its harmless `ResizeObserver loop completed with undelivered notifications` warning. One fetched map geometry, as the skill's Maps section said to. The others were a stray rejected promise, a 1.3 s precompute, an unlisted CDN, and a Codex-only API. A SortableJS board was ended during a drag in October 2026, and the person lost what they had arranged. The agent never saw any of these errors. t3code ends a frame for nothing, leaves the network open, and lets the agent render its page in a headless browser with the same startup script before it publishes.
 

@@ -26,9 +26,11 @@ export function useInlineVisualizationRecovery(input: {
     (reason: string) => {
       clearInlineVisualizationState(instanceId)
       setHasSavedState(retainedInlineVisualizationState(sessionId, sourcePath) !== null)
-      unpin()
-      // A hung frame stays mounted with whatever it last painted; only replacing ends release it.
-      if (reason !== 'unresponsive') releaseRegistration()
+      // A hung frame stays mounted and pinned with its last paint; only replacing ends release it.
+      if (reason !== 'unresponsive') {
+        unpin()
+        releaseRegistration()
+      }
     },
     [instanceId, releaseRegistration, sessionId, sourcePath, unpin],
   )

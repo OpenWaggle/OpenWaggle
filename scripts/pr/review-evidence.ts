@@ -17,31 +17,35 @@ const ALPHANUMERIC_PATTERN = /[a-z0-9]/iu
 export const VISUAL_POLISH_CHECKLIST = [
   {
     label: 'Tokens & spacing',
-    pattern: /(?:tokens?\s*(?:&|and)\s*spacing|padding\s*(?:&|and)\s*spacing)/iu,
+    pattern:
+      /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?(?:tokens?\s*(?:&|and)\s*spacing|padding\s*(?:&|and)\s*spacing)(?:\*\*|`)?\s*(?::|\|)/iu,
   },
   {
     label: 'Edge clearance',
-    pattern: /(?:edge\s+clearance|container\s+edge)/iu,
+    pattern:
+      /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?(?:edge\s+clearance|container\s+edge)(?:\*\*|`)?\s*(?::|\|)/iu,
   },
   {
     label: 'Aligned baselines',
-    pattern: /aligned\s+baselines?/iu,
+    pattern: /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?aligned\s+baselines?(?:\*\*|`)?\s*(?::|\|)/iu,
   },
   {
     label: 'Light & dark',
-    pattern: /light\s*(?:&|and)\s*dark/iu,
+    pattern: /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?light\s*(?:&|and)\s*dark(?:\*\*|`)?\s*(?::|\|)/iu,
   },
   {
     label: 'Narrow & wide',
-    pattern: /narrow\s*(?:&|and)\s*wide/iu,
+    pattern: /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?narrow\s*(?:&|and)\s*wide(?:\*\*|`)?\s*(?::|\|)/iu,
   },
   {
     label: 'No clipped text',
-    pattern: /(?:no\s+clipped\s+text|clipped\s+text)/iu,
+    pattern:
+      /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?(?:no\s+clipped\s+text|clipped\s+text)(?:\*\*|`)?\s*(?::|\|)/iu,
   },
   {
     label: 'States',
-    pattern: /(?:\bstates\b|empty,\s*loading\s*(?:&|and)\s*error)/iu,
+    pattern:
+      /^\s*(?:[-*]\s+|\|\s*)?(?:\*\*|`)?(?:states|empty,\s*loading\s*(?:&|and)\s*error)(?:\*\*|`)?\s*(?::|\|)/iu,
   },
 ] as const
 

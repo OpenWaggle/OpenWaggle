@@ -159,6 +159,16 @@ describe('pr:ready review evidence', () => {
     expect(violation).toContain('No clipped text')
     expect(violation).toContain('States')
     expect(violation).not.toContain('Tokens & spacing')
+
+    const stuffedSingleLine = [
+      '## Electron QA',
+      '- Ran `bun run dev:debug` and inspected screenshots: Tokens & spacing, Edge clearance, Aligned baselines, Light & dark, Narrow & wide, No clipped text, and States all look good.',
+      '',
+      `reviewed-sha: ${SHA}`,
+    ].join('\n')
+    expect(electronQaViolations(stuffedSingleLine, uiFiles)[0]).toMatch(
+      /missing visual polish checklist lines/u,
+    )
   })
 
   it('does not require ## Electron QA for non-UI or test-only diffs', () => {
