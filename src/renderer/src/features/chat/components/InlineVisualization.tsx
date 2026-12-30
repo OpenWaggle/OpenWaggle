@@ -1,9 +1,10 @@
 import type { SessionId } from '@shared/types/brand'
 import type { InlineVisualizationReference } from '@shared/types/inline-visualization'
 import type { JsonValue } from '@shared/types/json'
-import { ExternalLink, Maximize2, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
+import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
+import { useUIStore } from '@/shell'
 import { Button } from '@/shared/ui/Button'
 import type { VisualizationReportingSessionReader } from '../state/inline-visualization-outcome-reporter'
 import {
@@ -14,6 +15,7 @@ import {
 import { useVisualizationCheckStatus } from '../state/visualization-check-status-store'
 import { InlineVisualizationCheckStatus } from './InlineVisualizationCheckStatus'
 import {
+  InlineVisualizationActions,
   InlineVisualizationContent,
   type InlineVisualizationRecovery,
 } from './InlineVisualizationContent'
@@ -28,66 +30,6 @@ import {
 } from './use-inline-visualization-pin'
 import { useInlineVisualizationRecovery } from './use-inline-visualization-recovery'
 import { useInlineVisualizationRegistration } from './use-inline-visualization-registration'
-
-function VisualizationActions({
-  expanded,
-  title,
-  buttonRef,
-  onToggleExpand,
-  onOpenInBrowser,
-}: {
-  readonly expanded: boolean
-  readonly title: string
-  readonly buttonRef: React.RefObject<HTMLButtonElement | null>
-  readonly onToggleExpand: () => void
-  readonly onOpenInBrowser: () => void
-}) {
-  const expandLabel = expanded ? 'Close expanded visualization' : 'Expand visualization'
-  const buttonSize = expanded ? 'size-8' : 'size-7'
-  const iconSize = expanded ? 'size-4' : 'size-3.5'
-  return (
-    <div
-      className={cn(
-        expanded
-          ? 'sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-border bg-bg/95 px-4 py-2 backdrop-blur'
-          : 'absolute top-1.5 right-1.5 z-10 flex items-center gap-0.5 rounded-lg border border-border/70 bg-bg/85 p-0.5 opacity-0 shadow-xs backdrop-blur-sm transition-opacity duration-150 group-hover/visualization:opacity-100 focus-within:opacity-100 pointer-coarse:opacity-100',
-      )}
-    >
-      {expanded ? (
-        <span className="min-w-0 truncate text-xs font-medium text-text-secondary">{title}</span>
-      ) : null}
-      <div className={cn('flex shrink-0 items-center', expanded ? 'gap-1' : 'gap-0.5')}>
-        <Button
-          variant="unstyled"
-          type="button"
-          aria-label="Open visualization in browser"
-          title="Open in browser"
-          className={cn(
-            'flex shrink-0 items-center justify-center rounded-md p-0 text-text-tertiary hover:bg-bg-hover hover:text-text-primary',
-            buttonSize,
-          )}
-          onClick={onOpenInBrowser}
-        >
-          <ExternalLink className={iconSize} />
-        </Button>
-        <Button
-          ref={buttonRef}
-          variant="unstyled"
-          type="button"
-          aria-label={expandLabel}
-          title={expandLabel}
-          className={cn(
-            'flex shrink-0 items-center justify-center rounded-md p-0 text-text-tertiary hover:bg-bg-hover hover:text-text-primary',
-            buttonSize,
-          )}
-          onClick={onToggleExpand}
-        >
-          {expanded ? <X className={iconSize} /> : <Maximize2 className={iconSize} />}
-        </Button>
-      </div>
-    </div>
-  )
-}
 
 function VisualizationSurface({
   expanded,
@@ -174,6 +116,24 @@ function recoveryOf(
   } satisfies InlineVisualizationRecovery
 }
 
+function useOpenInBrowserAction(sessionId: SessionId, sourcePath: string, title: string) {
+  const [openingInBrowser, setOpeningInBrowser] = useState(false)
+  const openInBrowser = () => {
+    if (openingInBrowser) return
+    setOpeningInBrowser(true)
+    void openVisualizationInBrowser({ sessionId, sourcePath, title })
+      .catch((error: unknown) => {
+        useUIStore
+          .getState()
+          .showToast(`Couldn't open visualization in browser: ${ipcErrorMessage(error)}`)
+      })
+      .finally(() => {
+        setOpeningInBrowser(false)
+      })
+  }
+  return { openingInBrowser, openInBrowser }
+}
+
 export function InlineVisualization({
   sessionId,
   interactionSessionId,
@@ -235,33 +195,29 @@ export function InlineVisualization({
     registrationFailed: registrationError !== null,
     ...(readSession ? { readSession } : {}),
   })
-
   useEffect(() => {
     if (stateScope.length > 0) clearInlineVisualizationState(stateInstanceId)
     return () => clearInlineVisualizationState(stateInstanceId)
   }, [stateInstanceId, stateScope])
-
   useInlineVisualizationEngagement({
     frameRegistered: registration !== null,
     frameRef,
     onEngage: pin,
   })
-
   useInlineVisualizationModal({ expanded, sectionRef, closeButtonRef, onDismiss: dismiss })
 
+  const { openingInBrowser, openInBrowser } = useOpenInBrowserAction(
+    sessionId,
+    reference.path,
+    title,
+  )
   const restart = (fresh: boolean) => {
     prepareRestart(fresh)
     reset()
     retryRegistration()
   }
   const unavailableReason = errorReason ?? (registrationError ? 'read-failed' : null)
-  const handleOpenInBrowser = () => {
-    void openVisualizationInBrowser({
-      sessionId,
-      sourcePath: reference.path,
-      title,
-    }).catch(() => undefined)
-  }
+  const canOpenInBrowser = unavailableReason === null && registration !== null
 
   return (
     <VisualizationSurface
@@ -271,13 +227,15 @@ export function InlineVisualization({
       sourcePath={reference.path}
       onDismiss={dismiss}
     >
-      {unavailableReason === null && registration !== null ? (
-        <VisualizationActions
+      {expanded || canOpenInBrowser ? (
+        <InlineVisualizationActions
           expanded={expanded}
           title={title}
+          canOpenInBrowser={canOpenInBrowser}
+          openingInBrowser={openingInBrowser}
           buttonRef={closeButtonRef}
           onToggleExpand={expanded ? dismiss : expand}
-          onOpenInBrowser={handleOpenInBrowser}
+          onOpenInBrowser={openInBrowser}
         />
       ) : null}
       <InlineVisualizationCheckStatus status={checkStatus} />

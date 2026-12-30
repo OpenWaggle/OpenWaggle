@@ -33,13 +33,21 @@ describe('openInlineVisualizationInBrowser', () => {
     expect(html).toContain('data-theme="dark"')
     expect(html).toContain('sandbox="allow-scripts"')
     expect(html).not.toContain('allow-same-origin')
+    expect(html).toContain("frame-src 'self' https:")
     expect(html).toContain('title="Latency &quot;p95&quot;"')
     expect(html).toContain('&lt;h1&gt;Latency&lt;/h1&gt;')
     expect(html).toContain('&lt;\\/script')
   })
 
-  it('authorizes source reads, writes a private standalone HTML file, and opens it via openPath', async () => {
+  it('authorizes source reads, writes a private standalone HTML file, prunes stale files, and opens it via openPath', async () => {
     const tempRoot = await makeTempRoot()
+    const targetDir = path.join(tempRoot, 'tmp', 'visualizations')
+    await fs.mkdir(targetDir, { recursive: true })
+    const staleFile = path.join(targetDir, 'old-export.html')
+    await fs.writeFile(staleFile, '<p>old</p>', 'utf8')
+    const twoDaysAgo = new Date(Date.now() - 48 * 60 * 60 * 1000)
+    await fs.utimes(staleFile, twoDaysAgo, twoDaysAgo)
+
     const readSource = vi.fn(async () => ({
       status: 'loaded' as const,
       contents: '<p>Chart content</p>',
@@ -69,11 +77,12 @@ describe('openInlineVisualizationInBrowser', () => {
     })
     expect(openFile).toHaveBeenCalledOnce()
     const openedPath = openFile.mock.calls[0]?.[0] ?? ''
-    expect(openedPath).toContain(path.join(tempRoot, 'openwaggle-visualizations', 'retry-latency-'))
+    expect(openedPath).toContain(path.join(tempRoot, 'tmp', 'visualizations', 'retry-latency-'))
     expect(openedPath.endsWith('.html')).toBe(true)
     const written = await fs.readFile(openedPath, 'utf8')
     expect(written).toContain('data-theme="light"')
     expect(written).toContain('Chart content')
+    await expect(fs.stat(staleFile)).rejects.toThrow()
   })
 
   it('fails closed when the source is unavailable or openPath reports an error', async () => {

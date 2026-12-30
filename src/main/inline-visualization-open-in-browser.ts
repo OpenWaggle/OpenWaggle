@@ -8,9 +8,11 @@ import type {
   InlineVisualizationOpenInBrowserInput,
   InlineVisualizationReadResult,
 } from '@shared/types/inline-visualization'
+import * as Effect from 'effect/Effect'
+import * as Option from 'effect/Option'
 import visualizeKitRuntime from './adapters/pi/visualize-skill/kit/visualize-kit-entry?frame-runtime'
-import { temporaryDirectory } from './adapters/platform/platform-info'
 import { readInlineVisualizationSource } from './application/inline-visualization-source-service'
+import { appPaths } from './desktop-shell/app-paths'
 import { openPath } from './desktop-ui'
 import {
   baseStyleAsset,
@@ -20,9 +22,10 @@ import {
 import { withFileSystem } from './platform/platform-file-errors'
 import { platformPath } from './platform/platform-services'
 
-const STANDALONE_TEMP_DIRECTORY = 'openwaggle-visualizations'
+const STANDALONE_SUBDIRECTORY = ['tmp', 'visualizations'] as const
 const STANDALONE_DIR_MODE = 0o700
 const STANDALONE_FILE_MODE = 0o600
+const STANDALONE_MAX_AGE_MS = 24 * 60 * 60 * 1000
 const MAX_SLUG_LENGTH = 48
 const SHORT_ID_LENGTH = 8
 
@@ -132,9 +135,28 @@ async function defaultReadSource(input: {
   return runGuiEffect(readInlineVisualizationSource(input))
 }
 
+async function pruneStaleStandaloneFiles(dir: string, nowMs: number) {
+  const path = platformPath()
+  await withFileSystem((fs) =>
+    Effect.gen(function* () {
+      const entries = yield* fs.readDirectory(dir)
+      for (const entry of entries) {
+        if (!entry.endsWith('.html')) continue
+        const target = path.join(dir, entry)
+        const info = yield* fs.stat(target)
+        const mtimeMs = Option.isSome(info.mtime) ? info.mtime.value.getTime() : nowMs
+        if (nowMs - mtimeMs > STANDALONE_MAX_AGE_MS) {
+          yield* fs.remove(target)
+        }
+      }
+    }),
+  ).catch(() => undefined)
+}
+
 /**
  * Authorizes and reads the live visualization source, wraps it as a sandboxed standalone HTML
- * file in a private temp folder, and hands it to the system default browser via `openPath`.
+ * file in an app-private userData temp folder, and hands it to the system default browser via
+ * `openPath`.
  */
 export async function openInlineVisualizationInBrowser(
   input: InlineVisualizationOpenInBrowserInput['openInBrowser'],
@@ -158,7 +180,7 @@ export async function openInlineVisualizationInBrowser(
     kitRuntime: visualizeKitRuntime,
   })
   const path = platformPath()
-  const dir = path.join(dependencies.tempRoot ?? temporaryDirectory(), STANDALONE_TEMP_DIRECTORY)
+  const dir = path.join(dependencies.tempRoot ?? appPaths.userData(), ...STANDALONE_SUBDIRECTORY)
   const slug = safeFileSlug(input.title, input.sourcePath)
   const filePath = path.join(
     dir,
@@ -167,6 +189,7 @@ export async function openInlineVisualizationInBrowser(
   await withFileSystem((fs) =>
     fs.makeDirectory(dir, { recursive: true, mode: STANDALONE_DIR_MODE }),
   )
+  await pruneStaleStandaloneFiles(dir, Date.now())
   await withFileSystem((fs) => fs.writeFileString(filePath, html, { mode: STANDALONE_FILE_MODE }))
   const openError = await (dependencies.openFile ?? openPath)(filePath)
   if (openError.length > 0) {
