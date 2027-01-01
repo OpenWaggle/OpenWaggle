@@ -179,7 +179,8 @@ describe('discoverChangeRequestTemplatesAndConventions — templates', () => {
 
     expect(result.templates).toHaveLength(20)
     const first = result.templates[0]
-    expect(first?.body.endsWith('[truncated]')).toBe(true)
+    expect(first?.body).not.toContain('[truncated]')
+    expect(first?.body.length).toBeGreaterThan(60_000)
     expect(new TextEncoder().encode(first?.body ?? '').byteLength).toBeLessThanOrEqual(64 * 1_024)
   })
 })

@@ -5,8 +5,6 @@ import { platformPath, runPlatformEffect } from '../../platform/platform-service
 
 /** Hard upper bound on a file we will read into memory before truncating (1 MiB). */
 const MAX_READABLE_FILE_BYTES = 1_024 * 1_024
-const TRUNCATION_SUFFIX = '\n\n[truncated]'
-const TRUNCATION_SUFFIX_BYTES = new TextEncoder().encode(TRUNCATION_SUFFIX).byteLength
 
 export interface ContainedFileContent {
   /** Repository-relative POSIX path as stored on disk. */
@@ -124,22 +122,23 @@ export async function resolveContainedSubdirectory(rootReal: string, segments: r
   return current
 }
 
-/** Decodes `bytes` to UTF-8, bounding the resulting UTF-8 byte length to `maxBytes`. */
+/**
+ * Decodes `bytes` to UTF-8, bounding the resulting UTF-8 byte length to `maxBytes`. A cut text gets
+ * no marker: a template body goes into the request as written, so it must not carry one.
+ */
 function decodeBoundedUtf8(bytes: Uint8Array, maxBytes: number) {
   const decoder = new TextDecoder('utf-8', { fatal: false })
   if (bytes.byteLength <= maxBytes) {
     return decoder.decode(bytes).trim()
   }
-  const contentBudget = Math.max(0, maxBytes - TRUNCATION_SUFFIX_BYTES)
-  let cut = contentBudget
+  let cut = maxBytes
   // Back off UTF-8 continuation bytes (10xxxxxx) so we never split a multibyte sequence.
   const CONTINUATION_MASK = 0xc0
   const CONTINUATION_BITS = 0x80
   while (cut > 0 && ((bytes[cut] ?? 0) & CONTINUATION_MASK) === CONTINUATION_BITS) {
     cut -= 1
   }
-  const prefix = decoder.decode(bytes.subarray(0, cut)).trimEnd()
-  return prefix.length === 0 ? '' : `${prefix}${TRUNCATION_SUFFIX}`
+  return decoder.decode(bytes.subarray(0, cut)).trim()
 }
 
 /**

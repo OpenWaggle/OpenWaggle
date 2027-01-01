@@ -145,7 +145,7 @@ describe('template discovery containment and bounds', () => {
     },
   )
 
-  it('cuts a template at 64 KiB inside a multibyte character without leaving a broken one', async () => {
+  it('cuts a template at 64 KiB inside a multibyte character without a broken character or a marker', async () => {
     // 65,536 is not a multiple of 3, so the byte cap falls inside a three-byte character.
     const repo = await repoWith({
       '.github/pull_request_template.md': `## Summary\n${'€'.repeat(30_000)}`,
@@ -155,7 +155,8 @@ describe('template discovery containment and bounds', () => {
       .templates
 
     const body = template?.body ?? ''
-    expect(body.endsWith('\n\n[truncated]')).toBe(true)
+    expect(body).not.toContain('[truncated]')
+    expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(64 * 1_024 - 4)
     expect(body).not.toContain('\uFFFD')
     expect(new TextEncoder().encode(body).byteLength).toBeLessThanOrEqual(64 * 1_024)
     expect(body.startsWith('## Summary\n€€€')).toBe(true)
