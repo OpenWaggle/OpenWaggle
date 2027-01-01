@@ -47,7 +47,9 @@ import { appendPiSessionContinuationSettingsWrites } from './pi-session-continua
 import { appendSessionTitleSettingsWrites } from './session-title-settings'
 import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-writes'
 import { appendSourceControlSettingsWrites } from './source-control-settings'
+import { appendFavoriteProjectsSettingsWrites } from './favorite-projects-settings'
 import { appendGithubStarPromptSettingsWrites } from './github-star-prompt-settings'
+import { appendProjectIconSettingsWrites } from './project-icon-settings'
 import { appendUsageStatisticsSettingsWrites } from './usage-statistics-settings'
 import { appendVoiceLanguageSettingsWrites } from './voice-language-settings'
 import { appendWebSearchSettingsWrites } from './web-search-settings'
@@ -284,6 +286,8 @@ export function collectSettingsPatchWrites(partial: Partial<Settings>, next: Set
   appendWebSearchSettingsWrites(writes, partial, next)
   appendUsageStatisticsSettingsWrites(writes, partial, next)
   appendGithubStarPromptSettingsWrites(writes, partial, next)
+  appendFavoriteProjectsSettingsWrites(writes, partial, next)
+  appendProjectIconSettingsWrites(writes, partial, next)
   appendWorktreeRemovalSettingsWrites(writes, partial, next)
   appendDesktopNotificationSettingsWrites(writes, partial, next)
   appendPiRuntimeSettingsWrites(writes, partial, next)

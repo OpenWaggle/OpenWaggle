@@ -5,6 +5,7 @@ import { ToggleSwitch } from '@/shared/ui/ToggleSwitch'
 import { useUIStore } from '@/shell/ui-store'
 import { SettingsSectionContainer } from '../SettingsSectionContainer'
 import { AppearanceChoiceSettings } from './AppearanceChoiceSettings'
+import { ProjectIconsAppearanceSettings } from './ProjectIconsAppearanceSettings'
 import { SidebarRowsAppearanceSettings } from './SidebarRowsAppearanceSettings'
 import { SyntaxThemePicker } from './SyntaxThemePicker'
 import { TerminalPaletteSettings } from './TerminalPaletteSettings'
@@ -206,6 +207,7 @@ export function AppearanceSection() {
       <TerminalPaletteSettings />
       <TypographySettings />
       <SidebarRowsAppearanceSettings />
+      <ProjectIconsAppearanceSettings />
       <RightPanelAppearanceSettings />
       <ReviewAppearanceSettings />
       <AccessibilityAppearanceSettings />

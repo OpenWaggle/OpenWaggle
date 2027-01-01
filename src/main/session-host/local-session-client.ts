@@ -17,6 +17,7 @@ import {
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
   LOCAL_SESSION_MEMORY_PROVIDERS_REVISION,
   LOCAL_SESSION_MEMORY_REVISION,
+  LOCAL_SESSION_PROJECT_FAVORITES_REVISION,
   LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION,
   LOCAL_SESSION_REPOSITORY_CLONE_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
@@ -89,6 +90,9 @@ function unsupportedHostUiFeature(request: HostUiPayload['request']) {
     return 'resuming Runs when a usage limit resets'
   }
   const revision = requiredHostUiRevision(request)
+  if (revision === LOCAL_SESSION_PROJECT_FAVORITES_REVISION) {
+    return 'favorite projects and ordering projects by use'
+  }
   if (revision === LOCAL_SESSION_REPOSITORY_CLONE_REVISION) {
     return 'cloning a repository from OpenWaggle'
   }

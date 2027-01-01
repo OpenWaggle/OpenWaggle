@@ -1,8 +1,10 @@
+import { useQuery } from '@tanstack/react-query'
 import { FolderPlus, SquarePen, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useParallelWaggleGroups } from '@/features/parallel-waggle'
 import { useOpenProjectPath, useSessions } from '@/features/sessions/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
+import { projectUseQueryOptions } from '@/queries/project-use'
 import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
@@ -129,6 +131,8 @@ function handleNewSessionInputKeyDown(
 function useNewSessionModalData() {
   const recentProjects = usePreferencesStore((state) => state.settings.recentProjects)
   const projectDisplayNames = usePreferencesStore((state) => state.settings.projectDisplayNames)
+  const favoriteProjects = usePreferencesStore((state) => state.settings.favoriteProjects)
+  const projectUse = useQuery(projectUseQueryOptions())
   const newChatBinding = usePreferencesStore(
     (state) => state.settings.shortcutBindings['chats.new'],
   )
@@ -144,6 +148,8 @@ function useNewSessionModalData() {
     pinnedSessionIds: pins.map((pin) => String(pin.sessionId)),
     parallelWaggleGroups,
     projectDisplayNames,
+    favoriteProjects,
+    projectUse: projectUse.data ?? [],
   })
   return {
     allProjects,
@@ -252,6 +258,7 @@ export function NewSessionModal() {
             onSelect: (path) => {
               void actions.selectProject(path)
             },
+            onToggleFavorite: actions.toggleFavorite,
             onOpenInFinder: actions.openInFinder,
             onRename: actions.rename,
             onRemove: actions.remove,

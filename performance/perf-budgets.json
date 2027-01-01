@@ -58,7 +58,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5472,
+      "value": 5488,
       "quantum": 16
     },
     "main.startup.package-modules": {
@@ -98,11 +98,11 @@
       "quantum": 1024
     },
     "renderer.assets.files": {
-      "value": 568,
+      "value": 572,
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 21889024,
+      "value": 21954560,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {

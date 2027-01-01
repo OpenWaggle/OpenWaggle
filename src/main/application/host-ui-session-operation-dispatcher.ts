@@ -29,6 +29,7 @@ import {
   listHiveSessionCatalogPage,
   listHiveTreeSessionCatalogPage,
   listSessionCatalogPage,
+  listProjectUse,
   listSessionProjectPage,
   listSessionsByIds,
 } from './host-ui-session-catalog-operations'
@@ -166,6 +167,7 @@ function dispatchSessionOperation(channel: HostBackedSessionGuiChannel, args: re
     .with('sessions:list-by-ids', () => listSessionsByIds(args))
     .with('sessions:list-page', () => listSessionCatalogPage(args))
     .with('sessions:list-projects', () => listSessionProjectPage(args))
+    .with('sessions:project-use', () => listProjectUse(args))
     .with('sessions:list-hive-page', () => listHiveSessionCatalogPage(args))
     .with('sessions:list-hive-tree-page', () => listHiveTreeSessionCatalogPage(args))
     .with('sessions:list-pending-reports', () => listSessionPendingReports(args))

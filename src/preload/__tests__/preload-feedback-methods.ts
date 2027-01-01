@@ -11,4 +11,5 @@ export const PRELOAD_FEEDBACK_METHODS: readonly (keyof OpenWaggleApi)[] = [
   'starOpenWaggleRepo',
   'openExternal',
   'fetchFavicon',
+  'getProjectIcon',
 ]
