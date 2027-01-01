@@ -22,13 +22,14 @@ import type {
 import type { LinkedIssueTarget } from '@shared/types/linked-issue'
 import { parseIssueUrl } from '@shared/utils/issue-url'
 import {
+  issueProjectRepositories,
   listIssuesFromWindow,
   projectPathForIssue,
   splitIssueRepository,
 } from './issue-page-list-api'
 import type { IssueTrackerService } from './issue-tracker-service'
 
-export { listIssuesFromWindow }
+export { issueProjectRepositories, listIssuesFromWindow }
 
 export type IssueWindowAnswer<T> =
   | { readonly ok: true; readonly value: T }

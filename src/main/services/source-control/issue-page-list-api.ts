@@ -163,6 +163,34 @@ async function listProjectRepositories(
   return pages.flat()
 }
 
+/**
+ * One repository-list row per project remote, as the page's projects: the Pull requests page's
+ * catalogue gives every remote of a project (`origin` first), so a project whose `origin` is on
+ * TanStack Source still names its `github` remote's repository.
+ */
+export function issueProjectRepositories(
+  entries: readonly {
+    readonly projectPath: string
+    readonly repository: {
+      readonly provider: string
+      readonly host: string
+      readonly owner: string
+      readonly repository: string
+    }
+  }[],
+) {
+  return entries.map((entry) => {
+    const repo: IssueProjectRepository = {
+      projectPath: entry.projectPath,
+      tracker: entry.repository.provider,
+      host: entry.repository.host,
+      repository: `${entry.repository.owner}/${entry.repository.repository}`,
+      canCreate: true,
+    }
+    return repo
+  })
+}
+
 /** Rows merged newest first, one per address, the one naming its project first. */
 function mergedRows(rows: readonly IssuePageRow[]) {
   const byUrl = new Map<string, IssuePageRow>()
@@ -247,10 +275,17 @@ export async function listIssuesFromWindow(
             query,
             limit,
           )
+          // The repositories have no cursor, so their rows are bounded instead: the newest `limit`
+          // the host list does not hold already. Older ones are reached with the Repository
+          // filter, which pages the host's own search.
+          const hostUrls = new Set(items.map((row) => row.url))
+          const extra = mergedRows(fromProjects)
+            .filter((row) => !hostUrls.has(row.url))
+            .slice(0, limit)
           return {
             ok: true,
             value: {
-              items: mergedRows([...items, ...fromProjects]),
+              items: mergedRows([...items, ...extra]),
               nextCursor: page.value.nextCursor,
             },
           }

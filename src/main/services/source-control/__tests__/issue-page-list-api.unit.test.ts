@@ -1,7 +1,11 @@
 import { NO_ISSUE_CAPABILITIES, type IssueSummary } from '@shared/types/issue-tracker'
 import { describe, expect, it, vi } from 'vitest'
 import type { IssueTrackerDriver } from '../../../ports/issue-tracker-driver'
-import { type IssuePageBackend, listIssuesFromWindow } from '../issue-page-api'
+import {
+  type IssuePageBackend,
+  issueProjectRepositories,
+  listIssuesFromWindow,
+} from '../issue-page-api'
 import { createIssueTrackerService } from '../issue-tracker-service'
 
 function issue(number: number, updatedAt: string, repository = 'acme/widgets') {
@@ -30,14 +34,18 @@ const MINE = issue(3, '2026-12-03T00:00:00Z')
 const OTHERS = issue(5, '2026-12-05T00:00:00Z')
 const OLDER = issue(1, '2026-12-01T00:00:00Z')
 
-function harness(hostWide: boolean, firstRemote: 'github' | 'tanstack-source' = 'github') {
+function harness(
+  hostWide: boolean,
+  firstRemote: 'github' | 'tanstack-source' = 'github',
+  repositoryRows: readonly IssueSummary[] = [OTHERS, MINE, OLDER],
+) {
   const listInvolvingViewer = vi.fn(async () => ({
     ok: true as const,
     value: { items: [MINE], nextCursor: 'more' },
   }))
   const list = vi.fn(async () => ({
     ok: true as const,
-    value: { items: [OTHERS, MINE, OLDER], nextCursor: null },
+    value: { items: repositoryRows, nextCursor: null },
   }))
   const driver: IssueTrackerDriver = {
     id: 'github',
@@ -128,6 +136,19 @@ describe('Issues page list: open projects on a host-wide host', () => {
     expect(list).toHaveBeenCalledTimes(1)
   })
 
+  it('adds at most one page of repository rows to the first page of All', async () => {
+    const many = Array.from({ length: 10 }, (_, index) =>
+      issue(100 + index, `2026-12-${String(10 + index).padStart(2, '0')}T00:00:00Z`),
+    )
+    const { backend } = harness(true, 'github', [...many, MINE])
+
+    const all = await rowsOf({ view: 'all', state: 'open', limit: 4 }, backend)
+
+    // The host's one row, and the 4 newest repository rows it does not hold.
+    expect(all.items.map((row) => row.number)).toEqual([109, 108, 107, 106, 3])
+    expect(all.nextCursor).toBe('more')
+  })
+
   it('keeps Assigned, Created and Involved to what involves the viewer', async () => {
     const { backend, list, listInvolvingViewer } = harness(true)
 
@@ -175,5 +196,47 @@ describe('Issues page list: a host that lists only through projects', () => {
 
     expect(rows.items.map((row) => row.number)).toEqual([5, 3, 1])
     expect(list).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the page projects', () => {
+  it('keeps every remote of a project, so an origin on TanStack Source does not hide its github remote', () => {
+    const projects = issueProjectRepositories([
+      {
+        projectPath: '/work/widgets',
+        repository: {
+          provider: 'tanstack-source',
+          host: 'source.example.test',
+          owner: 'acme',
+          repository: 'widgets',
+        },
+      },
+      {
+        projectPath: '/work/widgets',
+        repository: {
+          provider: 'github',
+          host: 'github.com',
+          owner: 'acme',
+          repository: 'widgets',
+        },
+      },
+    ])
+
+    expect(projects).toEqual([
+      {
+        projectPath: '/work/widgets',
+        tracker: 'tanstack-source',
+        host: 'source.example.test',
+        repository: 'acme/widgets',
+        canCreate: true,
+      },
+      {
+        projectPath: '/work/widgets',
+        tracker: 'github',
+        host: 'github.com',
+        repository: 'acme/widgets',
+        canCreate: true,
+      },
+    ])
   })
 })

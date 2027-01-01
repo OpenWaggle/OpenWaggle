@@ -30,7 +30,7 @@ const TANSTACK_SOURCE_AT_ISSUE_PATH = /^\/@([^/]+)\/([^/]+)\/issues\/(\d+)(?:\/.
  * canonicalise to `/-/issues/7`.
  */
 const GITLAB_DASH_ISSUE_PATH =
-  /^\/((?:[^/]+\/)*[^/]+)\/([^/]+)\/-\/(?:issues(?:\/incident)?|work_items)\/(\d+)(?:\/.*)?$/u
+  /^\/(?!groups\/)((?:[^/]+\/)*[^/]+)\/([^/]+)\/-\/(?:issues(?:\/incident)?|work_items)\/(\d+)(?:\/.*)?$/u
 const GENERIC_ISSUE_PATH = /^\/([^/@][^/]*)\/([^/]+)\/issues\/(\d+)(?:\/.*)?$/u
 const NESTED_GITLAB_ISSUE_PATH = /^\/((?:[^/]+\/)+[^/]+)\/([^/]+)\/issues\/(\d+)(?:\/.*)?$/u
 

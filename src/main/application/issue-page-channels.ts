@@ -1,7 +1,6 @@
 import { match } from '@openwaggle/ts-match'
 import { linkedIssueTargetSchema } from '@shared/schemas/linked-issue'
 import type { SessionId } from '@shared/types/brand'
-import type { IssueProjectRepository } from '@shared/types/issue-page'
 import { sourceControlHostKey } from '@shared/types/source-control'
 import { sourceControlHostName } from '@shared/utils/change-request-url'
 import { isKnownIssueHost } from '@shared/utils/issue-url'
@@ -10,6 +9,7 @@ import {
   type IssuePageBackend,
   type IssuePageHost,
   type IssueWindowAnswer,
+  issueProjectRepositories,
   listIssuesFromWindow,
   readIssueFromWindow,
   readIssueTemplatesFromWindow,
@@ -61,18 +61,7 @@ function liveIssuePageBackend(knownHosts: readonly IssuePageHost[] | null = null
     // Every remote of every project, as the Pull requests page reads them: a project whose
     // `origin` is on TanStack Source still names its `github` remote's repository.
     projects: async () => {
-      const repositories = await liveProjectRepositories().catch(() => [])
-      const entries = repositories.map((entry) => {
-        const repo: IssueProjectRepository = {
-          projectPath: entry.projectPath,
-          tracker: entry.repository.provider,
-          host: entry.repository.host,
-          repository: `${entry.repository.owner}/${entry.repository.repository}`,
-          canCreate: true,
-        }
-        return repo
-      })
-      return entries
+      return issueProjectRepositories(await liveProjectRepositories().catch(() => []))
     },
     trackerForHost: async (host) => {
       const settings = await settingsAccess.read()

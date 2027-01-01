@@ -123,6 +123,8 @@ describe('issue-url utilities', () => {
     )
     if (!issue || !workItem) throw new Error('Expected both addresses to parse.')
     expect(linkedIssueKey(workItem)).toBe(linkedIssueKey(issue))
+    // A group-level work item is no project issue.
+    expect(isIssueUrl('https://gitlab.example.test/groups/acme/-/work_items/5')).toBe(false)
     expect(isIssueUrl('https://gitlab.example.test/acme/platform/widgets/-/work_items/x')).toBe(
       false,
     )

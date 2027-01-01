@@ -82,7 +82,7 @@ describe('reading an issue the Issues page opened', () => {
     )
   })
 
-  it('opens an issue of a GitHub Enterprise host and a TanStack Source host', async () => {
+  it('keeps opening an issue of a GitHub Enterprise host and a TanStack Source host (regression guard)', async () => {
     const { backend, seen } = harness({
       'ghe.example.test': 'github',
       'forge.example.test': 'tanstack-source',
