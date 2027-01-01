@@ -43,18 +43,19 @@ export function projectMonogram(name: string) {
   return letters.toUpperCase()
 }
 
-/** Capitals about as wide as their font size; a pair with one sets smaller to fit its tile. */
+/** Capitals about as wide as their font size; pairs with them set smaller to fit their tile. */
 const WIDE_LETTERS = new Set(['M', 'W'])
 
 /**
- * Whether a monogram's letters need the smaller size: two letters with an `M` or `W` among them
- * (`MC`, `WW`) nearly fill or overflow the tile at the usual size (PR #825 QA).
+ * How much room a monogram's letters need in their tile (PR #825 QA): `wide` with one `M` or `W`
+ * in a pair (`MC`), set a pixel smaller; `wider` with two (`WW`, `MW`), also narrowed, since a
+ * pixel less still touches both edges; `normal` otherwise.
  */
-export function isWideMonogram(letters: string) {
+export function monogramWidth(letters: string) {
   const characters = Array.from(letters)
-  return (
-    characters.length >= MONOGRAM_LENGTH && characters.some((letter) => WIDE_LETTERS.has(letter))
-  )
+  if (characters.length < MONOGRAM_LENGTH) return 'normal'
+  const wide = characters.filter((letter) => WIDE_LETTERS.has(letter)).length
+  return wide >= MONOGRAM_LENGTH ? 'wider' : wide > 0 ? 'wide' : 'normal'
 }
 
 /** A hue index from the project's path, so one project always looks the same (FNV-1a hash). */

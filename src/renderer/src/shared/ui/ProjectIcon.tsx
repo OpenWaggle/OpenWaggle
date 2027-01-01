@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { projectIconQueryOptions } from '@/queries/project-icon'
 import { cn } from '@/shared/lib/cn'
-import { isWideMonogram, projectHueIndex, projectMonogram } from '@/shared/lib/project-monogram'
+import { monogramWidth, projectHueIndex, projectMonogram } from '@/shared/lib/project-monogram'
 
 const NO_MONOGRAM = '?'
 const SIZE_CLASSES = { sm: 'size-3.5', md: 'size-4' } as const
@@ -48,7 +48,7 @@ export function ProjectIcon({
       data-project-icon="monogram"
       data-hue={projectHueIndex(path)}
       data-size={size}
-      data-wide={isWideMonogram(letters) ? 'true' : undefined}
+      data-width={monogramWidth(letters)}
       className={cn('project-monogram shrink-0 rounded', SIZE_CLASSES[size])}
     >
       <span>{letters}</span>

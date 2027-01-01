@@ -1311,8 +1311,8 @@
    * toward the foreground. The hue is one of the six chart series colours, so every Appearance
    * already maps it; `data-hue` is a hash of the project path (shared/lib/project-monogram.ts).
    * The letters are 9px on the 16px picker tile and 8px on the 14px sidebar tile (`data-size`),
-   * a pixel less for a wide pair such as `MW` (`data-wide`), set directly: a size container here
-   * would be one in the chat, which it must not have.
+   * a pixel less for a pair with an `M` or `W` and also narrowed for two of them (`data-width`),
+   * set directly: a size container here would be one in the chat, which it must not have.
    */
   .project-monogram {
     --project-hue: var(--color-series-1);
@@ -1332,12 +1332,16 @@
   .project-monogram[data-size="sm"] > span {
     font-size: 0.5rem;
   }
-  .project-monogram[data-wide="true"] > span {
+  .project-monogram:is([data-width="wide"], [data-width="wider"]) > span {
     font-size: 0.5rem;
     letter-spacing: -0.04em;
   }
-  .project-monogram[data-size="sm"][data-wide="true"] > span {
+  .project-monogram[data-size="sm"]:is([data-width="wide"], [data-width="wider"]) > span {
     font-size: 0.4375rem;
+  }
+  .project-monogram[data-width="wider"] > span {
+    display: inline-block;
+    transform: scaleX(0.8);
   }
   .project-monogram[data-hue="1"] {
     --project-hue: var(--color-series-2);

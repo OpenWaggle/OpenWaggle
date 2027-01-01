@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  isWideMonogram,
+  monogramWidth,
   PROJECT_HUE_COUNT,
   projectHueIndex,
   projectMonogram,
@@ -61,13 +61,14 @@ describe('projectHueIndex', () => {
   })
 
   it.each([
-    ['MC', true],
-    ['WW', true],
-    ['OW', true],
-    ['AL', false],
-    ['M', false],
-    ['', false],
-  ])('sets %s smaller: %s', (letters, wide) => {
-    expect(isWideMonogram(letters)).toBe(wide)
+    ['MC', 'wide'],
+    ['OW', 'wide'],
+    ['WW', 'wider'],
+    ['MW', 'wider'],
+    ['AL', 'normal'],
+    ['M', 'normal'],
+    ['', 'normal'],
+  ])('fits %s to its tile as %s', (letters, width) => {
+    expect(monogramWidth(letters)).toBe(width)
   })
 })
