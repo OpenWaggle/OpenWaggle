@@ -24,9 +24,27 @@ From top to bottom:
 
 **Pinned**, **Projects** and **Chats** each scroll on their own, so a long list in one never pushes another out of sight. **Projects** takes the height that is left over. **Pinned** shows up to five rows before it scrolls. A section with nothing to list shrinks to its heading.
 
-To start a session, click **New session** in the toolbar or press `Cmd+N` on macOS or `Ctrl+N` on Windows and Linux. The **Start new session** picker lists **No project (New chat)** at the top, every project you have opened (including hidden projects with no sessions), and **Add project folder…** at the bottom. Click **⋯** on any project row in the picker to open it in Finder, rename it, mute its notifications or remove it. Hold `Shift` while clicking **New session** to skip the picker and start a draft directly in the open project, or a chat while a chat is open.
+To start a session, click **New session** in the toolbar or press `Cmd+N` on macOS or `Ctrl+N` on Windows and Linux. The **Start new session** picker lists **No project (New chat)** at the top, every project you have opened (including hidden projects with no sessions), **Add project folder…** and **Clone a repository…** at the bottom. Click **⋯** on any project row in the picker to open it in Finder, rename it, mute its notifications or remove it. Hold `Shift` while clicking **New session** to skip the picker and start a draft directly in the open project, or a chat while a chat is open. Press `Esc` or click outside the picker to close it.
+
+The picker lists the projects you use most first, by how many sessions you started in each in the last 30 days. Archived sessions count, workers do not. Projects you have not used in that time follow in alphabetical order. To keep a project at the top, click the star on its row, or choose **Add to favorites** from its **⋯** menu. Starred projects get their own **Favorites** group above **Projects**. The star shows on every favorite, and on other projects when you point at the row. Click it again, or choose **Remove from favorites**, to move the project back. Favorites only change the order in the picker. The sidebar's **Projects** section keeps its own order.
 
 To set how tall **Chats** grows before it scrolls, drag the line between **Chats** and **Projects**. The line brightens when you point at it. You can also press `Tab` until the line has focus and use the up and down arrow keys, which move it one row at a time. **Chats** keeps at least two rows.
+
+### Project icons
+
+Each project shows an icon beside its name, in **Projects** and in the **Start new session** picker. OpenWaggle looks for one in the project folder and stops at the first image it finds. Icons the project declares come first, which are the `<link rel="icon">`, `shortcut icon` and `apple-touch-icon` links in `index.html` (in the folder, `public/` or `src/`) and the `icons` of `manifest.json`, `site.webmanifest` or `manifest.webmanifest`. Next come the usual files, such as `favicon.svg`, `favicon.png` or `favicon.ico` in the folder, `public/`, `static/`, `app/`, `src/app/` or `assets/`, the Next.js `app/icon` and `app/apple-icon` files, `build/icon.png`, `resources/icon.png` and logos in `.github/`. In a monorepo, OpenWaggle then repeats the search in each folder under `apps/` and `packages/` and in `website/`. A file over 512 KB is skipped.
+
+When the folder has no icon and the project's `origin` remote is on github.com, the project shows the avatar of the repository's owner. OpenWaggle downloads it from github.com without signing in, sends no token or cookie, and keeps the copy for 7 days. If you are offline, it uses the copy it has. Other Git hosts never get a request. To stop these downloads, turn off **Use git host avatars as project icons** in **Settings > Appearance**. Icons found in the project folder keep working.
+
+With no image at all, the project shows its monogram, up to two letters on a tinted rounded square. The letters come from the name the project shows, so they follow a rename.
+
+| Name | Monogram | Why |
+| --- | --- | --- |
+| `TC-mapping`, `OpenWaggle` | **TC**, **OW** | Two or more capitals give the first two. |
+| `project-knowledge`, `3d-viewer` | **PK**, **3V** | Otherwise the first letter of the first two words. Words split at `-`, `_`, `.`, `/`, `@` and spaces. |
+| `gosafe`, `myApp` | **GO**, **MY** | A single word gives its first two letters. |
+
+The tint is one of six colors picked from the project's path, so a project always keeps the same one. OpenWaggle shows the monogram first and swaps an image in when it arrives. It looks again when you open the picker, so a new icon file shows within about a minute.
 
 ### Fold Projects or Chats
 
@@ -38,6 +56,16 @@ Click **Projects** or **Chats** on its heading to fold the section to its headin
 While either section is folded, the line between them is gone, because there is nothing to share. The height you dragged **Chats** to comes back when you unfold. A folded section unfolds when you add to it from its own controls: **New chat** on the **Chats** heading unfolds **Chats**, and opening a project folder, picking a project in **Start new session** or moving a chat to a project unfolds **Projects**. Opening a session from search or anywhere else leaves it folded, and so do Shift+clicking **New session**, **New chat** from the picker or shortcuts, and the command palette.
 
 To hide the sidebar, click **Hide sidebar** or press `Cmd+B` on macOS or `Ctrl+B` on Windows and Linux. **Show sidebar** at the top left of the window brings it back.
+
+### Clone a repository
+
+**Clone a repository…** is in the **Start new session** picker beside **Add project folder…**. You also find it in the command palette, in the project menu above the composer, and on the welcome screen.
+
+The dialog has two ways in. **From host** lists the repositories of the account you signed in with on GitHub, GitLab or TanStack Source, and of its organizations and groups. Type to search. **From URL** takes an HTTPS or SSH address. A host OpenWaggle does not know is cloned as plain Git, with your own SSH keys and Git credentials, and OpenWaggle never sends it a provider token. OpenWaggle refuses `file://` paths, `ext::` addresses and addresses that start with a dash.
+
+Pick the parent folder and the folder name, then click **Clone repository**. The parent folder starts as the one you cloned into last, or else the parent of your latest project. Click **Choose…** to pick another.
+
+The clone runs in the background. The sidebar shows its progress with **Cancel**, and **Try again** if it fails. When it finishes, the folder becomes a project and the banner offers **Open project**. You can open a draft session on the folder while it clones. The composer waits, and sending works once the clone is done. If the repository is already a project through any of its remotes, the dialog offers **Open existing project** instead of a second copy.
 
 ### When the window is short
 

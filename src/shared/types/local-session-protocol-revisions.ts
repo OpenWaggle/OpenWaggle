@@ -1,5 +1,9 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 44 as const
-export const LOCAL_SESSION_GIT_REVIEW_REVISION = 44 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 47 as const
+export const LOCAL_SESSION_GIT_REVIEW_REVISION = 47 as const
+/** Background clones from a host picker or URL (`host-ui-revision-45.ts` says what a revision-44 Host lacks). */
+export const LOCAL_SESSION_BACKGROUND_CLONE_REVISION = 45 as const
+/** Favorite projects and Project use (`host-ui-revision-44.ts` says what a revision-43 Host lacks). */
+export const LOCAL_SESSION_PROJECT_FAVORITES_REVISION = 44 as const
 export const LOCAL_SESSION_REPOSITORY_CLONE_REVISION = 43 as const
 export const LOCAL_SESSION_ISSUES_REVISION = 42 as const
 export const LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION = 41 as const
@@ -288,12 +292,9 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * takes `lastCloneParentDirectory`; and the Host publishes the desktop-only sessionless
  * `repository-clone-progress` event. A revision-42 Host knows neither the channel nor the setting
  * key, and a revision-42 desktop app decodes sessionless events exactly and would reject
- * `repository-clone-progress`. Revision 43 shipped in v1.0.0-beta.61.
- * Revision 44 adds the unified review diff: `git:all-diff` reads the combined branch + working-tree
- * diff and `git:working-tree:mutate` stages, unstages or reverts a file or one section
- * (`HOST_UI_REVISION_44_REQUIRED_CHANNELS`). A revision-43 Host has neither channel, so the window
- * narrows to 44: an older client is refused, and a revision-44 app that finds an older Host waits
- * for it to drain (`host_upgrade_pending`).
+ * `repository-clone-progress`. So the window narrows to 43: an older client is refused, and a
+ * revision-43 app that finds an older Host waits for it to drain (`host_upgrade_pending`).
+ * Revisions 44, 45 and 47 are explained in `host-ui-revision-NN.ts`; 46 is taken.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

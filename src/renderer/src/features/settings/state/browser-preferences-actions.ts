@@ -41,6 +41,7 @@ type BrowserAndScalarActions = Pick<
   | 'setWebSearch'
   | 'setVoiceLanguage'
   | 'setResumeAtUsageLimitReset'
+  | 'setUseGitHostProjectAvatars'
 >
 
 function mergeSettings(set: PreferencesSet, patch: Partial<Settings>) {
@@ -116,5 +117,6 @@ export function createBrowserAndScalarPreferencesActions(set: PreferencesSet) {
     setWebSearch: saves('webSearch'),
     setVoiceLanguage: saves('voiceLanguage'),
     setResumeAtUsageLimitReset: saves('resumeAtUsageLimitReset'),
+    setUseGitHostProjectAvatars: saves('useGitHostProjectAvatars'),
   } satisfies BrowserAndScalarActions
 }

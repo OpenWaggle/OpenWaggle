@@ -105,6 +105,7 @@ Lists every keyboard command and project action shortcut, with search, **Add bin
 | **When the panel is closed** | **Keep rail visible**, **Hide rail** | **Keep rail visible** | Whether the panel rail stays on the right edge while the right panel is closed. |
 | **Diff layout** | **Unified**, **Side by side** | **Unified** | One column, or old and new side by side. |
 | **Wrap long lines** | On, off | Off | Wraps long diff lines instead of scrolling sideways. |
+| **Use git host avatars as project icons** | On, off | On | Lets a project with no icon of its own show its GitHub owner's avatar, downloaded from github.com and kept for 7 days. Off, nothing is requested, and icons found in the project folder still show. |
 | **Reduce motion** | On, off | Off, following the operating system | On always keeps animation to a minimum. |
 
 **Import** in **Color and syntax** adds VS Code JSON or JSONC themes, TextMate themes and grammars, VS Code extensions, and OpenWaggle theme packages. **Reset** in **Typography** puts every font and size back to its default. A custom font stack can be up to 240 characters. **Diff layout** and **Wrap long lines** also change from the diff panel's own controls. Appearance choices apply in every project. OpenWaggle does not read them from project files.

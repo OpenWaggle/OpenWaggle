@@ -1,4 +1,3 @@
-import { ATTACHMENT } from '@shared/constants/resource-limits'
 import type { AgentSendPayload } from '@shared/types/agent'
 import type { SessionId } from '@shared/types/brand'
 import type { SessionResource, SessionResourceKind } from '@shared/types/session-resource'
@@ -13,6 +12,7 @@ import {
   type StoredSessionResourceFile,
 } from '../ports/session-resource-store'
 import { classifyStoredAttachment } from './session-resource-capture-attachment-classification'
+import { maxCapturedAttachmentBytes } from './session-resource-capture-attachment-limit'
 import { repairManagedAttachment } from './session-resource-capture-attachment-repair'
 import { findUnavailableAttachment } from './session-resource-capture-attachment-unavailable'
 import {
@@ -82,7 +82,7 @@ function storeAttachment(
       ...(input.attachment.contentSha256 === undefined
         ? {}
         : { expectedSha256: input.attachment.contentSha256 }),
-      maxSizeBytes: ATTACHMENT.MAX_SIZE_BYTES,
+      maxSizeBytes: maxCapturedAttachmentBytes(input.attachment),
     })
     .pipe(
       Effect.map((stored) => ({ _tag: 'Stored' as const, stored })),

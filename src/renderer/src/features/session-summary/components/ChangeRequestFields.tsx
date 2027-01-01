@@ -1,16 +1,23 @@
-import type { GitStatusSummary } from '@shared/types/git'
+import type { ChangeRequestWritingConventions, GitStatusSummary } from '@shared/types/git'
 import { useId } from 'react'
 import { Checkbox } from '@/shared/ui/Checkbox'
-import { Textarea } from '@/shared/ui/Textarea'
 import { DiffCounts } from '@/shared/ui/DiffCounts'
+import { Textarea } from '@/shared/ui/Textarea'
+import {
+  ChangeRequestTemplatePicker,
+  type ChangeRequestTemplatePickerModel,
+  ChangeRequestTitleConventionHint,
+  ChangeRequestWritingGuidance,
+} from './ChangeRequestTemplateAndConventions'
 
 const DESCRIPTION_ROWS = 6
 
-export interface ChangeRequestFieldsModel {
+export interface ChangeRequestFieldsModel extends ChangeRequestTemplatePickerModel {
   readonly createFeatureBranch: boolean
   readonly branchName: string
   readonly title: string
   readonly description: string
+  readonly writingConventions: ChangeRequestWritingConventions | null
   readonly commitAndPush: boolean
   readonly gitStatus: GitStatusSummary | null
   readonly error: string | null
@@ -40,18 +47,22 @@ export function ChangeRequestFields({ model }: { readonly model: ChangeRequestFi
           />
         </label>
       ) : null}
-      <label className="block">
-        <span className="mb-1.5 block text-sm font-semibold text-text-secondary">Title</span>
-        <input
-          className="h-9 w-full rounded-md border border-border bg-bg px-3 text-sm outline-none"
-          value={model.title}
-          readOnly={model.disabled}
-          aria-disabled={model.disabled}
-          onChange={(event) => {
-            if (!model.disabled) model.onTitleChange(event.target.value)
-          }}
-        />
-      </label>
+      <div>
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-semibold text-text-secondary">Title</span>
+          <input
+            className="h-9 w-full rounded-md border border-border bg-bg px-3 text-sm outline-none"
+            value={model.title}
+            readOnly={model.disabled}
+            aria-disabled={model.disabled}
+            onChange={(event) => {
+              if (!model.disabled) model.onTitleChange(event.target.value)
+            }}
+          />
+        </label>
+        <ChangeRequestTitleConventionHint conventions={model.writingConventions} />
+      </div>
+      <ChangeRequestTemplatePicker model={model} />
       <div>
         <label htmlFor={descriptionId} className="mb-1.5 block text-sm text-text-tertiary">
           Description (leave empty to generate)
@@ -68,6 +79,7 @@ export function ChangeRequestFields({ model }: { readonly model: ChangeRequestFi
           }}
         />
       </div>
+      <ChangeRequestWritingGuidance conventions={model.writingConventions} />
       {model.gitStatus && model.gitStatus.filesChanged > 0 ? (
         <Checkbox
           checked={model.commitAndPush}

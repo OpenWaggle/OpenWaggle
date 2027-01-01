@@ -16,6 +16,7 @@ vi.mock('../shared', () => ({
 }))
 
 vi.mock('../../../services/git/primary-remote', () => ({
+  listGitRemotes: vi.fn(),
   resolvePrimaryRemoteResult: resolvePrimaryRemoteResultMock,
 }))
 

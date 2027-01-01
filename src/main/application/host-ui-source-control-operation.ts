@@ -4,7 +4,7 @@ import { sourceControlSettingsPatchSchema } from '@shared/schemas/source-control
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import { HOST_UI_REVISION_23_REQUIRED_CHANNELS } from '@shared/types/host-ui-protocol'
 import type { HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS } from '@shared/types/host-ui-revision-40'
-import type { HOST_UI_REVISION_44_GIT_REVIEW_CHANNELS } from '@shared/types/host-ui-revision-44'
+import type { HOST_UI_REVISION_47_GIT_REVIEW_CHANNELS } from '@shared/types/host-ui-revision-47'
 import { LOCAL_SESSION_SOURCE_CONTROL_REVISION } from '@shared/types/local-session-protocol-revisions'
 import * as Effect from 'effect/Effect'
 import {
@@ -40,7 +40,7 @@ const THREE_ARGUMENTS = 3
 export type HostUiSourceControlChannel =
   | (typeof HOST_UI_REVISION_23_REQUIRED_CHANNELS)[number]
   | (typeof HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS)[number]
-  | (typeof HOST_UI_REVISION_44_GIT_REVIEW_CHANNELS)[number]
+  | (typeof HOST_UI_REVISION_47_GIT_REVIEW_CHANNELS)[number]
 
 export function isHostUiSourceControlChannel(
   channel: HostBackedGuiChannel,

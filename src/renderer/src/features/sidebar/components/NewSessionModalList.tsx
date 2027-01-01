@@ -1,11 +1,24 @@
 import { MessageSquarePlus } from 'lucide-react'
-import { useEffect, useRef } from 'react'
+import { Fragment, useEffect, useRef } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import type { NewSessionProjectOption } from '../lib/new-session-projects'
 import { NewSessionProjectRow, type NewSessionProjectRowActions } from './NewSessionProjectRow'
 
 export const NEW_SESSION_CHAT_ITEM_ID = 'new-chat'
+
+/**
+ * The heading drawn above `items[index]` when it starts a group: Favorites, which lead the list,
+ * then Projects for every other project. Each counts only the rows the search left.
+ */
+function groupHeading(items: readonly NewSessionProjectOption[], index: number) {
+  const item = items[index]
+  if (item === undefined) return null
+  const previous = items[index - 1]
+  if (previous !== undefined && previous.isFavorite === item.isFavorite) return null
+  const count = items.filter((candidate) => candidate.isFavorite === item.isFavorite).length
+  return `${item.isFavorite ? 'Favorites' : 'Projects'} (${count})`
+}
 
 function NoProjectChatOption({
   optionId,
@@ -118,35 +131,36 @@ export function NewSessionModalList({
         </>
       ) : null}
 
-      {projects.items.length > 0 ? (
-        <div
-          aria-hidden="true"
-          className="px-2.5 pt-1 pb-0.5 font-semibold text-xs text-text-muted uppercase tracking-wider"
-        >
-          {`Projects (${projects.items.length})`}
-        </div>
-      ) : null}
-
       {projects.items.map((option, index) => {
         const flatIndex = chatOption.visible ? index + 1 : index
+        const heading = groupHeading(projects.items, index)
         return (
-          <NewSessionProjectRow
-            key={option.path}
-            option={option}
-            hasMoreSessions={projects.hasMoreSessions}
-            selection={{
-              optionId: optionDomId(option.path),
-              highlighted: selection.safeIndex === flatIndex,
-              onHighlight: () => selection.onHighlightIndex(flatIndex),
-            }}
-            menu={{
-              open: menu.openPath === option.path,
-              onToggle: () => menu.onTogglePath(option.path),
-              onClose: menu.onClose,
-              onEscapeClose: menu.onEscapeClose,
-            }}
-            actions={rowActions}
-          />
+          <Fragment key={option.path}>
+            {heading === null ? null : (
+              <div
+                aria-hidden="true"
+                className="px-2.5 pt-1 pb-0.5 font-semibold text-xs text-text-muted uppercase tracking-wider"
+              >
+                {heading}
+              </div>
+            )}
+            <NewSessionProjectRow
+              option={option}
+              hasMoreSessions={projects.hasMoreSessions}
+              selection={{
+                optionId: optionDomId(option.path),
+                highlighted: selection.safeIndex === flatIndex,
+                onHighlight: () => selection.onHighlightIndex(flatIndex),
+              }}
+              menu={{
+                open: menu.openPath === option.path,
+                onToggle: () => menu.onTogglePath(option.path),
+                onClose: menu.onClose,
+                onEscapeClose: menu.onEscapeClose,
+              }}
+              actions={rowActions}
+            />
+          </Fragment>
         )
       })}
 

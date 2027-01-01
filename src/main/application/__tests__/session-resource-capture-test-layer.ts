@@ -233,13 +233,10 @@ export function sessionResourceTestLayer(
       SessionResourceStore,
       SessionResourceStore.of({
         storeFile: (input) =>
-          options.storeFileFails || options.storeFileFailsFor?.includes(input.sourcePath)
-            ? Effect.fail(
-                new SessionResourceStoreError({
-                  operation: 'storeFile',
-                  cause: new Error('Attachment source disappeared'),
-                }),
-              )
+          options.storeFileFails ||
+          options.storeFileFailsFor?.includes(input.sourcePath) ||
+          input.expectedSizeBytes > input.maxSizeBytes
+            ? Effect.fail(new SessionResourceStoreError({ operation: 'storeFile' }))
             : Effect.sync(() => {
                 options.storedAttachmentFiles?.push(input.fileName)
                 options.storedAttachmentSha256?.push(input.expectedSha256)

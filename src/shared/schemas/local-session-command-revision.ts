@@ -35,7 +35,6 @@ import {
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
-import { HOST_UI_REVISION_44_REQUIRED_CHANNELS } from '@shared/types/host-ui-revision-44'
 import { HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-39'
 import {
   LOCAL_SESSION_ARCHIVED_ITEMS_REVISION,
@@ -46,7 +45,6 @@ import {
   LOCAL_SESSION_DESKTOP_SERVICE_REVISION,
   LOCAL_SESSION_FOLLOW_UP_EDIT_REVISION,
   LOCAL_SESSION_HOST_CONTROL_REVISION,
-  LOCAL_SESSION_GIT_REVIEW_REVISION,
   LOCAL_SESSION_ISSUES_REVISION,
   LOCAL_SESSION_EXTENSION_INSTALL_REVISION,
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
@@ -82,7 +80,7 @@ import {
 import {
   deletesSavedNotes,
   pullRequestsPageRevision,
-  repositoryCloneRevision,
+  revisionFrom43,
   usageLimitResumeRevision,
 } from './local-session-argument-revisions'
 
@@ -115,19 +113,17 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
 }
 
 /**
- * The Pull requests page ships with revision 41, Memory providers running together with 40,
- * extension installs, report wake and Parallel Waggle with 39, naming the worktrees a Session
- * deletion kept with 38, Memory and the first-run dialog with 37, pending reports with 36, machine
- * work with 35, Chats with 33, Desktop notifications with 31, Settings > Worktrees across projects
- * with 30, bounded Session reads with 29, the Archived items page with 25, MCP configuration and
- * more with 24.
+ * Background repository cloning ships with revision 45, Favorite projects with 44, repository
+ * cloning with 43, the Pull requests page
+ * with 41, Memory providers running together with 40, extension installs, report wake and
+ * Parallel Waggle with 39, naming the worktrees a Session deletion kept with 38, Memory and the
+ * first-run dialog with 37, pending reports with 36, machine work with 35, Chats with 33, Desktop
+ * notifications with 31, Settings > Worktrees across projects with 30, bounded Session reads with
+ * 29, the Archived items page with 25, MCP configuration and more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
-  if (includesChannel(HOST_UI_REVISION_44_REQUIRED_CHANNELS, request.channel)) {
-    return LOCAL_SESSION_GIT_REVIEW_REVISION
-  }
-  const repositoryClone = repositoryCloneRevision(request)
-  if (repositoryClone !== null) return repositoryClone
+  const fromRevision43 = revisionFrom43(request)
+  if (fromRevision43 !== null) return fromRevision43
   if (includesChannel(HOST_UI_REVISION_42_REQUIRED_CHANNELS, request.channel)) {
     return LOCAL_SESSION_ISSUES_REVISION
   }
@@ -292,8 +288,8 @@ export function isWorktreesListQuery(payload: LocalSessionCommandPayload) {
 
 export function requiredLocalSessionCommandRevision(payload: LocalSessionCommandPayload) {
   if (payload.contract === 'host-ui-v1') {
-    const repositoryClone = repositoryCloneRevision(payload.request)
-    if (repositoryClone !== null) return repositoryClone
+    const fromRevision43 = revisionFrom43(payload.request)
+    if (fromRevision43 !== null) return fromRevision43
   }
   const usageLimitResume = usageLimitResumeRevision(payload)
   if (usageLimitResume !== undefined) return usageLimitResume

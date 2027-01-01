@@ -1,8 +1,11 @@
-import { FolderPlus, SquarePen, X } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
+import { FolderGit2, FolderPlus, SquarePen, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { useParallelWaggleGroups } from '@/features/parallel-waggle'
+import { useProjectCloneStore } from '@/features/repository-clone/state'
 import { useOpenProjectPath, useSessions } from '@/features/sessions/hooks'
 import { usePreferencesStore } from '@/features/settings/state'
+import { projectUseQueryOptions } from '@/queries/project-use'
 import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
@@ -67,19 +70,37 @@ function NewSessionModalSearchHeader({
   )
 }
 
-function NewSessionModalFooter({ onAddProject }: { readonly onAddProject: () => void }) {
+function NewSessionModalFooter({
+  onAddProject,
+  onCloneRepository,
+}: {
+  readonly onAddProject: () => void
+  readonly onCloneRepository: () => void
+}) {
   return (
-    <div className="flex items-center justify-between gap-2 border-t border-border bg-bg-tertiary/40 px-3 py-2">
-      <Button
-        variant="ghost"
-        size="sm"
-        type="button"
-        onClick={onAddProject}
-        className="gap-1.5 text-xs text-text-secondary hover:text-text-primary"
-      >
-        <FolderPlus aria-hidden="true" className="size-3.5 text-text-tertiary" />
-        <span>Add project folder…</span>
-      </Button>
+    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border bg-bg-tertiary/40 px-3 py-2">
+      <div className="flex flex-wrap items-center gap-1">
+        <Button
+          variant="ghost"
+          size="sm"
+          type="button"
+          onClick={onAddProject}
+          className="gap-1.5 text-xs text-text-secondary hover:text-text-primary"
+        >
+          <FolderPlus aria-hidden="true" className="size-3.5 text-text-tertiary" />
+          <span>Add project folder…</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          type="button"
+          onClick={onCloneRepository}
+          className="gap-1.5 text-xs text-text-secondary hover:text-text-primary"
+        >
+          <FolderGit2 aria-hidden="true" className="size-3.5 text-text-tertiary" />
+          <span>Clone a repository…</span>
+        </Button>
+      </div>
       <span className="text-xs text-text-muted">↑↓ navigate · ↵ select · Esc</span>
     </div>
   )
@@ -129,6 +150,8 @@ function handleNewSessionInputKeyDown(
 function useNewSessionModalData() {
   const recentProjects = usePreferencesStore((state) => state.settings.recentProjects)
   const projectDisplayNames = usePreferencesStore((state) => state.settings.projectDisplayNames)
+  const favoriteProjects = usePreferencesStore((state) => state.settings.favoriteProjects)
+  const projectUse = useQuery(projectUseQueryOptions())
   const newChatBinding = usePreferencesStore(
     (state) => state.settings.shortcutBindings['chats.new'],
   )
@@ -144,6 +167,8 @@ function useNewSessionModalData() {
     pinnedSessionIds: pins.map((pin) => String(pin.sessionId)),
     parallelWaggleGroups,
     projectDisplayNames,
+    favoriteProjects,
+    projectUse: projectUse.data ?? [],
   })
   return {
     allProjects,
@@ -154,6 +179,10 @@ function useNewSessionModalData() {
 
 export function NewSessionModal() {
   const close = useUIStore((state) => state.closeNewSessionModal)
+  const openCloneRepositoryModal = () => {
+    close()
+    useProjectCloneStore.getState().openDialog()
+  }
   const actions = useNewSessionModalActions(close)
   const { allProjects, hasMoreSessions, newChatShortcutLabel } = useNewSessionModalData()
 
@@ -252,6 +281,7 @@ export function NewSessionModal() {
             onSelect: (path) => {
               void actions.selectProject(path)
             },
+            onToggleFavorite: actions.toggleFavorite,
             onOpenInFinder: actions.openInFinder,
             onRename: actions.rename,
             onRemove: actions.remove,
@@ -262,6 +292,7 @@ export function NewSessionModal() {
           onAddProject={() => {
             void actions.addProject()
           }}
+          onCloneRepository={openCloneRepositoryModal}
         />
       </div>
     </ModalDialog>

@@ -16,7 +16,7 @@ import { type LocalSessionServerHandle, listenLocalSessionServer } from '../loca
 const LIVE_RUN = { sessionId: 'session-live', runId: 'run-live' }
 
 /**
- * A released Host, from revision 33 (beta.52) to 43 (beta.61), with or without a Run to finish:
+ * A released Host, from revision 33 (beta.52) to 41 (beta.59), with or without a Run to finish:
  * it refuses every newer client with `host_upgrade_pending` until it drains, as those releases do
  * (`negotiateLocalSessionProtocol`). It is a stand-in that answers as they do, not their code.
  */
@@ -96,10 +96,11 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
     [40, 'beta.58', []],
     [41, 'beta.59', [LIVE_RUN]],
     [41, 'beta.59', []],
+    // Revision 43 shipped in beta.61, without the review diff channels that revision 47 added.
     [43, 'beta.61', [LIVE_RUN]],
     [43, 'beta.61', []],
   ] as const)(
-    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-44 Host',
+    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-47 Host',
     async (revision, _release, blockingRuns) => {
       const offered: unknown[] = []
       const oldHost = await listenReleasedHost(paths.endpoint, offered, revision, blockingRuns)
@@ -137,12 +138,12 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
         },
       )
 
-      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [44] })])
+      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [47] })])
       expect(onUpgradePending).toHaveBeenCalledOnce()
       expect(launch).toHaveBeenCalledOnce()
       expect(negotiation).toMatchObject({
         accepted: true,
-        revision: 44,
+        revision: 47,
         hostInstanceId: 'host-current',
         capabilities: expect.arrayContaining([
           'host:machine-work-v1',
@@ -150,6 +151,7 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
           'host-ui:pull-requests-page-v1',
           'host-ui:issues-v1',
           'host-ui:repository-clone-v1',
+          'host-ui:repository-clone-background-v1',
           'host-ui:git-review-v1',
         ]),
       })

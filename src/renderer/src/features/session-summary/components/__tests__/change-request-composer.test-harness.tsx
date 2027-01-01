@@ -4,9 +4,10 @@ import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 import type { SessionDetail } from '@shared/types/session'
 import type { QueryClient } from '@tanstack/react-query'
 import { fromPartial } from '@total-typescript/shoehorn'
+import type { ReactElement } from 'react'
 import { type Mock, vi } from 'vitest'
 import { useUIStore } from '@/shell/ui-store'
-import { renderWithQueryClient } from '@/test-utils/query-test-utils'
+import { QueryWrapper, renderWithQueryClient } from '@/test-utils/query-test-utils'
 
 const mocks = vi.hoisted(() => ({
   runStackedGitAction: vi.fn<OpenWaggleApi['runStackedGitAction']>(),
@@ -63,10 +64,13 @@ export const GIT_STATUS: GitStatusSummary = {
   behind: 0,
 }
 
-export function vcsStatus(provider: SourceControlProviderId, isDefaultRef: boolean) {
+/** A status for `provider`, or one the remote has not named a provider for (`null`). */
+export function vcsStatus(provider: SourceControlProviderId | null, isDefaultRef: boolean) {
   return fromPartial<VcsStatus>({
     isRepo: true,
-    sourceControlProvider: { id: provider, host: `${provider}.com` },
+    ...(provider === null
+      ? {}
+      : { sourceControlProvider: { id: provider, host: `${provider}.com` } }),
     hasPrimaryRemote: true,
     defaultRef: 'main',
     isDefaultRef,
@@ -87,6 +91,7 @@ interface ComposerRenderResult {
   readonly onClose: Mock<() => void>
   readonly onCompleted: Mock<() => void>
   readonly queryClient: QueryClient
+  readonly rerender: (ui: ReactElement) => void
 }
 
 export function renderComposer(
@@ -109,8 +114,33 @@ export function renderComposer(
       onCompleted={onCompleted}
     />,
   )
-  const result: ComposerRenderResult = { onClose, onCompleted, queryClient: renderResult.client }
+  const result: ComposerRenderResult = {
+    onClose,
+    onCompleted,
+    queryClient: renderResult.client,
+    rerender: renderResult.rerender,
+  }
   return result
+}
+
+/** Re-renders the mounted composer for another working path or provider of the same session. */
+export function rerenderComposerAt(
+  mounted: ComposerRenderResult,
+  workingPath: string,
+  provider: SourceControlProviderId = 'github',
+) {
+  mounted.rerender(
+    <QueryWrapper client={mounted.queryClient}>
+      <ChangeRequestComposer
+        session={SESSION}
+        workingPath={WorkingPath(workingPath)}
+        gitStatus={GIT_STATUS}
+        vcsStatus={vcsStatus(provider, false)}
+        onClose={mounted.onClose}
+        onCompleted={mounted.onCompleted}
+      />
+    </QueryWrapper>,
+  )
 }
 
 export function setupChangeRequestComposerMocks() {

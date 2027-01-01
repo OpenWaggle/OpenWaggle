@@ -321,14 +321,12 @@ describe('Sidebar project actions', () => {
       expect(apiMock.cancelAgent).toHaveBeenCalledWith(SESSION_ID)
       for (const id of [SESSION_ID, ARCHIVED_SESSION_ID]) {
         expect(apiMock.deleteSession).toHaveBeenCalledWith(id, { removingProject: true })
+        expect(apiMock.unregisterBrowserPreviewOwner).toHaveBeenCalledWith(String(id))
       }
-      expect(apiMock.unregisterBrowserPreviewOwner).toHaveBeenCalledWith(String(SESSION_ID))
-      expect(apiMock.unregisterBrowserPreviewOwner).toHaveBeenCalledWith(
-        String(ARCHIVED_SESSION_ID),
-      )
       expect(apiMock.updateSettings).toHaveBeenCalledWith({
         projectPath: null,
         recentProjects: [],
+        favoriteProjects: [],
         projectDisplayNames: {},
         skillTogglesByProject: {},
       })

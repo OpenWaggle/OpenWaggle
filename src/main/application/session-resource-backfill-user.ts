@@ -33,13 +33,13 @@ export function attemptBackfilledAttachment(
 ) {
   return Effect.gen(function* () {
     const id = attachmentOccurrenceId(input)
-    const nextBudget = advanceAttachmentBackfillBudget(state.budget, input.attachment.sizeBytes)
+    const nextBudget = advanceAttachmentBackfillBudget(state.budget, input.attachment)
     if (!nextBudget) {
       if (repairResource) {
         state.projectionBlocked = true
         return false
       }
-      if (!isBackfillableAttachmentSize(input.attachment.sizeBytes)) {
+      if (!isBackfillableAttachmentSize(input.attachment)) {
         yield* captureAttachment(input)
         state.completedOccurrences.add(id)
         state.progressed = true

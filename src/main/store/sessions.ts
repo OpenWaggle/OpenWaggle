@@ -22,6 +22,7 @@ export {
   listSessionProjectPage,
   listSessionsByIds,
 } from './sessions/session-catalog'
+export { listProjectUse } from './sessions/project-use'
 export { listArchivedSessionBranches, listSessions } from './sessions/session-list'
 export {
   getSessionNodeMutationRevision,

@@ -37,6 +37,7 @@ import {
 import { createHostListForms, readInvolvingViewer } from './gitlab-driver-host-list'
 import { readPermissions } from './gitlab-driver-permissions'
 import { readDetail, readProjectList, readSummary, readViewer } from './gitlab-driver-reads'
+import { readHostRepositories } from './gitlab-driver-repositories'
 import {
   findForBranch,
   findForForkHead,
@@ -101,6 +102,16 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
           await readInvolvingViewer(
             createGitlabApi(options.glab, input.target.host, options.now, options.hostFields),
             hostListForms,
+            input,
+          ),
+          input.target.host,
+        ),
+      )(),
+    listRepositories: (input) =>
+      guarded('listRepositories', async () =>
+        namedAccount(
+          await readHostRepositories(
+            createGitlabApi(options.glab, input.target.host, options.now, options.hostFields),
             input,
           ),
           input.target.host,

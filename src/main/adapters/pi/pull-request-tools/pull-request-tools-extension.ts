@@ -62,6 +62,7 @@ const PULL_REQUEST_TOOLS_PACKAGE_PEERS: Pick<
     mapError: Effect.mapError,
     promise: Effect.promise,
     provide: Effect.provide,
+    runPromise: Effect.runPromise,
     succeed: Effect.succeed,
     suspend: Effect.suspend,
     sync: Effect.sync,

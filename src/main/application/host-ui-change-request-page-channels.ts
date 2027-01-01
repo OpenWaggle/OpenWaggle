@@ -25,6 +25,7 @@ import type { ChangeRequestPageReadChannel } from './change-request-page-channel
  */
 
 const logger = createLogger('change-request-page')
+let pullRequestToolsLoaded = false
 
 export function isHostUiChangeRequestPageChannel(
   channel: HostBackedGuiChannel,
@@ -38,10 +39,24 @@ export function isHostUiChangeRequestPageChannel(
 /** The pull request tools' module, or why it could not load. */
 export const loadChangeRequestPageModule = Effect.promise(() =>
   loadPullRequestTools().then(
-    (api) => ({ api, cause: null }),
+    (api) => {
+      pullRequestToolsLoaded = true
+      return { api, cause: null }
+    },
     (cause: unknown) => ({ api: null, cause }),
   ),
 )
+
+function isListActiveRepositoryCloneCall(channel: string, args: readonly unknown[]) {
+  if (channel !== 'change-requests:repository-clone' || args.length !== 1) return false
+  const first = args[0]
+  return (
+    typeof first === 'object' &&
+    first !== null &&
+    'action' in first &&
+    first.action === 'list-active'
+  )
+}
 
 function unavailable(channel: string, cause: unknown) {
   logger.warn('Failed to load the Pull requests page for a window', {
@@ -56,6 +71,10 @@ export function dispatchHostUiChangeRequestPageOperation(
   channel: HostUiChangeRequestPageChannel | HostUiRepositoryCloneChannel,
   args: readonly unknown[],
 ) {
+  // Reconnect hydration asks for active clones; if the lazy module never loaded, none can be active.
+  if (!pullRequestToolsLoaded && isListActiveRepositoryCloneCall(channel, args)) {
+    return Effect.succeed({ clones: [] })
+  }
   return Effect.gen(function* () {
     const { api, cause } = yield* loadChangeRequestPageModule
     if (api === null) return yield* unavailable(channel, cause)

@@ -1,9 +1,10 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
-import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
+import { useProjectCloneStore } from '@/features/repository-clone/state'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useUIStore } from '@/shell/ui-store'
@@ -19,6 +20,7 @@ const { apiMock, navigateMock } = vi.hoisted(() => ({
     getSettings: vi.fn(),
     listActiveRuns: vi.fn(),
     listGitBranches: vi.fn(),
+    listProjectUse: vi.fn(),
     listSessionCatalogPage: vi.fn(),
     openPath: vi.fn(),
     querySessionControl: vi.fn(),
@@ -97,6 +99,7 @@ describe('NewSessionModal', () => {
     })
     apiMock.listActiveRuns.mockResolvedValue([])
     apiMock.listGitBranches.mockResolvedValue({ ok: true, branches: [] })
+    apiMock.listProjectUse.mockResolvedValue([])
     apiMock.listSessionCatalogPage.mockResolvedValue({ sessions: [], nextCursor: null })
     apiMock.openPath.mockResolvedValue(undefined)
     apiMock.querySessionControl.mockResolvedValue({
@@ -190,6 +193,17 @@ describe('NewSessionModal', () => {
     })
   })
 
+  it('opens the Clone a repository dialog from the footer and closes the picker', () => {
+    useProjectCloneStore.getState().resetForTests()
+    render(<NewSessionModal />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clone a repository…' }))
+
+    expect(useProjectCloneStore.getState().dialogOpen).toBe(true)
+    expect(useUIStore.getState().newSessionModalOpen).toBe(false)
+    useProjectCloneStore.getState().resetForTests()
+  })
+
   it('navigates with ArrowDown/ArrowUp, closes the inline drawer on Escape without closing the modal, and hides 0 sessions when more pages exist', () => {
     useSessionStore.setState({ sessionsNextCursor: 'page-2' })
     render(<NewSessionModal />)
@@ -238,6 +252,53 @@ describe('NewSessionModal', () => {
       expect(apiMock.showConfirm).toHaveBeenCalledOnce()
       expect(apiMock.beginProjectRemoval).toHaveBeenCalledWith(EMPTY_PROJECT)
       expect(usePreferencesStore.getState().settings.recentProjects).not.toContain(EMPTY_PROJECT)
+    })
+  })
+
+  it('lists the most used project first, even ahead of the open one', async () => {
+    apiMock.listProjectUse.mockResolvedValue([
+      { projectPath: EMPTY_PROJECT, sessionCount: 2, lastSessionAt: 5 },
+    ])
+    render(<NewSessionModal />)
+
+    await waitFor(() => {
+      const rows = screen.getAllByRole('group').map((row) => row.getAttribute('aria-label'))
+      expect(rows).toEqual(['empty-project', 'active'])
+    })
+  })
+
+  it('stars a project into Favorites above Projects, and unstars it from its drawer', async () => {
+    render(<NewSessionModal />)
+    expect(screen.queryByText(/^Favorites/)).toBeNull()
+
+    // A stand-in Host that keeps each write: a toggle reads the favorites back from it.
+    const hostSettings = await apiMock.getSettings()
+    apiMock.updateSettings.mockImplementation((patch: Partial<Settings>) => {
+      apiMock.getSettings.mockResolvedValue({ ...hostSettings, ...patch })
+      return Promise.resolve({ ok: true })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add empty-project to favorites' }))
+
+    await waitFor(() => {
+      expect(apiMock.updateSettings).toHaveBeenCalledWith({ favoriteProjects: [EMPTY_PROJECT] })
+      expect(screen.getByText('Favorites (1)')).toBeInTheDocument()
+    })
+    expect(screen.getByText('Projects (1)')).toBeInTheDocument()
+    expect(screen.getAllByRole('group').map((row) => row.getAttribute('aria-label'))).toEqual([
+      'empty-project',
+      'active',
+    ])
+    expect(
+      screen.getByRole('button', { name: 'Remove empty-project from favorites' }),
+    ).toHaveAttribute('aria-pressed', 'true')
+
+    fireEvent.click(screen.getByRole('button', { name: 'Project actions for empty-project' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remove from favorites' }))
+
+    await waitFor(() => {
+      expect(apiMock.updateSettings).toHaveBeenLastCalledWith({ favoriteProjects: [] })
+      expect(screen.queryByText(/^Favorites/)).toBeNull()
     })
   })
 })

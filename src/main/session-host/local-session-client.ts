@@ -12,12 +12,14 @@ import { decodeLocalSessionCommandPayload } from '@shared/schemas/local-session-
 import { usageLimitResumeSettingRevision } from '@shared/schemas/local-session-argument-revisions'
 import { HOST_UI_REVISION_37_FIRST_RUN_CHANNELS } from '@shared/types/host-ui-protocol'
 import {
+  LOCAL_SESSION_BACKGROUND_CLONE_REVISION,
   LOCAL_SESSION_EXTENSION_INSTALL_REVISION,
   LOCAL_SESSION_GIT_REVIEW_REVISION,
   LOCAL_SESSION_ISSUES_REVISION,
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
   LOCAL_SESSION_MEMORY_PROVIDERS_REVISION,
   LOCAL_SESSION_MEMORY_REVISION,
+  LOCAL_SESSION_PROJECT_FAVORITES_REVISION,
   LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION,
   LOCAL_SESSION_REPOSITORY_CLONE_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
@@ -85,22 +87,27 @@ function memoryProvidersRevisionFeature(channel: string) {
   return 'several Memory providers'
 }
 
+/** What the newest revisions, each with one feature, name for a Host that lacks them. */
+const REVISION_FEATURES = new Map<number, string>([
+  [LOCAL_SESSION_GIT_REVIEW_REVISION, 'reviewing changes in the diff panel'],
+  [
+    LOCAL_SESSION_BACKGROUND_CLONE_REVISION,
+    'cloning a repository in the background from a host picker or URL',
+  ],
+  [LOCAL_SESSION_PROJECT_FAVORITES_REVISION, 'favorite projects and ordering projects by use'],
+  [LOCAL_SESSION_REPOSITORY_CLONE_REVISION, 'cloning a repository from OpenWaggle'],
+  [LOCAL_SESSION_ISSUES_REVISION, 'issues and linked issues'],
+  [LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION, 'the Pull requests page'],
+])
+
 function unsupportedHostUiFeature(request: HostUiPayload['request']) {
   if (usageLimitResumeSettingRevision(request) !== undefined) {
     return 'resuming Runs when a usage limit resets'
   }
   const revision = requiredHostUiRevision(request)
-  if (revision === LOCAL_SESSION_GIT_REVIEW_REVISION) {
-    return 'reviewing changes in the diff panel'
-  }
-  if (revision === LOCAL_SESSION_REPOSITORY_CLONE_REVISION) {
-    return 'cloning a repository from OpenWaggle'
-  }
-  if (revision === LOCAL_SESSION_ISSUES_REVISION) {
-    return 'issues and linked issues'
-  }
-  if (revision === LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION) {
-    return 'the Pull requests page'
+  const feature = revision === undefined ? undefined : REVISION_FEATURES.get(revision)
+  if (feature !== undefined) {
+    return feature
   }
   if (revision === LOCAL_SESSION_MEMORY_PROVIDERS_REVISION) {
     return memoryProvidersRevisionFeature(request.channel)

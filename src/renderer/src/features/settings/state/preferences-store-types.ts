@@ -58,6 +58,8 @@ export interface PreferencesState {
   setProjectPath: (path: string | null) => Promise<void>
   pushRecentProject: (path: string) => Promise<void>
   removeRecentProject: (path: string) => Promise<void>
+  /** Stars or unstars a project for the new session modal (CONTEXT.md, "Favorite project"). */
+  toggleFavoriteProject: (path: string) => Promise<void>
   setUpdateChannel: (channel: UpdateChannel) => Promise<void>
   setUsageStatisticsEnabled: (enabled: boolean) => Promise<void>
   /** Settings → Notifications (ADR 0062), saved whole. */
@@ -108,6 +110,8 @@ export interface PreferencesState {
   setVoiceLanguage: (language: WhisperLanguageCode) => Promise<void>
   /** "Resume runs when a usage limit resets" (#735), Settings > General. */
   setResumeAtUsageLimitReset: (enabled: boolean) => Promise<void>
+  /** "Use git host avatars as project icons", Settings > Appearance. */
+  setUseGitHostProjectAvatars: (enabled: boolean) => Promise<void>
   /** The Memory page (#622): Notes in Chats. */
   setMemoryInChats: (enabled: boolean) => Promise<void>
   /** The Memory page: Use my Personal notes in projects. */

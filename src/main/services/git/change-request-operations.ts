@@ -27,6 +27,10 @@ import { changeRequestService } from '../source-control/change-request-service-r
 import { gitSignInFor } from '../source-control/git-host-sign-in'
 import { listGitBranches } from './branch-list'
 import {
+  conventionFields,
+  discoverLocalChangeRequestConventions,
+} from './change-request-preflight-conventions'
+import {
   boundGitMutation,
   GIT_LOCAL_MUTATION_CHILD_LIMIT_MS,
   GIT_LOCAL_MUTATION_WAIT_LIMIT_MS,
@@ -85,8 +89,11 @@ export function preflightChangeRequest(
     const plannedPayload = { ...payload, headRef: plannedHeadRef }
     const sourceControl = yield* Effect.promise(() => resolveSourceControlRepository(projectPath))
     if (!sourceControl) {
-      const browserUrl = yield* Effect.promise(() =>
-        buildChangeRequestFallbackUrl(projectPath, plannedPayload, false),
+      const [browserUrl, discovered] = yield* Effect.promise(() =>
+        Promise.all([
+          buildChangeRequestFallbackUrl(projectPath, plannedPayload, false),
+          discoverLocalChangeRequestConventions(projectPath, null),
+        ]),
       )
       return {
         provider: null,
@@ -97,12 +104,14 @@ export function preflightChangeRequest(
         },
         browserUrl,
         plannedHeadRef,
+        ...conventionFields(discovered),
       } satisfies ChangeRequestPreflightResult
     }
-    const [readiness, browserUrl] = yield* Effect.promise(() =>
+    const [readiness, browserUrl, discovered] = yield* Effect.promise(() =>
       Promise.all([
         changeRequestReadiness(sourceControl, projectPath),
         buildChangeRequestFallbackUrl(projectPath, plannedPayload, false, sourceControl),
+        discoverLocalChangeRequestConventions(projectPath, sourceControl.info.id),
       ]),
     )
     return {
@@ -110,6 +119,7 @@ export function preflightChangeRequest(
       readiness,
       browserUrl,
       plannedHeadRef,
+      ...conventionFields(discovered),
     } satisfies ChangeRequestPreflightResult
   })
 }

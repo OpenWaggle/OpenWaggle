@@ -11,6 +11,8 @@ const MAX_FOLDER_NAME_LENGTH = 255
 const MAX_IDENTIFIER_LENGTH = 512
 const MAX_OPERATION_ID_LENGTH = 128
 const MAX_URL_LENGTH = 2048
+const MAX_QUERY_LENGTH = 256
+const MAX_REPOSITORY_LIST_LIMIT = 100
 const MAX_CONTROL_CODE = 0x1f
 const DEL_CONTROL_CODE = 0x7f
 const FORBIDDEN_SEGMENT_CHAR = /[\s@?#\\]/u
@@ -80,6 +82,17 @@ const destinationFields = {
   repository: repositoryIdentitySchema,
 }
 
+const backgroundCloneTargetSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal('host'),
+    repository: repositoryIdentitySchema,
+  }),
+  Schema.Struct({
+    kind: Schema.Literal('url'),
+    url: nonEmptyBoundedText(MAX_URL_LENGTH),
+  }),
+])
+
 export const repositoryCloneOperationSchema = Schema.Union([
   Schema.Struct({
     action: Schema.Literal('inspect'),
@@ -99,5 +112,44 @@ export const repositoryCloneOperationSchema = Schema.Union([
   Schema.Struct({
     action: Schema.Literal('cancel'),
     operationId: nonEmptyBoundedText(MAX_OPERATION_ID_LENGTH),
+  }),
+  Schema.Struct({
+    action: Schema.Literal('list-hosts'),
+  }),
+  Schema.Struct({
+    action: Schema.Literal('list-repositories'),
+    provider: Schema.Literals(SOURCE_CONTROL_PROVIDER_IDS),
+    host: nonEmptyBoundedText(MAX_IDENTIFIER_LENGTH),
+    query: Schema.optionalKey(boundedText(MAX_QUERY_LENGTH)),
+    limit: Schema.optionalKey(
+      Schema.Number.pipe(
+        Schema.check(SchemaCheck.int()),
+        Schema.check(SchemaCheck.between(1, MAX_REPOSITORY_LIST_LIMIT)),
+      ),
+    ),
+  }),
+  Schema.Struct({
+    action: Schema.Literal('inspect-url'),
+    url: boundedText(MAX_URL_LENGTH),
+    parentDirectory: Schema.optionalKey(boundedText(MAX_PATH_LENGTH)),
+    folderName: Schema.optionalKey(boundedText(MAX_FOLDER_NAME_LENGTH)),
+  }),
+  Schema.Struct({
+    action: Schema.Literal('start-clone'),
+    cloneId: Schema.optionalKey(nonEmptyBoundedText(MAX_OPERATION_ID_LENGTH)),
+    target: backgroundCloneTargetSchema,
+    parentDirectory: boundedText(MAX_PATH_LENGTH),
+    folderName: boundedText(MAX_FOLDER_NAME_LENGTH),
+  }),
+  Schema.Struct({
+    action: Schema.Literal('list-active'),
+  }),
+  Schema.Struct({
+    action: Schema.Literal('retry'),
+    cloneId: nonEmptyBoundedText(MAX_OPERATION_ID_LENGTH),
+  }),
+  Schema.Struct({
+    action: Schema.Literal('dismiss'),
+    cloneId: nonEmptyBoundedText(MAX_OPERATION_ID_LENGTH),
   }),
 ])

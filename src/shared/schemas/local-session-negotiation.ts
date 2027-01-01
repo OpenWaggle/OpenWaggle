@@ -82,6 +82,8 @@ const [
   hostRestartCapability,
   issuesCapability,
   repositoryCloneCapability,
+  projectFavoritesCapability,
+  backgroundCloneCapability,
   gitReviewCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
@@ -150,6 +152,8 @@ const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(hostRestartCapability),
   Schema.Literal(issuesCapability),
   Schema.Literal(repositoryCloneCapability),
+  Schema.Literal(projectFavoritesCapability),
+  Schema.Literal(backgroundCloneCapability),
   Schema.Literal(gitReviewCapability),
 ])
 

@@ -182,6 +182,8 @@ export interface ChangeRequestCapabilities {
   readonly forkLookups: boolean
   /** The host pushes "this request changed", so readers need not poll as often. */
   readonly liveEvents: boolean
+  /** Lists the repositories the viewer can reach on the host, for the clone picker (#702 story 67). */
+  readonly hostRepositoryList: boolean
 }
 
 /** A host that offers nothing beyond the always-available reads. */
@@ -223,6 +225,7 @@ export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   branchLookup: false,
   forkLookups: false,
   liveEvents: false,
+  hostRepositoryList: false,
 }
 
 /** Failure codes of the contract: the CLI-era codes plus what a direct API call can answer. */

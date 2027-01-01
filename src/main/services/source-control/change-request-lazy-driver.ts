@@ -108,6 +108,7 @@ export function lazyChangeRequestDriver(
     detail: (...args) => call('detail', (d) => d.detail(...args)),
     listInvolvingViewer: (...args) =>
       call('host-wide list', (d) => d.listInvolvingViewer?.(...args)),
+    listRepositories: (...args) => call('repository listing', (d) => d.listRepositories?.(...args)),
     activity: (...args) => call('activity', (d) => d.activity?.(...args)),
     checks: (...args) => call('checks', (d) => d.checks?.(...args)),
     checkLogs: (...args) => call('check logs', (d) => d.checkLogs?.(...args)),

@@ -26,6 +26,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../../services/git/repository-clone', () => ({
   cloneRepository: mocks.cloneRepository,
   cancelRepositoryClone: mocks.cancelRepositoryClone,
+  forgetEarlyCloneCancellation: vi.fn(),
 }))
 vi.mock('../../services/git/repository-clone-inspect', () => ({
   inspectCloneDestination: mocks.inspectCloneDestination,

@@ -9,6 +9,7 @@ import { HOST_UI_REVISION_40_PARALLEL_WAGGLE_READ_ONLY_CHANNELS } from '@shared/
 import { HOST_UI_REVISION_41_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-41'
 import { HOST_UI_REVISION_42_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-42'
 import { HOST_UI_REVISION_44_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-44'
+import { HOST_UI_REVISION_47_READ_ONLY_CHANNELS } from '@shared/types/host-ui-revision-47'
 
 /** Channels that only read, whatever their arguments. */
 export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
@@ -95,8 +96,9 @@ export const READ_ONLY_HOST_UI_CHANNELS: ReadonlySet<HostBackedGuiChannel> =
     ...HOST_UI_REVISION_41_READ_ONLY_CHANNELS,
     // Linked issues and Issues page reads.
     ...HOST_UI_REVISION_42_READ_ONLY_CHANNELS,
-    // Combined branch + working-tree diff reads.
     ...HOST_UI_REVISION_44_READ_ONLY_CHANNELS,
+    // Combined branch + working-tree diff reads.
+    ...HOST_UI_REVISION_47_READ_ONLY_CHANNELS,
   ])
 
 const replaySafeAgentDefinitionInvocationSchema = Schema.Struct({
