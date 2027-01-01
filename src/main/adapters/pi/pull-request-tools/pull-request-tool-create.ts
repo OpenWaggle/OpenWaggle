@@ -142,10 +142,10 @@ function resolveBodyAndTemplate(
   if (params.template !== undefined) {
     const matched = resolveChangeRequestTemplate(templates, params.template)
     if (matched === null) return unknownTemplate(params.template, templates)
-    return {
-      ok: true as const,
-      value: { body: params.body ?? matched.body, templateUsed: matched.path },
-    }
+    // An explicit body wins, so the template is not what the request was written from.
+    return params.body === undefined
+      ? { ok: true as const, value: { body: matched.body, templateUsed: matched.path } }
+      : { ok: true as const, value: { body: params.body, templateUsed: undefined } }
   }
   if (params.body !== undefined) {
     return { ok: true as const, value: { body: params.body, templateUsed: undefined } }

@@ -163,6 +163,26 @@ describe('pull_request_create templates and writing conventions', () => {
     expect(unknown.text).toContain('Unknown template "nope"')
   })
 
+  it('does not report a templateUsed when an explicit body overrides the named template', async () => {
+    const repo = await createRepoDir({
+      '.github/PULL_REQUEST_TEMPLATE/bug_fix.md': '## Bug',
+    })
+    const create = vi.fn(async () => ok(detail()))
+    const { run } = createRepoHarness(repo, { driver: { create } })
+
+    const result = await run({ title: 'fix: x', template: 'Bug fix', body: 'My own text' })
+
+    expect(result.isError).toBe(false)
+    expect(create).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ body: 'My own text' }),
+    )
+    expect(parsed(result)).not.toHaveProperty('templateUsed')
+    expect(parsed(result)).toMatchObject({
+      availableTemplates: [{ name: 'Bug fix', path: '.github/PULL_REQUEST_TEMPLATE/bug_fix.md' }],
+    })
+  })
+
   it('requires title when inspectTemplates is not true', async () => {
     const repo = await createRepoDir({})
     const create = vi.fn(async () => ok(detail()))
