@@ -33,6 +33,24 @@ function listingFailure(message: string) {
   return result
 }
 
+function sameRepository(a: CloneHostRepositoryItem, b: CloneHostRepositoryItem) {
+  return (
+    a.provider === b.provider &&
+    a.host === b.host &&
+    a.owner === b.owner &&
+    a.repository === b.repository
+  )
+}
+
+/** The chosen repository as the current listing shows it, or null once the listing omits it. */
+function visibleSelection(
+  selected: CloneHostRepositoryItem | null,
+  result: ListCloneHostRepositoriesResult | null,
+) {
+  if (selected === null || result === null || !result.ok) return selected
+  return result.repositories.find((repo) => sameRepository(repo, selected)) ?? null
+}
+
 interface CompletedKeyed<T> {
   readonly key: string
   readonly value: T
@@ -108,6 +126,10 @@ export function useCloneHostPicker(active: boolean) {
   const repositoriesResult = listKey !== null && completed?.key === listKey ? completed.value : null
   const loadingRepositories = active && activeHost !== null && repositoriesResult === null
 
+  // A search that hides the chosen row also takes the choice (and its "Already added" callout)
+  // with it; the listing's own item, when it is there, is the freshest answer.
+  const visibleRepo = visibleSelection(selectedRepo, repositoriesResult)
+
   function selectHost(host: CloneHostSummary) {
     setSelectedHostKey(hostKeyOf(host))
     setSelectedRepo(null)
@@ -120,7 +142,7 @@ export function useCloneHostPicker(active: boolean) {
     setSearchQuery,
     repositoriesResult,
     loadingRepositories,
-    selectedRepo,
+    selectedRepo: visibleRepo,
     setSelectedRepo,
     selectHost,
   }
