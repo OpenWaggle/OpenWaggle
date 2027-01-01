@@ -15,7 +15,8 @@ export function isBackgroundCloneRunning(phase: RepositoryCloneProgressPhase) {
   return !TERMINAL_PHASES.has(phase)
 }
 
-function normalizePath(value: string) {
+/** A path without surrounding spaces and trailing separators, for comparing clone paths. */
+export function normalizePath(value: string) {
   return value.trim().replace(/[/\\]+$/u, '')
 }
 
@@ -123,8 +124,7 @@ export const useProjectCloneStore = create<ProjectCloneState>((set, get) => ({
       const result = await api.repositoryClone({ action: 'list-active' })
       if (!isActiveCloneList(result)) return NOTHING_RECONCILED
       const known = new Set(result.clones.map((item) => item.cloneId))
-      const held = get().clones
-      const dropped = held.filter(
+      const dropped = get().clones.filter(
         (item) =>
           askedWhileRunning.has(item.cloneId) &&
           isBackgroundCloneRunning(item.phase) &&
@@ -132,12 +132,7 @@ export const useProjectCloneStore = create<ProjectCloneState>((set, get) => ({
       )
       const finished = result.clones.filter(
         (item) =>
-          item.phase === 'done' &&
-          item.projectPath !== null &&
-          held.some(
-            (previous) =>
-              previous.cloneId === item.cloneId && isBackgroundCloneRunning(previous.phase),
-          ),
+          item.phase === 'done' && item.projectPath !== null && askedWhileRunning.has(item.cloneId),
       )
       set((state) => {
         const droppedIds = new Set(dropped.map((item) => item.cloneId))
@@ -179,10 +174,8 @@ export const useProjectCloneStore = create<ProjectCloneState>((set, get) => ({
       get().upsertSnapshot(raw.snapshot)
       return raw
     }
-    if (raw.message === CLONE_NO_LONGER_TRACKED_MESSAGE) {
-      // The Host replaced or forgot this clone without telling the window: its banner is stale.
-      set((state) => ({ clones: state.clones.filter((item) => item.cloneId !== cloneId) }))
-    }
+    // The Host replaced or forgot this clone without telling the window: its banner is stale.
+    if (raw.message === CLONE_NO_LONGER_TRACKED_MESSAGE) await get().dismissClone(cloneId)
     return raw
   },
 

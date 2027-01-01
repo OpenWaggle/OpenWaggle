@@ -6,13 +6,13 @@ import { useGitStore } from '@/features/git/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
-import { isBackgroundCloneRunning, useProjectCloneStore } from '../state/project-clone-store'
+import {
+  isBackgroundCloneRunning,
+  normalizePath,
+  useProjectCloneStore,
+} from '../state/project-clone-store'
 
 const logger = createRendererLogger('project-clone-sync')
-
-function normalizePath(value: string) {
-  return value.trim().replace(/[/\\]+$/u, '')
-}
 
 /**
  * A clone finished: refreshes Settings and Git state, and promotes an open cloning draft onto the
@@ -94,10 +94,7 @@ export function useProjectCloneSync() {
           for (const clone of finished) {
             if (clone.projectPath !== null) handleCloneFinished(clone, clone.projectPath)
           }
-          if (dropped.length > 0 && finished.length === 0) {
-            return usePreferencesStore.getState().loadSettings()
-          }
-          return undefined
+          return dropped.length > 0 ? usePreferencesStore.getState().loadSettings() : undefined
         })
         .catch((error: unknown) => {
           logger.warn('Failed to reconcile repository clones', { error: String(error) })
