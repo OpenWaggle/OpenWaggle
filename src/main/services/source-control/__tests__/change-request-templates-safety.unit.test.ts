@@ -1,0 +1,133 @@
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import os from 'node:os'
+import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { discoverChangeRequestTemplatesAndConventions } from '../change-request-templates'
+
+/*
+ * Reading a repository's templates must stay inside the repository (#702 story 70): a template or
+ * a directory that is a symlink out, a file too big to read, and a root that is gone all yield
+ * nothing rather than a read outside the checkout or a throw.
+ */
+
+const MEBIBYTE = 1_024 * 1_024
+const tempDirs: string[] = []
+
+async function repoWith(files: Record<string, string>) {
+  const dir = await mkdtemp(path.join(os.tmpdir(), 'ow-pr-templates-safety-'))
+  tempDirs.push(dir)
+  for (const [relative, content] of Object.entries(files)) {
+    const full = path.join(dir, relative)
+    await mkdir(path.dirname(full), { recursive: true })
+    await writeFile(full, content, 'utf8')
+  }
+  return dir
+}
+
+afterEach(async () => {
+  await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })))
+})
+
+describe('template discovery containment and bounds', () => {
+  it('ignores a .github directory that is a symlink to a folder outside the repository', async () => {
+    const outside = await repoWith({ 'pull_request_template.md': 'TOP SECRET' })
+    const repo = await repoWith({ 'README.md': '# Widgets' })
+    await symlink(outside, path.join(repo, '.github'))
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(result.templates).toEqual([])
+  })
+
+  it('ignores a template directory entry that links to a file outside the repository', async () => {
+    const outside = await repoWith({ 'secret.md': 'TOP SECRET' })
+    const repo = await repoWith({ '.github/PULL_REQUEST_TEMPLATE/safe.md': '## Safe' })
+    await symlink(
+      path.join(outside, 'secret.md'),
+      path.join(repo, '.github/PULL_REQUEST_TEMPLATE/leak.md'),
+    )
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(result.templates.map((template) => template.path)).toEqual([
+      '.github/PULL_REQUEST_TEMPLATE/safe.md',
+    ])
+  })
+
+  it('keeps a symlink that stays inside the repository and reads it once', async () => {
+    const repo = await repoWith({ 'docs/shared.md': '## Shared' })
+    await mkdir(path.join(repo, '.github'), { recursive: true })
+    await symlink(
+      path.join(repo, 'docs/shared.md'),
+      path.join(repo, '.github/pull_request_template.md'),
+    )
+    await symlink(
+      path.join(repo, 'docs/shared.md'),
+      path.join(repo, 'docs/pull_request_template.md'),
+    )
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(result.templates.map((template) => template.path)).toEqual([
+      '.github/pull_request_template.md',
+    ])
+  })
+
+  it('skips a template over the read cap and keeps its siblings', async () => {
+    const repo = await repoWith({
+      '.github/PULL_REQUEST_TEMPLATE/huge.md': `## Huge\n${'a'.repeat(MEBIBYTE + 1)}`,
+      '.github/PULL_REQUEST_TEMPLATE/small.md': '## Small',
+    })
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(result.templates.map((template) => template.path)).toEqual([
+      '.github/PULL_REQUEST_TEMPLATE/small.md',
+    ])
+  })
+
+  it('matches the standard names and folders whatever their case', async () => {
+    const repo = await repoWith({
+      '.GitHub/Pull_Request_Template/Bug_Fix.MD': '## Bug',
+      'DOCS/Pull_Request_Template.md': '## Docs default',
+    })
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(result.templates.map((template) => template.name)).toEqual(['Default', 'Bug Fix'])
+    expect(result.templates[0]?.isDefault).toBe(true)
+  })
+
+  it('reads TanStack Source templates from its own directory before .github', async () => {
+    const repo = await repoWith({
+      '.source/PULL_REQUEST_TEMPLATE/feature.md': '## Source feature',
+      '.github/pull_request_template.md': '## GitHub default',
+    })
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'tanstack-source')
+
+    expect(result.templates.map((template) => template.path)).toEqual([
+      '.source/PULL_REQUEST_TEMPLATE/feature.md',
+    ])
+  })
+
+  it('answers no templates for a repository root that does not exist', async () => {
+    const repo = await repoWith({})
+    await rm(repo, { recursive: true, force: true })
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(result).toEqual({ templates: [] })
+  })
+
+  it('answers no templates when the repository root is a file', async () => {
+    const repo = await repoWith({ 'notes.txt': 'not a directory' })
+
+    const result = await discoverChangeRequestTemplatesAndConventions(
+      path.join(repo, 'notes.txt'),
+      'github',
+    )
+
+    expect(result).toEqual({ templates: [] })
+  })
+})

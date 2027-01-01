@@ -263,6 +263,36 @@ export interface ChangeRequestCheckoutSuccess {
 /** Result of checking a change request out into a working tree / Session worktree. */
 export type ChangeRequestCheckoutResult = ChangeRequestCheckoutSuccess | SourceControlFailure
 
+/** One local PR/MR template discovered in the repository. */
+export interface ChangeRequestTemplate {
+  /** Human-friendly display name (e.g. "Default", "Bug fix"). */
+  readonly name: string
+  /** Repository-relative POSIX path (e.g. ".github/pull_request_template.md"). */
+  readonly path: string
+  /** Trimmed template body, bounded to 64 KiB. */
+  readonly body: string
+  /** True when this template is the canonical default for the repository/provider. */
+  readonly isDefault?: boolean
+}
+
+/** One bounded PR/commit writing-convention excerpt from a repository file. */
+export interface ChangeRequestWritingConventionNote {
+  /** Repository-relative POSIX path (e.g. "CONTRIBUTING.md", "AGENTS.md"). */
+  readonly source: string
+  /** Short, bounded guidance text extracted from that file. */
+  readonly summary: string
+}
+
+/** Local repository writing conventions relevant to PR/MR titles and descriptions. */
+export interface ChangeRequestWritingConventions {
+  /** Detected commit/PR title convention, when present. */
+  readonly titleStyle?: 'conventional-commits'
+  /** Repository-relative file path that established the title convention. */
+  readonly titleStyleSource?: string
+  /** Bounded PR/title/body guidance notes from CONTRIBUTING.md / AGENTS.md. */
+  readonly guidance: readonly ChangeRequestWritingConventionNote[]
+}
+
 /** Read-only provider and browser readiness for the change-request composer. */
 export interface ChangeRequestPreflightResult {
   readonly provider: SourceControlProviderInfo | null
@@ -270,4 +300,8 @@ export interface ChangeRequestPreflightResult {
   readonly browserUrl: string | null
   /** Exact collision-free head ref the mutation will use. */
   readonly plannedHeadRef: string
+  /** Discovered local PR/MR templates for the repository, when any exist. */
+  readonly templates?: readonly ChangeRequestTemplate[]
+  /** Discovered local PR/MR writing conventions for the repository, when any exist. */
+  readonly writingConventions?: ChangeRequestWritingConventions
 }
