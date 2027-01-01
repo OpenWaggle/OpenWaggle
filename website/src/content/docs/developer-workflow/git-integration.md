@@ -155,7 +155,7 @@ Errors appear in the dialog, for example "No changes are available to commit." o
 
 ## Publish a local repository
 
-A project with no remote for a host you signed in to can be published to it. Open the three-dot menu on the project's row in the sidebar and choose **Publish to GitHub…**, **Publish to GitLab…**, **Publish to TanStack Source…** or, when more than one host fits, **Publish repository…**. In the diff panel, the **Publish repository** button does the same when the checkout has no remote.
+A project with no remote for a host you signed in to can be published to it. Open the three-dot menu on the project's row in the sidebar and choose **Publish to GitHub…**, **Publish to GitLab…**, **Publish to TanStack Source…** or, when more than one host fits, **Publish repository…**. In the diff panel, the **Publish repository** button does the same when the checkout has no remote. In a session with its own worktree, the diff panel publishes that worktree's branch, and the remote it adds goes into the repository's shared Git config, so the folder you opened gets it too.
 
 The dialog asks for:
 
