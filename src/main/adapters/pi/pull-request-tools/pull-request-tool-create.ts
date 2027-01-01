@@ -26,7 +26,8 @@ import type { PullRequestCreateParameters } from './pull-request-tools-parameter
  * it to the Session with the `agent-tool` source (`linkChangeRequest`). A target other than the
  * Session's remote repository on the same host is a fork's request: its head is the remote's.
  * With `inspectTemplates: true`, runs read-only and returns local PR/MR templates and writing
- * conventions without asking for write authorization or calling the host.
+ * conventions (bodies only for the `template` named) without asking for write authorization or
+ * calling the host.
  */
 
 /** `owner/name`. */
@@ -101,19 +102,46 @@ function createWrite(payload: OpenChangeRequestPayload, target: SourceControlRep
   return write
 }
 
+/** The failure for a `template` that names none of the repository's templates. */
+function unknownTemplate(selector: string, templates: readonly ChangeRequestTemplate[]) {
+  const available =
+    templates.length === 0
+      ? 'No PR/MR templates were found in this repository.'
+      : `Available templates: ${templates.map((item) => `${item.name} (${item.path})`).join(', ')}.`
+  return failed('invalid-target', `Unknown template "${selector}". ${available}`)
+}
+
+/** The most of a template's text an inspection returns, so one template stays under the limit. */
+const MAX_INSPECTED_BODY_CHARS = 12_000
+
+/** The named template with its body, clipped and marked when it is long. */
+function templateWithBody(template: ChangeRequestTemplate) {
+  const clipped = template.body.length > MAX_INSPECTED_BODY_CHARS
+  return {
+    ...templateSummary(template),
+    body: clipped ? template.body.slice(0, MAX_INSPECTED_BODY_CHARS) : template.body,
+    ...(clipped
+      ? { bodyClipped: 'Leave body out of the create call to use the whole template.' }
+      : {}),
+  }
+}
+
+/** A template without its body: name, path and whether it is the default. */
+function templateSummary(template: ChangeRequestTemplate) {
+  return {
+    name: template.name,
+    path: template.path,
+    ...(template.isDefault ? { isDefault: true } : {}),
+  }
+}
+
 function resolveBodyAndTemplate(
   params: PullRequestCreateParameters,
   templates: readonly ChangeRequestTemplate[],
 ) {
   if (params.template !== undefined) {
     const matched = resolveChangeRequestTemplate(templates, params.template)
-    if (matched === null) {
-      const available =
-        templates.length === 0
-          ? 'No PR/MR templates were found in this repository.'
-          : `Available templates: ${templates.map((item) => `${item.name} (${item.path})`).join(', ')}.`
-      return failed('invalid-target', `Unknown template "${params.template}". ${available}`)
-    }
+    if (matched === null) return unknownTemplate(params.template, templates)
     return {
       ok: true as const,
       value: { body: params.body ?? matched.body, templateUsed: matched.path },
@@ -129,17 +157,33 @@ function resolveBodyAndTemplate(
   return { ok: true as const, value: { body: undefined, templateUsed: undefined } }
 }
 
-/** Read-only inspection of repository PR/MR templates and writing conventions. */
-async function inspectRepositoryTemplates(env: PullRequestToolEnv) {
+/**
+ * Read-only inspection of repository PR/MR templates and writing conventions. The conventions come
+ * first and the templates are listed without their bodies, so a large template cannot push them
+ * past the result limit; only the template named in `template` carries its body.
+ */
+async function inspectRepositoryTemplates(
+  env: PullRequestToolEnv,
+  params: PullRequestCreateParameters,
+) {
   const session = await sessionSourceControl(env)
   const provider = session.ok ? session.value.repository.provider : null
   const discovered = await discoverChangeRequestTemplatesAndConventions(env.workingPath, provider)
+  const named =
+    params.template === undefined
+      ? undefined
+      : resolveChangeRequestTemplate(discovered.templates, params.template)
+  if (params.template !== undefined && named === null) {
+    return unknownTemplate(params.template, discovered.templates)
+  }
   return answered({
     ...(provider === null ? {} : { provider }),
-    templates: discovered.templates,
     ...(discovered.writingConventions === undefined
       ? {}
       : { writingConventions: discovered.writingConventions }),
+    templates: discovered.templates.map((template) =>
+      template === named ? templateWithBody(template) : templateSummary(template),
+    ),
   })
 }
 
@@ -199,11 +243,7 @@ function buildCreateAnswer(input: {
   readonly discovered: Awaited<ReturnType<typeof discoverChangeRequestTemplatesAndConventions>>
 }) {
   const { target, created, linked, templateUsed, discovered } = input
-  const availableTemplates = discovered.templates.map((template) => ({
-    name: template.name,
-    path: template.path,
-    ...(template.isDefault ? { isDefault: true } : {}),
-  }))
+  const availableTemplates = discovered.templates.map(templateSummary)
   return answered({
     request: labelOf(target, created.value.number),
     provider: target.provider,
@@ -228,7 +268,7 @@ export async function createPullRequest(
   params: PullRequestCreateParameters,
 ) {
   if (params.inspectTemplates === true) {
-    return inspectRepositoryTemplates(env)
+    return inspectRepositoryTemplates(env, params)
   }
   if (params.title === undefined || params.title.trim().length === 0) {
     return failed(

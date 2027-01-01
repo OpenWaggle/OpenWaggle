@@ -111,14 +111,6 @@ describe('pull_request_create templates and writing conventions', () => {
     expect(create).not.toHaveBeenCalled()
     expect(parsed(result)).toEqual({
       provider: 'github',
-      templates: [
-        {
-          name: 'Default',
-          path: '.github/pull_request_template.md',
-          body: '## Summary\n\n- What changed',
-          isDefault: true,
-        },
-      ],
       writingConventions: {
         titleStyle: 'conventional-commits',
         titleStyleSource: '.commitlintrc.json',
@@ -129,7 +121,46 @@ describe('pull_request_create templates and writing conventions', () => {
           },
         ],
       },
+      templates: [{ name: 'Default', path: '.github/pull_request_template.md', isDefault: true }],
     })
+  })
+
+  it('inspectTemplates keeps the conventions whole when the templates are large, and returns a body only for the template named', async () => {
+    const big = (label: string) => `## ${label}\n\n${'x'.repeat(64 * 1_024 - 64)}`
+    const repo = await createRepoDir({
+      '.github/PULL_REQUEST_TEMPLATE/bug_fix.md': big('Bug'),
+      '.github/PULL_REQUEST_TEMPLATE/feature.md': big('Feature'),
+      '.commitlintrc.json': '{}',
+    })
+    const { run } = createRepoHarness(repo, { branch: null })
+
+    const listed = await run({ inspectTemplates: true })
+
+    expect(listed.isError).toBe(false)
+    expect(listed.text.length).toBeLessThan(32 * 1_024)
+    expect(listed.text.indexOf('writingConventions')).toBeLessThan(listed.text.indexOf('templates'))
+    expect(parsed(listed)).toMatchObject({
+      writingConventions: { titleStyle: 'conventional-commits' },
+      templates: [
+        { name: 'Bug fix', path: '.github/PULL_REQUEST_TEMPLATE/bug_fix.md' },
+        { name: 'Feature', path: '.github/PULL_REQUEST_TEMPLATE/feature.md' },
+      ],
+    })
+    expect(listed.text).not.toContain('xxxx')
+
+    const one = await run({ inspectTemplates: true, template: 'Feature' })
+    const text = JSON.stringify(parsed(one))
+    expect(one.text.startsWith('{"provider":"github","writingConventions"')).toBe(true)
+    expect(text).toContain('## Feature')
+    expect(text).not.toContain('## Bug')
+    expect(one.text.length).toBeLessThan(32 * 1_024)
+    expect(parsed(one)).toMatchObject({
+      templates: [{}, { name: 'Feature', bodyClipped: expect.any(String) }],
+    })
+
+    const unknown = await run({ inspectTemplates: true, template: 'nope' })
+    expect(unknown.isError).toBe(true)
+    expect(unknown.text).toContain('Unknown template "nope"')
   })
 
   it('requires title when inspectTemplates is not true', async () => {

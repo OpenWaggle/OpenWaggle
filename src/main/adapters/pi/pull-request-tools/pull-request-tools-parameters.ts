@@ -118,11 +118,15 @@ const createParameters = strict({
     }),
   ),
   body: Type.Optional(text('Description, Markdown.')),
-  template: Type.Optional(shortText('Template name or path to use when body is omitted.')),
+  template: Type.Optional(
+    shortText(
+      'Template name or path: used when body is omitted; with inspectTemplates, the one whose body is returned.',
+    ),
+  ),
   inspectTemplates: Type.Optional(
     Type.Boolean({
       description:
-        'Read-only: return local PR/MR templates and writing conventions without creating a request.',
+        'Read-only: return the writing conventions and the list of local PR/MR templates (bodies only for the template named) without creating a request.',
     }),
   ),
   base: Type.Optional(shortText('Default: the repository default branch.')),
