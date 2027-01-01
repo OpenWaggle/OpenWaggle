@@ -60,6 +60,22 @@ describe('originUrlFromGitConfig', () => {
       originUrlFromGitConfig('[remote "origin"]\r\n\turl = "https://github.com/a/b"\r\n'),
     ).toBe('https://github.com/a/b')
   })
+
+  it('reads a url on the header line', () => {
+    expect(originUrlFromGitConfig('[remote "origin"] url = git@github.com:a/b.git')).toBe(
+      'git@github.com:a/b.git',
+    )
+  })
+
+  // Regression: `\s*(?<rest>.*)$` backtracked quadratically before a lone \r (PR #825 review, P1).
+  it.each([
+    ['a url line', `[remote "origin"]\nurl =${' '.repeat(1024 * 1024)}b\rc`],
+    ['a header line', `[remote "origin"]${' '.repeat(1024 * 1024)}b\rc`],
+  ])('reads %s of a hostile 1 MB config in linear time', (_case, config) => {
+    const start = performance.now()
+    originUrlFromGitConfig(config)
+    expect(performance.now() - start).toBeLessThan(1_000)
+  })
 })
 
 describe('gitDirFromPointerFile', () => {
@@ -71,5 +87,6 @@ describe('gitDirFromPointerFile', () => {
 
   it('gives nothing for a file that is no pointer', () => {
     expect(gitDirFromPointerFile('hello')).toBeNull()
+    expect(gitDirFromPointerFile('gitdir:   \n')).toBeNull()
   })
 })
