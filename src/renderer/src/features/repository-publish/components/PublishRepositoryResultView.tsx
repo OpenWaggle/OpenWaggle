@@ -7,6 +7,36 @@ function openUrl(url: string) {
   void api.openExternal(url).catch(() => undefined)
 }
 
+function OpenRepositoryButton({
+  url,
+  label,
+}: {
+  readonly url: string | null
+  readonly label: string
+}) {
+  if (url === null) return null
+  return (
+    <Button
+      variant="secondary"
+      size="sm"
+      leftIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
+      onClick={() => openUrl(url)}
+    >
+      {label}
+    </Button>
+  )
+}
+
+/** The Git command that finishes what the publish could not, which the person can run by hand. */
+function nextGitCommand(result: Extract<RepositoryPublishResult, { status: 'partial-failure' }>) {
+  if (!result.remoteAdded) {
+    return result.cloneUrl === null
+      ? null
+      : `git remote add ${result.remoteName} ${result.cloneUrl}`
+  }
+  return `git push ${result.remoteName} ${result.branch}`
+}
+
 export function PublishResultView({
   result,
   onClose,
@@ -34,14 +64,7 @@ export function PublishResultView({
           </div>
         </div>
         <div className="flex items-center justify-end gap-2">
-          <Button
-            variant="secondary"
-            size="sm"
-            leftIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
-            onClick={() => openUrl(result.webUrl)}
-          >
-            Open repository
-          </Button>
+          <OpenRepositoryButton url={result.webUrl} label="Open repository" />
           <Button variant="primary" size="sm" onClick={onClose}>
             Done
           </Button>
@@ -50,6 +73,7 @@ export function PublishResultView({
     )
   }
 
+  const nextCommand = nextGitCommand(result)
   return (
     <div className="space-y-4">
       <div
@@ -70,17 +94,18 @@ export function PublishResultView({
               : `Remote "${result.remoteName}" was not added to local Git config.`}
           </p>
           <p className="break-words text-error-text">{result.message}</p>
+          {nextCommand === null ? null : (
+            <p className="text-text-secondary">
+              To finish by hand, run{' '}
+              <code className="break-all rounded bg-bg-hover px-1 py-0.5 font-mono text-text-primary">
+                {nextCommand}
+              </code>
+            </p>
+          )}
         </div>
       </div>
       <div className="flex items-center justify-end gap-2">
-        <Button
-          variant="secondary"
-          size="sm"
-          leftIcon={<ExternalLink className="size-3.5" aria-hidden="true" />}
-          onClick={() => openUrl(result.webUrl)}
-        >
-          Open created repository
-        </Button>
+        <OpenRepositoryButton url={result.webUrl} label="Open created repository" />
         <Button variant="primary" size="sm" onClick={onClose}>
           Close
         </Button>

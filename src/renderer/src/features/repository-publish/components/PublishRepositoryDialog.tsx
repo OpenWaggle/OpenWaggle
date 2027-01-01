@@ -15,9 +15,6 @@ interface PublishRepositoryDialogProps {
   ) => void
 }
 
-const ACCENT_BUTTON =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-3 text-xs font-medium text-on-accent hover:brightness-110 disabled:cursor-default disabled:opacity-50'
-
 function folderLabel(projectPath: string) {
   const parts = projectPath.split(/[\\/]+/u).filter((part) => part.length > 0)
   return parts.at(-1) ?? projectPath
@@ -62,12 +59,7 @@ function PublishFormView({
         <Button variant="secondary" size="sm" disabled={state.submitting} onClick={onClose}>
           Cancel
         </Button>
-        <Button
-          variant="unstyled"
-          type="submit"
-          className={ACCENT_BUTTON}
-          disabled={!state.canSubmit}
-        >
+        <Button variant="primary" size="sm" type="submit" disabled={!state.canSubmit}>
           {state.submitting ? (
             <>
               <LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />

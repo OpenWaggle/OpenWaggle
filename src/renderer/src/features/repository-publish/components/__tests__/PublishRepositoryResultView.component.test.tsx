@@ -1,0 +1,82 @@
+import type { RepositoryPublishResult } from '@shared/types/repository-publish'
+import { render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/shared/lib/ipc', () => ({ api: { openExternal: vi.fn(async () => undefined) } }))
+
+import { PublishResultView } from '../PublishRepositoryResultView'
+
+const REPOSITORY = {
+  provider: 'gitlab',
+  host: 'gitlab.example.test',
+  owner: 'mona',
+  repository: 'widgets',
+} as const
+
+type PartialResult = Extract<RepositoryPublishResult, { readonly status: 'partial-failure' }>
+
+function partial(overrides: Partial<PartialResult>) {
+  const result: PartialResult = {
+    status: 'partial-failure',
+    repository: REPOSITORY,
+    webUrl: 'https://gitlab.example.test/mona/widgets',
+    cloneUrl: 'https://gitlab.example.test/mona/widgets.git',
+    remoteAdded: false,
+    remoteName: 'gitlab',
+    branch: 'main',
+    stage: 'remote-add',
+    message: 'Remote "gitlab" already exists.',
+    ...overrides,
+  }
+  return result
+}
+
+describe('PublishResultView', () => {
+  it('gives the git remote add line when the remote could not be added', () => {
+    render(<PublishResultView result={partial({})} onClose={vi.fn()} />)
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'git remote add gitlab https://gitlab.example.test/mona/widgets.git',
+    )
+    expect(screen.getByRole('button', { name: 'Open created repository' })).toBeInTheDocument()
+  })
+
+  it('gives the git push line when only the push failed', () => {
+    render(
+      <PublishResultView
+        result={partial({ remoteAdded: true, stage: 'push', message: 'rejected' })}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent('git push gitlab main')
+  })
+
+  it('offers no command or link for URLs the host did not give', () => {
+    render(
+      <PublishResultView result={partial({ cloneUrl: null, webUrl: null })} onClose={vi.fn()} />,
+    )
+
+    expect(screen.getByRole('alert')).not.toHaveTextContent('git remote add')
+    expect(screen.queryByRole('button', { name: /open created repository/i })).toBeNull()
+  })
+
+  it('reports GitLab internal visibility as internal', () => {
+    render(
+      <PublishResultView
+        result={{
+          status: 'published',
+          repository: REPOSITORY,
+          webUrl: 'https://gitlab.example.test/mona/widgets',
+          cloneUrl: 'https://gitlab.example.test/mona/widgets.git',
+          remoteName: 'gitlab',
+          branch: 'main',
+          visibility: 'internal',
+        }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByText(/\(internal\)/u)).toBeInTheDocument()
+  })
+})

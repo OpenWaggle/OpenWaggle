@@ -1,4 +1,4 @@
-import type { RepositoryPath, SessionId, WorkingPath } from '@shared/types/brand'
+import type { SessionId, WorkingPath } from '@shared/types/brand'
 import type { GitStackedAction } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import { useEffect, useState } from 'react'
@@ -14,7 +14,6 @@ export function useDiffGitWorkflow(input: {
   readonly session: SessionDetail | null
   readonly sessionId: SessionId | null
   readonly workingPath: WorkingPath | null
-  readonly repositoryPath: RepositoryPath | null
   readonly refreshToken: number
   readonly refreshDiff: (workingPath: WorkingPath) => Promise<void>
   readonly showToast: (message: string, variant: 'error') => void
@@ -38,7 +37,8 @@ export function useDiffGitWorkflow(input: {
   const [publishOpen, setPublishOpen] = useState(false)
   const [publishHiddenForPath, setPublishHiddenForPath] = useState<string | null>(null)
 
-  const publishProjectPath = input.repositoryPath ?? input.workingPath
+  /* The checkout the panel shows: its branch and remotes decided the button, so it is what gets published. */
+  const publishProjectPath = input.workingPath
   const needsPublishCheck = Boolean(
     publishProjectPath &&
     vcsStatus &&

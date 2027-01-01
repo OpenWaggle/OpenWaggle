@@ -222,7 +222,6 @@ export function DiffPanel({
     session,
     sessionId,
     workingPath,
-    repositoryPath,
     refreshToken,
     refreshDiff,
     showToast,
