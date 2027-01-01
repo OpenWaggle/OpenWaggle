@@ -55,6 +55,7 @@ const FLAG_METHODS: readonly (readonly [ChangeRequestCapabilityFlag, readonly Op
     ['forkLookups', ['forkParent', 'findForForkHead']],
     ['liveEvents', ['subscribeEvents']],
     ['hostRepositoryList', ['listRepositories']],
+    ['createRepository', ['listRepositoryOwners', 'createRepository']],
   ]
 
 /** What a driver really offers: its declared flags, less those whose methods it lacks. */

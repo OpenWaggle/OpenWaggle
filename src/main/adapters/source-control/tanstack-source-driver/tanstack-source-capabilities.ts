@@ -42,4 +42,5 @@ export const TANSTACK_SOURCE_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilit
   branchLookup: true,
   liveEvents: true,
   hostRepositoryList: true,
+  createRepository: true,
 }

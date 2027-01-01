@@ -3,8 +3,10 @@ import { changeRequestLinkedSessionKeysSchema } from '@shared/schemas/change-req
 import { changeRequestReviewDraftOperationSchema } from '@shared/schemas/change-request-review-draft'
 import { linkedChangeRequestTargetSchema } from '@shared/schemas/linked-change-request'
 import { repositoryCloneOperationSchema } from '@shared/schemas/repository-clone'
+import { repositoryPublishHostOperationSchema } from '@shared/schemas/repository-publish'
 import type { HostUiChangeRequestPageChannel } from '@shared/types/host-ui-revision-41'
 import type { HostUiRepositoryCloneChannel } from '@shared/types/host-ui-revision-43'
+import type { HostUiRepositoryPublishChannel } from '@shared/types/host-ui-revision-46'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
 import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
@@ -23,6 +25,7 @@ import type {
 } from '../services/source-control/change-request-page-backend'
 import { listChangeRequestLinkedSessions } from './change-request-linked-sessions'
 import { runRepositoryCloneOperation } from './change-request-clone-and-work-on'
+import { type PublishPushBranch, runRepositoryPublishOperation } from './repository-publish'
 import { liveChangeRequestPageBackend } from './change-request-page-live-backend'
 import {
   outdatedCommentRefusalOf,
@@ -171,9 +174,13 @@ export function runChangeRequestPageRead(
 
 /** Runs one of the page's other channels over the service the pull request tools use. */
 export function runChangeRequestPageChannel(
-  channel: HostUiChangeRequestPageChannel | HostUiRepositoryCloneChannel,
+  channel:
+    | HostUiChangeRequestPageChannel
+    | HostUiRepositoryCloneChannel
+    | HostUiRepositoryPublishChannel,
   args: readonly unknown[],
   tools: PullRequestToolBackend,
+  pushBranch?: PublishPushBranch,
 ) {
   const backend = liveChangeRequestPageBackend(tools)
   return match(channel)
@@ -209,6 +216,16 @@ export function runChangeRequestPageChannel(
       requireHostUiArgCount(args, 1).pipe(
         Effect.andThen(decodeSessionOperationArgument(repositoryCloneOperationSchema, args[0])),
         Effect.flatMap((operation) => runRepositoryCloneOperation(operation, backend)),
+      ),
+    )
+    .with('source-control:repository-publish', () =>
+      requireHostUiArgCount(args, 1).pipe(
+        Effect.andThen(
+          decodeSessionOperationArgument(repositoryPublishHostOperationSchema, args[0]),
+        ),
+        Effect.flatMap((operation) =>
+          runRepositoryPublishOperation(operation, backend, undefined, pushBranch),
+        ),
       ),
     )
     .exhaustive()
