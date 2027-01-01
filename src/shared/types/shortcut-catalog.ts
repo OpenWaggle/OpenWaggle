@@ -30,6 +30,9 @@ export const RESERVED_SHORTCUT_KEYS: Readonly<Record<string, string>> = {
   'MOD+9': 'Pinned session 9',
   'MOD+SHIFT+[': 'Previous tab of Pull requests & Issues',
   'MOD+SHIFT+]': 'Next tab of Pull requests & Issues',
+  // The recorder stores `event.key`, which is the shifted character on a US layout.
+  'MOD+SHIFT+{': 'Previous tab of Pull requests & Issues',
+  'MOD+SHIFT+}': 'Next tab of Pull requests & Issues',
 }
 
 export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [

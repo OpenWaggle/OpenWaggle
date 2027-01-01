@@ -32,8 +32,8 @@ search and open item. Only the active kind's body is mounted.
 2. **The sidebar number is what waits on the person**: pull requests waiting for their review plus open issues assigned
    to them, split in its tooltip. The issues part is read in the background after the chat is ready, like the pull
    request figure, so it adds nothing to the chat-ready requests or the initial bytes.
-3. **The last tab used opens**, with its own list tab, filters and open item, kept across restarts in the main window's
-   storage. A link to one pull request or issue always opens its own tab.
+3. **The last tab used opens**, with its own list tab, filters and open item, kept across restarts in the window's
+   `localStorage`. A link to one pull request or issue always opens its own tab.
 4. **Old addresses keep working.** `/pages/pull-requests` and `/pages/issues`, with or without an item, redirect to the
    merged page and its tab; a stored page order that names `pull-requests` keeps its place, and the old `issues` entry
    drops out. The cross links are a pull request's **Closes** row, read from its description, and an issue's **Fixed by**,

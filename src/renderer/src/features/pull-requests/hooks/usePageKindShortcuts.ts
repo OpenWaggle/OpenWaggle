@@ -5,7 +5,7 @@ import { usesAppleShortcuts } from '@/shared/lib/shortcut-display'
 export const PREVIOUS_TAB_BINDING = { key: '[', mod: true, shift: true } as const
 export const NEXT_TAB_BINDING = { key: ']', mod: true, shift: true } as const
 
-/** Physical keys, so the chord is the same on every keyboard layout (`[` is `{` with Shift on US). */
+/** The physical keys: `[` and `]` on a US layout (`event.key` is `{` and `}` with Shift held). */
 const PREVIOUS_CODE = 'BracketLeft'
 const NEXT_CODE = 'BracketRight'
 

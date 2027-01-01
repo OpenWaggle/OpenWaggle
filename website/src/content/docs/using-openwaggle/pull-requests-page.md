@@ -12,7 +12,7 @@ The page reads each host with its own credential. For GitHub that is the one you
 
 ## Open the page
 
-Click **Pull requests & Issues** under **Pages** in the sidebar. Its row shows how many things wait on you: the pull requests that wait on your review plus the open issues assigned to you, as [Open a page](/docs/using-openwaggle/sidebar#open-a-page) describes. Point at the number to read it split, such as **3 pull requests need your review · 2 issues assigned to you**.
+Click **Pull requests & Issues** under **Pages** in the sidebar. Its row shows how many things wait on you, which is the pull requests that wait on your review plus the open issues assigned to you, as [Open a page](/docs/using-openwaggle/sidebar#open-a-page) describes. Point at the number to read it split, such as **3 pull requests need your review · 2 issues assigned to you**.
 
 The page opens on the tab you used last, with that tab's list tab, filters and open item as you left them, also after you restart the app. A link to one request opens the **Pull requests** tab, and a link to one issue opens the **Issues** tab. `Cmd+Shift+[` and `Cmd+Shift+]` (`Ctrl+Shift+[` and `Ctrl+Shift+]` on Windows and Linux) go to the previous and the next tab. When a tab has focus, the Left and Right arrow keys move between them too. Each tab keeps its own list tabs, filters, saved views, search and open item while you are on the other.
 
