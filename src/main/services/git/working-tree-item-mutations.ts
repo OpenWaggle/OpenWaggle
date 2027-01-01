@@ -1,12 +1,10 @@
 import { matchBy } from '@openwaggle/ts-match'
-import type {
-  GitWorkingTreeMutatePayload,
-  GitWorkingTreeMutationFailure,
-  GitWorkingTreeMutationResult,
-} from '@shared/types/git'
+import type { GitWorkingTreeMutatePayload, GitWorkingTreeMutationResult } from '@shared/types/git'
 import { namedGroups } from '@shared/utils/regex-named-groups'
 import { resolveRepositoryRoot } from './repository-root'
 import { isGitRepository, runGit } from './shared'
+import { revertFile, stageFile, unstageFile } from './working-tree-file-mutations'
+import { workingTreeFailure } from './working-tree-mutation-failure'
 
 const WINDOWS_DRIVE_PREFIX = /^[A-Za-z]:/u
 const HUNK_HEADER_RE =
@@ -21,10 +19,6 @@ const FORBIDDEN_HEADER_PREFIXES = [
   'GIT binary patch',
   'Binary files ',
 ] as const
-
-function workingTreeFailure(code: GitWorkingTreeMutationFailure['code'], message: string) {
-  return { ok: false, code, message } satisfies GitWorkingTreeMutationFailure
-}
 
 export function isSafeRepoRelativePath(filePath: string) {
   if (filePath.length === 0 || filePath.includes('\0') || filePath.includes('\\')) return false
@@ -125,69 +119,6 @@ export function patchTargetsOnlyFile(patch: string, expectedFilePath: string) {
     if (status === 'matched') matchedPath = true
   }
   return false
-}
-
-async function hasHeadCommit(repoRoot: string) {
-  const head = await runGit(repoRoot, ['rev-parse', '--verify', '--quiet', 'HEAD'])
-  return head.code === 0
-}
-
-async function stageFile(repoRoot: string, filePath: string) {
-  const result = await runGit(repoRoot, ['add', '--', filePath])
-  if (result.code !== 0) {
-    return workingTreeFailure('unknown', result.stderr.trim() || `Failed to stage ${filePath}.`)
-  }
-  return { ok: true, message: `Staged ${filePath}.` } satisfies GitWorkingTreeMutationResult
-}
-
-async function unstageFile(repoRoot: string, filePath: string) {
-  const args = (await hasHeadCommit(repoRoot))
-    ? ['reset', 'HEAD', '--', filePath]
-    : ['rm', '--cached', '--', filePath]
-  const result = await runGit(repoRoot, args)
-  if (result.code !== 0) {
-    return workingTreeFailure('unknown', result.stderr.trim() || `Failed to unstage ${filePath}.`)
-  }
-  return { ok: true, message: `Unstaged ${filePath}.` } satisfies GitWorkingTreeMutationResult
-}
-
-async function revertFile(repoRoot: string, filePath: string) {
-  if (await hasHeadCommit(repoRoot)) {
-    const objectType = await runGit(repoRoot, ['cat-file', '-t', `HEAD:${filePath}`])
-    if (objectType.code === 0) {
-      const kind = objectType.stdout.trim()
-      if (kind !== 'blob' && kind !== 'commit') {
-        return workingTreeFailure('unknown', `Cannot revert non-file path ${filePath}.`)
-      }
-      const result = await runGit(repoRoot, ['checkout', 'HEAD', '--', filePath])
-      if (result.code !== 0) {
-        return workingTreeFailure(
-          'unknown',
-          result.stderr.trim() || `Failed to revert ${filePath}.`,
-        )
-      }
-      return { ok: true, message: `Reverted ${filePath}.` } satisfies GitWorkingTreeMutationResult
-    }
-  }
-
-  const inIndex =
-    (await runGit(repoRoot, ['ls-files', '--error-unmatch', '--', filePath])).code === 0
-  if (inIndex) {
-    const result = await runGit(repoRoot, ['rm', '-f', '--', filePath])
-    if (result.code !== 0) {
-      return workingTreeFailure('unknown', result.stderr.trim() || `Failed to revert ${filePath}.`)
-    }
-    return { ok: true, message: `Reverted ${filePath}.` } satisfies GitWorkingTreeMutationResult
-  }
-
-  const cleanResult = await runGit(repoRoot, ['clean', '-fd', '--', filePath])
-  if (cleanResult.code !== 0) {
-    return workingTreeFailure(
-      'unknown',
-      cleanResult.stderr.trim() || `Failed to remove ${filePath}.`,
-    )
-  }
-  return { ok: true, message: `Reverted ${filePath}.` } satisfies GitWorkingTreeMutationResult
 }
 
 function validateAndNormalizePatch(filePath: string, patch: string | undefined) {
