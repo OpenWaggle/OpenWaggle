@@ -13,6 +13,7 @@ import { createLogger } from '../logger'
 import { runPlatformEffect } from '../platform/platform-services'
 import {
   cancelRepositoryClone,
+  forgetEarlyCloneCancellation,
   cloneRepository,
   httpsCloneUrl,
 } from '../services/git/repository-clone'
@@ -87,6 +88,7 @@ export const liveBackgroundCloneTracker: RepositoryCloneTracker = createReposito
   publishProgress: (progress) =>
     publishSessionHostEvent({ kind: 'repository-clone-progress', progress }),
   cancelClone: cancelRepositoryClone,
+  forgetCancellation: forgetEarlyCloneCancellation,
   registerProject: async (projectPath, parentDirectory) => {
     if (activeSettingsService === null) return null
     return registerProjectInSettings(

@@ -95,6 +95,7 @@ function launchEntry(runtime: TrackerRuntime, entry: TrackedEntry) {
       })
     })
     .then(async (outcome) => {
+      runtime.deps.forgetCancellation?.(cloneId)
       if (entry.stallTimer !== null) {
         clearTimeout(entry.stallTimer)
         entry.stallTimer = null
@@ -103,6 +104,7 @@ function launchEntry(runtime: TrackerRuntime, entry: TrackedEntry) {
       await settleCloneOutcome(runtime, entry, outcome)
     })
     .catch((cause: unknown) => {
+      runtime.deps.forgetCancellation?.(cloneId)
       if (entry.stallTimer !== null) {
         clearTimeout(entry.stallTimer)
         entry.stallTimer = null
@@ -194,10 +196,14 @@ async function startTrackedClone(runtime: TrackerRuntime, prepared: PreparedBack
   return startedResult
 }
 
+function isRetryablePhase(phase: TrackedEntry['snapshot']['phase']) {
+  return phase === 'failed' || phase === 'cancelled'
+}
+
 async function retryTrackedClone(runtime: TrackerRuntime, cloneId: string) {
   const entry = runtime.entries.get(cloneId)
   if (entry === undefined) return failedStart('unknown', 'This clone is no longer tracked.')
-  if (entry.snapshot.phase !== 'failed' && entry.snapshot.phase !== 'cancelled') {
+  if (!isRetryablePhase(entry.snapshot.phase)) {
     return failedStart('folder-exists', 'Only failed or cancelled clones can be retried.')
   }
   if (runtime.deps.reinspectDestination !== undefined) {
@@ -207,6 +213,10 @@ async function retryTrackedClone(runtime: TrackerRuntime, cloneId: string) {
     }
     if (inspected.status === 'occupied') {
       return failedStart('folder-exists', inspected.reason)
+    }
+    // A second click may have restarted this clone while the folder was inspected.
+    if (runtime.entries.get(cloneId) !== entry || !isRetryablePhase(entry.snapshot.phase)) {
+      return failedStart('folder-exists', 'Only failed or cancelled clones can be retried.')
     }
   }
   clearTimers(entry)
@@ -242,15 +252,15 @@ export function createRepositoryCloneTracker(deps: RepositoryCloneTrackerDepende
     start: (prepared: PreparedBackgroundClone) => startTrackedClone(runtime, prepared),
     cancel: (operationId: string) => {
       const entry = runtime.entries.get(operationId)
-      const cancelled = runtime.deps.cancelClone(operationId)
-      if (entry !== undefined && isRunningClonePhase(entry.snapshot.phase)) {
-        if (entry.stallTimer !== null) {
-          clearTimeout(entry.stallTimer)
-          entry.stallTimer = null
-        }
-        return true
+      // A cancel for a clone that is not running is refused: the Git layer would remember it
+      // and cancel the next clone that reuses the id (a retry).
+      if (entry === undefined || !isRunningClonePhase(entry.snapshot.phase)) return false
+      runtime.deps.cancelClone(operationId)
+      if (entry.stallTimer !== null) {
+        clearTimeout(entry.stallTimer)
+        entry.stallTimer = null
       }
-      return cancelled
+      return true
     },
     retry: (cloneId: string) => retryTrackedClone(runtime, cloneId),
     dismiss: (cloneId: string) => {

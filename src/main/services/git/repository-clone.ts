@@ -64,6 +64,11 @@ export function beginCloneOperation(operationId: string) {
   return active
 }
 
+/** Drops a remembered cancel that no clone consumed. */
+export function forgetEarlyCloneCancellation(operationId: string) {
+  earlyCloneCancellations.delete(operationId)
+}
+
 export function endCloneOperation(operationId: string, active: ActiveClone) {
   if (activeClones.get(operationId) === active) activeClones.delete(operationId)
 }

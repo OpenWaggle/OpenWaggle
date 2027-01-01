@@ -46,6 +46,8 @@ export interface RepositoryCloneTrackerDependencies {
   readonly stallAfterMs?: number
   readonly publishProgress: (progress: RepositoryCloneProgress) => void
   readonly cancelClone: (operationId: string) => boolean
+  /** Drops a cancel the process never consumed, so a retry of the same id is not cancelled. */
+  readonly forgetCancellation?: (operationId: string) => void
   readonly registerProject: (projectPath: string, parentDirectory: string) => Promise<string | null>
   readonly reinspectDestination?: (
     prepared: PreparedBackgroundClone,
