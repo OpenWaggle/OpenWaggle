@@ -2,6 +2,7 @@ import type { ChangeRequestPreflightResult } from '@shared/types/git'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  openExternal,
   preflightChangeRequest,
   renderComposer,
   runStackedGitAction,
@@ -160,5 +161,37 @@ describe('ChangeRequestComposer templates and writing conventions', () => {
     expect(
       screen.getByText('Pull Requests: Keep PR titles concise and describe verification steps.'),
     ).toBeInTheDocument()
+  })
+
+  it.each([
+    ['carries a short template in the browser page address', '## Summary', true],
+    [
+      'leaves a long template out of the browser page address',
+      `## Summary\n${'é'.repeat(6_000)}`,
+      false,
+    ],
+  ])('%s', async (_name, body, carried) => {
+    preflightChangeRequest.mockResolvedValue(
+      readyPreflight({
+        templates: [
+          { name: 'Default', path: '.github/pull_request_template.md', body, isDefault: true },
+        ],
+      }),
+    )
+    renderComposer({ gitStatus: null, isDefaultRef: false })
+    const description = screen.getByLabelText('Description (leave empty to generate)')
+    await waitFor(() => expect(description).toHaveValue(body))
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open PR in browser' }))
+
+    await waitFor(() => expect(openExternal).toHaveBeenCalledTimes(1))
+    const opened = String(openExternal.mock.calls[0]?.[0])
+    expect(opened.length).toBeLessThan(8_100)
+    // Left out, the address keeps the preflight's own text: the generated summary.
+    const addressBody = new URL(opened).searchParams.get('body') ?? ''
+    if (carried) expect(addressBody).toBe(body)
+    else expect(addressBody).toContain('Explore image hub parity')
+    expect(addressBody.includes('é')).toBe(false)
+    expect(opened.startsWith('https://github.com/acme/widgets/compare')).toBe(true)
   })
 })

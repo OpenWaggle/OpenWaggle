@@ -7,6 +7,8 @@ import { useState } from 'react'
 import { changeRequestPreflightPayload } from './change-request-composer-model'
 import type { ChangeRequestComposerProps } from './use-change-request-composer-controller'
 
+/** Past this an address risks being refused by the host or the browser, so the text is left out. */
+const MAX_BROWSER_URL_CHARS = 8_000
 const EMPTY_TEMPLATES: readonly ChangeRequestTemplate[] = []
 
 /** The template a blank description starts from: the only one, or the one marked default. */
@@ -33,7 +35,7 @@ export function resolveTemplateBrowserUrl(input: {
   }
   const repositoryUrl = repositoryUrlFromChangeRequestUrl(providerId, baseBrowserUrl)
   if (!repositoryUrl) return baseBrowserUrl
-  return buildHostedChangeRequestUrl(
+  const url = buildHostedChangeRequestUrl(
     providerId,
     repositoryUrl,
     changeRequestPreflightPayload({
@@ -47,6 +49,7 @@ export function resolveTemplateBrowserUrl(input: {
     }),
     false,
   )
+  return url !== null && url.length > MAX_BROWSER_URL_CHARS ? baseBrowserUrl : url
 }
 
 /** What the replace prompt names: the chosen template, or a blank description. */
