@@ -38,7 +38,7 @@ describe('PublishResultView', () => {
     expect(screen.getByRole('alert')).toHaveTextContent(
       'git remote add gitlab https://gitlab.example.test/mona/widgets.git',
     )
-    expect(screen.getByRole('button', { name: 'Open created repository' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Open repository' })).toBeInTheDocument()
   })
 
   it('gives the git push line when only the push failed', () => {
@@ -58,7 +58,7 @@ describe('PublishResultView', () => {
     )
 
     expect(screen.getByRole('alert')).not.toHaveTextContent('git remote add')
-    expect(screen.queryByRole('button', { name: /open created repository/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /open repository/i })).toBeNull()
   })
 
   it('reports GitLab internal visibility as internal', () => {
@@ -78,5 +78,30 @@ describe('PublishResultView', () => {
     )
 
     expect(screen.getByText(/\(internal\)/u)).toBeInTheDocument()
+  })
+
+  it('moves keyboard focus to Close when a partial failure replaces the form', () => {
+    render(<PublishResultView result={partial({})} onClose={vi.fn()} />)
+
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus()
+  })
+
+  it('moves keyboard focus to Done when the published view replaces the form', () => {
+    render(
+      <PublishResultView
+        result={{
+          status: 'published',
+          repository: REPOSITORY,
+          webUrl: null,
+          cloneUrl: 'https://gitlab.example.test/mona/widgets.git',
+          remoteName: 'gitlab',
+          branch: 'main',
+          visibility: 'private',
+        }}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('button', { name: 'Done' })).toHaveFocus()
   })
 })

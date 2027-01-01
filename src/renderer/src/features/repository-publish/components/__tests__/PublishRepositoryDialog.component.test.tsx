@@ -161,7 +161,7 @@ describe('PublishRepositoryDialog', () => {
     expect(partialAlert).toHaveTextContent(/Remote "origin" is configured/i)
     expect(partialAlert).toHaveTextContent(/push rejected/i)
 
-    fireEvent.click(screen.getByRole('button', { name: 'Open created repository' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Open repository' }))
     expect(apiMocks.openExternal).toHaveBeenCalledWith('https://github.com/mona/widgets-2')
   })
 

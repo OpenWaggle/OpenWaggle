@@ -65,7 +65,7 @@ export function PublishResultView({
         </div>
         <div className="flex items-center justify-end gap-2">
           <OpenRepositoryButton url={result.webUrl} label="Open repository" />
-          <Button variant="primary" size="sm" onClick={onClose}>
+          <Button variant="primary" size="sm" autoFocus onClick={onClose}>
             Done
           </Button>
         </div>
@@ -96,7 +96,7 @@ export function PublishResultView({
           <p className="break-words text-error-text">{result.message}</p>
           {nextCommand === null ? null : (
             <p className="text-text-secondary">
-              To finish by hand, run{' '}
+              Finish by hand:{' '}
               <code className="break-all rounded bg-bg-hover px-1 py-0.5 font-mono text-text-primary">
                 {nextCommand}
               </code>
@@ -105,8 +105,8 @@ export function PublishResultView({
         </div>
       </div>
       <div className="flex items-center justify-end gap-2">
-        <OpenRepositoryButton url={result.webUrl} label="Open created repository" />
-        <Button variant="primary" size="sm" onClick={onClose}>
+        <OpenRepositoryButton url={result.webUrl} label="Open repository" />
+        <Button variant="primary" size="sm" autoFocus onClick={onClose}>
           Close
         </Button>
       </div>
