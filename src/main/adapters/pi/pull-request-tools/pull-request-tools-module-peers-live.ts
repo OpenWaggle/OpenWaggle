@@ -62,6 +62,7 @@ import {
 } from '../../../services/git/git-mutation-bounds'
 import { gitHostCredentialEnvironment } from '../../../services/git/git-host-credential'
 import { runWithGitNetworkLock, withGitMutationLock } from '../../../services/git/mutation-lock'
+import { listGitRemotes } from '../../../services/git/primary-remote'
 import { englishGitMessages } from '../../../services/git/repository-root'
 import { SettingsService } from '../../../services/settings-service'
 import {
@@ -175,6 +176,7 @@ export const PULL_REQUEST_TOOLS_SOURCE_PEERS: PullRequestToolsSourcePeers = {
     runBoundedGitMutation,
   },
   'src/main/services/git/mutation-lock.ts': { runWithGitNetworkLock, withGitMutationLock },
+  'src/main/services/git/primary-remote.ts': { listGitRemotes },
   'src/main/services/git/repository-root.ts': STANDALONE ? {} : { englishGitMessages },
   'src/main/services/settings-service.ts': STANDALONE ? {} : { SettingsService },
   'src/main/services/source-control/change-request-provider.ts': {

@@ -33,7 +33,7 @@ import { SettingsService, type SettingsServiceShape } from '../services/settings
 import type { ChangeRequestPageBackend } from '../services/source-control/change-request-page-backend'
 import { isDecidedProviderHost } from '../services/source-control/provider-token-check'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
-import { forgetProjectRemoteScans } from './repository-clone-existing-project'
+import { forgetProjectRemotes } from './repository-clone-existing-project'
 import { matchConnectedHost, providerRepositoryForUrl } from './repository-clone-url-match'
 
 /*
@@ -100,7 +100,7 @@ export const liveBackgroundCloneTracker: RepositoryCloneTracker = createReposito
       parentDirectory,
       activeForgetProject,
     )
-    forgetProjectRemoteScans()
+    forgetProjectRemotes()
     return registered
   },
   reinspectDestination: async (prepared) => {

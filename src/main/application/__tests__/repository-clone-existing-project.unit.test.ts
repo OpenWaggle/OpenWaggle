@@ -2,16 +2,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { parseCloneUrl } from '../../services/git/repository-clone-url'
 
 const mocks = vi.hoisted(() => ({
-  runGit: vi.fn(),
+  listGitRemotes: vi.fn(),
   projectPaths: vi.fn(),
 }))
 
-vi.mock('../../adapters/git/run-git', () => ({ runGit: mocks.runGit }))
+vi.mock('../../services/git/primary-remote', () => ({ listGitRemotes: mocks.listGitRemotes }))
 vi.mock('../../session-host/change-request-page-sources', () => ({
   changeRequestProjectPaths: () => mocks.projectPaths,
 }))
 
-const { findProjectByRemote, forgetProjectRemoteScans } =
+const { findProjectByRemote, forgetProjectRemotes, MAX_PROJECTS_READ } =
   await import('../repository-clone-existing-project')
 
 function target(url: string) {
@@ -20,53 +20,113 @@ function target(url: string) {
   return parsed
 }
 
+function remotesOf(urls: Record<string, string>) {
+  mocks.listGitRemotes.mockImplementation(async (projectPath: string) => {
+    const url = urls[projectPath]
+    return url === undefined ? [] : [{ name: 'origin', url }]
+  })
+}
+
 beforeEach(() => {
-  forgetProjectRemoteScans()
-  mocks.runGit.mockReset()
+  forgetProjectRemotes()
+  mocks.listGitRemotes.mockReset()
   mocks.projectPaths.mockReset().mockResolvedValue(['/work/a', '/work/b'])
-  mocks.runGit.mockImplementation(async (projectPath: string) => ({
-    code: 0,
-    stdout:
-      projectPath === '/work/b'
-        ? 'origin\thttps://mona@git.example.test/acme/widgets.git (fetch)\n'
-        : 'origin\thttps://git.example.test/acme/other.git (fetch)\n',
-    stderr: '',
-  }))
+  remotesOf({
+    '/work/a': 'https://git.example.test/acme/other.git',
+    '/work/b': 'https://mona@git.example.test/acme/widgets.git',
+  })
 })
 
 describe('findProjectByRemote', () => {
-  it('finds the project whose remote names the repository, user name or not', async () => {
+  it.each([
+    'https://git.example.test/acme/widgets',
+    'https://git.example.test/acme/widgets.git',
+    'https://GIT.example.test/Acme/Widgets.git',
+    'ssh://git@git.example.test/acme/widgets.git',
+    'git@git.example.test:acme/widgets.git',
+  ])('finds the project whose remote names the repository as %s', async (url) => {
+    await expect(findProjectByRemote(target(url))).resolves.toBe('/work/b')
+  })
+
+  it.each([
+    'git@git.example.test:acme/widgets.git',
+    'ssh://git@git.example.test/acme/widgets.git',
+    'git://git.example.test/acme/widgets',
+    'http://git.example.test/acme/widgets.git',
+    'https://mona@git.example.test/acme/widgets.git',
+  ])('matches a project whose remote is %s, whichever way the URL is pasted', async (remote) => {
+    remotesOf({ '/work/a': remote })
+
     await expect(
       findProjectByRemote(target('https://git.example.test/acme/widgets.git')),
-    ).resolves.toBe('/work/b')
+    ).resolves.toBe('/work/a')
   })
 
-  it('scans the projects once per URL (two remotes read per scan) while the person edits the folder name', async () => {
-    const url = target('https://git.example.test/acme/widgets.git')
+  it('matches any remote of a project, not only origin', async () => {
+    mocks.listGitRemotes.mockImplementation(async (projectPath: string) =>
+      projectPath === '/work/a'
+        ? [
+            { name: 'origin', url: 'https://git.example.test/mona/fork.git' },
+            { name: 'upstream', url: 'https://git.example.test/acme/widgets.git' },
+          ]
+        : [],
+    )
 
-    await findProjectByRemote(url, 1_000)
-    await findProjectByRemote(url, 2_000)
-    await findProjectByRemote(url, 3_000)
-
-    expect(mocks.runGit).toHaveBeenCalledTimes(2)
+    await expect(
+      findProjectByRemote(target('https://git.example.test/acme/widgets.git')),
+    ).resolves.toBe('/work/a')
   })
 
-  it('scans again for another URL, after the cache expires, and after a project registers', async () => {
+  it('answers null when no project has a remote naming the repository', async () => {
+    await expect(
+      findProjectByRemote(target('https://git.example.test/acme/nothing.git')),
+    ).resolves.toBeNull()
+  })
+
+  it('reads each project once for every URL and inspection, and none on a warm call', async () => {
     const widgets = target('https://git.example.test/acme/widgets.git')
 
     await findProjectByRemote(widgets, 1_000)
-    await findProjectByRemote(target('https://git.example.test/acme/other.git'), 1_500)
-    expect(mocks.runGit).toHaveBeenCalledTimes(4)
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(2)
 
-    await findProjectByRemote(widgets, 1_000 + 16_000)
-    expect(mocks.runGit).toHaveBeenCalledTimes(6)
+    await findProjectByRemote(widgets, 2_000)
+    await findProjectByRemote(target('https://git.example.test/acme/other.git'), 3_000)
+    await findProjectByRemote(target('ssh://git@other.example.test/x/y.git'), 4_000)
 
-    forgetProjectRemoteScans()
-    await findProjectByRemote(widgets, 1_000 + 16_100)
-    expect(mocks.runGit).toHaveBeenCalledTimes(8)
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(2)
   })
 
-  it('shares the scan still running between calls for the same URL', async () => {
+  it('reads again after five minutes, after a project registers, and for a project that joins', async () => {
+    const widgets = target('https://git.example.test/acme/widgets.git')
+
+    await findProjectByRemote(widgets, 1_000)
+    await findProjectByRemote(widgets, 1_000 + 5 * 60_000)
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(4)
+
+    forgetProjectRemotes()
+    await findProjectByRemote(widgets, 1_000 + 5 * 60_000 + 1)
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(6)
+
+    mocks.projectPaths.mockResolvedValue(['/work/a', '/work/b', '/work/c'])
+    await findProjectByRemote(widgets, 1_000 + 5 * 60_000 + 2)
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(7)
+    expect(mocks.listGitRemotes).toHaveBeenLastCalledWith('/work/c')
+  })
+
+  it('forgets a project that leaves the catalogue and reads it again if it returns', async () => {
+    const widgets = target('https://git.example.test/acme/widgets.git')
+    await findProjectByRemote(widgets, 1_000)
+
+    mocks.projectPaths.mockResolvedValue(['/work/a'])
+    await findProjectByRemote(widgets, 1_001)
+    mocks.projectPaths.mockResolvedValue(['/work/a', '/work/b'])
+    await findProjectByRemote(widgets, 1_002)
+
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(3)
+    expect(mocks.listGitRemotes).toHaveBeenLastCalledWith('/work/b')
+  })
+
+  it('shares a read still running between calls', async () => {
     const url = target('https://git.example.test/acme/widgets.git')
 
     const results = await Promise.all([
@@ -76,10 +136,43 @@ describe('findProjectByRemote', () => {
     ])
 
     expect(results).toEqual(['/work/b', '/work/b', '/work/b'])
-    expect(mocks.runGit).toHaveBeenCalledTimes(2)
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(2)
   })
 
-  it('does not keep a scan that failed', async () => {
+  it('reads no more than MAX_PROJECTS_READ projects, in the Sidebar order, four at a time', async () => {
+    const paths = Array.from({ length: MAX_PROJECTS_READ + 30 }, (_, index) => `/work/p${index}`)
+    mocks.projectPaths.mockResolvedValue(paths)
+    let running = 0
+    let peak = 0
+    mocks.listGitRemotes.mockImplementation(async (projectPath: string) => {
+      running += 1
+      peak = Math.max(peak, running)
+      await new Promise((resolve) => setTimeout(resolve, 0))
+      running -= 1
+      return projectPath === `/work/p${MAX_PROJECTS_READ + 5}`
+        ? [{ name: 'origin', url: 'https://git.example.test/acme/widgets.git' }]
+        : []
+    })
+
+    await expect(
+      findProjectByRemote(target('https://git.example.test/acme/widgets.git')),
+    ).resolves.toBeNull()
+
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(MAX_PROJECTS_READ)
+    expect(peak).toBeLessThanOrEqual(4)
+  })
+
+  it('counts a project whose remotes cannot be read as having none, and reads it again later', async () => {
+    const url = target('https://git.example.test/acme/widgets.git')
+    mocks.listGitRemotes.mockRejectedValueOnce(new Error('not a repository'))
+
+    await expect(findProjectByRemote(url, 1_000)).resolves.toBe('/work/b')
+    await findProjectByRemote(url, 1_001)
+
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(3)
+  })
+
+  it('does not keep an answer when the catalogue cannot list the projects', async () => {
     const url = target('https://git.example.test/acme/widgets.git')
     mocks.projectPaths.mockRejectedValueOnce(new Error('catalogue unavailable'))
 
