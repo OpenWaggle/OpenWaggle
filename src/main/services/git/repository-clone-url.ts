@@ -271,17 +271,19 @@ export function parseCloneUrl(rawUrl: string) {
 }
 
 /**
- * Whether an existing local Git remote URL refers to the same repository as `target`,
- * comparing hostname (case-insensitive) and owner/repository path.
+ * Whether an existing local Git remote URL refers to the same repository as `target`, comparing
+ * hostname and owner/repository path case-insensitively. The remote is read as the project
+ * catalogue reads it, so `https://user@host/...`, `http://` and `git://` remotes match too.
  */
 export function isSameCloneUrlRemote(existingRemoteUrl: string, target: ParsedCloneUrl) {
-  const parsed = parseCloneUrl(existingRemoteUrl)
-  if (!parsed.ok) return false
-  if (parsed.host.toLowerCase() !== target.host.toLowerCase()) return false
-  if (parsed.repositoryName.toLowerCase() !== target.repositoryName.toLowerCase()) return false
-  if (parsed.owner === null && target.owner === null) return true
-  if (parsed.owner === null || target.owner === null) return false
-  return parsed.owner.toLowerCase() === target.owner.toLowerCase()
+  const existing = parseRemoteLocation(existingRemoteUrl)
+  if (existing === null || target.remoteLocation === null) return false
+  const wanted = target.remoteLocation
+  return (
+    existing.host.toLowerCase() === wanted.host.toLowerCase() &&
+    existing.owner.toLowerCase() === wanted.owner.toLowerCase() &&
+    existing.repository.toLowerCase() === wanted.repository.toLowerCase()
+  )
 }
 
 /** Fetch URLs listed by `git remote -v`, one per remote. */

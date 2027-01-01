@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseCloneUrl } from '../repository-clone-url'
+import { isSameCloneUrlRemote, parseCloneUrl } from '../repository-clone-url'
 
 function parsed(rawUrl: string) {
   const result = parseCloneUrl(rawUrl)
@@ -63,5 +63,27 @@ describe('parseCloneUrl hands Git a rebuilt URL', () => {
       expect(parseCloneUrl(rawUrl).ok).toBe(false)
     }
     expect(parseCloneUrl('-oProxyCommand=evil@github.com:acme/widgets.git').ok).toBe(false)
+  })
+})
+
+describe('isSameCloneUrlRemote reads remotes like the project catalogue', () => {
+  const target = parsed('https://github.com/acme/widgets.git')
+
+  it.each([
+    'https://mona@github.com/acme/widgets.git',
+    'http://github.com/acme/widgets',
+    'git://github.com/acme/widgets.git',
+    'ssh://git@GitHub.com:22/Acme/Widgets.git',
+    'git@github.com:acme/widgets.git',
+  ])('matches %s', (remote) => {
+    expect(isSameCloneUrlRemote(remote, target)).toBe(true)
+  })
+
+  it.each([
+    'https://mona@github.com/acme/other.git',
+    'https://mona@gitlab.example.test/acme/widgets.git',
+    '/work/widgets',
+  ])('does not match %s', (remote) => {
+    expect(isSameCloneUrlRemote(remote, target)).toBe(false)
   })
 })
