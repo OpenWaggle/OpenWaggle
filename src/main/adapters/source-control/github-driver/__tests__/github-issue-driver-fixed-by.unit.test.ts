@@ -156,6 +156,6 @@ describe('GitHub issue detail "Fixed by"', () => {
       return { ok: true as const, value: { repository: { issue: null } } }
     })
     const detail = await readGithubIssueDetail(session, TARGET)
-    expect(detail.ok).toBe(false)
+    expect(!detail.ok && detail.code).toBe('not-found')
   })
 })

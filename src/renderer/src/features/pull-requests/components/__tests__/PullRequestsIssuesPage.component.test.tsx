@@ -188,9 +188,15 @@ describe('the tab keys', () => {
     async (modifier) => {
       await renderPage()
 
-      fireEvent.keyDown(tab(/^Pull requests/), { key: 'ArrowRight', [modifier]: true })
+      // `fireEvent` answers false when the handler prevented the default, as it does when it moves.
+      const untouched = fireEvent.keyDown(tab(/^Pull requests/), {
+        key: 'ArrowRight',
+        [modifier]: true,
+      })
 
-      expect(tab(/^Pull requests/)).toHaveAttribute('aria-selected', 'true')
+      expect(untouched).toBe(true)
+      expect(fireEvent.keyDown(tab(/^Pull requests/), { key: 'ArrowRight' })).toBe(false)
+      await waitFor(() => expect(tab(/^Issues/)).toHaveAttribute('aria-selected', 'true'))
     },
   )
 })
@@ -218,28 +224,18 @@ describe('the tab shortcut', () => {
     field.remove()
   })
 
-  it('leaves the chord alone while a native dialog is open', async () => {
-    await renderPage()
-    const dialog = document.createElement('dialog')
-    dialog.setAttribute('open', '')
-    document.body.append(dialog)
+  it.each(['<dialog open></dialog>', '<div aria-modal="true"></div>'])(
+    'leaves the chord alone while %s shows',
+    async (markup) => {
+      await renderPage()
+      const overlay = document.createElement('div')
+      overlay.innerHTML = markup
+      document.body.append(overlay)
 
-    expect(pressChord('BracketRight').defaultPrevented).toBe(false)
-    dialog.remove()
-  })
-
-  it('leaves the chord alone while a dialog is open', async () => {
-    await renderPage()
-    const dialog = document.createElement('div')
-    dialog.setAttribute('aria-modal', 'true')
-    document.body.append(dialog)
-
-    const event = pressChord('BracketRight')
-
-    expect(event.defaultPrevented).toBe(false)
-    expect(tab(/^Pull requests/)).toHaveAttribute('aria-selected', 'true')
-    dialog.remove()
-  })
+      expect(pressChord('BracketRight').defaultPrevented).toBe(false)
+      overlay.remove()
+    },
+  )
 
   it('is not Mod+1 and Mod+2, which open the pinned Sessions', async () => {
     await renderPage()
