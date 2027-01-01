@@ -1,8 +1,9 @@
-import { ChevronDown, FolderOpen } from 'lucide-react'
+import { ChevronDown, FolderGit2, FolderOpen } from 'lucide-react'
 import { useState } from 'react'
 // The startup frame's inlined mark, already decoded, so the launch screen's mark never blinks.
 import openwaggleMark from '@/assets/openwaggle-mark.png?inline'
 import { FirstRunOnboarding } from '@/features/onboarding'
+import { useProjectCloneStore } from '@/features/repository-clone/state'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
@@ -80,6 +81,18 @@ export function WelcomeScreen({
                 >
                   <FolderOpen className="size-3.5 shrink-0" />
                   Select folder…
+                </Button>
+                <Button
+                  variant="unstyled"
+                  type="button"
+                  onClick={() => {
+                    setProjectMenuOpen(false)
+                    useProjectCloneStore.getState().openDialog()
+                  }}
+                  className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-sm text-text-secondary transition-colors hover:bg-bg-hover"
+                >
+                  <FolderGit2 className="size-3.5 shrink-0" />
+                  Clone a repository…
                 </Button>
 
                 {recentProjects.length > 0 && (

@@ -6,6 +6,7 @@ import {
   Command,
   FileSearch,
   Files,
+  FolderGit2,
   FolderOpen,
   GitFork,
   LayoutList,
@@ -37,6 +38,7 @@ export interface CoreCommandActions {
   readonly openCommandSurface: (surface: 'content' | 'files') => void
   readonly openFeedbackModal: () => void
   readonly openNewSessionModal: () => void
+  readonly openCloneRepositoryModal: () => void
   readonly requestSessionCommand: (command: 'clone-session' | 'fork-session') => void
   readonly routeToSession: (id: string) => void
   /** Reads a Session ahead of opening it, for a highlighted Session item. */
@@ -125,6 +127,14 @@ function createProjectItems(
       icon: <FolderOpen className="size-3.5" />,
       section: 'Project',
       action: () => void actions.selectProject('open'),
+    },
+    {
+      id: 'clone-repository',
+      label: 'Clone a repository…',
+      description: 'Clone from a connected host or a Git URL in the background',
+      icon: <FolderGit2 className="size-3.5" />,
+      section: 'Project',
+      action: () => actions.finish(actions.openCloneRepositoryModal),
     },
   ] satisfies CommandPaletteItem[]
 }

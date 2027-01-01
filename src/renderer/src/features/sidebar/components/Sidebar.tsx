@@ -1,6 +1,7 @@
 import { SessionId } from '@shared/types/brand'
 import type { SessionBranch } from '@shared/types/session'
 import { lazy, Suspense, useId } from 'react'
+import { useProjectCloneStore } from '@/features/repository-clone/state'
 import { useSessionStatusStore } from '@/features/sessions/state'
 import { useLeavingRowFocus } from '@/shared/hooks/useLeavingRowFocus'
 import { useSessionGitIndicators } from '../hooks/useSessionGitIndicators'
@@ -22,6 +23,11 @@ const LazySidebarAutoArchiveMergedRunner = lazy(() =>
     default: module.SidebarAutoArchiveMergedRunner,
   })),
 )
+const LazySidebarCloneBanner = lazy(() =>
+  import('@/features/repository-clone/components').then((module) => ({
+    default: module.SidebarCloneBanner,
+  })),
+)
 
 /** A Session row's title, which opens it: an Archive there would archive the next one on Enter. */
 function sessionRowTitle(row: Element) {
@@ -40,6 +46,7 @@ export function Sidebar() {
   useSessionGitIndicators(controller.listedSessions)
   const autoArchiveMerged = useSidebarViewStore((state) => state.rowDisplayPrefs.autoArchiveMerged)
   const hasChangeRequests = useSidebarChangeRequestStore((state) => state.rows.size > 0)
+  const hasProjectClones = useProjectCloneStore((state) => state.clones.length > 0)
   const standaloneSessions =
     autoArchiveMerged && hasChangeRequests
       ? [
@@ -114,6 +121,11 @@ export function Sidebar() {
           search={search}
         />
       </div>
+      {hasProjectClones ? (
+        <Suspense fallback={null}>
+          <LazySidebarCloneBanner />
+        </Suspense>
+      ) : null}
       <SidebarStatusChips
         counts={controller.chipCounts}
         activeState={controller.search.state}

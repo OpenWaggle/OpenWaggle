@@ -1,5 +1,6 @@
 import { Check, ChevronDown, FolderGit2, FolderOpen, MessageSquare } from 'lucide-react'
 import { useState } from 'react'
+import { useProjectCloneStore } from '@/features/repository-clone/state'
 import { projectName } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import {
@@ -123,6 +124,18 @@ export function ComposerProjectMenu({
       >
         <FolderOpen aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
         <span>Select folder…</span>
+      </Button>
+      <Button
+        aria-label="Clone a repository…"
+        className={DENSE_MENU_ITEM_CLASS}
+        onClick={() => {
+          close()
+          useProjectCloneStore.getState().openDialog()
+        }}
+        variant="unstyled"
+      >
+        <FolderGit2 aria-hidden="true" className="size-4 shrink-0 text-text-tertiary" />
+        <span>Clone a repository…</span>
       </Button>
     </Popover>
   )

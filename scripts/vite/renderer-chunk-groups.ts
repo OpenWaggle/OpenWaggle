@@ -60,7 +60,7 @@ export const RENDERER_CHUNK_GROUPS: Rolldown.CodeSplittingGroup[] = [
    */
   {
     name: 'chat-shared-ui',
-    test: /(?:src[\\/]shared[\\/]utils[\\/]source-control-presentation\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]hooks[\\/]useRefreshFeedback\.ts$|shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]terminal-shell\.ts$|features[\\/]session-summary[\\/]model[\\/]session-summary-layout\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-right|circle-exclamation-point|circle-slash|file-spreadsheet|file-text|folder|heart-pulse|link-horizontal|mail|minus|radio|rotate-cw|send|shield-check|square-arrow-up-right-exit|square-pen|upload|user)\.mjs$)/,
+    test: /(?:src[\\/]shared[\\/]utils[\\/]source-control-presentation\.ts$|src[\\/]renderer[\\/]src[\\/](?:shared[\\/]hooks[\\/]useRefreshFeedback\.ts$|shared[\\/]ui[\\/](?:ModalDialog|Textarea|ToggleSwitch)\.tsx$|shared[\\/]lib[\\/]terminal-shell\.ts$|features[\\/]session-summary[\\/]model[\\/]session-summary-layout\.ts$)|node_modules[\\/]lucide-react[\\/]dist[\\/]esm[\\/]icons[\\/](?:arrow-right|circle-exclamation-point|circle-slash|file-spreadsheet|file-text|folder|folder-git-2|globe|heart-pulse|link-horizontal|mail|minus|radio|rotate-cw|send|shield-check|square-arrow-up-right-exit|square-pen|upload|user)\.mjs$)/,
     includeDependenciesRecursively: false,
   },
   /**
