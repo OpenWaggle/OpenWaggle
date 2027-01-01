@@ -29,6 +29,7 @@ import {
   LOCAL_SESSION_REVISION_43_CAPABILITIES,
   LOCAL_SESSION_REVISION_44_CAPABILITIES,
   LOCAL_SESSION_REVISION_45_CAPABILITIES,
+  LOCAL_SESSION_REVISION_46_CAPABILITIES,
   LOCAL_SESSION_RUN_START_MODEL_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
 } from '@shared/types/local-session-protocol-revisions'
@@ -74,7 +75,8 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     expect(LOCAL_SESSION_REVISION_43_CAPABILITIES).toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_REVISION_44_CAPABILITIES).toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_REVISION_45_CAPABILITIES).toContain('host:machine-work-v1')
-    expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_45_CAPABILITIES)
+    expect(LOCAL_SESSION_REVISION_46_CAPABILITIES).toContain('host:machine-work-v1')
+    expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_46_CAPABILITIES)
   })
 
   it.each([
@@ -98,7 +100,7 @@ describe('Local Session machine work revision (ADR 0079)', () => {
         accepted: false,
         protocol: 'openwaggle-local-session',
         code: 'incompatible_protocol',
-        supportedRevisions: [45],
+        supportedRevisions: [46],
       })
     },
   )
@@ -113,15 +115,15 @@ describe('Local Session machine work revision (ADR 0079)', () => {
         args: [{ kind: 'value', value: '/project' }],
       },
     })
-    expect(supportedRevisionsForCommand(payload)).toEqual([45])
+    expect(supportedRevisionsForCommand(payload)).toEqual([46])
     expect(() => decodeLocalSessionCommandPayloadForRevision(payload, 34)).toThrow(/revision 35/)
     expect(decodeLocalSessionCommandPayloadForRevision(payload, 35)).toEqual(payload)
   })
 
   it('attaches a current client with machine work', () => {
-    expect(negotiateLocalSessionProtocol(hello([45, 43]), 'host')).toMatchObject({
+    expect(negotiateLocalSessionProtocol(hello([46, 43]), 'host')).toMatchObject({
       accepted: true,
-      revision: 45,
+      revision: 46,
       capabilities: expect.arrayContaining(['host:machine-work-v1']),
     })
   })

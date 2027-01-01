@@ -6,7 +6,7 @@ import { repositoryCloneOperationSchema } from '@shared/schemas/repository-clone
 import { repositoryPublishHostOperationSchema } from '@shared/schemas/repository-publish'
 import type { HostUiChangeRequestPageChannel } from '@shared/types/host-ui-revision-41'
 import type { HostUiRepositoryCloneChannel } from '@shared/types/host-ui-revision-43'
-import type { HostUiRepositoryPublishChannel } from '@shared/types/host-ui-revision-44'
+import type { HostUiRepositoryPublishChannel } from '@shared/types/host-ui-revision-46'
 import type { LinkedChangeRequestTarget } from '@shared/types/linked-change-request'
 import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'

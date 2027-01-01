@@ -184,7 +184,7 @@ export type RepositoryPublishResult =
       readonly message: string
     }
 
-/** Operations the Session Host accepts on `source-control:repository-publish` (revision 44). */
+/** Operations the Session Host accepts on `source-control:repository-publish` (revision 46). */
 export type RepositoryPublishHostOperation =
   | {
       readonly action: 'inspect'

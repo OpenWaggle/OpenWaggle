@@ -8,9 +8,9 @@ import {
   type HostUiRepositoryCloneChannel,
 } from '@shared/types/host-ui-revision-43'
 import {
-  HOST_UI_REVISION_44_REPOSITORY_PUBLISH_CHANNELS,
+  HOST_UI_REVISION_46_REPOSITORY_PUBLISH_CHANNELS,
   type HostUiRepositoryPublishChannel,
-} from '@shared/types/host-ui-revision-44'
+} from '@shared/types/host-ui-revision-46'
 import * as Effect from 'effect/Effect'
 import {
   LIVE_PULL_REQUEST_TOOL_BACKEND,
@@ -42,7 +42,7 @@ export function isHostUiChangeRequestPageChannel(
   return (
     HOST_UI_REVISION_41_CHANGE_REQUEST_PAGE_CHANNELS.some((candidate) => candidate === channel) ||
     HOST_UI_REVISION_43_REPOSITORY_CLONE_CHANNELS.some((candidate) => candidate === channel) ||
-    HOST_UI_REVISION_44_REPOSITORY_PUBLISH_CHANNELS.some((candidate) => candidate === channel)
+    HOST_UI_REVISION_46_REPOSITORY_PUBLISH_CHANNELS.some((candidate) => candidate === channel)
   )
 }
 

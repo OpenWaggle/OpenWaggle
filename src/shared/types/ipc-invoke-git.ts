@@ -249,7 +249,7 @@ export interface IpcGitInvokeChannelMap {
     args: [operation: RepositoryPublishWindowOperation]
     return: RepositoryPublishWindowOperationResult
   }
-  /** Host-only repository publish channel (revision 44): `inspect`, `prepare`, and `confirm`. */
+  /** Host-only repository publish channel (revision 46): `inspect`, `prepare`, and `confirm`. */
   'source-control:repository-publish': {
     args: [operation: RepositoryPublishHostOperation]
     return: RepositoryPublishHostOperationResult

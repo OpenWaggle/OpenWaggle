@@ -1,5 +1,8 @@
 import type { IpcInvokeChannel } from './ipc'
 
+/** Publishing a local repository to a host; the text below says what a revision-45 Host lacks. */
+export const LOCAL_SESSION_REPOSITORY_PUBLISH_REVISION = 46 as const
+
 /**
  * Revision 46 adds publishing a local repository to a connected host (issue #702 story 68):
  * `source-control:repository-publish` inspects local Git state and the hosts and owners it can go
