@@ -22,6 +22,7 @@ export const METHOD_FLAGS: Readonly<
   Record<OptionalMethod, (driver: ChangeRequestDriver) => boolean>
 > = {
   listInvolvingViewer: (driver) => driver.capabilities.hostWideList,
+  listRepositories: (driver) => driver.capabilities.hostWideList,
   activity: (driver) => driver.capabilities.activity,
   checks: (driver) => driver.capabilities.checks,
   checkLogs: (driver) => driver.capabilities.checkLogs,

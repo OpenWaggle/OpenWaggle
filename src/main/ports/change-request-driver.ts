@@ -75,6 +75,23 @@ export interface ChangeRequestHostListInput {
   readonly filters?: ChangeRequestListFilters
 }
 
+export interface ChangeRequestHostRepositoriesInput {
+  readonly target: ChangeRequestHostTarget
+  readonly query?: string
+  readonly limit?: number
+}
+
+export interface HostRepositorySummary {
+  readonly owner: string
+  readonly repository: string
+  readonly fullName: string
+  readonly description: string | null
+  readonly isPrivate: boolean
+  readonly defaultBranch: string | null
+  readonly updatedAt: string | null
+  readonly cloneUrl: string
+}
+
 export interface ChangeRequestCheckSelection {
   /** Ids from a checks read of the same request. */
   readonly checkIds: readonly string[]
@@ -120,6 +137,11 @@ export interface ChangeRequestDriver {
 
   /** `hostWideList`: requests that involve the viewer anywhere on the host. */
   readonly listInvolvingViewer?: (input: ChangeRequestHostListInput) => Outcome<ChangeRequestPage>
+
+  /** Repositories accessible to the signed-in account (own + organizations/groups) on the host. */
+  readonly listRepositories?: (
+    input: ChangeRequestHostRepositoriesInput,
+  ) => Outcome<readonly HostRepositorySummary[]>
 
   /** `activity` */
   readonly activity?: (target: ChangeRequestTarget) => Outcome<ChangeRequestActivity>
