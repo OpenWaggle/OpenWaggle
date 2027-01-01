@@ -167,7 +167,7 @@ The dialog asks for:
 
 The dialog shows the remote it will add and the branch it will push. The remote is `origin` when the repository has none. Otherwise it is named after the host, such as `github`, `gitlab` or `source`.
 
-Click **Publish repository** and OpenWaggle asks you to confirm in a system dialog that names the host, the repository, the visibility, the remote and the branch. Only then does it create the repository, add the remote and push the current branch with its upstream. The agent cannot do this on its own.
+Click **Publish repository** and OpenWaggle asks you to confirm in a system dialog that names the host, the owner it resolved for your account, the repository, the visibility, the remote and the branch. Only then does it create the repository, add the remote and push the current branch to that remote, whatever the branch's own push settings say. If the branch has no upstream yet, the new remote becomes its upstream. If it already tracks another remote, that upstream stays as it is, and the confirmation says so. The agent cannot do this on its own.
 
 OpenWaggle refuses in the dialog, and changes nothing in your repository, when:
 
@@ -175,7 +175,7 @@ OpenWaggle refuses in the dialog, and changes nothing in your repository, when:
 - The repository already has a remote for that host.
 - The name is taken, or your account cannot create repositories under that owner.
 
-If the host creates the repository but adding the remote or the push fails, the dialog says so. It links to the new repository, says whether the remote was added and shows Git's error, so you can push again yourself. The host must be signed in through the credentials in **Settings > Connections > Source control**. GitHub, GitLab and TanStack Source all support publishing.
+If the host creates the repository but adding the remote or the push fails, the dialog says so. It links to the new repository, says whether the remote was added, shows Git's error and gives the Git command that finishes the step, so you can run it yourself. If the host does not answer, the dialog says the repository may exist and asks you to check before you try again. GitLab may create an `internal` project where you asked for private, and the dialog reports what the host applied. The host must be signed in through the credentials in **Settings > Connections > Source control**. GitHub, GitLab and TanStack Source all support publishing.
 
 ## Push a session branch
 
