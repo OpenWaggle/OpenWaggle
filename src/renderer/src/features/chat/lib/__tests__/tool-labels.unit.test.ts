@@ -135,6 +135,15 @@ describe('openWaggleToolLabel', () => {
     )
   })
 
+  it('labels a read-only template inspection as a read, not an opened request', () => {
+    const inspect = { inspectTemplates: true }
+    expect(openWaggleToolLabel('pull_request_create', inspect, null, null)?.running).toBe(
+      'Reading pull request templates...',
+    )
+    const done = openWaggleToolLabel('pull_request_create', inspect, null, { provider: 'gitlab' })
+    expect(done?.done).toBe('Read merge request templates')
+  })
+
   it('keeps "pull request" for those four in a result with no provider, as old transcripts have', () => {
     const old = { created: { number: 2 } }
     expect(openWaggleToolLabel('pull_request_list', {}, null, old)?.done).toBe(

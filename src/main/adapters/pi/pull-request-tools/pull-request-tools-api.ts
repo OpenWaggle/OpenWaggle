@@ -116,3 +116,6 @@ export { pushRoutingRefusal } from '../../../services/git/git-token-fetch'
 /** The agent's deferred `issue_*` tools and the Issues page's Host UI channels (#702 PR 6a). */
 export { runIssueTool } from '../issue-tools/issue-tools-api'
 export { runIssuePageChannel } from '../../../application/issue-page-channels'
+
+/** Local PR/MR template and writing-conventions discovery (#702 story 70). */
+export { discoverChangeRequestTemplatesAndConventions } from '../../../services/source-control/change-request-templates'

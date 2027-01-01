@@ -2,6 +2,8 @@ import type { WorkingPath } from '@shared/types/brand'
 import type {
   ChangeRequestPreflightPayload,
   ChangeRequestPreflightResult,
+  ChangeRequestTemplate,
+  ChangeRequestWritingConventions,
   SourceControlProviderId,
 } from '@shared/types/git'
 import {
@@ -31,6 +33,8 @@ export interface ChangeRequestPreflightView {
   readonly nativeCreationBlocked: boolean
   readonly browserUrl: string | null
   readonly plannedHeadRef: string | null
+  readonly templates?: readonly ChangeRequestTemplate[]
+  readonly writingConventions?: ChangeRequestWritingConventions
 }
 
 function sameCapabilityInput(
@@ -172,6 +176,29 @@ function readyMessage(result: ChangeRequestPreflightResult) {
   return `${subject}${host ? ` ${usesCli(result.provider?.id) ? 'for' : 'on'} ${host}` : ''}.`
 }
 
+function resolvedPreflightView(
+  data: ChangeRequestPreflightResult,
+  payload: ChangeRequestPreflightPayload,
+) {
+  const conventions = {
+    ...(data.templates && data.templates.length > 0 ? { templates: data.templates } : {}),
+    ...(data.writingConventions === undefined
+      ? {}
+      : { writingConventions: data.writingConventions }),
+  }
+  const browserUrl = browserUrlForCurrentPayload(data, payload)
+  const ready = data.readiness.ok && data.readiness.status.authenticated
+  const view: ChangeRequestPreflightView = {
+    status: ready ? 'ready' : 'blocked',
+    message: ready ? readyMessage(data) : blockedMessage(data),
+    nativeCreationBlocked: !ready,
+    browserUrl,
+    plannedHeadRef: data.plannedHeadRef,
+    ...conventions,
+  }
+  return view
+}
+
 export function useChangeRequestPreflight(
   sessionId: string,
   workingPath: WorkingPath,
@@ -224,22 +251,5 @@ export function useChangeRequestPreflight(
     }
     return view
   }
-  if (!preflight.data.readiness.ok || !preflight.data.readiness.status.authenticated) {
-    const view: ChangeRequestPreflightView = {
-      status: 'blocked',
-      message: blockedMessage(preflight.data),
-      nativeCreationBlocked: true,
-      browserUrl: browserUrlForCurrentPayload(preflight.data, payload),
-      plannedHeadRef: preflight.data.plannedHeadRef,
-    }
-    return view
-  }
-  const view: ChangeRequestPreflightView = {
-    status: 'ready',
-    message: readyMessage(preflight.data),
-    nativeCreationBlocked: false,
-    browserUrl: browserUrlForCurrentPayload(preflight.data, payload),
-    plannedHeadRef: preflight.data.plannedHeadRef,
-  }
-  return view
+  return resolvedPreflightView(preflight.data, payload)
 }

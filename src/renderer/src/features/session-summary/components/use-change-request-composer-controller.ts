@@ -23,6 +23,10 @@ import {
   startsOnDefaultRef,
 } from './change-request-composer-outcome'
 import { useChangeRequestPreflight } from './use-change-request-preflight'
+import {
+  resolveTemplateBrowserUrl,
+  useChangeRequestTemplates,
+} from './use-change-request-templates'
 
 export interface ChangeRequestComposerProps {
   readonly session: SessionDetail
@@ -31,6 +35,14 @@ export interface ChangeRequestComposerProps {
   readonly vcsStatus: VcsStatus | null
   readonly onClose: () => void
   readonly onCompleted: () => void
+}
+
+/** What a preflight answer is for: the Session, its working path and its provider. */
+function preflightScope(props: ChangeRequestComposerProps) {
+  return {
+    repository: `${String(props.session.id)}|${String(props.workingPath)}`,
+    provider: props.vcsStatus?.sourceControlProvider?.id ?? '',
+  }
 }
 
 type Terminology = ReturnType<typeof getChangeRequestTerminology>
@@ -156,12 +168,26 @@ function useChangeRequestActions(state: ChangeRequestActionState) {
   }
 }
 
+function isComposerCreationBlocked(input: {
+  readonly validationError: string | null
+  readonly createdRequest: CreatedRequest | null
+  readonly nativeCreationBlocked: boolean
+  readonly createFeatureBranch: boolean
+  readonly branchName: string
+}) {
+  return (
+    input.validationError !== null ||
+    input.createdRequest !== null ||
+    input.nativeCreationBlocked ||
+    (input.createFeatureBranch && input.branchName.trim().length === 0)
+  )
+}
+
 export function useChangeRequestComposer(
   props: ChangeRequestComposerProps,
   terminology: Terminology,
 ) {
   const [title, setTitle] = useState(props.session.title)
-  const [description, setDescription] = useState('')
   const [commitAndPush, setCommitAndPush] = useState((props.gitStatus?.filesChanged ?? 0) > 0)
   const [createFeatureBranch] = useState(() => startsOnDefaultRef(props.vcsStatus))
   const [requestedBranchName, setBranchName] = useState(() =>
@@ -191,7 +217,7 @@ export function useChangeRequestComposer(
     changeRequestPreflightPayload({
       ...props,
       title,
-      description,
+      description: '',
       branchName: requestedBranchName,
       commitAndPush,
       createFeatureBranch,
@@ -199,22 +225,34 @@ export function useChangeRequestComposer(
     }),
     statusReadinessError,
   )
+  const locked = running || createdRequest !== null
+  const templateState = useChangeRequestTemplates({
+    templates: preflight.templates,
+    status: preflight.status,
+    scope: preflightScope(props),
+    locked,
+    onMutate: () => setFallbackUrl(null),
+  })
   const branchName = preflight.plannedHeadRef ?? requestedBranchName
-  const creationBlocked =
-    validationError !== null ||
-    createdRequest !== null ||
-    preflight.nativeCreationBlocked ||
-    (createFeatureBranch && branchName.trim().length === 0)
+  const creationBlocked = isComposerCreationBlocked({
+    validationError,
+    createdRequest,
+    nativeCreationBlocked: preflight.nativeCreationBlocked,
+    createFeatureBranch,
+    branchName,
+  })
+
   function updateField<T>(setter: (value: T) => void, value: T) {
-    if (running || createdRequest) return
+    if (locked) return
     setFallbackUrl(null)
     setter(value)
   }
+
   const actions = useChangeRequestActions({
     props,
     terminology,
     title,
-    description,
+    description: templateState.description,
     branchName,
     commitAndPush,
     createFeatureBranch,
@@ -229,12 +267,25 @@ export function useChangeRequestComposer(
     setRetryAuthorized,
     setBranchName,
   })
+  const browserUrl = resolveTemplateBrowserUrl({
+    baseBrowserUrl: preflight.browserUrl,
+    providerId: props.vcsStatus?.sourceControlProvider?.id,
+    props,
+    title,
+    description: templateState.description,
+    branchName,
+    commitAndPush,
+    createFeatureBranch,
+  })
 
   return {
     title,
     setTitle: (value: string) => updateField(setTitle, value),
-    description,
-    setDescription: (value: string) => updateField(setDescription, value),
+    description: templateState.description,
+    setDescription: templateState.setDescription,
+    templatePicker: templateState.picker,
+    writingConventions: preflight.writingConventions ?? null,
+    browserUrl,
     commitAndPush,
     setCommitAndPush: (value: boolean) => updateField(setCommitAndPush, value),
     createFeatureBranch,

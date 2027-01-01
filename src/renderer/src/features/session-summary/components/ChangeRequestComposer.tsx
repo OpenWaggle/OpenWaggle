@@ -56,8 +56,7 @@ export function ChangeRequestComposer(props: ChangeRequestComposerProps) {
   const terminology = getChangeRequestTerminology(props.vcsStatus?.sourceControlProvider?.id)
   const composer = useChangeRequestComposer(props, terminology)
   const showToast = useUIStore((state) => state.showToast)
-  const browserUrl =
-    resolveBrowserUrl(composer.fallbackUrl, props.vcsStatus) ?? composer.preflight.browserUrl
+  const browserUrl = resolveBrowserUrl(composer.fallbackUrl, props.vcsStatus) ?? composer.browserUrl
   const retryButtonRef = useRef<HTMLButtonElement>(null)
   useEffect(() => {
     if (composer.pendingResourceRecord && !composer.running && composer.error) {
@@ -104,6 +103,8 @@ export function ChangeRequestComposer(props: ChangeRequestComposerProps) {
             branchName: composer.branchName,
             title: composer.title,
             description: composer.description,
+            ...composer.templatePicker,
+            writingConventions: composer.writingConventions,
             commitAndPush: composer.commitAndPush,
             gitStatus: props.gitStatus,
             error: composer.error,
