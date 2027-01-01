@@ -59,20 +59,35 @@ function pendingLabel(templates: readonly ChangeRequestTemplate[], pending: stri
   return name === undefined ? 'a blank description' : `"${name}"`
 }
 
-/** The templates of the latest answer, held while a re-check (`checking`) carries none. */
+interface KnownTemplates {
+  readonly scope: string
+  readonly templates: readonly ChangeRequestTemplate[] | undefined
+}
+
+/**
+ * The templates of the latest answer, held while a re-check (`checking`) carries none, and only
+ * for the scope (Session, working path, provider) that answered: another repository's templates
+ * are never shown or prefilled for this one.
+ */
 function useLastKnownTemplates(
   templates: readonly ChangeRequestTemplate[] | undefined,
   status: 'checking' | 'ready' | 'blocked',
+  scope: string,
 ) {
-  const [known, setKnown] = useState(templates)
-  if (status !== 'checking' && templates !== known) setKnown(templates)
-  return (status === 'checking' ? known : templates) ?? EMPTY_TEMPLATES
+  const [known, setKnown] = useState<KnownTemplates>({ scope, templates })
+  if (status !== 'checking' && (known.scope !== scope || known.templates !== templates)) {
+    setKnown({ scope, templates })
+  }
+  const held = known.scope === scope ? known.templates : undefined
+  return (status === 'checking' ? held : templates) ?? EMPTY_TEMPLATES
 }
 
 interface UseChangeRequestTemplatesInput {
   readonly templates: readonly ChangeRequestTemplate[] | undefined
   /** The preflight's status: `checking` carries no templates, so the last answer stays. */
   readonly status: 'checking' | 'ready' | 'blocked'
+  /** What the answer is for (Session, working path, provider); held templates never cross it. */
+  readonly scope: string
   readonly locked: boolean
   readonly onMutate: () => void
 }
@@ -86,7 +101,7 @@ export function useChangeRequestTemplates(input: UseChangeRequestTemplatesInput)
   const [edited, setEdited] = useState<string | null>(null)
   const [choice, setChoice] = useState<string | null>(null)
   const [pending, setPending] = useState<string | null>(null)
-  const templates = useLastKnownTemplates(input.templates, input.status)
+  const templates = useLastKnownTemplates(input.templates, input.status, input.scope)
   const active =
     choice === null
       ? defaultTemplateOf(templates)

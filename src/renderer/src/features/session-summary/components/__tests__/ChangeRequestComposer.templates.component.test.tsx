@@ -7,6 +7,7 @@ import {
   renderComposer,
   runStackedGitAction,
   setupChangeRequestComposerMocks,
+  rerenderComposerAt,
 } from './change-request-composer.test-harness'
 
 function readyPreflight(overrides: Partial<ChangeRequestPreflightResult> = {}) {
@@ -232,5 +233,58 @@ describe('ChangeRequestComposer templates and writing conventions', () => {
     await screen.findAllByText('Signed in to GitHub as mona.')
     expect(screen.getByLabelText('Template')).toBeInTheDocument()
     expect(description).toHaveValue('## Summary\n\nMy notes')
+  })
+
+  it('clears the menu and an unedited description when a re-check finds no templates', async () => {
+    const templates = [
+      {
+        name: 'Default',
+        path: '.github/pull_request_template.md',
+        body: '## Summary',
+        isDefault: true,
+      },
+      { name: 'Bug fix', path: '.github/PULL_REQUEST_TEMPLATE/bug_fix.md', body: '## Bug' },
+    ]
+    preflightChangeRequest
+      .mockResolvedValueOnce(readyPreflight({ templates }))
+      .mockResolvedValueOnce(readyPreflight())
+    renderComposer({ isDefaultRef: true })
+    const description = screen.getByLabelText('Description (leave empty to generate)')
+    await screen.findByLabelText('Template')
+    await waitFor(() => expect(description).toHaveValue('## Summary'))
+
+    fireEvent.change(screen.getByLabelText('New branch name'), {
+      target: { value: 'codex/another-branch' },
+    })
+
+    await waitFor(() => expect(screen.queryByLabelText('Template')).toBeNull())
+    expect(description).toHaveValue('')
+  })
+
+  it('does not show the previous repository templates while another working path is checked', async () => {
+    const templates = [
+      {
+        name: 'Alpha repo',
+        path: '.github/pull_request_template.md',
+        body: '## Alpha body',
+        isDefault: true,
+      },
+      { name: 'Alpha bug', path: '.github/PULL_REQUEST_TEMPLATE/bug_fix.md', body: '## Alpha bug' },
+    ]
+    const otherRepo = Promise.withResolvers<ChangeRequestPreflightResult>()
+    preflightChangeRequest
+      .mockResolvedValueOnce(readyPreflight({ templates }))
+      .mockReturnValueOnce(otherRepo.promise)
+    const mounted = renderComposer({ isDefaultRef: false })
+    const description = screen.getByLabelText('Description (leave empty to generate)')
+    await screen.findByLabelText('Template')
+    await waitFor(() => expect(description).toHaveValue('## Alpha body'))
+
+    rerenderComposerAt(mounted, '/other-project')
+    await waitFor(() => expect(preflightChangeRequest).toHaveBeenCalledTimes(2))
+
+    expect(screen.queryByLabelText('Template')).toBeNull()
+    expect(screen.queryByText(/Alpha/u)).toBeNull()
+    expect(screen.getByLabelText('Description (leave empty to generate)')).toHaveValue('')
   })
 })

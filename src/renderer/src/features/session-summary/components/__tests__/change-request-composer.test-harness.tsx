@@ -4,9 +4,10 @@ import type { OpenWaggleApi } from '@shared/types/openwaggle-api'
 import type { SessionDetail } from '@shared/types/session'
 import type { QueryClient } from '@tanstack/react-query'
 import { fromPartial } from '@total-typescript/shoehorn'
+import type { ReactElement } from 'react'
 import { type Mock, vi } from 'vitest'
 import { useUIStore } from '@/shell/ui-store'
-import { renderWithQueryClient } from '@/test-utils/query-test-utils'
+import { QueryWrapper, renderWithQueryClient } from '@/test-utils/query-test-utils'
 
 const mocks = vi.hoisted(() => ({
   runStackedGitAction: vi.fn<OpenWaggleApi['runStackedGitAction']>(),
@@ -87,6 +88,7 @@ interface ComposerRenderResult {
   readonly onClose: Mock<() => void>
   readonly onCompleted: Mock<() => void>
   readonly queryClient: QueryClient
+  readonly rerender: (ui: ReactElement) => void
 }
 
 export function renderComposer(
@@ -109,8 +111,29 @@ export function renderComposer(
       onCompleted={onCompleted}
     />,
   )
-  const result: ComposerRenderResult = { onClose, onCompleted, queryClient: renderResult.client }
+  const result: ComposerRenderResult = {
+    onClose,
+    onCompleted,
+    queryClient: renderResult.client,
+    rerender: renderResult.rerender,
+  }
   return result
+}
+
+/** Re-renders the mounted composer for another working path, as the same session moved repository. */
+export function rerenderComposerAt(mounted: ComposerRenderResult, workingPath: string) {
+  mounted.rerender(
+    <QueryWrapper client={mounted.queryClient}>
+      <ChangeRequestComposer
+        session={SESSION}
+        workingPath={WorkingPath(workingPath)}
+        gitStatus={GIT_STATUS}
+        vcsStatus={vcsStatus('github', false)}
+        onClose={mounted.onClose}
+        onCompleted={mounted.onCompleted}
+      />
+    </QueryWrapper>,
+  )
 }
 
 export function setupChangeRequestComposerMocks() {

@@ -37,6 +37,12 @@ export interface ChangeRequestComposerProps {
   readonly onCompleted: () => void
 }
 
+/** What a preflight answer is for: the Session, its working path and its provider. */
+function preflightScope(props: ChangeRequestComposerProps) {
+  const provider = props.vcsStatus?.sourceControlProvider?.id ?? ''
+  return `${String(props.session.id)}|${String(props.workingPath)}|${provider}`
+}
+
 type Terminology = ReturnType<typeof getChangeRequestTerminology>
 
 function showCreatedToast(
@@ -221,6 +227,7 @@ export function useChangeRequestComposer(
   const templateState = useChangeRequestTemplates({
     templates: preflight.templates,
     status: preflight.status,
+    scope: preflightScope(props),
     locked,
     onMutate: () => setFallbackUrl(null),
   })
