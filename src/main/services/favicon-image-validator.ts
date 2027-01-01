@@ -27,11 +27,18 @@ const CUR_TYPE_BYTE = 2
 const ICO_TYPE_INDEX = 2
 const ICO_RESERVED_HIGH_INDEX = 3
 
+/*
+ * These patterns stay linear on hostile text: a project icon may be a 512 KB file from any cloned
+ * repository, scanned in the main process. `\s*["']?\s*` backtracks quadratically over a run of
+ * spaces, so quotes and spaces are one class; a `<link` with no `>` stops at the next `<`.
+ */
 const UNSAFE_SVG_PATTERN =
-  /<\s*(?:script|foreignobject|iframe|object|embed|meta|animate|animatetransform|animatemotion|set|use|image|feimage)\b|<!\s*(?:doctype|entity)\b|\bon[a-z]+\s*=|javascript:|vbscript:|data\s*:\s*text\/html|@import\b|expression\s*\(|(?:xlink:)?href\s*=\s*["']?\s*(?:https?:|\/\/)|url\s*\(\s*["']?\s*(?:https?:|\/\/)/iu
+  /<\s*(?:script|foreignobject|iframe|object|embed|meta|animate|animatetransform|animatemotion|set|use|image|feimage)\b|<!\s*(?:doctype|entity)\b|\bon[a-z]+\s*=|javascript:|vbscript:|data\s*:\s*text\/html|@import\b|expression\s*\(|(?:xlink:)?href\s*=[\s"']*(?:https?:|\/\/)|url\s*\([\s"']*(?:https?:|\/\/)/iu
 
-const LINK_TAG_PATTERN = /<link\b[^>]*>/giu
-const ATTR_PATTERN = /([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gu
+const LINK_TAG_PATTERN = /<link\b[^<>]*>/giu
+// A name starts only where no name character precedes it, so a long run of them is tried once.
+const ATTR_PATTERN =
+  /(?<![-a-zA-Z0-9_:.])([a-zA-Z_:][-a-zA-Z0-9_:.]*)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gu
 const DATA_URL_PATTERN = /^data:([^,;]*)(;base64)?,(.*)$/isu
 const HEAD_CLOSE_PATTERN = /<\/head\s*>/iu
 
