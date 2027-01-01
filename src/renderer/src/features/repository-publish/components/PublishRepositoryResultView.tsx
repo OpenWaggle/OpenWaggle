@@ -27,14 +27,19 @@ function OpenRepositoryButton({
   )
 }
 
+/** One shell word: single-quoted, with an embedded quote closed, escaped and reopened. */
+function shellQuote(value: string) {
+  return `'${value.replaceAll("'", "'\\''")}'`
+}
+
 /** The Git command that finishes what the publish could not, which the person can run by hand. */
 function nextGitCommand(result: Extract<RepositoryPublishResult, { status: 'partial-failure' }>) {
   if (!result.remoteAdded) {
     return result.cloneUrl === null
       ? null
-      : `git remote add ${result.remoteName} ${result.cloneUrl}`
+      : `git remote add ${shellQuote(result.remoteName)} ${shellQuote(result.cloneUrl)}`
   }
-  return `git push ${result.remoteName} ${result.branch}`
+  return `git push ${shellQuote(result.remoteName)} ${shellQuote(result.branch)}`
 }
 
 export function PublishResultView({

@@ -36,7 +36,7 @@ describe('PublishResultView', () => {
     render(<PublishResultView result={partial({})} onClose={vi.fn()} />)
 
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'git remote add gitlab https://gitlab.example.test/mona/widgets.git',
+      "git remote add 'gitlab' 'https://gitlab.example.test/mona/widgets.git'",
     )
     expect(screen.getByRole('button', { name: 'Open repository' })).toBeInTheDocument()
   })
@@ -49,7 +49,20 @@ describe('PublishResultView', () => {
       />,
     )
 
-    expect(screen.getByRole('alert')).toHaveTextContent('git push gitlab main')
+    expect(screen.getByRole('alert')).toHaveTextContent("git push 'gitlab' 'main'")
+  })
+
+  it('single-quotes every word and escapes an embedded quote', () => {
+    render(
+      <PublishResultView
+        result={partial({ remoteAdded: true, stage: 'push', branch: "it's;$(touch x)" })}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      String.raw`git push 'gitlab' 'it'\''s;$(touch x)'`,
+    )
   })
 
   it('offers no command or link for URLs the host did not give', () => {

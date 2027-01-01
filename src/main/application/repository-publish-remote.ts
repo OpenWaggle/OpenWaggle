@@ -15,15 +15,21 @@ export async function isValidRemoteName(projectPath: string, name: string) {
   return result.code === 0
 }
 
+/** The characters of a clone URL OpenWaggle puts in a command: no space, quote, `;`, `$`, backtick or the like. */
+const PLAIN_CLONE_URL = /^[A-Za-z0-9._~%+=,:@/-]+$/u
+
 /**
- * Whether the clone URL a host answered with is on the host the person chose. A host that answers
- * with another host's URL would have OpenWaggle add, and push the branch to, that other host.
+ * Whether the clone URL a host answered with is a plain, normalised https URL on the host the
+ * person chose. A host that answers with another host's URL would have OpenWaggle add, and push the
+ * branch to, that other host. A URL that needs normalising or holds shell metacharacters is
+ * refused too, since it is shown as a command to run by hand.
  */
 export function cloneUrlIsOnHost(cloneUrl: string, host: string) {
-  if (!URL.canParse(cloneUrl)) return false
+  if (!URL.canParse(cloneUrl) || !PLAIN_CLONE_URL.test(cloneUrl)) return false
   const url = new URL(cloneUrl)
   // A URL with credentials would be stored in the repository's config and sent to the host.
   return (
+    url.href === cloneUrl &&
     url.protocol === 'https:' &&
     url.username === '' &&
     url.password === '' &&
