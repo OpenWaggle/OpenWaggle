@@ -20,3 +20,7 @@ Load when touching `src/main/adapters/project-icon/`, `application/project-icon-
 ## Hostile project files
 
 A project can be any cloned repository, and all of this runs in the main process. So every regex over its text (pages, manifests, SVGs, `.git/config`) has a 512 KB or 1 MB hostile-input test under a time bound. `\s*["']?\s*`, `[?#].*$` and `\s*(?<rest>.*)$` were all quadratic: `.` stops at `\r`, and without `m` the `$` retries. Match a line's start and `slice` the rest. Lookups and avatar downloads also cap concurrency (4 each), icons declared per file (16) and bytes read (16 × 512 KB), and `project-icon:get` takes only an absolute path.
+
+## Chunks
+
+`ProjectIcon` and its query, schema and monogram modules are in `first-load-shared` (`scripts/vite/first-load-shared-modules.ts`), since the first-load sidebar and the lazy picker both use them; otherwise they are a chat-ready chunk of their own. The sidebar's old `Folder` icon left the first-load icons chunk, so the lazy chat-surface chunks shared it as a new chunk; it is named in `chat-shared-ui`. Find such a chunk by diffing the chat-ready file lists (`index.html` plus `chatSurfaceFiles`) of the head and a merge-base build.
