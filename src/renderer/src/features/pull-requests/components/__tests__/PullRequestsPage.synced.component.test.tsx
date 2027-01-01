@@ -155,7 +155,9 @@ describe('a synced request on the page', () => {
       await renderPullRequestsPage()
       await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, null]]))
 
-      act(() => usePullRequestsViewStore.setState({ filters: { ...NO_FILTERS, ...chosen } }))
+      act(() => {
+        usePullRequestsViewStore.setState({ filters: { ...NO_FILTERS, ...chosen } })
+      })
 
       await waitFor(() => expect(shownRows()).toEqual([[url, null, null]]))
       expect(screen.queryByRole('button', { name: /^Open the .* copy of/ })).toBeNull()
