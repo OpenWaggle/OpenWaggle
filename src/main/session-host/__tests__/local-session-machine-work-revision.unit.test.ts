@@ -89,8 +89,9 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     [[41]],
     [[42]],
     [[43]],
+    [[44]],
   ])(
-    'refuses a client that offers only %j, the beta.52 to beta.60 apps and earlier builds',
+    'refuses a client that offers only %j: the beta.52 to beta.61 apps, a build of main before revision 45, and earlier builds',
     (offered) => {
       expect(negotiateLocalSessionProtocol(hello(offered), 'host')).toEqual({
         accepted: false,

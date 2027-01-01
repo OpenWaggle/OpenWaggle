@@ -109,17 +109,24 @@ describe('Local Session background repository clone revision (45)', () => {
     },
   )
 
-  it('refuses a revision-43 client at the handshake', () => {
+  it.each([[43], [44]])('refuses a revision-%i client at the handshake', (revision) => {
     expect(
       negotiateLocalSessionProtocol(
         {
           protocol: 'openwaggle-local-session',
-          supportedRevisions: [43],
+          supportedRevisions: [revision],
           clientKind: 'gui',
-          clientVersion: '1.0.0-beta.61',
+          clientVersion: revision === 43 ? '1.0.0-beta.61' : 'main-before-45',
         },
         'host',
       ),
     ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [45] })
+  })
+
+  it('sends a revision-45 clone action to no revision-44 Host', () => {
+    for (const action of HOST_UI_REVISION_45_REPOSITORY_CLONE_ACTIONS) {
+      const command = hostUi('change-requests:repository-clone', [{ action }])
+      expect(() => decodeLocalSessionCommandPayloadForRevision(command, 44)).toThrow(/revision 45/)
+    }
   })
 })
