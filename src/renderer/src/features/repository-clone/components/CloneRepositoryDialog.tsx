@@ -13,9 +13,6 @@ interface CloneRepositoryDialogProps {
   readonly onClose: () => void
 }
 
-const ACCENT_BUTTON =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-3 text-xs font-medium text-on-accent hover:brightness-110 disabled:cursor-default disabled:opacity-50'
-
 function TabButton({
   active,
   id,
@@ -110,9 +107,9 @@ function DialogFooterActions({
         Cancel
       </Button>
       <Button
-        variant="unstyled"
+        variant="primary"
+        size="sm"
         type="button"
-        className={ACCENT_BUTTON}
         disabled={hasExistingProject ? false : !canClone}
         onClick={hasExistingProject ? onOpenExisting : onSubmitClone}
       >

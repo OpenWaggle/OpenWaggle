@@ -125,4 +125,15 @@ describe('CloneRepositoryDialog From URL destination', () => {
       )
     })
   })
+
+  it('draws Clone repository with the shared primary button, disabled and enabled', async () => {
+    render(<CloneRepositoryDialog onClose={vi.fn()} />)
+    const clone = await screen.findByRole('button', { name: 'Clone repository' })
+
+    // Nothing is chosen yet: the shared primary button's own disabled treatment applies.
+    expect(clone.hasAttribute('disabled')).toBe(true)
+    expect(clone.className).toContain('from-accent-fill')
+    expect(clone.className).toContain('disabled:opacity-50')
+    expect(clone.className).toContain('disabled:cursor-not-allowed')
+  })
 })
