@@ -43,6 +43,9 @@ function useCloneBannerActions() {
     }
     useChatStore.getState().startDraftSession(targetPath)
     void navigate({ to: '/' })
+    // Opening a finished clone is the banner's last job: it stays otherwise, even when the
+    // project was already the selected one and nothing visibly changed.
+    if (clone.phase === 'done') void dismissClone(clone.cloneId).catch(() => undefined)
   }
 
   function handleCancel(cloneId: string) {
