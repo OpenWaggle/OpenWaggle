@@ -155,8 +155,7 @@ async function revertHunk(repoRoot: string, filePath: string, patch: string | un
   const checked = validateAndNormalizePatch(filePath, patch)
   if (!checked.ok) return workingTreeFailure('unknown', checked.error)
 
-  // Try reversing both index and working tree first so a staged change is never left staged in the
-  // index after the user confirms reverting it. Fall back to worktree-only when the change is unstaged.
+  // Reverse both sides at once when the change is staged exactly as it sits in the working tree.
   const indexResult = await runGit(
     repoRoot,
     ['apply', '--index', '--reverse', '--unidiff-zero', '--whitespace=nowarn', '-'],
@@ -169,23 +168,30 @@ async function revertHunk(repoRoot: string, filePath: string, patch: string | un
     } satisfies GitWorkingTreeMutationResult
   }
 
+  // A partly staged file fails the combined apply ("does not match index"). The working tree must
+  // lose the change; the index loses it too when it holds it, so a later commit cannot bring it back.
   const worktreeResult = await runGit(
     repoRoot,
     ['apply', '--reverse', '--unidiff-zero', '--whitespace=nowarn', '-'],
     { input: checked.normalized },
   )
-  if (worktreeResult.code === 0) {
-    return {
-      ok: true,
-      message: `Reverted change in ${filePath}.`,
-    } satisfies GitWorkingTreeMutationResult
+  if (worktreeResult.code !== 0) {
+    return workingTreeFailure(
+      'unknown',
+      worktreeResult.stderr.trim() ||
+        indexResult.stderr.trim() ||
+        `Failed to revert change in ${filePath}.`,
+    )
   }
-  return workingTreeFailure(
-    'unknown',
-    worktreeResult.stderr.trim() ||
-      indexResult.stderr.trim() ||
-      `Failed to revert change in ${filePath}.`,
+  await runGit(
+    repoRoot,
+    ['apply', '--cached', '--reverse', '--unidiff-zero', '--whitespace=nowarn', '-'],
+    { input: checked.normalized },
   )
+  return {
+    ok: true,
+    message: `Reverted change in ${filePath}.`,
+  } satisfies GitWorkingTreeMutationResult
 }
 
 /** Stage, unstage, or revert a single file or a single diff section in `projectPath`. */
