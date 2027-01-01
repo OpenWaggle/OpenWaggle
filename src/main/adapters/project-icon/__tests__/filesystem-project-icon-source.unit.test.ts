@@ -119,6 +119,28 @@ describe('project folder lookup', () => {
 
 // Regression: each project of one owner downloaded the avatar again, failures too (PR #825 review).
 describe('GitHub avatar sharing', () => {
+  it('downloads at most four owners at once, then the rest as those finish', async () => {
+    const answers: (() => void)[] = []
+    const fetchResource = vi.fn<AvatarFetch>(
+      () =>
+        new Promise((resolve) => {
+          answers.push(() => resolve(imageResponse(PNG)))
+        }),
+    )
+    const { source: icons } = await source(fetchResource)
+    const owners = ['a1', 'a2', 'a3', 'a4', 'a5', 'a6']
+
+    const all = Promise.all(owners.map((owner) => Effect.runPromise(icons.fetchAvatar(owner))))
+    await vi.waitFor(() => expect(fetchResource).toHaveBeenCalledTimes(4))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(fetchResource).toHaveBeenCalledTimes(4)
+    for (const answer of answers.splice(0)) answer()
+    await vi.waitFor(() => expect(fetchResource).toHaveBeenCalledTimes(6))
+    for (const answer of answers.splice(0)) answer()
+
+    expect(await all).toEqual(owners.map(() => PNG_DATA_URL))
+  })
+
   it('downloads one owner once for concurrent projects and remembers a failure', async () => {
     const fetchResource = vi.fn<AvatarFetch>(() => Promise.reject(new Error('offline')))
     const { source: icons } = await source(fetchResource)

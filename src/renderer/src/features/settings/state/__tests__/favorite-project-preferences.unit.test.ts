@@ -1,3 +1,4 @@
+import { MAX_FAVORITE_PROJECTS } from '@shared/constants/resource-limits'
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -65,16 +66,24 @@ describe('toggleFavoriteProject', () => {
   })
 
   it('shows what the Host kept, and says so, when it drops a star past its cap', async () => {
-    apiMock.getSettings.mockResolvedValueOnce({ ...DEFAULT_SETTINGS, favoriteProjects: ['/full'] })
-    apiMock.getSettings.mockResolvedValueOnce({ ...DEFAULT_SETTINGS, favoriteProjects: ['/full'] })
+    const full = Array.from({ length: MAX_FAVORITE_PROJECTS }, (_, index) => `/p${String(index)}`)
+    apiMock.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, favoriteProjects: full })
 
     await expect(usePreferencesStore.getState().toggleFavoriteProject('/work/a')).rejects.toThrow(
-      'You can star up to 200 projects.',
+      `You can star up to ${String(MAX_FAVORITE_PROJECTS)} projects.`,
     )
 
     expect(apiMock.updateSettings).toHaveBeenLastCalledWith({
-      favoriteProjects: ['/full', '/work/a'],
+      favoriteProjects: [...full, '/work/a'],
     })
+    expect(usePreferencesStore.getState().settings.favoriteProjects).toEqual(full)
+  })
+
+  it('shows what the Host kept, without the cap message, when it drops a star for another reason', async () => {
+    apiMock.getSettings.mockResolvedValue({ ...DEFAULT_SETTINGS, favoriteProjects: ['/full'] })
+
+    await usePreferencesStore.getState().toggleFavoriteProject('relative')
+
     expect(usePreferencesStore.getState().settings.favoriteProjects).toEqual(['/full'])
   })
 })
