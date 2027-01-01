@@ -34,7 +34,7 @@ const EDITED = {
 } satisfies GitFileDiff
 
 function statusOf(path: string) {
-  const row = screen.getByText(path).closest('button')
+  const row = screen.getByText(path).closest<HTMLElement>('[role="treeitem"]')
   if (row === null) throw new Error(`no navigator row for ${path}`)
   return within(row).getByRole('img')
 }

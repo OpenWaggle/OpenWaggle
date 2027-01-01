@@ -80,9 +80,11 @@ describe('a change of file mode alone', () => {
   it('names the old and new mode on its navigator row', () => {
     render(<FileTree files={[MODE_ONLY, MODE_AND_LINES]} onFileClick={vi.fn()} />)
 
-    expect(screen.getByText('run.sh').closest('button')).toHaveTextContent(
+    expect(screen.getByText('run.sh').closest<HTMLElement>('[role="treeitem"]')).toHaveTextContent(
       'run.shMode 100644 → 100755M',
     )
-    expect(screen.getByText('tool.sh').closest('button')).toHaveTextContent('tool.sh+1-0M')
+    expect(screen.getByText('tool.sh').closest<HTMLElement>('[role="treeitem"]')).toHaveTextContent(
+      'tool.sh+1-0M',
+    )
   })
 })

@@ -114,6 +114,9 @@ vi.mock('@/features/git', () => ({
   useStackedGitActions: mocks.useStackedGitActions,
   useCombinedVcsStatus: mocks.useCombinedVcsStatus,
   invalidateVcsStatus: mocks.invalidateVcsStatus,
+  // No Hive rollup is published here, so the Summary reports the Session's own counts.
+  useSessionDiffRollupStore: (select: (state: { bySessionId: Record<string, never> }) => unknown) =>
+    select({ bySessionId: {} }),
 }))
 
 export function session(id = 'session-1') {

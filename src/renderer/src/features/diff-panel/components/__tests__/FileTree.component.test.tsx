@@ -86,7 +86,9 @@ describe('Changed-file navigator', () => {
     Object.defineProperty(tree, 'scrollTo', { configurable: true, value: vi.fn() })
     fireEvent.keyDown(tree, { key: 'ArrowDown' })
 
-    await waitFor(() => expect(screen.getByText('app.ts').closest('button')).toHaveFocus())
+    await waitFor(() =>
+      expect(screen.getByText('app.ts').closest<HTMLElement>('[role="treeitem"]')).toHaveFocus(),
+    )
   })
 
   it('shows per-file status and change counts', () => {
@@ -124,7 +126,7 @@ describe('Changed-file navigator', () => {
 
     expect(screen.getAllByRole('treeitem').length).toBeLessThan(40)
     expect(screen.queryByText('file-079.ts')).not.toBeInTheDocument()
-    const focusedRow = screen.getByText('src').closest('button')
+    const focusedRow = screen.getByText('src').closest<HTMLElement>('[role="treeitem"]')
     expect(focusedRow).not.toBeNull()
     focusedRow?.focus()
 
@@ -133,7 +135,7 @@ describe('Changed-file navigator', () => {
     fireEvent.scroll(tree)
 
     expect(screen.getByText('file-079.ts')).toBeInTheDocument()
-    expect(screen.getByText('src').closest('button')).toBe(focusedRow)
+    expect(screen.getByText('src').closest<HTMLElement>('[role="treeitem"]')).toBe(focusedRow)
     expect(focusedRow).toHaveFocus()
     expect(screen.getAllByRole('treeitem').length).toBeLessThan(40)
   })
