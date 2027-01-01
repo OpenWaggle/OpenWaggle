@@ -6,7 +6,7 @@ const runGitMock = vi.hoisted(() =>
 
 vi.mock('../shared', () => ({ runGit: runGitMock }))
 
-const { resolveDefaultRef } = await import('../default-ref')
+const { resolveDefaultRef, resolveLocalDefaultBranchRevision } = await import('../default-ref')
 
 describe('resolveDefaultRef', () => {
   beforeEach(() => runGitMock.mockReset())
@@ -34,5 +34,34 @@ describe('resolveDefaultRef', () => {
     })
 
     await expect(resolveDefaultRef('/repo', 'upstream')).resolves.toBe('trunk')
+  })
+})
+
+describe('resolveLocalDefaultBranchRevision without a remote default', () => {
+  beforeEach(() => runGitMock.mockReset())
+
+  it('probes every conventional ref at once and keeps the documented precedence', async () => {
+    const releases: (() => void)[] = []
+    const probed: string[] = []
+    runGitMock.mockImplementation(async (_path, args) => {
+      const command = args?.join(' ') ?? ''
+      const verify = /^rev-parse --verify (.+)\^\{commit\}$/u.exec(command)
+      if (verify === null) return { code: 1, stdout: '', stderr: 'no symref' }
+      probed.push(verify[1] ?? '')
+      // `main` answers first, `origin/main` last: precedence must not follow arrival order.
+      await new Promise<void>((resolve) => releases.push(resolve))
+      return {
+        code: ['origin/main', 'main'].includes(verify[1] ?? '') ? 0 : 1,
+        stdout: '',
+        stderr: '',
+      }
+    })
+
+    const pending = resolveLocalDefaultBranchRevision('/repo')
+    await vi.waitFor(() => expect(probed).toHaveLength(4))
+    for (const release of releases.toReversed()) release()
+
+    await expect(pending).resolves.toBe('origin/main')
+    expect(probed).toEqual(['origin/main', 'main', 'origin/master', 'master'])
   })
 })
