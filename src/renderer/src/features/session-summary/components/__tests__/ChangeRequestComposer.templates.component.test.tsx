@@ -194,4 +194,43 @@ describe('ChangeRequestComposer templates and writing conventions', () => {
     expect(addressBody.includes('é')).toBe(false)
     expect(opened.startsWith('https://github.com/acme/widgets/compare')).toBe(true)
   })
+
+  it('keeps the template, the menu and an open replace prompt while a branch name edit re-checks', async () => {
+    const templates = [
+      {
+        name: 'Default',
+        path: '.github/pull_request_template.md',
+        body: '## Summary',
+        isDefault: true,
+      },
+      { name: 'Bug fix', path: '.github/PULL_REQUEST_TEMPLATE/bug_fix.md', body: '## Bug' },
+    ]
+    const recheck = Promise.withResolvers<ChangeRequestPreflightResult>()
+    preflightChangeRequest
+      .mockResolvedValueOnce(readyPreflight({ templates }))
+      .mockReturnValueOnce(recheck.promise)
+    renderComposer({ isDefaultRef: true })
+    const description = screen.getByLabelText('Description (leave empty to generate)')
+    const picker = await screen.findByLabelText('Template')
+    await waitFor(() => expect(description).toHaveValue('## Summary'))
+
+    fireEvent.change(description, { target: { value: '## Summary\n\nMy notes' } })
+    fireEvent.change(picker, { target: { value: '.github/PULL_REQUEST_TEMPLATE/bug_fix.md' } })
+    expect(screen.getByRole('alert')).toHaveTextContent('Replace your description edits')
+
+    fireEvent.change(screen.getByLabelText('New branch name'), {
+      target: { value: 'codex/another-branch' },
+    })
+    await waitFor(() => expect(preflightChangeRequest).toHaveBeenCalledTimes(2))
+
+    // The re-check has not answered: nothing the user sees or typed is lost.
+    expect(screen.getByLabelText('Template')).toBeInTheDocument()
+    expect(description).toHaveValue('## Summary\n\nMy notes')
+    expect(screen.getByRole('alert')).toHaveTextContent('Replace your description edits')
+
+    recheck.resolve(readyPreflight({ templates }))
+    await screen.findAllByText('Signed in to GitHub as mona.')
+    expect(screen.getByLabelText('Template')).toBeInTheDocument()
+    expect(description).toHaveValue('## Summary\n\nMy notes')
+  })
 })

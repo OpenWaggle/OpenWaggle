@@ -220,6 +220,7 @@ export function useChangeRequestComposer(
   const locked = running || createdRequest !== null
   const templateState = useChangeRequestTemplates({
     templates: preflight.templates,
+    status: preflight.status,
     locked,
     onMutate: () => setFallbackUrl(null),
   })

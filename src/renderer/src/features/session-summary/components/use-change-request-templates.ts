@@ -59,8 +59,20 @@ function pendingLabel(templates: readonly ChangeRequestTemplate[], pending: stri
   return name === undefined ? 'a blank description' : `"${name}"`
 }
 
+/** The templates of the latest answer, held while a re-check (`checking`) carries none. */
+function useLastKnownTemplates(
+  templates: readonly ChangeRequestTemplate[] | undefined,
+  status: 'checking' | 'ready' | 'blocked',
+) {
+  const [known, setKnown] = useState(templates)
+  if (status !== 'checking' && templates !== known) setKnown(templates)
+  return (status === 'checking' ? known : templates) ?? EMPTY_TEMPLATES
+}
+
 interface UseChangeRequestTemplatesInput {
   readonly templates: readonly ChangeRequestTemplate[] | undefined
+  /** The preflight's status: `checking` carries no templates, so the last answer stays. */
+  readonly status: 'checking' | 'ready' | 'blocked'
   readonly locked: boolean
   readonly onMutate: () => void
 }
@@ -74,7 +86,7 @@ export function useChangeRequestTemplates(input: UseChangeRequestTemplatesInput)
   const [edited, setEdited] = useState<string | null>(null)
   const [choice, setChoice] = useState<string | null>(null)
   const [pending, setPending] = useState<string | null>(null)
-  const templates = input.templates ?? EMPTY_TEMPLATES
+  const templates = useLastKnownTemplates(input.templates, input.status)
   const active =
     choice === null
       ? defaultTemplateOf(templates)
