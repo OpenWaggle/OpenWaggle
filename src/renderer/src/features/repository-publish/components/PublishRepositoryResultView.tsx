@@ -1,3 +1,4 @@
+import type { SourceControlProviderId } from '@shared/types/change-request'
 import type { RepositoryPublishResult } from '@shared/types/repository-publish'
 import { AlertTriangle, CheckCircle2, ExternalLink } from 'lucide-react'
 import { api } from '@/shared/lib/ipc'
@@ -25,6 +26,13 @@ function OpenRepositoryButton({
       {label}
     </Button>
   )
+}
+
+/** How Git signs in to push, which depends on the host: only TanStack Source's push uses a saved token. */
+function pushSignInSentence(provider: SourceControlProviderId) {
+  return provider === 'tanstack-source'
+    ? 'Git pushes with the token saved in Settings or your src sign-in, else with your own Git sign-in.'
+    : 'Git pushes with your own Git sign-in (a credential helper or SSH key), not the token saved in Settings.'
 }
 
 /** One shell word: single-quoted, with an embedded quote closed, escaped and reopened. */
@@ -95,7 +103,7 @@ export function PublishResultView({
           </p>
           <p className="text-text-secondary">
             {result.remoteAdded
-              ? `Remote "${result.remoteName}" is configured in this repository. Fix the push error below and push "${result.branch}" again. Git pushes with your own credentials (credential helper or SSH key), not the token saved in Settings.`
+              ? `Remote "${result.remoteName}" is configured in this repository. Fix the push error below and push "${result.branch}" again. ${pushSignInSentence(result.repository.provider)}`
               : `Remote "${result.remoteName}" was not added to local Git config.`}
           </p>
           <p className="break-words text-error-text">{result.message}</p>

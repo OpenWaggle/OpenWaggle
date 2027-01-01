@@ -50,7 +50,27 @@ describe('PublishResultView', () => {
     )
 
     expect(screen.getByRole('alert')).toHaveTextContent("git push 'gitlab' 'main'")
-    expect(screen.getByRole('alert')).toHaveTextContent(/your own credentials/u)
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Git pushes with your own Git sign-in (a credential helper or SSH key), not the token saved in Settings.',
+    )
+  })
+
+  it('says a TanStack Source push uses the saved token or the src sign-in', () => {
+    render(
+      <PublishResultView
+        result={partial({
+          remoteAdded: true,
+          stage: 'push',
+          repository: { ...REPOSITORY, provider: 'tanstack-source', host: 'source.tanstack.com' },
+        })}
+        onClose={vi.fn()}
+      />,
+    )
+
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Git pushes with the token saved in Settings or your src sign-in, else with your own Git sign-in.',
+    )
+    expect(screen.getByRole('alert')).not.toHaveTextContent('not the token saved in Settings')
   })
 
   it('single-quotes every word and escapes an embedded quote', () => {
