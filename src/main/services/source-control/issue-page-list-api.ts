@@ -129,11 +129,12 @@ async function listProjectRepositories(
   query: Pick<IssueListQuery, 'state' | 'filters'>,
   limit: number,
 ) {
+  const named = new Set((query.filters?.repositories ?? []).map((name) => name.toLowerCase()))
   const seen = new Set<string>()
   const distinct: IssueProjectRepository[] = []
   for (const project of hostProjects) {
     const key = project.repository.toLowerCase()
-    if (seen.has(key)) continue
+    if (seen.has(key) || (named.size > 0 && !named.has(key))) continue
     seen.add(key)
     distinct.push(project)
   }
@@ -171,6 +172,7 @@ async function listProjectRepositories(
 export function issueProjectRepositories(
   entries: readonly {
     readonly projectPath: string
+    readonly remoteName?: string
     readonly repository: {
       readonly provider: string
       readonly host: string
@@ -185,7 +187,9 @@ export function issueProjectRepositories(
       tracker: entry.repository.provider,
       host: entry.repository.host,
       repository: `${entry.repository.owner}/${entry.repository.repository}`,
-      canCreate: true,
+      // Creating stays with `origin`, as before: another remote (`upstream`, a fork's parent) is
+      // listed and read, not offered as a place to file.
+      canCreate: (entry.remoteName ?? 'origin') === 'origin',
     }
     return repo
   })

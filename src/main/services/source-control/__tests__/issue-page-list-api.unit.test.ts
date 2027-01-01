@@ -188,6 +188,27 @@ describe('Issues page list: open projects on a host-wide host', () => {
   })
 })
 
+describe('Issues page list: repositories read', () => {
+  it('reads at most 20 distinct repositories, or only the one the filter names', async () => {
+    const { backend, list } = harness(true)
+    const projects = Array.from({ length: 25 }, (_, index) => ({
+      projectPath: `/work/p${index}`,
+      tracker: 'github',
+      host: 'github.com',
+      repository: `acme/repo-${index}`,
+      canCreate: true,
+    }))
+    const many: IssuePageBackend = { ...backend, projects: async () => projects }
+
+    await rowsOf({ view: 'all', state: 'open' }, many)
+    expect(list).toHaveBeenCalledTimes(20)
+
+    list.mockClear()
+    await rowsOf({ view: 'all', state: 'open', filters: { repositories: ['Acme/Repo-24'] } }, many)
+    expect(list).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('Issues page list: a host that lists only through projects', () => {
   it('still reads the projects repositories once', async () => {
     const { backend, list } = harness(false)
@@ -213,6 +234,7 @@ describe('the page projects', () => {
       },
       {
         projectPath: '/work/widgets',
+        remoteName: 'github',
         repository: {
           provider: 'github',
           host: 'github.com',
@@ -235,7 +257,7 @@ describe('the page projects', () => {
         tracker: 'github',
         host: 'github.com',
         repository: 'acme/widgets',
-        canCreate: true,
+        canCreate: false,
       },
     ])
   })
