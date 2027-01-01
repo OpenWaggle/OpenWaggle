@@ -8,7 +8,8 @@ interface QueryWrapperProps extends PropsWithChildren {
   readonly client?: QueryClient
 }
 
-function QueryWrapper({ children, client }: QueryWrapperProps) {
+/** The wrapper `renderWithQueryClient` mounts, for a `rerender` that must not remount the tree. */
+export function QueryWrapper({ children, client }: QueryWrapperProps) {
   const queryClient = client ?? createRendererQueryClient()
   return <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
 }

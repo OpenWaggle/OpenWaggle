@@ -119,6 +119,13 @@ export function pullRequestLabels() {
       'pull_request_create',
       (args, resultDetails) => {
         const { noun } = wordsOf(args, resultDetails)
+        if (args.inspectTemplates === true) {
+          return label(
+            verbs(`Reading ${noun} templates`, `Read ${noun} templates`),
+            null,
+            `${noun} templates`,
+          )
+        }
         return label(verbs(`Opening ${noun}`, `Opened ${noun}`), stringArg(args, 'title'), noun)
       },
     ],

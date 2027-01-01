@@ -21,6 +21,10 @@ const MIN_COMMIT_LENGTH = 7
 
 const text = (description: string) =>
   Type.String({ minLength: 1, maxLength: MAX_TEXT_LENGTH, description })
+const shortText = (description: string) =>
+  Type.String({ minLength: 1, maxLength: MAX_NAME_LENGTH, description })
+const urlText = (description: string) =>
+  Type.String({ minLength: 1, maxLength: MAX_URL_LENGTH, description })
 const names = (description: string) =>
   Type.Array(Type.String({ minLength: 1, maxLength: MAX_NAME_LENGTH }), {
     maxItems: MAX_LIST_ITEMS,
@@ -36,13 +40,7 @@ const headCommit = (description: string) =>
 
 /** How every tool but list and create names its request. */
 const target = {
-  url: Type.Optional(
-    Type.String({
-      minLength: 1,
-      maxLength: MAX_URL_LENGTH,
-      description: 'Web address of the pull or merge request.',
-    }),
-  ),
+  url: Type.Optional(urlText('Web address of the pull or merge request.')),
   number: Type.Optional(
     Type.Integer({ minimum: 1, description: "Request number, in repository or the remote's." }),
   ),
@@ -74,20 +72,8 @@ const readParameters = strict({
       description: 'Default ["summary"].',
     }),
   ),
-  path: Type.Optional(
-    Type.String({
-      minLength: 1,
-      maxLength: MAX_URL_LENGTH,
-      description: "diff: this file's patch.",
-    }),
-  ),
-  cursor: Type.Optional(
-    Type.String({
-      minLength: 1,
-      maxLength: MAX_URL_LENGTH,
-      description: 'files/diff: nextCursor.',
-    }),
-  ),
+  path: Type.Optional(urlText("diff: this file's patch.")),
+  cursor: Type.Optional(urlText('files/diff: nextCursor.')),
 })
 
 const listParameters = strict({
@@ -124,22 +110,27 @@ const checksParameters = strict({
 })
 
 const createParameters = strict({
-  title: Type.String({ minLength: 1, maxLength: MAX_TITLE_LENGTH }),
+  title: Type.Optional(
+    Type.String({
+      minLength: 1,
+      maxLength: MAX_TITLE_LENGTH,
+      description: 'Required unless inspectTemplates is true.',
+    }),
+  ),
   body: Type.Optional(text('Description, Markdown.')),
-  base: Type.Optional(
-    Type.String({
-      minLength: 1,
-      maxLength: MAX_NAME_LENGTH,
-      description: 'Default: the repository default branch.',
+  template: Type.Optional(
+    shortText(
+      'Template name or path: used when body is omitted; with inspectTemplates, the one whose body is returned.',
+    ),
+  ),
+  inspectTemplates: Type.Optional(
+    Type.Boolean({
+      description:
+        'Read-only: return the writing conventions and the list of local PR/MR templates (bodies only for the template named) without creating a request.',
     }),
   ),
-  head: Type.Optional(
-    Type.String({
-      minLength: 1,
-      maxLength: MAX_NAME_LENGTH,
-      description: "Pushed branch. Default: this Session's branch.",
-    }),
-  ),
+  base: Type.Optional(shortText('Default: the repository default branch.')),
+  head: Type.Optional(shortText("Pushed branch. Default: this Session's branch.")),
   draft: Type.Optional(Type.Boolean()),
   repository: Type.Optional(repository),
 })
@@ -282,7 +273,7 @@ export const PULL_REQUEST_TOOLS = [
   {
     name: 'pull_request_create',
     label: 'Create pull request',
-    description: `Open a pull or merge request for a branch already pushed (it never pushes; push first) and link it to this Session. Default target: this Session's remote repository. Use it, not gh pr create, so the request appears in the Session. ${WRITE_NOTE}`,
+    description: `Open a pull or merge request for a branch already pushed (it never pushes; push first) and link it to this Session. Call with inspectTemplates: true first (read-only) to inspect local PR/MR templates and writing conventions. Default target: this Session's remote repository. Use it, not gh pr create, so the request appears in the Session. ${WRITE_NOTE}`,
     parameters: createParameters,
   },
   {
