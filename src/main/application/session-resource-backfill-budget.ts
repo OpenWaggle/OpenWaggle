@@ -1,7 +1,10 @@
-import { ATTACHMENT } from '@shared/constants/resource-limits'
+import type { AgentSendPayload } from '@shared/types/agent'
+import { MAX_CAPTURED_IMAGE_BYTES } from '../domain/session-resource-image'
+import { maxCapturedAttachmentBytes } from './session-resource-capture-attachment-limit'
 
 export const ATTACHMENT_BACKFILL_LIMITS = {
-  maxBytes: ATTACHMENT.MAX_TOTAL_SIZE_BYTES,
+  /** Holds the largest image a pass may copy; a smaller budget would never reach that image. */
+  maxBytes: MAX_CAPTURED_IMAGE_BYTES,
   maxCount: 16,
 } as const
 
@@ -10,22 +13,26 @@ export interface BackfillAttachmentBudget {
   readonly count: number
 }
 
-export function isBackfillableAttachmentSize(byteLength: number) {
+type BackfillAttachment = Pick<AgentSendPayload['attachments'][number], 'kind' | 'sizeBytes'>
+
+export function isBackfillableAttachmentSize(attachment: BackfillAttachment) {
   return (
-    Number.isSafeInteger(byteLength) && byteLength >= 0 && byteLength <= ATTACHMENT.MAX_SIZE_BYTES
+    Number.isSafeInteger(attachment.sizeBytes) &&
+    attachment.sizeBytes >= 0 &&
+    attachment.sizeBytes <= maxCapturedAttachmentBytes(attachment)
   )
 }
 
 export function advanceAttachmentBackfillBudget(
   current: BackfillAttachmentBudget,
-  byteLength: number,
+  attachment: BackfillAttachment,
 ) {
   if (
-    !isBackfillableAttachmentSize(byteLength) ||
+    !isBackfillableAttachmentSize(attachment) ||
     current.count >= ATTACHMENT_BACKFILL_LIMITS.maxCount ||
-    current.bytes > ATTACHMENT_BACKFILL_LIMITS.maxBytes - byteLength
+    current.bytes > ATTACHMENT_BACKFILL_LIMITS.maxBytes - attachment.sizeBytes
   ) {
     return null
   }
-  return { bytes: current.bytes + byteLength, count: current.count + 1 }
+  return { bytes: current.bytes + attachment.sizeBytes, count: current.count + 1 }
 }
