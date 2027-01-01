@@ -250,6 +250,8 @@ export function createRepositoryCloneTracker(deps: RepositoryCloneTrackerDepende
 
   return {
     start: (prepared: PreparedBackgroundClone) => startTrackedClone(runtime, prepared),
+    /** Whether this tracker holds the clone, in any phase. */
+    has: (cloneId: string) => runtime.entries.has(cloneId),
     cancel: (operationId: string) => {
       const entry = runtime.entries.get(operationId)
       // A cancel for a clone that is not running is refused: the Git layer would remember it

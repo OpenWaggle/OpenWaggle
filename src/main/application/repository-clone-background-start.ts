@@ -120,8 +120,14 @@ export const liveBackgroundCloneTracker: RepositoryCloneTracker = createReposito
   },
 })
 
+/**
+ * Cancels a tracked background clone, or else the untracked foreground clone of that id (story 69's
+ * "Work on this"), which only the Git layer knows.
+ */
 export function cancelTrackedOrForegroundClone(operationId: string) {
-  return liveBackgroundCloneTracker.cancel(operationId)
+  return liveBackgroundCloneTracker.has(operationId)
+    ? liveBackgroundCloneTracker.cancel(operationId)
+    : cancelRepositoryClone(operationId)
 }
 
 export function resetLiveBackgroundCloneTrackerForTests() {
