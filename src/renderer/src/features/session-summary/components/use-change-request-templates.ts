@@ -61,8 +61,8 @@ function pendingLabel(templates: readonly ChangeRequestTemplate[], pending: stri
 
 /**
  * What a preflight answer and the user's template state are for. A blank `provider` is one the
- * Session's status has not answered yet (it loads after the composer can open, and goes blank
- * while it refreshes): it matches any provider of the same repository.
+ * Session's status has not answered yet (it loads after the composer can open): it matches any
+ * provider of the same repository.
  */
 export interface TemplateScope {
   readonly repository: string
@@ -121,7 +121,10 @@ interface UserTemplateState {
   readonly pending: string | null
 }
 
-/** The user's state for `scope`: kept for the same repository, and empty for another one. */
+/**
+ * The user's state for `scope`: kept while the repository is the same and the provider is unknown
+ * or unchanged; empty otherwise.
+ */
 function stateForScope(stored: UserTemplateState, scope: TemplateScope) {
   if (!sameScope(stored.scope, scope)) return { scope, edited: null, choice: null, pending: null }
   const learned = learnedScope(stored.scope, scope)
