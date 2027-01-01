@@ -130,6 +130,11 @@ describe('CloneRepositoryDialog', () => {
       expect(screen.getByText('acme/widgets')).toBeTruthy()
     })
 
+    // The Added badge is passive metadata: neutral, never brand amber (ADR 0105).
+    const added = screen.getByText('Added')
+    expect(added.className).toContain('text-text-secondary')
+    expect(added.className).not.toContain('text-accent')
+
     // Selecting an already-added repository offers Open existing project instead of cloning.
     fireEvent.click(screen.getByText('acme/already-here'))
     expect(screen.getByText('Already added as a project')).toBeTruthy()

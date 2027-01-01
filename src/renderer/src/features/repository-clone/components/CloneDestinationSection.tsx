@@ -33,7 +33,7 @@ function CloneDestinationStatus({
   if (inspection.status === 'existing-clone') {
     return (
       <div className="flex items-start gap-2 rounded-md border border-border bg-bg-tertiary px-3 py-2 text-xs text-text-secondary">
-        <Info className="mt-0.5 size-3.5 shrink-0 text-accent" aria-hidden="true" />
+        <Info className="mt-0.5 size-3.5 shrink-0 text-text-secondary" aria-hidden="true" />
         <span>
           {existingCloneMessage ?? (
             <>

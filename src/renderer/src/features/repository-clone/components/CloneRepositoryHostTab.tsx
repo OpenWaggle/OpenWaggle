@@ -86,7 +86,7 @@ function RepositoryRow({
             {repo.isPrivate ? 'Private' : 'Public'}
           </span>
           {repo.existingProjectPath !== null ? (
-            <span className="inline-flex items-center gap-1 rounded bg-bg-secondary px-1.5 py-0.5 text-xs font-medium text-accent">
+            <span className="inline-flex items-center gap-1 rounded bg-bg-secondary px-1.5 py-0.5 text-xs font-medium text-text-secondary">
               <Check className="size-2.5" aria-hidden="true" />
               Added
             </span>

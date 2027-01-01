@@ -70,7 +70,7 @@ function ExistingProjectCallout({
         data-qa="clone-existing-project-callout"
         className="flex items-start gap-2.5 rounded-md border border-border bg-bg-tertiary px-3 py-2.5 text-xs text-text-secondary"
       >
-        <FolderOpen className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
+        <FolderOpen className="mt-0.5 size-4 shrink-0 text-text-secondary" aria-hidden="true" />
         <div className="min-w-0 flex-1 space-y-1">
           <p className="font-medium text-text-primary">Already added as a project</p>
           <p className="break-all font-mono text-xs text-text-tertiary">{projectPath}</p>
@@ -194,7 +194,7 @@ export function CloneRepositoryDialog({ onClose }: CloneRepositoryDialogProps) {
             id={headingId}
             className="flex items-center gap-2 text-sm font-semibold text-text-primary"
           >
-            <FolderGit2 className="size-4 text-accent" aria-hidden="true" />
+            <FolderGit2 className="size-4 text-text-secondary" aria-hidden="true" />
             <span>Clone a repository</span>
           </h2>
           <p className="text-xs text-text-secondary">
