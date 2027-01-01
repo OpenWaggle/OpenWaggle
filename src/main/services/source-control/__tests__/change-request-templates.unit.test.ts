@@ -236,6 +236,20 @@ describe('discoverChangeRequestTemplatesAndConventions — writing conventions',
     )
   })
 
+  it('tests a very long line only up to a cap, so the negation pattern stays fast', async () => {
+    const repo = await createRepoFixture({
+      'AGENTS.md': `Use Conventional Commits for PR titles. ${'no '.repeat(100_000)}\n`,
+      'CONTRIBUTING.md': `${'no '.repeat(100_000)} Conventional Commits\n`,
+    })
+    const started = performance.now()
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(performance.now() - started).toBeLessThan(1_000)
+    // The mention inside the first 500 characters counts; one past them is not read.
+    expect(result.writingConventions?.titleStyleSource).toBe('AGENTS.md')
+  })
+
   it('counts a later line that asks for Conventional Commits after one that negates it', async () => {
     const repo = await createRepoFixture({
       'AGENTS.md':

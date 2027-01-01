@@ -48,6 +48,8 @@ const MARKDOWN_HEADING = /^(#{1,4})\s+(.+?)\s*$/
 const TOP_LEVEL_HEADING = '#'
 const HEADING_MARKS_CAPTURE_GROUP = 1
 const MAX_FALLBACK_LINE_CHARS = 300
+/** A line is tested up to here, so the negation pattern cannot backtrack over a huge one. */
+const MAX_MENTION_LINE_CHARS = 500
 
 interface SectionBlock {
   readonly heading: string
@@ -105,12 +107,13 @@ function compactGuidanceText(raw: string) {
 
 /** Whether a document asks for Conventional Commits on some line that does not negate it. */
 function requiresConventionalCommits(text: string) {
-  return text
-    .split(/\r?\n/u)
-    .some(
-      (line) =>
-        CONVENTIONAL_COMMIT_MENTION.test(line) && !NEGATED_CONVENTIONAL_COMMIT_MENTION.test(line),
+  return text.split(/\r?\n/u).some((line) => {
+    const bounded = line.slice(0, MAX_MENTION_LINE_CHARS)
+    return (
+      CONVENTIONAL_COMMIT_MENTION.test(bounded) &&
+      !NEGATED_CONVENTIONAL_COMMIT_MENTION.test(bounded)
     )
+  })
 }
 
 /** Extracts concise PR/commit guidance from a Markdown document, or null when none applies. */
