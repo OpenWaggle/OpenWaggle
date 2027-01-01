@@ -8,10 +8,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
  * blocks the send with a reason, a failed or cancelled one keeps it blocked, a done one frees it.
  */
 
-const { useSessionContextRowMock, pendingWorktreePlanWriteMock } = vi.hoisted(() => ({
-  useSessionContextRowMock: vi.fn(),
-  pendingWorktreePlanWriteMock: vi.fn(),
-}))
+const { useSessionContextRowMock, pendingWorktreePlanWriteMock, recentProjects } = vi.hoisted(
+  () => ({
+    recentProjects: { value: new Array<string>() },
+    useSessionContextRowMock: vi.fn(),
+    pendingWorktreePlanWriteMock: vi.fn(),
+  }),
+)
 
 vi.mock('@/features/git', () => ({
   useSessionContextRow: useSessionContextRowMock,
@@ -26,6 +29,7 @@ vi.mock('@/features/settings/state', () => ({
     selector({
       settings: {
         projectPath: '/repo',
+        recentProjects: recentProjects.value,
         defaultWorkspaceKind: 'worktree',
         newWorktreesStartFromOrigin: true,
       },
@@ -83,6 +87,7 @@ describe('useComposerSendGate while the project is a background clone', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     pendingWorktreePlanWriteMock.mockReturnValue(undefined)
+    recentProjects.value = []
   })
 
   afterEach(() => {
@@ -117,5 +122,24 @@ describe('useComposerSendGate while the project is a background clone', () => {
 
     expect(result.current.sendBlockedReason).toBeNull()
     expect(onSend).toHaveBeenCalledOnce()
+  })
+
+  it.each(['failed', 'cancelled'] as const)(
+    'ignores a %s clone whose folder is already a project',
+    (phase) => {
+      recentProjects.value = ['/other', '/repo']
+      cloneOf(phase)
+      const { result } = renderGate()
+
+      expect(result.current.sendBlockedReason).toBeNull()
+    },
+  )
+
+  it('still waits for a running clone of a folder listed as a project', () => {
+    recentProjects.value = ['/repo']
+    cloneOf('receiving')
+    const { result } = renderGate()
+
+    expect(result.current.sendBlockedReason).toBe('Waiting for repository clone to finish…')
   })
 })

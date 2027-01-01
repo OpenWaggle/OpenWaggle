@@ -38,9 +38,17 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
   const draftProjectPath = useChatStore((s) =>
     s.activeSessionId === null ? (s.draftSession?.projectPath ?? null) : null,
   )
-  const activeProjectClone = useProjectCloneStore((state) =>
+  const recentProjects = usePreferencesStore((s) => s.settings.recentProjects)
+  const foundProjectClone = useProjectCloneStore((state) =>
     findProjectClone(state.clones, draftProjectPath ?? projectPath),
   )
+  // A clone that ended without finishing says nothing of a folder that is a project anyway.
+  const activeProjectClone =
+    foundProjectClone !== null &&
+    !isBackgroundCloneRunning(foundProjectClone.phase) &&
+    recentProjects.includes(foundProjectClone.destinationPath)
+      ? null
+      : foundProjectClone
   const cloneSendBlockedReason =
     activeProjectClone === null || activeProjectClone.phase === 'done'
       ? null
