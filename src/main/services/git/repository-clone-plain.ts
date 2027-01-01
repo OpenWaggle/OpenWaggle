@@ -28,7 +28,8 @@ import { englishGitMessages } from './repository-root'
  * Plain-git URL cloning (#702 story 67) for SSH URLs and unknown HTTPS hosts.
  * Never resolves or passes OpenWaggle provider tokens, disables repository hooks and fsmonitor,
  * restricts protocols to `https:ssh` (never `file` or `ext`), disables interactive prompts, and
- * defaults `GIT_SSH_COMMAND` to `ssh -o BatchMode=yes` when unset so SSH cannot hang.
+ * defaults `GIT_SSH_COMMAND` to `ssh -o BatchMode=yes` when the person chose no SSH command
+ * (`GIT_SSH`, `GIT_SSH_COMMAND`, `core.sshCommand`) so SSH cannot hang.
  */
 
 const PLAIN_GIT_ALLOW_PROTOCOL = 'https:ssh'
@@ -38,7 +39,8 @@ export function buildPlainGitCloneInvocation(input: {
   readonly cloneUrl: string
   readonly fullPath: string
   readonly allowProtocol?: string
-  readonly sshEnvironment?: () => Record<string, string>
+  /** What `batchSshEnvironment` answered: the SSH variables to add, if any. */
+  readonly sshEnvironment: Readonly<Record<string, string>>
 }) {
   const noHooks = platformPath().join(process.execPath, 'openwaggle-no-hooks')
   const config = [`core.hooksPath=${noHooks}`, ...CLONE_LOCKED_CONFIG]
@@ -52,7 +54,7 @@ export function buildPlainGitCloneInvocation(input: {
   ]
   const env: Record<string, string> = {
     ...englishGitMessages(),
-    ...(input.sshEnvironment ?? batchSshEnvironment)(),
+    ...input.sshEnvironment,
     GIT_ALLOW_PROTOCOL: input.allowProtocol ?? PLAIN_GIT_ALLOW_PROTOCOL,
   }
   return { args, env }
@@ -73,7 +75,7 @@ export interface ClonePlainUrlDependencies {
   }) => Promise<InspectCloneDestinationResult>
   readonly onProgress: (progress: RepositoryCloneProgress) => void
   readonly allowProtocol?: string
-  readonly sshEnvironment?: () => Record<string, string>
+  readonly sshEnvironment?: () => Promise<Record<string, string>>
   readonly claimDirectory?: (fullPath: string) => Promise<ClaimCloneDirectoryResult>
   readonly removeOwnedDirectory?: (directory: OwnedCloneDirectory) => Promise<void>
 }
@@ -130,9 +132,7 @@ async function runClaimedPlainClone(input: {
     ...(dependencies.allowProtocol === undefined
       ? {}
       : { allowProtocol: dependencies.allowProtocol }),
-    ...(dependencies.sshEnvironment === undefined
-      ? {}
-      : { sshEnvironment: dependencies.sshEnvironment }),
+    sshEnvironment: await (dependencies.sshEnvironment ?? batchSshEnvironment)(),
   })
   return runGitCloneProcess({
     invocation,

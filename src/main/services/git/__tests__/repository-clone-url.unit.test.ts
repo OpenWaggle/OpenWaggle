@@ -124,7 +124,7 @@ describe('buildPlainGitCloneInvocation', () => {
     const invocation = buildPlainGitCloneInvocation({
       cloneUrl: 'https://git.unknown.example.test/acme/widgets.git',
       fullPath: '/work/projects/widgets',
-      sshEnvironment: () => ({ GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' }),
+      sshEnvironment: { GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' },
     })
 
     expect(invocation.args).toContain('core.fsmonitor=false')
@@ -144,7 +144,7 @@ describe('buildPlainGitCloneInvocation', () => {
     const invocation = buildPlainGitCloneInvocation({
       cloneUrl: 'git@git.unknown.example.test:acme/widgets.git',
       fullPath: '/work/projects/widgets',
-      sshEnvironment: () => ({}),
+      sshEnvironment: {},
     })
 
     expect(invocation.env).not.toHaveProperty('GIT_SSH_COMMAND')
