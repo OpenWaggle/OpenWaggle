@@ -183,11 +183,17 @@ async function revertHunk(repoRoot: string, filePath: string, patch: string | un
         `Failed to revert change in ${filePath}.`,
     )
   }
-  await runGit(
+  const cachedResult = await runGit(
     repoRoot,
     ['apply', '--cached', '--reverse', '--unidiff-zero', '--whitespace=nowarn', '-'],
     { input: checked.normalized },
   )
+  if (cachedResult.code !== 0) {
+    // The index holds only part of this section (a staged and an unstaged line side by side), so
+    // the patch does not fit it. Leave the file's changes unstaged rather than keep the reverted line staged.
+    const unstaged = await unstageFile(repoRoot, filePath)
+    if (!unstaged.ok) return unstaged
+  }
   return {
     ok: true,
     message: `Reverted change in ${filePath}.`,

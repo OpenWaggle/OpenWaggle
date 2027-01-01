@@ -56,6 +56,8 @@ export interface GitStatusSummary {
   readonly clean: boolean
   readonly ahead: number
   readonly behind: number
+  /** False when the branch tracks nothing: `ahead` and `behind` are then 0 without meaning level. */
+  readonly hasUpstream?: boolean
 }
 
 export type GitCommitPayload = SchemaType<typeof gitCommitPayloadSchema>

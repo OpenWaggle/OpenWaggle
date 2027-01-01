@@ -101,7 +101,8 @@ export function commentsMatchLocalLines(
   selectionKind: DiffScopeSelection['kind'],
   gitStatus: GitStatusSummary | null,
 ) {
-  if (gitStatus === null || gitStatus.ahead > 0 || gitStatus.behind > 0) return false
+  if (gitStatus === null || gitStatus.hasUpstream !== true) return false
+  if (gitStatus.ahead > 0 || gitStatus.behind > 0) return false
   return selectionKind === 'branch' || (gitStatus.clean && selectionKind !== 'turn')
 }
 

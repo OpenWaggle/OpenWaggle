@@ -181,4 +181,53 @@ describe('working-tree item mutations keep what Git cannot restore', () => {
     expect(content).toContain('line-1\n')
     expect(content).toContain('line-10-edited')
   })
+
+  it('refuses to revert a tracked file whose place holds a folder with staged files', async () => {
+    const { worktree } = await createRepositoryWithWorktree()
+    await commitFiles(worktree, { f: 'blob\n' })
+    await rm(path.join(worktree, 'f'))
+    await mkdir(path.join(worktree, 'f'))
+    await writeFile(path.join(worktree, 'f', 'bar.txt'), 'staged\n')
+    await git(worktree, ['add', '--', 'f/bar.txt'])
+    await writeFile(path.join(worktree, 'f', 'bar.txt'), 'staged\nplus an edit\n')
+
+    const result = await mutateWorkingTreeItem(worktree, { action: 'revert-file', filePath: 'f' })
+
+    expect(result.ok).toBe(false)
+    expect(await readFile(path.join(worktree, 'f', 'bar.txt'), 'utf8')).toBe(
+      'staged\nplus an edit\n',
+    )
+  })
+
+  it('reverting a section that holds a staged and an unstaged line side by side leaves nothing staged', async () => {
+    const { worktree } = await createRepositoryWithWorktree()
+    const base = Array.from({ length: 12 }, (_, index) => `l${String(index + 1)}`)
+    await commitFiles(worktree, { 'adjacent.txt': `${base.join('\n')}\n` })
+    const edited = [...base]
+    edited[4] = 'l5-staged'
+    await writeFile(path.join(worktree, 'adjacent.txt'), `${edited.join('\n')}\n`)
+    await git(worktree, ['add', 'adjacent.txt'])
+    edited[5] = 'l6-unstaged'
+    await writeFile(path.join(worktree, 'adjacent.txt'), `${edited.join('\n')}\n`)
+
+    const result = await mutateWorkingTreeItem(worktree, {
+      action: 'revert-hunk',
+      filePath: 'adjacent.txt',
+      patch: [
+        'diff --git a/adjacent.txt b/adjacent.txt',
+        '--- a/adjacent.txt',
+        '+++ b/adjacent.txt',
+        '@@ -5,2 +5,2 @@',
+        '-l5',
+        '-l6',
+        '+l5-staged',
+        '+l6-unstaged',
+        '',
+      ].join('\n'),
+    })
+
+    expect(result.ok).toBe(true)
+    expect(await git(worktree, ['diff', '--cached', '--', 'adjacent.txt'])).toBe('')
+    expect(await readFile(path.join(worktree, 'adjacent.txt'), 'utf8')).toBe(`${base.join('\n')}\n`)
+  })
 })

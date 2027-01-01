@@ -12,6 +12,7 @@ function status(overrides: Partial<GitStatusSummary> = {}) {
     clean: true,
     ahead: 0,
     behind: 0,
+    hasUpstream: true,
     ...overrides,
   } satisfies GitStatusSummary
 }
@@ -31,6 +32,10 @@ describe('commentsMatchLocalLines', () => {
     expect(commentsMatchLocalLines('all', status({ clean: false }))).toBe(false)
     expect(commentsMatchLocalLines('unstaged', status({ clean: false }))).toBe(false)
     expect(commentsMatchLocalLines('branch', status({ clean: false }))).toBe(true)
+  })
+
+  it('holds comments back when the branch tracks nothing, so ahead and behind say nothing', () => {
+    expect(commentsMatchLocalLines('branch', status({ hasUpstream: false }))).toBe(false)
   })
 
   it('never places comments on a Turn diff or without a status', () => {

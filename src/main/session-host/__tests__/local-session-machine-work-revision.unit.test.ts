@@ -48,7 +48,7 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     expect(LOCAL_SESSION_MACHINE_WORK_REVISION).toBe(35)
     // Revision 36 added refusal messages, 37 Memory, 38 kept worktrees, 39 extension installs,
     // report wake and Parallel Waggle, 40 Memory providers, 41 the Pull requests page, the
-    // usage-limit resume and the Session Host restart, 42 Issues, and 44 repository cloning; all
+    // usage-limit resume and the Session Host restart, 42 Issues, 43 repository cloning, and 44 the review diff; all
     // keep machine work.
     expect(LOCAL_SESSION_CURRENT_REVISION).toBe(44)
     expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([44])

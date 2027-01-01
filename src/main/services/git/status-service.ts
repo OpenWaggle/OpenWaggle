@@ -35,7 +35,6 @@ export async function getGitStatus(projectPath: string) {
   if (results === null) return statusUnavailable(projectPath)
   /*
    * A failed read is not a clean tree.
-   *
    * The exit code was ignored, so a `git status` that failed - an index.lock held by another git process is
    * the everyday case - parsed as empty stdout and was reported as `clean: true` with no changed files. The
    * renderer's guard against exactly this only sees a rejected call, so Commit offered nothing to commit and
@@ -78,6 +77,7 @@ export async function getGitStatus(projectPath: string) {
     clean: changedFiles.length === 0,
     ahead: aheadBehind.ahead,
     behind: aheadBehind.behind,
+    hasUpstream: results.upstreamResult.code === 0,
   } satisfies GitStatusSummary
 }
 
@@ -284,9 +284,8 @@ async function resolveBranchName(
 }
 
 function parseAheadBehind(upstreamResult: Awaited<ReturnType<typeof runGit>>) {
-  if (upstreamResult.code !== 0) return { ahead: 0, behind: 0 }
-
-  const [aheadStr, behindStr] = upstreamResult.stdout.trim().split('\t')
+  const [aheadStr, behindStr] =
+    upstreamResult.code === 0 ? upstreamResult.stdout.trim().split('\t') : []
   return {
     ahead: Number.parseInt(aheadStr ?? '0', GIT_PARSE_INT_RADIX) || 0,
     behind: Number.parseInt(behindStr ?? '0', GIT_PARSE_INT_RADIX) || 0,

@@ -16,7 +16,7 @@ export const isHostUiGitChannel = areaChannelGuard(HOST_UI_REVISION_35_GIT_CHANN
 export const isHostUiSourceControlTokenChannel = areaChannelGuard(
   HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS,
 )
-/** Revision 43 combined branch + working-tree diff and per-item working-tree mutations. */
+/** Revision 44 combined branch + working-tree diff and per-item working-tree mutations. */
 export const isHostUiGitDiffChannel = areaChannelGuard(HOST_UI_REVISION_44_GIT_REVIEW_CHANNELS)
 export const isGitMachineChannel = areaChannelGuard(MACHINE_V1_GIT_CHANNELS)
 
@@ -45,7 +45,7 @@ export function dispatchHostUiSourceControlTokenOperation(
   return operation
 }
 
-/** A revision-43 Git diff or per-item working-tree mutation channel. */
+/** A revision-44 Git diff or per-item working-tree mutation channel. */
 export function dispatchHostUiGitDiffOperation(
   channel: (typeof HOST_UI_REVISION_44_GIT_REVIEW_CHANNELS)[number],
   args: readonly unknown[],

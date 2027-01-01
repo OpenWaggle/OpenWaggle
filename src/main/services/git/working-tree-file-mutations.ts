@@ -77,13 +77,22 @@ async function stagedRenameSource(repoRoot: string, filePath: string) {
   return null
 }
 
-/** Untracked paths (ignored ones too) at or under `filePath`: what a checkout there would delete. */
+/**
+ * Paths at or under `filePath` that are untracked (ignored ones too) or staged: what a checkout
+ * there would delete or overwrite.
+ */
 async function untrackedAt(repoRoot: string, filePath: string) {
+  const others = await entriesAt(repoRoot, filePath, '--others')
+  const staged = await entriesAt(repoRoot, filePath, '--cached')
+  return others === null || staged === null ? null : [...others, ...staged]
+}
+
+async function entriesAt(repoRoot: string, filePath: string, kind: '--others' | '--cached') {
   const listed = await runGit(repoRoot, [
     ...GIT_LITERAL_PATHS,
     ...GIT_RAW_PATHS,
     'ls-files',
-    '--others',
+    kind,
     '-z',
     '--',
     filePath,
