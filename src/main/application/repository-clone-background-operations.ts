@@ -15,14 +15,8 @@ import type {
   RepositoryCloneOperationResult,
 } from '@shared/types/repository-clone'
 import * as Effect from 'effect/Effect'
-import { runGit } from '../adapters/git/run-git'
 import { inspectCloneUrlDestination } from '../services/git/repository-clone-inspect'
-import {
-  fetchUrlsFromRemoteListing,
-  isSameCloneUrlRemote,
-  type ParsedCloneUrl,
-  parseCloneUrl,
-} from '../services/git/repository-clone-url'
+import { type ParsedCloneUrl, parseCloneUrl } from '../services/git/repository-clone-url'
 import type { SettingsService } from '../services/settings-service'
 import {
   type ChangeRequestPageBackend,
@@ -30,7 +24,6 @@ import {
   projectPathOf,
 } from '../services/source-control/change-request-page-backend'
 import { isDecidedProviderHost } from '../services/source-control/provider-token-check'
-import { changeRequestProjectPaths } from '../session-host/change-request-page-sources'
 import {
   cancelTrackedOrForegroundClone,
   liveBackgroundCloneTracker,
@@ -38,6 +31,7 @@ import {
   retryBackgroundClone,
   startBackgroundClone,
 } from './repository-clone-background-start'
+import { findProjectByRemote } from './repository-clone-existing-project'
 import { matchConnectedHost, providerRepositoryForUrl } from './repository-clone-url-match'
 
 export { cancelTrackedOrForegroundClone, resetLiveBackgroundCloneTrackerForTests }
@@ -47,8 +41,6 @@ export { cancelTrackedOrForegroundClone, resetLiveBackgroundCloneTrackerForTests
  * strict URL inspection with multi-remote existing-project detection (#811), and dispatch of
  * background clone lifecycle operations.
  */
-
-const REMOTE_SCAN_CONCURRENCY = 4
 
 export type BackgroundCloneOperation = Extract<
   RepositoryCloneOperation,
@@ -85,23 +77,7 @@ async function findExistingProjectForUrl(
       if (matched !== null) return matched
     }
   }
-  const projectPaths = (await changeRequestProjectPaths()?.()) ?? []
-  for (let start = 0; start < projectPaths.length; start += REMOTE_SCAN_CONCURRENCY) {
-    const batch = projectPaths.slice(start, start + REMOTE_SCAN_CONCURRENCY)
-    const results = await Promise.all(
-      batch.map(async (projectPath) => {
-        const remotes = await runGit(projectPath, ['remote', '-v']).catch(() => null)
-        if (remotes?.code !== 0) return null
-        const urls = fetchUrlsFromRemoteListing(remotes.stdout)
-        return urls.some((remoteUrl) => isSameCloneUrlRemote(remoteUrl, parsedUrl))
-          ? projectPath
-          : null
-      }),
-    )
-    const found = results.find((entry) => entry !== null)
-    if (found !== undefined && found !== null) return found
-  }
-  return null
+  return findProjectByRemote(parsedUrl)
 }
 
 async function listConnectedHosts(backend: ChangeRequestPageBackend) {
