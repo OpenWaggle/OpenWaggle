@@ -42,13 +42,26 @@ function sameRepository(a: CloneHostRepositoryItem, b: CloneHostRepositoryItem) 
   )
 }
 
-/** The chosen repository as the current listing shows it, or null once the listing omits it. */
+/**
+ * The chosen repository as the current listing shows it. Nothing is chosen while another listing
+ * is still loading, and once a successful listing omits it the choice is dropped (see below).
+ */
 function visibleSelection(
   selected: CloneHostRepositoryItem | null,
   result: ListCloneHostRepositoriesResult | null,
 ) {
-  if (selected === null || result === null || !result.ok) return selected
+  if (selected === null || result === null) return null
+  if (!result.ok) return selected
   return result.repositories.find((repo) => sameRepository(repo, selected)) ?? null
+}
+
+/** The choice once `result` arrived: dropped when a successful listing does not hold it. */
+function selectionAfterListing(
+  selected: CloneHostRepositoryItem | null,
+  result: ListCloneHostRepositoriesResult,
+) {
+  if (selected === null || !result.ok) return selected
+  return result.repositories.some((repo) => sameRepository(repo, selected)) ? selected : null
 }
 
 interface CompletedKeyed<T> {
@@ -110,6 +123,7 @@ export function useCloneHostPicker(active: boolean) {
             ? raw
             : listingFailure('OpenWaggle received an unexpected answer while listing repositories.')
           setCompleted({ key: listKey, value })
+          setSelectedRepo((current) => selectionAfterListing(current, value))
         })
         .catch((cause: unknown) => {
           if (cancelled) return
@@ -126,8 +140,8 @@ export function useCloneHostPicker(active: boolean) {
   const repositoriesResult = listKey !== null && completed?.key === listKey ? completed.value : null
   const loadingRepositories = active && activeHost !== null && repositoriesResult === null
 
-  // A search that hides the chosen row also takes the choice (and its "Already added" callout)
-  // with it; the listing's own item, when it is there, is the freshest answer.
+  // A search that hides the chosen row takes the choice, and its "Already added" callout, with
+  // it for good (`selectionAfterListing`); the listing's own item is the freshest answer.
   const visibleRepo = visibleSelection(selectedRepo, repositoriesResult)
 
   function selectHost(host: CloneHostSummary) {

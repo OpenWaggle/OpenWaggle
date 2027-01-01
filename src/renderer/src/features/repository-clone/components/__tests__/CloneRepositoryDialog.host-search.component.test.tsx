@@ -45,13 +45,21 @@ const WIDGETS = {
   existingProjectPath: '/work/projects/widgets',
 }
 
+const slowListing = vi.hoisted(() => {
+  const state: { release: (() => void) | null } = { release: null }
+  return state
+})
+
 function answer(operation: Operation) {
   if (operation.action === 'list-hosts') {
     return { hosts: [{ provider: 'github', host: 'github.com' }] }
   }
   if (operation.action === 'list-repositories') {
-    const repositories = operation.query === undefined ? [WIDGETS] : []
-    return { ok: true, repositories }
+    const repositories = operation.query === undefined || operation.query === 'wid' ? [WIDGETS] : []
+    if (operation.query !== 'slow') return { ok: true, repositories }
+    return new Promise((resolve) => {
+      slowListing.release = () => resolve({ ok: true, repositories: [] })
+    })
   }
   if (operation.action === 'inspect') {
     return { status: 'ready', fullPath: `${operation.parentDirectory}/${operation.folderName}` }
@@ -68,6 +76,7 @@ describe('CloneRepositoryDialog host search', () => {
       isLoaded: true,
     })
     useChatStore.setState({ activeSessionId: null, draftSession: null })
+    slowListing.release = null
     repositoryCloneMock.mockImplementation(async (operation: Operation) => answer(operation))
   })
 
@@ -88,5 +97,49 @@ describe('CloneRepositoryDialog host search', () => {
     await waitFor(() => {
       expect(screen.queryByText('Already added as a project')).toBeNull()
     })
+  })
+
+  it('does not bring the dropped choice back when the search is cleared', async () => {
+    const user = userEvent.setup()
+    render(<CloneRepositoryDialog onClose={vi.fn()} />)
+    await user.click(await screen.findByText('acme/widgets'))
+    await user.type(screen.getByRole('searchbox'), 'zzz')
+    await screen.findByText('No repositories match your search.')
+
+    await user.clear(screen.getByRole('searchbox'))
+
+    expect(await screen.findByText('acme/widgets')).toBeTruthy()
+    expect(screen.queryByText('Already added as a project')).toBeNull()
+  })
+
+  it('keeps the choice when the new listing still holds it', async () => {
+    const user = userEvent.setup()
+    render(<CloneRepositoryDialog onClose={vi.fn()} />)
+    await user.click(await screen.findByText('acme/widgets'))
+
+    await user.type(screen.getByRole('searchbox'), 'wid')
+
+    await waitFor(() => {
+      expect(repositoryCloneMock).toHaveBeenCalledWith(
+        expect.objectContaining({ action: 'list-repositories', query: 'wid' }),
+      )
+    })
+    expect(await screen.findByText('Already added as a project')).toBeTruthy()
+  })
+
+  it('offers no choice while another query is still loading', async () => {
+    const user = userEvent.setup()
+    render(<CloneRepositoryDialog onClose={vi.fn()} />)
+    await user.click(await screen.findByText('acme/widgets'))
+    expect(await screen.findByText('Already added as a project')).toBeTruthy()
+
+    await user.type(screen.getByRole('searchbox'), 'slow')
+
+    expect(await screen.findByText('Loading repositories…')).toBeTruthy()
+    expect(screen.queryByText('Already added as a project')).toBeNull()
+    await waitFor(() => expect(slowListing.release).not.toBeNull())
+    slowListing.release?.()
+    await screen.findByText('No repositories match your search.')
+    expect(screen.queryByText('Already added as a project')).toBeNull()
   })
 })
