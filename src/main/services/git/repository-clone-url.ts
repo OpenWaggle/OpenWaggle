@@ -289,9 +289,17 @@ export function parseCloneUrl(rawUrl: string) {
  */
 export function isSameCloneUrlRemote(existingRemoteUrl: string, target: ParsedCloneUrl) {
   const existing = parseRemoteLocation(existingRemoteUrl)
-  if (existing === null || target.remoteLocation === null) return false
+  return existing !== null && isSameCloneLocation(existing, target)
+}
+
+/** Whether a parsed remote's host, owner and repository name `target`'s, ignoring case. */
+export function isSameCloneLocation(
+  existing: Pick<RemoteLocation, 'host' | 'owner' | 'repository'>,
+  target: ParsedCloneUrl,
+) {
   const wanted = target.remoteLocation
   return (
+    wanted !== null &&
     existing.host.toLowerCase() === wanted.host.toLowerCase() &&
     existing.owner.toLowerCase() === wanted.owner.toLowerCase() &&
     existing.repository.toLowerCase() === wanted.repository.toLowerCase()

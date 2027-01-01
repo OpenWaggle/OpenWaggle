@@ -11,7 +11,7 @@ vi.mock('../../session-host/change-request-page-sources', () => ({
   changeRequestProjectPaths: () => mocks.projectPaths,
 }))
 
-const { findProjectByRemote, forgetProjectRemotes, MAX_PROJECTS_READ } =
+const { findProjectByRemote, forgetProjectRemotes, keptProjectRemotes, MAX_PROJECTS_READ } =
   await import('../repository-clone-existing-project')
 
 function target(url: string) {
@@ -75,6 +75,28 @@ describe('findProjectByRemote', () => {
     await expect(
       findProjectByRemote(target('https://git.example.test/acme/widgets.git')),
     ).resolves.toBe('/work/a')
+  })
+
+  it('keeps only the host, owner and repository of a remote, never the URL Git printed', async () => {
+    remotesOf({
+      '/work/a': 'https://x-access-token:ghp_secret@git.example.test/acme/widgets.git',
+      '/work/b': 'git@git.example.test:acme/other.git',
+    })
+
+    await findProjectByRemote(target('https://git.example.test/acme/widgets.git'))
+
+    const kept = await keptProjectRemotes()
+    expect(kept).toEqual([
+      {
+        projectPath: '/work/a',
+        identities: [{ host: 'git.example.test', owner: 'acme', repository: 'widgets' }],
+      },
+      {
+        projectPath: '/work/b',
+        identities: [{ host: 'git.example.test', owner: 'acme', repository: 'other' }],
+      },
+    ])
+    expect(JSON.stringify(kept)).not.toContain('ghp_secret')
   })
 
   it('answers null when no project has a remote naming the repository', async () => {
