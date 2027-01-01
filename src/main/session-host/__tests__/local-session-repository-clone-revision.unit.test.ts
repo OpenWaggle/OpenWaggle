@@ -43,20 +43,16 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
  * `settings:update`, and without the desktop-only `repository-clone-progress` sessionless event.
  */
 describe('Local Session repository clone revision (43)', () => {
-  it('is the current revision, the only one supported, and advertises its capability', () => {
+  it('is supported through the current revision and advertises its capability', () => {
     expect(LOCAL_SESSION_REPOSITORY_CLONE_REVISION).toBe(43)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(43)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([43])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(44)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([44])
     expect(LOCAL_SESSION_REVISION_42_CAPABILITIES).not.toContain('host-ui:repository-clone-v1')
     expect(LOCAL_SESSION_REVISION_43_CAPABILITIES).toContain('host-ui:repository-clone-v1')
   })
 
-  it('keeps revision 42 untouched by revision 43 channels and capabilities', () => {
-    expect(HOST_UI_REVISION_43_REQUIRED_CHANNELS).toEqual([
-      'change-requests:repository-clone',
-      'git:all-diff',
-      'git:working-tree:mutate',
-    ])
+  it('keeps revision 42 untouched by repository clone channels and capabilities', () => {
+    expect(HOST_UI_REVISION_43_REQUIRED_CHANNELS).toEqual(['change-requests:repository-clone'])
     for (const channel of HOST_UI_REVISION_43_REQUIRED_CHANNELS) {
       expect(HOST_UI_REVISION_42_REQUIRED_CHANNELS).not.toContain(channel)
       expect(HOST_BACKED_GUI_CHANNELS).toContain(channel)
@@ -72,7 +68,7 @@ describe('Local Session repository clone revision (43)', () => {
     expect(requiredHostUiRevision({ channel: 'change-requests:repository-clone', args: [] })).toBe(
       43,
     )
-    expect(supportedRevisionsForCommand(command)).toEqual([43])
+    expect(supportedRevisionsForCommand(command)).toEqual([44])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 42)).toThrow(/revision 43/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 43)).toEqual(command)
   })
@@ -81,7 +77,7 @@ describe('Local Session repository clone revision (43)', () => {
     const command = hostUi('settings:update', [{ lastCloneParentDirectory: '/work/projects' }])
 
     expect(requiredLocalSessionCommandRevision(command)).toBe(43)
-    expect(supportedRevisionsForCommand(command)).toEqual([43])
+    expect(supportedRevisionsForCommand(command)).toEqual([44])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 42)).toThrow(/revision 43/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 43)).toEqual(command)
   })
@@ -119,6 +115,6 @@ describe('Local Session repository clone revision (43)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [43] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [44] })
   })
 })

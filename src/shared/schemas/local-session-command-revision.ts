@@ -35,6 +35,7 @@ import {
   type HostBackedGuiChannel,
   type HostUiV1Request,
 } from '@shared/types/host-ui-protocol'
+import { HOST_UI_REVISION_44_REQUIRED_CHANNELS } from '@shared/types/host-ui-revision-44'
 import { HOST_UI_REVISION_39_PARALLEL_WAGGLE_CHANNELS } from '@shared/types/host-ui-revision-39'
 import {
   LOCAL_SESSION_ARCHIVED_ITEMS_REVISION,
@@ -45,6 +46,7 @@ import {
   LOCAL_SESSION_DESKTOP_SERVICE_REVISION,
   LOCAL_SESSION_FOLLOW_UP_EDIT_REVISION,
   LOCAL_SESSION_HOST_CONTROL_REVISION,
+  LOCAL_SESSION_GIT_REVIEW_REVISION,
   LOCAL_SESSION_ISSUES_REVISION,
   LOCAL_SESSION_EXTENSION_INSTALL_REVISION,
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
@@ -121,6 +123,9 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
  * more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
+  if (includesChannel(HOST_UI_REVISION_44_REQUIRED_CHANNELS, request.channel)) {
+    return LOCAL_SESSION_GIT_REVIEW_REVISION
+  }
   const repositoryClone = repositoryCloneRevision(request)
   if (repositoryClone !== null) return repositoryClone
   if (includesChannel(HOST_UI_REVISION_42_REQUIRED_CHANNELS, request.channel)) {

@@ -1,5 +1,5 @@
 import { HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS } from '../host-ui-revision-40'
-import { HOST_UI_REVISION_43_GIT_DIFF_CHANNELS } from '../host-ui-revision-43'
+import { HOST_UI_REVISION_44_GIT_REVIEW_CHANNELS } from '../host-ui-revision-44'
 import type { IpcInvokeChannel } from '../ipc'
 
 /**
@@ -40,7 +40,7 @@ export const HOST_UI_REVISION_35_GIT_CHANNELS = [
 export const HOST_UI_GIT_CHANNELS = [
   ...HOST_UI_REVISION_35_GIT_CHANNELS,
   ...HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS,
-  ...HOST_UI_REVISION_43_GIT_DIFF_CHANNELS,
+  ...HOST_UI_REVISION_44_GIT_REVIEW_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]
 
 /** Those that only read: replayed after an ambiguous failure and answered while the Host drains. */

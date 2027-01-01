@@ -82,6 +82,7 @@ const [
   hostRestartCapability,
   issuesCapability,
   repositoryCloneCapability,
+  gitReviewCapability,
 ] = LOCAL_SESSION_CAPABILITIES
 
 const supportedRevisionListSchema = Schema.Array(
@@ -149,6 +150,7 @@ const currentCapabilitySchema = Schema.Tuple([
   Schema.Literal(hostRestartCapability),
   Schema.Literal(issuesCapability),
   Schema.Literal(repositoryCloneCapability),
+  Schema.Literal(gitReviewCapability),
 ])
 
 export const localSessionNegotiationResultSchema = Schema.Union([
