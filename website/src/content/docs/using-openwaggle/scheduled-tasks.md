@@ -104,7 +104,7 @@ Each run says what fired it: **Scheduled** when the schedule came due, **Catch-u
 
 The history opens collapsed, as one line with counts, such as **History · 14 runs · 4 started · 1 failed · 9 skipped**. The failed count is red. Select the line to see the runs, newest first.
 
-Two or more skipped runs in a row with the same reason fold into one line, such as **5 skipped · Nothing to do · 8:30:02 AM – 10:30:01 AM GMT+1**. Select it to see each run, or select **Unfold all** to open every one. A started run, a failed run and a failed wake check never fold, and runs with different reasons never share a line.
+Two or more skipped runs in a row with the same reason fold into one line, such as **5 skipped · Nothing to do · 8:30:02 AM – 10:30:01 AM GMT+1**. Select it to see each run, or select **Unfold all** to open every one. A started run, a failed run and a failed wake check never fold, and runs with different reasons never share a line. A run inside a folded line keeps its own message when it differs from the line's.
 
 Filter the list with **All**, **Started**, **Failed** or **Skipped**. Each shows its count. The list shows 8 entries at a time, and **Show older** adds 8 more. A folded line counts as one entry. The history and its counts cover a task's latest 100 runs. When it holds that many, the line says **latest 100 runs**. Each task opens collapsed again, with **All** selected, and OpenWaggle does not remember your filter.
 

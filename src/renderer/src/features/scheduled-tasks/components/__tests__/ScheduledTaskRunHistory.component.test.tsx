@@ -281,14 +281,18 @@ describe('Scheduled task run history', () => {
     expect(toggle).toHaveTextContent('History · latest 100 runs · 100 started')
   })
 
-  it('keeps keyboard focus in the list when Show older runs out', async () => {
+  it('keeps keyboard focus in the list when Show older runs out, without scrolling to it', async () => {
     sequence = 0
     serve(Array.from({ length: 10 }, () => run('started')))
     renderHistory()
     const region = await openHistory()
+    const list = within(region).getByLabelText('Scheduled task runs')
+    const focus = vi.spyOn(list, 'focus')
 
     fireEvent.click(within(region).getByRole('button', { name: /^Show older/ }))
-    expect(within(region).getByLabelText('Scheduled task runs')).toHaveFocus()
+    // The list's top is far above the button: focusing it must not scroll the panel up to it.
+    expect(focus).toHaveBeenCalledWith({ preventScroll: true })
+    expect(list).toHaveFocus()
   })
 
   it('opens the Session a run started', async () => {

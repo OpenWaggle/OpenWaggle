@@ -139,7 +139,7 @@ function RunList({
                 onClick={() => {
                   // The button leaves with the last page: keep keyboard focus in the list.
                   if (entries.length <= (pages + 1) * RUN_HISTORY_PAGE_SIZE) {
-                    listRef.current?.focus()
+                    listRef.current?.focus({ preventScroll: true })
                   }
                   setPages((current) => current + 1)
                 }}
