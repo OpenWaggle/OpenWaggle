@@ -4,14 +4,17 @@ import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { defaultCloneParentDirectory } from '../model/clone-destination'
 
-/** The parent folder and folder name fields: the default parent, Choose…, and a name the user edited. */
+/**
+ * The parent folder and folder name fields: the default parent, Choose…, and the name the user
+ * typed. The name a picked repository or URL suggests is the source's, never stored here, so it
+ * follows the source when the tab changes.
+ */
 export function useCloneDestinationFields(busy: boolean, onChange: (error: string | null) => void) {
   const settings = usePreferencesStore((state) => state.settings)
   const [parentDirectory, setParentDirectory] = useState(() =>
     defaultCloneParentDirectory(settings),
   )
   const [folderName, setFolderName] = useState('')
-  const [folderEdited, setFolderEdited] = useState(false)
 
   function updateParentDirectory(value: string) {
     setParentDirectory(value)
@@ -20,13 +23,7 @@ export function useCloneDestinationFields(busy: boolean, onChange: (error: strin
 
   function updateFolderName(value: string) {
     setFolderName(value)
-    setFolderEdited(value.trim().length > 0)
     onChange(null)
-  }
-
-  /** A repository was picked: name the folder after it unless the user chose a name. */
-  function suggestFolderName(name: string) {
-    if (!folderEdited) setFolderName(name)
   }
 
   async function chooseParentDirectory() {
@@ -44,7 +41,6 @@ export function useCloneDestinationFields(busy: boolean, onChange: (error: strin
     folderName,
     updateParentDirectory,
     updateFolderName,
-    suggestFolderName,
     chooseParentDirectory,
   }
 }

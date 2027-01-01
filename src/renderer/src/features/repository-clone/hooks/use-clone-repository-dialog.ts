@@ -104,10 +104,7 @@ export function useCloneRepositoryDialog(onClose: () => void) {
     selectHost: (host: CloneHostSummary) => updateFeedback(() => hostPicker.selectHost(host)),
     setSearchQuery: hostPicker.setSearchQuery,
     selectRepository: (repo: CloneHostRepositoryItem) =>
-      updateFeedback(() => {
-        hostPicker.setSelectedRepo(repo)
-        fields.suggestFolderName(repo.repository)
-      }),
+      updateFeedback(() => hostPicker.setSelectedRepo(repo)),
     updateUrl: (value: string) => updateFeedback(() => setUrlInput(value)),
     updateParentDirectory: fields.updateParentDirectory,
     updateFolderName: fields.updateFolderName,
