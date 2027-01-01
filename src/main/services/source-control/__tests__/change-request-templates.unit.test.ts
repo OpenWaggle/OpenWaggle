@@ -189,7 +189,9 @@ describe('discoverChangeRequestTemplatesAndConventions — templates', () => {
     const files: Record<string, string> = {}
     for (let index = 1; index <= 25; index += 1) {
       files[`.github/PULL_REQUEST_TEMPLATE/t-${String(index).padStart(2, '0')}.md`] =
-        index === 1 ? `## Large\n${'a'.repeat(80_000)}` : `## Template ${String(index)}`
+        index === 1
+          ? `## Large\n${`${'a'.repeat(99)}\n`.repeat(800)}`
+          : `## Template ${String(index)}`
     }
     const repo = await createRepoFixture(files)
 
@@ -198,7 +200,10 @@ describe('discoverChangeRequestTemplatesAndConventions — templates', () => {
     expect(result.templates).toHaveLength(20)
     const first = result.templates[0]
     expect(first?.body).not.toContain('[truncated]')
-    expect(first?.body.length).toBeGreaterThan(60_000)
+    // Cut at the last line break: every kept line is whole.
+    const lines = (first?.body ?? '').split('\n')
+    expect(lines.slice(1).every((line) => line.length === 99)).toBe(true)
+    expect(first?.body.length).toBeGreaterThan(64 * 1_024 - 200)
     expect(new TextEncoder().encode(first?.body ?? '').byteLength).toBeLessThanOrEqual(64 * 1_024)
   })
 })

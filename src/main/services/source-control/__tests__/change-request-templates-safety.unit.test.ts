@@ -145,20 +145,42 @@ describe('template discovery containment and bounds', () => {
     },
   )
 
-  it('cuts a template at 64 KiB inside a multibyte character without a broken character or a marker', async () => {
-    // 65,536 is not a multiple of 3, so the byte cap falls inside a three-byte character.
+  it('cuts a template at a line break, never inside a multibyte character, and leaves no marker', async () => {
+    // Each line is 151 bytes, and 65,536 is not a multiple of 151 or of 3.
     const repo = await repoWith({
-      '.github/pull_request_template.md': `## Summary\n${'€'.repeat(30_000)}`,
+      '.github/pull_request_template.md': `## Summary\n${`${'€'.repeat(50)}\n`.repeat(1_000)}`,
     })
 
     const [template] = (await discoverChangeRequestTemplatesAndConventions(repo, 'github'))
       .templates
 
     const body = template?.body ?? ''
+    const bytes = new TextEncoder().encode(body).byteLength
     expect(body).not.toContain('[truncated]')
-    expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(64 * 1_024 - 4)
     expect(body).not.toContain('\uFFFD')
+    expect(bytes).toBeLessThanOrEqual(64 * 1_024)
+    expect(bytes).toBeGreaterThan(64 * 1_024 - 151)
+    expect(
+      body
+        .split('\n')
+        .slice(1)
+        .every((line) => line === '€'.repeat(50)),
+    ).toBe(true)
+  })
+
+  it('cuts a template with no line break at the last whole character', async () => {
+    // 65,536 is not a multiple of 3, so the byte cap falls inside a three-byte character.
+    const repo = await repoWith({
+      '.github/pull_request_template.md': '€'.repeat(30_000),
+    })
+
+    const [template] = (await discoverChangeRequestTemplatesAndConventions(repo, 'github'))
+      .templates
+
+    const body = template?.body ?? ''
+    expect(body).not.toContain('\uFFFD')
+    expect(new TextEncoder().encode(body).byteLength).toBeGreaterThan(64 * 1_024 - 4)
     expect(new TextEncoder().encode(body).byteLength).toBeLessThanOrEqual(64 * 1_024)
-    expect(body.startsWith('## Summary\n€€€')).toBe(true)
+    expect(body).toBe('€'.repeat(body.length))
   })
 })
