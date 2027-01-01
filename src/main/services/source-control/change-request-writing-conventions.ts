@@ -48,7 +48,11 @@ const MARKDOWN_HEADING = /^(#{1,4})\s+(.+?)\s*$/
 const TOP_LEVEL_HEADING = '#'
 const HEADING_MARKS_CAPTURE_GROUP = 1
 const MAX_FALLBACK_LINE_CHARS = 300
-/** A line is tested up to here, so the negation pattern cannot backtrack over a huge one. */
+/**
+ * A line is tested up to here, so the negation pattern cannot backtrack over a huge one. It can
+ * change one verdict: a line that asks for Conventional Commits early and negates them only after
+ * this many characters counts as a request, and a mention only past it is not read at all.
+ */
 const MAX_MENTION_LINE_CHARS = 500
 
 interface SectionBlock {

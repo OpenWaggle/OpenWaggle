@@ -255,6 +255,19 @@ describe('discoverChangeRequestTemplatesAndConventions — writing conventions',
     expect(result.writingConventions?.titleStyleSource).toBe('AGENTS.md')
   })
 
+  it.each([
+    [470, 'conventional-commits'],
+    [520, undefined],
+  ])('reads a mention after %i characters of the line as %s', async (padding, expected) => {
+    const repo = await createRepoFixture({
+      'CONTRIBUTING.md': `${'x'.repeat(padding)} Conventional Commits for PR titles.\n`,
+    })
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(result.writingConventions?.titleStyle).toBe(expected)
+  })
+
   it('counts a later line that asks for Conventional Commits after one that negates it', async () => {
     const repo = await createRepoFixture({
       'AGENTS.md':
