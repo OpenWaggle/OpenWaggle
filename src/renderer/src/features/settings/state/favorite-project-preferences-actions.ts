@@ -1,3 +1,4 @@
+import { MAX_FAVORITE_PROJECTS } from '@shared/constants/resource-limits'
 import { api } from '@/shared/lib/ipc'
 import type { PreferencesActions, PreferencesSet } from './preferences-store-types'
 
@@ -19,6 +20,9 @@ async function writeFavoriteToggle(path: string, set: PreferencesSet) {
   // What the Host kept, which drops a star past its cap of favorites.
   const stored = (await api.getSettings()).favoriteProjects
   set((state) => ({ settings: { ...state.settings, favoriteProjects: stored } }))
+  if (favoriteProjects.includes(normalized) && !stored.includes(normalized)) {
+    throw new Error(`You can star up to ${String(MAX_FAVORITE_PROJECTS)} projects.`)
+  }
 }
 
 export function createFavoriteProjectPreferencesActions(set: PreferencesSet) {

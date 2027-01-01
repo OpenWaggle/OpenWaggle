@@ -2,12 +2,11 @@
  * The global `favoriteProjects` setting: the project paths the person starred so the new session
  * modal lists them first (CONTEXT.md, "Favorite project"), in the order they were starred.
  */
+import { MAX_FAVORITE_PROJECTS } from '@shared/constants/resource-limits'
 import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import { SETTINGS_KEY_FAVORITE_PROJECTS } from './keys'
 import { appendChangedSetting, type SettingsPatchWrite } from './settings-patch-writes'
 
-/** More stars than anyone keeps; the list rides in every settings snapshot. */
-export const MAX_FAVORITE_PROJECTS = 200
 /** A POSIX path, a Windows drive path, or a UNC path, in either system's form. */
 const ABSOLUTE_PROJECT_PATH = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/u
 

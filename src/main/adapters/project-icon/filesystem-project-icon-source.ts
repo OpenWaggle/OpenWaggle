@@ -40,6 +40,8 @@ const MAX_KEPT_MISSING_ICONS = 2_048
  */
 const AVATAR_DOWNLOAD_TTL_MS = 5 * 60_000
 const MAX_KEPT_AVATAR_DOWNLOADS = 64
+/** Avatar downloads that run at once, whatever their owners; the rest wait their turn. */
+const MAX_CONCURRENT_AVATAR_DOWNLOADS = 4
 
 const CACHE_FOLDER = 'project-icons'
 const AVATAR_CACHE_FOLDER = 'github-avatars'
@@ -80,14 +82,21 @@ export function makeFilesystemProjectIconSource(options: FilesystemProjectIconSo
   })
   // Writes in progress per owner: the projects that share one download write the file once.
   const avatarWrites = new Map<string, Promise<void>>()
+  const downloads = Semaphore.makeUnsafe(MAX_CONCURRENT_AVATAR_DOWNLOADS)
   const download = (owner: string) =>
-    fetchGitHubAvatar(owner, options.fetchResource).catch((error: unknown) => {
-      logger.info('A project avatar could not be downloaded', {
-        owner,
-        reason: requestFailureMessage(error),
-      })
-      return null
-    })
+    Effect.runPromise(
+      downloads.withPermits(1)(
+        Effect.promise(() =>
+          fetchGitHubAvatar(owner, options.fetchResource).catch((error: unknown) => {
+            logger.info('A project avatar could not be downloaded', {
+              owner,
+              reason: requestFailureMessage(error),
+            })
+            return null
+          }),
+        ),
+      ),
+    )
   const lookUp = (projectPath: string) =>
     runPlatformEffect(
       lookups.withPermits(1)(

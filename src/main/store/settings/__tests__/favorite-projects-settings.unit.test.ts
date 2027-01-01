@@ -1,6 +1,6 @@
 import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { describe, expect, it } from 'vitest'
-import { MAX_FAVORITE_PROJECTS } from '../favorite-projects-settings'
+import { MAX_FAVORITE_PROJECTS } from '@shared/constants/resource-limits'
 import { CURRENT_SETTINGS_KEYS, SETTINGS_KEY_FAVORITE_PROJECTS } from '../keys'
 import { collectSettingsPatchWrites } from '../persistence-plan'
 import { buildNextSettingsSnapshot, buildSettingsSnapshot } from '../snapshot'

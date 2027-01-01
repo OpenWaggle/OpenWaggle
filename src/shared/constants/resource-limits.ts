@@ -176,3 +176,6 @@ export const FEEDBACK = {
   /** Default log lines to send in feedback */
   DEFAULT_LOG_LINE_COUNT: 100,
 } as const
+
+/** Favorite projects kept at most: more stars than anyone keeps, since the list rides in every settings snapshot. */
+export const MAX_FAVORITE_PROJECTS = 200
