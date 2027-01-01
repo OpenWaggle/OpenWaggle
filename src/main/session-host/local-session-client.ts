@@ -91,7 +91,7 @@ function unsupportedHostUiFeature(request: HostUiPayload['request']) {
   }
   const revision = requiredHostUiRevision(request)
   if (revision === LOCAL_SESSION_PROJECT_FAVORITES_REVISION) {
-    return 'favorite projects and project icons'
+    return 'favorite projects and ordering projects by use'
   }
   if (revision === LOCAL_SESSION_REPOSITORY_CLONE_REVISION) {
     return 'cloning a repository from OpenWaggle'

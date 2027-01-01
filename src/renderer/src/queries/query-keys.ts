@@ -19,6 +19,8 @@ export const queryKeys = {
   /** Every project icon the desktop found; each query appends its project path. */
   projectIcons: ['projectIcons'] as const,
   projectIcon: (projectPath: string) => ['projectIcons', projectPath] as const,
+  /** How much each project was used lately, for the new session modal's order. */
+  projectUse: ['projectUse'] as const,
   archivedSessions: ['archivedSessions'] as const,
   /** The Archived items page; each query appends its filter and sort. */
   archivedItems: ['archivedItems'] as const,

@@ -1,14 +1,16 @@
 import { api } from '@/shared/lib/ipc'
-import type { PreferencesActions, PreferencesGet, PreferencesSet } from './preferences-store-types'
+import type { PreferencesActions, PreferencesSet } from './preferences-store-types'
 
 /**
  * Stars or unstars one project (CONTEXT.md, "Favorite project"). A new favorite joins the end, so
- * favorites keep the order they were starred in; the new session modal orders them itself.
+ * favorites keep the order they were starred in; the new session modal orders them itself. The
+ * list comes from the Host, not this window's copy, so a removal or another window's star that
+ * landed meanwhile is kept.
  */
-async function writeFavoriteToggle(path: string, set: PreferencesSet, get: PreferencesGet) {
+async function writeFavoriteToggle(path: string, set: PreferencesSet) {
   const normalized = path.trim()
   if (normalized === '') return
-  const current = get().settings.favoriteProjects
+  const current = (await api.getSettings()).favoriteProjects
   const favoriteProjects = current.includes(normalized)
     ? current.filter((entry) => entry !== normalized)
     : [...current, normalized]
@@ -17,13 +19,13 @@ async function writeFavoriteToggle(path: string, set: PreferencesSet, get: Prefe
   set((state) => ({ settings: { ...state.settings, favoriteProjects } }))
 }
 
-export function createFavoriteProjectPreferencesActions(set: PreferencesSet, get: PreferencesGet) {
+export function createFavoriteProjectPreferencesActions(set: PreferencesSet) {
   // Toggles run one after another, each from the list the one before stored: two quick stars
   // both read the same list otherwise, and the second write drops the first (PR #825 review).
   let pending: Promise<void> = Promise.resolve()
   return {
     toggleFavoriteProject: (path) => {
-      const next = pending.catch(() => undefined).then(() => writeFavoriteToggle(path, set, get))
+      const next = pending.catch(() => undefined).then(() => writeFavoriteToggle(path, set))
       pending = next
       return next
     },

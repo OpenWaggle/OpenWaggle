@@ -213,7 +213,7 @@ export function createPreferencesActions(set: PreferencesSet, get: PreferencesGe
     ...createBrowserAndScalarPreferencesActions(set),
     ...createProjectHivePreferencesActions(set, get),
     ...createPiSessionContinuationPreferencesActions(set, get),
-    ...createFavoriteProjectPreferencesActions(set, get),
+    ...createFavoriteProjectPreferencesActions(set),
     ...createMemoryPreferencesActions(set, get),
     ...createAppearancePreferencesActions(set, get),
     loadSettings: (prefetched) => loadSettings(set, get, prefetched),

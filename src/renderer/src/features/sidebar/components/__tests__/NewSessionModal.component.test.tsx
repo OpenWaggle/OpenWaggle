@@ -1,6 +1,6 @@
 import { SessionId, SupportedModelId } from '@shared/types/brand'
 import type { SessionSummary } from '@shared/types/session'
-import { DEFAULT_SETTINGS } from '@shared/types/settings'
+import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
@@ -258,6 +258,13 @@ describe('NewSessionModal', () => {
   it('stars a project into Favorites above Projects, and unstars it from its drawer', async () => {
     render(<NewSessionModal />)
     expect(screen.queryByText(/^Favorites/)).toBeNull()
+
+    // A stand-in Host that keeps each write: a toggle reads the favorites back from it.
+    const hostSettings = await apiMock.getSettings()
+    apiMock.updateSettings.mockImplementation((patch: Partial<Settings>) => {
+      apiMock.getSettings.mockResolvedValue({ ...hostSettings, ...patch })
+      return Promise.resolve({ ok: true })
+    })
 
     fireEvent.click(screen.getByRole('button', { name: 'Add empty-project to favorites' }))
 

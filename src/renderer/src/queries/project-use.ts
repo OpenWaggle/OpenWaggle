@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query'
 import { api } from '@/shared/lib/ipc'
+import { queryKeys } from './query-keys'
 
 /**
  * **Project use** (CONTEXT.md) for the new session modal's order, read again each time the modal
@@ -8,7 +9,7 @@ import { api } from '@/shared/lib/ipc'
  */
 export function projectUseQueryOptions() {
   return queryOptions({
-    queryKey: ['project-use'],
+    queryKey: queryKeys.projectUse,
     queryFn: () => api.listProjectUse(),
     staleTime: 0,
     retry: false,

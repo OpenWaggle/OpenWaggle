@@ -2,7 +2,7 @@ import { DEFAULT_SETTINGS } from '@shared/types/settings'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { apiMock } = vi.hoisted(() => ({
-  apiMock: { updateSettings: vi.fn() },
+  apiMock: { getSettings: vi.fn(), updateSettings: vi.fn() },
 }))
 
 vi.mock('@/shared/lib/ipc', () => ({
@@ -13,7 +13,17 @@ import { usePreferencesStore } from '../preferences-store'
 
 describe('toggleFavoriteProject', () => {
   beforeEach(() => {
-    apiMock.updateSettings.mockReset().mockResolvedValue({ ok: true })
+    // A stand-in Host: it answers with what the last successful write stored.
+    let stored: readonly string[] = []
+    apiMock.getSettings
+      .mockReset()
+      .mockImplementation(() => Promise.resolve({ ...DEFAULT_SETTINGS, favoriteProjects: stored }))
+    apiMock.updateSettings
+      .mockReset()
+      .mockImplementation((patch: { favoriteProjects: readonly string[] }) => {
+        stored = patch.favoriteProjects
+        return Promise.resolve({ ok: true })
+      })
     usePreferencesStore.setState({ settings: { ...DEFAULT_SETTINGS, favoriteProjects: [] } })
   })
 
@@ -33,11 +43,24 @@ describe('toggleFavoriteProject', () => {
   it('unstars a favorite, and a failed write leaves the list and later toggles working', async () => {
     const { toggleFavoriteProject } = usePreferencesStore.getState()
     await toggleFavoriteProject('/work/a')
-    apiMock.updateSettings.mockResolvedValueOnce({ ok: false, error: 'disk full' })
+    apiMock.updateSettings.mockImplementationOnce(() =>
+      Promise.resolve({ ok: false, error: 'disk full' }),
+    )
 
     await expect(toggleFavoriteProject('/work/b')).rejects.toThrow('disk full')
     await toggleFavoriteProject('/work/a')
 
     expect(usePreferencesStore.getState().settings.favoriteProjects).toEqual([])
+  })
+
+  // Regression: a toggle wrote back this window's stale copy over a removal (PR #825 review).
+  it('starts from the Host list, so a favorite removed meanwhile stays removed', async () => {
+    usePreferencesStore.setState({
+      settings: { ...DEFAULT_SETTINGS, favoriteProjects: ['/removed'] },
+    })
+
+    await usePreferencesStore.getState().toggleFavoriteProject('/work/a')
+
+    expect(apiMock.updateSettings).toHaveBeenLastCalledWith({ favoriteProjects: ['/work/a'] })
   })
 })
