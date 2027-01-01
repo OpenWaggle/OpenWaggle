@@ -95,3 +95,24 @@ describe('kept avatars', () => {
     expect(await Effect.runPromise(icons.readCachedAvatar('acme'))).toBeNull()
   })
 })
+
+describe('project folder lookup', () => {
+  // Regression: a project with no icon was searched again on every ask (PR #825 review).
+  it('reuses a lookup, found or not, for a minute, then reads the folder again', async () => {
+    const project = await temporaryTestDirectory('ow-project-icon-lookup-')
+    const cacheDirectory = await temporaryTestDirectory('ow-project-avatars-')
+    let now = 1_000
+    const icons = makeFilesystemProjectIconSource({
+      cacheDirectory,
+      fetchResource: () => Promise.reject(new Error('unused')),
+      now: () => now,
+    })
+
+    expect(await Effect.runPromise(icons.findLocalIcon(project))).toBeNull()
+    await fs.writeFile(path.join(project, 'favicon.png'), PNG)
+    now += 59_999
+    expect(await Effect.runPromise(icons.findLocalIcon(project))).toBeNull()
+    now += 1
+    expect(await Effect.runPromise(icons.findLocalIcon(project))).toBe(PNG_DATA_URL)
+  })
+})

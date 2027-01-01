@@ -1,6 +1,7 @@
 import { parseJsonUnknown, Schema, safeDecodeUnknown, SchemaCheck } from '@shared/schema'
 import { Layer } from 'effect'
 import * as Effect from 'effect/Effect'
+import * as Semaphore from 'effect/Semaphore'
 import { appPaths } from '../../desktop-shell/app-paths'
 import { createLogger } from '../../logger'
 import {
@@ -17,6 +18,15 @@ import { readProjectGitHubOwner } from './project-git-origin'
 
 const logger = createLogger('project-icon')
 
+/**
+ * How long a project's folder lookup, found or not, is reused. The sidebar and the new session
+ * picker ask for every project at once and again on each remount, and a project with no icon
+ * costs thousands of file checks (PR #825 review).
+ */
+const LOCAL_ICON_TTL_MS = 60_000
+/** Folder lookups that run at once; the rest wait their turn. */
+const MAX_CONCURRENT_LOCAL_LOOKUPS = 4
+
 const CACHE_FOLDER = 'project-icons'
 const AVATAR_CACHE_FOLDER = 'github-avatars'
 
@@ -29,18 +39,38 @@ export interface FilesystemProjectIconSourceOptions {
   /** Where the avatars are kept: a folder under the app's user data directory. */
   readonly cacheDirectory: string
   readonly fetchResource: AvatarFetch
+  /** Milliseconds now; a test passes its own clock. */
+  readonly now?: () => number
 }
 
 export function makeFilesystemProjectIconSource(options: FilesystemProjectIconSourceOptions) {
   const avatarFile = (owner: string) =>
     platformPath().join(options.cacheDirectory, AVATAR_CACHE_FOLDER, `${owner.toLowerCase()}.json`)
 
-  return ProjectIconSource.of({
-    findLocalIcon: (projectPath) =>
-      findProjectIconFile(projectPath).pipe(
-        Effect.provide(PlatformServicesLive),
-        Effect.orElseSucceed(() => null),
+  const now = options.now ?? Date.now
+  const lookups = Semaphore.makeUnsafe(MAX_CONCURRENT_LOCAL_LOOKUPS)
+  const localIcons = new Map<
+    string,
+    { readonly at: number; readonly icon: Promise<string | null> }
+  >()
+  const lookUp = (projectPath: string) =>
+    runPlatformEffect(
+      lookups.withPermits(1)(
+        findProjectIconFile(projectPath).pipe(Effect.orElseSucceed(() => null)),
       ),
+    )
+
+  return ProjectIconSource.of({
+    // Concurrent and repeated asks within the TTL share one lookup.
+    findLocalIcon: (projectPath) =>
+      Effect.promise(() => {
+        const at = now()
+        const kept = localIcons.get(projectPath)
+        if (kept !== undefined && at - kept.at < LOCAL_ICON_TTL_MS) return kept.icon
+        const icon = lookUp(projectPath)
+        localIcons.set(projectPath, { at, icon })
+        return icon
+      }),
     readGitHubOwner: (projectPath) =>
       readProjectGitHubOwner(projectPath).pipe(Effect.provide(PlatformServicesLive)),
     readCachedAvatar: (owner) =>

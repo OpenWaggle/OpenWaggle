@@ -9,6 +9,8 @@ import {
 import { fileSizeBytes } from '../../platform/platform-file-errors'
 
 const GIT_CONFIG_MAX_BYTES = 1024 * 1024
+/** A worktree's `.git` file holds one `gitdir:` line. */
+const GIT_POINTER_MAX_BYTES = 4096
 const GIT_ENTRY = '.git'
 const GIT_CONFIG_FILE = 'config'
 const GIT_COMMON_DIR_FILE = 'commondir'
@@ -24,6 +26,7 @@ function gitConfigFolder(projectPath: string) {
     const entry = path.join(projectPath, GIT_ENTRY)
     const info = yield* fs.stat(entry)
     if (info.type === 'Directory') return entry
+    if (info.type !== 'File' || fileSizeBytes(info) > GIT_POINTER_MAX_BYTES) return null
     const pointer = gitDirFromPointerFile(yield* fs.readFileString(entry))
     if (pointer === null) return null
     const gitDir = path.resolve(projectPath, pointer)
