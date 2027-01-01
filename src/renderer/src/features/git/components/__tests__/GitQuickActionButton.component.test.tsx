@@ -90,4 +90,21 @@ describe('GitQuickActionButton', () => {
     fireEvent.click(button)
     expect(cb.onRunAction).not.toHaveBeenCalled()
   })
+
+  it('hides Publish repository when no connected host supports repository creation', () => {
+    const cb = callbacks()
+    const { container } = render(
+      <GitQuickActionButton
+        status={status({
+          hasPrimaryRemote: false,
+          hasUpstream: false,
+          hasWorkingTreeChanges: false,
+        })}
+        isBusy={false}
+        publishAvailable={false}
+        {...cb}
+      />,
+    )
+    expect(container).toBeEmptyDOMElement()
+  })
 })

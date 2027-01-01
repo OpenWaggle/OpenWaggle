@@ -2,7 +2,7 @@ import type { RepositoryPath, SessionId, WorkingPath } from '@shared/types/brand
 import type { GitStackedAction, GitStatusSummary, VcsStatus } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
 import type { TurnCheckpointSummary } from '@shared/types/turn-diff'
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { useDiffPanelGitActions } from '@/features/diff-panel/hooks/useDiffPanelGitActions'
 import {
   selectThreadDiffScopeSelection,
@@ -22,6 +22,12 @@ import { openSessionChangeRequest } from '../lib/open-session-change-request'
 import { DiffBottomBar } from './DiffBottomBar'
 import { DiffPanelHeader } from './DiffPanelHeader'
 import { DiffReviewBody } from './DiffReviewBody'
+
+const LazyPublishRepositoryDialog = lazy(() =>
+  import('@/features/repository-publish').then((module) => ({
+    default: module.PublishRepositoryDialog,
+  })),
+)
 
 interface DiffPanelProps {
   session?: SessionDetail | null
@@ -102,13 +108,16 @@ export function requestStackedAction(input: {
 interface DiffPanelDialogsInput {
   readonly session: SessionDetail | null
   readonly workingPath: WorkingPath | null
+  readonly publishProjectPath: string | null
   readonly gitStatus: GitStatusSummary | null
   readonly vcsStatus: VcsStatus | null
   readonly commitPaths: CommitPaths
   readonly pendingCommitAction: GitStackedAction | null
   readonly changeRequestOpen: boolean
+  readonly publishOpen: boolean
   readonly setPendingCommitAction: (action: GitStackedAction | null) => void
   readonly setChangeRequestOpen: (open: boolean) => void
+  readonly setPublishOpen: (open: boolean) => void
   readonly run: (
     action: GitStackedAction,
     options?: { readonly paths?: readonly string[]; readonly commitMessage?: string },
@@ -139,6 +148,15 @@ function DiffPanelDialogs({ input }: { readonly input: DiffPanelDialogsInput }) 
           onCompleted={input.onCompleted}
         />
       ) : null}
+      {input.publishOpen && input.publishProjectPath ? (
+        <Suspense fallback={null}>
+          <LazyPublishRepositoryDialog
+            projectPath={input.publishProjectPath}
+            onClose={() => input.setPublishOpen(false)}
+            onPublished={input.onCompleted}
+          />
+        </Suspense>
+      ) : null}
     </>
   )
 }
@@ -151,6 +169,18 @@ function useReportDiffRefreshing(
     onRefreshingChange?.(isLoading)
     return () => onRefreshingChange?.(false)
   }, [isLoading, onRefreshingChange])
+}
+
+function useFileNavigation() {
+  const [fileNavigation, setFileNavigation] = useState<{
+    readonly path: string
+    readonly requestId: number
+  } | null>(null)
+  return {
+    fileNavigation,
+    navigateToFile: (path: string) =>
+      setFileNavigation((current) => ({ path, requestId: (current?.requestId ?? 0) + 1 })),
+  }
 }
 
 export function DiffPanel({
@@ -192,15 +222,13 @@ export function DiffPanel({
     session,
     sessionId,
     workingPath,
+    repositoryPath,
     refreshToken,
     refreshDiff,
     showToast,
   })
 
-  const [fileNavigation, setFileNavigation] = useState<{
-    readonly path: string
-    readonly requestId: number
-  } | null>(null)
+  const { fileNavigation, navigateToFile } = useFileNavigation()
   /**
    * Commit-bearing actions must collect an explicit message first (review B2);
    * everything else dispatches immediately.
@@ -228,9 +256,7 @@ export function DiffPanel({
       <DiffReviewBody
         diff={reviewBodyDiff(displayed, selection, workingPath)}
         onSendMessage={onSendMessage}
-        onFileClick={(path) =>
-          setFileNavigation((current) => ({ path, requestId: (current?.requestId ?? 0) + 1 }))
-        }
+        onFileClick={navigateToFile}
         fileNavigation={fileNavigation}
         reviewKeys={{ reviewKey, keyForSession }}
       />
@@ -243,6 +269,7 @@ export function DiffPanel({
         quickAction={{
           status: workflow.vcsStatus,
           isBusy: workflow.stackedActions.isRunning,
+          publishAvailable: workflow.publishAvailable,
           onRunAction: (action) =>
             requestStackedAction({
               action,
@@ -255,20 +282,23 @@ export function DiffPanel({
           onPull: () => workflow.stackedActions.start('pull'),
           onOpenChangeRequest: () =>
             openSessionChangeRequest(workflow.vcsStatus, session, onOpenChangeRequest),
-          onPublish: () => workflow.stackedActions.start('push'),
+          onPublish: () => workflow.setPublishOpen(true),
         }}
       />
       <DiffPanelDialogs
         input={{
           session,
           workingPath,
+          publishProjectPath: workflow.publishProjectPath,
           gitStatus: workflow.git.status,
           vcsStatus: workflow.vcsStatus,
           commitPaths,
           pendingCommitAction: workflow.pendingCommitAction,
           changeRequestOpen: workflow.changeRequestOpen,
+          publishOpen: workflow.publishOpen,
           setPendingCommitAction: workflow.setPendingCommitAction,
           setChangeRequestOpen: workflow.setChangeRequestOpen,
+          setPublishOpen: workflow.setPublishOpen,
           run: workflow.stackedActions.start,
           onCompleted: workflow.refreshAfterAction,
         }}

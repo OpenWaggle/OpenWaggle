@@ -6,6 +6,8 @@ import { resolveQuickAction } from '../lib/git-quick-action'
 interface GitQuickActionButtonProps {
   readonly status: VcsStatus | null
   readonly isBusy: boolean
+  /** False hides the "Publish repository" action when no connected host supports creating repos. */
+  readonly publishAvailable?: boolean
   readonly onRunAction: (action: GitStackedAction) => void
   readonly onPull: () => void
   readonly onOpenChangeRequest: () => void
@@ -20,12 +22,15 @@ interface GitQuickActionButtonProps {
 export function GitQuickActionButton({
   status,
   isBusy,
+  publishAvailable = true,
   onRunAction,
   onPull,
   onOpenChangeRequest,
   onPublish,
 }: GitQuickActionButtonProps) {
   const quickAction = resolveQuickAction(status, isBusy)
+
+  if (quickAction.kind === 'open_publish' && !publishAvailable) return null
 
   const handleClick = () => {
     match(quickAction.kind)
