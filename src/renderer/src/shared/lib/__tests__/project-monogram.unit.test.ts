@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { PROJECT_HUE_COUNT, projectHueIndex, projectMonogram } from '../project-monogram'
+import {
+  isWideMonogram,
+  PROJECT_HUE_COUNT,
+  projectHueIndex,
+  projectMonogram,
+} from '../project-monogram'
 
 describe('projectMonogram', () => {
   it.each([
@@ -53,5 +58,16 @@ describe('projectHueIndex', () => {
     )
 
     expect(hues.size).toBe(PROJECT_HUE_COUNT)
+  })
+
+  it.each([
+    ['MC', true],
+    ['WW', true],
+    ['OW', true],
+    ['AL', false],
+    ['M', false],
+    ['', false],
+  ])('sets %s smaller: %s', (letters, wide) => {
+    expect(isWideMonogram(letters)).toBe(wide)
   })
 })

@@ -78,6 +78,15 @@ describe('ProjectIcon', () => {
     expect(monogram(container)).toHaveTextContent('TC')
   })
 
+  it('marks a wide letter pair so it sets smaller', () => {
+    apiMock.getProjectIcon.mockResolvedValue({ kind: 'none' })
+    const wide = render(<ProjectIcon path="/work/a" name="my-cool-app" />)
+    const narrow = render(<ProjectIcon path="/work/b" name="alpha" />)
+
+    expect(monogram(wide.container)?.getAttribute('data-wide')).toBe('true')
+    expect(monogram(narrow.container)?.hasAttribute('data-wide')).toBe(false)
+  })
+
   it('gives one project the same hue every time', () => {
     apiMock.getProjectIcon.mockResolvedValue({ kind: 'none' })
     const first = render(<ProjectIcon path="/work/api" name="api" />)
