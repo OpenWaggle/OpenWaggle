@@ -1,0 +1,110 @@
+import type { ChangeRequestTemplate, SourceControlProviderId } from '@shared/types/git'
+import {
+  buildHostedChangeRequestUrl,
+  repositoryUrlFromChangeRequestUrl,
+} from '@shared/utils/change-request-browser-url'
+import { useState } from 'react'
+import { changeRequestPreflightPayload } from './change-request-composer-model'
+import type { ChangeRequestComposerProps } from './use-change-request-composer-controller'
+
+const EMPTY_TEMPLATES: readonly ChangeRequestTemplate[] = []
+
+/** The template a blank description starts from: the only one, or the one marked default. */
+function defaultTemplateOf(templates: readonly ChangeRequestTemplate[]) {
+  const [only] = templates
+  return templates.length === 1
+    ? (only ?? null)
+    : (templates.find((item) => item.isDefault) ?? null)
+}
+
+export function resolveTemplateBrowserUrl(input: {
+  readonly baseBrowserUrl: string | null
+  readonly providerId: SourceControlProviderId | null | undefined
+  readonly props: ChangeRequestComposerProps
+  readonly title: string
+  readonly description: string
+  readonly branchName: string
+  readonly commitAndPush: boolean
+  readonly createFeatureBranch: boolean
+}) {
+  const { baseBrowserUrl, providerId } = input
+  if (input.description.trim().length === 0 || !baseBrowserUrl || !providerId) {
+    return baseBrowserUrl
+  }
+  const repositoryUrl = repositoryUrlFromChangeRequestUrl(providerId, baseBrowserUrl)
+  if (!repositoryUrl) return baseBrowserUrl
+  return buildHostedChangeRequestUrl(
+    providerId,
+    repositoryUrl,
+    changeRequestPreflightPayload({
+      ...input.props,
+      title: input.title,
+      description: input.description,
+      branchName: input.branchName,
+      commitAndPush: input.commitAndPush,
+      createFeatureBranch: input.createFeatureBranch,
+      draft: false,
+    }),
+    false,
+  )
+}
+
+/** What the replace prompt names: the chosen template, or a blank description. */
+function pendingLabel(templates: readonly ChangeRequestTemplate[], pending: string | null) {
+  if (pending === null) return null
+  const name = templates.find((item) => item.path === pending)?.name
+  return name === undefined ? 'a blank description' : `"${name}"`
+}
+
+interface UseChangeRequestTemplatesInput {
+  readonly templates: readonly ChangeRequestTemplate[] | undefined
+  readonly locked: boolean
+  readonly onMutate: () => void
+}
+
+/**
+ * Template prefill, the menu's choice, and the confirmation before a choice replaces typed text.
+ * `choice` is null until the user picks (or types), and then the default template applies; `''`
+ * is None (blank). `edited` is the user's own text, which a template never overwrites unasked.
+ */
+export function useChangeRequestTemplates(input: UseChangeRequestTemplatesInput) {
+  const [edited, setEdited] = useState<string | null>(null)
+  const [choice, setChoice] = useState<string | null>(null)
+  const [pending, setPending] = useState<string | null>(null)
+  const templates = input.templates ?? EMPTY_TEMPLATES
+  const active =
+    choice === null
+      ? defaultTemplateOf(templates)
+      : (templates.find((item) => item.path === choice) ?? null)
+  const selectedTemplatePath = choice ?? active?.path ?? ''
+  const hasManualEdits = edited !== null && edited.trim() !== '' && edited !== active?.body
+
+  function apply(path: string | null, text: string | null) {
+    input.onMutate()
+    setPending(null)
+    setChoice(path)
+    setEdited(text)
+  }
+
+  return {
+    description: edited ?? active?.body ?? '',
+    setDescription: (value: string) => {
+      if (!input.locked) apply(selectedTemplatePath, value)
+    },
+    /** The picker's part of the Fields model: the menu, its choice and the replace prompt. */
+    picker: {
+      templates,
+      selectedTemplatePath,
+      pendingTemplateReplaceLabel: pendingLabel(templates, pending),
+      onSelectTemplate: (path: string) => {
+        if (input.locked || path === selectedTemplatePath) return
+        if (hasManualEdits) setPending(path)
+        else apply(path, null)
+      },
+      onConfirmTemplateReplace: () => {
+        if (!input.locked && pending !== null) apply(pending, null)
+      },
+      onCancelTemplateReplace: () => setPending(null),
+    },
+  }
+}
