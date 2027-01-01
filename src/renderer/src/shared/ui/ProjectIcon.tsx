@@ -46,6 +46,7 @@ export function ProjectIcon({
       aria-hidden="true"
       data-project-icon="monogram"
       data-hue={projectHueIndex(path)}
+      data-size={size}
       className={cn('project-monogram shrink-0 rounded', SIZE_CLASSES[size])}
     >
       <span>{projectMonogram(name) || NO_MONOGRAM}</span>

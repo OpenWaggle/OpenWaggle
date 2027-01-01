@@ -175,6 +175,7 @@ describe('commands a draining Session Host still accepts', () => {
       'sessions:list-by-ids',
       'sessions:list-page',
       'sessions:list-projects',
+      'sessions:project-use',
       'sessions:list-hive-page',
       'sessions:list-hive-tree-page',
       'sessions:list-pending-reports',

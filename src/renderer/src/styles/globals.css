@@ -1310,12 +1310,11 @@
    * The project monogram: the project's hue at 22% on a rounded square, with the letters mixed
    * toward the foreground. The hue is one of the six chart series colours, so every Appearance
    * already maps it; `data-hue` is a hash of the project path (shared/lib/project-monogram.ts).
-   * The letters size from the tile (`cqh`), so the 14px sidebar tile and the 16px picker tile
-   * read the same.
+   * The letters are 9px on the 16px picker tile and 8px on the 14px sidebar tile (`data-size`),
+   * set directly: a size container here would be one in the chat, which it must not have.
    */
   .project-monogram {
     --project-hue: var(--color-series-1);
-    container-type: size;
     display: grid;
     place-items: center;
     overflow: hidden;
@@ -1327,7 +1326,10 @@
     user-select: none;
   }
   .project-monogram > span {
-    font-size: 56cqh;
+    font-size: 0.5625rem;
+  }
+  .project-monogram[data-size="sm"] > span {
+    font-size: 0.5rem;
   }
   .project-monogram[data-hue="1"] {
     --project-hue: var(--color-series-2);

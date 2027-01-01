@@ -15,4 +15,4 @@ Load when touching `src/main/adapters/project-icon/`, `application/project-icon-
 
 - Image bytes are sniffed by `detectSafeImageMime` (`services/favicon-image-validator.ts`), which a favicon fetch shares with a 64 KB limit. Project icons use 512 KB. The renderer shows every icon through `<img>`, an SVG too.
 - The per-path memory cache is the TanStack query (`queries/project-icon.ts`), so refreshing is the query's 30 s stale time on mount. The Settings switch invalidates `queryKeys.projectIcons`.
-- The monogram tile (`.project-monogram` in `globals.css`) takes its hue from `--color-series-1` to `-6` by FNV-1a of the project path, so every Appearance already maps it. Letters size with `cqh`, so the 14 px sidebar tile and the 16 px picker tile read alike.
+- The monogram tile (`.project-monogram` in `globals.css`) takes its hue from `--color-series-1` to `-6` by FNV-1a of the project path, so every Appearance already maps it. Letters are set per tile size (`data-size`: 9 px on 16 px, 8 px on 14 px), never with `cqh`: `chat-surface-css.unit.test.ts` forbids any size container or `cqh` in `globals.css`, since one in the chat slowed every streamed layout pass.
