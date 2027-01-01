@@ -1,7 +1,8 @@
 import type { ScheduledTaskRun } from '@shared/types/scheduled-task'
+import { SCHEDULED_TASK_RUN_PAGE_LIMIT } from '@shared/types/scheduled-task'
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronRight } from 'lucide-react'
-import { Fragment, useId, useState } from 'react'
+import { Fragment, useId, useRef, useState } from 'react'
 import { scheduledTaskRunsQueryOptions } from '@/queries/scheduled-tasks'
 import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
@@ -13,6 +14,7 @@ import {
   foldQuietStreaks,
   pageRunHistory,
   RUN_HISTORY_FILTERS,
+  RUN_HISTORY_PAGE_SIZE,
   type RunHistoryCounts,
   type RunHistoryFilter,
 } from '../lib/run-history'
@@ -24,7 +26,9 @@ const FILTER_LABELS: Readonly<Record<RunHistoryFilter, string>> = {
   ...RUN_STATUS_LABELS,
 }
 
-function pluralRuns(count: number) {
+/** The Host lists one page of runs, so a full one means older runs exist that no count covers. */
+function runsText(count: number) {
+  if (count >= SCHEDULED_TASK_RUN_PAGE_LIMIT) return `latest ${String(count)} runs`
   return `${String(count)} ${count === 1 ? 'run' : 'runs'}`
 }
 
@@ -33,7 +37,7 @@ function HistorySummary({ counts }: { readonly counts: RunHistoryCounts }) {
   return (
     <span className="font-normal">
       {' · '}
-      {pluralRuns(counts.all)}
+      {runsText(counts.all)}
       {counts.started > 0 ? ` · ${String(counts.started)} started` : null}
       {counts.failed > 0 ? (
         <>
@@ -58,6 +62,7 @@ function RunList({
   const [filter, setFilter] = useState<RunHistoryFilter>('all')
   const [openStreaks, setOpenStreaks] = useState<ReadonlySet<string>>(new Set())
   const [pages, setPages] = useState(1)
+  const listRef = useRef<HTMLUListElement>(null)
   const counts = countRunHistory(runs)
   const entries = filterRunHistory(foldQuietStreaks(runs), filter)
   const { visible, hiddenRuns } = pageRunHistory(entries, pages)
@@ -103,6 +108,8 @@ function RunList({
         </p>
       ) : (
         <ul
+          ref={listRef}
+          tabIndex={-1}
           aria-label="Scheduled task runs"
           className="overflow-hidden rounded-lg border border-border bg-bg-card"
         >
@@ -129,7 +136,13 @@ function RunList({
                 radius="none"
                 fullWidth
                 className="py-2"
-                onClick={() => setPages((current) => current + 1)}
+                onClick={() => {
+                  // The button leaves with the last page: keep keyboard focus in the list.
+                  if (entries.length <= (pages + 1) * RUN_HISTORY_PAGE_SIZE) {
+                    listRef.current?.focus()
+                  }
+                  setPages((current) => current + 1)
+                }}
               >
                 Show older · {String(hiddenRuns)} more {hiddenRuns === 1 ? 'run' : 'runs'}
               </Button>
@@ -189,8 +202,10 @@ function RunHistoryBody({
           This task has not run yet.
         </p>
       ) : null}
-      {runs && runs.length > 0 && open ? (
-        <div id={listId}>
+      {runs && runs.length > 0 ? (
+        // Kept mounted while collapsed, so the filter, the pages and the open bands survive a close
+        // and the toggle's aria-controls always names an element.
+        <div id={listId} hidden={!open}>
           <RunList runs={runs} timeZone={timeZone} onOpenSession={openSession} />
         </div>
       ) : null}

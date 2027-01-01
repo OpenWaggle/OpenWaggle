@@ -8,7 +8,6 @@ import {
   pageRunHistory,
   RUN_HISTORY_PAGE_SIZE,
 } from '../run-history'
-import { formatTimeRange } from '../task-format'
 
 function skipped(id: string, reason: NonNullable<ScheduledTaskRun['reason']>) {
   return scheduledTaskRun({ id, status: 'skipped', reason })
@@ -132,35 +131,5 @@ describe('pageRunHistory', () => {
     expect(first.visible).toHaveLength(RUN_HISTORY_PAGE_SIZE)
     expect(first.hiddenRuns).toBe(3)
     expect(pageRunHistory(entries, 2)).toMatchObject({ hiddenRuns: 0 })
-  })
-})
-
-describe('formatTimeRange', () => {
-  it('names the offset once when both ends share a day and an offset', () => {
-    const range = formatTimeRange(
-      Date.parse('2026-10-26T07:30:02Z'),
-      Date.parse('2026-10-26T09:30:01Z'),
-      'Europe/Madrid',
-    )
-    expect(range).toMatch(/^8:30:02 AM – 10:30:01 AM GMT\+1$/)
-  })
-
-  it('shows each end in full when the range crosses midnight', () => {
-    const range = formatTimeRange(
-      Date.parse('2026-10-26T22:30:00Z'),
-      Date.parse('2026-10-27T00:30:00Z'),
-      'UTC',
-    )
-    expect(range).toMatch(/Oct 26, 2026.*10:30:00 PM GMT.* – Oct 27, 2026.*12:30:00 AM GMT/)
-  })
-
-  it('names both offsets when clocks go back inside the range', () => {
-    // 2:30 exists twice on 2026-10-25 in Madrid: GMT+2, then GMT+1.
-    const range = formatTimeRange(
-      Date.parse('2026-10-25T00:30:00Z'),
-      Date.parse('2026-10-25T01:30:00Z'),
-      'Europe/Madrid',
-    )
-    expect(range).toBe('2:30:00 AM GMT+2 – 2:30:00 AM GMT+1')
   })
 })

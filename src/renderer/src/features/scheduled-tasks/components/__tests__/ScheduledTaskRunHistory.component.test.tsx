@@ -1,3 +1,4 @@
+import { SCHEDULED_TASK_RUN_PAGE_LIMIT } from '@shared/types/scheduled-task'
 import type {
   ScheduledTaskRun,
   ScheduledTasksCommand,
@@ -7,6 +8,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { useState } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Button } from '@/shared/ui/Button'
+import { scheduledTasksQueryKeys } from '@/queries/scheduled-tasks'
 import { renderWithQueryClient } from '@/test-utils/query-test-utils'
 import { scheduledTaskRun } from '@/test-utils/scheduled-task-fixtures'
 
@@ -199,6 +201,78 @@ describe('Scheduled task run history', () => {
     fireEvent.click(within(region).getByRole('button', { name: 'Show older · 3 more runs' }))
     expect(within(list).getAllByText('Started')).toHaveLength(11)
     expect(within(region).queryByRole('button', { name: /Show older/ })).toBeNull()
+  })
+
+  it('goes back to the first page when the filter changes', async () => {
+    sequence = 0
+    serve(Array.from({ length: 20 }, () => run('started')))
+    renderHistory()
+    const region = await openHistory()
+    fireEvent.click(within(region).getByRole('button', { name: /^Show older/ }))
+    expect(within(region).getAllByText('Started')).toHaveLength(16)
+
+    fireEvent.click(within(region).getByRole('radio', { name: /^All/ }))
+    fireEvent.click(within(region).getByRole('radio', { name: 'Started 20' }))
+    expect(within(region).getAllByText('Started')).toHaveLength(8)
+  })
+
+  it('keeps the filter and the open bands when the history is closed and opened again', async () => {
+    serve(history())
+    renderHistory()
+    const region = await openHistory()
+    fireEvent.click(within(region).getByRole('radio', { name: 'Skipped 6' }))
+    fireEvent.click(within(region).getByRole('button', { name: /^3 skipped/ }))
+
+    const toggle = within(region).getByRole('button', { name: /^History/ })
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(within(region).queryByRole('radiogroup')).toBeNull()
+    fireEvent.click(toggle)
+    expect(within(region).getByRole('radio', { name: 'Skipped 6' })).toBeChecked()
+    expect(within(region).getByRole('button', { name: /^3 skipped/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    )
+  })
+
+  // A band is keyed by its oldest run: a newer skip joining it must not close it.
+  it('keeps a band open when a newer skip joins it', async () => {
+    const runs = history()
+    serve(runs)
+    const { client } = renderHistory()
+    const region = await openHistory()
+    fireEvent.click(within(region).getByRole('button', { name: /^3 skipped/ }))
+
+    const newer = scheduledTaskRun({
+      id: 'run-new',
+      status: 'skipped',
+      reason: 'wake-check-idle',
+      firedAt: BASE + 200 * MINUTE,
+      nominalAt: BASE + 200 * MINUTE,
+    })
+    // Put it between the Started run and the band, as the Host lists a later firing.
+    client.setQueryData(scheduledTasksQueryKeys.runs('task-1'), [runs[0], newer, ...runs.slice(1)])
+    const band = await within(region).findByRole('button', { name: /^4 skipped · Nothing to do/ })
+    expect(band).toHaveAttribute('aria-expanded', 'true')
+  })
+
+  it('says the counts cover the latest runs when the Host listed a full page', async () => {
+    sequence = 0
+    serve(Array.from({ length: SCHEDULED_TASK_RUN_PAGE_LIMIT }, () => run('started')))
+    renderHistory()
+
+    const toggle = await screen.findByRole('button', { name: /^History/ })
+    expect(toggle).toHaveTextContent('History · latest 100 runs · 100 started')
+  })
+
+  it('keeps keyboard focus in the list when Show older runs out', async () => {
+    sequence = 0
+    serve(Array.from({ length: 10 }, () => run('started')))
+    renderHistory()
+    const region = await openHistory()
+
+    fireEvent.click(within(region).getByRole('button', { name: /^Show older/ }))
+    expect(within(region).getByLabelText('Scheduled task runs')).toHaveFocus()
   })
 
   it('opens the Session a run started', async () => {

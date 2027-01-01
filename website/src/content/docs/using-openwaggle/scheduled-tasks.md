@@ -106,7 +106,7 @@ The history opens collapsed, as one line with counts, such as **History · 14 ru
 
 Two or more skipped runs in a row with the same reason fold into one line, such as **5 skipped · Nothing to do · 8:30:02 AM – 10:30:01 AM GMT+1**. Select it to see each run, or select **Unfold all** to open every one. A started run, a failed run and a failed wake check never fold, and runs with different reasons never share a line.
 
-Filter the list with **All**, **Started**, **Failed** or **Skipped**. Each shows its count. The list shows 8 entries at a time, and **Show older** adds 8 more. A folded line counts as one entry. Each task opens collapsed again, with **All** selected, and OpenWaggle does not remember your filter.
+Filter the list with **All**, **Started**, **Failed** or **Skipped**. Each shows its count. The list shows 8 entries at a time, and **Show older** adds 8 more. A folded line counts as one entry. The history and its counts cover a task's latest 100 runs. When it holds that many, the line says **latest 100 runs**. Each task opens collapsed again, with **All** selected, and OpenWaggle does not remember your filter.
 
 A Heartbeat with a wake check leads with its last check, such as **Last check 07:04 · nothing to do · next 07:34**, and its Session Summary row says **Nothing to do**. Each Heartbeat run in the history shows its outcome, and whether the agent reported it or OpenWaggle worked it out.
 
