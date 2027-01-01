@@ -66,6 +66,7 @@ export function DiffScopeTabs({
         variant="unstyled"
         type="button"
         aria-pressed={selection.kind === 'all'}
+        title="Branch commits, uncommitted changes and new files"
         onClick={() => onSelectScope('all')}
         className={tabClass(selection.kind === 'all')}
       >
@@ -75,6 +76,7 @@ export function DiffScopeTabs({
         variant="unstyled"
         type="button"
         aria-pressed={selection.kind === 'unstaged'}
+        title="Uncommitted changes and new files"
         onClick={() => onSelectScope('unstaged')}
         className={tabClass(selection.kind === 'unstaged')}
       >
@@ -84,6 +86,7 @@ export function DiffScopeTabs({
         variant="unstyled"
         type="button"
         aria-pressed={selection.kind === 'branch'}
+        title="Commits on this branch since its base"
         onClick={() => onSelectScope('branch')}
         className={tabClass(selection.kind === 'branch')}
       >

@@ -8,12 +8,16 @@ export interface ReviewAnnotationMetadata {
    * 'draft': open new-comment composer;
    * 'pending': saved agent review comment;
    * 'thread': existing remote PR/MR review thread;
-   * 'pr-draft': Host-persisted PR/MR draft comment.
+   * 'pr-draft': Host-persisted PR/MR draft comment;
+   * 'hunk-actions': Stage / Unstage / Revert bar of one section.
    */
-  readonly kind: 'draft' | 'pending' | 'thread' | 'pr-draft'
+  readonly kind: 'draft' | 'pending' | 'thread' | 'pr-draft' | 'hunk-actions'
   readonly filePath: string
   readonly commentId?: string
   readonly threadId?: string
+  readonly hunkIndex?: number
+  /** What the bar offers, so a change of staged state re-renders it. */
+  readonly hunkActionsKey?: string
 }
 
 export type ReviewAnnotation = DiffLineAnnotation<ReviewAnnotationMetadata>
@@ -177,7 +181,7 @@ function versionFor(
   const annotationSignature = annotations
     .map(
       (a) =>
-        `${a.side}:${String(a.lineNumber)}:${a.metadata.kind}:${a.metadata.commentId ?? a.metadata.threadId ?? ''}`,
+        `${a.side}:${String(a.lineNumber)}:${a.metadata.kind}:${a.metadata.commentId ?? a.metadata.threadId ?? `${String(a.metadata.hunkIndex ?? '')}${a.metadata.hunkActionsKey ?? ''}`}`,
     )
     .join('|')
   return Number.parseInt(

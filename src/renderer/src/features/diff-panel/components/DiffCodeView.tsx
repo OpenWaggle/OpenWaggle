@@ -9,17 +9,21 @@ import {
   type DiffFileNavigation,
   usePreparedDiffFileNavigation,
 } from '@/features/diff-panel/hooks/usePreparedDiffFileNavigation'
-import { useForwardedHunkActions } from '@/features/diff-panel/hooks/useForwardedHunkActions'
 import { useProgressiveCodeViewItems } from '@/features/diff-panel/hooks/useProgressiveCodeViewItems'
-import { uncountedSidesKey } from '@/features/diff-panel/lib/card-header-counts'
+import {
+  cardHeaderCountsArranger,
+  uncountedSidesKey,
+} from '@/features/diff-panel/lib/card-header-counts'
 import {
   codeViewItemId,
   type ReviewAnnotationMetadata,
 } from '@/features/diff-panel/lib/code-view-items'
 import {
-  diffCardPostRenderer,
+  buildHunkActionAnnotations,
+  hunkActionsSignature,
   type LocalHunkActionHandlers,
-} from '@/features/diff-panel/lib/hunk-actions-post-render'
+  mergeAnnotationsByPath,
+} from '@/features/diff-panel/lib/hunk-actions'
 import { buildAnnotationsByPath } from '@/features/diff-panel/lib/review-annotations'
 import type { ReviewCommentWithSnippet } from '@/features/diff-panel/lib/review-comment-payload'
 import type { ReviewCommentLocation } from '@/features/diff-panel/state/review-store'
@@ -113,32 +117,13 @@ interface DiffCodeViewProps {
 
 const CODE_VIEW_LAYOUT = { paddingTop: 10, paddingBottom: 10, gap: 10 } as const
 
-function hunkActionsVisualKey(
-  shownFiles: readonly GitFileDiff[],
-  hunkActions: LocalHunkActionHandlers | null | undefined,
-) {
-  if (!hunkActions) return ''
-  const disabled = hunkActions.disabledReason ?? ''
-  const perFile = shownFiles
-    .map(
-      (file) =>
-        `${file.path}:${hunkActions.canStageFile(file.path) ? '1' : '0'}${hunkActions.canUnstageFile(file.path) ? '1' : '0'}${hunkActions.canRevertFile(file.path) ? '1' : '0'}`,
-    )
-    .join('|')
-  return `${disabled}#${perFile}`
-}
-
 function useDiffCodeViewOptions(
   viewOptions: DiffViewOptions,
   shownFiles: readonly GitFileDiff[],
-  cardControls: DiffCodeViewCardControls | undefined,
   lineSelection: boolean,
   fileHeaders: boolean,
 ) {
   const uncountedKey = uncountedSidesKey(shownFiles)
-  const hunkActions = cardControls?.hunkActions ?? null
-  const forwardedHunkActions = useForwardedHunkActions(hunkActions)
-  const hunkKey = hunkActionsVisualKey(shownFiles, hunkActions)
   const { syntaxTheme, diffView, wrapLines } = viewOptions
 
   return useMemo(
@@ -150,36 +135,48 @@ function useDiffCodeViewOptions(
       enableLineSelection: lineSelection,
       disableFileHeader: !fileHeaders,
       layout: CODE_VIEW_LAYOUT,
-      // `hunkKey` is in the dependencies on purpose: it is what the cards' action buttons show, and
-      // a new options object is what makes Pierre draw them again.
-      onPostRender: diffCardPostRenderer(uncountedKey, forwardedHunkActions),
+      onPostRender: cardHeaderCountsArranger(uncountedKey),
     }),
-    [
-      syntaxTheme,
-      diffView,
-      wrapLines,
-      uncountedKey,
-      forwardedHunkActions,
-      hunkKey,
-      lineSelection,
-      fileHeaders,
-    ],
+    [syntaxTheme, diffView, wrapLines, uncountedKey, lineSelection, fileHeaders],
   )
 }
 
 function useScrollToDiffLine(
   viewerRef: RefObject<CodeViewHandle<ReviewAnnotationMetadata, undefined> | null>,
-  target: DiffLineScrollTarget | null,
+  target: DiffLineScrollTarget | null | undefined,
   preparedPaths: ReadonlySet<string>,
 ) {
   useEffect(() => {
-    if (target === null || !preparedPaths.has(target.filePath)) return
+    if (!target || !preparedPaths.has(target.filePath)) return
     viewerRef.current?.scrollTo({
       type: 'line',
       id: codeViewItemId(target.filePath),
       lineNumber: target.lineNumber,
     })
   }, [viewerRef, target, preparedPaths])
+}
+
+/** Comment, thread and section-bar rows per file; the bars follow what `hunkActions` offers. */
+function useDiffAnnotations(
+  review: DiffCodeViewReview,
+  files: readonly GitFileDiff[],
+  hunkActions: LocalHunkActionHandlers | null | undefined,
+) {
+  const remote = review.remote
+  const hunkSignature = hunkActions ? hunkActionsSignature(files, hunkActions) : ''
+  return useMemo(
+    () =>
+      mergeAnnotationsByPath(
+        buildAnnotationsByPath(
+          review.comments,
+          review.activeCommentLocation,
+          remote?.threads,
+          remote?.draftComments,
+        ),
+        buildHunkActionAnnotations(files, hunkSignature),
+      ),
+    [review.comments, review.activeCommentLocation, remote, files, hunkSignature],
+  )
 }
 
 export function DiffCodeView({
@@ -196,17 +193,8 @@ export function DiffCodeView({
   fileHeaders = true,
 }: DiffCodeViewProps) {
   const viewerRef = useRef<CodeViewHandle<ReviewAnnotationMetadata, undefined>>(null)
-  const remote = review.remote
-  const annotationsByPath = useMemo(
-    () =>
-      buildAnnotationsByPath(
-        review.comments,
-        review.activeCommentLocation,
-        remote?.threads,
-        remote?.draftComments,
-      ),
-    [review.comments, review.activeCommentLocation, remote],
-  )
+  const hunkActions = cardControls?.hunkActions
+  const annotationsByPath = useDiffAnnotations(review, files, hunkActions)
   const {
     items,
     preparedPaths,
@@ -229,21 +217,15 @@ export function DiffCodeView({
   )
   const uncountedNavigation = fileNavigation ?? cardControls?.fileNavigation ?? null
   usePreparedDiffFileNavigation(viewerRef, uncountedNavigation, preparedPaths)
-  useScrollToDiffLine(viewerRef, cardControls?.lineScrollTarget ?? null, preparedPaths)
+  useScrollToDiffLine(viewerRef, cardControls?.lineScrollTarget, preparedPaths)
 
-  const options = useDiffCodeViewOptions(
-    viewOptions,
-    shownFiles,
-    cardControls,
-    lineSelection,
-    fileHeaders,
-  )
+  const options = useDiffCodeViewOptions(viewOptions, shownFiles, lineSelection, fileHeaders)
   const renderAnnotation = useCallback(
     (...[annotation, , item]: CodeViewAnnotationArgs<ReviewAnnotationMetadata>) =>
       annotation.metadata === undefined
         ? null
-        : renderDiffAnnotation(annotation.metadata, item, review, patchByPath),
-    [review, patchByPath],
+        : renderDiffAnnotation(annotation.metadata, item, review, patchByPath, hunkActions),
+    [review, patchByPath, hunkActions],
   )
   const headerSlots = useDiffCardHeaderSlots(shownFiles, cardControls)
   const effectiveLoadError = loadError ?? preparationError

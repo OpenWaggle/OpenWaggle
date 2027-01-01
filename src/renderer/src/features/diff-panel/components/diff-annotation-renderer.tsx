@@ -5,6 +5,8 @@ import type { CSSProperties } from 'react'
 import type { ReviewAnnotationMetadata } from '@/features/diff-panel/lib/code-view-items'
 import { Button } from '@/shared/ui/Button'
 import type { DiffCodeViewReview } from './DiffCodeView'
+import type { LocalHunkActionHandlers } from '../lib/hunk-actions'
+import { HunkActionsBar } from './HunkActionsBar'
 import { InlineComment } from './InlineComment'
 import { InlineReviewThread } from './InlineReviewThread'
 import { PendingComment } from './PendingComment'
@@ -113,7 +115,17 @@ export function renderDiffAnnotation(
   item: CodeViewItem<ReviewAnnotationMetadata>,
   review: DiffCodeViewReview,
   patchByPath: ReadonlyMap<string, string>,
+  hunkActions?: LocalHunkActionHandlers | null,
 ) {
+  if (metadata.kind === 'hunk-actions') {
+    return !hunkActions || metadata.hunkIndex === undefined ? null : (
+      <HunkActionsBar
+        filePath={metadata.filePath}
+        hunkIndex={metadata.hunkIndex}
+        hunkActions={hunkActions}
+      />
+    )
+  }
   if (metadata.kind === 'thread') return renderThreadAnnotation(review, metadata.threadId)
   if (review.renderAnnotation !== undefined) return review.renderAnnotation(metadata)
   if (metadata.kind === 'pr-draft') return renderPrDraftAnnotation(review, metadata.commentId)

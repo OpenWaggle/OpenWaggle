@@ -4,7 +4,7 @@ import type { DiffCardLocalFileHandlers } from '../components/DiffCardHeaderCont
 import type { DiffReviewBodyExtras } from '../components/DiffReviewBody'
 import { extractSingleHunkPatch } from '../lib/diff-filters'
 import { changeRequestShortNoun } from '../lib/inline-thread-helpers'
-import type { LocalHunkActionHandlers } from '../lib/hunk-actions-post-render'
+import type { LocalHunkActionHandlers } from '../lib/hunk-actions'
 import type { DiffScopeSelection } from '../state/diff-scope-store'
 import type { useBaseRefChoices } from './useBaseRefChoices'
 import type { useDiffGitWorkflow } from './useDiffGitWorkflow'
