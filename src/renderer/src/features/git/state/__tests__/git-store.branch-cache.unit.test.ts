@@ -74,6 +74,44 @@ describe('The per-repository branch list cache', () => {
     expect(useGitStore.getState().branches?.currentBranch).toBe('slot')
   })
 
+  it("caches a repository's newest list even when a read of another one was sent after it", async () => {
+    const cloned = RepositoryPath('/repo-cloned')
+    const other = RepositoryPath('/repo-other')
+    const clonedRead = deferred<GitBranchListResult>()
+    apiMock.listGitBranches
+      .mockReturnValueOnce(clonedRead.promise)
+      .mockResolvedValueOnce(makeBranchList({ currentBranch: 'other-branch' }))
+
+    const first = useGitStore.getState().refreshBranches(cloned)
+    await useGitStore.getState().refreshBranches(other)
+    clonedRead.resolve(makeBranchList({ currentBranch: 'main' }))
+    await first
+
+    expect(cachedList(cloned)?.currentBranch).toBe('main')
+    expect(useGitStore.getState()).toMatchObject({
+      branchesRepositoryPath: other,
+      branches: { currentBranch: 'other-branch' },
+    })
+  })
+
+  it('does not let an older read of a repository replace its newer list in the cache', async () => {
+    const repository = RepositoryPath('/repo-twice')
+    const other = RepositoryPath('/repo-elsewhere')
+    const older = deferred<GitBranchListResult>()
+    apiMock.listGitBranches
+      .mockReturnValueOnce(older.promise)
+      .mockResolvedValueOnce(makeBranchList({ currentBranch: 'newer' }))
+      .mockResolvedValueOnce(makeBranchList({ currentBranch: 'elsewhere' }))
+
+    const first = useGitStore.getState().refreshBranches(repository)
+    await useGitStore.getState().refreshBranches(repository)
+    await useGitStore.getState().refreshBranches(other)
+    older.resolve(makeBranchList({ currentBranch: 'HEAD-half-cloned' }))
+    await first
+
+    expect(cachedList(repository)?.currentBranch).toBe('newer')
+  })
+
   it('caches nothing for a failed read ahead, and the next one reads again', async () => {
     const repository = RepositoryPath('/repo-failed')
     const failed = deferred<GitBranchListResult>()
