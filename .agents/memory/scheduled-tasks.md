@@ -39,3 +39,7 @@ A Heartbeat into a Chat records no project. Moving the Chat sets `scheduled_task
 ## Testing several firings of one task
 
 - `runOfSessionRun` and `lastStartedRun` break `fired_at` ties with `id DESC`; the Heartbeat test helper `recordSessionRun` (`scheduled-task-heartbeat.test-support.ts`) does not, so a test that fires one task several times gives each firing its own millisecond (two firings in one millisecond made the outcome test flake).
+
+## Run history (renderer)
+
+- `ScheduledTaskRunHistory` starts collapsed (one summary line with counts, the failed count in the error colour) and resets for each task: it is keyed by `taskId` and keeps its state in the component, with nothing persisted. Folding lives in `lib/run-history.ts`: 2 or more consecutive Skipped runs with one reason fold into a streak, never `wake-check-failed`, Started or Failed. Fold before filtering, so a band never spans a run the filter hides. A streak is keyed by its oldest run, so a newer skip leaves an open band open. "Show older" adds `RUN_HISTORY_PAGE_SIZE` (8) entries, a streak counting as one.
