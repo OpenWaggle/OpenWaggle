@@ -1,10 +1,10 @@
-import { ATTACHMENT } from '@shared/constants/resource-limits'
 import type { SessionResource } from '@shared/types/session-resource'
 import * as Effect from 'effect/Effect'
 import { SessionResourceImageValidator } from '../ports/session-resource-image-validator'
 import type { SessionResourceRepositoryShape } from '../ports/session-resource-repository'
 import type { SessionResourceStoreShape } from '../ports/session-resource-store'
 import type { CaptureAttachmentInput } from './session-resource-capture-attachment'
+import { maxCapturedAttachmentBytes } from './session-resource-capture-attachment-limit'
 import {
   inspectManagedCopy,
   occurrence,
@@ -46,7 +46,7 @@ export function repairManagedAttachment(
         sourcePath: input.attachment.path,
         expectedSizeBytes: input.attachment.sizeBytes,
         ...(sha256 === undefined ? {} : { expectedSha256: sha256 }),
-        maxSizeBytes: ATTACHMENT.MAX_SIZE_BYTES,
+        maxSizeBytes: maxCapturedAttachmentBytes(input.attachment),
       })
       .pipe(Effect.option)
     if (stored._tag === 'None') {
