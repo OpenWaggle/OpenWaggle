@@ -1,0 +1,126 @@
+import { mkdtemp, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import {
+  type ChangeRequestOutcome,
+  NO_CHANGE_REQUEST_CAPABILITIES,
+} from '@shared/types/change-request-driver'
+import type { CreatedRepository, RepositoryOwner } from '@shared/types/repository-publish'
+import { vi } from 'vitest'
+import { runGit } from '../../adapters/git/run-git'
+import type { ChangeRequestDriver } from '../../ports/change-request-driver'
+import type { ChangeRequestPageBackend } from '../../services/source-control/change-request-page-backend'
+import { createChangeRequestService } from '../../services/source-control/change-request-service'
+import { memoryAccess } from '../../services/source-control/__tests__/source-control-settings-memory'
+
+export async function makeTempDir(tempDirs: string[], prefix: string) {
+  const dir = await mkdtemp(path.join(tmpdir(), prefix))
+  tempDirs.push(dir)
+  return dir
+}
+
+export async function initLocalGitRepo(
+  dir: string,
+  options: { readonly withCommit?: boolean } = {},
+) {
+  await runGit(dir, ['init', '-b', 'main'])
+  await runGit(dir, ['config', 'user.email', 'mona@example.test'])
+  await runGit(dir, ['config', 'user.name', 'Mona'])
+  if (options.withCommit !== false) {
+    await writeFile(path.join(dir, 'README.md'), '# Widgets\n', 'utf8')
+    await runGit(dir, ['add', 'README.md'])
+    await runGit(dir, ['commit', '-m', 'init'])
+  }
+}
+
+export async function makeBareGitRemote(tempDirs: string[]) {
+  const dir = await makeTempDir(tempDirs, 'ow-publish-bare-')
+  await runGit(dir, ['init', '--bare'])
+  return dir
+}
+
+function settingsAccess() {
+  return memoryAccess({ sourceControlHostProviders: { 'gitlab.example.test': 'gitlab' } }).access
+}
+
+export function makeFakePublishDriver(input: {
+  readonly id: 'github' | 'gitlab' | 'tanstack-source'
+  readonly createRepository?: boolean
+  readonly owners?: () => Promise<ChangeRequestOutcome<readonly RepositoryOwner[]>>
+  readonly create?: () => Promise<ChangeRequestOutcome<CreatedRepository>>
+}) {
+  const capabilities = {
+    ...NO_CHANGE_REQUEST_CAPABILITIES,
+    createRepository: input.createRepository ?? true,
+  }
+  const notImplemented = async () => ({
+    ok: false as const,
+    code: 'unsupported' as const,
+    message: 'unused',
+  })
+  const driver: ChangeRequestDriver = {
+    id: input.id,
+    capabilities,
+    viewer: notImplemented,
+    list: notImplemented,
+    summary: notImplemented,
+    detail: notImplemented,
+    ...(capabilities.createRepository
+      ? {
+          listRepositoryOwners:
+            input.owners ??
+            (async () => ({
+              ok: true as const,
+              value: [{ login: 'mona', label: 'mona', kind: 'personal' as const }],
+            })),
+          createRepository:
+            input.create ??
+            (async () => ({
+              ok: false as const,
+              code: 'unknown' as const,
+              message: 'not configured',
+            })),
+        }
+      : {}),
+  }
+  return driver
+}
+
+export function makeFakePublishBackend(
+  drivers: readonly ChangeRequestDriver[],
+  hosts: readonly {
+    readonly provider: 'github' | 'gitlab' | 'tanstack-source'
+    readonly host: string
+  }[],
+) {
+  const service = createChangeRequestService({ drivers, ttlMs: 0 })
+  const backend: ChangeRequestPageBackend = {
+    service: () => ({
+      list: service.list,
+      summary: service.summary,
+      detail: service.detail,
+      checks: service.checks,
+      activity: service.activity,
+      checkLogs: service.checkLogs,
+      viewer: service.viewer,
+      findForBranch: service.findForBranch,
+      findForForkHead: service.findForForkHead,
+      forkParent: service.forkParent,
+      create: service.create,
+      runAction: service.runAction,
+      invalidateAll: service.invalidateAll,
+      holdLiveEvents: service.holdLiveEvents,
+      readsWithoutCheckout: service.readsWithoutCheckout,
+      ready: async () => ({ ok: true as const, value: null }),
+      use: (run) => run(service),
+      onRead: service.onRead,
+      onAnyChange: service.onAnyChange,
+    }),
+    access: settingsAccess,
+    hosts: async () => hosts,
+    projects: async () => [],
+    projectOf: async () => null,
+    forgetProject: vi.fn(),
+  }
+  return backend
+}

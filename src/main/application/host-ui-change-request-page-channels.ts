@@ -7,6 +7,10 @@ import {
   HOST_UI_REVISION_43_REPOSITORY_CLONE_CHANNELS,
   type HostUiRepositoryCloneChannel,
 } from '@shared/types/host-ui-revision-43'
+import {
+  HOST_UI_REVISION_44_REPOSITORY_PUBLISH_CHANNELS,
+  type HostUiRepositoryPublishChannel,
+} from '@shared/types/host-ui-revision-44'
 import * as Effect from 'effect/Effect'
 import {
   LIVE_PULL_REQUEST_TOOL_BACKEND,
@@ -14,6 +18,8 @@ import {
 } from '../adapters/pi/pull-request-tools/pull-request-tools-extension'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { createLogger } from '../logger'
+import { pushCurrentBranch } from '../services/git/push-service'
+import { gitPushSignIn } from '../services/source-control/git-host-sign-in'
 import { connectedChangeRequestHosts } from '../services/source-control/source-control-hosts-list'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
 import type { ChangeRequestPageReadChannel } from './change-request-page-channels'
@@ -29,10 +35,14 @@ let pullRequestToolsLoaded = false
 
 export function isHostUiChangeRequestPageChannel(
   channel: HostBackedGuiChannel,
-): channel is HostUiChangeRequestPageChannel | HostUiRepositoryCloneChannel {
+): channel is
+  | HostUiChangeRequestPageChannel
+  | HostUiRepositoryCloneChannel
+  | HostUiRepositoryPublishChannel {
   return (
     HOST_UI_REVISION_41_CHANGE_REQUEST_PAGE_CHANNELS.some((candidate) => candidate === channel) ||
-    HOST_UI_REVISION_43_REPOSITORY_CLONE_CHANNELS.some((candidate) => candidate === channel)
+    HOST_UI_REVISION_43_REPOSITORY_CLONE_CHANNELS.some((candidate) => candidate === channel) ||
+    HOST_UI_REVISION_44_REPOSITORY_PUBLISH_CHANNELS.some((candidate) => candidate === channel)
   )
 }
 
@@ -68,7 +78,10 @@ function unavailable(channel: string, cause: unknown) {
 
 /** Runs a page channel in the module. One that cannot load fails the call, logged with why. */
 export function dispatchHostUiChangeRequestPageOperation(
-  channel: HostUiChangeRequestPageChannel | HostUiRepositoryCloneChannel,
+  channel:
+    | HostUiChangeRequestPageChannel
+    | HostUiRepositoryCloneChannel
+    | HostUiRepositoryPublishChannel,
   args: readonly unknown[],
 ) {
   // Reconnect hydration asks for active clones; if the lazy module never loaded, none can be active.
@@ -78,7 +91,13 @@ export function dispatchHostUiChangeRequestPageOperation(
   return Effect.gen(function* () {
     const { api, cause } = yield* loadChangeRequestPageModule
     if (api === null) return yield* unavailable(channel, cause)
-    return yield* api.runChangeRequestPageChannel(channel, args, LIVE_PULL_REQUEST_TOOL_BACKEND)
+    return yield* api.runChangeRequestPageChannel(
+      channel,
+      args,
+      LIVE_PULL_REQUEST_TOOL_BACKEND,
+      (projectPath, remoteName) =>
+        pushCurrentBranch(projectPath, remoteName, undefined, gitPushSignIn),
+    )
   })
 }
 

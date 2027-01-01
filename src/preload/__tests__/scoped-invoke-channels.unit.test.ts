@@ -31,6 +31,7 @@ describe('scoped preload channels', () => {
     ['listMemoryNotes', 'memory:list-notes'],
     ['listAgentDefinitionDisplay', 'agent-definitions:list-display'],
     ['chooseExtensionFolder', 'extensions:choose-folder'],
+    ['getSourceControlHosts', 'source-control:hosts'],
   ] as const)(
     '%s invokes the full channel %s its scoped prefix builds',
     async (method, channel) => {

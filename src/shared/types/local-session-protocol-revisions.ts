@@ -1,4 +1,6 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 45 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 46 as const
+/** Publishing a local repository to a host (`host-ui-revision-46.ts` says what a revision-45 Host lacks). */
+export const LOCAL_SESSION_REPOSITORY_PUBLISH_REVISION = 46 as const
 /** Background clones from a host picker or URL (`host-ui-revision-45.ts` says what a revision-44 Host lacks). */
 export const LOCAL_SESSION_BACKGROUND_CLONE_REVISION = 45 as const
 /** Favorite projects and Project use (`host-ui-revision-44.ts` says what a revision-43 Host lacks). */
@@ -295,6 +297,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * revision-43 app that finds an older Host waits for it to drain (`host_upgrade_pending`).
  * Revision 44 adds Favorite projects and Project use; `host-ui-revision-44.ts` explains it.
  * Revision 45 adds background repository cloning (#702); `host-ui-revision-45.ts` explains it.
+ * Revision 46 adds publishing a local repository (#702); `host-ui-revision-46.ts` explains it.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

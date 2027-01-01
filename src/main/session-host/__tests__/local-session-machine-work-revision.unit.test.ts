@@ -51,9 +51,10 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     // Revision 36 added refusal messages, 37 Memory, 38 kept worktrees, 39 extension installs,
     // report wake and Parallel Waggle, 40 Memory providers, 41 the Pull requests page, the
     // usage-limit resume and the Session Host restart, 42 Issues, 43 repository cloning, 44
-    // Favorite projects, and 45 background repository cloning; all keep machine work.
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(45)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([45])
+    // Favorite projects, 45 background repository cloning, and 46 repository publishing; all keep
+    // machine work.
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(46)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([46])
     // Revision 34 shipped in beta.53 as the run-start model revision and keeps that meaning.
     expect(LOCAL_SESSION_RUN_START_MODEL_REVISION).toBe(34)
   })

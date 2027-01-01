@@ -48,6 +48,8 @@ export const PULL_REQUEST_TOOLS_PEER_SOURCES = [
   'src/main/services/git/mutation-lock.ts',
   'src/main/services/git/primary-remote.ts',
   'src/main/services/git/repository-root.ts',
+  'src/main/services/git/vcs-status-cache.ts',
+  'src/main/services/git-status-cache.ts',
   'src/main/services/settings-service.ts',
   'src/main/services/source-control/change-request-provider.ts',
   'src/main/services/source-control/issue-tracker-service-runtime.ts',

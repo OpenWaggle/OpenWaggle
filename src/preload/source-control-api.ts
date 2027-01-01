@@ -1,11 +1,14 @@
-import { invoke } from './electron-transport'
+import { scopedInvoke } from './electron-transport'
+
+const sourceControl = scopedInvoke('source-control:')
 
 /** Source control setup (ADR 0048) and the token saved per host (ADR 0098), in the Session Host. */
 export const sourceControlApi = {
-  getSourceControlHosts: invoke('source-control:hosts'),
-  getChangeRequestOpenDestination: invoke('source-control:open-destination'),
-  configureSourceControl: invoke('source-control:configure'),
-  saveSourceControlHostToken: invoke('source-control:save-host-token'),
-  removeSourceControlHostToken: invoke('source-control:remove-host-token'),
-  refreshSourceControlStatus: invoke('source-control:refresh-status'),
+  getSourceControlHosts: sourceControl('hosts'),
+  getChangeRequestOpenDestination: sourceControl('open-destination'),
+  configureSourceControl: sourceControl('configure'),
+  saveSourceControlHostToken: sourceControl('save-host-token'),
+  removeSourceControlHostToken: sourceControl('remove-host-token'),
+  refreshSourceControlStatus: sourceControl('refresh-status'),
+  publishRepository: sourceControl('publish-repository'),
 }

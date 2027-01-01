@@ -64,6 +64,8 @@ import { gitHostCredentialEnvironment } from '../../../services/git/git-host-cre
 import { runWithGitNetworkLock, withGitMutationLock } from '../../../services/git/mutation-lock'
 import { listGitRemotes } from '../../../services/git/primary-remote'
 import { englishGitMessages } from '../../../services/git/repository-root'
+import { invalidateVcsStatus } from '../../../services/git/vcs-status-cache'
+import { invalidateGitStatusCache } from '../../../services/git-status-cache'
 import { SettingsService } from '../../../services/settings-service'
 import {
   gitSignInFor,
@@ -178,6 +180,8 @@ export const PULL_REQUEST_TOOLS_SOURCE_PEERS: PullRequestToolsSourcePeers = {
   'src/main/services/git/mutation-lock.ts': { runWithGitNetworkLock, withGitMutationLock },
   'src/main/services/git/primary-remote.ts': { listGitRemotes },
   'src/main/services/git/repository-root.ts': STANDALONE ? {} : { englishGitMessages },
+  'src/main/services/git/vcs-status-cache.ts': STANDALONE ? {} : { invalidateVcsStatus },
+  'src/main/services/git-status-cache.ts': STANDALONE ? {} : { invalidateGitStatusCache },
   'src/main/services/settings-service.ts': STANDALONE ? {} : { SettingsService },
   'src/main/services/source-control/change-request-provider.ts': {
     ...(STANDALONE ? {} : { gitSignInFor }),
