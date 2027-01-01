@@ -98,11 +98,11 @@
       "quantum": 1024
     },
     "renderer.assets.files": {
-      "value": 572,
+      "value": 576,
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 21954560,
+      "value": 22020096,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {

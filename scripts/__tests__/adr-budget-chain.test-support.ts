@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { CLONE_BUDGET_STEPS } from './adr-budget-chain-clone.test-support.ts'
+import { BUDGET_STEPS_WITH_PUBLISH } from './adr-budget-chain-publish.test-support.ts'
 
 /** The budget chain of the newest ADRs of `adr-0089-facts`: its ADRs and the changes between them. */
 const ROOT = path.resolve(import.meta.dirname, '..', '..')
@@ -299,4 +299,4 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'main.startup.modules', from: 5_472, to: 5_488 },
   { name: 'renderer.assets.files', from: 568, to: 572 },
   { name: 'renderer.assets.bytes', from: 21_889_024, to: 21_954_560 },
-].concat(CLONE_BUDGET_STEPS)
+].concat(BUDGET_STEPS_WITH_PUBLISH)
