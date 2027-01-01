@@ -123,6 +123,15 @@ export async function readGithubHostIssues(session: GithubSession, input: IssueH
  * any failure answers an empty list, never a failed detail.
  */
 async function readGithubIssueFixedBy(session: GithubSession, target: IssueTarget) {
+  try {
+    return await queryGithubIssueFixedBy(session, target)
+  } catch {
+    // Started beside the detail read and maybe never awaited: a throw must not escape.
+    return []
+  }
+}
+
+async function queryGithubIssueFixedBy(session: GithubSession, target: IssueTarget) {
   const reply = await session.query({
     name: 'IssueFixedBy',
     query: `query IssueFixedBy($owner: String!, $name: String!, $number: Int!) {

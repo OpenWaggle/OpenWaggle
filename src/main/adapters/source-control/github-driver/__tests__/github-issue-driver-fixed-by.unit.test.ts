@@ -137,4 +137,25 @@ describe('GitHub issue detail "Fixed by"', () => {
     expect(detail.ok && detail.value.body).toBe('Full body')
     expect(detail.ok && Object.hasOwn(detail.value, 'fixedBy')).toBe(false)
   })
+
+  it('starts the second query with the detail read, and a throw of it fails nothing', async () => {
+    const order: string[] = []
+    const session = fakeSession(async ({ name }) => {
+      order.push(name)
+      if (name === 'IssueFixedBy') throw new Error('socket closed')
+      return { ok: true as const, value: { repository: { issue: detailNode } } }
+    })
+    const detail = await readGithubIssueDetail(session, TARGET)
+    expect(order).toEqual(['IssueFixedBy', 'IssueDetail'])
+    expect(detail.ok && detail.value.body).toBe('Full body')
+  })
+
+  it('returns a missing issue as it is while the second query throws', async () => {
+    const session = fakeSession(async ({ name }) => {
+      if (name === 'IssueFixedBy') throw new Error('socket closed')
+      return { ok: true as const, value: { repository: { issue: null } } }
+    })
+    const detail = await readGithubIssueDetail(session, TARGET)
+    expect(detail.ok).toBe(false)
+  })
 })

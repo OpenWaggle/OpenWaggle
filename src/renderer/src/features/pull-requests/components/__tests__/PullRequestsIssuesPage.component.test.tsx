@@ -182,6 +182,19 @@ describe('the page’s tabs', () => {
   })
 })
 
+describe('the tab keys', () => {
+  it.each(['metaKey', 'ctrlKey', 'altKey', 'shiftKey'] as const)(
+    'ignore the arrows held with %s',
+    async (modifier) => {
+      await renderPage()
+
+      fireEvent.keyDown(tab(/^Pull requests/), { key: 'ArrowRight', [modifier]: true })
+
+      expect(tab(/^Pull requests/)).toHaveAttribute('aria-selected', 'true')
+    },
+  )
+})
+
 describe('the tab shortcut', () => {
   it('goes to the next tab with Mod+Shift+] and the previous with Mod+Shift+[', async () => {
     await renderPage()
@@ -203,6 +216,16 @@ describe('the tab shortcut', () => {
 
     await waitFor(() => expect(tab(/^Issues/)).toHaveAttribute('aria-selected', 'true'))
     field.remove()
+  })
+
+  it('leaves the chord alone while a native dialog is open', async () => {
+    await renderPage()
+    const dialog = document.createElement('dialog')
+    dialog.setAttribute('open', '')
+    document.body.append(dialog)
+
+    expect(pressChord('BracketRight').defaultPrevented).toBe(false)
+    dialog.remove()
   })
 
   it('leaves the chord alone while a dialog is open', async () => {
