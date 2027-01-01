@@ -67,6 +67,15 @@ function useCloneBannerActions() {
   return { openCloneProject, handleCancel, handleRetry, handleDismiss }
 }
 
+/** A failure is a warning; a cancel the person asked for is neutral, not an error. */
+function CloneEndedIcon({ failed }: { readonly failed: boolean }) {
+  return failed ? (
+    <AlertTriangle className="size-3.5 shrink-0 text-error-text" aria-hidden="true" />
+  ) : (
+    <X className="size-3.5 shrink-0 text-text-tertiary" aria-hidden="true" />
+  )
+}
+
 function CloneCardProgressBar({ clone }: { readonly clone: BackgroundRepositoryCloneSnapshot }) {
   const determinate = clone.percent !== null
   return (
@@ -99,18 +108,13 @@ function SidebarCloneCard({
   const running = isBackgroundCloneRunning(clone.phase)
   const done = clone.phase === 'done'
   const failed = clone.phase === 'failed'
-  const cancelled = clone.phase === 'cancelled'
 
   return (
     <div
       data-qa="sidebar-clone-banner"
       className={cn(
         'space-y-1.5 rounded-lg border px-2.5 py-2 text-xs',
-        failed
-          ? 'border-error/40 bg-bg-tertiary'
-          : cancelled
-            ? 'border-warning/40 bg-bg-tertiary'
-            : 'border-border bg-bg-secondary',
+        failed ? 'border-error/40 bg-bg-tertiary' : 'border-border bg-bg-secondary',
       )}
     >
       <div className="flex items-start justify-between gap-1.5">
@@ -123,10 +127,7 @@ function SidebarCloneCard({
           ) : done ? (
             <CheckCircle2 className="size-3.5 shrink-0 text-success" aria-hidden="true" />
           ) : (
-            <AlertTriangle
-              className={cn('size-3.5 shrink-0', failed ? 'text-error-text' : 'text-warning')}
-              aria-hidden="true"
-            />
+            <CloneEndedIcon failed={failed} />
           )}
           <span className="truncate font-mono font-medium text-text-primary">
             {clone.displayName}
@@ -227,14 +228,10 @@ export function ComposerCloneBanner({ projectPath }: { readonly projectPath: str
   return (
     <div
       data-qa="composer-clone-banner"
-      role={running ? 'status' : 'alert'}
+      role={failed ? 'alert' : 'status'}
       className={cn(
         'mb-2 space-y-2 rounded-lg border px-3 py-2.5 text-xs',
-        failed
-          ? 'border-error/40 bg-bg-tertiary'
-          : !running
-            ? 'border-warning/40 bg-bg-tertiary'
-            : 'border-border bg-bg-secondary',
+        failed ? 'border-error/40 bg-bg-tertiary' : 'border-border bg-bg-secondary',
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -245,10 +242,7 @@ export function ComposerCloneBanner({ projectPath }: { readonly projectPath: str
               aria-hidden="true"
             />
           ) : (
-            <AlertTriangle
-              className={cn('size-3.5 shrink-0', failed ? 'text-error-text' : 'text-warning')}
-              aria-hidden="true"
-            />
+            <CloneEndedIcon failed={failed} />
           )}
           <span className="truncate font-medium text-text-primary">
             {running
