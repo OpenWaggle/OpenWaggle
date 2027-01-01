@@ -112,10 +112,17 @@ function encodeSegment(segment: string) {
   return encodeURIComponent(segment).replace(/%40/gu, '@')
 }
 
-/** `ssh://user@host` with a user name that cannot pass for an ssh option once decoded. */
+/**
+ * A user name OpenSSH can take as a plain word. `%r` in a user's ProxyCommand expands to it, so
+ * shell metacharacters, whitespace, control characters and a leading `-` must never reach ssh
+ * (CVE-2023-51385 is that class on OpenSSH before 9.6).
+ */
+const SAFE_SSH_USER = /^(?!-)[A-Za-z0-9._~-]*$/u
+
+/** The user of `ssh://user@host`, once percent-decoded, is a safe plain word (or absent). */
 function safeSshUser(username: string) {
   try {
-    return !decodeURIComponent(username).startsWith('-')
+    return SAFE_SSH_USER.test(decodeURIComponent(username))
   } catch {
     return false
   }
@@ -150,6 +157,9 @@ function buildParsedResult(input: {
   return okResult
 }
 
+const SSH_USER_REFUSAL =
+  'The SSH user name may only hold letters, digits, and . _ ~ -, and cannot start with "-".'
+
 function validateParsedUrlFields(parsed: URL, transport: 'https' | 'ssh') {
   if (transport === 'https' && (parsed.username !== '' || parsed.password !== '')) {
     return 'Remove embedded credentials from the HTTPS URL before cloning.'
@@ -158,7 +168,7 @@ function validateParsedUrlFields(parsed: URL, transport: 'https' | 'ssh') {
     return 'Remove embedded passwords from the SSH URL before cloning.'
   }
   if (transport === 'ssh' && !safeSshUser(parsed.username)) {
-    return 'The SSH user name cannot start with "-".'
+    return SSH_USER_REFUSAL
   }
   if (parsed.search !== '' || parsed.hash !== '') {
     return 'Remove query parameters or fragments from the clone URL.'
@@ -219,6 +229,7 @@ function validateScpGroups(user: string | undefined, host: string, path: string)
   if (user?.includes(':')) {
     return 'Remove embedded passwords from the SSH URL before cloning.'
   }
+  if (user !== undefined && !SAFE_SSH_USER.test(user)) return SSH_USER_REFUSAL
   if (/^(?:\/\/|-|:)/u.test(path)) return 'Clone URL path is not valid.'
   return null
 }
