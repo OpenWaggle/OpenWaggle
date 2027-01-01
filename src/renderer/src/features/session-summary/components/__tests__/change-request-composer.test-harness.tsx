@@ -120,15 +120,19 @@ export function renderComposer(
   return result
 }
 
-/** Re-renders the mounted composer for another working path, as the same session moved repository. */
-export function rerenderComposerAt(mounted: ComposerRenderResult, workingPath: string) {
+/** Re-renders the mounted composer for another working path or provider of the same session. */
+export function rerenderComposerAt(
+  mounted: ComposerRenderResult,
+  workingPath: string,
+  provider: SourceControlProviderId = 'github',
+) {
   mounted.rerender(
     <QueryWrapper client={mounted.queryClient}>
       <ChangeRequestComposer
         session={SESSION}
         workingPath={WorkingPath(workingPath)}
         gitStatus={GIT_STATUS}
-        vcsStatus={vcsStatus('github', false)}
+        vcsStatus={vcsStatus(provider, false)}
         onClose={mounted.onClose}
         onCompleted={mounted.onCompleted}
       />

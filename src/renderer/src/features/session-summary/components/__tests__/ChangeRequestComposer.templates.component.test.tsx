@@ -287,4 +287,46 @@ describe('ChangeRequestComposer templates and writing conventions', () => {
     expect(screen.queryByText(/Alpha/u)).toBeNull()
     expect(screen.getByLabelText('Description (leave empty to generate)')).toHaveValue('')
   })
+
+  it.each([
+    ['another working path', '/other-project', 'github'],
+    ['another provider on the same path', '/project', 'gitlab'],
+  ] as const)('starts from its own default template for %s', async (_name, path, provider) => {
+    const shared = '.github/PULL_REQUEST_TEMPLATE/shared.md'
+    const first = [
+      {
+        name: 'A default',
+        path: '.github/pull_request_template.md',
+        body: '## A',
+        isDefault: true,
+      },
+      { name: 'Shared', path: shared, body: '## Shared in A' },
+    ]
+    const second = [
+      {
+        name: 'B default',
+        path: '.github/pull_request_template.md',
+        body: '## B',
+        isDefault: true,
+      },
+      { name: 'Shared', path: shared, body: '## Shared in B' },
+    ]
+    preflightChangeRequest
+      .mockResolvedValueOnce(readyPreflight({ templates: first }))
+      .mockResolvedValueOnce(readyPreflight({ templates: second }))
+    const mounted = renderComposer({ isDefaultRef: false })
+    await screen.findByLabelText('Template')
+    fireEvent.change(screen.getByLabelText('Template'), { target: { value: shared } })
+    fireEvent.change(screen.getByLabelText('Description (leave empty to generate)'), {
+      target: { value: 'My notes in A' },
+    })
+
+    rerenderComposerAt(mounted, path, provider)
+
+    await waitFor(() =>
+      expect(screen.getByLabelText('Description (leave empty to generate)')).toHaveValue('## B'),
+    )
+    expect(screen.getByLabelText('Template')).toHaveValue('.github/pull_request_template.md')
+    expect(screen.queryByRole('alert')).toBeNull()
+  })
 })

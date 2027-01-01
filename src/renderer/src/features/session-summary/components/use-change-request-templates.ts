@@ -92,15 +92,33 @@ interface UseChangeRequestTemplatesInput {
   readonly onMutate: () => void
 }
 
+interface UserTemplateState {
+  readonly scope: string
+  readonly edited: string | null
+  readonly choice: string | null
+  readonly pending: string | null
+}
+
 /**
  * Template prefill, the menu's choice, and the confirmation before a choice replaces typed text.
  * `choice` is null until the user picks (or types), and then the default template applies; `''`
  * is None (blank). `edited` is the user's own text, which a template never overwrites unasked.
+ * Choice, text and prompt belong to one scope: a new Session, working path or provider starts
+ * from its own default template, with nothing carried over.
  */
 export function useChangeRequestTemplates(input: UseChangeRequestTemplatesInput) {
-  const [edited, setEdited] = useState<string | null>(null)
-  const [choice, setChoice] = useState<string | null>(null)
-  const [pending, setPending] = useState<string | null>(null)
+  const [stored, setStored] = useState<UserTemplateState>({
+    scope: input.scope,
+    edited: null,
+    choice: null,
+    pending: null,
+  })
+  const user =
+    stored.scope === input.scope
+      ? stored
+      : { scope: input.scope, edited: null, choice: null, pending: null }
+  if (user !== stored) setStored(user)
+  const { edited, choice, pending } = user
   const templates = useLastKnownTemplates(input.templates, input.status, input.scope)
   const active =
     choice === null
@@ -111,9 +129,7 @@ export function useChangeRequestTemplates(input: UseChangeRequestTemplatesInput)
 
   function apply(path: string | null, text: string | null) {
     input.onMutate()
-    setPending(null)
-    setChoice(path)
-    setEdited(text)
+    setStored({ ...user, pending: null, choice: path, edited: text })
   }
 
   return {
@@ -128,13 +144,13 @@ export function useChangeRequestTemplates(input: UseChangeRequestTemplatesInput)
       pendingTemplateReplaceLabel: pendingLabel(templates, pending),
       onSelectTemplate: (path: string) => {
         if (input.locked || path === selectedTemplatePath) return
-        if (hasManualEdits) setPending(path)
+        if (hasManualEdits) setStored({ ...user, pending: path })
         else apply(path, null)
       },
       onConfirmTemplateReplace: () => {
         if (!input.locked && pending !== null) apply(pending, null)
       },
-      onCancelTemplateReplace: () => setPending(null),
+      onCancelTemplateReplace: () => setStored({ ...user, pending: null }),
     },
   }
 }
