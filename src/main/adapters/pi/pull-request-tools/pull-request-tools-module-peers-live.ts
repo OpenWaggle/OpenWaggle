@@ -64,10 +64,7 @@ import { gitHostCredentialEnvironment } from '../../../services/git/git-host-cre
 import { runWithGitNetworkLock, withGitMutationLock } from '../../../services/git/mutation-lock'
 import { englishGitMessages } from '../../../services/git/repository-root'
 import { SettingsService } from '../../../services/settings-service'
-import {
-  gitSignInFor,
-  resolveSourceControlRepository,
-} from '../../../services/source-control/change-request-provider'
+import { gitSignInFor } from '../../../services/source-control/change-request-provider'
 import { issueTrackerService } from '../../../services/source-control/issue-tracker-service-runtime'
 import { createLiveSourceControlResolutionDeps } from '../../../services/source-control/live-resolution-deps'
 import { resolveProviderCredential } from '../../../services/source-control/provider-credential-host'
@@ -174,7 +171,6 @@ export const PULL_REQUEST_TOOLS_SOURCE_PEERS: PullRequestToolsSourcePeers = {
   'src/main/services/settings-service.ts': STANDALONE ? {} : { SettingsService },
   'src/main/services/source-control/change-request-provider.ts': {
     ...(STANDALONE ? {} : { gitSignInFor }),
-    resolveSourceControlRepository,
   },
   'src/main/services/source-control/issue-tracker-service-runtime.ts': { issueTrackerService },
   'src/main/services/source-control/live-resolution-deps.ts': {
