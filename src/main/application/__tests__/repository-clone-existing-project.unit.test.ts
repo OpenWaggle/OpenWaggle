@@ -65,4 +65,25 @@ describe('findProjectByRemote', () => {
     await findProjectByRemote(widgets, 1_000 + 16_100)
     expect(mocks.runGit).toHaveBeenCalledTimes(8)
   })
+
+  it('shares the scan still running between calls for the same URL', async () => {
+    const url = target('https://git.example.test/acme/widgets.git')
+
+    const results = await Promise.all([
+      findProjectByRemote(url, 1_000),
+      findProjectByRemote(url, 1_001),
+      findProjectByRemote(url, 1_002),
+    ])
+
+    expect(results).toEqual(['/work/b', '/work/b', '/work/b'])
+    expect(mocks.runGit).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not keep a scan that failed', async () => {
+    const url = target('https://git.example.test/acme/widgets.git')
+    mocks.projectPaths.mockRejectedValueOnce(new Error('catalogue unavailable'))
+
+    await expect(findProjectByRemote(url, 1_000)).rejects.toThrow('catalogue unavailable')
+    await expect(findProjectByRemote(url, 1_001)).resolves.toBe('/work/b')
+  })
 })

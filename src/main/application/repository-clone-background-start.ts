@@ -42,6 +42,8 @@ import { matchConnectedHost, providerRepositoryForUrl } from './repository-clone
 
 const logger = createLogger('repository-clone-background')
 
+// Set by each start or retry and read by the tracker's registerProject: the Session Host runs one
+// Settings service for its whole life, so the last one given is always the live one.
 let activeSettingsService: SettingsServiceShape | null = null
 let activeForgetProject: ((path: string) => void) | undefined
 

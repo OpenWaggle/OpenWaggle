@@ -12,7 +12,8 @@ const SCAN_CACHE_LIMIT = 16
 
 interface CachedScan {
   readonly at: number
-  readonly projectPath: string | null
+  /** The scan itself, so a call that arrives while it runs shares it instead of starting another. */
+  readonly projectPath: Promise<string | null>
 }
 
 /** Scans by normalised URL: editing the folder name re-inspects the same URL many times. */
@@ -40,15 +41,18 @@ async function scanProjectRemotes(parsedUrl: ParsedCloneUrl) {
 
 /**
  * The project with a Git remote that names `parsedUrl`'s repository, across every project's
- * remotes (#811). The answer is kept for a few seconds per URL, so editing the destination folder
- * does not run `git remote -v` in every project again.
+ * remotes (#811). The answer, or the scan still running, is kept for a few seconds per URL, so
+ * editing the destination folder does not run `git remote -v` in every project again.
  */
-export async function findProjectByRemote(parsedUrl: ParsedCloneUrl, now = Date.now()) {
-  const cached = scans.get(parsedUrl.normalizedUrl)
+export function findProjectByRemote(parsedUrl: ParsedCloneUrl, now = Date.now()) {
+  const key = parsedUrl.normalizedUrl
+  const cached = scans.get(key)
   if (cached !== undefined && now - cached.at < SCAN_CACHE_TTL_MS) return cached.projectPath
-  const projectPath = await scanProjectRemotes(parsedUrl)
-  scans.delete(parsedUrl.normalizedUrl)
-  scans.set(parsedUrl.normalizedUrl, { at: now, projectPath })
+  const projectPath = scanProjectRemotes(parsedUrl)
+  // A scan that failed is not an answer worth keeping.
+  projectPath.catch(() => scans.delete(key))
+  scans.delete(key)
+  scans.set(key, { at: now, projectPath })
   const oldest = scans.keys().next()
   if (scans.size > SCAN_CACHE_LIMIT && !oldest.done) scans.delete(oldest.value)
   return projectPath
