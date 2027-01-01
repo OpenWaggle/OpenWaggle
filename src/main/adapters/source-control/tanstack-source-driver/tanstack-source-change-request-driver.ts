@@ -38,6 +38,10 @@ import {
   updatePullRequest,
 } from './source-driver-conversation'
 import { createPullRequest } from './source-driver-create'
+import {
+  createSourceRepository,
+  listSourceRepositoryOwners,
+} from './source-driver-create-repository'
 import { followSourceEvents, REAL_TIMING } from './source-driver-events'
 import {
   readLabelCandidates,
@@ -165,6 +169,20 @@ export function createTanstackSourceChangeRequestDriver(
     findForBranch: (target, ref) =>
       withSource(options, client, scopeOf(target), (session) =>
         findForBranch(session, target, ref),
+      ),
+    listRepositoryOwners: (target) =>
+      withSource(
+        options,
+        client,
+        { host: target.host, repository: null, operation: 'write' },
+        listSourceRepositoryOwners,
+      ),
+    createRepository: (target, input) =>
+      withSource(
+        options,
+        client,
+        { host: target.host, repository: null, operation: 'write' },
+        (session) => createSourceRepository(session, input),
       ),
   }
   return driver

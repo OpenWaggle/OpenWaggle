@@ -138,6 +138,8 @@ type PassedThrough =
   | 'setLabels'
   | 'create'
   | 'checkout'
+  | 'listRepositoryOwners'
+  | 'createRepository'
 
 type RepositoryReads = Required<
   Pick<ChangeRequestDriver, Exclude<keyof ChangeRequestDriver, PassedThrough>>

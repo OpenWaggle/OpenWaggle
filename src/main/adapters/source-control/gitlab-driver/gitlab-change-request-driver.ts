@@ -24,6 +24,10 @@ import {
   updateMergeRequest,
 } from './gitlab-driver-conversation'
 import { createMergeRequest } from './gitlab-driver-create'
+import {
+  createGitlabRepository,
+  listGitlabRepositoryOwners,
+} from './gitlab-driver-create-repository'
 import { readDiffFiles, readFileContents, readFilePatch } from './gitlab-driver-files'
 import { submitReview } from './gitlab-driver-review'
 import { readDiffFilesAtCommit, readFilePatchAtCommit } from './gitlab-driver-versions'
@@ -151,6 +155,25 @@ export function createGitlabChangeRequests(given: GitlabChangeRequestsOptions) {
     findForBranch: on('findForBranch', findForBranch),
     forkParent: on('forkParent', readForkParent),
     findForForkHead: on('findForForkHead', findForForkHead),
+    listRepositoryOwners: (target) =>
+      guarded('listRepositoryOwners', async () =>
+        namedAccount(
+          await listGitlabRepositoryOwners(
+            createGitlabApi(options.glab, target.host, options.now, options.hostFields),
+          ),
+          target.host,
+        ),
+      )(),
+    createRepository: (target, input) =>
+      guarded('createRepository', async () =>
+        namedAccount(
+          await createGitlabRepository(
+            createGitlabApi(options.glab, target.host, options.now, options.hostFields),
+            input,
+          ),
+          target.host,
+        ),
+      )(),
   }
   const issueDriver = createGitlabIssueDriver(options)
   return { driver, issueDriver }

@@ -44,6 +44,11 @@ import type {
   ChangeRequestViewer,
   ChangeRequestViewerPermissions,
 } from '@shared/types/change-request-hosted'
+import type {
+  CreatedRepository,
+  CreateRepositoryInput,
+  RepositoryOwner,
+} from '@shared/types/repository-publish'
 import type { ForkChangeRequestHead } from './source-control-provider'
 
 /*
@@ -305,4 +310,14 @@ export interface ChangeRequestDriver {
    * the function that stops listening.
    */
   readonly subscribeEvents?: (target: ChangeRequestTarget, onChange: () => void) => () => void
+
+  /** `createRepository`: accounts and organizations/groups where the viewer can create a repository. */
+  readonly listRepositoryOwners?: (
+    target: ChangeRequestHostTarget,
+  ) => Outcome<readonly RepositoryOwner[]>
+  /** `createRepository`: creates a new empty repository on the host. */
+  readonly createRepository?: (
+    target: ChangeRequestHostTarget,
+    input: CreateRepositoryInput,
+  ) => Outcome<CreatedRepository>
 }

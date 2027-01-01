@@ -184,6 +184,8 @@ export interface ChangeRequestCapabilities {
   readonly liveEvents: boolean
   /** Lists the repositories the viewer can reach on the host, for the clone picker (#702 story 67). */
   readonly hostRepositoryList: boolean
+  /** The host can list owners and create a new repository from OpenWaggle (#702 story 68). */
+  readonly createRepository: boolean
 }
 
 /** A host that offers nothing beyond the always-available reads. */
@@ -226,6 +228,7 @@ export const NO_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   forkLookups: false,
   liveEvents: false,
   hostRepositoryList: false,
+  createRepository: false,
 }
 
 /** Failure codes of the contract: the CLI-era codes plus what a direct API call can answer. */
