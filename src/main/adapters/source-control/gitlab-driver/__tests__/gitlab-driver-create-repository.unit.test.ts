@@ -207,4 +207,22 @@ describe('GitLab driver createRepository', () => {
       message: expect.stringMatching(expectedMessage),
     })
   })
+
+  it('refuses an owner kind the provider does not have without calling the host', async () => {
+    const { driver, calls } = gitlab([])
+
+    const outcome = await driver.createRepository?.(HOST_TARGET, {
+      owner: 'acme',
+      ownerKind: 'organization',
+      name: 'widgets',
+      visibility: 'private',
+    })
+
+    expect(outcome).toMatchObject({
+      ok: false,
+      code: 'invalid-target',
+      message: expect.stringContaining('GitLab has no organization owners'),
+    })
+    expect(calls).toHaveLength(0)
+  })
 })

@@ -5,7 +5,7 @@ import type {
   CreateRepositoryInput,
   RepositoryOwner,
 } from '@shared/types/repository-publish'
-import { httpsLink, invalidSegmentName } from '../change-request-driver-support'
+import { httpsLink, invalidOwnerKind, invalidSegmentName } from '../change-request-driver-support'
 import { ok, type SourceSession } from './source-driver-context'
 import { UserSchema } from './source-driver-schemas'
 
@@ -73,6 +73,12 @@ export async function listSourceRepositoryOwners(session: SourceSession) {
 export async function createSourceRepository(session: SourceSession, input: CreateRepositoryInput) {
   const nameFailure = invalidSegmentName('repository', input.name)
   if (nameFailure !== null) return nameFailure
+  const kindFailure = invalidOwnerKind(
+    'TanStack Source',
+    ['personal', 'organization'],
+    input.ownerKind,
+  )
+  if (kindFailure !== null) return kindFailure
   if (input.ownerKind === 'organization') {
     const ownerFailure = invalidSegmentName('organization', input.owner)
     if (ownerFailure !== null) return ownerFailure

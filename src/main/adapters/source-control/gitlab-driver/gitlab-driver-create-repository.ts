@@ -6,7 +6,12 @@ import type {
   RepositoryOwner,
   RepositoryPublishVisibility,
 } from '@shared/types/repository-publish'
-import { driverFailure, httpsLink, invalidSegmentName } from '../change-request-driver-support'
+import {
+  driverFailure,
+  httpsLink,
+  invalidOwnerKind,
+  invalidSegmentName,
+} from '../change-request-driver-support'
 import type { GitlabApi } from './gitlab-api-client'
 import { ok } from './gitlab-driver-context'
 
@@ -105,6 +110,8 @@ export async function listGitlabRepositoryOwners(api: GitlabApi) {
 export async function createGitlabRepository(api: GitlabApi, input: CreateRepositoryInput) {
   const nameFailure = invalidSegmentName('repository', input.name)
   if (nameFailure !== null) return nameFailure
+  const kindFailure = invalidOwnerKind('GitLab', ['personal', 'group'], input.ownerKind)
+  if (kindFailure !== null) return kindFailure
   if (input.ownerKind === 'group' && input.namespaceId === undefined) {
     return driverFailure(
       'invalid-target',

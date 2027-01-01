@@ -177,4 +177,22 @@ describe('GitHub driver createRepository', () => {
       message: expect.stringMatching(expectedMessage),
     })
   })
+
+  it('refuses an owner kind the provider does not have without calling the host', async () => {
+    const { driver, requests } = githubDriver([])
+
+    const outcome = await driver.createRepository?.(HOST_TARGET, {
+      owner: 'acme',
+      ownerKind: 'group',
+      name: 'widgets',
+      visibility: 'private',
+    })
+
+    expect(outcome).toMatchObject({
+      ok: false,
+      code: 'invalid-target',
+      message: expect.stringContaining('GitHub has no group owners'),
+    })
+    expect(requests).toHaveLength(0)
+  })
 })

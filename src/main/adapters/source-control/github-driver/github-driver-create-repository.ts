@@ -5,7 +5,7 @@ import type {
   CreateRepositoryInput,
   RepositoryOwner,
 } from '@shared/types/repository-publish'
-import { httpsLink, invalidSegmentName } from '../change-request-driver-support'
+import { httpsLink, invalidOwnerKind, invalidSegmentName } from '../change-request-driver-support'
 import { type GithubSession, ok } from './github-driver-context'
 
 /* Listing repository owners and creating a new repository on GitHub (#702 story 68). */
@@ -79,6 +79,8 @@ export async function listGithubRepositoryOwners(session: GithubSession) {
 export async function createGithubRepository(session: GithubSession, input: CreateRepositoryInput) {
   const nameFailure = invalidSegmentName('repository', input.name)
   if (nameFailure !== null) return nameFailure
+  const kindFailure = invalidOwnerKind('GitHub', ['personal', 'organization'], input.ownerKind)
+  if (kindFailure !== null) return kindFailure
   if (input.ownerKind === 'organization') {
     const ownerFailure = invalidSegmentName('organization', input.owner)
     if (ownerFailure !== null) return ownerFailure
