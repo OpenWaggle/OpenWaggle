@@ -2,6 +2,8 @@ import { DOUBLE_FACTOR } from '@shared/constants/math'
 import { BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import type { PlatformError } from 'effect/PlatformError'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
+import { readEnvironmentVariables } from '../../env'
+import { homeDirectory } from '../platform/platform-info'
 import { failureCode } from '../../platform/platform-file-errors'
 import { runPlatformEffect } from '../../platform/platform-services'
 import {
@@ -148,6 +150,8 @@ export function stripSurroundingQuotes(value: string) {
   return value
 }
 
+const SSH_CONFIG_TIMEOUT_MS = 5000
+
 /**
  * Options for a git command that reaches the network.
  *
@@ -165,4 +169,20 @@ export function networkGitOptions(
     env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', SSH_ASKPASS: '' },
   }
   return options
+}
+
+/**
+ * Ensures SSH never hangs waiting on an interactive passphrase or host-key prompt during
+ * automated clones. The default applies only when the person has chosen no SSH command of their
+ * own (`GIT_SSH`, `GIT_SSH_COMMAND` or Git's `core.sshCommand`), because `GIT_SSH_COMMAND`
+ * outranks the other two and would silently replace their choice.
+ */
+export async function batchSshEnvironment() {
+  const chosen = readEnvironmentVariables(['GIT_SSH', 'GIT_SSH_COMMAND'])
+  if (chosen.GIT_SSH?.trim() || chosen.GIT_SSH_COMMAND?.trim()) return {}
+  const configured = await runGit(homeDirectory(), ['config', '--get', 'core.sshCommand'], {
+    timeoutMs: SSH_CONFIG_TIMEOUT_MS,
+  }).catch(() => null)
+  if (configured?.code === 0 && configured.stdout.trim() !== '') return {}
+  return { GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' }
 }

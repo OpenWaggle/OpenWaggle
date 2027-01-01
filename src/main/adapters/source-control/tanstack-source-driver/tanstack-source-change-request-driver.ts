@@ -23,6 +23,7 @@ import {
   readSummary,
   readViewer,
 } from './source-driver-reads'
+import { readHostRepositories } from './source-driver-repositories'
 import { readInvolvingViewer } from './source-driver-search'
 import { readActivity } from './source-driver-activity'
 import { readCheckLogs, readChecks, rerunChecks } from './source-driver-checks'
@@ -124,6 +125,13 @@ export function createTanstackSourceChangeRequestDriver(
         client,
         { host: input.target.host, repository: null, operation: 'read' },
         (session) => readInvolvingViewer(session, input),
+      ),
+    listRepositories: (input) =>
+      withSource(
+        options,
+        client,
+        { host: input.target.host, repository: null, operation: 'read' },
+        (session) => readHostRepositories(session, input),
       ),
     summary: read(readSummary),
     detail: read(readDetail),

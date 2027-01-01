@@ -39,6 +39,7 @@ import { readImage } from './github-driver-images'
 import { createPullRequestNodeIds } from './github-driver-node-ids'
 import { readPermissions } from './github-driver-permissions'
 import { readDetail, readRepositoryList, readSummary, readViewer } from './github-driver-reads'
+import { readHostRepositories } from './github-driver-repositories'
 import { findForForkHead, readDefaultBranch, readForkParent } from './github-driver-repository'
 import { rerunChecks } from './github-driver-rerun'
 import { readInvolvingViewer } from './github-driver-search'
@@ -101,6 +102,7 @@ export const GITHUB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   draftRequests: true,
   defaultBranch: true,
   forkLookups: true,
+  hostRepositoryList: true,
 }
 
 export function createGithubChangeRequestDriver(given: GithubChangeRequestDriverOptions) {
@@ -147,6 +149,10 @@ export function createGithubChangeRequestDriver(given: GithubChangeRequestDriver
     listInvolvingViewer: (input) =>
       withGithub(options, { host: input.target.host, repository: null }, (session) =>
         readInvolvingViewer(session, input),
+      ),
+    listRepositories: (input) =>
+      withGithub(options, { host: input.target.host, repository: null }, (session) =>
+        readHostRepositories(session, input),
       ),
     summary: read(readSummary),
     detail: read(readDetail),

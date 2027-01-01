@@ -53,4 +53,5 @@ export const GITLAB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   defaultBranch: true,
   branchLookup: true,
   forkLookups: true,
+  hostRepositoryList: true,
 }

@@ -6,6 +6,7 @@ import type { ExtensionContributionRegistryView } from '@shared/types/extensions
 import { lazy, Suspense, useRef, useState } from 'react'
 import { BranchSummaryPrompt, QueuedMessages } from '@/features/composer/components'
 import { ExtensionAgentLoopStatusWidgets } from '@/features/extensions'
+import { findProjectClone, useProjectCloneStore } from '@/features/repository-clone/state'
 import { createDockedCards, DockedCardsContext } from '@/shared/hooks/docked-cards'
 import { useFoldDoubleClickGuard } from '@/shared/hooks/useFoldDoubleClickGuard'
 import { useNoticeRoom } from '@/shared/hooks/useNoticeRoom'
@@ -13,6 +14,7 @@ import { projectName } from '@/shared/lib/format'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { CHAT_COMPOSER_EXTENSION_DIALOGS_HOST } from '../lib/chat-composer-extension-dialogs-host'
 import type { ChatComposerSectionState } from '../model'
+import { useChatStore } from '../state/chat-store'
 import { AgentCustomInteractionComposerFallback } from './AgentCustomInteractionComposerFallback'
 import { AgentInteractionComposerPrompt } from './AgentInteractionComposerPrompt'
 
@@ -26,6 +28,12 @@ function createLazyChatComposerExtensionDialogs() {
     }),
   )
 }
+
+const LazyComposerCloneBanner = lazy(() =>
+  import('@/features/repository-clone/components').then((module) => ({
+    default: module.ComposerCloneBanner,
+  })),
+)
 
 function runStatusTone(status: ChatComposerSectionState['status']) {
   if (status === 'streaming' || status === 'submitted') return 'running' as const
@@ -76,6 +84,14 @@ export function ChatComposerDock({
   // In a short chat one of its cards is open at a time.
   const [cards] = useState(createDockedCards)
   const [ExtensionDialogs, setExtensionDialogs] = useState(createLazyChatComposerExtensionDialogs)
+  const draftProjectPath = useChatStore((state) =>
+    state.activeSessionId === null ? (state.draftSession?.projectPath ?? null) : null,
+  )
+  const cloneBannerPath = draftProjectPath ?? section.projectPath ?? null
+  const hasActiveCloneBanner = useProjectCloneStore((state) => {
+    const active = findProjectClone(state.clones, cloneBannerPath)
+    return active !== null && active.phase !== 'done'
+  })
   return (
     <DockedCardsContext value={cards}>
       {/*
@@ -93,6 +109,11 @@ export function ChatComposerDock({
       >
         {/* As wide as the dock: a reversed column otherwise sized it to its widest line. */}
         <div className="w-full">
+          {hasActiveCloneBanner ? (
+            <Suspense fallback={null}>
+              <LazyComposerCloneBanner projectPath={cloneBannerPath} />
+            </Suspense>
+          ) : null}
           <BranchSummaryPrompt
             onNoSummary={section.onSkipBranchSummary}
             onSummarize={section.onSummarizeBranch}

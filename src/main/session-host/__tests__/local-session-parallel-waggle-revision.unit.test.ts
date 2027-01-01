@@ -17,7 +17,7 @@ const listCommand = {
 describe('Parallel Waggle operations protocol revision (ADR 0106)', () => {
   it('sends the operations only to a revision-40 Host', () => {
     const command = decodeLocalSessionCommandPayload(listCommand)
-    expect(supportedRevisionsForCommand(command)).toEqual([44])
+    expect(supportedRevisionsForCommand(command)).toEqual([45])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 39)).toThrow(/revision 40/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 40)).toEqual(command)
   })

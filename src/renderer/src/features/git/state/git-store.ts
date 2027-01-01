@@ -72,6 +72,8 @@ interface GitState {
 /** Per-path request ids, so a slow response for one tree cannot overwrite a newer one. */
 const latestStatusRequestIdByPath = new Map<string, number>()
 let latestBranchesRequestId = 0
+/** The newest branch-list request per repository, which alone may write that repository's cache. */
+const latestBranchListRequestByRepository = new Map<string, number>()
 
 function nextStatusRequestId(workingPath: string) {
   const next = (latestStatusRequestIdByPath.get(workingPath) ?? 0) + 1
@@ -83,8 +85,11 @@ function isStaleStatusRequest(workingPath: string, requestId: number) {
   return latestStatusRequestIdByPath.get(workingPath) !== requestId
 }
 
-function nextBranchesRequestId() {
+function nextBranchesRequestId(repositoryPath: string | null) {
   latestBranchesRequestId += 1
+  if (repositoryPath !== null) {
+    latestBranchListRequestByRepository.set(repositoryPath, latestBranchesRequestId)
+  }
   return latestBranchesRequestId
 }
 
@@ -137,7 +142,7 @@ export const useGitStore = create<GitState>((set, get) => ({
   },
 
   async refreshBranches(repositoryPath: RepositoryPath | null) {
-    const requestId = nextBranchesRequestId()
+    const requestId = nextBranchesRequestId(repositoryPath)
     if (repositoryPath === null) {
       set({
         branches: null,
@@ -159,7 +164,19 @@ export const useGitStore = create<GitState>((set, get) => ({
     }))
     try {
       const branches = await api.listGitBranches(repositoryPath)
-      if (isStaleBranchesRequest(requestId)) return
+      if (isStaleBranchesRequest(requestId)) {
+        // The slot follows another repository now, but this repository's cache is shown when it is
+        // opened: its newest read still belongs there (a clone's list read once it finished).
+        if (latestBranchListRequestByRepository.get(repositoryPath) === requestId) {
+          set((state) => ({
+            branchListsByRepositoryPath: {
+              ...state.branchListsByRepositoryPath,
+              [repositoryPath]: branches,
+            },
+          }))
+        }
+        return
+      }
       set((state) => ({
         branches,
         isLoadingBranches: false,

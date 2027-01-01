@@ -13,7 +13,9 @@ import type {
   ChangeRequestDriver,
   ChangeRequestForkParent,
   ChangeRequestHostListInput,
+  ChangeRequestHostRepositoriesInput,
   ChangeRequestListInput,
+  HostRepositorySummary,
 } from '../../ports/change-request-driver'
 import type { ForkChangeRequestHead } from '../../ports/source-control-provider'
 import { CHANGE_REQUEST_LIST_LIMIT } from './change-request-list-limit'
@@ -69,6 +71,36 @@ function repositorySection<T>(core: ChangeRequestServiceCore, spec: RepositorySe
 
 function listLimit(limit: number) {
   return Math.min(Math.max(1, Math.trunc(limit)), CHANGE_REQUEST_LIST_LIMIT)
+}
+
+const DEFAULT_HOST_REPOSITORIES_LIMIT = 100
+
+function hostRepositories(core: ChangeRequestServiceCore) {
+  const cache = core.sectionCache<readonly HostRepositorySummary[]>()
+  const operation = 'list repositories'
+  return (input: ChangeRequestHostRepositoriesInput, options: ChangeRequestReadOptions = {}) => {
+    const { provider, host } = input.target
+    const prepared = core.prepare(provider, host, operation, 'hostRepositoryList')
+    if (!isPrepared(prepared)) {
+      return Promise.resolve<ChangeRequestOutcome<readonly HostRepositorySummary[]>>(prepared)
+    }
+    const query = input.query?.trim() ?? ''
+    const limit = listLimit(input.limit ?? DEFAULT_HOST_REPOSITORIES_LIMIT)
+    const bounded: ChangeRequestHostRepositoriesInput = {
+      target: input.target,
+      ...(query.length === 0 ? {} : { query }),
+      limit,
+    }
+    const scope = hostListScope(provider, host)
+    return readThrough(cache, prepared, null, {
+      key: sectionKey(scope, 'repositories', [query.toLowerCase(), limit]),
+      scope,
+      options,
+      load: () =>
+        core.invoke(prepared, host, operation, (driver) => driver.listRepositories?.(bounded)),
+      onChanged: () => undefined,
+    })
+  }
 }
 
 function repositoryList(core: ChangeRequestServiceCore) {
@@ -203,6 +235,8 @@ export function createChangeRequestRepositoryReads(core: ChangeRequestServiceCor
     list: repositoryList(core),
     /** `hostWideList`: the requests that involve the viewer on a whole host. */
     listInvolvingViewer: hostList(core),
+    /** Repositories accessible to the signed-in account on one host. */
+    listRepositories: hostRepositories(core),
     defaultBranch: repositorySection<string>(core, {
       section: 'default-branch',
       operation: 'read the default branch',
