@@ -153,6 +153,30 @@ When the commit succeeds, a message confirms it and the change numbers refresh. 
 
 Errors appear in the dialog, for example "No changes are available to commit." or "A merge is in progress. Resolve it before committing."
 
+## Publish a local repository
+
+A project with no remote for a host you signed in to can be published to it. Open the three-dot menu on the project's row in the sidebar and choose **Publish to GitHub…**, **Publish to GitLab…**, **Publish to TanStack Source…** or, when more than one host fits, **Publish repository…**. In the diff panel, the **Publish repository** button does the same when the checkout has no remote.
+
+The dialog asks for:
+
+- The host, when you have more than one.
+- The owner: your own account, or an organization or group you belong to.
+- The name, which starts as the folder's name.
+- The visibility, **Private** unless you choose **Public**.
+- An optional description.
+
+The dialog shows the remote it will add and the branch it will push. The remote is `origin` when the repository has none. Otherwise it is named after the host, such as `github`, `gitlab` or `source`.
+
+Click **Publish repository** and OpenWaggle asks you to confirm in a system dialog that names the host, the repository, the visibility, the remote and the branch. Only then does it create the repository, add the remote and push the current branch with its upstream. The agent cannot do this on its own.
+
+OpenWaggle refuses in the dialog, and changes nothing in your repository, when:
+
+- The folder is not a Git repository, has no commit yet, or has a detached `HEAD`.
+- The repository already has a remote for that host.
+- The name is taken, or your account cannot create repositories under that owner.
+
+If the host creates the repository but adding the remote or the push fails, the dialog says so. It links to the new repository, says whether the remote was added and shows Git's error, so you can push again yourself. The host must be signed in through the credentials in **Settings > Connections > Source control**. GitHub, GitLab and TanStack Source all support publishing.
+
 ## Push a session branch
 
 A worktree session's branch (named from your opening message under **Settings > Worktrees > Branch naming**, such as `ow/fix-sidebar-overlap`, or a custom branch you enter) does not track its base branch. Its first push publishes it under its own name on your remote and sets that as its upstream. [Data locations](/docs/reference/data-locations#managed-worktrees) lists where worktree folders live. This works when `push.default` is unset or set to `simple`, `current` or `upstream`.

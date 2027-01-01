@@ -501,10 +501,11 @@ On Windows, starting a detached Session Host uses the built-in Windows PowerShel
 
 The installed Windows command adds Electron's `--` argument separator for you. If you run the executable directly, include it: `OpenWaggle.exe -- access profiles create ...`. For a development build, put it after the app path: `electron . -- access profiles create ...`. Without it, Electron can reject capability names such as `sessions:read`, or URL arguments, before OpenWaggle starts.
 
-The current local session protocol revision is 45, and the Session Host accepts only revision 45. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
+The current local session protocol revision is 46, and the Session Host accepts only revision 46. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
 
 | Revision | What it added |
 | --- | --- |
+| 46 | Publishing a local repository to a connected host (`source-control:repository-publish`): inspecting the repository and the hosts and accounts it can go to, a confirmation prompt, then creating the repository, adding the remote and pushing |
 | 45 | Cloning a repository in the background from a connected host picker or a pasted Git URL (`list-hosts`, `list-repositories`, `inspect-url`, `start-clone`, `list-active`, `retry`, `dismiss` on `change-requests:repository-clone`) and terminal background clone progress phases (`done`, `failed`, `cancelled`) |
 | 44 | Favorite projects and the use count that orders the new session picker (`sessions:project-use`), and the `favoriteProjects` and `useGitHostProjectAvatars` settings |
 | 43 | Cloning a non-project repository from the Pull requests page (`change-requests:repository-clone`), remembering the last clone parent folder (`lastCloneParentDirectory`), and live desktop-only clone progress events (`repository-clone-progress`) |
@@ -544,6 +545,8 @@ The current local session protocol revision is 45, and the Session Host accepts 
 | 9 | Workspace authorization and preparing visualization sources. |
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
+
+Revision 46 added publishing a local repository to a GitHub, GitLab or TanStack Source host you signed in to. The Session Host checks the repository and lists the hosts and accounts it can go to. After you confirm in a desktop dialog, it creates the repository, adds the remote and pushes the current branch. Only the desktop app can ask for this, and there is no agent tool for it. A revision 45 Session Host does not know this request, so the desktop app waits for an older Session Host to finish its runs and hand over. The Session Host refuses a revision 45 client when it connects.
 
 Revision 45 added cloning a repository in the background from a connected host picker or a pasted HTTPS or SSH Git URL. The `change-requests:repository-clone` channel now lists connected hosts and their repositories, inspects pasted URLs against existing projects, starts background clones, lists active clones on reconnect, retries failed or cancelled clones, and dismisses finished ones. `repository-clone-progress` events now carry terminal phases (`done`, `failed`, `cancelled`) and an optional background clone snapshot. A revision 44 Session Host does not know these actions, and a revision 44 client rejects the new progress phases, so the desktop app waits for an older Session Host to finish its runs and hand over. The Session Host refuses a revision 44 client when it connects.
 
