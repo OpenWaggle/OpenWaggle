@@ -7,6 +7,7 @@ import { cn } from '@/shared/lib/cn'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shell/ui-store'
+import { releaseCloningDraft, useReleaseEndedCloneDrafts } from '../hooks/use-release-cloning-draft'
 import {
   findProjectClone,
   isBackgroundCloneRunning,
@@ -60,8 +61,9 @@ function useCloneBannerActions() {
       })
   }
 
-  function handleDismiss(cloneId: string) {
-    void dismissClone(cloneId).catch(() => undefined)
+  function handleDismiss(clone: BackgroundRepositoryCloneSnapshot) {
+    releaseCloningDraft(clone.destinationPath)
+    void dismissClone(clone.cloneId).catch(() => undefined)
   }
 
   return { openCloneProject, handleCancel, handleRetry, handleDismiss }
@@ -140,7 +142,7 @@ function SidebarCloneCard({
             type="button"
             aria-label={`Dismiss ${clone.displayName} clone status`}
             className="size-5 shrink-0 text-text-tertiary hover:text-text-primary"
-            onClick={() => actions.handleDismiss(clone.cloneId)}
+            onClick={() => actions.handleDismiss(clone)}
           >
             <X className="size-3" aria-hidden="true" />
           </Button>
@@ -201,6 +203,7 @@ function SidebarCloneCard({
 
 /** Sidebar banner showing active, completed, failed, or cancelled background repository clones. */
 export function SidebarCloneBanner() {
+  useReleaseEndedCloneDrafts()
   const clones = useProjectCloneStore((state) => state.clones)
   const actions = useCloneBannerActions()
   if (clones.length === 0) return null
@@ -218,6 +221,7 @@ export function SidebarCloneBanner() {
  * explaining why sending waits until cloning finishes and offering Cancel / Try again / Dismiss.
  */
 export function ComposerCloneBanner({ projectPath }: { readonly projectPath: string | null }) {
+  useReleaseEndedCloneDrafts()
   const clone = useProjectCloneStore((state) => findProjectClone(state.clones, projectPath))
   const actions = useCloneBannerActions()
   if (clone === null || clone.phase === 'done') return null
@@ -278,7 +282,7 @@ export function ComposerCloneBanner({ projectPath }: { readonly projectPath: str
                 variant="ghost"
                 size="xs"
                 type="button"
-                onClick={() => actions.handleDismiss(clone.cloneId)}
+                onClick={() => actions.handleDismiss(clone)}
               >
                 Dismiss
               </Button>
