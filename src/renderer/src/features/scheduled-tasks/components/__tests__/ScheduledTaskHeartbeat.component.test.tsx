@@ -69,6 +69,7 @@ describe('A gated Heartbeat in the Scheduled panel', () => {
       }),
     )
     const history = await screen.findByRole('region', { name: 'Run history' })
+    fireEvent.click(await within(history).findByRole('button', { name: /^History/ }))
     expect(await within(history).findByText('Skipped')).toBeInTheDocument()
     expect(within(history).getByText(/Nothing to do/)).toBeInTheDocument()
     expect(screen.getByText(/^Last check .* · nothing to do · next /)).toBeInTheDocument()

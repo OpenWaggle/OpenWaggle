@@ -102,6 +102,12 @@ When a check does not need the session's own history, a Launch schedule, which s
 
 Each run says what fired it: **Scheduled** when the schedule came due, **Catch-up** when it came due while the Session Host was not running or the computer slept, or **Run now** when someone chose **Run now**. One catch-up covers every missed time, and the history says how many. A manual run fires at once, not at a scheduled time, and the task's **Last run** line names the trigger too, so you never mistake it for a misfire.
 
+The history opens collapsed, as one line with counts, such as **History · 14 runs · 4 started · 1 failed · 9 skipped**. The failed count is red. Select the line to see the runs, newest first.
+
+Two or more skipped runs in a row with the same reason fold into one line, such as **5 skipped · Nothing to do · 8:30:02 AM – 10:30:01 AM GMT+1**. Select it to see each run, or select **Unfold all** to open every one. A started run, a failed run and a failed wake check never fold, and runs with different reasons never share a line.
+
+Filter the list with **All**, **Started**, **Failed** or **Skipped**. Each shows its count. The list shows 8 entries at a time, and **Show older** adds 8 more. A folded line counts as one entry. Each task opens collapsed again, with **All** selected, and OpenWaggle does not remember your filter.
+
 A Heartbeat with a wake check leads with its last check, such as **Last check 07:04 · nothing to do · next 07:34**, and its Session Summary row says **Nothing to do**. Each Heartbeat run in the history shows its outcome, and whether the agent reported it or OpenWaggle worked it out.
 
 ## When a task cannot fire
