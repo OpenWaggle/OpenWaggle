@@ -219,6 +219,21 @@ describe('project icon file limits', () => {
 
     expect(await find(path.join(outer, 'inner'))).toBeNull()
   })
+
+  // Regression: a hostile repository could make one lookup read without limit (PR #825 review).
+  it.each([
+    [3, 'finds the icon after a few large files that are not images', true],
+    [20, 'stops reading once one lookup has read its byte budget', false],
+  ])('with %i large packages, %s', async (junkPackages, _case, found) => {
+    const junk = Buffer.alloc(PROJECT_ICON_MAX_BYTES - 1, 0x61)
+    const files: Record<string, Buffer> = { 'packages/z/favicon.svg': SVG('last') }
+    for (let index = 0; index < junkPackages; index += 1) {
+      files[`packages/a${String(index).padStart(2, '0')}/favicon.png`] = junk
+    }
+    const root = await project(files)
+
+    expect(await find(root)).toBe(found ? dataUrlOf('image/svg+xml', SVG('last')) : null)
+  })
 })
 
 describe('project Git origin owner', () => {

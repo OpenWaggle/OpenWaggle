@@ -39,6 +39,12 @@ const MAX_MONOREPO_CHILDREN = 40
  * thousands, each costing file reads (PR #825 review).
  */
 const MAX_DECLARED_ICONS_PER_FILE = 16
+/**
+ * Bytes one lookup reads at most, over every page, manifest and image it tries: 16 files at the
+ * size limit. Real projects read a few small files; a hostile one cannot point thousands of
+ * references at large files across its monorepo roots (PR #825 review).
+ */
+const MAX_BYTES_READ_PER_LOOKUP = 16 * PROJECT_ICON_MAX_BYTES
 const NO_FOLDERS: readonly string[] = []
 
 const manifestSchema = Schema.Struct({
@@ -85,11 +91,18 @@ export function findProjectIconFile(projectPath: string) {
 
     const absolute = (relative: string) => path.join(projectPath, ...relative.split('/'))
 
+    // Each file is tried once per lookup, and reads stop once the byte budget is spent.
+    const tried = new Set<string>()
+    let bytesLeft = MAX_BYTES_READ_PER_LOOKUP
     const readBounded = (relative: string) =>
       Effect.gen(function* () {
+        if (tried.has(relative) || bytesLeft <= 0) return null
+        tried.add(relative)
         const filePath = absolute(relative)
         const info = yield* fs.stat(filePath)
-        if (info.type !== 'File' || fileSizeBytes(info) > PROJECT_ICON_MAX_BYTES) return null
+        const size = fileSizeBytes(info)
+        if (info.type !== 'File' || size > PROJECT_ICON_MAX_BYTES || size > bytesLeft) return null
+        bytesLeft -= size
         return yield* fs.readFile(filePath)
       }).pipe(Effect.orElseSucceed(() => null))
 

@@ -149,4 +149,21 @@ describe('GitHub avatar sharing', () => {
       'openwaggle.json',
     ])
   })
+
+  // Regression: an unchanged avatar refreshed after 7 days was never written again (PR #825 review).
+  it('writes a later refresh of the same image, so its new time is kept', async () => {
+    const { source: icons } = await source(() => Promise.reject(new Error('unused')))
+
+    await Effect.runPromise(
+      icons.writeCachedAvatar('OpenWaggle', { dataUrl: PNG_DATA_URL, fetchedAt: 1 }),
+    )
+    await Effect.runPromise(
+      icons.writeCachedAvatar('OpenWaggle', { dataUrl: PNG_DATA_URL, fetchedAt: 2 }),
+    )
+
+    expect(await Effect.runPromise(icons.readCachedAvatar('OpenWaggle'))).toEqual({
+      dataUrl: PNG_DATA_URL,
+      fetchedAt: 2,
+    })
+  })
 })

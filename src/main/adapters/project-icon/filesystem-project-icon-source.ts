@@ -27,8 +27,13 @@ const logger = createLogger('project-icon')
 const LOCAL_ICON_TTL_MS = 60_000
 /** Folder lookups that run at once; the rest wait their turn. */
 const MAX_CONCURRENT_LOCAL_LOOKUPS = 4
-/** Projects whose folder lookup is kept; each may hold an image of up to about 700 KB. */
+/** Projects whose found image is kept; each may hold up to about 700 KB. */
 const MAX_KEPT_LOCAL_ICONS = 64
+/**
+ * Projects remembered to have no icon. The answer is a few bytes, and the sidebar asks every
+ * project in turn, so this holds more than any project list.
+ */
+const MAX_KEPT_MISSING_ICONS = 2_048
 /**
  * How long one owner's download, image or failure, is shared. Thirty projects of one organisation
  * ask for the same avatar at once, and an offline or refused download is not retried on every ask.
@@ -63,13 +68,18 @@ export function makeFilesystemProjectIconSource(options: FilesystemProjectIconSo
     maxEntries: MAX_KEPT_LOCAL_ICONS,
     now,
   })
+  const missingIcons = makeExpiringPromiseCache<true>({
+    ttlMs: LOCAL_ICON_TTL_MS,
+    maxEntries: MAX_KEPT_MISSING_ICONS,
+    now,
+  })
   const avatarDownloads = makeExpiringPromiseCache<string | null>({
     ttlMs: AVATAR_DOWNLOAD_TTL_MS,
     maxEntries: MAX_KEPT_AVATAR_DOWNLOADS,
     now,
   })
-  // The image last kept per owner, so projects sharing one download write the file once.
-  const writtenAvatars = new Map<string, string>()
+  // Writes in progress per owner: the projects that share one download write the file once.
+  const avatarWrites = new Map<string, Promise<void>>()
   const download = (owner: string) =>
     fetchGitHubAvatar(owner, options.fetchResource).catch((error: unknown) => {
       logger.info('A project avatar could not be downloaded', {
@@ -88,7 +98,20 @@ export function makeFilesystemProjectIconSource(options: FilesystemProjectIconSo
   return ProjectIconSource.of({
     // Concurrent and repeated asks within the TTL share one lookup.
     findLocalIcon: (projectPath) =>
-      Effect.promise(() => localIcons(projectPath, () => lookUp(projectPath))),
+      Effect.promise(() =>
+        missingIcons.has(projectPath)
+          ? Promise.resolve(null)
+          : localIcons.get(projectPath, () =>
+              lookUp(projectPath).then((icon) => {
+                // A missing icon moves to its own, larger cache and frees an image slot.
+                if (icon === null) {
+                  localIcons.delete(projectPath)
+                  missingIcons.set(projectPath, true)
+                }
+                return icon
+              }),
+            ),
+      ),
     readGitHubOwner: (projectPath) =>
       readProjectGitHubOwner(projectPath).pipe(Effect.provide(PlatformServicesLive)),
     readCachedAvatar: (owner) =>
@@ -111,29 +134,26 @@ export function makeFilesystemProjectIconSource(options: FilesystemProjectIconSo
         Effect.orElseSucceed(() => null),
       ),
     writeCachedAvatar: (owner, avatar) =>
-      Effect.suspend(() => {
+      Effect.promise(() => {
         const key = owner.toLowerCase()
-        if (writtenAvatars.get(key) === avatar.dataUrl) return Effect.void
-        // Marked before the write, so the other projects of this owner skip it meanwhile.
-        writtenAvatars.set(key, avatar.dataUrl)
-        return Effect.tryPromise(() =>
-          runPlatformEffect(writeFileAtomically(avatarFile(owner), JSON.stringify(avatar), {})),
-        ).pipe(
-          Effect.tapError((error) =>
-            Effect.sync(() => {
-              writtenAvatars.delete(key)
-              logger.warn('A project avatar could not be kept', {
-                owner,
-                reason: requestFailureMessage(error.cause),
-              })
-            }),
-          ),
-          Effect.orElseSucceed(() => undefined),
+        const inFlight = avatarWrites.get(key)
+        if (inFlight !== undefined) return inFlight
+        const write = runPlatformEffect(
+          writeFileAtomically(avatarFile(owner), JSON.stringify(avatar), {}),
         )
+          .catch((error: unknown) => {
+            logger.warn('A project avatar could not be kept', {
+              owner,
+              reason: requestFailureMessage(error),
+            })
+          })
+          .finally(() => avatarWrites.delete(key))
+        avatarWrites.set(key, write)
+        return write
       }),
     // One download per owner at a time, and its answer, failure included, is shared for a while.
     fetchAvatar: (owner) =>
-      Effect.promise(() => avatarDownloads(owner.toLowerCase(), () => download(owner))),
+      Effect.promise(() => avatarDownloads.get(owner.toLowerCase(), () => download(owner))),
   })
 }
 
