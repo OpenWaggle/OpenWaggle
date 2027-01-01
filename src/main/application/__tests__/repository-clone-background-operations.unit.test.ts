@@ -54,6 +54,10 @@ function makeBackend(overrides: Partial<ChangeRequestPageBackend> = {}) {
         use: async <T>(run: (service: ChangeRequestService) => Promise<T>) =>
           run(
             fromPartial({
+              capabilities: (provider: string) =>
+                provider === 'gitlab'
+                  ? { hostRepositoryList: false }
+                  : { hostRepositoryList: true },
               listRepositories: async () => ({
                 ok: true as const,
                 value: [
@@ -130,6 +134,23 @@ describe('repository-clone-background-operations', () => {
     for (const op of validOps) {
       expect(safeDecodeUnknown(repositoryCloneOperationSchema, op).success).toBe(true)
     }
+  })
+
+  it('lists only the connected hosts whose driver can list repositories', async () => {
+    const { service } = makeSettingsService()
+    const result = await Effect.runPromise(
+      runBackgroundRepositoryCloneOperation(
+        { action: 'list-hosts' },
+        makeBackend({
+          hosts: async () => [
+            { provider: 'github', host: 'github.com' },
+            { provider: 'gitlab', host: 'gitlab.example.test' },
+          ],
+        }),
+      ).pipe(Effect.provideService(SettingsService, service)),
+    )
+
+    expect(result).toEqual({ hosts: [{ provider: 'github', host: 'github.com' }] })
   })
 
   it('lists repositories with multi-remote existing-project detection (#811)', async () => {

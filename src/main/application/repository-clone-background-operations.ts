@@ -4,6 +4,7 @@ import {
   SOURCE_CONTROL_PROVIDER_NAMES,
   type SourceControlRepositoryIdentity,
 } from '@shared/types/change-request'
+import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type {
   CloneHostRepositoryItem,
   InspectCloneUrlResult,
@@ -104,7 +105,15 @@ async function findExistingProjectForUrl(
 }
 
 async function listConnectedHosts(backend: ChangeRequestPageBackend) {
-  const hosts = await backend.hosts()
+  const connected = await backend.hosts()
+  const listed = await backend.service().use(async (service) => {
+    const value = connected.filter(
+      (host) => service.capabilities(host.provider)?.hostRepositoryList === true,
+    )
+    const outcome: ChangeRequestOutcome<typeof value> = { ok: true, value }
+    return outcome
+  })
+  const hosts = listed.ok ? listed.value : []
   const result: ListCloneHostsResult = { hosts }
   return result
 }

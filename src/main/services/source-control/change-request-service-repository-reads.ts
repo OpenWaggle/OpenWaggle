@@ -80,7 +80,7 @@ function hostRepositories(core: ChangeRequestServiceCore) {
   const operation = 'list repositories'
   return (input: ChangeRequestHostRepositoriesInput, options: ChangeRequestReadOptions = {}) => {
     const { provider, host } = input.target
-    const prepared = core.prepare(provider, host, operation, null)
+    const prepared = core.prepare(provider, host, operation, 'hostRepositoryList')
     if (!isPrepared(prepared)) {
       return Promise.resolve<ChangeRequestOutcome<readonly HostRepositorySummary[]>>(prepared)
     }

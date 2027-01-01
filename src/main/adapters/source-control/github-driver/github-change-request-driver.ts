@@ -102,6 +102,7 @@ export const GITHUB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   draftRequests: true,
   defaultBranch: true,
   forkLookups: true,
+  hostRepositoryList: true,
 }
 
 export function createGithubChangeRequestDriver(given: GithubChangeRequestDriverOptions) {
