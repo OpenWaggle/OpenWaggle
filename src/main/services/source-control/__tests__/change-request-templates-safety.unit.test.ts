@@ -181,6 +181,22 @@ describe('template discovery containment and bounds', () => {
     expect(template?.body.startsWith('## T\naaaa')).toBe(true)
   })
 
+  it.each([
+    [32_767, 64 * 1_024],
+    [32_768, 32_768],
+  ])('with its last line break at index %i keeps %i bytes', async (lineBreakIndex, kept) => {
+    // A break keeping under half the limit (index 32,767) is passed over for the last character;
+    // one at index 32,768 keeps exactly half and is taken.
+    const repo = await repoWith({
+      '.github/pull_request_template.md': `${'a'.repeat(lineBreakIndex)}\n${'a'.repeat(40_000)}`,
+    })
+
+    const [template] = (await discoverChangeRequestTemplatesAndConventions(repo, 'github'))
+      .templates
+
+    expect(new TextEncoder().encode(template?.body ?? '').byteLength).toBe(kept)
+  })
+
   it('cuts a template with no line break at the last whole character', async () => {
     // 65,536 is not a multiple of 3, so the byte cap falls inside a three-byte character.
     const repo = await repoWith({

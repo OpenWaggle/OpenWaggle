@@ -59,8 +59,30 @@ function pendingLabel(templates: readonly ChangeRequestTemplate[], pending: stri
   return name === undefined ? 'a blank description' : `"${name}"`
 }
 
+/**
+ * What a preflight answer and the user's template state are for. A blank `provider` is one the
+ * Session's status has not answered yet (it loads after the composer can open, and goes blank
+ * while it refreshes): it matches any provider of the same repository.
+ */
+export interface TemplateScope {
+  readonly repository: string
+  readonly provider: string
+}
+
+function sameScope(held: TemplateScope, now: TemplateScope) {
+  return (
+    held.repository === now.repository &&
+    (held.provider === '' || now.provider === '' || held.provider === now.provider)
+  )
+}
+
+/** The held scope, gaining the provider once the status names it. */
+function learnedScope(held: TemplateScope, now: TemplateScope) {
+  return held.provider === '' && now.provider !== '' ? now : held
+}
+
 interface KnownTemplates {
-  readonly scope: string
+  readonly scope: TemplateScope
   readonly templates: readonly ChangeRequestTemplate[] | undefined
 }
 
@@ -72,13 +94,13 @@ interface KnownTemplates {
 function useLastKnownTemplates(
   templates: readonly ChangeRequestTemplate[] | undefined,
   status: 'checking' | 'ready' | 'blocked',
-  scope: string,
+  scope: TemplateScope,
 ) {
   const [known, setKnown] = useState<KnownTemplates>({ scope, templates })
-  if (status !== 'checking' && (known.scope !== scope || known.templates !== templates)) {
+  if (status !== 'checking' && (!sameScope(known.scope, scope) || known.templates !== templates)) {
     setKnown({ scope, templates })
   }
-  const held = known.scope === scope ? known.templates : undefined
+  const held = sameScope(known.scope, scope) ? known.templates : undefined
   return (status === 'checking' ? held : templates) ?? EMPTY_TEMPLATES
 }
 
@@ -87,16 +109,23 @@ interface UseChangeRequestTemplatesInput {
   /** The preflight's status: `checking` carries no templates, so the last answer stays. */
   readonly status: 'checking' | 'ready' | 'blocked'
   /** What the answer is for (Session, working path, provider); held templates never cross it. */
-  readonly scope: string
+  readonly scope: TemplateScope
   readonly locked: boolean
   readonly onMutate: () => void
 }
 
 interface UserTemplateState {
-  readonly scope: string
+  readonly scope: TemplateScope
   readonly edited: string | null
   readonly choice: string | null
   readonly pending: string | null
+}
+
+/** The user's state for `scope`: kept for the same repository, and empty for another one. */
+function stateForScope(stored: UserTemplateState, scope: TemplateScope) {
+  if (!sameScope(stored.scope, scope)) return { scope, edited: null, choice: null, pending: null }
+  const learned = learnedScope(stored.scope, scope)
+  return learned === stored.scope ? stored : { ...stored, scope: learned }
 }
 
 /**
@@ -113,10 +142,7 @@ export function useChangeRequestTemplates(input: UseChangeRequestTemplatesInput)
     choice: null,
     pending: null,
   })
-  const user =
-    stored.scope === input.scope
-      ? stored
-      : { scope: input.scope, edited: null, choice: null, pending: null }
+  const user = stateForScope(stored, input.scope)
   if (user !== stored) setStored(user)
   const { edited, choice, pending } = user
   const templates = useLastKnownTemplates(input.templates, input.status, input.scope)

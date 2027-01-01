@@ -258,11 +258,11 @@ describe('discoverChangeRequestTemplatesAndConventions — writing conventions',
   it.each([
     [481, 'conventional-commits'],
     [482, undefined],
-  ])('reads a mention starting at column %i of a line as %s', async (column, expected) => {
-    // The pattern needs "Conventional Commit" (19 characters): one starting at column 481 ends at
+  ])('reads a mention starting at index %i of a line as %s', async (index, expected) => {
+    // The pattern needs "Conventional Commit" (19 characters): one starting at index 481 ends at
     // the 500-character cap, and one starting at 482 is cut before its last letter.
     const repo = await createRepoFixture({
-      'CONTRIBUTING.md': `${'x'.repeat(column - 1)} Conventional Commits\n`,
+      'CONTRIBUTING.md': `${'x'.repeat(index - 1)} Conventional Commits\n`,
     })
 
     const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')

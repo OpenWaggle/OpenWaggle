@@ -39,8 +39,10 @@ export interface ChangeRequestComposerProps {
 
 /** What a preflight answer is for: the Session, its working path and its provider. */
 function preflightScope(props: ChangeRequestComposerProps) {
-  const provider = props.vcsStatus?.sourceControlProvider?.id ?? ''
-  return `${String(props.session.id)}|${String(props.workingPath)}|${provider}`
+  return {
+    repository: `${String(props.session.id)}|${String(props.workingPath)}`,
+    provider: props.vcsStatus?.sourceControlProvider?.id ?? '',
+  }
 }
 
 type Terminology = ReturnType<typeof getChangeRequestTerminology>

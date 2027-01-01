@@ -64,10 +64,13 @@ export const GIT_STATUS: GitStatusSummary = {
   behind: 0,
 }
 
-export function vcsStatus(provider: SourceControlProviderId, isDefaultRef: boolean) {
+/** A status for `provider`, or one the remote has not named a provider for (`null`). */
+export function vcsStatus(provider: SourceControlProviderId | null, isDefaultRef: boolean) {
   return fromPartial<VcsStatus>({
     isRepo: true,
-    sourceControlProvider: { id: provider, host: `${provider}.com` },
+    ...(provider === null
+      ? {}
+      : { sourceControlProvider: { id: provider, host: `${provider}.com` } }),
     hasPrimaryRemote: true,
     defaultRef: 'main',
     isDefaultRef,

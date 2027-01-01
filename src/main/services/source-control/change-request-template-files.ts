@@ -131,8 +131,8 @@ const MIN_KEPT_SHARE = 0.5
 /**
  * Decodes `bytes` to UTF-8, bounding the resulting UTF-8 byte length to `maxBytes`. A longer text
  * is cut at the last line break before the limit when that keeps at least half of it (otherwise
- * at the last whole character), and gets no marker and no notice: a template body goes into the request as written, so it must
- * not carry one.
+ * at the last whole character), and gets no marker and no notice: a template body goes into the
+ * request as written, so it must not carry one.
  */
 function decodeBoundedUtf8(bytes: Uint8Array, maxBytes: number) {
   const decoder = new TextDecoder('utf-8', { fatal: false })
