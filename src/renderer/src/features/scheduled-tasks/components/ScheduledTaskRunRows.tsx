@@ -27,7 +27,7 @@ export function RunRow({
 }: {
   readonly run: ScheduledTaskRun
   readonly timeZone: string | null
-  /** A streak's band already names the reason its runs share. */
+  /** A streak's band already names the reason (and message) its runs share. */
   readonly showReason?: boolean
   readonly onOpenSession: (sessionId: string) => void
 }) {
@@ -113,7 +113,8 @@ export function StreakBand({
               key={run.id}
               run={run}
               timeZone={timeZone}
-              showReason={false}
+              // A run whose message differs from the band's keeps it: the band names the newest run's.
+              showReason={runReasonText(run) !== runReasonText(newest)}
               onOpenSession={onOpenSession}
             />
           ))}

@@ -145,6 +145,22 @@ describe('Scheduled task run history', () => {
     expect(band).toHaveAttribute('aria-expanded', 'false')
   })
 
+  it('keeps a message a band does not show on the run that carries it', async () => {
+    sequence = 0
+    const capacity = (message: string) =>
+      run('skipped', { reason: 'host-capacity-reached', message })
+    serve([capacity('Active Workers was full.'), capacity('The Worker’s parent was at its limit.')])
+    renderHistory()
+    const region = await openHistory()
+
+    const band = within(region).getByRole('button', { name: /^2 skipped/ })
+    expect(band).toHaveTextContent('Agents were at their Worker limits: Active Workers was full.')
+    fireEvent.click(band)
+    // The newest run's text is the band's; the older run's own message is not lost.
+    expect(within(region).getAllByText(/Worker’s parent was at its limit/)).toHaveLength(1)
+    expect(within(region).getAllByText(/Active Workers was full/)).toHaveLength(1)
+  })
+
   it('unfolds and folds every band, only while the filter shows one', async () => {
     serve(history())
     renderHistory()
