@@ -125,11 +125,13 @@ export async function resolveContainedSubdirectory(rootReal: string, segments: r
 const CONTINUATION_MASK = 0xc0
 const CONTINUATION_BITS = 0x80
 const LINE_FEED = 0x0a
+/** A line break is taken only when it keeps this share of the limit. */
+const MIN_KEPT_SHARE = 0.5
 
 /**
  * Decodes `bytes` to UTF-8, bounding the resulting UTF-8 byte length to `maxBytes`. A longer text
- * is cut at the last line break before the limit (or, with none, at the last whole character),
- * and gets no marker and no notice: a template body goes into the request as written, so it must
+ * is cut at the last line break before the limit when that keeps at least half of it (otherwise
+ * at the last whole character), and gets no marker and no notice: a template body goes into the request as written, so it must
  * not carry one.
  */
 function decodeBoundedUtf8(bytes: Uint8Array, maxBytes: number) {
@@ -142,9 +144,10 @@ function decodeBoundedUtf8(bytes: Uint8Array, maxBytes: number) {
   while (cut > 0 && ((bytes[cut] ?? 0) & CONTINUATION_MASK) === CONTINUATION_BITS) {
     cut -= 1
   }
-  // A line break never occurs inside a multibyte sequence. A cut that already ends a line keeps it.
+  // A line break never occurs inside a multibyte sequence. A cut that already ends a line keeps it,
+  // and a line break is taken only when it keeps at least half the limit.
   const lineBreak = bytes.subarray(0, cut).lastIndexOf(LINE_FEED)
-  if (bytes[cut] !== LINE_FEED && lineBreak > 0) cut = lineBreak
+  if (bytes[cut] !== LINE_FEED && lineBreak >= maxBytes * MIN_KEPT_SHARE) cut = lineBreak
   return decoder.decode(bytes.subarray(0, cut)).trim()
 }
 

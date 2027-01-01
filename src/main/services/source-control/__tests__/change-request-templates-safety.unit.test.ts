@@ -168,6 +168,19 @@ describe('template discovery containment and bounds', () => {
     ).toBe(true)
   })
 
+  it('keeps most of a template whose only early line break is after a short header', async () => {
+    const repo = await repoWith({
+      '.github/pull_request_template.md': `## T\n${'a'.repeat(70_000)}`,
+    })
+
+    const [template] = (await discoverChangeRequestTemplatesAndConventions(repo, 'github'))
+      .templates
+
+    const bytes = new TextEncoder().encode(template?.body ?? '').byteLength
+    expect(bytes).toBe(64 * 1_024)
+    expect(template?.body.startsWith('## T\naaaa')).toBe(true)
+  })
+
   it('cuts a template with no line break at the last whole character', async () => {
     // 65,536 is not a multiple of 3, so the byte cap falls inside a three-byte character.
     const repo = await repoWith({
