@@ -175,11 +175,15 @@ export async function resolveLocalDefaultBranchRevision(
   if (defaultRef !== null) {
     return resolveFirstExistingDefaultCandidate(projectPath, defaultRef, remoteName)
   }
-  for (const name of CONVENTIONAL_DEFAULT_BRANCHES) {
-    for (const candidate of [`${remoteName}/${name}`, name]) {
+  const candidates = CONVENTIONAL_DEFAULT_BRANCHES.flatMap((name) => [
+    `${remoteName}/${name}`,
+    name,
+  ])
+  const checks = await Promise.all(
+    candidates.map(async (candidate) => {
       const verify = await runGit(projectPath, ['rev-parse', '--verify', `${candidate}^{commit}`])
-      if (verify.code === 0) return candidate
-    }
-  }
-  return null
+      return verify.code === 0 ? candidate : null
+    }),
+  )
+  return checks.find((candidate) => candidate !== null) ?? null
 }
