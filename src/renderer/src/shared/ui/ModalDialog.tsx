@@ -6,7 +6,7 @@ interface ModalDialogProps {
   readonly label?: string
   /** Id of a visible heading that names the dialog (preferred over `label`). */
   readonly labelledBy?: string
-  /** Invoked on Escape, backdrop dismissal, and any native close. */
+  /** Invoked on Escape, a click outside the panel, and any native close. */
   readonly onClose: () => void
   /** Disable every user dismissal while an operation owns the dialog. */
   readonly dismissible?: boolean
@@ -20,7 +20,9 @@ interface ModalDialogProps {
  * Escape-to-close, top-layer stacking, and inert background content for free —
  * none of which a `role="dialog"` div gets (react-doctor/prefer-html-dialog).
  *
- * Mount it only while the modal should be shown; it opens on mount.
+ * Mount it only while the modal should be shown; it opens on mount. A click on the backdrop
+ * closes it like Escape does; a text selection dragged out of the panel does not, since light
+ * dismiss needs the press to start outside too.
  */
 export function ModalDialog({
   label,
@@ -45,6 +47,9 @@ export function ModalDialog({
       ref={dialogRef}
       {...(labelledBy ? { 'aria-labelledby': labelledBy } : { 'aria-label': label })}
       aria-busy={!dismissible || undefined}
+      // Chromium's light dismiss: a press and release both outside the panel requests a close
+      // through the same `cancel` event as Escape, so `dismissible` governs both.
+      closedby="any"
       onCancel={(event) => {
         // Keep ownership in React and avoid a second callback from the native
         // close event. This is also what makes an in-flight dialog truly modal.
