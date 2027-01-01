@@ -34,9 +34,10 @@ Durable OpenWaggle project memory (technical only). Load only matching `.agents/
 - [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host.
 - [`parallel-waggle-renderer`](.agents/memory/parallel-waggle-renderer.md): Parallel Waggle Overview.
 - [`git-and-worktrees`](.agents/memory/git-and-worktrees.md): Git operations, managed worktrees, handoff.
-- [`source-control`](.agents/memory/source-control.md): Provider credentials, change-request service/drivers, `pull_request_*`, watch, chunk-order guard.
-- [`change-request-detail`](.agents/memory/change-request-detail.md): Pull requests detail (`features/change-request-detail`), writes, Code tab, inspector menu, QA.
-- [`issues`](.agents/memory/issues.md): Issue tracker registry/drivers, `session_issue_links` (Migration 107), rev 42, `issue_*`, linked-issue UI.
+- [`source-control`](.agents/memory/source-control.md): Provider credentials, change-request service/drivers, `pull_request_*`, watch, chunk guard.
+- [`repository-clone`](.agents/memory/repository-clone.md): cloning repositories.
+- [`change-request-detail`](.agents/memory/change-request-detail.md): Pull requests detail (`features/change-request-detail`), writes, Code tab, inspector menu.
+- [`issues`](.agents/memory/issues.md): Issue tracker drivers, `session_issue_links`, rev 42, `issue_*`, linked-issue UI.
 - [`settings-worktrees`](.agents/memory/settings-worktrees.md): Settings > Worktrees inventory, space cache/warmer, Automatic removal.
 - [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): Changes panel diffs, Status counts, untracked files, clean-filter retry, diff notes.
 - [`project-actions`](.agents/memory/project-actions.md): Project Actions, Setup/cleanup preparation, bindings, output.
