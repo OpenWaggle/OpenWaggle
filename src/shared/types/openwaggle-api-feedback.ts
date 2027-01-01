@@ -16,4 +16,5 @@ export interface OpenWaggleFeedbackApi {
   starOpenWaggleRepo: IpcInvokeMethod<'github-star:star'>
   openExternal: IpcInvokeMethod<'shell:open-external'>
   fetchFavicon: IpcInvokeMethod<'shell:fetch-favicon'>
+  getProjectIcon: IpcInvokeMethod<'project-icon:get'>
 }

@@ -11,6 +11,7 @@ import * as ManagedRuntime from 'effect/ManagedRuntime'
 import { ElectronBrowserPreviewAutomationServiceLive } from './adapters/electron/browser-preview/electron-browser-preview-automation-service'
 import { DesktopWorkspaceFileActionsLive } from './adapters/desktop-workspace-file-actions'
 import { FilesystemDocsBundleLive } from './adapters/filesystem-docs-bundle-service'
+import { FilesystemProjectIconSourceLive } from './adapters/project-icon/filesystem-project-icon-source'
 import { FilesystemWorkspaceFileLive } from './adapters/filesystem-workspace-file-service'
 import {
   GuiUsageStatisticsHeardFromLive,
@@ -27,6 +28,7 @@ const GuiLayer = Layer.mergeAll(
   SettingsService.Live,
   ElectronBrowserPreviewAutomationServiceLive.pipe(Layer.provide(SettingsService.Live)),
   FilesystemWorkspaceFileLive,
+  FilesystemProjectIconSourceLive,
   DesktopWorkspaceFileActionsLive,
   WorkspaceProjectAuthorizationLive,
   GuiUsageStatisticsRecorderLive,

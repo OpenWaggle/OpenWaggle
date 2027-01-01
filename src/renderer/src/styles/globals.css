@@ -1306,6 +1306,44 @@
 }
 
 @layer components {
+  /*
+   * The project monogram: the project's hue at 22% on a rounded square, with the letters mixed
+   * toward the foreground. The hue is one of the six chart series colours, so every Appearance
+   * already maps it; `data-hue` is a hash of the project path (shared/lib/project-monogram.ts).
+   * The letters size from the tile (`cqh`), so the 14px sidebar tile and the 16px picker tile
+   * read the same.
+   */
+  .project-monogram {
+    --project-hue: var(--color-series-1);
+    container-type: size;
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+    background: color-mix(in srgb, var(--project-hue) 22%, transparent);
+    color: color-mix(in srgb, var(--project-hue) 65%, var(--color-text-primary));
+    font-weight: 600;
+    line-height: 1;
+    letter-spacing: -0.02em;
+    user-select: none;
+  }
+  .project-monogram > span {
+    font-size: 56cqh;
+  }
+  .project-monogram[data-hue="1"] {
+    --project-hue: var(--color-series-2);
+  }
+  .project-monogram[data-hue="2"] {
+    --project-hue: var(--color-series-3);
+  }
+  .project-monogram[data-hue="3"] {
+    --project-hue: var(--color-series-4);
+  }
+  .project-monogram[data-hue="4"] {
+    --project-hue: var(--color-series-5);
+  }
+  .project-monogram[data-hue="5"] {
+    --project-hue: var(--color-series-6);
+  }
   .session-message-image-grid {
     grid-template-columns: repeat(auto-fit, minmax(min(6rem, 100%), 1fr));
   }

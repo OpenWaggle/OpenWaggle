@@ -61,8 +61,8 @@ function isIcoOrCur(bytes: Uint8Array) {
   )
 }
 
-function isSafeStaticSvg(bytes: Uint8Array) {
-  if (bytes.length === 0 || bytes.length > MAX_FAVICON_SVG_BYTES) return false
+function isSafeStaticSvg(bytes: Uint8Array, maxSvgBytes: number) {
+  if (bytes.length === 0 || bytes.length > maxSvgBytes) return false
   const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes).trimStart()
   const lower = text.toLowerCase()
   const startsAsSvg =
@@ -71,9 +71,22 @@ function isSafeStaticSvg(bytes: Uint8Array) {
   return !UNSAFE_SVG_PATTERN.test(text)
 }
 
-/** Returns the verified image MIME type for `bytes`, or `null` when not a safe favicon image. */
-export function detectSafeFaviconMime(bytes: Uint8Array) {
-  if (bytes.length === 0 || bytes.length > MAX_FAVICON_IMAGE_BYTES) return null
+export interface SafeImageLimits {
+  readonly maxBytes: number
+  readonly maxSvgBytes: number
+}
+
+const FAVICON_LIMITS = {
+  maxBytes: MAX_FAVICON_IMAGE_BYTES,
+  maxSvgBytes: MAX_FAVICON_SVG_BYTES,
+} as const satisfies SafeImageLimits
+
+/**
+ * Returns the verified image MIME type for `bytes`, or `null` when not a safe image within
+ * `limits`. Project icons raise the limits; a favicon fetched from a web page keeps the defaults.
+ */
+export function detectSafeImageMime(bytes: Uint8Array, limits: SafeImageLimits) {
+  if (bytes.length === 0 || bytes.length > limits.maxBytes) return null
   if (bytes.length >= MIN_PNG_BYTES && matchesBytesAt(bytes, 0, PNG_SIGNATURE)) return 'image/png'
   if (isIcoOrCur(bytes)) return 'image/x-icon'
   if (
@@ -92,15 +105,25 @@ export function detectSafeFaviconMime(bytes: Uint8Array) {
   ) {
     return 'image/webp'
   }
-  if (isSafeStaticSvg(bytes)) return 'image/svg+xml'
+  if (isSafeStaticSvg(bytes, limits.maxSvgBytes)) return 'image/svg+xml'
   return null
+}
+
+/** Returns the verified image MIME type for `bytes`, or `null` when not a safe favicon image. */
+export function detectSafeFaviconMime(bytes: Uint8Array) {
+  return detectSafeImageMime(bytes, FAVICON_LIMITS)
+}
+
+/** Encodes verified image bytes as a safe `data:` image URL, or `null` when invalid. */
+export function encodeSafeImageDataUrl(bytes: Uint8Array, limits: SafeImageLimits) {
+  const mime = detectSafeImageMime(bytes, limits)
+  if (!mime) return null
+  return `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`
 }
 
 /** Encodes verified favicon bytes as a safe `data:` image URL, or `null` when invalid. */
 export function encodeSafeFaviconDataUrl(bytes: Uint8Array) {
-  const mime = detectSafeFaviconMime(bytes)
-  if (!mime) return null
-  return `data:${mime};base64,${Buffer.from(bytes).toString('base64')}`
+  return encodeSafeImageDataUrl(bytes, FAVICON_LIMITS)
 }
 
 /** Validates an inline `data:` icon href from HTML and re-encodes it with a sniffed MIME type. */

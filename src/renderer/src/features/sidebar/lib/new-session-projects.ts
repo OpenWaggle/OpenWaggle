@@ -1,4 +1,5 @@
 import type { ParallelWaggleGroupSummary } from '@shared/types/parallel-waggle'
+import type { ProjectUse } from '@shared/types/project-use'
 import type { SessionSummary } from '@shared/types/session'
 import { projectName } from '@/shared/lib/format'
 import { isHiddenSidebarWorker } from './sidebar-project-groups'
@@ -7,6 +8,8 @@ export interface NewSessionProjectOption {
   readonly path: string
   readonly label: string
   readonly isCurrent: boolean
+  /** Starred: listed in the modal's Favorites group (CONTEXT.md, "Favorite project"). */
+  readonly isFavorite: boolean
   /** Unpinned visible rows in the sidebar (Sessions + Parallel Waggle groups). */
   readonly activeCount: number
   /** Pinned Sessions belonging to this project, hoisted into the Pinned section. */
@@ -20,6 +23,9 @@ interface BuildNewSessionProjectsInput {
   readonly pinnedSessionIds: readonly string[]
   readonly parallelWaggleGroups: readonly ParallelWaggleGroupSummary[]
   readonly projectDisplayNames: Readonly<Record<string, string>>
+  readonly favoriteProjects: readonly string[]
+  /** **Project use** from the Host; a project it does not list counts as unused. */
+  readonly projectUse: readonly ProjectUse[]
 }
 
 function normalizePath(path: string | null) {
@@ -37,7 +43,9 @@ function collectKnownProjectPaths(
     if (normalized) seen.add(normalized)
   }
   if (normalizedCurrent) addPath(normalizedCurrent)
+  for (const path of input.favoriteProjects) addPath(path)
   for (const path of input.recentProjects) addPath(path)
+  for (const use of input.projectUse) addPath(use.projectPath)
   for (const session of input.sessions) addPath(session.projectPath)
   for (const group of input.parallelWaggleGroups) addPath(group.projectPath)
   return [...seen]
@@ -78,12 +86,15 @@ function countProjectRows(
   return { activeByPath, pinnedByPath }
 }
 
+const NO_USE = { sessionCount: 0, lastSessionAt: 0 } as const
+
 /**
- * Every project OpenWaggle knows, whether or not the sidebar currently lists it:
- * recent projects, the current project, and every project owned by a loaded Session.
+ * Every project OpenWaggle knows, whether or not the sidebar currently lists it: favorites, recent
+ * projects, the current project, projects used lately, and every project owned by a loaded Session.
  *
- * Ordered for quick picking: the open project first, then projects currently active in the
- * sidebar, then hidden (0-session) projects alphabetically by displayed name.
+ * Favorites come first, then every other project. Each group is ordered by **Project use**
+ * (CONTEXT.md): most Sessions started in the last 30 days first, then the most recent of them,
+ * then by displayed name. The open project takes no special place.
  */
 export function buildNewSessionProjectOptions(input: BuildNewSessionProjectsInput) {
   const pinned = new Set(input.pinnedSessionIds.map(String))
@@ -95,25 +106,31 @@ export function buildNewSessionProjectOptions(input: BuildNewSessionProjectsInpu
     input.parallelWaggleGroups,
   )
 
-  const options: NewSessionProjectOption[] = knownPaths.map((path) => {
-    const activeCount = activeByPath.get(path) ?? 0
-    const pinnedCount = pinnedByPath.get(path) ?? 0
-    return {
+  const favorites = new Set(input.favoriteProjects.map((path) => path.trim()))
+  const useByPath = new Map(input.projectUse.map((use) => [use.projectPath, use]))
+
+  const options = knownPaths.map((path) => ({
+    option: {
       path,
       label: input.projectDisplayNames[path]?.trim() || projectName(path),
       isCurrent: path === normalizedCurrent,
-      activeCount,
-      pinnedCount,
-    }
-  })
+      isFavorite: favorites.has(path),
+      activeCount: activeByPath.get(path) ?? 0,
+      pinnedCount: pinnedByPath.get(path) ?? 0,
+    } satisfies NewSessionProjectOption,
+    use: useByPath.get(path) ?? NO_USE,
+  }))
 
-  return options.sort((left, right) => {
-    if (left.isCurrent !== right.isCurrent) return left.isCurrent ? -1 : 1
-    const leftActive = left.activeCount > 0 ? 1 : 0
-    const rightActive = right.activeCount > 0 ? 1 : 0
-    if (leftActive !== rightActive) return rightActive - leftActive
-    return left.label.localeCompare(right.label) || left.path.localeCompare(right.path)
-  })
+  return options
+    .sort(
+      (left, right) =>
+        Number(right.option.isFavorite) - Number(left.option.isFavorite) ||
+        right.use.sessionCount - left.use.sessionCount ||
+        right.use.lastSessionAt - left.use.lastSessionAt ||
+        left.option.label.localeCompare(right.option.label) ||
+        left.option.path.localeCompare(right.option.path),
+    )
+    .map(({ option }) => option)
 }
 
 const CHAT_QUERY_TERMS = ['no project', 'new chat', 'chat'] as const

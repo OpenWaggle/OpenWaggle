@@ -80,7 +80,7 @@ import {
 import {
   deletesSavedNotes,
   pullRequestsPageRevision,
-  repositoryCloneRevision,
+  revisionFrom43,
   usageLimitResumeRevision,
 } from './local-session-argument-revisions'
 
@@ -113,16 +113,16 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
 }
 
 /**
- * The Pull requests page ships with revision 41, Memory providers running together with 40,
- * extension installs, report wake and Parallel Waggle with 39, naming the worktrees a Session
- * deletion kept with 38, Memory and the first-run dialog with 37, pending reports with 36, machine
- * work with 35, Chats with 33, Desktop notifications with 31, Settings > Worktrees across projects
- * with 30, bounded Session reads with 29, the Archived items page with 25, MCP configuration and
- * more with 24.
+ * Favorite projects ship with revision 44, repository cloning with 43, the Pull requests page
+ * with 41, Memory providers running together with 40, extension installs, report wake and
+ * Parallel Waggle with 39, naming the worktrees a Session deletion kept with 38, Memory and the
+ * first-run dialog with 37, pending reports with 36, machine work with 35, Chats with 33, Desktop
+ * notifications with 31, Settings > Worktrees across projects with 30, bounded Session reads with
+ * 29, the Archived items page with 25, MCP configuration and more with 24.
  */
 function newestRevisionRequirement(request: Pick<HostUiV1Request, 'channel' | 'args'>) {
-  const repositoryClone = repositoryCloneRevision(request)
-  if (repositoryClone !== null) return repositoryClone
+  const fromRevision43 = revisionFrom43(request)
+  if (fromRevision43 !== null) return fromRevision43
   if (includesChannel(HOST_UI_REVISION_42_REQUIRED_CHANNELS, request.channel)) {
     return LOCAL_SESSION_ISSUES_REVISION
   }
@@ -287,8 +287,8 @@ export function isWorktreesListQuery(payload: LocalSessionCommandPayload) {
 
 export function requiredLocalSessionCommandRevision(payload: LocalSessionCommandPayload) {
   if (payload.contract === 'host-ui-v1') {
-    const repositoryClone = repositoryCloneRevision(payload.request)
-    if (repositoryClone !== null) return repositoryClone
+    const fromRevision43 = revisionFrom43(payload.request)
+    if (fromRevision43 !== null) return fromRevision43
   }
   const usageLimitResume = usageLimitResumeRevision(payload)
   if (usageLimitResume !== undefined) return usageLimitResume

@@ -47,8 +47,8 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 describe('Local Session Pull requests page revision (41)', () => {
   it('is supported through the current revision and advertises its capability from 41', () => {
     expect(LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION).toBe(41)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(43)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([43])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(44)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([44])
     expect(LOCAL_SESSION_REVISION_40_CAPABILITIES).not.toContain('host-ui:pull-requests-page-v1')
     expect(LOCAL_SESSION_REVISION_41_CAPABILITIES).toContain('host-ui:pull-requests-page-v1')
   })
@@ -111,7 +111,7 @@ describe('Local Session Pull requests page revision (41)', () => {
       const command = hostUi(channel)
 
       expect(requiredHostUiRevision({ channel, args: [] })).toBe(41)
-      expect(supportedRevisionsForCommand(command)).toEqual([43])
+      expect(supportedRevisionsForCommand(command)).toEqual([44])
       expect(() => decodeLocalSessionCommandPayloadForRevision(command, 40)).toThrow(/revision 41/)
       expect(decodeLocalSessionCommandPayloadForRevision(command, 41)).toEqual(command)
     },
@@ -184,6 +184,6 @@ describe('Local Session Pull requests page revision (41)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [43] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [44] })
   })
 })

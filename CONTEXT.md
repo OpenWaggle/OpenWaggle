@@ -1539,7 +1539,23 @@ _Avoid_: description, cover letter, global comment
 
 **Pinned session**:
 A session the user has explicitly marked for quick access, so it appears in the Pinned section regardless of recency. A durable expression of user intent, not a view preference: it survives archiving the session and is keyed by the session's own identity, so it can later follow the session across devices.
-_Avoid_: favourite, starred, bookmark, pinned project (projects cannot be pinned)
+_Avoid_: favorite, starred, bookmark (a **Favorite project** is a different thing), pinned project (projects cannot be pinned)
+
+**Favorite project**:
+A project the user has starred so the new session modal lists it before every other project. It changes only that modal's order: the sidebar's Projects section ignores it, and it never puts the project in the **Pinned section**.
+_Avoid_: pinned project, starred project, favourite (the UI spells it the American way)
+
+**Project use**:
+How many sessions the user started in a project in the last 30 days, counting archived sessions and leaving out Workers. The new session modal lists the projects that are not **Favorite projects** by it, most used first, breaking ties by the most recent of those sessions and then by name. The open project takes no special place in that order.
+_Avoid_: recent projects (that is the list of known projects, not an order), project activity, frecency
+
+**Project icon**:
+The image OpenWaggle shows for a project in place of the folder icon. It is found automatically: first an icon the project itself ships (a declared favicon or manifest icon, then the usual framework and monorepo locations), then, for a project whose remote is on GitHub, the public avatar of the repository's owner. The owner avatar is fetched without credentials, kept for a while, and can be turned off in Settings; a project with neither shows its **Project monogram**.
+_Avoid_: favicon (one of its sources, not the icon itself), project logo, repository avatar
+
+**Project monogram**:
+The two capital letters drawn as a project's **Project icon** when no image is found, taken from the project's displayed name: its first two capital letters; else the first letters of its first two words; else its first two letters. Digits count as letters and other symbols are skipped. It sits on a soft tint of a colour fixed by the project's path, so the same project always looks the same.
+_Avoid_: initials, avatar, letter icon
 
 **Pinned section**:
 The **Sidebar section** that lists every Pinned session, below the **Pages section** and above Projects and Chats. It shows up to five rows and scrolls inside itself, and is not drawn while nothing is pinned. Its purpose is a predictable location: a Pinned session is always found here rather than wherever recency has moved it.

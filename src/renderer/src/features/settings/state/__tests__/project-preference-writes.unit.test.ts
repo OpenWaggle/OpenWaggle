@@ -120,6 +120,7 @@ describe('project preference writes', () => {
     apiMock.getSettings.mockResolvedValue({
       ...DEFAULT_SETTINGS,
       recentProjects: ['/gone/project', '/kept'],
+      favoriteProjects: ['/kept', '/gone/project'],
     })
 
     const result = await removeModelAndReferences('/gone/project')
@@ -127,6 +128,7 @@ describe('project preference writes', () => {
     expect(apiMock.removeProjectModel).toHaveBeenCalledWith('/gone/project', ['/kept'])
     expect(result.canonicalPath).toBe('/gone/project')
     expect(result.references.recentProjects).toEqual(['/kept'])
+    expect(result.references.favoriteProjects).toEqual(['/kept'])
   })
 
   it('strips the removed project from the Host toggle map, not the stale renderer copy', async () => {
@@ -149,6 +151,7 @@ describe('project preference writes', () => {
       ...DEFAULT_SETTINGS,
       projectPath: '/fail/project',
       recentProjects: ['/first', '/fail/project', '/last'],
+      favoriteProjects: ['/fail/project', '/last'],
       projectDisplayNames: { '/fail/project': 'Fail' },
       skillTogglesByProject: { '/fail/project': { a: true } },
     }
@@ -156,6 +159,7 @@ describe('project preference writes', () => {
       ...before,
       projectPath: null,
       recentProjects: ['/first', '/last'],
+      favoriteProjects: ['/last'],
       projectDisplayNames: {},
       skillTogglesByProject: {},
     })
@@ -170,6 +174,7 @@ describe('project preference writes', () => {
     expect(apiMock.updateSettings).toHaveBeenLastCalledWith({
       projectPath: '/fail/project',
       recentProjects: ['/first', '/fail/project', '/last'],
+      favoriteProjects: ['/fail/project', '/last'],
       projectDisplayNames: { '/fail/project': 'Fail' },
       skillTogglesByProject: { '/fail/project': { a: true } },
     })

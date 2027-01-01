@@ -92,6 +92,8 @@ export const settingsWireFields = {
   usageStatisticsEnabled: Schema.Boolean,
   /** Whether the one-time GitHub star prompt has been dismissed or completed. */
   githubStarPromptDismissed: Schema.Boolean,
+  /** Whether a project with no icon of its own may show its Git host owner's public avatar. */
+  useGitHostProjectAvatars: Schema.Boolean,
   /** Automatic worktree removal (ADR 0060): off by default, app-wide. */
   automaticWorktreeRemoval: automaticWorktreeRemovalSettingsSchema,
   /** Settings → Notifications (ADR 0062): on by default, app-wide. */
@@ -157,6 +159,8 @@ export const settingsWireFields = {
     Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Literals(NOTE_LOAD_KINDS))),
   ),
   recentProjects: Schema.Array(Schema.String),
+  /** Starred project paths the new session modal lists first (CONTEXT.md, "Favorite project"). */
+  favoriteProjects: Schema.Array(Schema.String),
   skillTogglesByProject: togglesByProjectSchema,
   /** Named Agent definitions are enabled by default; false disables that name for one project. */
   agentDefinitionTogglesByProject: togglesByProjectSchema,

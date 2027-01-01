@@ -26,6 +26,7 @@ import { registerParallelWaggleHandlers } from './parallel-waggle-handler'
 import { registerProfileAccessHandlers } from './profile-access-handler'
 import { registerProjectActionHandlers } from './project-actions-handler'
 import { registerProjectHandlers } from './project-handler'
+import { registerProjectIconHandlers } from './project-icon-handler'
 import { registerProvidersHandlers } from './providers-handler'
 import { registerScheduledTasksHandlers } from './scheduled-tasks-handler'
 import { registerSessionControlHandlers } from './session-control-handler'
@@ -78,6 +79,7 @@ export function registerAllIpcHandlers() {
   registerMcpHandlers()
   registerProjectActionHandlers()
   registerProjectHandlers()
+  registerProjectIconHandlers()
   registerProvidersHandlers()
   registerUsageCostHandlers()
   registerUsageStatisticsHandlers()

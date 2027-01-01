@@ -6,6 +6,7 @@ export const emptySessionCatalogMethods = {
   listCatalogPage: () => Effect.succeed({ sessions: [] }),
   listProjectPage: () => Effect.succeed({ paths: [] }),
   hasActiveProjectPath: () => Effect.succeed(false),
+  listProjectUse: () => Effect.succeed([]),
   listByIds: () => Effect.succeed([]),
   listHiveCatalogPage: () => Effect.succeed({ context: [], workers: [] }),
   listHiveTreeCatalogPage: () => Effect.succeed({ root: null, members: [], needsYouCount: 0 }),
@@ -34,6 +35,7 @@ export const emptySessionCatalogMethods = {
   | 'listCatalogPage'
   | 'listProjectPage'
   | 'hasActiveProjectPath'
+  | 'listProjectUse'
   | 'listByIds'
   | 'listHiveCatalogPage'
   | 'listHiveTreeCatalogPage'

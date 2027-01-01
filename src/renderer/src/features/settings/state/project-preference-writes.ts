@@ -70,17 +70,10 @@ async function reconcileProjectIdentity(
     return next
   }
   // Both the alias and its canonical path may already be listed; keep one unique ordered entry.
-  const seen = new Set<string>()
-  const recentProjects: string[] = []
-  for (const entry of settings.recentProjects) {
-    const mapped = remapPath(entry)
-    if (!seen.has(mapped)) {
-      seen.add(mapped)
-      recentProjects.push(mapped)
-    }
-  }
+  const remapList = (paths: readonly string[]) => [...new Set(paths.map(remapPath))]
   const patch: Partial<Settings> = {
-    recentProjects,
+    recentProjects: remapList(settings.recentProjects),
+    favoriteProjects: remapList(settings.favoriteProjects),
     projectDisplayNames: rekeyFlat({ ...settings.projectDisplayNames }),
     skillTogglesByProject: rekeyNested({ ...hostSettings.skillTogglesByProject }),
     agentDefinitionTogglesByProject: rekeyNested({
@@ -219,8 +212,22 @@ export function awaitPendingProjectPreferenceWrites(projectPath: string) {
 /** The project-reference fields a removal strips and, on failure, puts back. */
 type ProjectReferences = Pick<
   Settings,
-  'projectPath' | 'recentProjects' | 'projectDisplayNames' | 'skillTogglesByProject'
+  | 'projectPath'
+  | 'recentProjects'
+  | 'favoriteProjects'
+  | 'projectDisplayNames'
+  | 'skillTogglesByProject'
 >
+
+/** Puts `path` back into `current` at the index it had in `before`, unless it is already there. */
+function restoredList(path: string, before: readonly string[], current: readonly string[]) {
+  const restored = [...current]
+  const originalIndex = before.indexOf(path)
+  if (originalIndex >= 0 && !restored.includes(path)) {
+    restored.splice(Math.min(originalIndex, restored.length), 0, path)
+  }
+  return restored
+}
 
 function withoutKey<V>(record: Readonly<Record<string, V>>, key: string) {
   const { [key]: _removed, ...rest } = record
@@ -229,17 +236,13 @@ function withoutKey<V>(record: Readonly<Record<string, V>>, key: string) {
 
 /** Re-inserts one removed project's reference entries into the Host's current reference state. */
 function restoredReferences(path: string, before: ProjectReferences, current: ProjectReferences) {
-  const recentProjects = [...current.recentProjects]
-  const originalIndex = before.recentProjects.indexOf(path)
-  if (originalIndex >= 0 && !recentProjects.includes(path)) {
-    recentProjects.splice(Math.min(originalIndex, recentProjects.length), 0, path)
-  }
   const displayName = before.projectDisplayNames[path]
   const skillToggles = before.skillTogglesByProject[path]
   return {
     projectPath:
       before.projectPath === path && current.projectPath === null ? path : current.projectPath,
-    recentProjects,
+    recentProjects: restoredList(path, before.recentProjects, current.recentProjects),
+    favoriteProjects: restoredList(path, before.favoriteProjects, current.favoriteProjects),
     projectDisplayNames:
       displayName === undefined
         ? current.projectDisplayNames
@@ -268,6 +271,7 @@ export async function removeModelAndReferences(path: string) {
   const references: ProjectReferences = {
     projectPath: before.projectPath === path ? null : before.projectPath,
     recentProjects: before.recentProjects.filter((projectPath) => projectPath !== path),
+    favoriteProjects: before.favoriteProjects.filter((projectPath) => projectPath !== path),
     projectDisplayNames: withoutKey(before.projectDisplayNames, path),
     skillTogglesByProject: withoutKey(before.skillTogglesByProject, path),
   }

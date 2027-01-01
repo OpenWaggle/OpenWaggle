@@ -1,0 +1,97 @@
+import fs from 'node:fs/promises'
+import path from 'node:path'
+import * as Effect from 'effect/Effect'
+import { describe, expect, it, vi } from 'vitest'
+import { PROJECT_ICON_MAX_BYTES } from '../../../domain/project-icon/project-icon-locations'
+import { temporaryTestDirectory } from '../../../test-support/temporary-test-directory'
+import { type AvatarFetch, githubAvatarUrl } from '../github-avatar'
+import { makeFilesystemProjectIconSource } from '../filesystem-project-icon-source'
+
+const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 7, 7])
+const PNG_DATA_URL = `data:image/png;base64,${Buffer.from(PNG).toString('base64')}`
+
+function imageResponse(
+  body: Uint8Array<ArrayBuffer>,
+  url = 'https://avatars.githubusercontent.com/u/1?size=64',
+) {
+  const response = new Response(body, { status: 200, headers: { 'content-type': 'image/png' } })
+  Object.defineProperty(response, 'url', { value: url })
+  return response
+}
+
+async function source(fetchResource: (url: string, init: RequestInit) => Promise<Response>) {
+  const cacheDirectory = await temporaryTestDirectory('ow-project-avatars-')
+  return {
+    cacheDirectory,
+    source: makeFilesystemProjectIconSource({ cacheDirectory, fetchResource }),
+  }
+}
+
+describe('GitHub avatar download', () => {
+  it('asks github.com for a 64 px avatar with no credentials', async () => {
+    const fetchResource = vi.fn<AvatarFetch>(() => Promise.resolve(imageResponse(PNG)))
+    const { source: icons } = await source(fetchResource)
+
+    expect(await Effect.runPromise(icons.fetchAvatar('OpenWaggle'))).toBe(PNG_DATA_URL)
+
+    expect(githubAvatarUrl('OpenWaggle')).toBe('https://github.com/OpenWaggle.png?size=64')
+    const [url, init] = fetchResource.mock.calls[0] ?? []
+    expect(url).toBe('https://github.com/OpenWaggle.png?size=64')
+    expect(init).toMatchObject({ method: 'GET', credentials: 'omit' })
+    const headers = new Headers(init?.headers)
+    expect([...headers.keys()]).toEqual(['accept'])
+  })
+
+  it.each([
+    ['a failing status', () => Promise.resolve(new Response('no', { status: 404 }))],
+    ['a network failure', () => Promise.reject(new Error('offline'))],
+    [
+      'bytes that are not an image',
+      () => Promise.resolve(imageResponse(new TextEncoder().encode('<html>sign in</html>'))),
+    ],
+    [
+      'an answer from another host',
+      () => Promise.resolve(imageResponse(PNG, 'https://evil.example/avatar.png')),
+    ],
+    [
+      'an image over the size limit',
+      () => Promise.resolve(imageResponse(new Uint8Array(PROJECT_ICON_MAX_BYTES + 1))),
+    ],
+  ])('gives nothing for %s', async (_label, answer) => {
+    const { source: icons } = await source(answer)
+
+    expect(await Effect.runPromise(icons.fetchAvatar('acme'))).toBeNull()
+  })
+})
+
+describe('kept avatars', () => {
+  it('keeps an avatar under the cache folder and reads it back', async () => {
+    const { cacheDirectory, source: icons } = await source(() =>
+      Promise.reject(new Error('unused')),
+    )
+
+    expect(await Effect.runPromise(icons.readCachedAvatar('Acme'))).toBeNull()
+    await Effect.runPromise(
+      icons.writeCachedAvatar('Acme', { dataUrl: PNG_DATA_URL, fetchedAt: 42 }),
+    )
+
+    expect(await Effect.runPromise(icons.readCachedAvatar('Acme'))).toEqual({
+      dataUrl: PNG_DATA_URL,
+      fetchedAt: 42,
+    })
+    expect(await fs.readdir(path.join(cacheDirectory, 'github-avatars'))).toEqual(['acme.json'])
+  })
+
+  it('treats a damaged copy as none', async () => {
+    const { cacheDirectory, source: icons } = await source(() =>
+      Promise.reject(new Error('unused')),
+    )
+    await fs.mkdir(path.join(cacheDirectory, 'github-avatars'))
+    await fs.writeFile(
+      path.join(cacheDirectory, 'github-avatars', 'acme.json'),
+      '{"fetchedAt":"x"}',
+    )
+
+    expect(await Effect.runPromise(icons.readCachedAvatar('acme'))).toBeNull()
+  })
+})

@@ -1,7 +1,8 @@
-import { ChevronDown, ChevronRight, Folder, MoreHorizontal } from 'lucide-react'
+import { ChevronDown, ChevronRight, MoreHorizontal } from 'lucide-react'
 import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
+import { ProjectIcon } from '@/shared/ui/ProjectIcon'
 import { TextInput } from '@/shared/ui/TextInput'
 import type { SidebarProjectGroup } from '../lib/sidebar-project-groups'
 import type { SidebarStateCount } from '../lib/sidebar-row-state'
@@ -75,6 +76,7 @@ function ProjectTitleArea({
     readonly DisclosureIcon: typeof ChevronDown
     readonly isCurrentProject: boolean
     readonly projectLabel: string
+    readonly projectPath: string
     readonly renaming: boolean
     readonly renameInputRef: React.RefObject<HTMLInputElement | null>
     readonly renameValue: string
@@ -86,7 +88,7 @@ function ProjectTitleArea({
         <span className="grid w-3.5 flex-none place-items-center text-text-muted">
           <state.DisclosureIcon className="size-3" />
         </span>
-        <Folder className="size-3.5 shrink-0 text-text-tertiary" />
+        <ProjectIcon path={state.projectPath} name={state.projectLabel} size="sm" />
         <ProjectRenameInput
           value={state.renameValue}
           inputRef={state.renameInputRef}
@@ -110,7 +112,7 @@ function ProjectTitleArea({
       <span className="grid w-3.5 flex-none place-items-center text-text-muted">
         <state.DisclosureIcon className="size-3" />
       </span>
-      <Folder className="size-3.5 shrink-0 text-text-tertiary" />
+      <ProjectIcon path={state.projectPath} name={state.projectLabel} size="sm" />
       <span
         data-qa="sidebar-project-name"
         className={cn(
@@ -218,6 +220,7 @@ export function SidebarProjectHeader({
           DisclosureIcon,
           isCurrentProject,
           projectLabel,
+          projectPath: group.projectPath,
           renaming,
           renameInputRef,
           renameValue,

@@ -16,6 +16,9 @@ export const queryKeys = {
   parallelWaggleGroups: ['parallelWaggleGroups'] as const,
   /** The Sessions a member row holds, active or as history: a group's event changes it too. */
   parallelWaggleHeldSessions: ['parallelWaggleHeldSessions'] as const,
+  /** Every project icon the desktop found; each query appends its project path. */
+  projectIcons: ['projectIcons'] as const,
+  projectIcon: (projectPath: string) => ['projectIcons', projectPath] as const,
   archivedSessions: ['archivedSessions'] as const,
   /** The Archived items page; each query appends its filter and sort. */
   archivedItems: ['archivedItems'] as const,
