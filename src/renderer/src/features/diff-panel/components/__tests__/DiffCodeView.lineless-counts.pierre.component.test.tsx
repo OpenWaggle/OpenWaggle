@@ -156,8 +156,8 @@ function countsByTitle(container: HTMLElement) {
   )
 }
 
-function renderCards(files: readonly GitFileDiff[], diffView: 'unified' | 'split' = 'unified') {
-  return render(
+function cardsElement(files: readonly GitFileDiff[], diffView: 'unified' | 'split' = 'unified') {
+  return (
     <DiffCodeView
       files={files}
       isLoading={false}
@@ -165,8 +165,12 @@ function renderCards(files: readonly GitFileDiff[], diffView: 'unified' | 'split
       onRetryLoad={vi.fn()}
       viewOptions={{ ...VIEW_OPTIONS, diffView }}
       review={REVIEW}
-    />,
+    />
   )
+}
+
+function renderCards(files: readonly GitFileDiff[], diffView: 'unified' | 'split' = 'unified') {
+  return render(cardsElement(files, diffView))
 }
 
 describe('the counts in a Changes card header', () => {
@@ -178,6 +182,8 @@ describe('the counts in a Changes card header', () => {
   it('gives each card one rule that hides the change icon when the card is narrow', async () => {
     const view = renderCards([EDITED, BOTH])
 
+    await waitFor(() => expect(headersByTitle(view.container).size).toBe(2))
+    view.rerender(cardsElement([EDITED, BOTH]))
     await waitFor(() => expect(headersByTitle(view.container).size).toBe(2))
     for (const card of view.container.querySelectorAll('diffs-container')) {
       const rules = card.shadowRoot?.querySelectorAll('style[data-openwaggle-narrow-header]')

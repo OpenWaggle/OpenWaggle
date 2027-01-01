@@ -36,7 +36,7 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 
 /*
  * Revision 43 shipped in v1.0.0-beta.61 without the review diff channels, and 44 and 45 (other
- * branches) took the next numbers, so they need 47: an older Host has neither `git:all-diff` nor
+ * branches) and 46 (repository publishing) took the next numbers, so they need 47: an older Host has neither `git:all-diff` nor
  * `git:working-tree:mutate`.
  */
 describe('Local Session Git review revision (47)', () => {
@@ -69,6 +69,7 @@ describe('Local Session Git review revision (47)', () => {
       expect(requiredHostUiRevision({ channel, args: [] })).toBe(47)
       expect(supportedRevisionsForCommand(command)).toEqual([47])
       expect(() => decodeLocalSessionCommandPayloadForRevision(command, 45)).toThrow(/revision 47/)
+      expect(() => decodeLocalSessionCommandPayloadForRevision(command, 46)).toThrow(/revision 47/)
       expect(decodeLocalSessionCommandPayloadForRevision(command, 47)).toEqual(command)
     },
   )
