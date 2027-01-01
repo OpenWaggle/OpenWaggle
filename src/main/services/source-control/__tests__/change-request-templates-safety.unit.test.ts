@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { discoverChangeRequestTemplatesAndConventions } from '../change-request-templates'
+import { discoverWritingConventions } from '../change-request-writing-conventions'
 
 /*
  * Reading a repository's templates must stay inside the repository (#702 story 70): a template or
@@ -129,5 +130,34 @@ describe('template discovery containment and bounds', () => {
     )
 
     expect(result).toEqual({ templates: [] })
+  })
+
+  it.each([['CONTRIBUTING.md'], ['AGENTS.md']])(
+    'refuses a %s that is a symlink to a file outside the repository',
+    async (name) => {
+      const outside = await repoWith({
+        'secret.md': '## Pull Requests\n\nUse Conventional Commits and TOP SECRET details.',
+      })
+      const repo = await repoWith({ 'README.md': '# Widgets' })
+      await symlink(path.join(outside, 'secret.md'), path.join(repo, name))
+
+      expect(await discoverWritingConventions(await realpath(repo))).toBeUndefined()
+    },
+  )
+
+  it('cuts a template at 64 KiB inside a multibyte character without leaving a broken one', async () => {
+    // 65,536 is not a multiple of 3, so the byte cap falls inside a three-byte character.
+    const repo = await repoWith({
+      '.github/pull_request_template.md': `## Summary\n${'€'.repeat(30_000)}`,
+    })
+
+    const [template] = (await discoverChangeRequestTemplatesAndConventions(repo, 'github'))
+      .templates
+
+    const body = template?.body ?? ''
+    expect(body.endsWith('\n\n[truncated]')).toBe(true)
+    expect(body).not.toContain('\uFFFD')
+    expect(new TextEncoder().encode(body).byteLength).toBeLessThanOrEqual(64 * 1_024)
+    expect(body.startsWith('## Summary\n€€€')).toBe(true)
   })
 })
