@@ -121,6 +121,22 @@ describe('working-tree item mutations keep what Git cannot restore', () => {
     expect(await exists(path.join(worktree, 'renamed.txt'))).toBe(false)
   })
 
+  it('refuses to revert a rename while a new file sits at the old name', async () => {
+    const { worktree } = await createRepositoryWithWorktree()
+    await commitFiles(worktree, { 'ren.txt': 'original\n' })
+    await git(worktree, ['mv', 'ren.txt', 'renamed.txt'])
+    await writeFile(path.join(worktree, 'ren.txt'), 'brand new file\n')
+
+    const result = await mutateWorkingTreeItem(worktree, {
+      action: 'revert-file',
+      filePath: 'renamed.txt',
+    })
+
+    expect(result.ok).toBe(false)
+    expect(await readFile(path.join(worktree, 'ren.txt'), 'utf8')).toBe('brand new file\n')
+    expect(await exists(path.join(worktree, 'renamed.txt'))).toBe(true)
+  })
+
   it('refuses to revert a tracked file whose place holds a folder with untracked files', async () => {
     const { worktree } = await createRepositoryWithWorktree()
     await commitFiles(worktree, { f: 'blob\n' })

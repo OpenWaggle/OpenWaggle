@@ -1,5 +1,3 @@
-import { lstat } from 'node:fs/promises'
-import path from 'node:path'
 import type { GitWorkingTreeMutationResult } from '@shared/types/git'
 import { runGit } from './shared'
 import { GIT_LITERAL_PATHS, GIT_RAW_PATHS } from './status-constants'
@@ -51,6 +49,10 @@ async function isSingleUntrackedFile(repoRoot: string, filePath: string) {
   return entries.length === 1 && entries[0] === filePath
 }
 
+// `-z --name-status` prints a rename as `R<score> NUL source NUL destination NUL`.
+const RENAME_SOURCE = 1
+const RENAME_DESTINATION = 2
+
 /** The source path when `filePath` is the destination of a staged rename, else null. */
 async function stagedRenameSource(repoRoot: string, filePath: string) {
   const listed = await runGit(repoRoot, [
@@ -66,59 +68,63 @@ async function stagedRenameSource(repoRoot: string, filePath: string) {
   const fields = listed.stdout.split('\0')
   for (let index = 0; index < fields.length; index += 1) {
     const status = fields[index] ?? ''
-    if (status.startsWith('R') && fields[index + 2] === filePath) return fields[index + 1] ?? null
+    if (status.startsWith('R') && fields[index + RENAME_DESTINATION] === filePath) {
+      return fields[index + RENAME_SOURCE] ?? null
+    }
     // A rename or copy carries two paths; every other status carries one.
-    index += status.startsWith('R') || status.startsWith('C') ? 2 : 1
+    index += status.startsWith('R') || status.startsWith('C') ? RENAME_DESTINATION : RENAME_SOURCE
   }
   return null
 }
 
+/** Untracked paths (ignored ones too) at or under `filePath`: what a checkout there would delete. */
+async function untrackedAt(repoRoot: string, filePath: string) {
+  const listed = await runGit(repoRoot, [
+    ...GIT_LITERAL_PATHS,
+    ...GIT_RAW_PATHS,
+    'ls-files',
+    '--others',
+    '-z',
+    '--',
+    filePath,
+  ])
+  if (listed.code !== 0) return null
+  return listed.stdout.split('\0').filter((entry) => entry.length > 0)
+}
+
 /**
- * Whether restoring `filePath` from HEAD would remove something the user has there that Git does
- * not track as this file: a directory in its place (with any untracked files inside it), or a file
- * in the place of one of its parent folders. `git checkout HEAD -- <path>` deletes those silently.
+ * Whether restoring the tracked file `filePath` from HEAD would delete other things of the user: a
+ * folder in its place holds untracked files, which `git checkout HEAD -- <path>` removes silently.
  */
-async function worktreeObstruction(repoRoot: string, filePath: string) {
-  const segments = filePath.split('/')
-  for (let depth = 1; depth <= segments.length; depth += 1) {
-    const current = path.join(repoRoot, ...segments.slice(0, depth))
-    const stats = await lstat(current).catch(() => null)
-    if (stats === null) return null
-    const isTarget = depth === segments.length
-    if (isTarget ? stats.isDirectory() : !stats.isDirectory()) return current
+async function isObstructedByFolder(repoRoot: string, filePath: string) {
+  const untracked = await untrackedAt(repoRoot, filePath)
+  return untracked === null || untracked.some((entry) => entry !== filePath)
+}
+
+async function revertTrackedInHead(repoRoot: string, filePath: string) {
+  const objectType = await runGit(repoRoot, ['cat-file', '-t', `HEAD:${filePath}`])
+  if (objectType.code !== 0) return null
+  const kind = objectType.stdout.trim()
+  if (kind !== 'blob' && kind !== 'commit') {
+    return workingTreeFailure('unknown', `Cannot revert non-file path ${filePath}.`)
   }
-  return null
+  if (kind === 'blob' && (await isObstructedByFolder(repoRoot, filePath))) {
+    return workingTreeFailure(
+      'unknown',
+      `Cannot revert ${filePath}: a folder with your files is in its place. Move it away first.`,
+    )
+  }
+  const result = await runGit(repoRoot, [...GIT_LITERAL_PATHS, 'checkout', 'HEAD', '--', filePath])
+  if (result.code !== 0) {
+    return workingTreeFailure('unknown', result.stderr.trim() || `Failed to revert ${filePath}.`)
+  }
+  return { ok: true, message: `Reverted ${filePath}.` } satisfies GitWorkingTreeMutationResult
 }
 
 export async function revertFile(repoRoot: string, filePath: string) {
   if (await hasHeadCommit(repoRoot)) {
-    const objectType = await runGit(repoRoot, ['cat-file', '-t', `HEAD:${filePath}`])
-    if (objectType.code === 0) {
-      const kind = objectType.stdout.trim()
-      if (kind !== 'blob' && kind !== 'commit') {
-        return workingTreeFailure('unknown', `Cannot revert non-file path ${filePath}.`)
-      }
-      if (kind === 'blob' && (await worktreeObstruction(repoRoot, filePath)) !== null) {
-        return workingTreeFailure(
-          'unknown',
-          `Cannot revert ${filePath}: a folder or file of another kind is in its place. Move it away first.`,
-        )
-      }
-      const result = await runGit(repoRoot, [
-        ...GIT_LITERAL_PATHS,
-        'checkout',
-        'HEAD',
-        '--',
-        filePath,
-      ])
-      if (result.code !== 0) {
-        return workingTreeFailure(
-          'unknown',
-          result.stderr.trim() || `Failed to revert ${filePath}.`,
-        )
-      }
-      return { ok: true, message: `Reverted ${filePath}.` } satisfies GitWorkingTreeMutationResult
-    }
+    const tracked = await revertTrackedInHead(repoRoot, filePath)
+    if (tracked !== null) return tracked
   }
 
   const inIndex =
@@ -149,7 +155,9 @@ export async function revertFile(repoRoot: string, filePath: string) {
 
 /** Undo a staged rename: the source comes back from HEAD and the destination goes. */
 async function revertRename(repoRoot: string, source: string, destination: string) {
-  if ((await worktreeObstruction(repoRoot, source)) !== null) {
+  // A new file created at the old name would be overwritten by the restore.
+  const occupied = await untrackedAt(repoRoot, source)
+  if (occupied === null || occupied.length > 0) {
     return workingTreeFailure(
       'unknown',
       `Cannot revert ${destination}: ${source} is occupied by something else.`,
