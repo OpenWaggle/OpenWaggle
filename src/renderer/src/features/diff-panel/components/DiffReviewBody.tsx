@@ -35,6 +35,7 @@ export interface DiffReviewBodyExtras {
   readonly localFileActions?: DiffCardLocalFileHandlers | null
   readonly hunkActions?: LocalHunkActionHandlers | null
   readonly remoteThreads?: InlineChangeRequestThreadsState | null
+  readonly commentsHeldBack?: boolean
   readonly changeRequestNoun?: 'PR' | 'MR'
   readonly changeRequestUrl?: string | null
   readonly onOpenChangeRequest?: (url: string) => void
@@ -198,6 +199,12 @@ export function DiffReviewBody({
 
   return (
     <>
+      {extras?.commentsHeldBack ? (
+        <p className="border-b border-border px-3 py-1 text-xs text-text-tertiary">
+          {changeRequestNoun} comments are hidden until this branch matches its {changeRequestNoun}{' '}
+          head with nothing uncommitted.
+        </p>
+      ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
         <DiffNavigatorSidebar
           open={workspaceTreeOpen}

@@ -13,6 +13,7 @@ import { useDiffPanelGitActions } from './useDiffPanelGitActions'
 import {
   buildBaseRefControl,
   buildBodyExtras,
+  commentsMatchLocalLines,
   buildDiffPanelLocalActions,
   resolveActiveGitStatus,
   resolveActiveHiveContext,
@@ -239,6 +240,10 @@ export function useDiffPanelController(input: {
     activeContext.activeHiveGroup,
   )
   const bodyExtras = buildBodyExtras({
+    commentsMatchLines: commentsMatchLocalLines(
+      selection.kind,
+      resolveActiveGitStatus(activeContext, gitActions.gitStatus, hiveRollup),
+    ),
     viewControls: toolbar.viewControls,
     localFileActions,
     hunkActions,

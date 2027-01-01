@@ -92,7 +92,30 @@ export function resolveActiveGitStatus(
   return hiveRollup.workerStatusByPath.get(activeContext.activeWorkingPath) ?? null
 }
 
+/**
+ * True when the lines on screen are the PR/MR head's lines: the branch is level with its upstream
+ * and, for any scope that includes the working tree, nothing is uncommitted. Otherwise a thread
+ * or draft would land on the wrong line, so the panel holds them back.
+ */
+export function commentsMatchLocalLines(
+  selectionKind: DiffScopeSelection['kind'],
+  gitStatus: GitStatusSummary | null,
+) {
+  if (gitStatus === null || gitStatus.ahead > 0 || gitStatus.behind > 0) return false
+  return selectionKind === 'branch' || (gitStatus.clean && selectionKind !== 'turn')
+}
+
+function remoteThreadsFor(
+  inlineThreads: ReturnType<typeof useInlineChangeRequestThreads>,
+  matchesLocalLines: boolean,
+) {
+  return matchesLocalLines
+    ? inlineThreads
+    : { ...inlineThreads, threads: [], draftComments: [], canAddDraft: false }
+}
+
 export function buildBodyExtras(input: {
+  readonly commentsMatchLines: boolean
   readonly viewControls: NonNullable<DiffReviewBodyExtras['viewControls']>
   readonly localFileActions: NonNullable<DiffReviewBodyExtras['localFileActions']> | null
   readonly hunkActions: NonNullable<DiffReviewBodyExtras['hunkActions']> | null
@@ -108,7 +131,13 @@ export function buildBodyExtras(input: {
     viewControls: input.viewControls,
     localFileActions: input.localFileActions,
     hunkActions: input.hunkActions,
-    remoteThreads: input.activeContext.activeChangeRequestUrl ? input.inlineThreads : null,
+    remoteThreads: input.activeContext.activeChangeRequestUrl
+      ? remoteThreadsFor(input.inlineThreads, input.commentsMatchLines)
+      : null,
+    commentsHeldBack:
+      input.activeContext.activeChangeRequestUrl !== null &&
+      !input.commentsMatchLines &&
+      input.inlineThreads.threads.length > 0,
     changeRequestNoun: input.activeContext.changeRequestNoun,
     changeRequestUrl: input.activeContext.activeChangeRequestUrl,
     ...(input.onOpenChangeRequest === undefined
