@@ -118,6 +118,51 @@ describe('GitLab driver createRepository', () => {
     })
   })
 
+  it('reports what GitLab applied: internal is not private', async () => {
+    const { driver } = gitlab([
+      http(201, {
+        path: 'widgets',
+        path_with_namespace: 'mona/widgets',
+        web_url: `https://${HOST}/mona/widgets`,
+        http_url_to_repo: `https://${HOST}/mona/widgets.git`,
+        visibility: 'internal',
+      }),
+    ])
+
+    const outcome = await driver.createRepository?.(HOST_TARGET, {
+      owner: 'mona',
+      ownerKind: 'personal',
+      name: 'widgets',
+      visibility: 'private',
+    })
+
+    expect(outcome).toMatchObject({ ok: true, value: { visibility: 'internal' } })
+  })
+
+  it('keeps a created project when GitLab answers with a URL OpenWaggle cannot use', async () => {
+    const { driver } = gitlab([
+      http(201, {
+        path: 'widgets',
+        path_with_namespace: 'mona/widgets',
+        web_url: `https://${HOST}/mona/widgets`,
+        http_url_to_repo: 'git@gitlab.example.test:mona/widgets.git',
+        visibility: 'private',
+      }),
+    ])
+
+    const outcome = await driver.createRepository?.(HOST_TARGET, {
+      owner: 'mona',
+      ownerKind: 'personal',
+      name: 'widgets',
+      visibility: 'private',
+    })
+
+    expect(outcome).toMatchObject({
+      ok: true,
+      value: { cloneUrl: null, webUrl: `https://${HOST}/mona/widgets` },
+    })
+  })
+
   it.each([
     [
       'name already taken',

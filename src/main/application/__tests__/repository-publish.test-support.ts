@@ -8,6 +8,8 @@ import {
 import type { CreatedRepository, RepositoryOwner } from '@shared/types/repository-publish'
 import { vi } from 'vitest'
 import { runGit } from '../../adapters/git/run-git'
+import { pushCurrentBranch } from '../../services/git/push-service'
+import type { PublishPushBranch } from '../repository-publish'
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
 import type { ChangeRequestPageBackend } from '../../services/source-control/change-request-page-backend'
 import { createChangeRequestService } from '../../services/source-control/change-request-service'
@@ -123,4 +125,41 @@ export function makeFakePublishBackend(
     forgetProject: vi.fn(),
   }
   return backend
+}
+
+/**
+ * Sends a host's clone URL to a local bare repository, as the person's own `url.<base>.insteadOf`
+ * config would, so a publish pushes to a real remote without the network.
+ */
+export async function routeCloneUrlToBare(repo: string, cloneUrl: string, bare: string) {
+  await runGit(repo, ['config', `url.${bare}.insteadOf`, cloneUrl])
+}
+
+/** The Host's push as the app wires it: the real `pushCurrentBranch`, given the pinned target. */
+export const realPushBranch: PublishPushBranch = (projectPath, target) =>
+  pushCurrentBranch(projectPath, target.remote, target)
+
+/** A driver whose create answers with `repository` under `cloneUrl` on `host`. */
+export function creatingDriver(input: {
+  readonly id: 'github' | 'gitlab' | 'tanstack-source'
+  readonly host: string
+  readonly cloneUrl: string | null
+  readonly webUrl?: string | null
+  readonly owners?: readonly RepositoryOwner[]
+}) {
+  return makeFakePublishDriver({
+    id: input.id,
+    ...(input.owners === undefined
+      ? {}
+      : { owners: async () => ({ ok: true as const, value: input.owners ?? [] }) }),
+    create: async () => ({
+      ok: true,
+      value: {
+        repository: { provider: input.id, host: input.host, owner: 'mona', repository: 'widgets' },
+        cloneUrl: input.cloneUrl,
+        webUrl: input.webUrl === undefined ? `https://${input.host}/mona/widgets` : input.webUrl,
+        visibility: 'private',
+      },
+    }),
+  })
 }

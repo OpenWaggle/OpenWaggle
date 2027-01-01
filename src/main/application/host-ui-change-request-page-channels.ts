@@ -95,8 +95,7 @@ export function dispatchHostUiChangeRequestPageOperation(
       channel,
       args,
       LIVE_PULL_REQUEST_TOOL_BACKEND,
-      (projectPath, remoteName) =>
-        pushCurrentBranch(projectPath, remoteName, undefined, gitPushSignIn),
+      (projectPath, target) => pushCurrentBranch(projectPath, target.remote, target, gitPushSignIn),
     )
   })
 }

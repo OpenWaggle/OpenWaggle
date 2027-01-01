@@ -15,6 +15,7 @@ import {
   inspectLocalGitRepository,
   publishHostKey,
 } from './repository-publish-git'
+import { isValidRemoteName } from './repository-publish-remote'
 import { loadPublishService } from './repository-publish-validation'
 
 /* Read-only inspection for publishing a local repository: local Git state, eligible hosts, owners. */
@@ -106,14 +107,23 @@ export async function inspectPublish(
       'This repository already has a remote for every connected host.',
     )
   }
-  const candidates = withoutRemote.flatMap((entry) => {
-    const remoteName = choosePublishRemoteName(
-      local.existingRemoteNames,
-      entry.provider,
-      entry.host,
-    )
-    return remoteName === null ? [] : [{ ...entry, remoteName }]
-  })
+  const named = withoutRemote.map((entry) => ({
+    ...entry,
+    remoteName: choosePublishRemoteName(local.existingRemoteNames, entry.provider, entry.host),
+  }))
+  // A name Git refuses would fail the publish after the repository exists, so it is no option.
+  const accepted = await Promise.all(
+    named.map((entry) =>
+      entry.remoteName === null
+        ? Promise.resolve(false)
+        : isValidRemoteName(projectPath, entry.remoteName),
+    ),
+  )
+  const candidates = named.flatMap((entry, index) =>
+    accepted[index] === true && entry.remoteName !== null
+      ? [{ ...entry, remoteName: entry.remoteName }]
+      : [],
+  )
   if (candidates.length === 0) {
     return unavailable(
       projectPath,

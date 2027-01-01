@@ -5,7 +5,7 @@ import type {
   CreateRepositoryInput,
   RepositoryOwner,
 } from '@shared/types/repository-publish'
-import { driverFailure, httpsLink, invalidSegmentName } from '../change-request-driver-support'
+import { httpsLink, invalidSegmentName } from '../change-request-driver-support'
 import { ok, type SourceSession } from './source-driver-context'
 import { UserSchema } from './source-driver-schemas'
 
@@ -91,14 +91,7 @@ export async function createSourceRepository(session: SourceSession, input: Crea
   })
   if (!reply.ok) return reply
   const data = reply.value
-  const webUrl = httpsLink(data.htmlUrl)
-  const cloneUrl = httpsLink(data.cloneUrl)
-  if (webUrl === null || cloneUrl === null) {
-    return driverFailure(
-      'unknown',
-      `TanStack Source at ${session.host} returned an unusable repository URL for ${data.owner}/${data.name}.`,
-    )
-  }
+  // The repository exists now. An unusable URL is reported on the created value, not as a failure.
   const created: CreatedRepository = {
     repository: {
       provider: 'tanstack-source',
@@ -106,8 +99,8 @@ export async function createSourceRepository(session: SourceSession, input: Crea
       owner: data.owner,
       repository: data.name,
     },
-    cloneUrl,
-    webUrl,
+    cloneUrl: httpsLink(data.cloneUrl),
+    webUrl: httpsLink(data.htmlUrl),
     visibility: data.visibility,
   }
   const outcome: ChangeRequestOutcome<CreatedRepository> = ok(created)

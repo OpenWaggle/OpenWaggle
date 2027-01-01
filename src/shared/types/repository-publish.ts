@@ -4,6 +4,18 @@ import type { SourceControlProviderId, SourceControlRepositoryIdentity } from '.
 export const REPOSITORY_PUBLISH_VISIBILITIES = ['private', 'public'] as const
 export type RepositoryPublishVisibility = (typeof REPOSITORY_PUBLISH_VISIBILITIES)[number]
 
+/** What a host reports after creating a repository: GitLab also has `internal`, visible to its signed-in users. */
+export type RepositoryVisibility = RepositoryPublishVisibility | 'internal'
+
+/** Owner kinds each provider has: a group is a GitLab namespace, an organization exists on GitHub and Source. */
+export const REPOSITORY_OWNER_KINDS_BY_PROVIDER: Readonly<
+  Record<SourceControlProviderId, readonly RepositoryOwnerKind[]>
+> = {
+  github: ['personal', 'organization'],
+  gitlab: ['personal', 'group'],
+  'tanstack-source': ['personal', 'organization'],
+}
+
 /** Kind of owner account or namespace where a host can create a repository. */
 export const REPOSITORY_OWNER_KINDS = ['personal', 'organization', 'group'] as const
 export type RepositoryOwnerKind = (typeof REPOSITORY_OWNER_KINDS)[number]
@@ -32,9 +44,10 @@ export interface CreateRepositoryInput {
 /** Repository returned by a provider driver after creating it on the host. */
 export interface CreatedRepository {
   readonly repository: SourceControlRepositoryIdentity
-  readonly cloneUrl: string
-  readonly webUrl: string
-  readonly visibility: RepositoryPublishVisibility
+  /** Null when the host created the repository but answered with a URL OpenWaggle cannot use. */
+  readonly cloneUrl: string | null
+  readonly webUrl: string | null
+  readonly visibility: RepositoryVisibility
 }
 
 /** One connected host that supports creating repositories and has no remote in this project yet. */
@@ -129,17 +142,18 @@ export type RepositoryPublishResult =
   | {
       readonly status: 'published'
       readonly repository: SourceControlRepositoryIdentity
-      readonly webUrl: string
+      /** Null when the host answered with a web URL OpenWaggle cannot use. */
+      readonly webUrl: string | null
       readonly cloneUrl: string
       readonly remoteName: string
       readonly branch: string
-      readonly visibility: RepositoryPublishVisibility
+      readonly visibility: RepositoryVisibility
     }
   | {
       readonly status: 'partial-failure'
       readonly repository: SourceControlRepositoryIdentity
-      readonly webUrl: string
-      readonly cloneUrl: string
+      readonly webUrl: string | null
+      readonly cloneUrl: string | null
       readonly remoteAdded: boolean
       readonly remoteName: string
       readonly branch: string

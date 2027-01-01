@@ -10,8 +10,11 @@ import {
   makeFakePublishBackend,
   makeFakePublishDriver,
   makeTempDir,
+  realPushBranch,
+  routeCloneUrlToBare,
 } from './repository-publish.test-support'
 
+const CLONE_URL = 'https://github.com/mona/widgets.git'
 const tempDirs: string[] = []
 
 afterEach(async () => {
@@ -155,6 +158,7 @@ describe('repository publish orchestration (real Git)', () => {
     const repo = await makeTempDir(tempDirs, 'ow-publish-ok-')
     await initLocalGitRepo(repo)
     const bare = await makeBareGitRemote(tempDirs)
+    await routeCloneUrlToBare(repo, CLONE_URL, bare)
 
     const backend = makeFakePublishBackend(
       [
@@ -169,7 +173,7 @@ describe('repository publish orchestration (real Git)', () => {
                 owner: 'mona',
                 repository: 'widgets',
               },
-              cloneUrl: bare,
+              cloneUrl: CLONE_URL,
               webUrl: 'https://github.com/mona/widgets',
               visibility: 'public',
             },
@@ -181,10 +185,7 @@ describe('repository publish orchestration (real Git)', () => {
     const invalidateCaches = vi.fn()
     const deps: RepositoryPublishDeps = {
       isDecidedHost: async () => true,
-      pushBranch: async (projectPath, remoteName) => {
-        const res = await runGit(projectPath, ['push', '-u', remoteName, 'HEAD:refs/heads/main'])
-        return { ok: res.code === 0, message: res.stderr.trim() || 'pushed' }
-      },
+      pushBranch: realPushBranch,
       invalidateCaches,
     }
     const request = {
@@ -214,12 +215,12 @@ describe('repository publish orchestration (real Git)', () => {
       status: 'published',
       repository: { provider: 'github', host: 'github.com', owner: 'mona', repository: 'widgets' },
       webUrl: 'https://github.com/mona/widgets',
-      cloneUrl: bare,
+      cloneUrl: CLONE_URL,
       remoteName: 'origin',
       branch: 'main',
       visibility: 'public',
     })
-    expect((await runGit(repo, ['remote', 'get-url', 'origin'])).stdout.trim()).toBe(bare)
+    expect((await runGit(repo, ['config', 'remote.origin.url'])).stdout.trim()).toBe(CLONE_URL)
     expect((await runGit(bare, ['rev-parse', 'refs/heads/main'])).code).toBe(0)
     expect(invalidateCaches).toHaveBeenCalledWith(repo)
   })

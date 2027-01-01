@@ -1,21 +1,29 @@
 import { matchBy } from '@openwaggle/ts-match'
 import type { SourceControlProviderId } from '@shared/types/change-request'
 import type {
+  CreatedRepository,
   CreateRepositoryInput,
   RepositoryPublishHostOperation,
+  RepositoryPublishFailureCode,
   RepositoryPublishHostOperationResult,
   RepositoryPublishPrepareResult,
   RepositoryPublishRequest,
   RepositoryPublishResult,
 } from '@shared/types/repository-publish'
 import * as Effect from 'effect/Effect'
+import type { GitPinnedPushTarget } from '../services/git/push-service'
 import { invalidateVcsStatus } from '../services/git/vcs-status-cache'
 import { invalidateGitStatusCache } from '../services/git-status-cache'
 import type { ChangeRequestPageBackend } from '../services/source-control/change-request-page-backend'
 import { isDecidedProviderHost } from '../services/source-control/provider-token-check'
 import { addPublishRemoteLocked, mapPublishFailureCode } from './repository-publish-git'
 import { inspectPublish } from './repository-publish-inspect'
-import { buildPublishConfirmation, validatePublishRequest } from './repository-publish-validation'
+import { cloneUrlIsOnHost, resolvePublishPushTarget } from './repository-publish-remote'
+import {
+  buildPublishConfirmation,
+  type ValidatedPublishContext,
+  validatePublishRequest,
+} from './repository-publish-validation'
 
 /*
  * Application orchestration for publishing a local Git repository to a connected host (#702 story
@@ -23,9 +31,13 @@ import { buildPublishConfirmation, validatePublishRequest } from './repository-p
  * and every write requires an explicit `prepare` -> native confirmation -> `confirm` sequence.
  */
 
+/**
+ * Pushes to exactly `target.remote`. A target that is not pinned would lose to the branch's own
+ * `pushRemote`, `remote.pushDefault` or upstream remote, which is another host's repository.
+ */
 export type PublishPushBranch = (
   projectPath: string,
-  remoteName: string,
+  target: GitPinnedPushTarget,
 ) => Promise<{ readonly ok: boolean; readonly message: string }>
 
 /** Dependencies overridable in integration tests while defaulting to real Git and Host services. */
@@ -77,6 +89,65 @@ async function preparePublish(
   return prepared
 }
 
+type PartialFailure = Extract<RepositoryPublishResult, { readonly status: 'partial-failure' }>
+
+function partialFailure(
+  created: CreatedRepository,
+  validated: ValidatedPublishContext,
+  details: Pick<PartialFailure, 'remoteAdded' | 'stage' | 'message'>,
+) {
+  const partial: RepositoryPublishResult = {
+    status: 'partial-failure',
+    repository: created.repository,
+    webUrl: created.webUrl,
+    cloneUrl: created.cloneUrl,
+    remoteName: validated.remoteName,
+    branch: validated.branch,
+    ...details,
+  }
+  return partial
+}
+
+/** A create with no answer may still have made the repository: the person must look before retrying. */
+function createFailureMessage(
+  code: RepositoryPublishFailureCode,
+  message: string,
+  fullName: string,
+) {
+  return code === 'unknown'
+    ? `${message} The host may have created ${fullName}; check it before trying again.`
+    : message
+}
+
+/** Why the clone URL cannot be added as a remote, or null when it can. */
+function unusableCloneUrl(created: CreatedRepository, host: string) {
+  if (created.cloneUrl === null) {
+    return `${host} created the repository but answered with a clone URL OpenWaggle cannot use. No remote was added.`
+  }
+  return cloneUrlIsOnHost(created.cloneUrl, host)
+    ? null
+    : `${host} answered with a clone URL on another host, so OpenWaggle did not add it as a remote.`
+}
+
+async function pushToChosenRemote(
+  deps: RepositoryPublishDeps,
+  projectPath: string,
+  validated: ValidatedPublishContext,
+) {
+  try {
+    const resolved = await resolvePublishPushTarget(
+      projectPath,
+      validated.remoteName,
+      validated.branch,
+    )
+    return resolved.ok
+      ? await deps.pushBranch(projectPath, resolved.target)
+      : { ok: false, message: resolved.message }
+  } catch (error) {
+    return { ok: false, message: error instanceof Error ? error.message : String(error) }
+  }
+}
+
 function confirmPublish(
   request: RepositoryPublishRequest,
   backend: ChangeRequestPageBackend,
@@ -95,8 +166,8 @@ function confirmPublish(
       return failure
     }
     const createInput: CreateRepositoryInput = {
-      owner: request.owner,
-      ownerKind: request.ownerKind,
+      owner: validated.owner.login,
+      ownerKind: validated.owner.kind,
       ...(request.namespaceId === undefined ? {} : { namespaceId: request.namespaceId }),
       name: validated.name,
       visibility: request.visibility,
@@ -109,61 +180,58 @@ function confirmPublish(
       ),
     )
     if (!createdOutcome.ok) {
+      const code = mapPublishFailureCode(createdOutcome.code, createdOutcome.message)
       const failure: RepositoryPublishResult = {
         status: 'failed',
-        code: mapPublishFailureCode(createdOutcome.code, createdOutcome.message),
-        message: createdOutcome.message,
+        code,
+        message: createFailureMessage(
+          code,
+          createdOutcome.message,
+          `${validated.owner.login}/${validated.name}`,
+        ),
       }
       return failure
     }
     const created = createdOutcome.value
+    const unusable = unusableCloneUrl(created, validated.host)
+    if (unusable !== null || created.cloneUrl === null) {
+      return partialFailure(created, validated, {
+        remoteAdded: false,
+        stage: 'remote-add',
+        message: unusable ?? 'The host answered with no clone URL.',
+      })
+    }
+    const cloneUrl = created.cloneUrl
     const remoteResult = yield* addPublishRemoteLocked(
       request.projectPath,
       validated.remoteName,
-      created.cloneUrl,
+      cloneUrl,
     )
     if (!remoteResult.ok) {
-      const partial: RepositoryPublishResult = {
-        status: 'partial-failure',
-        repository: created.repository,
-        webUrl: created.webUrl,
-        cloneUrl: created.cloneUrl,
+      return partialFailure(created, validated, {
         remoteAdded: false,
-        remoteName: validated.remoteName,
-        branch: validated.branch,
         stage: 'remote-add',
         message: remoteResult.message,
-      }
-      return partial
+      })
     }
     deps.invalidateCaches(request.projectPath)
 
     const pushResult = yield* Effect.promise(() =>
-      deps.pushBranch(request.projectPath, validated.remoteName).catch((error: unknown) => ({
-        ok: false,
-        message: error instanceof Error ? error.message : String(error),
-      })),
+      pushToChosenRemote(deps, request.projectPath, validated),
     )
     deps.invalidateCaches(request.projectPath)
     if (!pushResult.ok) {
-      const partial: RepositoryPublishResult = {
-        status: 'partial-failure',
-        repository: created.repository,
-        webUrl: created.webUrl,
-        cloneUrl: created.cloneUrl,
+      return partialFailure(created, validated, {
         remoteAdded: true,
-        remoteName: validated.remoteName,
-        branch: validated.branch,
         stage: 'push',
         message: pushResult.message,
-      }
-      return partial
+      })
     }
     const published: RepositoryPublishResult = {
       status: 'published',
       repository: created.repository,
       webUrl: created.webUrl,
-      cloneUrl: created.cloneUrl,
+      cloneUrl,
       remoteName: validated.remoteName,
       branch: validated.branch,
       visibility: created.visibility,

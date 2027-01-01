@@ -4,6 +4,7 @@ import type {
   CreatedRepository,
   CreateRepositoryInput,
   RepositoryOwner,
+  RepositoryPublishVisibility,
 } from '@shared/types/repository-publish'
 import { driverFailure, httpsLink, invalidSegmentName } from '../change-request-driver-support'
 import type { GitlabApi } from './gitlab-api-client'
@@ -41,6 +42,16 @@ function ownerLabel(username: string, name: string | null | undefined) {
   return trimmed === '' || trimmed.toLowerCase() === username.toLowerCase()
     ? username
     : `${username} (${trimmed})`
+}
+
+/** What GitLab applied, which an instance can change from the request; `internal` is not private. */
+function createdVisibility(
+  reported: string | null | undefined,
+  requested: RepositoryPublishVisibility,
+) {
+  return reported === 'public' || reported === 'internal' || reported === 'private'
+    ? reported
+    : requested
 }
 
 function ownerFromFullPath(pathWithNamespace: string, fallbackOwner: string) {
@@ -119,14 +130,7 @@ export async function createGitlabRepository(api: GitlabApi, input: CreateReposi
   )
   if (!reply.ok) return reply
   const data = reply.value
-  const webUrl = httpsLink(data.web_url)
-  const cloneUrl = httpsLink(data.http_url_to_repo)
-  if (webUrl === null || cloneUrl === null) {
-    return driverFailure(
-      'unknown',
-      `GitLab at ${api.host} returned an unusable project URL for ${data.path_with_namespace}.`,
-    )
-  }
+  // The project exists now. An unusable URL is reported on the created value, not as a failure.
   const created: CreatedRepository = {
     repository: {
       provider: 'gitlab',
@@ -134,9 +138,9 @@ export async function createGitlabRepository(api: GitlabApi, input: CreateReposi
       owner: ownerFromFullPath(data.path_with_namespace, input.owner),
       repository: data.path,
     },
-    cloneUrl,
-    webUrl,
-    visibility: data.visibility === 'public' ? 'public' : 'private',
+    cloneUrl: httpsLink(data.http_url_to_repo),
+    webUrl: httpsLink(data.web_url),
+    visibility: createdVisibility(data.visibility, input.visibility),
   }
   const outcome: ChangeRequestOutcome<CreatedRepository> = ok(created)
   return outcome

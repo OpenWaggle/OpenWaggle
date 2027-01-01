@@ -5,7 +5,7 @@ import type {
   CreateRepositoryInput,
   RepositoryOwner,
 } from '@shared/types/repository-publish'
-import { driverFailure, httpsLink, invalidSegmentName } from '../change-request-driver-support'
+import { httpsLink, invalidSegmentName } from '../change-request-driver-support'
 import { type GithubSession, ok } from './github-driver-context'
 
 /* Listing repository owners and creating a new repository on GitHub (#702 story 68). */
@@ -100,14 +100,7 @@ export async function createGithubRepository(session: GithubSession, input: Crea
   })
   if (!reply.ok) return reply
   const data = reply.value.data
-  const webUrl = httpsLink(data.html_url)
-  const cloneUrl = httpsLink(data.clone_url)
-  if (webUrl === null || cloneUrl === null) {
-    return driverFailure(
-      'unknown',
-      `GitHub at ${session.host} returned an unusable repository URL for ${data.owner.login}/${data.name}.`,
-    )
-  }
+  // The repository exists now. An unusable URL is reported on the created value, not as a failure.
   const created: CreatedRepository = {
     repository: {
       provider: 'github',
@@ -115,8 +108,8 @@ export async function createGithubRepository(session: GithubSession, input: Crea
       owner: data.owner.login,
       repository: data.name,
     },
-    cloneUrl,
-    webUrl,
+    cloneUrl: httpsLink(data.clone_url),
+    webUrl: httpsLink(data.html_url),
     visibility: data.private ? 'private' : 'public',
   }
   const outcome: ChangeRequestOutcome<CreatedRepository> = ok(created)
