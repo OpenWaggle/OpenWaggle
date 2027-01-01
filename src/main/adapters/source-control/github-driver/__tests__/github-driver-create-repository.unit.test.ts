@@ -225,4 +225,22 @@ describe('GitHub driver createRepository', () => {
         'GitHub at github.com refused the request (HTTP 422). GitHub said: Repository creation failed. name already exists on this account. OpenWaggle used the token saved in Settings for github.com (account octo).',
     })
   })
+
+  it('keeps a question mark and puts no full stop after it', async () => {
+    const { driver } = githubDriver([
+      () => json({ message: 'Are you sure?', errors: [{ message: 'try again' }] }, { status: 422 }),
+    ])
+
+    const outcome = await driver.createRepository?.(HOST_TARGET, {
+      owner: 'mona',
+      ownerKind: 'personal',
+      name: 'widgets',
+      visibility: 'private',
+    })
+
+    expect(outcome).toMatchObject({
+      ok: false,
+      message: expect.stringContaining('GitHub said: Are you sure? try again.'),
+    })
+  })
 })

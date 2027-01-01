@@ -116,12 +116,16 @@ function failure(value: GithubApiFailure) {
   return value
 }
 
-/** GitHub's own words as sentences: each loses its closing punctuation, and the whole ends in one full stop. */
+/**
+ * GitHub's own words as sentences: each loses a closing `.`, `;`, `:` or `,` and ends in a full
+ * stop, except a question or an exclamation, which keeps its own mark and takes no second one.
+ */
 function said(messages: readonly string[]) {
   const sentences = messages
-    .map((message) => message.replace(/[\s.;:,!]+$/u, ''))
+    .map((message) => message.replace(/[\s.;:,]+$/u, ''))
     .filter((message) => message.length > 0)
-  return sentences.length === 0 ? '' : ` GitHub said: ${sentences.join('. ')}.`
+    .map((message) => (/[!?]$/u.test(message) ? message : `${message}.`))
+  return sentences.length === 0 ? '' : ` GitHub said: ${sentences.join(' ')}`
 }
 
 function seconds(ms: number) {
