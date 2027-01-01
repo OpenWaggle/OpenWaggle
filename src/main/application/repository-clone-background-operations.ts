@@ -59,8 +59,9 @@ export type BackgroundCloneOperation = Extract<
 /**
  * Finds an existing OpenWaggle project matching `parsedUrl` across every configured remote (#811).
  * A URL on a connected host is answered by the project catalogue, which holds those remotes'
- * identities. Any other URL is matched against the project remotes `findProjectByRemote` keeps
- * (each read once, bounded there), with no Git run per inspection once they are known.
+ * identities, unless the catalogue read fails. Any other URL, or a failed read, is matched against
+ * the project remotes `findProjectByRemote` keeps (each read once, bounded there), with no Git run
+ * per inspection once they are known.
  */
 async function findExistingProjectForUrl(
   parsedUrl: ParsedCloneUrl,
