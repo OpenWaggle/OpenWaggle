@@ -184,6 +184,28 @@ describe('findProjectByRemote', () => {
     expect(peak).toBeLessThanOrEqual(4)
   })
 
+  it('keeps an empty read only 15 s, so an unmounted drive or a remote added later is seen soon', async () => {
+    const url = target('https://git.example.test/acme/widgets.git')
+    remotesOf({})
+
+    await expect(findProjectByRemote(url, 1_000)).resolves.toBeNull()
+    await findProjectByRemote(url, 1_000 + 14_999)
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(2)
+
+    remotesOf({ '/work/a': 'https://git.example.test/acme/widgets.git' })
+    await expect(findProjectByRemote(url, 1_000 + 15_000)).resolves.toBe('/work/a')
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(4)
+  })
+
+  it('keeps a non-empty read for the full five minutes', async () => {
+    const url = target('https://git.example.test/acme/widgets.git')
+
+    await findProjectByRemote(url, 1_000)
+    await findProjectByRemote(url, 1_000 + 5 * 60_000 - 1)
+
+    expect(mocks.listGitRemotes).toHaveBeenCalledTimes(2)
+  })
+
   it('counts a project whose remotes cannot be read as having none, and reads it again later', async () => {
     const url = target('https://git.example.test/acme/widgets.git')
     mocks.listGitRemotes.mockRejectedValueOnce(new Error('not a repository'))

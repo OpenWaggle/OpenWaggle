@@ -13,8 +13,9 @@ import { changeRequestProjectPaths } from '../session-host/change-request-page-s
  * catalogue uses: `insteadOf` applied, every remote, `origin` first). The bounds:
  *   - a project's remotes are read once and kept for five minutes (the catalogue's TTL), shared by
  *     every inspection and every URL, so editing the URL or the folder name runs no Git at all
- *     once they are known. Only each remote's host, owner and repository are kept, never the URL
- *     Git printed, which may carry a user name or a token;
+ *     once they are known. An empty read, which is also what a failed one looks like (an
+ *     unmounted drive, a repository Git refuses), is kept 15 s only. Only each remote's host, owner
+ *     and repository are kept, never the URL Git printed, which may carry a user name or a token;
  *   - a project that leaves the catalogue's path list is forgotten, a project that joins it is
  *     read on its first inspection, and a clone that registers one forgets the lot;
  *   - at most `MAX_PROJECTS_READ` projects (the first in the Sidebar's order) are ever read, four
@@ -23,12 +24,14 @@ import { changeRequestProjectPaths } from '../session-host/change-request-page-s
 
 const REMOTE_READ_CONCURRENCY = 4
 const REMOTE_TTL_MS = 5 * 60_000
+/** An empty answer may be a failed read (`listGitRemotes` never rejects), so it is not kept as long. */
+const EMPTY_TTL_MS = 15_000
 export const MAX_PROJECTS_READ = 100
 
 type RemoteIdentity = Pick<RemoteLocation, 'host' | 'owner' | 'repository'>
 
 interface ProjectRemotes {
-  readonly at: number
+  readonly expiresAt: number
   /** The read itself, so a call that arrives while it runs shares it instead of starting another. */
   readonly identities: Promise<readonly RemoteIdentity[]>
 }
@@ -37,7 +40,7 @@ const remotesByProject = new Map<string, ProjectRemotes>()
 
 function remoteIdentitiesOf(projectPath: string, now: number) {
   const known = remotesByProject.get(projectPath)
-  if (known !== undefined && now - known.at < REMOTE_TTL_MS) return known.identities
+  if (known !== undefined && now < known.expiresAt) return known.identities
   const none: readonly RemoteIdentity[] = []
   const identities = listGitRemotes(projectPath)
     .then((remotes) =>
@@ -53,7 +56,14 @@ function remoteIdentitiesOf(projectPath: string, now: number) {
       remotesByProject.delete(projectPath)
       return none
     })
-  remotesByProject.set(projectPath, { at: now, identities })
+  remotesByProject.set(projectPath, { expiresAt: now + REMOTE_TTL_MS, identities })
+  void identities.then((found) => {
+    // An unmounted drive or a repository Git refuses reads as no remotes: look again soon.
+    const current = remotesByProject.get(projectPath)
+    if (found.length === 0 && current?.identities === identities) {
+      remotesByProject.set(projectPath, { expiresAt: now + EMPTY_TTL_MS, identities })
+    }
+  })
   return identities
 }
 
