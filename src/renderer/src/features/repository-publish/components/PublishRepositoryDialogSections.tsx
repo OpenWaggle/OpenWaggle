@@ -17,6 +17,9 @@ import {
 } from '../hooks/usePublishRepository'
 
 const DESCRIPTION_ROWS = 2
+const LABEL_CLASS = 'block text-xs font-medium text-text-secondary'
+export const ERROR_BOX_CLASS =
+  'rounded-md border border-error/40 bg-bg-tertiary px-3 py-2 text-xs text-error-text'
 
 const VISIBILITY_OPTIONS: readonly {
   readonly value: RepositoryPublishVisibility
@@ -49,7 +52,7 @@ function PublishTargetFields({
   return (
     <>
       <div className="space-y-1">
-        <label htmlFor={hostId} className="block text-xs font-medium text-text-secondary">
+        <label htmlFor={hostId} className={LABEL_CLASS}>
           Host
         </label>
         {hosts.length > 1 ? (
@@ -79,14 +82,11 @@ function PublishTargetFields({
       </div>
 
       <div className="space-y-1">
-        <label htmlFor={ownerId} className="block text-xs font-medium text-text-secondary">
+        <label htmlFor={ownerId} className={LABEL_CLASS}>
           Owner
         </label>
         {selectedHost.ownersError ? (
-          <div
-            role="alert"
-            className="flex items-start justify-between gap-2 rounded-md border border-error/40 bg-bg-tertiary px-3 py-2 text-xs text-error-text"
-          >
+          <div role="alert" className={`flex items-start justify-between gap-2 ${ERROR_BOX_CLASS}`}>
             <span>{selectedHost.ownersError}</span>
             <Button
               variant="secondary"
@@ -117,7 +117,7 @@ function PublishTargetFields({
       </div>
 
       <div className="space-y-1">
-        <label htmlFor={nameId} className="block text-xs font-medium text-text-secondary">
+        <label htmlFor={nameId} className={LABEL_CLASS}>
           Repository name
         </label>
         <TextInput
@@ -157,7 +157,7 @@ function PublishOptionsFields({
   return (
     <>
       <div className="space-y-1.5">
-        <span className="block text-xs font-medium text-text-secondary">Visibility</span>
+        <span className={LABEL_CLASS}>Visibility</span>
         <SegmentedRadioGroup
           label="Repository visibility"
           options={VISIBILITY_OPTIONS}
@@ -189,7 +189,7 @@ function PublishOptionsFields({
       </div>
 
       <div className="space-y-1">
-        <label htmlFor={descriptionId} className="block text-xs font-medium text-text-secondary">
+        <label htmlFor={descriptionId} className={LABEL_CLASS}>
           Description <span className="font-normal text-text-muted">(optional)</span>
         </label>
         <Textarea

@@ -4,7 +4,7 @@ import { useId } from 'react'
 import { Button } from '@/shared/ui/Button'
 import { ModalDialog } from '@/shared/ui/ModalDialog'
 import { type PublishRepositoryState, usePublishRepository } from '../hooks/usePublishRepository'
-import { PublishFormFields } from './PublishRepositoryDialogSections'
+import { ERROR_BOX_CLASS, PublishFormFields } from './PublishRepositoryDialogSections'
 import { PublishResultView } from './PublishRepositoryResultView'
 
 interface PublishRepositoryDialogProps {
@@ -48,10 +48,7 @@ function PublishFormView({
         </p>
       ) : null}
       {state.publishResult?.status === 'failed' ? (
-        <div
-          role="alert"
-          className="rounded-md border border-error/40 bg-bg-tertiary px-3 py-2 text-xs text-error-text"
-        >
+        <div role="alert" className={ERROR_BOX_CLASS}>
           {state.publishResult.message}
         </div>
       ) : null}
@@ -98,10 +95,7 @@ function PublishDialogBody({
   if (state.inspectError !== null) {
     return (
       <div className="space-y-3">
-        <div
-          role="alert"
-          className="rounded-md border border-error/40 bg-bg-tertiary px-3 py-2 text-xs text-error-text"
-        >
+        <div role="alert" className={ERROR_BOX_CLASS}>
           {state.inspectError}
         </div>
         <div className="flex items-center justify-end gap-2">

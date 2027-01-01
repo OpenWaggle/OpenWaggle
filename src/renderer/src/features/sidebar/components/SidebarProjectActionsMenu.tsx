@@ -7,7 +7,7 @@ import {
   Edit3,
   Folder,
   MoreHorizontal,
-  UploadCloud,
+  Upload,
 } from 'lucide-react'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { useProjectNotificationMute } from '@/features/desktop-notifications'
@@ -156,7 +156,7 @@ export function ProjectActionsMenu({
         />
         {publishHosts.length > 0 ? (
           <ProjectMenuButton
-            icon={UploadCloud}
+            icon={Upload}
             label={publishLabel}
             onClick={() => closeAfter(() => setPublishOpen(true))}
           />
