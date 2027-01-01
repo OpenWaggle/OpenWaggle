@@ -16,7 +16,6 @@ const MAX_URL_LENGTH = 2048
 const MAX_CONTROL_CODE = 0x1f
 const DEL_CONTROL_CODE = 0x7f
 const WHITESPACE_PATTERN = /\s/u
-const HELPER_PREFIX = /^[a-z][a-z0-9+.-]*::/iu
 const SCHEME_PREFIX = /^(?<scheme>[a-z][a-z0-9+.-]*):\/\//iu
 const SCP_REMOTE = /^(?:(?<user>[^@/\s:]+(?::[^@/\s]*)?)@)?(?<host>[^:/\s]+):(?<path>.+)$/u
 const WINDOWS_DRIVE_HOST = /^[a-z]$/iu
@@ -220,7 +219,7 @@ function validateScpGroups(user: string | undefined, host: string, path: string)
   if (user?.includes(':')) {
     return 'Remove embedded passwords from the SSH URL before cloning.'
   }
-  if (path.startsWith('//') || path.startsWith('-')) return 'Clone URL path is not valid.'
+  if (/^(?:\/\/|-|:)/u.test(path)) return 'Clone URL path is not valid.'
   return null
 }
 
@@ -242,7 +241,7 @@ function parseScpUrl(trimmed: string) {
   const { segments, ...rest } = pathParts
   const user = groups?.user === undefined ? '' : `${groups.user}@`
   return buildParsedResult({
-    rebuiltUrl: `${user}${host}:${segments.join('/')}`,
+    rebuiltUrl: `${user}${host}:${rawPath.startsWith('/') ? '/' : ''}${segments.join('/')}`,
     transport: 'ssh',
     host,
     webAuthority: host,
@@ -260,7 +259,9 @@ export function parseCloneUrl(rawUrl: string) {
     return fail('Clone URL cannot contain spaces or control characters.')
   }
   if (trimmed.includes('\\')) return fail('Clone URL cannot contain backslashes.')
-  if (HELPER_PREFIX.test(trimmed)) {
+  // Git reads `<transport>::<address>` as a remote helper, and its transport name may start with a
+  // digit, so `::` is refused wherever it stands.
+  if (trimmed.includes('::')) {
     return fail('Git remote helper URLs (such as ext::) are not allowed.')
   }
   if (trimmed.startsWith('/') || trimmed.startsWith('./') || trimmed.startsWith('../')) {

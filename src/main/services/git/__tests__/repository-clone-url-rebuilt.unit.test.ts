@@ -66,6 +66,32 @@ describe('parseCloneUrl hands Git a rebuilt URL', () => {
   })
 })
 
+describe('parseCloneUrl keeps an absolute SCP path and refuses remote helpers', () => {
+  it('keeps the leading slash of an SCP path: it names another path than a relative one', () => {
+    expect(parsed('git@git.example.test:/srv/git/widgets.git').normalizedUrl).toBe(
+      'git@git.example.test:/srv/git/widgets.git',
+    )
+    expect(parsed('git@git.example.test:srv/git/widgets.git').normalizedUrl).toBe(
+      'git@git.example.test:srv/git/widgets.git',
+    )
+  })
+
+  it.each([
+    ['1x::cmd'],
+    ['1x:::a/b'],
+    ['ext::sh -c id'],
+    ['git@git.example.test::acme/widgets.git'],
+    ['git@git.example.test:acme::widgets.git'],
+    ['https://git.example.test/acme::widgets.git'],
+  ])('refuses %s: Git reads "::" as a remote helper', (rawUrl) => {
+    expect(parseCloneUrl(rawUrl).ok).toBe(false)
+  })
+
+  it('refuses an SCP path that starts with ":"', () => {
+    expect(parseCloneUrl('git@git.example.test::/acme/widgets.git')).toMatchObject({ ok: false })
+  })
+})
+
 describe('isSameCloneUrlRemote reads remotes like the project catalogue', () => {
   const target = parsed('https://github.com/acme/widgets.git')
 
