@@ -57,6 +57,8 @@ export function useDisplayedDiff(input: {
     automaticFellBackToWorkingTree:
       (input.selection.kind === 'branch' || input.selection.kind === 'all') &&
       branchOrTreeDiffs.automaticFellBackToWorkingTree,
+    /** True when an `All` diff is exactly the working tree's, for an explicit base too. */
+    showsWorkingTree: input.selection.kind === 'all' && branchOrTreeDiffs.showsWorkingTree,
     /** Untracked files the working-tree diff counted but did not list; a turn lists none. */
     untrackedNotListed: isTurnScope ? 0 : branchOrTreeDiffs.untrackedNotListed,
     untrackedUnavailable: !isTurnScope && branchOrTreeDiffs.untrackedUnavailable,

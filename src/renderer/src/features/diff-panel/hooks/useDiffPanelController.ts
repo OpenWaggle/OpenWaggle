@@ -115,10 +115,10 @@ function useSessionScopedState<T>(sessionId: SessionId | null, initial: T) {
 function canMutateDisplayedHunks(
   selectionKind: 'all' | 'branch' | 'unstaged' | 'turn',
   hasActiveHiveGroup: boolean,
-  automaticFellBackToWorkingTree: boolean,
+  showsWorkingTree: boolean,
 ) {
   if (selectionKind === 'unstaged') return true
-  return selectionKind === 'all' && !hasActiveHiveGroup && automaticFellBackToWorkingTree
+  return selectionKind === 'all' && !hasActiveHiveGroup && showsWorkingTree
 }
 
 function canMutatePrimaryBulk(
@@ -223,7 +223,7 @@ export function useDiffPanelController(input: {
     canMutateHunks: canMutateDisplayedHunks(
       selection.kind,
       activeContext.activeHiveGroup !== null,
-      displayed.automaticFellBackToWorkingTree,
+      displayed.showsWorkingTree,
     ),
     activeWorkingPath: activeContext.activeWorkingPath,
     activeHiveGroup: activeContext.activeHiveGroup,

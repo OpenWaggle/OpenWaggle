@@ -52,6 +52,25 @@ async function resolveMergeBaseAgainstHead(
 }
 
 /**
+ * A working-tree diff returned for an `All` request whose base adds nothing. `showsWorkingTree`
+ * marks it for an explicit base as well as Automatic; only Automatic also claims it fell back, so
+ * an explicit base never shows the "no default branch" notice. `automatic` carries what Automatic
+ * resolved, and is undefined for an explicit base.
+ */
+function tagWorkingTreeFallback(
+  diff: GitDiffResult,
+  automatic: { readonly resolvedBaseRef?: string } | undefined,
+) {
+  if (!diff.ok) return diff
+  const tagged: GitDiffResult = {
+    ...diff,
+    showsWorkingTree: true,
+    ...(automatic === undefined ? {} : { ...automatic, automaticFellBackToWorkingTree: true }),
+  }
+  return tagged
+}
+
+/**
  * Combined branch + working-tree diff from the merge-base with `baseRef` (or the default branch)
  * through uncommitted edits and untracked files. Falls back to the working-tree diff when already
  * on the default branch or when no default branch resolves.
@@ -77,11 +96,7 @@ export async function getGitAllChangesDiff(projectPath: string, baseRef: string)
   }
   if (base.resolved === null || base.resolved === '') {
     const fallback = await getWorkingTreeDiff(projectPath)
-    const returned: GitDiffResult =
-      fallback.ok && base.automatic
-        ? { ...fallback, automaticFellBackToWorkingTree: true }
-        : fallback
-    return returned
+    return tagWorkingTreeFallback(fallback, base.automatic ? {} : undefined)
   }
 
   const resolvedBase = await resolveMergeBaseAgainstHead(
@@ -100,11 +115,10 @@ export async function getGitAllChangesDiff(projectPath: string, baseRef: string)
 
   if (resolvedBase.mergeBase === null) {
     const workingTree = await getWorkingTreeDiff(projectPath)
-    const returned: GitDiffResult =
-      workingTree.ok && base.automatic
-        ? { ...workingTree, resolvedBaseRef: base.resolved, automaticFellBackToWorkingTree: true }
-        : workingTree
-    return returned
+    return tagWorkingTreeFallback(
+      workingTree,
+      base.automatic ? { resolvedBaseRef: base.resolved } : undefined,
+    )
   }
 
   const combined = await getWorkingTreeDiff(projectPath, resolvedBase.mergeBase)

@@ -118,6 +118,7 @@ export function useDiffPanelDiffs(
       fileDiffs: state.fileDiffs,
       resolvedBaseRef: state.resolvedBaseRef,
       automaticFellBackToWorkingTree: state.automaticFellBackToWorkingTree,
+      showsWorkingTree: state.showsWorkingTree,
       untrackedNotListed: state.untrackedNotListed,
       untrackedUnavailable: state.untrackedUnavailable,
     })
@@ -232,6 +233,7 @@ export function useDiffPanelDiffs(
     error: shown.error,
     resolvedBaseRef: shown.resolvedBaseRef,
     automaticFellBackToWorkingTree: shown.automaticFellBackToWorkingTree,
+    showsWorkingTree: shown.showsWorkingTree,
     untrackedNotListed: shown.untrackedNotListed,
     untrackedUnavailable: shown.untrackedUnavailable,
     refreshDiff,

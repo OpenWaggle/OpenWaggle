@@ -1,6 +1,7 @@
 import type { GitFileDiff } from '@shared/types/git'
 import { beforeEach, describe, expect, it } from 'vitest'
 import {
+  diffPanelReducer,
   diffScopeKey,
   forgetDiffsOfTree,
   forgetLoadedDiffs,
@@ -18,6 +19,7 @@ function diffOf(units: number) {
     fileDiffs: [file],
     resolvedBaseRef: null,
     automaticFellBackToWorkingTree: false,
+    showsWorkingTree: false,
     untrackedNotListed: 0,
     untrackedUnavailable: false,
   }
@@ -91,4 +93,42 @@ describe('remembered diffs', () => {
       expect(isRemembered(keyOf(remembered, { kind: 'branch', baseRef: 'main' }))).toBe(!forgotten)
     },
   )
+})
+
+describe('working-tree fallback tags', () => {
+  beforeEach(() => {
+    forgetLoadedDiffs()
+  })
+
+  it('keeps the fallback flags apart: an explicit base shows the working tree without the Automatic claim', () => {
+    const key = keyOf('/repo', { kind: 'all', baseRef: 'main' })
+    const loading = initialDiffState(key)
+
+    const loaded = diffPanelReducer(loading, {
+      type: 'load-success',
+      fileDiffs: [],
+      resolvedBaseRef: null,
+      automaticFellBackToWorkingTree: false,
+      showsWorkingTree: true,
+      untrackedNotListed: 0,
+      untrackedUnavailable: false,
+    })
+
+    expect(loaded.showsWorkingTree).toBe(true)
+    expect(loaded.automaticFellBackToWorkingTree).toBe(false)
+  })
+
+  it('remembers the tag for a scope and clears it on failure and on a scope switch', () => {
+    const key = keyOf('/repo', { kind: 'all', baseRef: 'main' })
+    rememberDiffs(key, { ...diffOf(1), showsWorkingTree: true })
+
+    const remembered = initialDiffState(key)
+    expect(remembered.showsWorkingTree).toBe(true)
+
+    const failed = diffPanelReducer(remembered, { type: 'load-failure', error: 'boom' })
+    expect(failed.showsWorkingTree).toBe(false)
+    expect(
+      initialDiffState(keyOf('/repo', { kind: 'all', baseRef: 'develop' })).showsWorkingTree,
+    ).toBe(false)
+  })
 })
