@@ -3,6 +3,7 @@ import type { GitWorkingTreeMutatePayload, GitWorkingTreeMutationResult } from '
 import { namedGroups } from '@shared/utils/regex-named-groups'
 import { resolveRepositoryRoot } from './repository-root'
 import { isGitRepository, runGit } from './shared'
+import { indexHoldsPartOf } from './working-tree-hunk-ranges'
 import { revertFile, stageFile, unstageFile } from './working-tree-file-mutations'
 import { workingTreeFailure } from './working-tree-mutation-failure'
 
@@ -188,7 +189,7 @@ async function revertHunk(repoRoot: string, filePath: string, patch: string | un
     ['apply', '--cached', '--reverse', '--unidiff-zero', '--whitespace=nowarn', '-'],
     { input: checked.normalized },
   )
-  if (cachedResult.code !== 0) {
+  if (cachedResult.code !== 0 && (await indexHoldsPartOf(repoRoot, filePath, checked.normalized))) {
     // The index holds only part of this section (a staged and an unstaged line side by side), so
     // the patch does not fit it. Leave the file's changes unstaged rather than keep the reverted line staged.
     const unstaged = await unstageFile(repoRoot, filePath)

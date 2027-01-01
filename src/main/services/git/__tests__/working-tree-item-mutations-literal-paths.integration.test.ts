@@ -230,4 +230,34 @@ describe('working-tree item mutations keep what Git cannot restore', () => {
     expect(await git(worktree, ['diff', '--cached', '--', 'adjacent.txt'])).toBe('')
     expect(await readFile(path.join(worktree, 'adjacent.txt'), 'utf8')).toBe(`${base.join('\n')}\n`)
   })
+
+  it('reverting an unstaged section keeps another section of the file staged', async () => {
+    const { worktree } = await createRepositoryWithWorktree()
+    const base = Array.from({ length: 30 }, (_, index) => `l${String(index + 1)}`)
+    await commitFiles(worktree, { 'apart.txt': `${base.join('\n')}\n` })
+    const edited = [...base]
+    edited[2] = 'l3-staged'
+    await writeFile(path.join(worktree, 'apart.txt'), `${edited.join('\n')}\n`)
+    await git(worktree, ['add', 'apart.txt'])
+    edited[24] = 'l25-unstaged'
+    await writeFile(path.join(worktree, 'apart.txt'), `${edited.join('\n')}\n`)
+
+    const result = await mutateWorkingTreeItem(worktree, {
+      action: 'revert-hunk',
+      filePath: 'apart.txt',
+      patch: [
+        'diff --git a/apart.txt b/apart.txt',
+        '--- a/apart.txt',
+        '+++ b/apart.txt',
+        '@@ -25,1 +25,1 @@',
+        '-l25',
+        '+l25-unstaged',
+        '',
+      ].join('\n'),
+    })
+
+    expect(result.ok).toBe(true)
+    expect((await git(worktree, ['status', '--porcelain'])).trim()).toBe('M  apart.txt')
+    expect(await git(worktree, ['diff', '--cached', '--', 'apart.txt'])).toContain('+l3-staged')
+  })
 })
