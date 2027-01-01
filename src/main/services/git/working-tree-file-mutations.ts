@@ -82,8 +82,10 @@ async function stagedRenameSource(repoRoot: string, filePath: string) {
  * there would delete or overwrite.
  */
 async function untrackedAt(repoRoot: string, filePath: string) {
-  const others = await entriesAt(repoRoot, filePath, '--others')
-  const staged = await entriesAt(repoRoot, filePath, '--cached')
+  const [others, staged] = await Promise.all([
+    entriesAt(repoRoot, filePath, '--others'),
+    entriesAt(repoRoot, filePath, '--cached'),
+  ])
   return others === null || staged === null ? null : [...others, ...staged]
 }
 
