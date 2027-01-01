@@ -7,6 +7,11 @@ import {
   useSessionContextRow,
   worktreePlanKey,
 } from '@/features/git'
+import {
+  findProjectClone,
+  isBackgroundCloneRunning,
+  useProjectCloneStore,
+} from '@/features/repository-clone/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useChatStore } from '../state/chat-store'
 import { useComposerProjectPathFrom } from '../state/composer-project-path'
@@ -30,6 +35,28 @@ interface UseComposerSendGateInput {
 export function useComposerSendGate(input: UseComposerSendGateInput) {
   const savedProjectPath = usePreferencesStore((s) => s.settings.projectPath)
   const projectPath = useComposerProjectPathFrom(savedProjectPath)
+  const draftProjectPath = useChatStore((s) =>
+    s.activeSessionId === null ? (s.draftSession?.projectPath ?? null) : null,
+  )
+  const recentProjects = usePreferencesStore((s) => s.settings.recentProjects)
+  const foundProjectClone = useProjectCloneStore((state) =>
+    findProjectClone(state.clones, draftProjectPath ?? projectPath),
+  )
+  // A clone that ended without finishing says nothing of a folder that is a project anyway.
+  const activeProjectClone =
+    foundProjectClone !== null &&
+    !isBackgroundCloneRunning(foundProjectClone.phase) &&
+    recentProjects.includes(foundProjectClone.destinationPath)
+      ? null
+      : foundProjectClone
+  const cloneSendBlockedReason =
+    activeProjectClone === null || activeProjectClone.phase === 'done'
+      ? null
+      : isBackgroundCloneRunning(activeProjectClone.phase)
+        ? 'Waiting for repository clone to finish…'
+        : activeProjectClone.phase === 'cancelled'
+          ? 'Repository clone was cancelled. Try again or choose another project.'
+          : 'Repository clone failed. Try again or choose another project.'
   const defaultWorkspaceKind = usePreferencesStore((s) => s.settings.defaultWorkspaceKind)
   const defaultStartFromOrigin = usePreferencesStore((s) => s.settings.newWorktreesStartFromOrigin)
   const strip = useSessionContextRow({
@@ -42,11 +69,12 @@ export function useComposerSendGate(input: UseComposerSendGateInput) {
   })
   // Both blocking outcomes stop a send. 'worktree-missing' additionally offers recover-or-switch
   // actions in the context row, so the user is not stuck.
-  const sendBlockedReason =
+  const worktreeSendBlockedReason =
     projectPath !== null &&
     (strip.sendPlan.kind === 'blocked' || strip.sendPlan.kind === 'worktree-missing')
       ? strip.sendPlan.reason
       : null
+  const sendBlockedReason = cloneSendBlockedReason ?? worktreeSendBlockedReason
   const sendWithPlan = (payload: AgentSendPayload, startInBackground: boolean) => {
     if (sendBlockedReason !== null) {
       input.onToast(sendBlockedReason)

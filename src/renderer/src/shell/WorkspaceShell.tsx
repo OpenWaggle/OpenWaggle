@@ -6,6 +6,8 @@ import {
 } from '@/features/chat/hooks'
 import { ActiveParallelWaggleStrip, useParallelWaggleGroupSync } from '@/features/parallel-waggle'
 import { ActionPanelLayout } from '@/features/project-actions'
+import { useProjectCloneSync } from '@/features/repository-clone/hooks'
+import { useProjectCloneStore } from '@/features/repository-clone/state'
 import { useScheduledTasksMonitor } from '@/features/scheduled-tasks'
 import { useReaderPlaceStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
@@ -38,6 +40,11 @@ const LazyFeedbackModal = lazy(() =>
 const LazyNewSessionModal = lazy(() =>
   import('@/features/sidebar/components/NewSessionModal').then((module) => ({
     default: module.NewSessionModal,
+  })),
+)
+const LazyCloneRepositoryDialog = lazy(() =>
+  import('@/features/repository-clone/components').then((module) => ({
+    default: module.CloneRepositoryDialog,
   })),
 )
 const LazyProjectContentSearch = lazy(() =>
@@ -105,12 +112,15 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
   useScheduledTasksMonitor()
   useShellNotices()
   useParallelWaggleGroupSync()
+  useProjectCloneSync()
   usePoppedOutSessionBrowserOwner()
   useRestoredBrowserPreviewOwners()
   const loadDesktopNativeAdmission = useDesktopNativeAdmissionStore((state) => state.load)
   useEffect(loadDesktopNativeAdmission, [loadDesktopNativeAdmission])
   const feedbackModalOpen = useUIStore((s) => s.feedbackModalOpen)
   const newSessionModalOpen = useUIStore((s) => s.newSessionModalOpen)
+  const cloneRepositoryModalOpen = useProjectCloneStore((s) => s.dialogOpen)
+  const closeCloneRepositoryModal = useProjectCloneStore((s) => s.closeDialog)
   const githubStarPromptVisible = useUIStore((s) => s.githubStarPromptPhase !== 'hidden')
   const memorySetupPending = usePreferencesStore(
     (state) => state.isLoaded && state.settings.memoryExistingUserSetup === 'pending',
@@ -168,6 +178,9 @@ export function WorkspaceShell({ children }: WorkspaceShellProps) {
         <Suspense fallback={null}>
           {feedbackModalOpen && <LazyFeedbackModal />}
           {newSessionModalOpen && <LazyNewSessionModal />}
+          {cloneRepositoryModalOpen && (
+            <LazyCloneRepositoryDialog onClose={closeCloneRepositoryModal} />
+          )}
           {memorySetupPending && <LazyMemorySetupDialog />}
           {commandSurface === 'commands' && <RightPanelCommandPalette chatRoute={chatRoute} />}
           {commandSurface === 'files' && <LazyProjectFilePicker />}

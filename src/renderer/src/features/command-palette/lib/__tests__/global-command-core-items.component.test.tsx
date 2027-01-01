@@ -27,6 +27,7 @@ function actions(overrides: Partial<CoreCommandActions> = {}) {
     openCommandSurface: vi.fn(),
     openFeedbackModal: vi.fn(),
     openNewSessionModal: vi.fn(),
+    openCloneRepositoryModal: vi.fn(),
     requestSessionCommand: vi.fn(),
     routeToSession: vi.fn(),
     prefetchSession: vi.fn(),
@@ -55,6 +56,18 @@ describe('global command core items', () => {
     expect(compact?.label).toBe('Compact session')
     compact?.action()
     expect(commandActions.compactSession).toHaveBeenCalledOnce()
+  })
+
+  it('offers Clone a repository… wherever a project is added, and opens its dialog', () => {
+    const commandActions = actions()
+    const clone = createCoreCommandItems(DEFAULT_SETTINGS, commandActions).find(
+      (item) => item.id === 'clone-repository',
+    )
+
+    expect(clone?.label).toBe('Clone a repository…')
+    expect(clone?.section).toBe('Project')
+    clone?.action()
+    expect(commandActions.openCloneRepositoryModal).toHaveBeenCalledOnce()
   })
 
   it('offers the open Session link with its shortcut, and nothing without a Session', () => {

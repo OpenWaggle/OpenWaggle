@@ -4,6 +4,7 @@ import { DEFAULT_SETTINGS, type Settings } from '@shared/types/settings'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useChatStore } from '@/features/chat/state'
+import { useProjectCloneStore } from '@/features/repository-clone/state'
 import { useSessionStore } from '@/features/sessions/state'
 import { usePreferencesStore } from '@/features/settings/state'
 import { useUIStore } from '@/shell/ui-store'
@@ -190,6 +191,17 @@ describe('NewSessionModal', () => {
       expect(useUIStore.getState().newSessionModalOpen).toBe(false)
       expect(useChatStore.getState().draftSession).toEqual({ projectPath: ADDED_PROJECT })
     })
+  })
+
+  it('opens the Clone a repository dialog from the footer and closes the picker', () => {
+    useProjectCloneStore.getState().resetForTests()
+    render(<NewSessionModal />)
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clone a repository…' }))
+
+    expect(useProjectCloneStore.getState().dialogOpen).toBe(true)
+    expect(useUIStore.getState().newSessionModalOpen).toBe(false)
+    useProjectCloneStore.getState().resetForTests()
   })
 
   it('navigates with ArrowDown/ArrowUp, closes the inline drawer on Escape without closing the modal, and hides 0 sessions when more pages exist', () => {

@@ -53,8 +53,8 @@ describe('Local Session Memory providers revision (40)', () => {
 
   it('advertises Memory providers from revision 40 through the current one', () => {
     expect(LOCAL_SESSION_MEMORY_PROVIDERS_REVISION).toBe(40)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(44)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([44])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(45)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([45])
     expect(LOCAL_SESSION_REVISION_39_CAPABILITIES).not.toContain('memory:providers-v1')
     expect(LOCAL_SESSION_REVISION_40_CAPABILITIES).toContain('memory:providers-v1')
   })
@@ -76,7 +76,7 @@ describe('Local Session Memory providers revision (40)', () => {
   ] as const)('sends %s only to a revision-40 Host', (channel, args) => {
     expect(HOST_UI_REVISION_40_REQUIRED_CHANNELS).toContain(channel)
     const command = hostUi(channel, args)
-    expect(supportedRevisionsForCommand(command)).toEqual([44])
+    expect(supportedRevisionsForCommand(command)).toEqual([45])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 39)).toThrow(/revision 40/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 40)).toEqual(command)
   })
@@ -179,6 +179,6 @@ describe('Local Session Memory providers revision (40)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [44] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [45] })
   })
 })

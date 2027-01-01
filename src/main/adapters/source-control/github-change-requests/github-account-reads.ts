@@ -121,6 +121,7 @@ type PassedThrough =
   | 'cachesReads'
   | 'needsCheckout'
   | 'listInvolvingViewer'
+  | 'listRepositories'
   | 'subscribeEvents'
   | 'rerunChecks'
   | 'approveWorkflowRuns'

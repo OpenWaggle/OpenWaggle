@@ -46,6 +46,7 @@ export const PULL_REQUEST_TOOLS_PEER_SOURCES = [
   'src/main/services/git/git-host-credential.ts',
   'src/main/services/git/git-mutation-bounds.ts',
   'src/main/services/git/mutation-lock.ts',
+  'src/main/services/git/primary-remote.ts',
   'src/main/services/git/repository-root.ts',
   'src/main/services/settings-service.ts',
   'src/main/services/source-control/change-request-provider.ts',

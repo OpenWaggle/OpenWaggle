@@ -35,6 +35,10 @@ import { requestTarget } from '../services/source-control/change-request-url-tar
 import { isDecidedProviderHost } from '../services/source-control/provider-token-check'
 import { publishSessionHostEvent } from '../session-host/session-host-events'
 import { workOnChangeRequest } from './change-request-work-on'
+import {
+  cancelTrackedOrForegroundClone,
+  runBackgroundRepositoryCloneOperation,
+} from './repository-clone-background-operations'
 
 /*
  * Application orchestration for cloning a repository from OpenWaggle (#702 story 69, reusable
@@ -285,12 +289,22 @@ export function runRepositoryCloneOperation(
     .with('cancel', (cancel) =>
       Effect.sync(() => {
         const result: RepositoryCloneOperationResult = {
-          cancelled: cancelRepositoryClone(cancel.operationId),
+          cancelled: cancelTrackedOrForegroundClone(cancel.operationId),
         }
         return result
       }),
     )
     .with('clone', (clone) => cloneAndRegister(clone, backend))
     .with('clone-and-work-on', (work) => cloneAndWorkOn(work, backend))
+    .with(
+      'list-hosts',
+      'list-repositories',
+      'inspect-url',
+      'start-clone',
+      'list-active',
+      'retry',
+      'dismiss',
+      (background) => runBackgroundRepositoryCloneOperation(background, backend),
+    )
     .exhaustive()
 }

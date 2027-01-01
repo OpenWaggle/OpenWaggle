@@ -108,6 +108,8 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'features/providers/state/provider-catalog-loads',
     'features/providers/state/provider-catalog-reread',
     'features/providers/state/provider-store',
+    'features/repository-clone/state/index',
+    'features/repository-clone/state/project-clone-store',
     'features/sessions/lib/chat-folder-copy',
     'features/sessions/lib/session-deletion-copy',
     'features/settings/lib/right-panel-surface-shortcuts',

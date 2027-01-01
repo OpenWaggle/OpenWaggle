@@ -6,8 +6,10 @@ import {
 import { useComposerStore } from '@/features/composer/state'
 import { SessionContextRow, type SessionContextRowState } from '@/features/git'
 import { WorktreePreparationChoice } from '@/features/project-actions'
+import { findProjectClone, useProjectCloneStore } from '@/features/repository-clone/state'
 import { cn } from '@/shared/lib/cn'
 import type { ChatComposerSectionState } from '../model'
+import { useChatStore } from '../state/chat-store'
 import { ComposerProjectMenu } from './ComposerProjectMenu'
 
 interface ComposerSessionSetupDockProps {
@@ -19,9 +21,23 @@ interface ComposerSessionSetupDockProps {
  * The launch-only Workspace kind and ref controls docked into the top of the composer. For a
  * Parallel Waggle the Workspace kind is where its Attempts run.
  */
+function useDisplayedSetupProjectPath(fallbackProjectPath: string | null) {
+  const draftProjectPath = useChatStore((state) =>
+    state.activeSessionId === null ? (state.draftSession?.projectPath ?? null) : null,
+  )
+  const activeDraftClone = useProjectCloneStore((state) =>
+    findProjectClone(state.clones, draftProjectPath),
+  )
+  if (activeDraftClone !== null && activeDraftClone.phase !== 'done') {
+    return activeDraftClone.destinationPath
+  }
+  return fallbackProjectPath
+}
+
 export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetupDockProps) {
   // A Parallel Waggle message runs its Attempts where the person says, not in one checkout.
   const parallel = useComposerStore((state) => state.parallelWaggle)
+  const displayedProjectPath = useDisplayedSetupProjectPath(section.projectPath ?? null)
   const worktreeRecovery = strip.sendPlan.kind === 'worktree-missing'
   const visible = section.status === 'ready' && (section.isFirstMessage || worktreeRecovery)
 
@@ -47,7 +63,7 @@ export function ComposerSessionSetupDock({ section, strip }: ComposerSessionSetu
               <ComposerProjectMenu
                 onOpenProject={section.onOpenProject}
                 onSelectProjectPath={section.onSelectProjectPath}
-                projectPath={section.projectPath ?? null}
+                projectPath={displayedProjectPath}
                 recentProjects={section.recentProjects}
               />
             </div>

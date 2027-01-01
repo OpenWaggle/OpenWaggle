@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router'
 import { useChat } from '@/features/chat/hooks'
 import { prefetchSession, sessionModelActionableAfterReload } from '@/features/chat/lib'
 import { useComposerProjectPathFrom } from '@/features/chat/state'
+import { useProjectCloneStore } from '@/features/repository-clone/state'
 import { useSessionSummaryUIStore } from '@/features/session-summary'
 import { copySessionLink } from '@/features/sessions/commands'
 import { useProject, useSessions, useViewedSessionId } from '@/features/sessions/hooks'
@@ -35,6 +36,7 @@ export function useGlobalCommandActions() {
   const setLastRightSidebarPanel = useUIStore((state) => state.setLastRightSidebarPanel)
   const openFeedbackModal = useUIStore((state) => state.openFeedbackModal)
   const openNewSessionModal = useUIStore((state) => state.openNewSessionModal)
+  const openCloneRepositoryModal = useProjectCloneStore((state) => state.openDialog)
   const toggleSidebar = useUIStore((state) => state.toggleSidebar)
   const {
     toggleTerminal,
@@ -181,6 +183,7 @@ export function useGlobalCommandActions() {
     openCommandSurface,
     openFeedbackModal,
     openNewSessionModal,
+    openCloneRepositoryModal,
     requestSessionCommand,
     routeToSession,
     prefetchSession: prefetchSessionById,
