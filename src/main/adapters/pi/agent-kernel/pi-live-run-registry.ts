@@ -4,6 +4,7 @@ import type {
   AgentSteerDeliveryReceipt,
   HydratedAttachment,
   InlineVisualizationContext,
+  MessageSenderOrigin,
 } from '@shared/types/agent'
 import type { SteeringDelivery } from '../../../domain/session-control/undelivered-steering'
 import type { AgentSteeringResult } from '../../../ports/agent-steering-service'
@@ -19,7 +20,6 @@ import {
   type SteerLedgerEntry,
   settleSteer,
 } from './pi-steer-delivery-ledger'
-
 interface PiLiveRun {
   readonly runId: string
   readonly session: AgentSession
@@ -27,12 +27,12 @@ interface PiLiveRun {
   readonly signal?: AbortSignal
   readonly routeThroughInputHook?: boolean
 }
-
 export interface PiLiveRunSteeringInput {
   readonly runId: string
   readonly text: string
   readonly attachments: readonly HydratedAttachment[]
   readonly visualizationContext?: InlineVisualizationContext
+  readonly sender?: MessageSenderOrigin
   readonly requireDurableDelivery?: boolean
   readonly delivery?: SteeringDelivery
 }
@@ -264,11 +264,13 @@ export async function steerPiLiveRun(input: PiLiveRunSteeringInput) {
     const tracker = beginSteerHandoff(liveRun, input, ledgerEntry)
     let delivery: Awaited<ReturnType<typeof liveRun.control.steer>>
     try {
-      delivery = await liveRun.control.steer({
+      const origin = input.sender ? { sender: input.sender } : undefined
+      const payload = {
         text: input.text,
         attachments: input.attachments,
         ...(input.visualizationContext ? { visualizationContext: input.visualizationContext } : {}),
-      })
+      }
+      delivery = await liveRun.control.steer(payload, origin)
     } catch (error) {
       if (tracker) liveRun.pendingDeliveries.delete(tracker)
       settleLedgerEntry()

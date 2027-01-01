@@ -45,8 +45,9 @@ Durable OpenWaggle project memory (technical only). Load only matching `.agents/
 - [`extensions`](.agents/memory/extensions.md): extension discovery or lifecycle.
 - [`session-resources`](.agents/memory/session-resources.md): Session resources, captured images, resource protocol, extension resources.
 - [`session-pop-out`](.agents/memory/session-pop-out.md): Session pop-out (ADR 0082): second window, `PopOutShell`, draft handover, held close.
+- [`inline-visualizations`](.agents/memory/inline-visualizations.md): iframes, host runtime, padding, liveness, network (ADR 0111).
 - [`visualization-check`](.agents/memory/visualization-check.md): Host Visualization check and fix (ADR 0111).
-- [`electron-shell`](.agents/memory/electron-shell.md): Electron startup, shell ports/adapters, packaging, native addons, hidden QA, visualizations, `dev:debug`.
+- [`electron-shell`](.agents/memory/electron-shell.md): Electron startup, ports, packaging, natives, hidden QA, `dev:debug`.
 - [`persistence-and-migrations`](.agents/memory/persistence-and-migrations.md): migrations, SQLite schemas, settings keys, `src/main/services/database-*`.
 - [`release-and-ci`](.agents/memory/release-and-ci.md): `.github/workflows/`, release scripts, signing, updater artifacts, commit policy.
 - [`ci-reliability`](.agents/memory/ci-reliability.md): red/slow CI or nightly/release runs, runners, caches, required checks, `main` ruleset, flaky tests.

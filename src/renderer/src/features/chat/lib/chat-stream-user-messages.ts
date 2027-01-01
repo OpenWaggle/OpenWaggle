@@ -19,6 +19,7 @@ function incorporatedUserMetadata(userMessage: AgentTransportUserMessage) {
     ...(userMessage.visualizationCheck
       ? { visualizationCheck: userMessage.visualizationCheck }
       : {}),
+    ...(userMessage.sender ? { sender: userMessage.sender } : {}),
     ...(userMessage.hiveWake ? { hiveWake: true as const } : {}),
   }
 }

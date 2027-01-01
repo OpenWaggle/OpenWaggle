@@ -1,8 +1,8 @@
 import { safeDecodeUnknown } from '@shared/schema'
 import {
-  inlineVisualizationDownloadInputSchema,
-  inlineVisualizationFrameRegisterInputSchema,
+  decodeInlineVisualizationSaveOrOpenInput,
   decodeInlineVisualizationUnregisterInput,
+  inlineVisualizationFrameRegisterInputSchema,
 } from '@shared/schemas/inline-visualization'
 import * as Effect from 'effect/Effect'
 import { decodeInlineVisualizationDownload } from '../application/inline-visualization-download'
@@ -24,6 +24,7 @@ import { typedHandle } from './typed-ipc'
 import { withFileSystem } from '../platform/platform-file-errors'
 
 const monitoredRendererOwners = new Map<number, RendererSurface>()
+let standaloneBrowserOpened = false
 
 function monitorRendererOwner(sender: RendererSurface) {
   if (monitoredRendererOwners.has(sender.id)) return
@@ -37,6 +38,14 @@ function monitorRendererOwner(sender: RendererSurface) {
     sender.removeListener('render-process-gone', onRenderProcessGone)
     sender.removeListener('destroyed', onDestroyed)
     monitoredRendererOwners.delete(sender.id)
+    if (monitoredRendererOwners.size === 0 && standaloneBrowserOpened) {
+      standaloneBrowserOpened = false
+      void import('../inline-visualization-open-in-browser')
+        .then(({ closeStandaloneVisualizationBrowserServer }) =>
+          closeStandaloneVisualizationBrowserServer(),
+        )
+        .catch(() => undefined)
+    }
   }
   const onRenderProcessGone = () => {
     purge()
@@ -56,10 +65,10 @@ function reportRegistrationFailure() {
   reportError(new Error('Inline visualization frame registration failed'), 'application')
 }
 
-function decodeDownload(value: unknown) {
-  const decoded = safeDecodeUnknown(inlineVisualizationDownloadInputSchema, value)
+function decodeSaveOrOpen(value: unknown) {
+  const decoded = decodeInlineVisualizationSaveOrOpenInput(value)
   if (!decoded.success) throw new Error(decoded.issues.join('; '))
-  return decodeInlineVisualizationDownload(decoded.data)
+  return decoded.data
 }
 
 export function registerInlineVisualizationFrameHandlers() {
@@ -96,7 +105,15 @@ export function registerInlineVisualizationFrameHandlers() {
   typedHandle('visualizations:save-download', (event, input: unknown) =>
     Effect.tryPromise({
       try: async () => {
-        const download = decodeDownload(input)
+        const decoded = decodeSaveOrOpen(input)
+        if ('openInBrowser' in decoded) {
+          monitorRendererOwner(event.sender)
+          standaloneBrowserOpened = true
+          const { openInlineVisualizationInBrowser } =
+            await import('../inline-visualization-open-in-browser')
+          return openInlineVisualizationInBrowser(decoded.openInBrowser)
+        }
+        const download = decodeInlineVisualizationDownload(decoded)
         const result = await showSaveDialog(browserWindowFromWebContents(event.sender), {
           defaultPath: download.suggestedName,
           title: 'Save visualization download',

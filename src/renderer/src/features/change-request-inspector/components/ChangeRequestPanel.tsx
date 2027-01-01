@@ -3,7 +3,7 @@ import {
   linkedChangeRequestIdentityFromUrl,
   linkedChangeRequestKey,
 } from '@shared/utils/change-request-url'
-import { GitPullRequest, RefreshCw, X } from 'lucide-react'
+import { GitPullRequest, X } from 'lucide-react'
 import { useRef } from 'react'
 import {
   ChangeRequestWatchToggle,
@@ -14,9 +14,9 @@ import { useSessionLinkedChangeRequests } from '@/queries/linked-change-requests
 import { useFocusHandoff } from '@/shared/hooks/useFocusHandoff'
 import { Button } from '@/shared/ui/Button'
 import { RightPanelMaximizeButton } from '@/shared/ui/RightPanelMaximizeButton'
-import { retryTime } from '../model/change-request-time'
 import type { InspectorTab } from '../model/inspector-tab'
 import { ChangeRequestPanelContent } from './ChangeRequestPanelContent'
+import { ChangeRequestRefreshButton } from './ChangeRequestRefreshButton'
 import { ChangeRequestWebsiteButton } from './ChangeRequestWebsiteButton'
 import { InspectorFocusContext } from './inspector-focus-landing'
 import { openOnLabel, providerName, providerOfUrl, requestNoun } from './inspector-links'
@@ -93,25 +93,13 @@ function ChangeRequestPanelHeader({
         {`${noun.charAt(0).toUpperCase()}${noun.slice(1)}`}
       </h2>
       <ChangeRequestWatchToggleSlot sessionId={sessionId} linked={linked} />
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Refresh change request"
-        title={
-          limitedUntil === null
-            ? undefined
-            : `${site} is limiting how often OpenWaggle reads. Refresh after ${retryTime(limitedUntil)}.`
-        }
-        disabled={!controller.bound}
-        // A rate limit can start while focus is here: `disabled` would drop focus to the page.
-        aria-disabled={!controller.bound || controller.query.isFetching || limitedUntil !== null}
-        className={limitedUntil === null ? undefined : 'cursor-not-allowed opacity-50'}
-        onClick={() => {
-          if (limitedUntil === null) controller.refresh()
-        }}
-      >
-        <RefreshCw className="size-4" aria-hidden="true" />
-      </Button>
+      <ChangeRequestRefreshButton
+        bound={controller.bound}
+        isFetching={controller.query.isFetching}
+        limitedUntil={limitedUntil}
+        site={site}
+        onRefresh={controller.refresh}
+      />
       <RightPanelMaximizeButton />
       <Button variant="ghost" size="icon-sm" aria-label="Close change request" onClick={onClose}>
         <X className="size-4" aria-hidden="true" />

@@ -14,7 +14,7 @@ import { FilesystemSessionResourceStoreLive } from './adapters/filesystem-sessio
 import { FilesystemWorkspaceFileLive } from './adapters/filesystem-workspace-file-service'
 import { LocalSessionCredentialVerifierLive } from './adapters/local-session-credential-verifier'
 import { PiSessionTranscriptRepairLive } from './adapters/pi/agent-kernel/snapshot-entry-id-repair'
-import { PiAgentSteeringServiceLive } from './adapters/pi/pi-agent-steering-adapter'
+import { SessionControlSteeringServiceLive } from './adapters/session-control-steering-adapter'
 import { registerPiBundledOAuthFlows } from './adapters/pi/pi-bundled-oauth'
 import { PiProviderAccountServicesLive } from './adapters/pi/provider-usage/provider-usage-service-live'
 import { PiProviderOAuthLive } from './adapters/pi/pi-provider-oauth-service'
@@ -188,7 +188,7 @@ const SessionControlServicesLive = Layer.mergeAll(
   SessionControlRunExecutorWithDependenciesLive,
   SessionControlAttachmentWithDatabaseLive,
   LiveAgentRunInterruptionService,
-  PiAgentSteeringServiceLive,
+  SessionControlSteeringServiceLive.pipe(Layer.provide(AppDatabaseLive)),
   LocalSessionCredentialVerifierLive,
   SessionWaitWithDependenciesLive,
   SessionReportDeliveryWithDependenciesLive,

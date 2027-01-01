@@ -1,6 +1,8 @@
 import type { McpConfigFileView } from '@shared/types/mcp-configuration'
 import { ArrowLeft, RefreshCw } from 'lucide-react'
 import type { ReactNode } from 'react'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
+import { cn } from '@/shared/lib/cn'
 import { formatRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { PlainTextBlock } from '@/shared/ui/PlainTextBlock'
@@ -80,6 +82,8 @@ export function McpServerDetail({
 }) {
   const { server } = row
   const actions = useMcpConfigurationActions(projectPath)
+  const isChecking = row.status === 'checking'
+  const { spinning, trigger } = useRefreshFeedback(isChecking)
   return (
     <div className="space-y-5">
       <div className="flex items-center justify-between gap-3">
@@ -94,9 +98,18 @@ export function McpServerDetail({
         <Button
           variant="ghost"
           size="xs"
-          leftIcon={<RefreshCw className="size-3" />}
-          disabled={!server.enabled || row.status === 'checking'}
-          onClick={() => actions.recheck(server.name)}
+          aria-busy={isChecking}
+          leftIcon={
+            <RefreshCw
+              aria-hidden="true"
+              className={cn('size-3', spinning && REFRESH_ICON_SPIN_CLASS)}
+            />
+          }
+          disabled={!server.enabled || isChecking}
+          onClick={() => {
+            trigger()
+            actions.recheck(server.name)
+          }}
         >
           Check connection
         </Button>

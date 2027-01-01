@@ -8,8 +8,8 @@ import type { UsageStatisticsFieldSpec } from './contract'
 
 /**
  * What one shown Inline visualization went through (ADR 0111): `ok` (ready, nothing failed),
- * `errors` (it kept running and reported failures), `ended` (the host ended its frame) or
- * `unavailable` (its source could not be read).
+ * `errors` (it kept running and reported failures), `ended` (the host ended or marked its frame
+ * unresponsive) or `unavailable` (its source could not be read).
  */
 export const USAGE_STATISTICS_VISUALIZATION_OUTCOMES = [
   'ok',
@@ -78,10 +78,10 @@ export const USAGE_STATISTICS_VISUALIZATION_ERROR_CATEGORIES = [
  * last. A change to the skill adds the next number here: a unit test fails until it does, and
  * the endpoint refuses a version it does not list, so deploy the endpoint before the app.
  */
-export const USAGE_STATISTICS_VISUALIZE_SKILL_VERSIONS = ['1', '2'] as const
+export const USAGE_STATISTICS_VISUALIZE_SKILL_VERSIONS = ['1', '2', '3'] as const
 /** The visualize skill this build installs for the agent: the last of the list (a unit test checks). */
 export const USAGE_STATISTICS_CURRENT_VISUALIZE_SKILL_VERSION =
-  '2' satisfies (typeof USAGE_STATISTICS_VISUALIZE_SKILL_VERSIONS)[number]
+  '3' satisfies (typeof USAGE_STATISTICS_VISUALIZE_SKILL_VERSIONS)[number]
 /**
  * Libraries a visualization used, by the global each defines (`L` is Leaflet), found in its
  * source on the machine. A script from anywhere else is `other`.

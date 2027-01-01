@@ -13,6 +13,8 @@ interface DiffPanelState {
   readonly key: string | null
   readonly fileDiffs: readonly GitFileDiff[]
   readonly isLoading: boolean
+  /** True while any read (initial load or same-scope refresh) is in flight for `key`. */
+  readonly isRefreshing: boolean
   /** Message from a typed load failure; null when the last load succeeded. */
   readonly error: string | null
   /** Which ref "Automatic" resolved to, so the control can name it instead of promising it. */
@@ -130,6 +132,7 @@ export function initialDiffState(key: string | null) {
     ...(remembered ?? NOTHING_LOADED),
     key,
     isLoading: key !== null && remembered === undefined,
+    isRefreshing: key !== null,
     error: null,
   }
   return state
@@ -151,6 +154,7 @@ function loadSuccessAction(result: GitDiffSuccess) {
 
 type DiffPanelAction =
   | { readonly type: 'show'; readonly key: string | null }
+  | { readonly type: 'refresh-start' }
   | {
       readonly type: 'load-success'
       readonly fileDiffs: readonly GitFileDiff[]
@@ -206,10 +210,12 @@ export function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction)
        * while a newly selected base ref was loading.
        */
       .with('show', (value) => initialDiffState(value.key))
+      .with('refresh-start', () => ({ ...state, isRefreshing: true }))
       .with('load-success', (value) => ({
         ...state,
         fileDiffs: reuseUnchangedFiles(state.fileDiffs, value.fileDiffs),
         isLoading: false,
+        isRefreshing: false,
         error: null,
         resolvedBaseRef: value.resolvedBaseRef,
         automaticFellBackToWorkingTree: value.automaticFellBackToWorkingTree,
@@ -221,6 +227,7 @@ export function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction)
         ...state,
         fileDiffs: [],
         isLoading: false,
+        isRefreshing: false,
         error: value.error,
         // Reset, or the base-ref label keeps naming what a previous successful load resolved.
         resolvedBaseRef: null,
@@ -248,7 +255,10 @@ interface MutableRef<T> {
  * the same scope keeps the diff mounted, so the reader keeps their place in it.
  */
 export function beginRead(read: DiffRead) {
-  if (read.scope !== null && read.loadedScope.current === read.scope) return
+  if (read.scope !== null && read.loadedScope.current === read.scope) {
+    read.dispatch({ type: 'refresh-start' })
+    return
+  }
   const remembered = read.scope !== null && lastLoadedDiffs.has(read.scope)
   read.loadedScope.current = remembered ? read.scope : null
   read.dispatch({ type: 'show', key: read.scope })

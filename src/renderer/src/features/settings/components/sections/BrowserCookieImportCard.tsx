@@ -12,6 +12,8 @@ import {
 import { Download, RefreshCw } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
+import { cn } from '@/shared/lib/cn'
 import { api } from '@/shared/lib/ipc'
 import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
@@ -151,6 +153,7 @@ function useBrowserCookieImportModel(profiles: readonly BrowserProfile[]) {
 type BrowserCookieImportModel = ReturnType<typeof useBrowserCookieImportModel>
 
 function BrowserImportLauncher({ model }: { readonly model: BrowserCookieImportModel }) {
+  const { spinning, trigger } = useRefreshFeedback(model.refreshing)
   return (
     <div className="rounded-lg border border-border p-4">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
@@ -186,10 +189,17 @@ function BrowserImportLauncher({ model }: { readonly model: BrowserCookieImportM
             size="icon-md"
             variant="ghost"
             aria-label="Refresh installed browsers"
+            aria-busy={model.refreshing}
             disabled={model.refreshing}
-            onClick={() => void model.loadSources()}
+            onClick={() => {
+              trigger()
+              void model.loadSources()
+            }}
           >
-            <RefreshCw className={model.refreshing ? 'size-3.5 animate-spin' : 'size-3.5'} />
+            <RefreshCw
+              aria-hidden="true"
+              className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
+            />
           </Button>
           <Button
             variant="primary"

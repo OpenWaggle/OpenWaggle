@@ -1,6 +1,9 @@
 import { formatWorktreePathForDisplay } from '@shared/utils/worktree'
 import { RefreshCw, X } from 'lucide-react'
+import { useState } from 'react'
 import { DiffPanel, forgetDiffsOfTree } from '@/features/diff-panel/components'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
+import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { PanelErrorBoundary } from '@/shared/ui/PanelErrorBoundary'
 import { RightPanelMaximizeButton } from '@/shared/ui/RightPanelMaximizeButton'
@@ -23,6 +26,8 @@ export function ChatDiffPane({ section, onClose, onOpenChangeRequest }: ChatDiff
       : null
   const diffRefreshKey = useUIStore((s) => s.diffRefreshKey)
   const bumpDiffRefreshKey = useUIStore((s) => s.bumpDiffRefreshKey)
+  const [isDiffRefreshing, setIsDiffRefreshing] = useState(false)
+  const { spinning, trigger } = useRefreshFeedback(isDiffRefreshing)
 
   return (
     <div className="flex size-full min-w-0 flex-col overflow-hidden bg-diff-bg">
@@ -44,11 +49,18 @@ export function ChatDiffPane({ section, onClose, onOpenChangeRequest }: ChatDiff
             variant="unstyled"
             type="button"
             aria-label="Refresh diff"
-            onClick={bumpDiffRefreshKey}
+            aria-busy={isDiffRefreshing}
+            onClick={() => {
+              trigger()
+              bumpDiffRefreshKey()
+            }}
             className="rounded-md p-1.5 text-text-tertiary transition-colors hover:bg-bg-hover hover:text-text-secondary"
             title="Refresh diff"
           >
-            <RefreshCw className="size-3.5" />
+            <RefreshCw
+              aria-hidden="true"
+              className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
+            />
           </Button>
           <RightPanelMaximizeButton />
           <Button
@@ -91,6 +103,7 @@ export function ChatDiffPane({ section, onClose, onOpenChangeRequest }: ChatDiff
           sessionId={section.sessionId}
           // The promise is returned, not dropped: the review is only cleared once the send worked.
           onSendMessage={(content) => section.onSendMessage(content)}
+          onRefreshingChange={setIsDiffRefreshing}
           {...(onOpenChangeRequest ? { onOpenChangeRequest } : {})}
         />
       </PanelErrorBoundary>

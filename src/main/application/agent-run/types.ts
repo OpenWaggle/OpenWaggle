@@ -3,6 +3,7 @@ import type {
   HydratedAttachment,
   Message,
   MessageScheduledTaskOrigin,
+  MessageSenderOrigin,
 } from '@shared/types/agent'
 import type { MessageChangeRequestWatchOrigin } from '@shared/types/change-request-watch'
 import type { AgentAuthorizationMode } from '@shared/types/agent-authorization'
@@ -42,6 +43,8 @@ export interface AgentRunInput {
   readonly changeRequestWatch?: MessageChangeRequestWatchOrigin
   /** The failed Visualization check whose automatic Follow-up started this Run, recorded with its prompt message. */
   readonly visualizationCheck?: MessageVisualizationCheckOrigin
+  /** Non-desktop caller that sent this Run's prompt (omitted for `gui:local-user`). */
+  readonly sender?: MessageSenderOrigin
   /** The Run's Session is a Worker: it has a parent Session. */
   readonly worker?: true
   /** The Session's Agent definition says `memory: false`: the Run gets no notes (#622). */

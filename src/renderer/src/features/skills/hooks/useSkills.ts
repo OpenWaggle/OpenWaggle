@@ -18,6 +18,7 @@ interface UseSkillsResult {
   selectedSkillId: string | null
   previewMarkdown: string
   isLoading: boolean
+  isRefreshing: boolean
   isPreviewLoading: boolean
   error: string | null
   refresh: () => Promise<void>
@@ -177,6 +178,7 @@ export function useSkills(projectPath: string | null) {
     selectedSkillId,
     previewMarkdown: previewQuery.data?.markdown ?? '',
     isLoading: skillResourcesQuery.isPending,
+    isRefreshing: skillResourcesQuery.isFetching,
     isPreviewLoading: previewQuery.isPending,
     error: getErrorMessage(),
     refresh,

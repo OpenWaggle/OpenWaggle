@@ -1,6 +1,7 @@
 import type { RepositoryPath, SessionId, WorkingPath } from '@shared/types/brand'
 import type { GitStackedAction, GitStatusSummary, VcsStatus } from '@shared/types/git'
 import type { SessionDetail } from '@shared/types/session'
+import { useEffect } from 'react'
 import { CommitMessageDialog } from '@/features/git/components'
 import { ChangeRequestComposer } from '@/features/session-summary/components'
 import type { CommitPaths } from '../hooks/useCommitPaths'
@@ -18,6 +19,8 @@ interface DiffPanelProps {
   onSendMessage: (content: string) => void | Promise<void>
   refreshToken?: number
   onOpenChangeRequest?: (url: string) => void
+  /** Reports whether the active diff view is currently loading or refreshing. */
+  onRefreshingChange?: (refreshing: boolean) => void
 }
 
 const NOTHING_TO_COMMIT_MESSAGE = 'No changes in this working tree to commit.'
@@ -95,6 +98,16 @@ function DiffPanelDialogs({ input }: { readonly input: DiffPanelDialogsInput }) 
   )
 }
 
+function useReportDiffRefreshing(
+  isLoading: boolean,
+  onRefreshingChange: ((refreshing: boolean) => void) | undefined,
+) {
+  useEffect(() => {
+    onRefreshingChange?.(isLoading)
+    return () => onRefreshingChange?.(false)
+  }, [isLoading, onRefreshingChange])
+}
+
 export function DiffPanel({
   session = null,
   workingPath,
@@ -103,6 +116,7 @@ export function DiffPanel({
   onSendMessage,
   refreshToken = 0,
   onOpenChangeRequest,
+  onRefreshingChange,
 }: DiffPanelProps) {
   const controller = useDiffPanelController({
     session,
@@ -113,6 +127,7 @@ export function DiffPanel({
     ...(onOpenChangeRequest === undefined ? {} : { onOpenChangeRequest }),
   })
   const { workflow, gitActions, commitPaths, showToast } = controller
+  useReportDiffRefreshing(controller.displayed.isRefreshing, onRefreshingChange)
 
   return (
     <div className="relative flex flex-col size-full bg-diff-bg">

@@ -7,13 +7,21 @@ import { NO_FILTERS } from '../../lib/pull-request-filters'
 import { PullRequestsHeaderControls } from '../PullRequestsHeaderControls'
 import { NO_SYNCED_COPIES } from '../../lib/pull-request-synced-rows'
 
-const { refreshLists, refreshRequest } = vi.hoisted(() => ({
-  refreshLists: vi.fn<() => Promise<void>>(),
-  refreshRequest: vi.fn<(url: string) => Promise<void>>(),
-}))
+const { refreshLists, refreshRequest, figureState } = vi.hoisted(() => {
+  const state: {
+    figure: {
+      readonly hosts: readonly { readonly host: string; readonly provider: 'github' | 'gitlab' }[]
+    } | null
+  } = { figure: null }
+  return {
+    refreshLists: vi.fn<() => Promise<void>>(),
+    refreshRequest: vi.fn<(url: string) => Promise<void>>(),
+    figureState: state,
+  }
+})
 
 vi.mock('@/queries/change-request-page', () => ({
-  useChangeRequestFigure: () => ({ figure: null, error: null }),
+  useChangeRequestFigure: () => ({ figure: figureState.figure, error: null }),
 }))
 vi.mock('@/queries/change-request-refresh', () => ({
   useRefreshChangeRequestLists: () => refreshLists,
@@ -67,6 +75,7 @@ describe("the page's Refresh", () => {
   beforeEach(() => {
     refreshLists.mockReset()
     refreshRequest.mockReset()
+    figureState.figure = null
     useUIStore.setState({ toastData: null, toastMessage: null })
   })
 
@@ -118,5 +127,40 @@ describe("the page's Refresh", () => {
       variant: 'error',
     })
     expect(screen.getByRole('button', { name: 'Refresh' })).toHaveAttribute('aria-busy', 'false')
+  })
+
+  it('keeps the Refresh icon spinning briefly when a refresh settles immediately', async () => {
+    vi.useFakeTimers()
+    try {
+      refreshLists.mockResolvedValue()
+      renderControls(null)
+
+      await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Refresh' })))
+
+      const button = screen.getByRole('button', { name: 'Refresh' })
+      expect(button.querySelector('svg')).toHaveClass('animate-spin')
+
+      await act(async () => {
+        vi.advanceTimersByTime(650)
+      })
+      expect(button.querySelector('svg')).not.toHaveClass('animate-spin')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('opens the Hosts menu in the top layer so the overflow-hidden header does not clip it', () => {
+    figureState.figure = {
+      hosts: [
+        { host: 'github.com', provider: 'github' },
+        { host: 'gitlab.example.test', provider: 'gitlab' },
+      ],
+    }
+    renderControls(null)
+
+    fireEvent.click(screen.getByRole('button', { name: 'All hosts' }))
+
+    const menu = screen.getByRole('menu', { name: 'Hosts' })
+    expect(menu).toHaveAttribute('popover', 'manual')
   })
 })

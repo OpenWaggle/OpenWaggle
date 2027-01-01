@@ -14,6 +14,7 @@ import {
   followUpAttachmentOwner,
   type SessionControlIntentSnapshot,
 } from '../domain/session-control/message-aggregate'
+import { resolveMessageSenderOrigin } from '../domain/session-control/message-sender-origin'
 import { steeringRunSnapshot } from '../domain/session-control/steering'
 import { SessionControlOperationPendingError } from '../errors'
 import { type AgentSteeringInput, AgentSteeringService } from '../ports/agent-steering-service'
@@ -41,11 +42,14 @@ function releasePromotedAttachments(input: {
 }
 
 function promotedSteeringInput(
+  sessionId: string,
   runId: string,
   followUpId: FollowUpId,
   intent: SessionControlIntentSnapshot,
   attachments: AgentSteeringInput['attachments'],
 ) {
+  const callerId = intent.authorCallerId ?? intent.callerId
+  const sender = resolveMessageSenderOrigin({ callerId })
   return {
     runId,
     text: intent.text,
@@ -53,6 +57,7 @@ function promotedSteeringInput(
     requireDurableDelivery: true,
     delivery: { kind: 'promoted-follow-up', followUpId },
     ...(intent.visualizationContext ? { visualizationContext: intent.visualizationContext } : {}),
+    ...(sender ? { sender, senderContext: { sessionId, callerId } } : {}),
   } satisfies AgentSteeringInput
 }
 
@@ -120,6 +125,7 @@ function completeClaimedPromotion(input: {
               Effect.flatMap((service) =>
                 service.steer(
                   promotedSteeringInput(
+                    input.operation.request.command.sessionId,
                     input.expectedRunId,
                     input.followUpId,
                     input.intent,

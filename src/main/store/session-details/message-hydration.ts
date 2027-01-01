@@ -3,6 +3,7 @@ import { Schema, type SchemaType, safeDecodeUnknown, SchemaCheck } from '@shared
 import { messageChangeRequestWatchOriginSchema } from '@shared/schemas/change-request-watch'
 import { messageVisualizationCheckOriginSchema } from '@shared/schemas/visualization-check'
 import { messageScheduledTaskOriginSchema } from '@shared/schemas/message-scheduled-task-origin'
+import { messageSenderOriginSchema } from '@shared/schemas/message-sender-origin'
 import { attachmentKindSchema } from '@shared/schemas/validation'
 import { toolCallRequestSchema, toolCallResultSchema } from '@shared/schemas/message'
 import { waggleInvocationMetadataSchema, waggleMetadataSchema } from '@shared/schemas/waggle'
@@ -53,6 +54,7 @@ const messageMetadataSchema = Schema.Struct({
   scheduledTask: Schema.optionalKey(messageScheduledTaskOriginSchema),
   changeRequestWatch: Schema.optionalKey(messageChangeRequestWatchOriginSchema),
   visualizationCheck: Schema.optionalKey(messageVisualizationCheckOriginSchema),
+  sender: Schema.optionalKey(messageSenderOriginSchema),
   hiveWake: Schema.optionalKey(Schema.Literal(true)),
   visualizationSessionId: Schema.optionalKey(Schema.String),
   waggle: Schema.optionalKey(waggleMetadataSchema),

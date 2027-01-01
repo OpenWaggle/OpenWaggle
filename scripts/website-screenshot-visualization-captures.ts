@@ -42,8 +42,8 @@ const FRAME_READY_TEXT = 'After the fix'
  */
 const FRAGMENT = `<div id="jotter-upload-retries">
 <style>
-#jotter-upload-retries { padding: 16px 16px 8px; }
-#jotter-upload-retries .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; }
+#jotter-upload-retries { padding: 4px 0; }
+#jotter-upload-retries .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 20px; }
 #jotter-upload-retries h3 { margin: 0 0 8px; }
 #jotter-upload-retries svg { display: block; width: 100%; }
 #jotter-upload-retries svg text { fill: var(--foreground); font-size: 12px; }
@@ -193,6 +193,7 @@ export async function captureVisualizationInline(context: CaptureContext) {
 export async function captureVisualizationExpanded(context: CaptureContext) {
   const { page } = context
   const surface = await openVisualization(context)
+  await surface.hover()
   await surface.getByRole('button', { name: 'Expand visualization' }).click()
   const dialog = page.getByRole('dialog', { name: VISUALIZATION_TITLE })
   await dialog.waitFor({ timeout: UI_TIMEOUT_MS })

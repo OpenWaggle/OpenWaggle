@@ -116,7 +116,9 @@ describe('SkillsPanel markdown safety', () => {
     expect(screen.getAllByText('AGENTS.md')).toHaveLength(2)
     expect(screen.queryByText('/tmp/project/AGENTS.md')).toBeNull()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
+    const refreshButton = screen.getByRole('button', { name: 'Refresh' })
+    fireEvent.click(refreshButton)
+    expect(refreshButton.querySelector('svg')).toHaveClass('animate-spin')
 
     await vi.waitFor(() => expect(screen.getAllByText('AGENTS.md')).toHaveLength(2))
     expect(screen.queryByText('/tmp/project/AGENTS.md')).toBeNull()

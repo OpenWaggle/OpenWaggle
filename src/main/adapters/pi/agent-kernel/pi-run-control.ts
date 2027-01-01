@@ -97,7 +97,7 @@ export function createPiRunControl(
   options: PiRunControlOptions = {},
 ) {
   return {
-    steer: async (payload) => {
+    steer: async (payload, origin?: Parameters<AgentKernelRunControl['steer']>[1]) => {
       await waitForCompaction(session, signal)
       if (signal.aborted) throw abortError()
       if (!session.isStreaming) {
@@ -114,7 +114,7 @@ export function createPiRunControl(
       const text = promptInput.text
       const images = promptInput.images.length > 0 ? [...promptInput.images] : undefined
       const minimumCreatedOrder = session.sessionManager.getEntries().length
-      const cancelProjection = enqueueUserInputProjection(session, payload, signal)
+      const cancelProjection = enqueueUserInputProjection(session, payload, signal, origin)
       try {
         let durableText: string | undefined
         if (options.routeThroughInputHook) {

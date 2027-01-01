@@ -35,6 +35,18 @@ Mirror these reference files when building or updating matching surfaces instead
 | Preview modal / resource viewer chrome | `src/renderer/src/features/session-summary/components/SessionResourceViewerChrome.tsx` | Full-surface `ModalDialog` viewer layout, 48px (`h-12`) header bar, and `bg-bg-tertiary` preview well. |
 | Syntax typography and structured payloads | `.syntax-typography` (`src/renderer/src/styles/globals.css`), `src/renderer/src/shared/ui/SyntaxBlock.tsx`, `src/renderer/src/shared/ui/StructuredPayload.tsx` | Worker-backed syntax highlighting, Code text typography, and formatted structured data views. |
 
+## Visual Polish Checklist
+
+Check every visible UI change against screenshots before marking a PR ready (`electron-qa` skill, `ready` skill, `bun run pr:ready`):
+
+- **Tokens & spacing:** padding and spacing come from design tokens.
+- **Edge clearance:** nothing touches a container edge.
+- **Aligned baselines:** inline text, icons and controls share baselines.
+- **Light & dark:** verified in both Light and Dark appearances.
+- **Narrow & wide:** verified at narrow and wide widths.
+- **No clipped text:** no clipped, overlapping or overflowing text.
+- **States:** empty, loading and error states are consistent (or N/A when untouched).
+
 ## Design Rules For Agents
 
 - Preserve existing visual language unless the task explicitly asks for redesign.

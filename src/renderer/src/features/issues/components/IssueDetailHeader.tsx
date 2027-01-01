@@ -13,6 +13,7 @@ import {
 import { useEffect, useRef, useState } from 'react'
 import { refreshIssuesPage } from '@/queries/issue-page'
 import { useIssueWrite } from '@/queries/issue-page-writes'
+import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { cn } from '@/shared/lib/cn'
 import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
@@ -115,6 +116,7 @@ function IssueHeaderToolbar({ page }: { readonly page: IssuePageDetail }) {
   const showToast = useUIStore((state) => state.showToast)
   const [copied, setCopied] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
+  const { spinning, trigger } = useRefreshFeedback(refreshing)
   const { detail } = page
   const site = trackerDisplayName(detail.tracker)
 
@@ -138,6 +140,7 @@ function IssueHeaderToolbar({ page }: { readonly page: IssuePageDetail }) {
 
   async function refresh() {
     if (refreshing) return
+    trigger()
     setRefreshing(true)
     try {
       await refreshIssuesPage(queryClient, detail.url)
@@ -179,7 +182,10 @@ function IssueHeaderToolbar({ page }: { readonly page: IssuePageDetail }) {
         aria-busy={refreshing}
         onClick={() => void refresh()}
       >
-        <RefreshCw className={cn('size-3.5', refreshing && 'animate-spin')} aria-hidden="true" />
+        <RefreshCw
+          className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
+          aria-hidden="true"
+        />
       </Button>
       <IssueStateAction page={page} />
     </div>
