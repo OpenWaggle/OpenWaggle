@@ -70,7 +70,7 @@ describe('the list beside the request (story 38)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
 
-    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await waitFor(() => expect(router.state.location.search).toEqual({ kind: 'pull-requests' }))
     expect(screen.getByText('Choose a request to read it here.')).toBeTruthy()
   })
 
@@ -97,7 +97,7 @@ describe('the list beside the request (story 38)', () => {
     await waitFor(() => expect(pane('Request')).toHaveFocus())
     fireEvent.keyDown(document.body, { key: 'Escape' })
 
-    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await waitFor(() => expect(router.state.location.search).toEqual({ kind: 'pull-requests' }))
     expect(pane('Pull requests')).toBeVisible()
     expect(row('Update docs')).toHaveFocus()
   })

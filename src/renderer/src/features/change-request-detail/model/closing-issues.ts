@@ -1,0 +1,64 @@
+import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import { issueWebUrl, parseIssueUrl } from '@shared/utils/issue-url'
+
+/**
+ * The issues a request says it closes, read from its description the way the hosts read it: a
+ * closing keyword and the issue, `Closes #12`, `fixes acme/widgets#12` or `Resolved <issue
+ * address>`. Each keyword takes one issue, so "Closes #1, closes #2" names two.
+ */
+const CLOSING_REFERENCE =
+  /\b(?:close[sd]?|closing|fix(?:e[sd]|ing)?|resolve[sd]?|resolving)\s*:?\s+(https?:\/\/[^\s)>\]]+|(?:[\w.-]+\/)+[\w.-]+#\d+|#\d+)/giu
+
+/** Code blocks and HTML comments hold text a reader never sees as the description's own words. */
+const NOT_DESCRIPTION = /```[\s\S]*?```|<!--[\s\S]*?-->/gu
+
+/** The most issues a request shows as closed; a description naming more has written a list. */
+const MAX_CLOSED_ISSUES = 5
+/** Issue numbers start at one. */
+const FIRST_NUMBER = 1
+const NOT_FOUND = -1
+
+export interface ClosedIssue {
+  /** The issue's web address, which opens it on the Issues tab. */
+  readonly url: string
+  /** How the description names it: `#12`, or `acme/widgets#12` across repositories. */
+  readonly label: string
+}
+
+function issueOfReference(reference: string, repository: SourceControlRepositoryIdentity) {
+  const tracker = repository.provider
+  if (/^https?:/iu.test(reference)) {
+    const parsed = parseIssueUrl(reference, () => tracker)
+    if (parsed?.number == null || parsed.host?.toLowerCase() !== repository.host.toLowerCase()) {
+      return null
+    }
+    const issue: ClosedIssue = { url: parsed.url, label: `#${String(parsed.number)}` }
+    return issue
+  }
+  const [path = '', numberText = ''] = reference.split('#')
+  const number = Number(numberText)
+  if (!Number.isSafeInteger(number) || number < FIRST_NUMBER) return null
+  const slash = path.lastIndexOf('/')
+  const across = slash !== NOT_FOUND
+  const owner = across ? path.slice(0, slash) : repository.owner
+  const name = across ? path.slice(slash + 1) : repository.repository
+  const url = issueWebUrl({ tracker, host: repository.host, owner, repository: name }, number)
+  const label = across ? `${path}#${String(number)}` : `#${String(number)}`
+  const issue: ClosedIssue = { url, label }
+  return issue
+}
+
+/** The issues the description of a request in `repository` says it closes, in its order, once each. */
+export function closingIssues(body: string | null, repository: SourceControlRepositoryIdentity) {
+  if (body === null) return []
+  const seen = new Set<string>()
+  const closed: ClosedIssue[] = []
+  for (const match of body.replace(NOT_DESCRIPTION, '').matchAll(CLOSING_REFERENCE)) {
+    const issue = issueOfReference(match[1] ?? '', repository)
+    if (issue === null || seen.has(issue.url)) continue
+    seen.add(issue.url)
+    closed.push(issue)
+    if (closed.length === MAX_CLOSED_ISSUES) break
+  }
+  return closed
+}

@@ -1,2 +1,2 @@
-// The Sidebar pages' side of the Pull requests page; the page loads in a chunk of its own.
-export { PullRequestsPageBody } from './PullRequestsPageBody'
+// The Sidebar pages' side of Pull requests & Issues; the page loads in a chunk of its own.
+export { PullRequestsIssuesPageBody } from './PullRequestsIssuesPageBody'

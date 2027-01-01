@@ -1,6 +1,9 @@
+import { safeDecodeUnknown, Schema } from '@shared/schema'
+import { CHANGE_REQUEST_LIST_CHECKS } from '@shared/schemas/change-request-page'
 import { create } from 'zustand'
+import { persist } from 'zustand/middleware'
 import { NO_FILTERS, type PullRequestFilterChoice } from '../lib/pull-request-filters'
-import type { PullRequestListTab } from '../lib/pull-request-list-model'
+import { PULL_REQUEST_LIST_TABS, type PullRequestListTab } from '../lib/pull-request-list-model'
 import type { ChangeRequestSavedView } from './change-request-saved-views-store'
 
 interface RemovedSavedView {
@@ -9,8 +12,9 @@ interface RemovedSavedView {
 }
 
 /**
- * The page's tab and filters for as long as the app runs: leaving the page and coming back keeps
- * them, and a restart starts from every request. A saved view (story 36) sets both at once.
+ * The Pull requests tab's list tab and filters: leaving the page and coming back keeps them, and
+ * so does a restart, in the window's storage beside the saved views. A saved view (story 36) sets
+ * both at once.
  */
 interface PullRequestsViewState {
   readonly tab: PullRequestListTab
@@ -27,13 +31,43 @@ interface PullRequestsViewState {
   readonly setRemovedView: (removed: RemovedSavedView | null) => void
 }
 
-export const usePullRequestsViewStore = create<PullRequestsViewState>()((set) => ({
-  tab: 'all',
-  filters: NO_FILTERS,
-  removedView: null,
-  setTab: (tab) => set({ tab }),
-  setFilter: (key, value) => set((state) => ({ filters: { ...state.filters, [key]: value } })),
-  clearFilters: () => set({ filters: NO_FILTERS }),
-  openView: (tab, filters) => set({ tab, filters }),
-  setRemovedView: (removedView) => set({ removedView }),
-}))
+const STORAGE_KEY = 'openwaggle:pull-requests-view:v1'
+
+const storedViewSchema = Schema.Struct({
+  tab: Schema.Literals(PULL_REQUEST_LIST_TABS),
+  filters: Schema.Struct({
+    project: Schema.NullOr(Schema.String),
+    host: Schema.NullOr(Schema.String),
+    checks: Schema.NullOr(Schema.Literals(CHANGE_REQUEST_LIST_CHECKS)),
+    draft: Schema.NullOr(Schema.Boolean),
+    label: Schema.NullOr(Schema.String),
+    author: Schema.NullOr(Schema.String),
+  }),
+})
+
+/** What a restart keeps: the stored tab and filters when they still decode, else the defaults. */
+function storedView(persisted: unknown) {
+  const decoded = safeDecodeUnknown(storedViewSchema, persisted)
+  return decoded.success ? decoded.data : null
+}
+
+export const usePullRequestsViewStore = create<PullRequestsViewState>()(
+  persist(
+    (set) => ({
+      tab: 'all',
+      filters: NO_FILTERS,
+      removedView: null,
+      setTab: (tab) => set({ tab }),
+      setFilter: (key, value) => set((state) => ({ filters: { ...state.filters, [key]: value } })),
+      clearFilters: () => set({ filters: NO_FILTERS }),
+      openView: (tab, filters) => set({ tab, filters }),
+      setRemovedView: (removedView) => set({ removedView }),
+    }),
+    {
+      name: STORAGE_KEY,
+      version: 1,
+      partialize: (state) => ({ tab: state.tab, filters: state.filters }),
+      merge: (persisted, current) => ({ ...current, ...storedView(persisted) }),
+    },
+  ),
+)

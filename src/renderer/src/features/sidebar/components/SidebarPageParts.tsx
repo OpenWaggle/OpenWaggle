@@ -32,10 +32,10 @@ export function pageRowLabel(page: SidebarPageId, figures: SidebarPageFigures) {
   return undefined
 }
 
-/** Prefetch handlers for a Sidebar page button: Usage starts its scan; Pull requests preloads after dwell. */
+/** Prefetch handlers for a Sidebar page button: Usage starts its scan; Pull requests & Issues preloads after dwell. */
 export function pagePrefetchHandlers(page: SidebarPageId, prefetchUsage: () => void) {
   if (page === 'usage') return { onPointerEnter: prefetchUsage, onFocus: prefetchUsage }
-  if (page === 'pull-requests') return pullRequestsPagePrefetchHandlers
+  if (page === 'pull-requests-issues') return pullRequestsPagePrefetchHandlers
   return {}
 }
 
@@ -69,8 +69,8 @@ export function SidebarPageFigure({
       </span>
     )
   }
-  // The requests waiting on the person's review load with their own chunk and read (story 34).
-  if (page === 'pull-requests') return <PullRequestsSidebarFigure glyph={false} />
+  // What waits on the person, requests to review and issues assigned, loads with its own chunk and reads (story 34).
+  if (page === 'pull-requests-issues') return <PullRequestsSidebarFigure glyph={false} />
   if (page === 'scheduled' && figures.scheduledNeedsAttention) {
     return (
       <span className="ml-auto flex shrink-0 items-center">

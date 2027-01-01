@@ -92,7 +92,7 @@ export function SidebarPagesMore({
   }
   const holdsActive = activePage !== null && pages.includes(activePage)
   const reviewFigureId = useId()
-  const holdsReview = pages.includes('pull-requests')
+  const holdsReview = pages.includes('pull-requests-issues')
   // Pointing at Usage & Cost starts its scan; resting on Pull requests preloads chunks & lists.
   const prefetchUsage = usePrefetchUsageCostPage()
 

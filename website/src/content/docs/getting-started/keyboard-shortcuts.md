@@ -97,6 +97,8 @@ These keys cannot be changed. If you give another command `Cmd/Ctrl+F` or `Cmd/C
 | `Enter` | `Enter` | Opens the highlighted session, or the first one | Sidebar search field |
 | `Escape` | `Escape` | Clears the search and brings the sidebar's sections back | Sidebar search field |
 | `Cmd+1` to `Cmd+9` | `Ctrl+1` to `Ctrl+9` | Opens pinned session 1 to 9 | Main window |
+| `Cmd+Shift+[`, `Cmd+Shift+]` | `Ctrl+Shift+[`, `Ctrl+Shift+]` | Goes to the previous or the next tab | **Pull requests & Issues** page |
+| `ArrowLeft`, `ArrowRight` | `ArrowLeft`, `ArrowRight` | Moves between the **Pull requests** and **Issues** tabs | A tab on the **Pull requests & Issues** page |
 | `Option+ArrowUp`, `Option+ArrowDown` | `Alt+ArrowUp`, `Alt+ArrowDown` | Moves a panel up or down the rail | Panel rail icon |
 | `Option+ArrowUp`, `Option+ArrowDown` | `Alt+ArrowUp`, `Alt+ArrowDown` | Moves a page up or down the sidebar, and from the last row into **More** | A row under **Pages** |
 | `ArrowUp`, `ArrowDown` | `ArrowUp`, `ArrowDown` | Makes **Chats** a row taller or shorter | The edge between **Chats** and **Projects** |

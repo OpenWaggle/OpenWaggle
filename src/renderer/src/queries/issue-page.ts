@@ -12,6 +12,7 @@ import { type QueryClient, queryOptions, skipToken, useQuery } from '@tanstack/r
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { useIssuePageEvents } from './issue-page-events'
+import { assignedIssuesFigure } from './issue-figure-count'
 import { issuePageKeys } from './issue-page-keys'
 
 const ISSUE_LIST_STALE_MS = 30_000
@@ -78,15 +79,40 @@ export async function refreshIssuesPage(queryClient: QueryClient, selectedUrl: s
   }
 }
 
+const IDLE_LIST_QUERY: IssueListQuery = { view: 'assigned', state: 'open' }
+
+/** The first page of every host for a view, a state and the filters. */
+function issueListQueryOptions(query: IssueListQuery | null) {
+  return queryOptions({
+    queryKey: issuePageKeys.list(query ?? IDLE_LIST_QUERY),
+    queryFn: query === null ? skipToken : () => api.listHostIssues(query, ...freshListOptions()),
+    staleTime: ISSUE_LIST_STALE_MS,
+  })
+}
+
+/** The assigned issues the page's Assigned tab opens on, unfiltered: the figure reads the same list. */
+const ASSIGNED_OPEN_QUERY: IssueListQuery = { view: 'assigned', state: 'open' }
+/** The figure is read again this often while the Sidebar shows it, as issues are assigned elsewhere. */
+const ISSUES_FIGURE_REFRESH_MS = 5 * 60_000
+
+/**
+ * The open issues assigned to the person on every connected host, for the Sidebar's figure and the
+ * page's tab: the first page of the Assigned tab's own list, so opening the tab reads nothing
+ * more. `capped` when a host holds more than its first page, which makes the number "at least".
+ * Null until the first read answers.
+ */
+export function useAssignedIssuesFigure() {
+  useIssuePageEvents()
+  const read = useQuery({
+    ...issueListQueryOptions(ASSIGNED_OPEN_QUERY),
+    refetchInterval: ISSUES_FIGURE_REFRESH_MS,
+  })
+  return read.data === undefined ? null : assignedIssuesFigure(read.data)
+}
+
 export function useIssueList(query: IssueListQuery | null) {
   useIssuePageEvents()
-  const read = useQuery(
-    queryOptions({
-      queryKey: issuePageKeys.list(query ?? { view: 'assigned', state: 'open' }),
-      queryFn: query === null ? skipToken : () => api.listHostIssues(query, ...freshListOptions()),
-      staleTime: ISSUE_LIST_STALE_MS,
-    }),
-  )
+  const read = useQuery(issueListQueryOptions(query))
   return {
     result: read.data ?? null,
     loading: read.isPending,

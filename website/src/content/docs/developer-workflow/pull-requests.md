@@ -30,7 +30,7 @@ If the provider creates the request but OpenWaggle cannot add it to the session'
 
 ## Check and merge a request
 
-To go through every request you take part in, whether or not a session works on it, use the [Pull requests page](/docs/using-openwaggle/pull-requests-page). It also reviews code, edits a request and starts a session on one. The inspector described here follows the requests of one session.
+To go through every request you take part in, whether or not a session works on it, use the [Pull requests & Issues page](/docs/using-openwaggle/pull-requests-page). It also reviews code, edits a request and starts a session on one. The inspector described here follows the requests of one session.
 
 Click the request's row under **Pull requests** in the Summary, or in the **Linked items** panel, to open the request inspector in the right sidebar. Above its tabs it shows the title, whether the request is open, draft, merged or closed, its number, and its head and base branches. If the session has several requests, you can switch between them there. The inspector has three tabs. Use the Left and Right arrow keys, `Home` and `End` to move between them. Each request keeps the tab you chose in each session while the sidebar stays open.
 

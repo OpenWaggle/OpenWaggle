@@ -54,15 +54,22 @@ const OLD_LINKS: readonly (readonly [string, string])[] = [
 const initialUI = useUIStore.getInitialState()
 afterEach(() => useUIStore.setState(initialUI, true))
 
-async function landing(path: string) {
+async function landingAt(path: string) {
   const router = createRouter({
     routeTree,
     history: createMemoryHistory({ initialEntries: [path] }),
     context: { queryClient: new QueryClient() },
   })
   await router.load()
-  return router.state.location.pathname
+  return router.state.location
 }
+
+async function landing(path: string) {
+  return (await landingAt(path)).pathname
+}
+
+const REQUEST = 'https://github.com/acme/widgets/pull/7'
+const ISSUE = 'https://github.com/acme/widgets/issues/42'
 
 describe('Sidebar pages', () => {
   it.each(SIDEBAR_PAGE_IDS)('opens the %s page in its frame', async (page) => {
@@ -94,6 +101,22 @@ describe('Sidebar pages', () => {
 
   it.each(OLD_LINKS)('lands an old link to %s on %s', async (from, to) => {
     expect(await landing(from)).toBe(to)
+  })
+
+  // The Pull requests page and the Issues page are one page; the old addresses open its tabs.
+  it.each([
+    ['/pages/issues', { kind: 'issues' }],
+    [`/pages/issues?issue=${encodeURIComponent(ISSUE)}`, { issue: ISSUE, kind: 'issues' }],
+    ['/pages/pull-requests', { kind: 'pull-requests' }],
+    [
+      `/pages/pull-requests?request=${encodeURIComponent(REQUEST)}&tab=checks`,
+      { request: REQUEST, tab: 'checks', kind: 'pull-requests' },
+    ],
+  ])('lands the old address %s on its tab of Pull requests & Issues', async (from, search) => {
+    const location = await landingAt(from)
+
+    expect(location.pathname).toBe('/pages/pull-requests-issues')
+    expect(location.search).toMatchObject(search)
   })
 
   it.each(['/settings', '/settings/worktrees', '/settings/connections'])(

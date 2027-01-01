@@ -31,7 +31,11 @@ function fakeGitlabApi(rest: (req: { readonly path: string }) => Promise<unknown
 describe('GitLab issue detail "Fixed by"', () => {
   const CLOSED_BY_PATH = 'projects/acme%2Fwidgets/issues/7/closed_by'
 
-  function mergeRequest(iid: number, state: string, extra: Readonly<Record<string, unknown>> = {}) {
+  function mergeRequest(
+    iid: number,
+    state: string,
+    extra: { readonly draft?: boolean; readonly work_in_progress?: boolean } = {},
+  ) {
     return {
       iid,
       title: `Merge request ${iid}`,

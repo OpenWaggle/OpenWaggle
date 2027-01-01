@@ -1,6 +1,7 @@
 import type { ChangeRequestActivity } from '@shared/types/change-request-conversation'
 import type { ChangeRequestCheck, ChangeRequestLabel } from '@shared/types/change-request-hosted'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
+import { useNavigate } from '@tanstack/react-router'
 import { CheckCircle2, Clock, MessageSquare, MinusCircle, XCircle } from 'lucide-react'
 import { type ReactNode, useId, useState } from 'react'
 import {
@@ -10,8 +11,10 @@ import {
 } from '@/features/change-request-inspector/components'
 import { mergeVerdict } from '@/features/change-request-inspector/model'
 import { cn } from '@/shared/lib/cn'
+import { PULL_REQUESTS_ISSUES_PAGE_ID } from '@/shared/lib/sidebar-pages'
 import { Button } from '@/shared/ui/Button'
 import { type DetailReviewer, detailReviewers, type ReviewerState } from '../model/detail-reviewers'
+import { closingIssues } from '../model/closing-issues'
 import { canSetLabels, canSetReviewers } from '../model/detail-actions'
 import { FOLDS_ON_NARROW } from '../model/header-fold'
 import { LabelPicker } from './LabelPicker'
@@ -79,6 +82,41 @@ function FactRow({
         {action}
       </dd>
     </div>
+  )
+}
+
+/**
+ * The issues the description says this request closes, each a link that opens the issue on the
+ * Issues tab of the same page.
+ */
+function ClosesRow({ page }: { readonly page: ChangeRequestPageDetail }) {
+  const navigate = useNavigate()
+  const closed = closingIssues(page.detail.body, page.detail.repository)
+  if (closed.length === 0) return null
+  return (
+    <FactRow name="Closes">
+      <ul className="flex flex-wrap items-center gap-x-2 gap-y-1 leading-5">
+        {closed.map((issue) => (
+          <li key={issue.url}>
+            <Button
+              variant="link"
+              size="none"
+              className="text-xs"
+              title={`Open ${issue.label} on Issues`}
+              onClick={() =>
+                void navigate({
+                  to: '/pages/$page',
+                  params: { page: PULL_REQUESTS_ISSUES_PAGE_ID },
+                  search: { issue: issue.url },
+                })
+              }
+            >
+              {issue.label}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </FactRow>
   )
 }
 
@@ -199,6 +237,7 @@ export function DetailFacts({
           </ul>
         )}
       </FactRow>
+      <ClosesRow page={page} />
       {/* A merged or closed request merges no more; its badge says which it is. */}
       {finished ? null : (
         <FactRow name="Merge">

@@ -9,6 +9,7 @@ import { Popover } from '@/shared/ui/Popover'
 import { validHexColor } from '../lib/issue-presentation'
 import { IssueAssigneePicker } from './IssueAssigneePicker'
 import { IssueLabelPicker } from './IssueLabelPicker'
+import { IssueFixedByRow } from './IssueFixedByRow'
 import { IssueSessionLinkPicker } from './IssueSessionLinkPicker'
 
 export function IssueStateAction({ page }: { readonly page: IssuePageDetail }) {
@@ -190,6 +191,7 @@ export function IssueMetadataStrip({
     <div className="mt-2.5 flex flex-col gap-1.5 border-t border-border-light pt-2.5 text-xs">
       <IssueLabelsRow page={page} />
       <IssueAssigneesRow page={page} />
+      <IssueFixedByRow fixedBy={detail.fixedBy ?? []} />
       <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         <span className="w-16 shrink-0 text-text-tertiary">Sessions</span>
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">

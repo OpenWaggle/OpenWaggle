@@ -1,5 +1,7 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Button } from '@/shared/ui/Button'
+import { SidebarPageHeaderTabs } from '@/shared/ui/SidebarPageHeaderTabs'
 import { SidebarPageFrame } from '../SidebarPageFrame'
 import { useUIStore } from '../ui-store'
 
@@ -68,5 +70,51 @@ describe('SidebarPageFrame', () => {
     } finally {
       vi.unstubAllGlobals()
     }
+  })
+
+  describe('with tabs of its own in the bar', () => {
+    function renderTabsFrame(userAgent: string, sidebarOpen: boolean) {
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(userAgent)
+      useUIStore.setState({ sidebarOpen })
+      render(
+        <SidebarPageFrame title="Pull requests & Issues" tabsInBar>
+          <SidebarPageHeaderTabs>
+            <div role="tablist" aria-label="Page">
+              <Button variant="unstyled" role="tab" aria-selected>
+                First
+              </Button>
+            </div>
+          </SidebarPageHeaderTabs>
+          <p>Notes</p>
+        </SidebarPageFrame>,
+      )
+      return screen.getByRole('banner')
+    }
+
+    it('draws them in the bar in place of the page’s name, which stays for a screen reader', () => {
+      const bar = renderTabsFrame(WINDOWS, true)
+
+      expect(within(bar).getByRole('tab', { name: 'First' })).toBeInTheDocument()
+      expect(screen.getByRole('heading', { name: 'Pull requests & Issues' })).toHaveClass('sr-only')
+      // The bar still drags the window, and lets the tab sit over its line.
+      expect(bar).toHaveClass('drag-region', 'overflow-x-clip')
+      expect(screen.getByText('Notes')).toBeInTheDocument()
+    })
+
+    it('puts Show sidebar first, clear of the macOS window buttons, while the sidebar is hidden', async () => {
+      const bar = renderTabsFrame(MAC, false)
+
+      const show = await within(bar).findByRole('button', { name: 'Show sidebar' })
+      const tab = within(bar).getByRole('tab', { name: 'First' })
+      expect(bar).toHaveClass('pl-20')
+      expect(show.compareDocumentPosition(tab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+
+    it('draws nothing where a frame without tabs has no place for them', () => {
+      renderFrame(WINDOWS, true)
+
+      expect(screen.queryByRole('tab')).toBeNull()
+      expect(screen.getByRole('heading', { name: 'Memory' })).not.toHaveClass('sr-only')
+    })
   })
 })

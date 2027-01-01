@@ -14,6 +14,11 @@ export interface SidebarPageRouteSearch {
    * Explicit undefined: a TanStack Router search update clears the parameter with undefined.
    */
   readonly issue?: string | undefined
+  /**
+   * The tab of Pull requests & Issues a link without an item opens: `pull-requests` or `issues`.
+   * Explicit undefined, as `request` says.
+   */
+  readonly kind?: string | undefined
   /** The detail's tab, which it parses itself; explicit undefined, as `request` says. */
   readonly tab?: string | undefined
 }
@@ -21,6 +26,7 @@ export interface SidebarPageRouteSearch {
 interface RawSidebarPageSearch {
   readonly request?: unknown
   readonly issue?: unknown
+  readonly kind?: unknown
   readonly tab?: unknown
 }
 
@@ -30,12 +36,13 @@ function boundedText(value: unknown, max: number) {
   return text === '' || text.length > max ? undefined : text
 }
 
-/** The router hands over every search key it parsed; only `request`, `issue` and `tab` are kept. */
+/** The router hands over every search key it parsed; only `request`, `issue`, `kind` and `tab` are kept. */
 export function parseSidebarPageRouteSearch(rawSearch: object) {
   const search: RawSidebarPageSearch = rawSearch
   const parsed: SidebarPageRouteSearch = {
     request: boundedText(search.request, MAX_REQUEST_LENGTH),
     issue: boundedText(search.issue, MAX_REQUEST_LENGTH),
+    kind: boundedText(search.kind, MAX_TAB_LENGTH),
     tab: boundedText(search.tab, MAX_TAB_LENGTH),
   }
   return parsed

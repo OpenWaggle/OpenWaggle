@@ -1,8 +1,12 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
+import { PULL_REQUESTS_ISSUES_PAGE_ID } from '@/shared/lib/sidebar-pages'
 
-const PAGE = 'issues'
+const PAGE = PULL_REQUESTS_ISSUES_PAGE_ID
 
-/** Keeps the selected issue URL in `?issue=<url>` so links and Back/Forward navigation reopen it. */
+/**
+ * Keeps the selected issue URL in `?issue=<url>` so links and Back/Forward navigation reopen it,
+ * on the Issues tab of Pull requests & Issues.
+ */
 export function useIssueSelection() {
   const search = useSearch({ strict: false })
   const navigate = useNavigate()
@@ -15,7 +19,7 @@ export function useIssueSelection() {
 
   function close() {
     if (selected === null) return
-    void navigate({ to: '/pages/$page', params: { page: PAGE }, search: {} })
+    void navigate({ to: '/pages/$page', params: { page: PAGE }, search: { kind: 'issues' } })
   }
 
   return { selected, open, close }

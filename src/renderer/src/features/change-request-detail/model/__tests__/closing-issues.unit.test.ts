@@ -1,0 +1,64 @@
+import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
+import { describe, expect, it } from 'vitest'
+import { closingIssues } from '../closing-issues'
+
+const GITHUB: SourceControlRepositoryIdentity = {
+  provider: 'github',
+  host: 'github.com',
+  owner: 'acme',
+  repository: 'widgets',
+}
+const GITLAB: SourceControlRepositoryIdentity = {
+  provider: 'gitlab',
+  host: 'gitlab.example.test',
+  owner: 'acme/platform',
+  repository: 'widgets',
+}
+
+describe('closingIssues', () => {
+  it('reads each closing keyword and its issue, in the order the description writes them', () => {
+    const body = 'Bound CLI calls.\n\nCloses #68, fixes #70 and Resolved: #9.'
+
+    expect(closingIssues(body, GITHUB)).toEqual([
+      { url: 'https://github.com/acme/widgets/issues/68', label: '#68' },
+      { url: 'https://github.com/acme/widgets/issues/70', label: '#70' },
+      { url: 'https://github.com/acme/widgets/issues/9', label: '#9' },
+    ])
+  })
+
+  it('names the issue on a GitLab host by its /-/ address, across nested groups', () => {
+    expect(closingIssues('Closes #90', GITLAB)).toEqual([
+      { url: 'https://gitlab.example.test/acme/platform/widgets/-/issues/90', label: '#90' },
+    ])
+  })
+
+  it('reads an issue of another repository, and an issue address on the same host', () => {
+    const body =
+      'Fixes acme/docs#57\nCloses https://github.com/acme/gadgets/issues/290\nFixes https://elsewhere.test/acme/x/issues/1'
+
+    expect(closingIssues(body, GITHUB)).toEqual([
+      { url: 'https://github.com/acme/docs/issues/57', label: 'acme/docs#57' },
+      { url: 'https://github.com/acme/gadgets/issues/290', label: '#290' },
+    ])
+  })
+
+  it('counts an issue once, and ignores a mention with no closing keyword, code and comments', () => {
+    const body = [
+      'See #1 and relates to #2.',
+      'Closes #3, closes #3.',
+      '<!-- Closes #4 -->',
+      '```',
+      'Closes #5',
+      '```',
+      'Closes #',
+      'disclosed #6',
+    ].join('\n')
+
+    expect(closingIssues(body, GITHUB).map((issue) => issue.label)).toEqual(['#3'])
+  })
+
+  it('is empty for no description', () => {
+    expect(closingIssues(null, GITHUB)).toEqual([])
+    expect(closingIssues('', GITHUB)).toEqual([])
+  })
+})

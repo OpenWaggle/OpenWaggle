@@ -41,3 +41,11 @@ Load when touching issue tracker drivers, `session_issue_links`, Local Session r
 
 - All linked-issue components live inside the existing lazy `change-request-links` and `session-summary` chunks to protect `renderer.initial.bytes` and `renderer.chat-surface.bytes`.
 - State colour tokens follow ADR 0021 / ADR 0105: `text-success` for open, `text-review` for closed (completed), `text-neutral` for closed as `not-planned`, and `text-text-tertiary` for unread or plain links. Never use `text-accent` for issue state.
+
+## One page with two tabs (ADR 0112)
+
+- The Pull requests and Issues pages are one sidebar page, `pull-requests-issues` (`shared/lib/sidebar-pages.ts`). `/pages/pull-requests` and `/pages/issues` redirect (`routes/pages.$page.tsx`) to it with a `kind` search param; `sanitizePageOrder` maps a stored `pull-requests` to it and drops `issues`. Its tabs sit in `SidebarPageFrame`'s bar (`tabsInBar`, `SidebarPageHeaderTabs` portals them), so the per-kind header controls (`PullRequestsHeaderControls`, `IssuesHeaderControls`) render through `SidebarPageHeaderActions` into the same bar and go icon-only under `@max-[35rem]/page-bar`.
+- State: `page-kind-store.ts` (kind and each kind's selected item), `pull-requests-view-store.ts` and `issues-view-store.ts` persist through `mainWindowStorage`. Only the active kind's body is mounted, so the other's queries do not run.
+- The sidebar figure adds pull requests waiting for review to open issues assigned to the person (`needs-you-figure.ts`, `useAssignedIssuesFigure`), read after chat ready with the same background read as the pull request figure.
+- `IssueDetail.fixedBy` is read in a second, best-effort request (`github-issue-driver-fixed-by.ts`; GitLab `closed_by`): a failure leaves the key out, never fails the detail. A request's "Closes" row is parsed from its description (`closing-issues.ts`); both link across tabs through `useOpenPageItem`.
+- The `Mod+Shift+[` and `Mod+Shift+]` chords are in `RESERVED_SHORTCUT_KEYS`; ⌘1 to ⌘9 stay with pinned sessions.
