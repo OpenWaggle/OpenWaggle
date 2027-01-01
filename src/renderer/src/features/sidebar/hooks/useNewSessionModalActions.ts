@@ -9,13 +9,15 @@ import { useOpenProjectPath, useProject, useSessions } from '@/features/sessions
 import { usePreferencesStore } from '@/features/settings/state'
 import { projectName } from '@/shared/lib/format'
 import { useUIStore } from '@/shell/ui-store'
+import { errorMessage } from './sidebar-action-utils'
 import { createSidebarProjectActions } from './sidebar-project-actions'
 import { activeViewFromPathname } from './sidebar-view'
 import { useSidebarViewStore } from '../state/sidebar-view-store'
 
 /**
  * Actions for `NewSessionModal`: starting a Chat, opening a draft in a chosen project, adding
- * a new project folder, and managing any known project inline via the shared project actions.
+ * a new project folder, starring a project as a favorite, and managing any known project inline via
+ * the shared project actions.
  */
 export function useNewSessionModalActions(onClose: () => void) {
   const navigate = useNavigate()
@@ -30,6 +32,7 @@ export function useNewSessionModalActions(onClose: () => void) {
   const projectDisplayNames = usePreferencesStore((state) => state.settings.projectDisplayNames)
   const setProjectDisplayName = usePreferencesStore((state) => state.setProjectDisplayName)
   const removeProjectReferences = usePreferencesStore((state) => state.removeProjectReferences)
+  const toggleFavoriteProject = usePreferencesStore((state) => state.toggleFavoriteProject)
   const revealProject = useSidebarViewStore((state) => state.revealProject)
 
   function clearTransientDraftContext() {
@@ -90,8 +93,15 @@ export function useNewSessionModalActions(onClose: () => void) {
     await projectActions.openProject()
   }
 
+  function toggleFavorite(path: string) {
+    toggleFavoriteProject(path).catch((error: unknown) => {
+      showToast(`Failed to update favorite projects: ${errorMessage(error)}`)
+    })
+  }
+
   return {
     startChat,
+    toggleFavorite,
     selectProject,
     addProject,
     openInFinder: projectActions.openInFinder,

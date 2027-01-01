@@ -1,3 +1,4 @@
+import type { ProjectUse } from './project-use'
 import type { AgentAuthorizationMode } from './agent-authorization'
 import type {
   ArchivedItemRefsPage,
@@ -174,6 +175,8 @@ export interface IpcSessionInvokeChannelMap {
     args: [limit: number, cursor?: string, search?: string]
     return: SessionProjectPage
   }
+  /** **Project use** (CONTEXT.md) of every project with a Session in the last 30 days. */
+  'sessions:project-use': { args: []; return: readonly ProjectUse[] }
   'sessions:list-hive-page': {
     args: [sessionId: SessionId, limit: number, cursor?: string]
     return: HiveSessionCatalogPage

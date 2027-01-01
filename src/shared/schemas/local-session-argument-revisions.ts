@@ -6,6 +6,11 @@ import {
 } from '@shared/types/host-ui-revision-41'
 import { HOST_UI_REVISION_43_REQUIRED_CHANNELS } from '@shared/types/host-ui-revision-43'
 import {
+  HOST_UI_REVISION_44_REQUIRED_CHANNELS,
+  HOST_UI_REVISION_44_SETTING_KEYS,
+} from '@shared/types/host-ui-revision-44'
+import {
+  LOCAL_SESSION_PROJECT_FAVORITES_REVISION,
   LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION,
   LOCAL_SESSION_REPOSITORY_CLONE_REVISION,
   LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION,
@@ -30,6 +35,20 @@ function readsPullRequestsPageSection(request: Request) {
   return !HOST_UI_REVISION_40_CHANGE_REQUEST_READ_SECTIONS.some((name) => name === section.value)
 }
 
+/** Revision 44 when the request is one Favorite projects and Project use brought, else null. */
+export function projectFavoritesRevision(request: Request) {
+  const channels: readonly string[] = HOST_UI_REVISION_44_REQUIRED_CHANNELS
+  if (channels.includes(request.channel)) return LOCAL_SESSION_PROJECT_FAVORITES_REVISION
+  if (request.channel !== 'settings:update') return null
+  const patch = request.args[0]
+  const value = patch?.kind === 'value' ? patch.value : null
+  const writesKey =
+    typeof value === 'object' &&
+    value !== null &&
+    HOST_UI_REVISION_44_SETTING_KEYS.some((key) => key in value)
+  return writesKey ? LOCAL_SESSION_PROJECT_FAVORITES_REVISION : null
+}
+
 /** Revision 43 when the request is one repository cloning brought (#702), else null. */
 export function repositoryCloneRevision(request: Request) {
   const channels: readonly string[] = HOST_UI_REVISION_43_REQUIRED_CHANNELS
@@ -42,6 +61,11 @@ export function repositoryCloneRevision(request: Request) {
     patch.value !== null &&
     'lastCloneParentDirectory' in patch.value
   return writesParent ? LOCAL_SESSION_REPOSITORY_CLONE_REVISION : null
+}
+
+/** Revision 43 or later when a request needs one of them, newest first, else null. */
+export function revisionFrom43(request: Request) {
+  return projectFavoritesRevision(request) ?? repositoryCloneRevision(request)
 }
 
 /** Revision 41 when the request is one the Pull requests page brought, else null. */

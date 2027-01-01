@@ -47,6 +47,8 @@ function createSessionReadMethods(deps: SessionRepositoryStores) {
       repositoryOperation('listSessionProjectPage', () =>
         deps.store.listSessionProjectPage(limit, cursor, search, matchingDisplayNamePaths),
       ),
+    listProjectUse: (since) =>
+      repositoryOperation('listProjectUse', () => deps.store.listProjectUse(since)),
     hasActiveProjectPath: (paths) =>
       repositoryOperation('hasActiveSessionProjectPath', () =>
         deps.store.hasActiveSessionProjectPath(paths),
@@ -113,6 +115,7 @@ function createSessionReadMethods(deps: SessionRepositoryStores) {
     | 'listCatalogPage'
     | 'listProjectPage'
     | 'hasActiveProjectPath'
+    | 'listProjectUse'
     | 'listByIds'
     | 'listHiveCatalogPage'
     | 'listHiveTreeCatalogPage'

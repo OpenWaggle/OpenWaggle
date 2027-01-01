@@ -290,4 +290,12 @@ export const CHANGES_AFTER_NEWEST_ADRS: readonly { name: string; from: number; t
   { name: 'renderer.chat-surface.bytes', from: 937_984, to: 933_888 },
   { name: 'renderer.chat-ready.requests', from: 82, to: 81 },
   { name: 'renderer.chat-ready.chunks', from: 77, to: 76 },
+  // Favorite projects, order by use and project icons (#825): the window's project icon lookup
+  // (adapter, service, handler, GitHub avatar cache) and Local Session revision 44 add startup
+  // modules, and the picker's lazy chunks add renderer assets. `ProjectIcon` and its modules sit in
+  // `first-load-shared`, and the `folder` icon the sidebar no longer imports in `chat-shared-ui`,
+  // so the chat-ready requests and chunks hold at 81/76.
+  { name: 'main.startup.modules', from: 5_472, to: 5_488 },
+  { name: 'renderer.assets.files', from: 568, to: 572 },
+  { name: 'renderer.assets.bytes', from: 21_889_024, to: 21_954_560 },
 ]

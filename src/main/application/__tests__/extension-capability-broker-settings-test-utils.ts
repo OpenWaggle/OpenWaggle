@@ -28,6 +28,7 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       current.githubStarPromptDismissed,
       partial.githubStarPromptDismissed,
     ),
+    useGitHostProjectAvatars: partial.useGitHostProjectAvatars ?? current.useGitHostProjectAvatars,
     automaticWorktreeRemoval: nextSetting(
       current.automaticWorktreeRemoval,
       partial.automaticWorktreeRemoval,
@@ -80,6 +81,7 @@ function mergeGeneralSettings(current: Settings, partial: Partial<Settings>) {
       partial.extensionOpenUrlSchemesAllowed,
     ),
     recentProjects: nextSetting(current.recentProjects, partial.recentProjects),
+    favoriteProjects: nextSetting(current.favoriteProjects, partial.favoriteProjects),
     skillTogglesByProject: nextSetting(
       current.skillTogglesByProject,
       partial.skillTogglesByProject,
@@ -247,6 +249,7 @@ function cloneSettings(settings: Settings) {
     favoriteModels: [...settings.favoriteModels],
     enabledModels: [...settings.enabledModels],
     recentProjects: [...settings.recentProjects],
+    favoriteProjects: [...settings.favoriteProjects],
     browserProfiles: settings.browserProfiles.map((profile) => ({ ...profile })),
     skillTogglesByProject: { ...settings.skillTogglesByProject },
     agentDefinitionTogglesByProject: { ...settings.agentDefinitionTogglesByProject },

@@ -109,6 +109,7 @@ export const api: OpenWaggleApi = {
   listSessionsByIds: sessions('list-by-ids'),
   listSessionCatalogPage: sessions('list-page'),
   listSessionProjectPage: sessions('list-projects'),
+  listProjectUse: sessions('project-use'),
   listHiveSessionCatalogPage: sessions('list-hive-page'),
   listHiveTreeSessionCatalogPage: sessions('list-hive-tree-page'),
   listSessionPendingReports: sessions('list-pending-reports'),
@@ -271,6 +272,7 @@ export const api: OpenWaggleApi = {
   saveNetworkProxy: invoke('network-proxy:save'),
   openExternal: invoke('shell:open-external'),
   fetchFavicon: invoke('shell:fetch-favicon'),
+  getProjectIcon: invoke('project-icon:get'),
 
   // Composer
   suggestFiles: invoke('composer:file-suggest'),

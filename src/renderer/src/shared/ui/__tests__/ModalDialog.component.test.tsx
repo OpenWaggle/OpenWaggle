@@ -24,6 +24,17 @@ describe('ModalDialog dismissal', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('asks the platform to close it on a click outside the panel, through the same cancel', () => {
+    render(
+      <ModalDialog label="Import" onClose={vi.fn()}>
+        Content
+      </ModalDialog>,
+    )
+
+    // jsdom has no light dismiss; Chromium sends a backdrop click as the cancel tested above.
+    expect(screen.getByRole('dialog', { name: 'Import' })).toHaveAttribute('closedby', 'any')
+  })
+
   it('prevents native dismissal while its operation is in flight', () => {
     const onClose = vi.fn()
     render(

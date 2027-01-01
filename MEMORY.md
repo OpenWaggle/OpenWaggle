@@ -4,33 +4,33 @@ Durable OpenWaggle project memory (technical only). Load only matching `.agents/
 
 ## Topics
 
-- [`architecture-and-conventions`](.agents/memory/architecture-and-conventions.md): before any non-trivial change: process boundaries, Pi SDK imports, dirty-tree rule.
-- [`pi-runtime`](.agents/memory/pi-runtime.md): touching `src/main/adapters/pi/`, `packages/pi-*`, Pi upgrades, Pi extensions, Pi session files or tool schemas.
+- [`architecture-and-conventions`](.agents/memory/architecture-and-conventions.md): any non-trivial change: process boundaries, Pi SDK imports, dirty-tree rule.
+- [`pi-runtime`](.agents/memory/pi-runtime.md): `src/main/adapters/pi/`, `packages/pi-*`, Pi upgrades, Pi extensions, Pi session files or tool schemas.
 - [`web-search`](.agents/memory/web-search.md): `@openwaggle/web-access` fork/pin, `src/main/adapters/pi/web-access/`, Settings > Web search, limits, web tool rows.
-- [`compaction`](.agents/memory/compaction.md): touching compaction (automatic, manual `/compact`, native checkpoints) or the context meter.
-- [`providers-and-models`](.agents/memory/providers-and-models.md): touching provider auth, model selection, thinking levels or provider credentials.
-- [`mcp`](.agents/memory/mcp.md): touching `src/main/adapters/mcp/`, MCP config, OAuth, approval or the MCP pool.
+- [`compaction`](.agents/memory/compaction.md): compaction (automatic, manual `/compact`, native checkpoints) or the context meter.
+- [`providers-and-models`](.agents/memory/providers-and-models.md): provider auth, model selection, thinking levels or provider credentials.
+- [`mcp`](.agents/memory/mcp.md): `src/main/adapters/mcp/`, MCP config, OAuth, approval or the MCP pool.
 - [`remote-access`](.agents/memory/remote-access.md): the standalone Session Host, Environments, pairing, Routes, Network Sessions, browser client, Portal.
 - [`standalone-host-tarball`](.agents/memory/standalone-host-tarball.md): the Linux Host tarball build and smoke.
 - [`session-host`](.agents/memory/session-host.md): `src/main/session-host/`, Local Session protocol, Host database, connections, performance.
 - [`host-event-subscribers`](.agents/memory/host-event-subscribers.md): Host background event subscribers, filtering, cursor replay and canonical resync.
-- [`sessions`](.agents/memory/sessions.md): touching Session Control, Follow-ups, steering, Run lifecycle, fork/clone, titles, notifications, or Chats and their Workers (ADR 0076).
+- [`sessions`](.agents/memory/sessions.md): Session Control, Follow-ups, steering, Run lifecycle, fork/clone, titles, notifications, or Chats and their Workers (ADR 0076).
 - [`session-removal`](.agents/memory/session-removal.md): archiving, deleting or replacing a Session (its Hive: `sessions`).
-- [`session-search-and-discovery`](.agents/memory/session-search-and-discovery.md): touching Session search, FTS/semantic discovery, archived-items search or Pi session discovery.
-- [`hive`](.agents/memory/hive.md): touching the `hive` tool, Workers, Delegations, Agent definitions or the Hive panel.
-- [`hive-wake`](.agents/memory/hive-wake.md): touching how an idle parent is woken for Worker updates or reports, Worker settlement or report delivery.
-- [`hive-delegation-revisions`](.agents/memory/hive-delegation-revisions.md): touching how a revision request, reopen or task change reaches the Worker (#454).
-- [`scheduled-tasks`](.agents/memory/scheduled-tasks.md): touching Heartbeats, Launch schedules or `openwaggle schedules`.
-- [`licensing`](.agents/memory/licensing.md): before changing license fields, publishing or adding a package, accepting code PRs, or editing `main`'s ruleset and `CODEOWNERS` (ADR 0067).
-- [`access-and-authorization`](.agents/memory/access-and-authorization.md): touching authorization modes, grants, approvals, caller ceilings or catalog-wide reach.
-- [`cli`](.agents/memory/cli.md): touching the `openwaggle` CLI, CLI profiles and credentials, or CLI exit and error kinds.
+- [`session-search-and-discovery`](.agents/memory/session-search-and-discovery.md): Session search, FTS/semantic discovery, archived-items search, Pi session discovery.
+- [`hive`](.agents/memory/hive.md): the `hive` tool, Workers, Delegations, Agent definitions or the Hive panel.
+- [`hive-wake`](.agents/memory/hive-wake.md): how an idle parent is woken for Worker updates or reports, Worker settlement or report delivery.
+- [`hive-delegation-revisions`](.agents/memory/hive-delegation-revisions.md): how a revision request, reopen or task change reaches the Worker (#454).
+- [`scheduled-tasks`](.agents/memory/scheduled-tasks.md): Heartbeats, Launch schedules or `openwaggle schedules`.
+- [`licensing`](.agents/memory/licensing.md): license fields, publishing or adding a package, code PRs, `main`'s ruleset, `CODEOWNERS` (ADR 0067).
+- [`access-and-authorization`](.agents/memory/access-and-authorization.md): authorization modes, grants, approvals, caller ceilings or catalog-wide reach.
+- [`cli`](.agents/memory/cli.md): the `openwaggle` CLI, CLI profiles and credentials, or CLI exit and error kinds.
 - [`renderer-transcript`](.agents/memory/renderer-transcript.md): `features/chat` rows, scrolling, streaming render, edit/fork points.
 - [`renderer-prompt-rail`](.agents/memory/renderer-prompt-rail.md): prompt rail (ADR 0075), chunk isolation, navigation.
-- [`renderer`](.agents/memory/renderer.md): touching `src/renderer/src/` outside the transcript: sidebar, Summary, focus, shortcuts, React Compiler.
-- [`session-tree`](.agents/memory/session-tree.md): touching `features/session-tree`.
-- [`composer`](.agents/memory/composer.md): touching `features/composer`: the Lexical editor, slash commands, the Follow-up queue dock, attachments or voice input.
+- [`renderer`](.agents/memory/renderer.md): `src/renderer/src/` outside the transcript: sidebar, Summary, focus, shortcuts, React Compiler.
+- [`session-tree`](.agents/memory/session-tree.md): `features/session-tree`.
+- [`composer`](.agents/memory/composer.md): `features/composer`: the Lexical editor, slash commands, the Follow-up queue dock, attachments or voice input.
 - [`menus-and-popovers`](.agents/memory/menus-and-popovers.md): menu, popover, tooltip (`title`), top-layer panel or anchored row (`useRowFocusKept`).
-- [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): touching the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
+- [`workspace-files-and-syntax`](.agents/memory/workspace-files-and-syntax.md): the file panel, Focused file edit, Pierre diffs, Shiki/syntax workers or themes.
 - [`parallel-waggle-host`](.agents/memory/parallel-waggle-host.md): Parallel Waggle Host.
 - [`parallel-waggle-renderer`](.agents/memory/parallel-waggle-renderer.md): Parallel Waggle Overview.
 - [`git-and-worktrees`](.agents/memory/git-and-worktrees.md): Git operations, managed worktrees, handoff.
@@ -57,6 +57,7 @@ Durable OpenWaggle project memory (technical only). Load only matching `.agents/
 - [`performance`](.agents/memory/performance.md): budgets, first-turn prefix, startup, benchmarks, probes.
 - [`website-and-docs`](.agents/memory/website-and-docs.md): `website/`, docs routing, screenshots, diagrams, schemas, SEO.
 - [`telemetry`](.agents/memory/telemetry.md): usage statistics, Sentry reports, provider attribution, Usage & Cost.
+- [`project-icons`](.agents/memory/project-icons.md): project icons, monograms.
 - [`product-and-ux`](.agents/memory/product-and-ux.md): Summary default, sidebar sections/pages (ADR 0093), naming Pi, Waggle scope.
 - [`windows`](.agents/memory/windows.md): Windows process startup (Git Bash, `cmd.exe`, package runners) and startup paths.
 - [`memory-feature`](.agents/memory/memory-feature.md): Memory (#622): Notes, provider port, Comb, `save_note`, Run opening notes.

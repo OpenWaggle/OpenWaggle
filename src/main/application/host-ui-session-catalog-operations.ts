@@ -4,6 +4,7 @@ import type {
   HiveSessionCatalogPage,
   HiveTreeSessionCatalogPage,
 } from '@shared/types/session-hive-catalog'
+import * as Clock from 'effect/Clock'
 import * as Effect from 'effect/Effect'
 import * as Option from 'effect/Option'
 import { FollowUpEditHoldRepository } from '../ports/follow-up-edit-hold-repository'
@@ -19,6 +20,9 @@ const MAX_PROJECT_SEARCH_LENGTH = 256
 const MAX_IDS = 100
 const TWO_ARGUMENTS = 2
 const THREE_ARGUMENTS = 3
+
+/** **Project use** (CONTEXT.md) counts the Sessions of the last 30 days. */
+const PROJECT_USE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000
 
 const NO_HELD_SESSIONS: ReadonlyMap<string, number> = new Map()
 
@@ -164,6 +168,14 @@ export function listSessionProjectPage(args: readonly unknown[]) {
           .map(([path]) => path)
       : []
     return yield* repository.listProjectPage(limit, cursor, search, matchingDisplayNamePaths)
+  })
+}
+
+export function listProjectUse(args: readonly unknown[]) {
+  return Effect.gen(function* () {
+    yield* requireArgCount(args, 0)
+    const now = yield* Clock.currentTimeMillis
+    return yield* (yield* SessionRepository).listProjectUse(now - PROJECT_USE_WINDOW_MS)
   })
 }
 

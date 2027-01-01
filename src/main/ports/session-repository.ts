@@ -1,4 +1,5 @@
 import type { MessageRole } from '@shared/types/agent'
+import type { ProjectUse } from '@shared/types/project-use'
 import type {
   ArchivedItemRef,
   ArchivedItemRefsPage,
@@ -130,6 +131,10 @@ export interface SessionRepositoryShape {
   readonly hasActiveProjectPath: (
     paths: readonly string[],
   ) => Effect.Effect<boolean, SessionProjectionRepositoryError>
+  /** **Project use** (CONTEXT.md) for the Sessions created at or after `since`. */
+  readonly listProjectUse: (
+    since: number,
+  ) => Effect.Effect<readonly ProjectUse[], SessionProjectionRepositoryError>
   /** With `pendingRequests`, a Hive root also carries the Workers its sidebar line reports. */
   readonly listByIds: (
     sessionIds: readonly SessionId[],

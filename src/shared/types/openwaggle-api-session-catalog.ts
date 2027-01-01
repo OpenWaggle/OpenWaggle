@@ -10,6 +10,7 @@ export interface OpenWaggleSessionCatalogApi {
   listSessionsByIds: IpcInvokeMethod<'sessions:list-by-ids'>
   listSessionCatalogPage: IpcInvokeMethod<'sessions:list-page'>
   listSessionProjectPage: IpcInvokeMethod<'sessions:list-projects'>
+  listProjectUse: IpcInvokeMethod<'sessions:project-use'>
   listHiveSessionCatalogPage: IpcInvokeMethod<'sessions:list-hive-page'>
   listHiveTreeSessionCatalogPage: IpcInvokeMethod<'sessions:list-hive-tree-page'>
   listSessionPendingReports: IpcInvokeMethod<'sessions:list-pending-reports'>
