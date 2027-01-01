@@ -298,6 +298,7 @@ export const HOST_BACKED_GUI_CHANNELS = [
   'skills:get-preview',
   'git:worktrees:create',
   'git:worktrees:remove',
+  'source-control:repository-publish',
   ...HOST_BACKED_MCP_GUI_CHANNELS,
 ] as const satisfies readonly IpcInvokeChannel[]
 

@@ -29,6 +29,7 @@ import {
   LOCAL_SESSION_REVISION_43_CAPABILITIES,
   LOCAL_SESSION_REVISION_44_CAPABILITIES,
   LOCAL_SESSION_REVISION_45_CAPABILITIES,
+  LOCAL_SESSION_REVISION_46_CAPABILITIES,
   LOCAL_SESSION_REVISION_47_CAPABILITIES,
   LOCAL_SESSION_RUN_START_MODEL_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
@@ -52,7 +53,8 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     // Revision 36 added refusal messages, 37 Memory, 38 kept worktrees, 39 extension installs,
     // report wake and Parallel Waggle, 40 Memory providers, 41 the Pull requests page, the
     // usage-limit resume and the Session Host restart, 42 Issues, 43 repository cloning, 44
-    // Favorite projects, 45 background repository cloning, and 47 the review diff; all keep
+    // Favorite projects, 45 background repository cloning, 46 repository publishing, and 47 the review
+    // diff; all keep
     // machine work.
     expect(LOCAL_SESSION_CURRENT_REVISION).toBe(47)
     expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([47])
@@ -75,6 +77,7 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     expect(LOCAL_SESSION_REVISION_43_CAPABILITIES).toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_REVISION_44_CAPABILITIES).toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_REVISION_45_CAPABILITIES).toContain('host:machine-work-v1')
+    expect(LOCAL_SESSION_REVISION_46_CAPABILITIES).toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_REVISION_47_CAPABILITIES).toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_47_CAPABILITIES)
   })
@@ -94,8 +97,9 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     [[43]],
     [[44]],
     [[45]],
+    [[46]],
   ])(
-    'refuses a client that offers only %j: the beta.52 to beta.61 apps, a build of main before revision 45, and earlier builds',
+    'refuses a client that offers only %j: the beta.52 to beta.61 apps, a build of main before revision 47, and earlier builds',
     (offered) => {
       expect(negotiateLocalSessionProtocol(hello(offered), 'host')).toEqual({
         accepted: false,

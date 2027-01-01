@@ -36,6 +36,12 @@ import type {
   SessionWorktreeCheck,
 } from './git'
 import type {
+  RepositoryPublishHostOperation,
+  RepositoryPublishHostOperationResult,
+  RepositoryPublishWindowOperation,
+  RepositoryPublishWindowOperationResult,
+} from './repository-publish'
+import type {
   ChangeRequestOpenDestinationResolution,
   SourceControlConfigureRequest,
   SourceControlConfigureResult,
@@ -243,5 +249,19 @@ export interface IpcGitInvokeChannelMap {
   'source-control:remove-host-token': {
     args: [request: SourceControlHostTokenRemoval]
     return: SourceControlConfigureResult
+  }
+  /**
+   * Window-facing repository publish channel (#702 story 68). Main process intercepts `publish`
+   * to run Host `prepare`, display a native confirmation dialog, and only then invoke Host
+   * `confirm` on `source-control:repository-publish`.
+   */
+  'source-control:publish-repository': {
+    args: [operation: RepositoryPublishWindowOperation]
+    return: RepositoryPublishWindowOperationResult
+  }
+  /** Host-only repository publish channel (revision 46): `inspect`, `prepare`, and `confirm`. */
+  'source-control:repository-publish': {
+    args: [operation: RepositoryPublishHostOperation]
+    return: RepositoryPublishHostOperationResult
   }
 }

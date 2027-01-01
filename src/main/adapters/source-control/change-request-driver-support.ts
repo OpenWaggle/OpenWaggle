@@ -1,6 +1,7 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { ChangeRequestFailure, ChangeRequestValue } from '@shared/types/change-request-driver'
 import type { ChangeRequestSummary } from '@shared/types/change-request-hosted'
+import type { RepositoryOwnerKind } from '@shared/types/repository-publish'
 /*
  * Small checks the drivers share (GitHub's, GitLab's and TanStack Source's), in a module that
  * imports no driver's code, so that a driver importing them takes no other driver's code into its
@@ -113,4 +114,21 @@ export function invalidRepositoryName(repository: SourceControlRepositoryIdentit
     invalidSegmentName('repository owner', repository.owner) ??
     invalidSegmentName('repository', repository.repository)
   )
+}
+
+/**
+ * A refusal of an owner kind the provider does not have, which a driver would otherwise send as
+ * personal. The caller names its provider and the kinds it has: this module takes no shared table.
+ */
+export function invalidOwnerKind(
+  providerName: string,
+  allowed: readonly RepositoryOwnerKind[],
+  kind: RepositoryOwnerKind,
+) {
+  return allowed.includes(kind)
+    ? null
+    : driverFailure(
+        'invalid-target',
+        `${providerName} has no ${kind} owners to create a repository under.`,
+      )
 }

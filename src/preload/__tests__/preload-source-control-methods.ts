@@ -13,4 +13,5 @@ export const PRELOAD_SOURCE_CONTROL_METHODS: readonly (keyof OpenWaggleApi)[] = 
   'saveSourceControlHostToken',
   'removeSourceControlHostToken',
   'refreshSourceControlStatus',
+  'publishRepository',
 ]

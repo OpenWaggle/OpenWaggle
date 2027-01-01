@@ -11,12 +11,14 @@ import {
 } from '@shared/types/host-ui-revision-44'
 import { HOST_UI_REVISION_45_REPOSITORY_CLONE_ACTIONS } from '@shared/types/host-ui-revision-45'
 import { HOST_UI_REVISION_47_REQUIRED_CHANNELS } from '@shared/types/host-ui-machine-channels/git'
+import { HOST_UI_REVISION_46_REQUIRED_CHANNELS } from '@shared/types/host-ui-revision-46'
 import {
   LOCAL_SESSION_BACKGROUND_CLONE_REVISION,
   LOCAL_SESSION_GIT_REVIEW_REVISION,
   LOCAL_SESSION_PROJECT_FAVORITES_REVISION,
   LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION,
   LOCAL_SESSION_REPOSITORY_CLONE_REVISION,
+  LOCAL_SESSION_REPOSITORY_PUBLISH_REVISION,
   LOCAL_SESSION_USAGE_LIMIT_RESUME_REVISION,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
@@ -88,10 +90,17 @@ function gitReviewRevision(request: Request) {
   return channels.includes(request.channel) ? LOCAL_SESSION_GIT_REVIEW_REVISION : null
 }
 
+/** Revision 46 when the request is one repository publishing brought (#702 story 68), else null. */
+export function repositoryPublishRevision(request: Request) {
+  const channels: readonly string[] = HOST_UI_REVISION_46_REQUIRED_CHANNELS
+  return channels.includes(request.channel) ? LOCAL_SESSION_REPOSITORY_PUBLISH_REVISION : null
+}
+
 /** Revision 43 or later when a request needs one of them, newest first, else null. */
 export function revisionFrom43(request: Request) {
   return (
     gitReviewRevision(request) ??
+    repositoryPublishRevision(request) ??
     projectFavoritesRevision(request) ??
     repositoryCloneRevision(request)
   )

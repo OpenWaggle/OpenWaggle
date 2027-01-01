@@ -233,8 +233,13 @@ export const LOCAL_SESSION_REVISION_45_CAPABILITIES = [
   'host-ui:repository-clone-background-v1',
 ] as const
 
-export const LOCAL_SESSION_REVISION_47_CAPABILITIES = [
+export const LOCAL_SESSION_REVISION_46_CAPABILITIES = [
   ...LOCAL_SESSION_REVISION_45_CAPABILITIES,
+  'host-ui:repository-publish-v1',
+] as const
+
+export const LOCAL_SESSION_REVISION_47_CAPABILITIES = [
+  ...LOCAL_SESSION_REVISION_46_CAPABILITIES,
   'host-ui:git-review-v1',
 ] as const
 

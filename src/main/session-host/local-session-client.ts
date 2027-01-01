@@ -22,6 +22,7 @@ import {
   LOCAL_SESSION_PROJECT_FAVORITES_REVISION,
   LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION,
   LOCAL_SESSION_REPOSITORY_CLONE_REVISION,
+  LOCAL_SESSION_REPOSITORY_PUBLISH_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
   type LocalSessionCommandPayload,
 } from '@shared/types/local-session-protocol'
@@ -90,6 +91,7 @@ function memoryProvidersRevisionFeature(channel: string) {
 /** What the newest revisions, each with one feature, name for a Host that lacks them. */
 const REVISION_FEATURES = new Map<number, string>([
   [LOCAL_SESSION_GIT_REVIEW_REVISION, 'reviewing changes in the diff panel'],
+  [LOCAL_SESSION_REPOSITORY_PUBLISH_REVISION, 'publishing a local repository'],
   [
     LOCAL_SESSION_BACKGROUND_CLONE_REVISION,
     'cloning a repository in the background from a host picker or URL',

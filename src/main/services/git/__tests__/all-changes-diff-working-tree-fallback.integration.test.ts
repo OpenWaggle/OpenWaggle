@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { getGitAllChangesDiff } from '../all-changes-diff'
+import { getGitAllChangesDiff } from '../status-untracked-stats'
 import { createRepositoryWithWorktree, git } from './commit.test-harness'
 
 describe('getGitAllChangesDiff working-tree fallback tags', () => {

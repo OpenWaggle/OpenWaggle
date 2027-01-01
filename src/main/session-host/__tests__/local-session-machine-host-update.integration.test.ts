@@ -152,6 +152,7 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
           'host-ui:issues-v1',
           'host-ui:repository-clone-v1',
           'host-ui:repository-clone-background-v1',
+          'host-ui:repository-publish-v1',
           'host-ui:git-review-v1',
         ]),
       })

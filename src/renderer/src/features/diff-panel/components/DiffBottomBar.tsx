@@ -11,6 +11,7 @@ interface DiffBottomBarProps {
   quickAction?: {
     status: VcsStatus | null
     isBusy: boolean
+    publishAvailable?: boolean
     onRunAction: (action: GitStackedAction) => void
     onPull: () => void
     onOpenChangeRequest: () => void
@@ -33,6 +34,9 @@ export function DiffBottomBar({
           <GitQuickActionButton
             status={quickAction.status}
             isBusy={quickAction.isBusy}
+            {...(quickAction.publishAvailable === undefined
+              ? {}
+              : { publishAvailable: quickAction.publishAvailable })}
             onRunAction={quickAction.onRunAction}
             onPull={quickAction.onPull}
             onOpenChangeRequest={quickAction.onOpenChangeRequest}

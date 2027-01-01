@@ -26,6 +26,10 @@ import {
   updatePullRequest,
 } from './github-driver-conversation'
 import { createPullRequest } from './github-driver-create'
+import {
+  createGithubRepository,
+  listGithubRepositoryOwners,
+} from './github-driver-create-repository'
 import { readDiffFiles, readFileContents, readFilePatch } from './github-driver-files'
 import {
   readLabelCandidates,
@@ -103,6 +107,7 @@ export const GITHUB_CHANGE_REQUEST_CAPABILITIES: ChangeRequestCapabilities = {
   defaultBranch: true,
   forkLookups: true,
   hostRepositoryList: true,
+  createRepository: true,
 }
 
 export function createGithubChangeRequestDriver(given: GithubChangeRequestDriverOptions) {
@@ -196,6 +201,12 @@ export function createGithubChangeRequestDriver(given: GithubChangeRequestDriver
       withGithub(options, scopeOf(target), (session) => readForkParent(session, target)),
     findForForkHead: (target, head) =>
       withGithub(options, scopeOf(target), (session) => findForForkHead(session, target, head)),
+    listRepositoryOwners: (target) =>
+      withGithubWrite(options, { host: target.host, repository: null }, listGithubRepositoryOwners),
+    createRepository: (target, input) =>
+      withGithubWrite(options, { host: target.host, repository: null }, (session) =>
+        createGithubRepository(session, input),
+      ),
   }
   return driver
 }

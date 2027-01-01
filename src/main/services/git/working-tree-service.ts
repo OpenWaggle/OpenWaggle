@@ -1,6 +1,7 @@
 import { platformPath } from '../../platform/platform-services'
 import type { GitWorkingTreeMutationFailure, GitWorkingTreeMutationResult } from '@shared/types/git'
 import { isGitRepository, runGit } from './shared'
+import { GIT_LITERAL_PATHS } from './status-constants'
 import { untrackedFilesHidden } from './repository-root'
 import { isNotFound, withFileSystem } from '../../platform/platform-file-errors'
 
@@ -9,7 +10,7 @@ const REVERTED: GitWorkingTreeMutationResult = {
   message: 'All eligible working-tree changes reverted.',
 }
 
-function workingTreeFailure(code: GitWorkingTreeMutationFailure['code'], message: string) {
+export function workingTreeFailure(code: GitWorkingTreeMutationFailure['code'], message: string) {
   return { ok: false, code, message } satisfies GitWorkingTreeMutationFailure
 }
 
@@ -245,4 +246,29 @@ export async function revertAllGitChanges(projectPath: string, keepUntracked: bo
   }
 
   return REVERTED
+}
+
+/* Whole-file Stage and Unstage of the review diff; every path is literal, never a glob. */
+export async function hasHeadCommit(repoRoot: string) {
+  const head = await runGit(repoRoot, ['rev-parse', '--verify', '--quiet', 'HEAD'])
+  return head.code === 0
+}
+
+export async function stageFile(repoRoot: string, filePath: string) {
+  const result = await runGit(repoRoot, [...GIT_LITERAL_PATHS, 'add', '--', filePath])
+  if (result.code !== 0) {
+    return workingTreeFailure('unknown', result.stderr.trim() || `Failed to stage ${filePath}.`)
+  }
+  return { ok: true, message: `Staged ${filePath}.` } satisfies GitWorkingTreeMutationResult
+}
+
+export async function unstageFile(repoRoot: string, filePath: string) {
+  const args = (await hasHeadCommit(repoRoot))
+    ? [...GIT_LITERAL_PATHS, 'reset', 'HEAD', '--', filePath]
+    : [...GIT_LITERAL_PATHS, 'rm', '--cached', '--', filePath]
+  const result = await runGit(repoRoot, args)
+  if (result.code !== 0) {
+    return workingTreeFailure('unknown', result.stderr.trim() || `Failed to unstage ${filePath}.`)
+  }
+  return { ok: true, message: `Unstaged ${filePath}.` } satisfies GitWorkingTreeMutationResult
 }

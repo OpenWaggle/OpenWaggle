@@ -24,7 +24,7 @@ import {
 } from './git-mutation-bounds'
 import { refusedGitMutation, withGitMutationLock } from './mutation-lock'
 import { joinPendingGitRead, type PendingGitRead } from './pending-read'
-import { getGitAllChangesDiff } from './all-changes-diff'
+import { getGitAllChangesDiff } from './status-untracked-stats'
 import { getGitBranchDiff, getGitDiff, getGitStatus } from './status-service'
 import { invalidateVcsStatus, readLocalVcsStatus, readRemoteVcsStatus } from './vcs-status-cache'
 import { mutateWorkingTreeItem } from './working-tree-item-mutations'

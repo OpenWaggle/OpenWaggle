@@ -2,7 +2,6 @@ import type { GitDiffFailure, GitDiffResult, GitStatusSummary } from '@shared/ty
 import { PINNED_DIFF_OPTIONS } from '@shared/utils/git-patch-paths'
 import { mergeFileDiffsByPath } from '@shared/utils/turn-diff-parse'
 import type { GitExecResult } from '../../adapters/git/run-git'
-import { readBranchChangesStats } from './all-changes-diff'
 import { resolveDefaultBranchRevision } from './default-ref'
 import {
   resolveRepositoryRoot,
@@ -22,6 +21,7 @@ import {
 import { buildChangedFiles, type LineStats, parsePorcelain, parseUnifiedDiff } from './status-parse'
 import {
   numstatRead,
+  readBranchChangesStats,
   resolveNumstat,
   resolveUntrackedStatus,
   successfulNumstat,

@@ -40,4 +40,6 @@ export interface OpenWaggleGitApi extends OpenWaggleWorktreesApi {
   removeSourceControlHostToken: IpcInvokeMethod<'source-control:remove-host-token'>
   /** Forget cached VCS status for a working path, e.g. after a CLI sign-in finishes. */
   refreshSourceControlStatus: IpcInvokeMethod<'source-control:refresh-status'>
+  /** Inspect or publish a local Git repository to a connected source-control host (#702 story 68). */
+  publishRepository: IpcInvokeMethod<'source-control:publish-repository'>
 }
