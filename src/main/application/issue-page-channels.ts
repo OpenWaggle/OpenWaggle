@@ -6,7 +6,6 @@ import { sourceControlHostKey } from '@shared/types/source-control'
 import { sourceControlHostName } from '@shared/utils/change-request-url'
 import { isKnownIssueHost } from '@shared/utils/issue-url'
 import * as Effect from 'effect/Effect'
-import { resolveSourceControlRepository } from '../services/source-control/change-request-provider'
 import {
   type IssuePageBackend,
   type IssuePageHost,
@@ -22,7 +21,7 @@ import {
 import { issueTrackerService } from '../services/source-control/issue-tracker-service-runtime'
 import { connectedChangeRequestHosts } from '../services/source-control/source-control-hosts-list'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
-import { changeRequestProjectPaths } from '../session-host/change-request-page-sources'
+import { liveProjectRepositories } from './change-request-page-live-backend'
 import { runHostEffect } from './host-effect-runner'
 import {
   invalidHostUiInput,
@@ -59,27 +58,21 @@ function liveIssuePageBackend(knownHosts: readonly IssuePageHost[] | null = null
       const connected = await connectedChangeRequestHosts(settingsAccess)
       return connected.map((entry) => ({ tracker: entry.provider, host: entry.host }))
     },
+    // Every remote of every project, as the Pull requests page reads them: a project whose
+    // `origin` is on TanStack Source still names its `github` remote's repository.
     projects: async () => {
-      const getPaths = changeRequestProjectPaths()
-      if (getPaths === null) return []
-      const paths = await getPaths()
-      const resolved = await Promise.all(
-        paths.map(async (projectPath) => {
-          const found = await resolveSourceControlRepository(projectPath, settingsAccess).catch(
-            () => null,
-          )
-          if (found === null) return null
-          const repo: IssueProjectRepository = {
-            projectPath,
-            tracker: found.repository.provider,
-            host: found.repository.host,
-            repository: `${found.repository.owner}/${found.repository.repository}`,
-            canCreate: true,
-          }
-          return repo
-        }),
-      )
-      return resolved.filter((entry): entry is IssueProjectRepository => entry !== null)
+      const repositories = await liveProjectRepositories().catch(() => [])
+      const entries = repositories.map((entry) => {
+        const repo: IssueProjectRepository = {
+          projectPath: entry.projectPath,
+          tracker: entry.repository.provider,
+          host: entry.repository.host,
+          repository: `${entry.repository.owner}/${entry.repository.repository}`,
+          canCreate: true,
+        }
+        return repo
+      })
+      return entries
     },
     trackerForHost: async (host) => {
       const settings = await settingsAccess.read()

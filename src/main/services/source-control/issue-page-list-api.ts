@@ -4,6 +4,7 @@ import { issueListQuerySchema } from '@shared/schemas/issue-page'
 import type {
   IssueHostList,
   IssueListCapabilities,
+  IssueListQuery,
   IssueListView,
   IssuePageList,
   IssuePageRow,
@@ -102,6 +103,76 @@ function filterRows(rows: readonly IssueSummary[], filters: IssueListFilters | u
   return rows.filter((row) => matchesRow(row, filters))
 }
 
+/** Most repositories of the open projects one host's "All" list reads on top of its host list. */
+const MAX_PROJECT_REPOSITORIES = 20
+
+function hostProjectsOf(
+  projects: readonly IssueProjectRepository[],
+  entry: { readonly tracker: string; readonly host: string },
+) {
+  return projects.filter(
+    (p) =>
+      p.tracker === entry.tracker &&
+      sourceControlHostKey(p.host) === sourceControlHostKey(entry.host),
+  )
+}
+
+/**
+ * The issues of the open projects' repositories on one host, newest first, whoever they involve:
+ * a host-wide list holds only what involves the viewer, so a repository's other issues appear
+ * only here. A repository that cannot be read is left out; the host's own list reports failures.
+ * Projects sharing a repository (worktrees, clones) are read once.
+ */
+async function listProjectRepositories(
+  service: IssueTrackerService,
+  hostProjects: readonly IssueProjectRepository[],
+  query: Pick<IssueListQuery, 'state' | 'filters'>,
+  limit: number,
+) {
+  const seen = new Set<string>()
+  const distinct: IssueProjectRepository[] = []
+  for (const project of hostProjects) {
+    const key = project.repository.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    distinct.push(project)
+  }
+  const pages = await Promise.all(
+    distinct.slice(0, MAX_PROJECT_REPOSITORIES).map(async (project) => {
+      const split = splitIssueRepository(project.repository)
+      if (split === null) return []
+      const repoTarget: IssueRepositoryTarget = {
+        tracker: project.tracker,
+        host: project.host,
+        owner: split.owner,
+        repository: split.repository,
+      }
+      const page = await service.list({
+        target: repoTarget,
+        state: query.state,
+        limit,
+        ...(query.filters === undefined ? {} : { filters: query.filters }),
+      })
+      if (!page.ok) return []
+      return filterRows(page.value.items, query.filters).map((item) => ({
+        ...item,
+        projectPath: project.projectPath,
+      }))
+    }),
+  )
+  return pages.flat()
+}
+
+/** Rows merged newest first, one per address, the one naming its project first. */
+function mergedRows(rows: readonly IssuePageRow[]) {
+  const byUrl = new Map<string, IssuePageRow>()
+  for (const row of rows) {
+    if (byUrl.get(row.url)?.projectPath) continue
+    byUrl.set(row.url, row)
+  }
+  return [...byUrl.values()].toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+}
+
 export async function listIssuesFromWindow(
   rawQuery: unknown,
   backend: IssuePageBackend,
@@ -164,39 +235,36 @@ export async function listIssuesFromWindow(
             ...item,
             projectPath: projectPathForIssue(projects, item.tracker, item.host, item.repository),
           }))
-          return { ok: true, value: { items, nextCursor: page.value.nextCursor } }
+          // "All" is every issue of the repositories the person has open, not only what involves
+          // them: GitHub's and GitLab's host-wide lists answer only for the viewer. Later pages
+          // continue the host list alone.
+          if (query.view !== 'all' || query.page !== undefined) {
+            return { ok: true, value: { items, nextCursor: page.value.nextCursor } }
+          }
+          const fromProjects = await listProjectRepositories(
+            service,
+            hostProjectsOf(projects, entry),
+            query,
+            limit,
+          )
+          return {
+            ok: true,
+            value: {
+              items: mergedRows([...items, ...fromProjects]),
+              nextCursor: page.value.nextCursor,
+            },
+          }
         }
-        const hostProjects = projects.filter(
-          (p) =>
-            p.tracker === entry.tracker &&
-            sourceControlHostKey(p.host) === sourceControlHostKey(entry.host),
+        const collected = await listProjectRepositories(
+          service,
+          hostProjectsOf(projects, entry),
+          query,
+          limit,
         )
-        const pages = await Promise.all(
-          hostProjects.map(async (project) => {
-            const split = splitIssueRepository(project.repository)
-            if (split === null) return []
-            const repoTarget: IssueRepositoryTarget = {
-              tracker: project.tracker,
-              host: project.host,
-              owner: split.owner,
-              repository: split.repository,
-            }
-            const page = await service.list({
-              target: repoTarget,
-              state: query.state,
-              limit,
-              ...(query.filters === undefined ? {} : { filters: query.filters }),
-            })
-            if (!page.ok) return []
-            return filterRows(page.value.items, query.filters).map((item) => ({
-              ...item,
-              projectPath: project.projectPath,
-            }))
-          }),
-        )
-        const collected: IssuePageRow[] = pages.flat()
-        collected.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        return { ok: true, value: { items: collected.slice(0, limit), nextCursor: null } }
+        return {
+          ok: true,
+          value: { items: mergedRows(collected).slice(0, limit), nextCursor: null },
+        }
       })
       return {
         tracker: entry.tracker,
