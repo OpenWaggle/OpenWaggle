@@ -26,6 +26,7 @@ interface KindTabText {
  * they reach is selected, as in the page's list tabs (one tab stop for the whole `tablist`).
  */
 function moveBetweenKinds(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  if (event.metaKey || event.ctrlKey || event.altKey || event.shiftKey) return
   const total = PAGE_KINDS.length
   const next = match(event.key)
     .with('ArrowRight', () => (index + 1) % total)

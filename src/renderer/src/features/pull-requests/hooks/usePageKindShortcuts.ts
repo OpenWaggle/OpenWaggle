@@ -30,6 +30,8 @@ export function usePageKindShortcuts(step: (direction: 1 | -1) => void) {
       if (!mod || !event.shiftKey || event.altKey || event.repeat) return
       const direction = event.code === PREVIOUS_CODE ? -1 : event.code === NEXT_CODE ? 1 : null
       if (direction === null) return
+      // A dialog holds the keys while it is open: switching tab would drop what it holds.
+      if (document.querySelector('dialog[open], [aria-modal="true"]') !== null) return
       event.preventDefault()
       event.stopPropagation()
       stepRef.current(direction)

@@ -142,6 +142,8 @@ async function readGithubIssueFixedBy(session: GithubSession, target: IssueTarge
 
 export async function readGithubIssueDetail(session: GithubSession, target: IssueTarget) {
   const repo = repoTarget(target)
+  // Started with the detail read, so the two round trips overlap; it never rejects or fails the detail.
+  const fixedByRead = readGithubIssueFixedBy(session, target)
   const reply = await session.query({
     name: 'IssueDetail',
     query: `query IssueDetail($owner: String!, $name: String!, $number: Int!) {
@@ -166,7 +168,7 @@ export async function readGithubIssueDetail(session: GithubSession, target: Issu
     )
   }
   const summary = mapSummary(session.host, `${target.owner}/${target.repository}`, issue)
-  const fixedBy = await readGithubIssueFixedBy(session, target)
+  const fixedBy = await fixedByRead
   return ok({
     ...summary,
     body: issue.body,

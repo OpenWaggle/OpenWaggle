@@ -205,6 +205,19 @@ describe('the tab shortcut', () => {
     field.remove()
   })
 
+  it('leaves the chord alone while a dialog is open', async () => {
+    await renderPage()
+    const dialog = document.createElement('div')
+    dialog.setAttribute('aria-modal', 'true')
+    document.body.append(dialog)
+
+    const event = pressChord('BracketRight')
+
+    expect(event.defaultPrevented).toBe(false)
+    expect(tab(/^Pull requests/)).toHaveAttribute('aria-selected', 'true')
+    dialog.remove()
+  })
+
   it('is not Mod+1 and Mod+2, which open the pinned Sessions', async () => {
     await renderPage()
     const mac = detectPlatform() === 'mac'
