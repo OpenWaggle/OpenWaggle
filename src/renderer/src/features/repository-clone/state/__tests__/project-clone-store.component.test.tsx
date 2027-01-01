@@ -1,4 +1,7 @@
-import type { BackgroundRepositoryCloneSnapshot } from '@shared/types/repository-clone'
+import {
+  type BackgroundRepositoryCloneSnapshot,
+  CLONE_NO_LONGER_TRACKED_MESSAGE,
+} from '@shared/types/repository-clone'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   findProjectClone,
@@ -121,5 +124,34 @@ describe('project clone store', () => {
     expect(isBackgroundCloneRunning('done')).toBe(false)
     expect(isBackgroundCloneRunning('failed')).toBe(false)
     expect(isBackgroundCloneRunning('cancelled')).toBe(false)
+  })
+  it('drops the banner of a clone the Host no longer tracks when Try again says so', async () => {
+    const store = useProjectCloneStore.getState()
+    store.upsertSnapshot(snapshot({ cloneId: 'stale', phase: 'failed', error: 'Network down.' }))
+    store.upsertSnapshot(snapshot({ cloneId: 'other', startedAt: 9 }))
+    repositoryCloneMock.mockResolvedValue({
+      ok: false,
+      code: 'unknown',
+      message: CLONE_NO_LONGER_TRACKED_MESSAGE,
+    })
+
+    const result = await store.retryClone('stale')
+
+    expect(result).toMatchObject({ ok: false, message: CLONE_NO_LONGER_TRACKED_MESSAGE })
+    expect(useProjectCloneStore.getState().clones.map((clone) => clone.cloneId)).toEqual(['other'])
+  })
+
+  it('keeps the banner when a retry fails for another reason', async () => {
+    const store = useProjectCloneStore.getState()
+    store.upsertSnapshot(snapshot({ phase: 'failed', error: 'Network down.' }))
+    repositoryCloneMock.mockResolvedValue({
+      ok: false,
+      code: 'folder-exists',
+      message: 'A folder already exists.',
+    })
+
+    await store.retryClone('clone-1')
+
+    expect(useProjectCloneStore.getState().clones).toHaveLength(1)
   })
 })

@@ -1,4 +1,7 @@
-import type { RepositoryCloneResult } from '@shared/types/repository-clone'
+import {
+  CLONE_NO_LONGER_TRACKED_MESSAGE,
+  type RepositoryCloneResult,
+} from '@shared/types/repository-clone'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createRepositoryCloneTracker,
@@ -102,5 +105,58 @@ describe('repository clone tracker races', () => {
     await settle()
 
     expect(forgetCancellation).toHaveBeenCalledWith('clone-1')
+  })
+  it('does not leave a cancel made while the project registers to cancel the retry', async () => {
+    const remembered = new Set<string>()
+    const registration = deferred<string | null>()
+    let attempt = 0
+    const execute = vi.fn<PreparedBackgroundClone['execute']>(async (cloneId) => {
+      attempt += 1
+      // beginCloneOperation: a remembered cancel is consumed by the next clone of the id.
+      if (remembered.delete(cloneId)) return { ok: false, code: 'cancelled', message: 'Cancelled.' }
+      return { ok: true, projectPath: '/work/projects/widgets', cloned: true }
+    })
+    const tracker = createRepositoryCloneTracker({
+      publishProgress: () => undefined,
+      cancelClone: (id) => {
+        remembered.add(id)
+        return false
+      },
+      forgetCancellation: (id) => {
+        remembered.delete(id)
+      },
+      registerProject: () => registration.promise,
+    })
+    await tracker.start(prepared(execute))
+    await settle()
+    expect(tracker.listActive()[0]?.phase).not.toBe('failed')
+
+    // git is done, the project is being saved: a Cancel finds no git to stop, then saving fails.
+    tracker.cancel('clone-1')
+    registration.resolve(null)
+    await settle()
+    expect(tracker.listActive()[0]).toMatchObject({ phase: 'failed' })
+
+    const retried = await tracker.retry('clone-1')
+    await settle()
+
+    expect(retried).toMatchObject({ ok: true })
+    expect(attempt).toBe(2)
+    expect(remembered.size).toBe(0)
+    expect(tracker.listActive()[0]?.phase).not.toBe('cancelled')
+  })
+
+  it('answers a retry of a clone it replaced with the no-longer-tracked message', async () => {
+    const tracker = createRepositoryCloneTracker({
+      publishProgress: () => undefined,
+      cancelClone: () => false,
+      registerProject: async (path) => path,
+    })
+
+    await expect(tracker.retry('replaced-clone')).resolves.toEqual({
+      ok: false,
+      code: 'unknown',
+      message: CLONE_NO_LONGER_TRACKED_MESSAGE,
+    })
   })
 })

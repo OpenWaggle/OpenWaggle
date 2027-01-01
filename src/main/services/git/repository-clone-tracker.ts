@@ -1,6 +1,7 @@
-import type {
-  RepositoryCloneResult,
-  StartBackgroundCloneResult,
+import {
+  CLONE_NO_LONGER_TRACKED_MESSAGE,
+  type RepositoryCloneResult,
+  type StartBackgroundCloneResult,
 } from '@shared/types/repository-clone'
 import {
   armStallTimer,
@@ -52,6 +53,8 @@ async function settleCloneOutcome(
     outcome.projectPath,
     entry.prepared.parentDirectory,
   )
+  // A Cancel during that wait found no git to stop and was remembered; the clone is over.
+  runtime.deps.forgetCancellation?.(cloneId)
   if (runtime.entries.get(cloneId) !== entry) return
   if (registered === null) {
     updateEntry(runtime, cloneId, {
@@ -202,7 +205,7 @@ function isRetryablePhase(phase: TrackedEntry['snapshot']['phase']) {
 
 async function retryTrackedClone(runtime: TrackerRuntime, cloneId: string) {
   const entry = runtime.entries.get(cloneId)
-  if (entry === undefined) return failedStart('unknown', 'This clone is no longer tracked.')
+  if (entry === undefined) return failedStart('unknown', CLONE_NO_LONGER_TRACKED_MESSAGE)
   if (!isRetryablePhase(entry.snapshot.phase)) {
     return failedStart('folder-exists', 'Only failed or cancelled clones can be retried.')
   }
@@ -220,6 +223,7 @@ async function retryTrackedClone(runtime: TrackerRuntime, cloneId: string) {
     }
   }
   clearTimers(entry)
+  runtime.deps.forgetCancellation?.(cloneId)
   const next = updateEntry(runtime, cloneId, {
     phase: 'starting',
     percent: null,
@@ -231,7 +235,7 @@ async function retryTrackedClone(runtime: TrackerRuntime, cloneId: string) {
     startedAt: runtime.now(),
     endedAt: null,
   })
-  if (next === null) return failedStart('unknown', 'This clone is no longer tracked.')
+  if (next === null) return failedStart('unknown', CLONE_NO_LONGER_TRACKED_MESSAGE)
   launchEntry(runtime, entry)
   const retried: StartBackgroundCloneResult = { ok: true, snapshot: next }
   return retried

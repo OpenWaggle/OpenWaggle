@@ -12,6 +12,9 @@ import type { WorkOnChangeRequestRefusal } from './change-request-work-on'
 /** Progress message published once `git clone` finishes and OpenWaggle transitions into Work on this. */
 export const CLONE_OPENING_SESSION_MESSAGE = 'Adding project and opening Session…'
 
+/** What a retry of a clone the Host no longer holds answers; the window then drops its banner. */
+export const CLONE_NO_LONGER_TRACKED_MESSAGE = 'This clone is no longer tracked.'
+
 export type RepositoryCloneProgressPhase =
   | 'starting'
   | 'counting'

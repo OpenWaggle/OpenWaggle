@@ -1,9 +1,10 @@
-import type {
-  BackgroundRepositoryCloneSnapshot,
-  ListActiveBackgroundClonesResult,
-  RepositoryCloneProgress,
-  RepositoryCloneProgressPhase,
-  StartBackgroundCloneResult,
+import {
+  type BackgroundRepositoryCloneSnapshot,
+  CLONE_NO_LONGER_TRACKED_MESSAGE,
+  type ListActiveBackgroundClonesResult,
+  type RepositoryCloneProgress,
+  type RepositoryCloneProgressPhase,
+  type StartBackgroundCloneResult,
 } from '@shared/types/repository-clone'
 import { create } from 'zustand'
 import { api } from '@/shared/lib/ipc'
@@ -174,7 +175,14 @@ export const useProjectCloneStore = create<ProjectCloneState>((set, get) => ({
     if (!isStartResult(raw)) {
       return { ok: false, code: 'unknown', message: 'Unexpected response while retrying clone.' }
     }
-    if (raw.ok) get().upsertSnapshot(raw.snapshot)
+    if (raw.ok) {
+      get().upsertSnapshot(raw.snapshot)
+      return raw
+    }
+    if (raw.message === CLONE_NO_LONGER_TRACKED_MESSAGE) {
+      // The Host replaced or forgot this clone without telling the window: its banner is stale.
+      set((state) => ({ clones: state.clones.filter((item) => item.cloneId !== cloneId) }))
+    }
     return raw
   },
 
