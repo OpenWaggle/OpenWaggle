@@ -7,6 +7,10 @@ const mocks = vi.hoisted(() => ({
   onSessionHostEvent: vi.fn(() => () => undefined),
   onSessionHostResyncRequired: vi.fn(),
   loadSettings: vi.fn(async () => undefined),
+  setProjectPath: vi.fn(async () => undefined),
+  refreshStatus: vi.fn(async () => undefined),
+  refreshBranches: vi.fn(async () => undefined),
+  startDraftSession: vi.fn(),
 }))
 
 vi.mock('@/shared/lib/ipc', () => ({
@@ -17,10 +21,27 @@ vi.mock('@/shared/lib/ipc', () => ({
   },
 }))
 vi.mock('@/features/settings/state', () => ({
-  usePreferencesStore: { getState: () => ({ loadSettings: mocks.loadSettings }) },
+  usePreferencesStore: {
+    getState: () => ({ loadSettings: mocks.loadSettings, setProjectPath: mocks.setProjectPath }),
+  },
 }))
-vi.mock('@/features/git/state', () => ({ useGitStore: { getState: () => ({}) } }))
-vi.mock('@/features/chat/state', () => ({ useChatStore: { getState: () => ({}) } }))
+vi.mock('@/features/git/state', () => ({
+  useGitStore: {
+    getState: () => ({
+      refreshStatus: mocks.refreshStatus,
+      refreshBranches: mocks.refreshBranches,
+    }),
+  },
+}))
+vi.mock('@/features/chat/state', () => ({
+  useChatStore: {
+    getState: () => ({
+      activeSessionId: null,
+      draftSession: { projectPath: '/work/projects/widgets' },
+      startDraftSession: mocks.startDraftSession,
+    }),
+  },
+}))
 
 const { useProjectCloneSync } = await import('../use-project-clone-sync')
 const { findProjectClone, isBackgroundCloneRunning, useProjectCloneStore } =
@@ -89,6 +110,48 @@ describe('useProjectCloneSync resync', () => {
     await waitFor(() => expect(composerWaits()).toBe(false))
     expect(useProjectCloneStore.getState().clones).toEqual([])
     await waitFor(() => expect(mocks.loadSettings).toHaveBeenCalled())
+  })
+
+  it('finishes a clone the Host now lists as done: Settings, the draft and Git are refreshed', async () => {
+    mocks.repositoryClone.mockResolvedValue({ clones: [snapshot()] })
+    const { resync } = mountWithResyncListener()
+    await waitFor(() => expect(composerWaits()).toBe(true))
+
+    // The done event was missed; the Host still lists the clone, now done and registered.
+    mocks.repositoryClone.mockResolvedValue({
+      clones: [
+        snapshot({
+          phase: 'done',
+          percent: 100,
+          projectPath: '/work/projects/widgets',
+          sequence: 5,
+        }),
+      ],
+    })
+    resync()
+
+    await waitFor(() => expect(mocks.loadSettings).toHaveBeenCalled())
+    await waitFor(() =>
+      expect(mocks.startDraftSession).toHaveBeenCalledWith('/work/projects/widgets'),
+    )
+    expect(mocks.setProjectPath).toHaveBeenCalledWith('/work/projects/widgets')
+    expect(mocks.refreshStatus).toHaveBeenCalledWith('/work/projects/widgets')
+    expect(mocks.refreshBranches).toHaveBeenCalledWith('/work/projects/widgets')
+    expect(composerWaits()).toBe(false)
+  })
+
+  it('does not finish a done clone twice when it was already done in this window', async () => {
+    mocks.repositoryClone.mockResolvedValue({
+      clones: [snapshot({ phase: 'done', projectPath: '/work/projects/widgets' })],
+    })
+    const { resync } = mountWithResyncListener()
+    await waitFor(() => expect(useProjectCloneStore.getState().clones).toHaveLength(1))
+
+    resync()
+    await waitFor(() => expect(mocks.repositoryClone).toHaveBeenCalledTimes(2))
+    await Promise.resolve()
+
+    expect(mocks.loadSettings).not.toHaveBeenCalled()
   })
 
   it("replaces a running entry with the Host's newer snapshot", async () => {
