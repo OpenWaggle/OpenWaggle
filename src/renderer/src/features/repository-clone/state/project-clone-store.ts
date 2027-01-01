@@ -58,6 +58,8 @@ interface ProjectCloneState {
   readonly openDialog: () => void
   readonly closeDialog: () => void
   readonly hydrate: () => Promise<void>
+  /** Reads the Host's clones again after missed events; returns the running ones it dropped. */
+  readonly reconcile: () => Promise<readonly BackgroundRepositoryCloneSnapshot[]>
   readonly upsertSnapshot: (snapshot: BackgroundRepositoryCloneSnapshot) => void
   readonly applyProgress: (progress: RepositoryCloneProgress) => void
   readonly cancelClone: (cloneId: string) => Promise<void>
@@ -92,25 +94,40 @@ export const useProjectCloneStore = create<ProjectCloneState>((set, get) => ({
   },
 
   async hydrate() {
-    if (!('repositoryClone' in api)) {
-      set({ hydrated: true })
-      return
-    }
+    await get().reconcile()
+    set({ hydrated: true })
+  },
+
+  async reconcile() {
+    if (!('repositoryClone' in api)) return []
+    // Only a clone this window already held can be missing from the answer: one started while the
+    // request was in flight is not in the Host's list yet.
+    const askedWhileRunning = new Set(
+      get()
+        .clones.filter((item) => isBackgroundCloneRunning(item.phase))
+        .map((item) => item.cloneId),
+    )
     try {
       const result = await api.repositoryClone({ action: 'list-active' })
-      if (!isActiveCloneList(result)) {
-        set({ hydrated: true })
-        return
-      }
+      if (!isActiveCloneList(result)) return []
+      const known = new Set(result.clones.map((item) => item.cloneId))
+      const dropped = get().clones.filter(
+        (item) =>
+          askedWhileRunning.has(item.cloneId) &&
+          isBackgroundCloneRunning(item.phase) &&
+          !known.has(item.cloneId),
+      )
       set((state) => {
-        let next = state.clones
-        for (const snapshot of result.clones) {
-          next = upsertInList(next, snapshot)
-        }
-        return { clones: next, hydrated: true }
+        const droppedIds = new Set(dropped.map((item) => item.cloneId))
+        let next: readonly BackgroundRepositoryCloneSnapshot[] = state.clones.filter(
+          (item) => !droppedIds.has(item.cloneId),
+        )
+        for (const snapshot of result.clones) next = upsertInList(next, snapshot)
+        return { clones: next }
       })
+      return dropped
     } catch {
-      set({ hydrated: true })
+      return []
     }
   },
 

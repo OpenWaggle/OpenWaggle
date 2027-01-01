@@ -25,7 +25,7 @@ export function useProjectCloneSync() {
       logger.warn('Failed to hydrate active repository clones', { error: String(error) })
     })
     if (!('onSessionHostEvent' in api)) return undefined
-    return api.onSessionHostEvent((envelope) => {
+    const unsubscribeEvents = api.onSessionHostEvent((envelope) => {
       if (envelope.payload.kind !== 'repository-clone-progress') return
       const { progress } = envelope.payload
       const incoming = progress.snapshot
@@ -76,5 +76,23 @@ export function useProjectCloneSync() {
         git.refreshBranches(RepositoryPath(finishedPath)),
       ]).catch(() => undefined)
     })
+    // A resync means events were missed, and the Host forgets a finished clone after a while: read
+    // its list again, and pick up a project a dropped clone registered.
+    const unsubscribeResync = api.onSessionHostResyncRequired(() => {
+      void useProjectCloneStore
+        .getState()
+        .reconcile()
+        .then((dropped) => {
+          if (dropped.length > 0) return usePreferencesStore.getState().loadSettings()
+          return undefined
+        })
+        .catch((error: unknown) => {
+          logger.warn('Failed to reconcile repository clones', { error: String(error) })
+        })
+    })
+    return () => {
+      unsubscribeEvents()
+      unsubscribeResync()
+    }
   }, [])
 }
