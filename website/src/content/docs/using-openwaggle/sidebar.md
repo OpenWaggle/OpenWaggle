@@ -44,7 +44,7 @@ With no image at all, the project shows its monogram, up to two letters on a tin
 | `project-knowledge`, `3d-viewer` | **PK**, **3V** | Otherwise the first letter of the first two words. Words split at `-`, `_`, `.`, `/`, `@` and spaces. |
 | `gosafe`, `myApp` | **GO**, **MY** | A single word gives its first two letters. |
 
-The tint is one of six colors picked from the project's path, so a project always keeps the same one. OpenWaggle shows the monogram first and swaps an image in when it arrives. It looks again when you open the picker, unless it looked in the last 30 seconds.
+The tint is one of six colors picked from the project's path, so a project always keeps the same one. OpenWaggle shows the monogram first and swaps an image in when it arrives. It looks again when you open the picker, so a new icon file shows within about a minute.
 
 ### Fold Projects or Chats
 

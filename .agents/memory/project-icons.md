@@ -14,5 +14,9 @@ Load when touching `src/main/adapters/project-icon/`, `application/project-icon-
 ## Rendering
 
 - Image bytes are sniffed by `detectSafeImageMime` (`services/favicon-image-validator.ts`), which a favicon fetch shares with a 64 KB limit. Project icons use 512 KB. The renderer shows every icon through `<img>`, an SVG too.
-- The per-path memory cache is the TanStack query (`queries/project-icon.ts`), so refreshing is the query's 30 s stale time on mount. The Settings switch invalidates `queryKeys.projectIcons`.
+- Two caches: the TanStack query (`queries/project-icon.ts`, 30 s stale time on mount) and, in the main process, `expiring-promise-cache.ts` (LRU, TTL, entry cap). It keeps a folder lookup 60 s: 64 found images, 2048 misses. It shares one avatar download per owner, failures too, for 5 min, and one in-flight avatar write per owner. A new icon file shows within about a minute. The Settings switch invalidates `queryKeys.projectIcons`.
+
+## Hostile project files
+
+A project can be any cloned repository, and all of this runs in the main process. So every regex over its text (pages, manifests, SVGs, `.git/config`) has a 512 KB or 1 MB hostile-input test under a time bound. `\s*["']?\s*`, `[?#].*$` and `\s*(?<rest>.*)$` were all quadratic: `.` stops at `\r`, and without `m` the `$` retries. Match a line's start and `slice` the rest. Lookups also cap concurrency (4), icons declared per file (16) and bytes read (16 × 512 KB), and `project-icon:get` takes only an absolute path.
 - The monogram tile (`.project-monogram` in `globals.css`) takes its hue from `--color-series-1` to `-6` by FNV-1a of the project path, so every Appearance already maps it. Letters are set per tile size (`data-size`: 9 px on 16 px, 8 px on 14 px), never with `cqh`: `chat-surface-css.unit.test.ts` forbids any size container or `cqh` in `globals.css`, since one in the chat slowed every streamed layout pass.

@@ -63,4 +63,16 @@ describe('toggleFavoriteProject', () => {
 
     expect(apiMock.updateSettings).toHaveBeenLastCalledWith({ favoriteProjects: ['/work/a'] })
   })
+
+  it('shows what the Host kept when it drops a star past its cap', async () => {
+    apiMock.getSettings.mockResolvedValueOnce({ ...DEFAULT_SETTINGS, favoriteProjects: ['/full'] })
+    apiMock.getSettings.mockResolvedValueOnce({ ...DEFAULT_SETTINGS, favoriteProjects: ['/full'] })
+
+    await usePreferencesStore.getState().toggleFavoriteProject('/work/a')
+
+    expect(apiMock.updateSettings).toHaveBeenLastCalledWith({
+      favoriteProjects: ['/full', '/work/a'],
+    })
+    expect(usePreferencesStore.getState().settings.favoriteProjects).toEqual(['/full'])
+  })
 })

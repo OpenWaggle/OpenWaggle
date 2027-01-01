@@ -16,7 +16,9 @@ async function writeFavoriteToggle(path: string, set: PreferencesSet) {
     : [...current, normalized]
   const result = await api.updateSettings({ favoriteProjects })
   if (!result.ok) throw new Error(result.error)
-  set((state) => ({ settings: { ...state.settings, favoriteProjects } }))
+  // What the Host kept, which drops a star past its cap of favorites.
+  const stored = (await api.getSettings()).favoriteProjects
+  set((state) => ({ settings: { ...state.settings, favoriteProjects: stored } }))
 }
 
 export function createFavoriteProjectPreferencesActions(set: PreferencesSet) {
