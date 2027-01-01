@@ -7,12 +7,8 @@ import type { SourceControlRepositoryIdentity } from '@shared/types/change-reque
 import type { RepositoryCloneProgress, RepositoryCloneResult } from '@shared/types/repository-clone'
 import { describe, expect, it, vi } from 'vitest'
 import { parseRemoteLocation } from '../../source-control/remote-location'
-import {
-  buildCloneGitInvocation,
-  classifyCloneFailure,
-  finalizeCloneOutcome,
-  httpsCloneUrl,
-} from '../repository-clone'
+import { buildCloneGitInvocation, classifyCloneFailure, httpsCloneUrl } from '../repository-clone'
+import { finalizeCloneOutcome } from '../repository-clone-process'
 import { isSameCloneRepository, validateCloneDestinationNames } from '../repository-clone-inspect'
 import {
   createGitCloneProgressParser,

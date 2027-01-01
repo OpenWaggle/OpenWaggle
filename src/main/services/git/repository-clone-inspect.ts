@@ -12,6 +12,11 @@ import { isPlatformFailure } from '../../platform/platform-file-errors'
 import { platformPath, runPlatformEffect } from '../../platform/platform-services'
 import { parseRemoteLocation, type RemoteLocation } from '../source-control/remote-location'
 import { canonicalClonePathKey, isClonePathActive } from './repository-clone-directory'
+import {
+  fetchUrlsFromRemoteListing,
+  isSameCloneUrlRemote,
+  type ParsedCloneUrl,
+} from './repository-clone-url'
 
 /*
  * Inspects a clone destination folder (issue #702 story 69): validates parent folder and folder
@@ -166,39 +171,108 @@ async function inspectExistingDirectory(
   )
 }
 
+async function inspectExistingUrlDirectory(
+  fullPath: string,
+  parsedUrl: ParsedCloneUrl,
+  expectedRepository: SourceControlRepositoryIdentity | null,
+) {
+  if (expectedRepository !== null) {
+    return inspectExistingDirectory(fullPath, expectedRepository)
+  }
+  const topLevel = await runGit(fullPath, ['rev-parse', '--show-toplevel'])
+  const isOwnRepo = topLevel.code === 0 && (await isSameFolder(topLevel.stdout.trim(), fullPath))
+  if (!isOwnRepo) {
+    return occupied(
+      fullPath,
+      `This folder already exists and is not a clone of ${parsedUrl.displayName}. Choose another folder or name.`,
+    )
+  }
+  const remotes = await runGit(fullPath, ['remote', '-v'])
+  if (remotes.code === 0) {
+    const urls = fetchUrlsFromRemoteListing(remotes.stdout)
+    if (urls.some((remoteUrl) => isSameCloneUrlRemote(remoteUrl, parsedUrl))) {
+      const existing: InspectCloneDestinationResult = { status: 'existing-clone', fullPath }
+      return existing
+    }
+  }
+  return occupied(
+    fullPath,
+    'This folder already holds a different Git repository. Choose another folder or name.',
+  )
+}
+
+async function inspectDestinationCommon(parentDirectory: string, folderName: string) {
+  const names = validateCloneDestinationNames(parentDirectory, folderName)
+  if (!names.ok) return { done: true as const, result: invalid(names.fullPath, names.reason) }
+  const parentState = await statEntry(names.parent, true)
+  if (parentState.kind === 'missing') {
+    return { done: true as const, result: invalid(names.fullPath, 'Parent folder does not exist.') }
+  }
+  if (parentState.kind === 'other') {
+    return {
+      done: true as const,
+      result: invalid(names.fullPath, 'Parent path is a file, not a folder.'),
+    }
+  }
+  if (parentState.kind === 'unreadable') {
+    return {
+      done: true as const,
+      result: invalid(names.fullPath, 'Parent folder cannot be read.'),
+    }
+  }
+  if (isClonePathActive(await canonicalClonePathKey(names.fullPath))) {
+    return {
+      done: true as const,
+      result: occupied(names.fullPath, 'A clone into this folder is already in progress.'),
+    }
+  }
+  const targetState = await statEntry(names.fullPath, false)
+  if (targetState.kind === 'missing') {
+    const ready: InspectCloneDestinationResult = { status: 'ready', fullPath: names.fullPath }
+    return { done: true as const, result: ready }
+  }
+  if (targetState.kind === 'other') {
+    return {
+      done: true as const,
+      result: occupied(
+        names.fullPath,
+        'A file already exists at this path. Choose another folder or name.',
+      ),
+    }
+  }
+  if (targetState.kind === 'unreadable') {
+    return {
+      done: true as const,
+      result: occupied(
+        names.fullPath,
+        'This folder could not be read. Choose another folder or name.',
+      ),
+    }
+  }
+  return { done: false as const, fullPath: names.fullPath }
+}
+
 /**
  * Checks whether `parentDirectory`/`folderName` is ready for a new clone, already holds a clone
  * of `repository`, is occupied by something else (including an in-flight clone), or is invalid.
  */
 export async function inspectCloneDestination(input: RepositoryCloneDestinationInput) {
-  const names = validateCloneDestinationNames(input.parentDirectory, input.folderName)
-  if (!names.ok) return invalid(names.fullPath, names.reason)
-  const parentState = await statEntry(names.parent, true)
-  if (parentState.kind === 'missing') {
-    return invalid(names.fullPath, 'Parent folder does not exist.')
-  }
-  if (parentState.kind === 'other') {
-    return invalid(names.fullPath, 'Parent path is a file, not a folder.')
-  }
-  if (parentState.kind === 'unreadable') {
-    return invalid(names.fullPath, 'Parent folder cannot be read.')
-  }
-  if (isClonePathActive(await canonicalClonePathKey(names.fullPath))) {
-    return occupied(names.fullPath, 'A clone into this folder is already in progress.')
-  }
-  const targetState = await statEntry(names.fullPath, false)
-  if (targetState.kind === 'missing') {
-    const ready: InspectCloneDestinationResult = { status: 'ready', fullPath: names.fullPath }
-    return ready
-  }
-  if (targetState.kind === 'other') {
-    return occupied(
-      names.fullPath,
-      'A file already exists at this path. Choose another folder or name.',
-    )
-  }
-  if (targetState.kind === 'unreadable') {
-    return occupied(names.fullPath, 'This folder could not be read. Choose another folder or name.')
-  }
-  return inspectExistingDirectory(names.fullPath, input.repository)
+  const checked = await inspectDestinationCommon(input.parentDirectory, input.folderName)
+  if (checked.done) return checked.result
+  return inspectExistingDirectory(checked.fullPath, input.repository)
+}
+
+/**
+ * Checks whether `parentDirectory`/`folderName` is ready for cloning `parsedUrl` (with optional
+ * matched provider `expectedRepository`).
+ */
+export async function inspectCloneUrlDestination(input: {
+  readonly parentDirectory: string
+  readonly folderName: string
+  readonly parsedUrl: ParsedCloneUrl
+  readonly expectedRepository: SourceControlRepositoryIdentity | null
+}) {
+  const checked = await inspectDestinationCommon(input.parentDirectory, input.folderName)
+  if (checked.done) return checked.result
+  return inspectExistingUrlDirectory(checked.fullPath, input.parsedUrl, input.expectedRepository)
 }

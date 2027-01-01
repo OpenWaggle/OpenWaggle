@@ -93,46 +93,54 @@ function cloneFailure(code: RepositoryCloneErrorCode, message: string) {
   return result
 }
 
-/** Classifies a failed `git clone` into a user-readable error code and redacted message. */
-export function classifyCloneFailure(input: {
-  readonly repository: SourceControlRepositoryIdentity
-  readonly signIn: CloneSignInResolution
-  readonly result: GitExecResult
-  readonly stderrTail: string
-  readonly cancelled: boolean
-}) {
+interface CloneFailureWording {
+  readonly host: string
+  readonly displayName: string
+  readonly signedOutSuffix: string
+  readonly noAccessSuffix: string
+  readonly signedOutPattern: RegExp
+}
+
+/** The classification both provider and plain-git clones share, with each one's wording. */
+function classifyCloneOutput(
+  input: {
+    readonly result: GitExecResult
+    readonly stderrTail: string
+    readonly cancelled: boolean
+    readonly secret: string | null
+  },
+  wording: CloneFailureWording,
+) {
   if (input.cancelled || input.result.aborted === true) {
     return cloneFailure('cancelled', 'Clone cancelled.')
   }
-  const secret = input.signIn.credential?.token ?? null
   const combined = redactCloneSecret(
     input.stderrTail.length > 0 ? input.stderrTail : input.result.stderr,
-    secret,
+    input.secret,
   )
+  const { host, displayName } = wording
   if (FOLDER_EXISTS_PATTERN.test(combined)) {
     return cloneFailure(
       'folder-exists',
       'This folder already exists and is not empty. Choose another folder or name.',
     )
   }
-  if (SIGNED_OUT_PATTERN.test(combined)) {
-    const used = input.signIn.credentialLabel ? ` (using ${input.signIn.credentialLabel})` : ''
+  if (wording.signedOutPattern.test(combined)) {
     return cloneFailure(
       'signed-out',
-      `Could not authenticate with ${input.repository.host}${used}. ${signInFixSentence(input.repository, input.signIn)}`,
+      `Could not authenticate with ${host}${wording.signedOutSuffix}`,
     )
   }
   if (NO_ACCESS_PATTERN.test(combined)) {
-    const used = input.signIn.credentialLabel ? ` using ${input.signIn.credentialLabel}` : ''
     return cloneFailure(
       'no-access',
-      `Could not access ${input.repository.owner}/${input.repository.repository} on ${input.repository.host}${used}. ${signInFixSentence(input.repository, input.signIn)}`,
+      `Could not access ${displayName} on ${host}${wording.noAccessSuffix}`,
     )
   }
   if (input.result.timedOut === true || NETWORK_PATTERN.test(combined)) {
     return cloneFailure(
       'network',
-      `Could not reach ${input.repository.host} to clone ${input.repository.owner}/${input.repository.repository}. Check your network connection and try again.`,
+      `Could not reach ${host} to clone ${displayName}. Check your network connection and try again.`,
     )
   }
   const lastLine = combined
@@ -143,7 +151,59 @@ export function classifyCloneFailure(input: {
   return cloneFailure(
     'unknown',
     lastLine
-      ? `Could not clone ${input.repository.owner}/${input.repository.repository}: ${lastLine}`
-      : `Could not clone ${input.repository.owner}/${input.repository.repository}. Try again.`,
+      ? `Could not clone ${displayName}: ${lastLine}`
+      : `Could not clone ${displayName}. Try again.`,
+  )
+}
+
+/** Classifies a failed `git clone` into a user-readable error code and redacted message. */
+export function classifyCloneFailure(input: {
+  readonly repository: SourceControlRepositoryIdentity
+  readonly signIn: CloneSignInResolution
+  readonly result: GitExecResult
+  readonly stderrTail: string
+  readonly cancelled: boolean
+}) {
+  const { repository, signIn } = input
+  const fix = signInFixSentence(repository, signIn)
+  return classifyCloneOutput(
+    { ...input, secret: signIn.credential?.token ?? null },
+    {
+      host: repository.host,
+      displayName: `${repository.owner}/${repository.repository}`,
+      signedOutSuffix: `${signIn.credentialLabel ? ` (using ${signIn.credentialLabel})` : ''}. ${fix}`,
+      noAccessSuffix: `${signIn.credentialLabel ? ` using ${signIn.credentialLabel}` : ''}. ${fix}`,
+      signedOutPattern: SIGNED_OUT_PATTERN,
+    },
+  )
+}
+
+const SSH_SIGNED_OUT_PATTERN = new RegExp(
+  `${SIGNED_OUT_PATTERN.source}|permission denied \\(publickey|host key verification failed|could not read from remote repository`,
+  'iu',
+)
+
+/** Classifies a failed plain-git URL clone (SSH or unknown HTTPS host) into a redacted message. */
+export function classifyUrlCloneFailure(input: {
+  readonly host: string
+  readonly displayName: string
+  readonly transport: 'https' | 'ssh'
+  readonly result: GitExecResult
+  readonly stderrTail: string
+  readonly cancelled: boolean
+}) {
+  const ssh = input.transport === 'ssh'
+  const advice = ssh
+    ? `Check your SSH key, ssh-agent, and known_hosts for ${input.host}, then try again.`
+    : `Check your Git credentials for ${input.host}, then try again.`
+  return classifyCloneOutput(
+    { ...input, secret: null },
+    {
+      host: input.host,
+      displayName: input.displayName,
+      signedOutSuffix: `. ${advice}`,
+      noAccessSuffix: '. Check that the repository exists and you have access, then try again.',
+      signedOutPattern: ssh ? SSH_SIGNED_OUT_PATTERN : SIGNED_OUT_PATTERN,
+    },
   )
 }

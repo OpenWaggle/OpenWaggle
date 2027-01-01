@@ -2,6 +2,7 @@ import { DOUBLE_FACTOR } from '@shared/constants/math'
 import { BYTES_PER_KIBIBYTE } from '@shared/constants/resource-limits'
 import type { PlatformError } from 'effect/PlatformError'
 import { desktopShellEnvironmentReady } from '../../desktop-shell-environment-process'
+import { readEnvironmentVariables } from '../../env'
 import { failureCode } from '../../platform/platform-file-errors'
 import { runPlatformEffect } from '../../platform/platform-services'
 import {
@@ -165,4 +166,16 @@ export function networkGitOptions(
     env: { ...env, GIT_TERMINAL_PROMPT: '0', GIT_ASKPASS: '', SSH_ASKPASS: '' },
   }
   return options
+}
+
+/**
+ * Ensures SSH never hangs waiting on an interactive passphrase or host-key prompt during
+ * automated clones, while respecting a user-configured `GIT_SSH_COMMAND`.
+ */
+export function batchSshEnvironment() {
+  const existing = readEnvironmentVariables(['GIT_SSH_COMMAND']).GIT_SSH_COMMAND?.trim()
+  const overrides: Record<string, string> = existing
+    ? {}
+    : { GIT_SSH_COMMAND: 'ssh -o BatchMode=yes' }
+  return overrides
 }

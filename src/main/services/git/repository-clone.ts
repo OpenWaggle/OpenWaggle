@@ -7,11 +7,9 @@ import type {
   RepositoryCloneResult,
 } from '@shared/types/repository-clone'
 import { repositoryWebPath } from '@shared/utils/change-request-url'
-import { networkGitOptions, runGit } from '../../adapters/git/run-git'
 import { platformPath } from '../../platform/platform-services'
 import { publishSessionHostEvent } from '../../session-host/session-host-events'
 import { type GitHostCredential, gitHostCredentialEnvironment } from './git-host-credential'
-import { runBoundedGitMutation } from './git-mutation-bounds'
 import {
   classifyCloneFailure,
   type CloneSignInResolution,
@@ -29,6 +27,7 @@ import {
 } from './repository-clone-directory'
 import { inspectCloneDestination } from './repository-clone-inspect'
 import { createGitCloneProgressParser } from './repository-clone-progress'
+import { type ActiveClone, runGitCloneProcess } from './repository-clone-process'
 import { englishGitMessages } from './repository-root'
 
 export { classifyCloneFailure } from './repository-clone-failure'
@@ -42,11 +41,9 @@ export type { CloneSignInResolution } from './repository-clone-failure'
  * failures into plain messages.
  */
 
-/** Ten minutes: cloning a large repository transfers full packfiles. */
-const CLONE_TIMEOUT_MS = 10 * 60_000
 const EARLY_CANCELLATION_LIMIT = 64
 
-const CLONE_LOCKED_CONFIG = [
+export const CLONE_LOCKED_CONFIG = [
   'core.fsmonitor=false',
   'core.alternateRefsCommand=',
   'fetch.recurseSubmodules=false',
@@ -55,15 +52,10 @@ const CLONE_LOCKED_CONFIG = [
   'maintenance.auto=false',
 ] as const
 
-interface ActiveClone {
-  readonly controller: AbortController
-  cancelled: boolean
-}
-
 const activeClones = new Map<string, ActiveClone>()
 const earlyCloneCancellations = new Set<string>()
 
-function beginCloneOperation(operationId: string) {
+export function beginCloneOperation(operationId: string) {
   const cancelled = earlyCloneCancellations.delete(operationId)
   const controller = new AbortController()
   if (cancelled) controller.abort()
@@ -72,7 +64,7 @@ function beginCloneOperation(operationId: string) {
   return active
 }
 
-function endCloneOperation(operationId: string, active: ActiveClone) {
+export function endCloneOperation(operationId: string, active: ActiveClone) {
   if (activeClones.get(operationId) === active) activeClones.delete(operationId)
 }
 
@@ -165,21 +157,6 @@ function failedClone(
   return failed
 }
 
-/** Adjusts a classified clone outcome when the Session Host stopped Git while draining. */
-export function finalizeCloneOutcome(
-  classified: RepositoryCloneResult,
-  stopped: 'host-stopping' | 'limit' | null,
-  cancelled: boolean,
-) {
-  if (!classified.ok && stopped === 'host-stopping' && !cancelled) {
-    return failedClone(
-      'unknown',
-      'OpenWaggle stopped the clone because the Session Host was restarting or shutting down. Try again.',
-    )
-  }
-  return classified
-}
-
 function cancelledResult() {
   return failedClone('cancelled', 'Clone cancelled.')
 }
@@ -225,37 +202,22 @@ async function runClaimedClone(input: {
       ? {}
       : { allowProtocol: dependencies.allowProtocol }),
   })
-  const parentCwd = platformPath().dirname(fullPath)
-  try {
-    const { value: classified, stopped } = await runBoundedGitMutation(
-      CLONE_TIMEOUT_MS,
-      async () => {
-        const result = await runGit(parentCwd, invocation.args, {
-          ...networkGitOptions(CLONE_TIMEOUT_MS, invocation.env),
-          signal: active.controller.signal,
-          onStderrChunk: (chunk) => parser.push(chunk),
-        })
-        const stderrTail = parser.finish()
-        if (result.code === 0 && !active.cancelled) {
-          const ok: RepositoryCloneResult = { ok: true, projectPath: fullPath, cloned: true }
-          return ok
-        }
-        return classifyCloneFailure({
-          repository,
-          signIn,
-          result,
-          stderrTail,
-          cancelled: active.cancelled,
-        })
-      },
-    )
-    const outcome = finalizeCloneOutcome(classified, stopped, active.cancelled)
-    if (!outcome.ok) await removeOwned(owned)
-    return outcome
-  } catch (error) {
-    await removeOwned(owned)
-    throw error
-  }
+  return runGitCloneProcess({
+    invocation,
+    fullPath,
+    active,
+    parser,
+    owned,
+    removeOwned,
+    classifyFailure: ({ result, stderrTail }) =>
+      classifyCloneFailure({
+        repository,
+        signIn,
+        result,
+        stderrTail,
+        cancelled: active.cancelled,
+      }),
+  })
 }
 
 /**
@@ -311,6 +273,10 @@ export async function cloneRepositoryWith(
 }
 
 /** Live Host repository clone entrypoint (reusable across Pull requests and Clone dialog). */
-export function cloneRepository(input: CloneRepositoryInput) {
-  return cloneRepositoryWith(input, LIVE_CLONE_DEPENDENCIES)
+export function cloneRepository(
+  input: CloneRepositoryInput,
+  onProgress?: (progress: RepositoryCloneProgress) => void,
+) {
+  if (onProgress === undefined) return cloneRepositoryWith(input, LIVE_CLONE_DEPENDENCIES)
+  return cloneRepositoryWith(input, { ...LIVE_CLONE_DEPENDENCIES, onProgress })
 }
