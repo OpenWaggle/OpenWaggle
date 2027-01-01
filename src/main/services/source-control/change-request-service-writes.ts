@@ -11,11 +11,13 @@ import type {
 import type {
   ChangeRequestActionInput,
   ChangeRequestCapabilities,
+  ChangeRequestHostTarget,
   ChangeRequestOutcome,
   ChangeRequestRepositoryTarget,
   ChangeRequestTarget,
   ChangeRequestUpdateInput,
 } from '@shared/types/change-request-driver'
+import type { CreatedRepository, CreateRepositoryInput } from '@shared/types/repository-publish'
 import type {
   ChangeRequestCheckout,
   ChangeRequestCheckSelection,
@@ -253,6 +255,17 @@ function filesChecksAndCreation(core: ChangeRequestServiceCore) {
       }
       return core.invoke(prepared, target.repository.host, operation, (driver) =>
         driver.checkout?.(target),
+      )
+    },
+    /** `createRepository`: creates a new empty repository on the host. */
+    createRepository: (target: ChangeRequestHostTarget, input: CreateRepositoryInput) => {
+      const operation = 'create repositories'
+      const prepared = core.prepare(target.provider, target.host, operation, 'createRepository')
+      if (!isPrepared(prepared)) {
+        return Promise.resolve<ChangeRequestOutcome<CreatedRepository>>(prepared)
+      }
+      return core.invoke(prepared, target.host, operation, (driver) =>
+        driver.createRepository?.(target, input),
       )
     },
   }

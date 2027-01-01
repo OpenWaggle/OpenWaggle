@@ -29,6 +29,7 @@ import {
   LOCAL_SESSION_REVISION_43_CAPABILITIES,
   LOCAL_SESSION_REVISION_44_CAPABILITIES,
   LOCAL_SESSION_REVISION_45_CAPABILITIES,
+  LOCAL_SESSION_REVISION_46_CAPABILITIES,
   LOCAL_SESSION_RUN_START_MODEL_REVISION,
   LOCAL_SESSION_SUPPORTED_REVISIONS,
 } from '@shared/types/local-session-protocol-revisions'
@@ -51,9 +52,10 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     // Revision 36 added refusal messages, 37 Memory, 38 kept worktrees, 39 extension installs,
     // report wake and Parallel Waggle, 40 Memory providers, 41 the Pull requests page, the
     // usage-limit resume and the Session Host restart, 42 Issues, 43 repository cloning, 44
-    // Favorite projects, and 45 background repository cloning; all keep machine work.
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(45)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([45])
+    // Favorite projects, 45 background repository cloning, and 46 repository publishing; all keep
+    // machine work.
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(46)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([46])
     // Revision 34 shipped in beta.53 as the run-start model revision and keeps that meaning.
     expect(LOCAL_SESSION_RUN_START_MODEL_REVISION).toBe(34)
   })
@@ -73,7 +75,8 @@ describe('Local Session machine work revision (ADR 0079)', () => {
     expect(LOCAL_SESSION_REVISION_43_CAPABILITIES).toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_REVISION_44_CAPABILITIES).toContain('host:machine-work-v1')
     expect(LOCAL_SESSION_REVISION_45_CAPABILITIES).toContain('host:machine-work-v1')
-    expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_45_CAPABILITIES)
+    expect(LOCAL_SESSION_REVISION_46_CAPABILITIES).toContain('host:machine-work-v1')
+    expect(LOCAL_SESSION_CAPABILITIES).toEqual(LOCAL_SESSION_REVISION_46_CAPABILITIES)
   })
 
   it.each([
@@ -97,7 +100,7 @@ describe('Local Session machine work revision (ADR 0079)', () => {
         accepted: false,
         protocol: 'openwaggle-local-session',
         code: 'incompatible_protocol',
-        supportedRevisions: [45],
+        supportedRevisions: [46],
       })
     },
   )
@@ -112,15 +115,15 @@ describe('Local Session machine work revision (ADR 0079)', () => {
         args: [{ kind: 'value', value: '/project' }],
       },
     })
-    expect(supportedRevisionsForCommand(payload)).toEqual([45])
+    expect(supportedRevisionsForCommand(payload)).toEqual([46])
     expect(() => decodeLocalSessionCommandPayloadForRevision(payload, 34)).toThrow(/revision 35/)
     expect(decodeLocalSessionCommandPayloadForRevision(payload, 35)).toEqual(payload)
   })
 
   it('attaches a current client with machine work', () => {
-    expect(negotiateLocalSessionProtocol(hello([45, 43]), 'host')).toMatchObject({
+    expect(negotiateLocalSessionProtocol(hello([46, 43]), 'host')).toMatchObject({
       accepted: true,
-      revision: 45,
+      revision: 46,
       capabilities: expect.arrayContaining(['host:machine-work-v1']),
     })
   })

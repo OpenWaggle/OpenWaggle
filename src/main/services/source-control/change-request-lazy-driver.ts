@@ -145,6 +145,10 @@ export function lazyChangeRequestDriver(
     forkParent: (...args) => call('fork lookup', (d) => d.forkParent?.(...args)),
     findForForkHead: (...args) => call('fork lookup', (d) => d.findForForkHead?.(...args)),
     subscribeEvents,
+    listRepositoryOwners: (...args) =>
+      call('repository owners', (d) => d.listRepositoryOwners?.(...args)),
+    createRepository: (...args) =>
+      call('repository creation', (d) => d.createRepository?.(...args)),
   }
   return proxy
 }

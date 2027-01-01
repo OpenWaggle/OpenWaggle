@@ -1,9 +1,11 @@
 import type {
+  ChangeRequestHostTarget,
   ChangeRequestListFilterName,
   ChangeRequestListFilters,
   ChangeRequestOutcome,
   ChangeRequestRepositoryTarget,
 } from '@shared/types/change-request-driver'
+import type { RepositoryOwner } from '@shared/types/repository-publish'
 import type {
   ChangeRequestPage,
   ChangeRequestSummary,
@@ -266,6 +268,17 @@ export function createChangeRequestRepositoryReads(core: ChangeRequestServiceCor
           if (outcome.ok) core.reportRead({ kind: 'summary', value: outcome.value })
           return outcome
         })
+    },
+    /** `createRepository`: accounts and organizations/groups where the viewer can create a repository. */
+    listRepositoryOwners: (target: ChangeRequestHostTarget) => {
+      const operation = 'list accounts for creating a repository'
+      const prepared = core.prepare(target.provider, target.host, operation, 'createRepository')
+      if (!isPrepared(prepared)) {
+        return Promise.resolve<ChangeRequestOutcome<readonly RepositoryOwner[]>>(prepared)
+      }
+      return core.invoke(prepared, target.host, operation, (driver) =>
+        driver.listRepositoryOwners?.(target),
+      )
     },
   }
 }

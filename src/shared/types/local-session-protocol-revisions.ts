@@ -1,4 +1,4 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 45 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 46 as const
 /** Background clones from a host picker or URL (`host-ui-revision-45.ts` says what a revision-44 Host lacks). */
 export const LOCAL_SESSION_BACKGROUND_CLONE_REVISION = 45 as const
 /** Favorite projects and Project use (`host-ui-revision-44.ts` says what a revision-43 Host lacks). */

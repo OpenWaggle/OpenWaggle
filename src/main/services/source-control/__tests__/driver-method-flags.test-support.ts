@@ -57,6 +57,8 @@ export const METHOD_FLAGS: Readonly<
   forkParent: (driver) => driver.capabilities.forkLookups,
   findForForkHead: (driver) => driver.capabilities.forkLookups,
   subscribeEvents: (driver) => driver.capabilities.liveEvents,
+  listRepositoryOwners: (driver) => driver.capabilities.createRepository,
+  createRepository: (driver) => driver.capabilities.createRepository,
 }
 
 function isOptionalMethod(key: string): key is OptionalMethod {
