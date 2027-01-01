@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { oldRanges } from '../working-tree-hunk-ranges'
+import { oldRanges } from '../working-tree-file-mutations'
 
 describe('oldRanges', () => {
   it('reads the old-side lines each hunk covers, inclusive', () => {

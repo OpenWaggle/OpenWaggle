@@ -3,7 +3,7 @@ import {
   MACHINE_V1_GIT_CHANNELS,
 } from '@shared/types/host-ui-machine-channels/git'
 import { HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS } from '@shared/types/host-ui-revision-40'
-import { HOST_UI_REVISION_47_GIT_REVIEW_CHANNELS } from '@shared/types/host-ui-revision-47'
+import { HOST_UI_REVISION_47_GIT_REVIEW_CHANNELS } from '@shared/types/host-ui-machine-channels/git'
 import * as Effect from 'effect/Effect'
 import { lazyModule } from '../utils/lazy-module'
 import type { HostMachineDispatchContext, HostUiDispatchContext } from './host-machine-connection'

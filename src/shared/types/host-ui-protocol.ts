@@ -10,7 +10,7 @@ import { HOST_UI_REVISION_41_REQUIRED_CHANNELS } from './host-ui-revision-41'
 import { HOST_UI_REVISION_42_REQUIRED_CHANNELS } from './host-ui-revision-42'
 import { HOST_UI_REVISION_43_REQUIRED_CHANNELS } from './host-ui-revision-43'
 import { HOST_UI_REVISION_44_REQUIRED_CHANNELS } from './host-ui-revision-44'
-import { HOST_UI_REVISION_47_REQUIRED_CHANNELS } from './host-ui-revision-47'
+import { HOST_UI_REVISION_47_REQUIRED_CHANNELS } from './host-ui-machine-channels/git'
 import type { IpcInvokeChannel } from './ipc'
 
 export {

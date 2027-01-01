@@ -294,7 +294,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * key, and a revision-42 desktop app decodes sessionless events exactly and would reject
  * `repository-clone-progress`. So the window narrows to 43: an older client is refused, and a
  * revision-43 app that finds an older Host waits for it to drain (`host_upgrade_pending`).
- * Revisions 44, 45 and 47 are explained in `host-ui-revision-NN.ts`; 46 is taken.
+ * Revisions 44, 45 and 47 are explained in `host-ui-revision-44.ts`, `-45.ts` and `host-ui-machine-channels/git.ts`; 46 is taken.
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

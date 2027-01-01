@@ -10,7 +10,7 @@ import {
   HOST_UI_REVISION_44_SETTING_KEYS,
 } from '@shared/types/host-ui-revision-44'
 import { HOST_UI_REVISION_45_REPOSITORY_CLONE_ACTIONS } from '@shared/types/host-ui-revision-45'
-import { HOST_UI_REVISION_47_REQUIRED_CHANNELS } from '@shared/types/host-ui-revision-47'
+import { HOST_UI_REVISION_47_REQUIRED_CHANNELS } from '@shared/types/host-ui-machine-channels/git'
 import {
   LOCAL_SESSION_BACKGROUND_CLONE_REVISION,
   LOCAL_SESSION_GIT_REVIEW_REVISION,

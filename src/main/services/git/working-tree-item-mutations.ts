@@ -3,9 +3,13 @@ import type { GitWorkingTreeMutatePayload, GitWorkingTreeMutationResult } from '
 import { namedGroups } from '@shared/utils/regex-named-groups'
 import { resolveRepositoryRoot } from './repository-root'
 import { isGitRepository, runGit } from './shared'
-import { indexHoldsPartOf } from './working-tree-hunk-ranges'
-import { revertFile, stageFile, unstageFile } from './working-tree-file-mutations'
-import { workingTreeFailure } from './working-tree-mutation-failure'
+import {
+  indexHoldsPartOf,
+  revertFile,
+  stageFile,
+  unstageFile,
+  workingTreeFailure,
+} from './working-tree-file-mutations'
 
 const WINDOWS_DRIVE_PREFIX = /^[A-Za-z]:/u
 const HUNK_HEADER_RE =

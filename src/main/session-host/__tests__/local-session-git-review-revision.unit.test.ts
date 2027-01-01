@@ -10,7 +10,7 @@ import { HOST_UI_REVISION_44_REQUIRED_CHANNELS } from '../../../shared/types/hos
 import {
   HOST_UI_REVISION_47_READ_ONLY_CHANNELS,
   HOST_UI_REVISION_47_REQUIRED_CHANNELS,
-} from '../../../shared/types/host-ui-revision-47'
+} from '../../../shared/types/host-ui-machine-channels/git'
 import {
   LOCAL_SESSION_CURRENT_REVISION,
   LOCAL_SESSION_GIT_REVIEW_REVISION,
