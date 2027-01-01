@@ -95,7 +95,7 @@ export function PublishResultView({
           </p>
           <p className="text-text-secondary">
             {result.remoteAdded
-              ? `Remote "${result.remoteName}" is configured in this repository. Fix the push error below and push "${result.branch}" again.`
+              ? `Remote "${result.remoteName}" is configured in this repository. Fix the push error below and push "${result.branch}" again. Git pushes with your own credentials (credential helper or SSH key), not the token saved in Settings.`
               : `Remote "${result.remoteName}" was not added to local Git config.`}
           </p>
           <p className="break-words text-error-text">{result.message}</p>

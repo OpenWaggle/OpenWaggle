@@ -50,6 +50,7 @@ describe('PublishResultView', () => {
     )
 
     expect(screen.getByRole('alert')).toHaveTextContent("git push 'gitlab' 'main'")
+    expect(screen.getByRole('alert')).toHaveTextContent(/your own credentials/u)
   })
 
   it('single-quotes every word and escapes an embedded quote', () => {
