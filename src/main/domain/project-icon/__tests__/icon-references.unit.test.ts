@@ -8,6 +8,9 @@ describe('normalizeRelativePath', () => {
     ['./x.svg', 'x.svg'],
     ['../outside.svg', null],
     ['a/../../outside.svg', null],
+    // Windows path.join reads a backslash as a separator too.
+    ['..\\..\\other\\logo.png', null],
+    ['img\\logo.png', 'img/logo.png'],
   ])('normalizes %s', (value, expected) => {
     expect(normalizeRelativePath(value)).toBe(expected)
   })
@@ -17,6 +20,7 @@ describe('iconReferenceFiles', () => {
   it.each([
     ['/favicon.svg', '', ['public/favicon.svg', 'favicon.svg']],
     ['favicon.svg?v=2', '', ['favicon.svg', 'public/favicon.svg']],
+    ['icon.png#frag?x', '', ['icon.png', 'public/icon.png']],
     ['./img/logo.png', 'public', ['public/img/logo.png']],
     ['/img/logo.png', 'public', ['public/img/logo.png', 'img/logo.png']],
     ['https://example.com/icon.png', '', []],
@@ -26,6 +30,13 @@ describe('iconReferenceFiles', () => {
   ])('maps %s in %j to project files', (reference, container, expected) => {
     expect(iconReferenceFiles(reference, container)).toEqual(expected)
   })
+})
+
+// Regression: a `[?#].*$` regex took seconds on many `?` before a newline (PR #825 review, P1).
+it('cuts a hostile 512 KB reference in linear time', () => {
+  const start = performance.now()
+  expect(iconReferenceFiles(`x${'?'.repeat(512 * 1024)}\nx`, '')).toEqual(['x', 'public/x'])
+  expect(performance.now() - start).toBeLessThan(1_000)
 })
 
 describe('orderManifestIcons', () => {

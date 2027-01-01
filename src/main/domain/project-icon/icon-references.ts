@@ -1,5 +1,7 @@
 const REMOTE_REFERENCE = /^(?:[a-z][a-z0-9+.-]*:|\/\/)/iu
-const QUERY_OR_FRAGMENT = /[?#].*$/u
+const QUERY_OR_FRAGMENT_START = /[?#]/u
+/** `/` and `\`, since Windows `path.join` reads both as separators. */
+const PATH_SEPARATOR = /[\\/]/u
 const ICON_FOLDER_FOR_ROOT_REFERENCES = 'public'
 const SIZE_SEPARATOR = /x/iu
 const PREFERRED_MANIFEST_ICON_SIZE = 64
@@ -10,7 +12,7 @@ const SIZE_GROUP_UNSIZED = 2
 /** `a/./b/../c` → `a/c`; null when the path climbs out of the root it is relative to. */
 export function normalizeRelativePath(value: string) {
   const parts: string[] = []
-  for (const part of value.split('/')) {
+  for (const part of value.split(PATH_SEPARATOR)) {
     if (part === '' || part === '.') continue
     if (part === '..') {
       if (parts.length === 0) return null
@@ -27,13 +29,22 @@ function joinRelative(folder: string, name: string) {
 }
 
 /**
+ * The reference without its query or fragment. A cut, not a `[?#].*$` regex: on a hostile page
+ * that regex backtracks quadratically over many `?` before a newline (PR #825 review, P1).
+ */
+function withoutQueryOrFragment(reference: string) {
+  const cut = reference.search(QUERY_OR_FRAGMENT_START)
+  return cut === -1 ? reference : reference.slice(0, cut)
+}
+
+/**
  * The project files a declared icon reference can mean, best guess first. `containerFolder` is
  * the folder of the page or manifest that declared it, relative to the project root. A reference
  * that starts with `/` is relative to the web root, which tools serve from `public/`. Web
  * addresses and references that climb out of the project give nothing.
  */
 export function iconReferenceFiles(reference: string, containerFolder: string) {
-  const trimmed = reference.trim().replace(QUERY_OR_FRAGMENT, '')
+  const trimmed = withoutQueryOrFragment(reference.trim()).trim()
   if (trimmed === '' || REMOTE_REFERENCE.test(trimmed)) return []
   const rooted = trimmed.startsWith('/')
   const guesses = rooted
