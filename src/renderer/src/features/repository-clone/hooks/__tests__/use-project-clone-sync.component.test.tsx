@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   refreshStatus: vi.fn(async () => undefined),
   refreshBranches: vi.fn(async () => undefined),
   startDraftSession: vi.fn(),
+  recentProjects: { value: new Array<string>() },
 }))
 
 vi.mock('@/shared/lib/ipc', () => ({
@@ -22,7 +23,14 @@ vi.mock('@/shared/lib/ipc', () => ({
 }))
 vi.mock('@/features/settings/state', () => ({
   usePreferencesStore: {
-    getState: () => ({ loadSettings: mocks.loadSettings, setProjectPath: mocks.setProjectPath }),
+    getState: () => ({
+      loadSettings: mocks.loadSettings,
+      setProjectPath: mocks.setProjectPath,
+      settings: {
+        projectPath: '/work/projects/previous',
+        recentProjects: mocks.recentProjects.value,
+      },
+    }),
   },
 }))
 vi.mock('@/features/git/state', () => ({
@@ -94,6 +102,7 @@ function mountWithResyncListener() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mocks.recentProjects.value = []
   useProjectCloneStore.getState().resetForTests()
 })
 
@@ -110,6 +119,35 @@ describe('useProjectCloneSync resync', () => {
     await waitFor(() => expect(composerWaits()).toBe(false))
     expect(useProjectCloneStore.getState().clones).toEqual([])
     await waitFor(() => expect(mocks.loadSettings).toHaveBeenCalled())
+  })
+
+  it('releases the draft of a dropped clone whose folder did not become a project', async () => {
+    mocks.repositoryClone.mockResolvedValue({ clones: [snapshot()] })
+    const { resync } = mountWithResyncListener()
+    await waitFor(() => expect(composerWaits()).toBe(true))
+
+    mocks.repositoryClone.mockResolvedValue({ clones: [] })
+    resync()
+
+    await waitFor(() =>
+      expect(mocks.startDraftSession).toHaveBeenCalledWith('/work/projects/previous'),
+    )
+    expect(mocks.loadSettings).toHaveBeenCalled()
+  })
+
+  it('keeps the draft of a dropped clone whose folder is now a project', async () => {
+    mocks.repositoryClone.mockResolvedValue({ clones: [snapshot()] })
+    const { resync } = mountWithResyncListener()
+    await waitFor(() => expect(composerWaits()).toBe(true))
+
+    mocks.recentProjects.value = ['/work/projects/widgets']
+    mocks.repositoryClone.mockResolvedValue({ clones: [] })
+    resync()
+
+    await waitFor(() => expect(mocks.loadSettings).toHaveBeenCalled())
+    await waitFor(() => expect(composerWaits()).toBe(false))
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(mocks.startDraftSession).not.toHaveBeenCalled()
   })
 
   it('finishes a clone the Host now lists as done: Settings, the draft and Git are refreshed', async () => {

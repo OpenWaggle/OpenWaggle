@@ -1,56 +1,9 @@
-import { RepositoryPath, WorkingPath } from '@shared/types/brand'
-import type { BackgroundRepositoryCloneSnapshot } from '@shared/types/repository-clone'
 import { useEffect } from 'react'
-import { useChatStore } from '@/features/chat/state'
-import { useGitStore } from '@/features/git/state'
-import { usePreferencesStore } from '@/features/settings/state'
 import { api } from '@/shared/lib/ipc'
 import { createRendererLogger } from '@/shared/lib/logger'
-import {
-  isBackgroundCloneRunning,
-  normalizePath,
-  useProjectCloneStore,
-} from '../state/project-clone-store'
+import { isBackgroundCloneRunning, useProjectCloneStore } from '../state/project-clone-store'
 
 const logger = createRendererLogger('project-clone-sync')
-
-/**
- * A clone finished: refreshes Settings and Git state, and promotes an open cloning draft onto the
- * registered project path so the composer unlocks.
- */
-function handleCloneFinished(clone: BackgroundRepositoryCloneSnapshot, finishedPath: string) {
-  void usePreferencesStore
-    .getState()
-    .loadSettings()
-    .then(() => {
-      const chat = useChatStore.getState()
-      const draftPath = chat.draftSession?.projectPath
-      const viewingCloningDraft =
-        chat.activeSessionId === null &&
-        draftPath !== null &&
-        draftPath !== undefined &&
-        (normalizePath(draftPath) === normalizePath(clone.destinationPath) ||
-          normalizePath(draftPath) === normalizePath(finishedPath))
-      if (viewingCloningDraft) {
-        chat.startDraftSession(finishedPath)
-        void usePreferencesStore
-          .getState()
-          .setProjectPath(finishedPath)
-          .catch((error: unknown) => {
-            logger.warn('Could not activate newly cloned project', { error: String(error) })
-          })
-      }
-    })
-    .catch((error: unknown) => {
-      logger.warn('Failed to refresh settings after clone completed', { error: String(error) })
-    })
-
-  const git = useGitStore.getState()
-  void Promise.all([
-    git.refreshStatus(WorkingPath(finishedPath)),
-    git.refreshBranches(RepositoryPath(finishedPath)),
-  ]).catch(() => undefined)
-}
 
 /**
  * Hydrates active background clones on window start/reconnect and listens for Host
@@ -80,7 +33,12 @@ export function useProjectCloneSync() {
         incoming.projectPath !== null &&
         (previous === undefined || isBackgroundCloneRunning(previous.phase))
       if (justFinished && incoming.projectPath !== null) {
-        handleCloneFinished(incoming, incoming.projectPath)
+        const path = incoming.projectPath
+        void import('./clone-lifecycle')
+          .then((lifecycle) => lifecycle.finishClone(incoming, path))
+          .catch((error: unknown) => {
+            logger.warn('Failed to finish repository clone', { error: String(error) })
+          })
       }
     })
     // A resync means events were missed, and the Host forgets a finished clone after a while: read
@@ -90,11 +48,13 @@ export function useProjectCloneSync() {
       void useProjectCloneStore
         .getState()
         .reconcile()
-        .then(({ dropped, finished }) => {
+        .then(async ({ dropped, finished }) => {
+          if (dropped.length === 0 && finished.length === 0) return
+          const lifecycle = await import('./clone-lifecycle')
           for (const clone of finished) {
-            if (clone.projectPath !== null) handleCloneFinished(clone, clone.projectPath)
+            if (clone.projectPath !== null) lifecycle.finishClone(clone, clone.projectPath)
           }
-          return dropped.length > 0 ? usePreferencesStore.getState().loadSettings() : undefined
+          await lifecycle.settleDroppedClones(dropped)
         })
         .catch((error: unknown) => {
           logger.warn('Failed to reconcile repository clones', { error: String(error) })
