@@ -12,8 +12,10 @@ import { type GitlabApi, projectSegment } from './gitlab-api-client'
 import { ok } from './gitlab-driver-context'
 import {
   buildGitlabIssueListQuery,
+  GitlabClosedByMergeRequestSchema,
   GitlabIssueSchema,
   GitlabUserSchema,
+  mapGitlabFixedBy,
   mapGitlabIssueDetail,
   mapGitlabIssueSummary,
   mapGitlabUser,
@@ -134,7 +136,14 @@ export async function readGitlabIssueDetail(api: GitlabApi, target: IssueTarget)
     GitlabIssueSchema,
   )
   if (!reply.ok) return reply
-  return ok(mapGitlabIssueDetail(api.host, `${target.owner}/${target.repository}`, reply.value))
+  const detail = mapGitlabIssueDetail(api.host, `${target.owner}/${target.repository}`, reply.value)
+  // Best effort: an older GitLab or a refused read leaves the link out, never fails the detail.
+  const closedBy = await api.rest(
+    { path: `${projectSegment(target)}/issues/${target.number}/closed_by` },
+    Schema.Array(GitlabClosedByMergeRequestSchema),
+  )
+  const fixedBy = closedBy.ok ? mapGitlabFixedBy(closedBy.value) : []
+  return ok(fixedBy.length === 0 ? detail : { ...detail, fixedBy })
 }
 
 export async function readGitlabIssueComments(

@@ -2,6 +2,7 @@ import { Schema, type SchemaType } from '@shared/schema'
 import type {
   IssueAuthor,
   IssueDetail,
+  IssueFixedBy,
   IssueListFilters,
   IssueListState,
   IssueSummary,
@@ -32,6 +33,47 @@ export const GitlabIssueSchema = Schema.Struct({
   closed_at: Schema.optionalKey(Schema.NullOr(Schema.String)),
   references: Schema.optionalKey(Schema.Struct({ full: Schema.optionalKey(Schema.String) })),
 })
+
+/** One merge request of `GET …/issues/:iid/closed_by`. */
+export const GitlabClosedByMergeRequestSchema = Schema.Struct({
+  iid: Schema.Number,
+  title: Schema.String,
+  state: Schema.String,
+  web_url: Schema.String,
+  draft: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+  work_in_progress: Schema.optionalKey(Schema.NullOr(Schema.Boolean)),
+})
+
+const MAX_FIXED_BY = 5
+
+function mapClosedByState(raw: SchemaType<typeof GitlabClosedByMergeRequestSchema>) {
+  const state = raw.state.toLowerCase()
+  const result: IssueFixedBy['state'] =
+    state === 'merged'
+      ? 'merged'
+      : state === 'opened'
+        ? raw.draft === true || raw.work_in_progress === true
+          ? 'draft'
+          : 'open'
+        : 'closed'
+  return result
+}
+
+/** The merge requests that will close an issue, newest first, at most five. */
+export function mapGitlabFixedBy(
+  rows: readonly SchemaType<typeof GitlabClosedByMergeRequestSchema>[],
+) {
+  const mapped: IssueFixedBy[] = rows
+    .toSorted((a, b) => b.iid - a.iid)
+    .flatMap((row) => {
+      const url = httpsLink(row.web_url)
+      return url === null
+        ? []
+        : [{ url, number: row.iid, title: row.title, state: mapClosedByState(row) }]
+    })
+    .slice(0, MAX_FIXED_BY)
+  return mapped
+}
 
 export function mapGitlabUser(user: SchemaType<typeof GitlabUserSchema> | undefined) {
   if (user === undefined || user === null) return null
