@@ -129,6 +129,14 @@ describe('project preference writes', () => {
     expect(result.canonicalPath).toBe('/gone/project')
     expect(result.references.recentProjects).toEqual(['/kept'])
     expect(result.references.favoriteProjects).toEqual(['/kept'])
+    // A starred alias keeps the stored model too.
+    apiMock.getSettings.mockResolvedValue({
+      ...DEFAULT_SETTINGS,
+      recentProjects: ['/gone/project'],
+      favoriteProjects: ['/starred/alias'],
+    })
+    await removeModelAndReferences('/gone/project')
+    expect(apiMock.removeProjectModel).toHaveBeenLastCalledWith('/gone/project', ['/starred/alias'])
   })
 
   it('strips the removed project from the Host toggle map, not the stale renderer copy', async () => {

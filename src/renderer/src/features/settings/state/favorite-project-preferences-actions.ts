@@ -5,7 +5,7 @@ import type { PreferencesActions, PreferencesGet, PreferencesSet } from './prefe
  * Stars or unstars one project (CONTEXT.md, "Favorite project"). A new favorite joins the end, so
  * favorites keep the order they were starred in; the new session modal orders them itself.
  */
-async function toggleFavoriteProject(path: string, set: PreferencesSet, get: PreferencesGet) {
+async function writeFavoriteToggle(path: string, set: PreferencesSet, get: PreferencesGet) {
   const normalized = path.trim()
   if (normalized === '') return
   const current = get().settings.favoriteProjects
@@ -18,7 +18,14 @@ async function toggleFavoriteProject(path: string, set: PreferencesSet, get: Pre
 }
 
 export function createFavoriteProjectPreferencesActions(set: PreferencesSet, get: PreferencesGet) {
+  // Toggles run one after another, each from the list the one before stored: two quick stars
+  // both read the same list otherwise, and the second write drops the first (PR #825 review).
+  let pending: Promise<void> = Promise.resolve()
   return {
-    toggleFavoriteProject: (path) => toggleFavoriteProject(path, set, get),
+    toggleFavoriteProject: (path) => {
+      const next = pending.catch(() => undefined).then(() => writeFavoriteToggle(path, set, get))
+      pending = next
+      return next
+    },
   } satisfies Pick<PreferencesActions, 'toggleFavoriteProject'>
 }

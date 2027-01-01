@@ -277,8 +277,11 @@ export async function removeModelAndReferences(path: string) {
   }
   // Surviving references that resolve to the same identity keep the stored model alive.
   const remainingReferences = [
-    ...references.recentProjects,
-    ...(references.projectPath ? [references.projectPath] : []),
+    ...new Set([
+      ...references.recentProjects,
+      ...references.favoriteProjects,
+      ...(references.projectPath ? [references.projectPath] : []),
+    ]),
   ]
   const result = await api.updateSettings(references)
   if (!result.ok) throw new Error(result.error)
