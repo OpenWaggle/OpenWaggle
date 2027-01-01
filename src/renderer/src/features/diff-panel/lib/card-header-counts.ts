@@ -54,6 +54,23 @@ const COUNT_COLOR = {
   deletions: 'var(--color-diff-remove-text)',
 } as const
 
+/**
+ * Below this card width the header has no room for the change-type icon: the prefix, the icon, the
+ * counts and the card's actions together are wider than the header, and the icon spilled over the
+ * "+N" count (it sat outside its shrunken flex box). The navigator already names the change.
+ */
+const NARROW_HEADER_WIDTH = '290px'
+const NARROW_HEADER_STYLE_ATTR = 'data-openwaggle-narrow-header'
+const NARROW_HEADER_CSS = `:host{container-type:inline-size}@container (max-width:${NARROW_HEADER_WIDTH}){[data-change-icon]{display:none}}`
+
+function ensureNarrowHeaderStyle(root: ShadowRoot) {
+  if (root.querySelector(`style[${NARROW_HEADER_STYLE_ATTR}]`)) return
+  const style = root.ownerDocument.createElement('style')
+  style.setAttribute(NARROW_HEADER_STYLE_ATTR, '')
+  style.textContent = NARROW_HEADER_CSS
+  root.append(style)
+}
+
 const ZERO_COUNT_ATTR = 'data-openwaggle-zero-count'
 const ZERO_COUNT_TEXT = { additions: '+0', deletions: '-0' } as const
 
@@ -97,7 +114,8 @@ export function cardHeaderCountsArranger(uncountedKey: string) {
     )
     const rowUncounted = uncountedSides.get(item.fileDiff.name)
     const header = card.shadowRoot?.querySelector('[data-diffs-header]')
-    if (!header) return
+    if (!card.shadowRoot || !header) return
+    ensureNarrowHeaderStyle(card.shadowRoot)
     for (const stale of header.querySelectorAll(`[${ZERO_COUNT_ATTR}]`)) {
       stale.remove()
     }
