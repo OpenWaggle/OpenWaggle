@@ -34,6 +34,11 @@ export const PROJECT_ICON_LIMITS = {
 
 /** Children of `apps/` and `packages/` looked at, so a huge workspace cannot make a lookup slow. */
 const MAX_MONOREPO_CHILDREN = 40
+/**
+ * Icons tried from one page or manifest. Real ones declare a handful; a hostile page can declare
+ * thousands, each costing file reads (PR #825 review).
+ */
+const MAX_DECLARED_ICONS_PER_FILE = 16
 const NO_FOLDERS: readonly string[] = []
 
 const manifestSchema = Schema.Struct({
@@ -107,7 +112,11 @@ export function findProjectIconFile(projectPath: string) {
       Effect.gen(function* () {
         const html = yield* readText(underRoot(rootFolder, page))
         if (html === null) return null
-        return yield* firstFound(extractFaviconCandidatesFromHtml(html), (href) =>
+        const declared = extractFaviconCandidatesFromHtml(html).slice(
+          0,
+          MAX_DECLARED_ICONS_PER_FILE,
+        )
+        return yield* firstFound(declared, (href) =>
           href.trim().toLowerCase().startsWith('data:')
             ? Effect.succeed(validateInlineFaviconDataUrl(href))
             : loadReference(href, folderOf(page), rootFolder),
@@ -133,7 +142,11 @@ export function findProjectIconFile(projectPath: string) {
         )
         const decoded = safeDecodeUnknown(manifestSchema, parsed)
         if (!decoded.success) return null
-        return yield* firstFound(orderManifestIcons(decoded.data.icons ?? []), (src) =>
+        const declared = orderManifestIcons(decoded.data.icons ?? []).slice(
+          0,
+          MAX_DECLARED_ICONS_PER_FILE,
+        )
+        return yield* firstFound(declared, (src) =>
           loadReference(src, folderOf(manifestFile), rootFolder),
         )
       })

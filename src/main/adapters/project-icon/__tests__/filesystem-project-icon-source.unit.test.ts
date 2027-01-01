@@ -116,3 +116,37 @@ describe('project folder lookup', () => {
     expect(await Effect.runPromise(icons.findLocalIcon(project))).toBe(PNG_DATA_URL)
   })
 })
+
+// Regression: each project of one owner downloaded the avatar again, failures too (PR #825 review).
+describe('GitHub avatar sharing', () => {
+  it('downloads one owner once for concurrent projects and remembers a failure', async () => {
+    const fetchResource = vi.fn<AvatarFetch>(() => Promise.reject(new Error('offline')))
+    const { source: icons } = await source(fetchResource)
+
+    const answers = await Promise.all(
+      ['OpenWaggle', 'openwaggle', 'OpenWaggle'].map((owner) =>
+        Effect.runPromise(icons.fetchAvatar(owner)),
+      ),
+    )
+    await Effect.runPromise(icons.fetchAvatar('OpenWaggle'))
+
+    expect(answers).toEqual([null, null, null])
+    expect(fetchResource).toHaveBeenCalledTimes(1)
+  })
+
+  it("keeps one owner's avatar when the projects that share it write at once", async () => {
+    const { cacheDirectory, source: icons } = await source(() =>
+      Promise.reject(new Error('unused')),
+    )
+    const avatar = { dataUrl: PNG_DATA_URL, fetchedAt: 1 }
+
+    await Promise.all(
+      [1, 2, 3].map(() => Effect.runPromise(icons.writeCachedAvatar('OpenWaggle', avatar))),
+    )
+
+    expect(await Effect.runPromise(icons.readCachedAvatar('OpenWaggle'))).toEqual(avatar)
+    expect(await fs.readdir(path.join(cacheDirectory, 'github-avatars'))).toEqual([
+      'openwaggle.json',
+    ])
+  })
+})

@@ -13,6 +13,7 @@ import { type CachedProjectAvatar, ProjectIconSource } from '../../ports/project
 import { requestFailureMessage } from '../../utils/describe-error'
 import { fileTextIfPresent, writeFileAtomically } from '../platform-file-access'
 import { type AvatarFetch, fetchGitHubAvatar } from './github-avatar'
+import { makeExpiringPromiseCache } from './expiring-promise-cache'
 import { findProjectIconFile } from './project-icon-files'
 import { readProjectGitHubOwner } from './project-git-origin'
 
@@ -26,6 +27,14 @@ const logger = createLogger('project-icon')
 const LOCAL_ICON_TTL_MS = 60_000
 /** Folder lookups that run at once; the rest wait their turn. */
 const MAX_CONCURRENT_LOCAL_LOOKUPS = 4
+/** Projects whose folder lookup is kept; each may hold an image of up to about 700 KB. */
+const MAX_KEPT_LOCAL_ICONS = 64
+/**
+ * How long one owner's download, image or failure, is shared. Thirty projects of one organisation
+ * ask for the same avatar at once, and an offline or refused download is not retried on every ask.
+ */
+const AVATAR_DOWNLOAD_TTL_MS = 5 * 60_000
+const MAX_KEPT_AVATAR_DOWNLOADS = 64
 
 const CACHE_FOLDER = 'project-icons'
 const AVATAR_CACHE_FOLDER = 'github-avatars'
@@ -49,10 +58,26 @@ export function makeFilesystemProjectIconSource(options: FilesystemProjectIconSo
 
   const now = options.now ?? Date.now
   const lookups = Semaphore.makeUnsafe(MAX_CONCURRENT_LOCAL_LOOKUPS)
-  const localIcons = new Map<
-    string,
-    { readonly at: number; readonly icon: Promise<string | null> }
-  >()
+  const localIcons = makeExpiringPromiseCache<string | null>({
+    ttlMs: LOCAL_ICON_TTL_MS,
+    maxEntries: MAX_KEPT_LOCAL_ICONS,
+    now,
+  })
+  const avatarDownloads = makeExpiringPromiseCache<string | null>({
+    ttlMs: AVATAR_DOWNLOAD_TTL_MS,
+    maxEntries: MAX_KEPT_AVATAR_DOWNLOADS,
+    now,
+  })
+  // The image last kept per owner, so projects sharing one download write the file once.
+  const writtenAvatars = new Map<string, string>()
+  const download = (owner: string) =>
+    fetchGitHubAvatar(owner, options.fetchResource).catch((error: unknown) => {
+      logger.info('A project avatar could not be downloaded', {
+        owner,
+        reason: requestFailureMessage(error),
+      })
+      return null
+    })
   const lookUp = (projectPath: string) =>
     runPlatformEffect(
       lookups.withPermits(1)(
@@ -63,14 +88,7 @@ export function makeFilesystemProjectIconSource(options: FilesystemProjectIconSo
   return ProjectIconSource.of({
     // Concurrent and repeated asks within the TTL share one lookup.
     findLocalIcon: (projectPath) =>
-      Effect.promise(() => {
-        const at = now()
-        const kept = localIcons.get(projectPath)
-        if (kept !== undefined && at - kept.at < LOCAL_ICON_TTL_MS) return kept.icon
-        const icon = lookUp(projectPath)
-        localIcons.set(projectPath, { at, icon })
-        return icon
-      }),
+      Effect.promise(() => localIcons(projectPath, () => lookUp(projectPath))),
     readGitHubOwner: (projectPath) =>
       readProjectGitHubOwner(projectPath).pipe(Effect.provide(PlatformServicesLive)),
     readCachedAvatar: (owner) =>
@@ -93,31 +111,29 @@ export function makeFilesystemProjectIconSource(options: FilesystemProjectIconSo
         Effect.orElseSucceed(() => null),
       ),
     writeCachedAvatar: (owner, avatar) =>
-      Effect.tryPromise(() =>
-        runPlatformEffect(writeFileAtomically(avatarFile(owner), JSON.stringify(avatar), {})),
-      ).pipe(
-        Effect.tapError((error) =>
-          Effect.sync(() => {
-            logger.warn('A project avatar could not be kept', {
-              owner,
-              reason: requestFailureMessage(error.cause),
-            })
-          }),
-        ),
-        Effect.orElseSucceed(() => undefined),
-      ),
+      Effect.suspend(() => {
+        const key = owner.toLowerCase()
+        if (writtenAvatars.get(key) === avatar.dataUrl) return Effect.void
+        // Marked before the write, so the other projects of this owner skip it meanwhile.
+        writtenAvatars.set(key, avatar.dataUrl)
+        return Effect.tryPromise(() =>
+          runPlatformEffect(writeFileAtomically(avatarFile(owner), JSON.stringify(avatar), {})),
+        ).pipe(
+          Effect.tapError((error) =>
+            Effect.sync(() => {
+              writtenAvatars.delete(key)
+              logger.warn('A project avatar could not be kept', {
+                owner,
+                reason: requestFailureMessage(error.cause),
+              })
+            }),
+          ),
+          Effect.orElseSucceed(() => undefined),
+        )
+      }),
+    // One download per owner at a time, and its answer, failure included, is shared for a while.
     fetchAvatar: (owner) =>
-      Effect.tryPromise(() => fetchGitHubAvatar(owner, options.fetchResource)).pipe(
-        Effect.tapError((error) =>
-          Effect.sync(() => {
-            logger.info('A project avatar could not be downloaded', {
-              owner,
-              reason: requestFailureMessage(error.cause),
-            })
-          }),
-        ),
-        Effect.orElseSucceed(() => null),
-      ),
+      Effect.promise(() => avatarDownloads(owner.toLowerCase(), () => download(owner))),
   })
 }
 
