@@ -38,10 +38,10 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
  * `useGitHostProjectAvatars` in `settings:update`.
  */
 describe('Local Session project favorites revision (44)', () => {
-  it('is the current revision, the only one supported, and advertises its capability', () => {
+  it('is supported through the current revision, and advertises its capability', () => {
     expect(LOCAL_SESSION_PROJECT_FAVORITES_REVISION).toBe(44)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(44)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([44])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(45)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([45])
     expect(LOCAL_SESSION_REVISION_43_CAPABILITIES).not.toContain('host-ui:project-favorites-v1')
     expect(LOCAL_SESSION_REVISION_44_CAPABILITIES).toContain('host-ui:project-favorites-v1')
   })
@@ -59,9 +59,9 @@ describe('Local Session project favorites revision (44)', () => {
     const command = hostUi('sessions:project-use')
 
     expect(requiredHostUiRevision({ channel: 'sessions:project-use', args: [] })).toBe(44)
-    expect(supportedRevisionsForCommand(command)).toEqual([44])
+    expect(supportedRevisionsForCommand(command)).toEqual([45])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 43)).toThrow(/revision 44/)
-    expect(decodeLocalSessionCommandPayloadForRevision(command, 44)).toEqual(command)
+    expect(decodeLocalSessionCommandPayloadForRevision(command, 45)).toEqual(command)
   })
 
   it.each([
@@ -72,7 +72,7 @@ describe('Local Session project favorites revision (44)', () => {
     const command = hostUi('settings:update', [patch])
 
     expect(requiredLocalSessionCommandRevision(command)).toBe(44)
-    expect(supportedRevisionsForCommand(command)).toEqual([44])
+    expect(supportedRevisionsForCommand(command)).toEqual([45])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 43)).toThrow(/revision 44/)
   })
 
@@ -87,6 +87,6 @@ describe('Local Session project favorites revision (44)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [44] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [45] })
   })
 })

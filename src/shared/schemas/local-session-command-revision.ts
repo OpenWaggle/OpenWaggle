@@ -113,7 +113,8 @@ function requiresRevision24(request: Pick<HostUiV1Request, 'channel' | 'args'>) 
 }
 
 /**
- * Favorite projects ship with revision 44, repository cloning with 43, the Pull requests page
+ * Background repository cloning ships with revision 45, Favorite projects with 44, repository
+ * cloning with 43, the Pull requests page
  * with 41, Memory providers running together with 40, extension installs, report wake and
  * Parallel Waggle with 39, naming the worktrees a Session deletion kept with 38, Memory and the
  * first-run dialog with 37, pending reports with 36, machine work with 35, Chats with 33, Desktop

@@ -9,7 +9,9 @@ import {
   HOST_UI_REVISION_44_REQUIRED_CHANNELS,
   HOST_UI_REVISION_44_SETTING_KEYS,
 } from '@shared/types/host-ui-revision-44'
+import { HOST_UI_REVISION_45_REPOSITORY_CLONE_ACTIONS } from '@shared/types/host-ui-revision-45'
 import {
+  LOCAL_SESSION_BACKGROUND_CLONE_REVISION,
   LOCAL_SESSION_PROJECT_FAVORITES_REVISION,
   LOCAL_SESSION_PULL_REQUESTS_PAGE_REVISION,
   LOCAL_SESSION_REPOSITORY_CLONE_REVISION,
@@ -49,18 +51,33 @@ export function projectFavoritesRevision(request: Request) {
   return writesKey ? LOCAL_SESSION_PROJECT_FAVORITES_REVISION : null
 }
 
-/** Revision 43 when the request is one repository cloning brought (#702), else null. */
+function extractValueObject(argument: Request['args'][number] | undefined) {
+  if (argument?.kind !== 'value') return null
+  return typeof argument.value === 'object' && argument.value !== null ? argument.value : null
+}
+
+function isRev45RepositoryCloneAction(request: Request) {
+  const operation = extractValueObject(request.args[0])
+  if (operation === null || !('action' in operation) || typeof operation.action !== 'string') {
+    return false
+  }
+  const rev45Actions: readonly string[] = HOST_UI_REVISION_45_REPOSITORY_CLONE_ACTIONS
+  return rev45Actions.includes(operation.action)
+}
+
+/** Revision 45 for background/picker/URL clone actions, else 43 for repository cloning (#702). */
 export function repositoryCloneRevision(request: Request) {
   const channels: readonly string[] = HOST_UI_REVISION_43_REQUIRED_CHANNELS
-  if (channels.includes(request.channel)) return LOCAL_SESSION_REPOSITORY_CLONE_REVISION
+  if (channels.includes(request.channel)) {
+    return isRev45RepositoryCloneAction(request)
+      ? LOCAL_SESSION_BACKGROUND_CLONE_REVISION
+      : LOCAL_SESSION_REPOSITORY_CLONE_REVISION
+  }
   if (request.channel !== 'settings:update') return null
-  const patch = request.args[0]
-  const writesParent =
-    patch?.kind === 'value' &&
-    typeof patch.value === 'object' &&
-    patch.value !== null &&
-    'lastCloneParentDirectory' in patch.value
-  return writesParent ? LOCAL_SESSION_REPOSITORY_CLONE_REVISION : null
+  const patch = extractValueObject(request.args[0])
+  return patch !== null && 'lastCloneParentDirectory' in patch
+    ? LOCAL_SESSION_REPOSITORY_CLONE_REVISION
+    : null
 }
 
 /** Revision 43 or later when a request needs one of them, newest first, else null. */

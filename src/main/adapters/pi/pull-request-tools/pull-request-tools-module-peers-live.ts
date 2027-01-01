@@ -91,7 +91,7 @@ import {
 } from '../../../session-host/change-request-page-sources'
 import { publishSessionHostEvent } from '../../../session-host/session-host-events'
 import { realPathAsStored } from '../../filesystem/real-path-as-stored'
-import { isGitRepository, networkGitOptions, runGit } from '../../git/run-git'
+import { batchSshEnvironment, isGitRepository, networkGitOptions, runGit } from '../../git/run-git'
 import { isSameFolder } from '../../git/worktree-failures'
 import { branchWorktreeHolder } from '../../git/worktree-git'
 import { sha256 } from '../../platform/hashing'
@@ -124,7 +124,12 @@ export type PullRequestToolsSourcePeers = Omit<
 /** Main-bundle source peers handed to `pull-request-tools-module.js` (exact read members only). */
 export const PULL_REQUEST_TOOLS_SOURCE_PEERS: PullRequestToolsSourcePeers = {
   'src/main/adapters/filesystem/real-path-as-stored.ts': STANDALONE ? {} : { realPathAsStored },
-  'src/main/adapters/git/run-git.ts': { isGitRepository, networkGitOptions, runGit },
+  'src/main/adapters/git/run-git.ts': {
+    ...(STANDALONE ? {} : { batchSshEnvironment }),
+    isGitRepository,
+    networkGitOptions,
+    runGit,
+  },
   'src/main/adapters/git/worktree-failures.ts': { isSameFolder },
   'src/main/adapters/git/worktree-git.ts': { branchWorktreeHolder },
   'src/main/adapters/pi/agent-kernel/openwaggle-authorize-channel.ts': { getOpenWaggleAuthorize },
