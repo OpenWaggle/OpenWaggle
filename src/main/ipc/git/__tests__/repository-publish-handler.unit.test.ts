@@ -41,10 +41,9 @@ const REQUEST: RepositoryPublishRequest = {
   visibility: 'public',
 }
 
-const CONFIRM_PREPARE: RepositoryPublishPrepareResult = {
+const CONFIRM_PREPARE: Extract<RepositoryPublishPrepareResult, { readonly status: 'confirm' }> = {
   status: 'confirm',
-  remoteName: 'origin',
-  branch: 'main',
+  expected: { remoteName: 'origin', branch: 'main', owner: 'mona', upstream: null },
   confirmation: {
     title: 'Publish repository to GitHub',
     message: 'Create public repository mona/widgets on github.com and push main?',
@@ -123,6 +122,10 @@ describe('repository publish IPC confirmation handler', () => {
       noLink: true,
     })
     expect(hostActions()).toEqual(['prepare', 'confirm'])
+    // Host confirm carries what the person was shown, so it can refuse a repository that changed.
+    expect(mocks.invokeHost.mock.calls[1]?.[1]).toEqual([
+      { action: 'confirm', request: REQUEST, expected: CONFIRM_PREPARE.expected },
+    ])
   })
 
   it('returns cancelled and never calls Host confirm when Cancel is clicked', async () => {

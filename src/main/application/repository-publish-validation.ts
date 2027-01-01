@@ -9,6 +9,7 @@ import {
 import {
   REPOSITORY_OWNER_KINDS_BY_PROVIDER,
   type RepositoryOwner,
+  type RepositoryPublishExpected,
   type RepositoryPublishConfirmation,
   type RepositoryPublishFailureCode,
   type RepositoryPublishRequest,
@@ -185,6 +186,33 @@ export async function validatePublishRequest(
     upstream: await readBranchUpstreamLabel(request.projectPath, local.branch),
   }
   return valid
+}
+
+/** What the confirmation shows, which `confirm` must still be about. */
+export function publishExpectation(context: ValidatedPublishContext) {
+  const expected: RepositoryPublishExpected = {
+    remoteName: context.remoteName,
+    branch: context.branch,
+    owner: context.owner.login,
+    upstream: context.upstream,
+  }
+  return expected
+}
+
+/** A plain sentence when the repository or account no longer matches the confirmation, else null. */
+export function publishDrift(
+  expected: RepositoryPublishExpected,
+  context: ValidatedPublishContext,
+) {
+  const now = publishExpectation(context)
+  const changed =
+    now.remoteName !== expected.remoteName ||
+    now.branch !== expected.branch ||
+    now.owner !== expected.owner ||
+    now.upstream !== expected.upstream
+  return changed
+    ? 'This repository changed after you confirmed (its branch, remotes or upstream, or the account). Nothing was created. Publish again to review it.'
+    : null
 }
 
 export function buildPublishConfirmation(

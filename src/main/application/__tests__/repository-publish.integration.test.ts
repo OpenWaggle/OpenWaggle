@@ -10,6 +10,7 @@ import {
   makeFakePublishBackend,
   makeFakePublishDriver,
   makeTempDir,
+  EXPECTED_ORIGIN,
   realPushBranch,
   routeCloneUrlToBare,
 } from './repository-publish.test-support'
@@ -139,6 +140,7 @@ describe('repository publish orchestration (real Git)', () => {
             name: 'widgets',
             visibility: 'private',
           },
+          expected: EXPECTED_ORIGIN,
         },
         backend,
         deps,
@@ -203,13 +205,16 @@ describe('repository publish orchestration (real Git)', () => {
     )
     expect(prepared).toMatchObject({
       status: 'confirm',
-      remoteName: 'origin',
-      branch: 'main',
+      expected: EXPECTED_ORIGIN,
       confirmation: { detail: expect.stringMatching(/Visibility: Public/u) },
     })
 
     const result = await Effect.runPromise(
-      runRepositoryPublishOperation({ action: 'confirm', request }, backend, deps),
+      runRepositoryPublishOperation(
+        { action: 'confirm', request, expected: EXPECTED_ORIGIN },
+        backend,
+        deps,
+      ),
     )
     expect(result).toEqual({
       status: 'published',

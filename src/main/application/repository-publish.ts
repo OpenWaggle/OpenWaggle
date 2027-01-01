@@ -4,6 +4,7 @@ import type {
   CreatedRepository,
   CreateRepositoryInput,
   RepositoryPublishHostOperation,
+  RepositoryPublishExpected,
   RepositoryPublishFailureCode,
   RepositoryPublishHostOperationResult,
   RepositoryPublishPrepareResult,
@@ -21,6 +22,8 @@ import { inspectPublish } from './repository-publish-inspect'
 import { cloneUrlIsOnHost, resolvePublishPushTarget } from './repository-publish-remote'
 import {
   buildPublishConfirmation,
+  publishDrift,
+  publishExpectation,
   type ValidatedPublishContext,
   validatePublishRequest,
 } from './repository-publish-validation'
@@ -83,8 +86,7 @@ async function preparePublish(
   const prepared: RepositoryPublishPrepareResult = {
     status: 'confirm',
     confirmation: buildPublishConfirmation(request, validated),
-    remoteName: validated.remoteName,
-    branch: validated.branch,
+    expected: publishExpectation(validated),
   }
   return prepared
 }
@@ -94,16 +96,20 @@ type PartialFailure = Extract<RepositoryPublishResult, { readonly status: 'parti
 function partialFailure(
   created: CreatedRepository,
   validated: ValidatedPublishContext,
-  details: Pick<PartialFailure, 'remoteAdded' | 'stage' | 'message'>,
+  details: Pick<PartialFailure, 'remoteAdded' | 'stage' | 'message'> & {
+    /** Only a URL that passed the host check: the result offers it as a command to run. */
+    readonly cloneUrl?: string | null
+  },
 ) {
+  const { cloneUrl = created.cloneUrl, ...rest } = details
   const partial: RepositoryPublishResult = {
     status: 'partial-failure',
     repository: created.repository,
     webUrl: created.webUrl,
-    cloneUrl: created.cloneUrl,
+    cloneUrl,
     remoteName: validated.remoteName,
     branch: validated.branch,
-    ...details,
+    ...rest,
   }
   return partial
 }
@@ -126,7 +132,7 @@ function unusableCloneUrl(created: CreatedRepository, host: string) {
   }
   return cloneUrlIsOnHost(created.cloneUrl, host)
     ? null
-    : `${host} answered with a clone URL on another host, so OpenWaggle did not add it as a remote.`
+    : `${host} answered with a clone URL that is not a plain https URL on this host, so OpenWaggle did not add it as a remote.`
 }
 
 async function pushToChosenRemote(
@@ -150,6 +156,7 @@ async function pushToChosenRemote(
 
 function confirmPublish(
   request: RepositoryPublishRequest,
+  expected: RepositoryPublishExpected,
   backend: ChangeRequestPageBackend,
   deps: RepositoryPublishDeps,
 ) {
@@ -164,6 +171,11 @@ function confirmPublish(
         message: validated.message,
       }
       return failure
+    }
+    const drift = publishDrift(expected, validated)
+    if (drift !== null) {
+      const changed: RepositoryPublishResult = { status: 'failed', code: 'changed', message: drift }
+      return changed
     }
     const createInput: CreateRepositoryInput = {
       owner: validated.owner.login,
@@ -198,6 +210,7 @@ function confirmPublish(
       return partialFailure(created, validated, {
         remoteAdded: false,
         stage: 'remote-add',
+        cloneUrl: null,
         message: unusable ?? 'The host answered with no clone URL.',
       })
     }
@@ -258,6 +271,8 @@ export function runRepositoryPublishOperation(
     .with('prepare', (prepare) =>
       Effect.promise(() => preparePublish(prepare.request, backend, resolvedDeps)),
     )
-    .with('confirm', (confirm) => confirmPublish(confirm.request, backend, resolvedDeps))
+    .with('confirm', (confirm) =>
+      confirmPublish(confirm.request, confirm.expected, backend, resolvedDeps),
+    )
     .exhaustive()
 }

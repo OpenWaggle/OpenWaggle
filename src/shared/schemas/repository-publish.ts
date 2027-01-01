@@ -45,6 +45,13 @@ export const repositoryPublishRequestSchema = Schema.Struct({
   ),
 )
 
+const repositoryPublishExpectedSchema = Schema.Struct({
+  remoteName: nonEmptyBoundedText(MAX_HOST_LENGTH),
+  branch: nonEmptyBoundedText(MAX_PATH_LENGTH),
+  owner: nonEmptyBoundedText(MAX_OWNER_LENGTH),
+  upstream: Schema.NullOr(nonEmptyBoundedText(MAX_PATH_LENGTH)),
+})
+
 export const repositoryPublishHostOperationSchema = Schema.Union([
   Schema.Struct({
     action: Schema.Literal('inspect'),
@@ -58,5 +65,6 @@ export const repositoryPublishHostOperationSchema = Schema.Union([
   Schema.Struct({
     action: Schema.Literal('confirm'),
     request: repositoryPublishRequestSchema,
+    expected: repositoryPublishExpectedSchema,
   }),
 ])

@@ -8,6 +8,7 @@ import {
   makeFakePublishBackend,
   makeFakePublishDriver,
   makeTempDir,
+  EXPECTED_ORIGIN,
 } from './repository-publish.test-support'
 
 const tempDirs: string[] = []
@@ -70,6 +71,7 @@ describe('repository publish partial failures (real Git)', () => {
             name: 'widgets',
             visibility: 'private',
           },
+          expected: EXPECTED_ORIGIN,
         },
         backend,
         deps,
@@ -142,6 +144,7 @@ describe('repository publish partial failures (real Git)', () => {
             name: 'widgets',
             visibility: 'private',
           },
+          expected: EXPECTED_ORIGIN,
         },
         backend,
         deps,
@@ -208,6 +211,7 @@ describe('repository publish partial failures (real Git)', () => {
             name: 'widgets',
             visibility: 'private',
           },
+          expected: EXPECTED_ORIGIN,
         },
         backend,
         deps,

@@ -6,6 +6,7 @@ import { runGit } from '../../adapters/git/run-git'
 import { type RepositoryPublishDeps, runRepositoryPublishOperation } from '../repository-publish'
 import {
   creatingDriver,
+  EXPECTED_ORIGIN,
   initLocalGitRepo,
   makeFakePublishBackend,
   makeFakePublishDriver,
@@ -47,7 +48,11 @@ function run(
   backend: ReturnType<typeof makeFakePublishBackend>,
   req: RepositoryPublishRequest,
 ) {
-  return Effect.runPromise(runRepositoryPublishOperation({ action, request: req }, backend, deps))
+  const operation =
+    action === 'prepare'
+      ? ({ action, request: req } as const)
+      : ({ action, request: req, expected: EXPECTED_ORIGIN } as const)
+  return Effect.runPromise(runRepositoryPublishOperation(operation, backend, deps))
 }
 
 async function repoWithCommit() {
@@ -124,7 +129,7 @@ describe('repository publish confirmation trust boundary (real Git)', () => {
 
     expect(prepared).toMatchObject({
       status: 'confirm',
-      remoteName: 'github',
+      expected: { remoteName: 'github', upstream: 'origin/main' },
       confirmation: { detail: expect.stringContaining('Upstream: stays origin/main') },
     })
   })
@@ -200,9 +205,51 @@ describe('repository publish when the host answers oddly (real Git)', () => {
       status: 'partial-failure',
       stage: 'remote-add',
       remoteAdded: false,
-      message: expect.stringContaining('another host'),
+      message: expect.stringContaining('not a plain https URL'),
+      // The host's URL is not offered to the person as a command to run.
+      cloneUrl: null,
     })
     expect((await runGit(repo, ['remote'])).stdout.trim()).toBe('')
     expect(pushBranch).not.toHaveBeenCalled()
+  })
+
+  it('adds no remote when the clone URL carries credentials', async () => {
+    const repo = await repoWithCommit()
+
+    const result = await run(
+      'confirm',
+      githubBackend('https://mona:secret@github.com/mona/widgets.git'),
+      request(repo),
+    )
+
+    expect(result).toMatchObject({ status: 'partial-failure', remoteAdded: false, cloneUrl: null })
+    expect((await runGit(repo, ['remote'])).stdout.trim()).toBe('')
+  })
+})
+
+describe('repository publish confirm against what prepare showed (real Git)', () => {
+  it('refuses when an origin remote appeared after the confirmation and creates nothing', async () => {
+    const repo = await repoWithCommit()
+    const backend = githubBackend(GITHUB_URL)
+    const prepared = await run('prepare', backend, request(repo))
+    expect(prepared).toMatchObject({ status: 'confirm', expected: EXPECTED_ORIGIN })
+    await runGit(repo, ['remote', 'add', 'origin', '/nowhere.git'])
+
+    const result = await run('confirm', backend, request(repo))
+
+    expect(result).toMatchObject({ status: 'failed', code: 'changed' })
+    expect((await runGit(repo, ['remote'])).stdout.trim()).toBe('origin')
+    expect(pushBranch).not.toHaveBeenCalled()
+  })
+
+  it('refuses when the branch changed after the confirmation', async () => {
+    const repo = await repoWithCommit()
+    const backend = githubBackend(GITHUB_URL)
+    await runGit(repo, ['switch', '-c', 'feature'])
+
+    const result = await run('confirm', backend, request(repo))
+
+    expect(result).toMatchObject({ status: 'failed', code: 'changed' })
+    expect((await runGit(repo, ['remote'])).stdout.trim()).toBe('')
   })
 })

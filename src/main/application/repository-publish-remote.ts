@@ -22,7 +22,13 @@ export async function isValidRemoteName(projectPath: string, name: string) {
 export function cloneUrlIsOnHost(cloneUrl: string, host: string) {
   if (!URL.canParse(cloneUrl)) return false
   const url = new URL(cloneUrl)
-  return url.protocol === 'https:' && url.host.toLowerCase() === sourceControlHostKey(host)
+  // A URL with credentials would be stored in the repository's config and sent to the host.
+  return (
+    url.protocol === 'https:' &&
+    url.username === '' &&
+    url.password === '' &&
+    url.host.toLowerCase() === sourceControlHostKey(host)
+  )
 }
 
 /** The upstream the branch has now as `remote/branch`, or null: a publish leaves an existing one alone. */

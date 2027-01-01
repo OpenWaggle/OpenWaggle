@@ -122,7 +122,7 @@ function publishEffect(
     }
     const confirmed = yield* Effect.promise(() =>
       invokeConfiguredHostUi('source-control:repository-publish', [
-        { action: 'confirm', request: operation.request },
+        { action: 'confirm', request: operation.request, expected: candidate.expected },
       ]),
     )
     if (!confirmed.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())

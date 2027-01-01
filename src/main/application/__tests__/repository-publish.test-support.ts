@@ -5,7 +5,11 @@ import {
   type ChangeRequestOutcome,
   NO_CHANGE_REQUEST_CAPABILITIES,
 } from '@shared/types/change-request-driver'
-import type { CreatedRepository, RepositoryOwner } from '@shared/types/repository-publish'
+import type {
+  CreatedRepository,
+  RepositoryOwner,
+  RepositoryPublishExpected,
+} from '@shared/types/repository-publish'
 import { vi } from 'vitest'
 import { runGit } from '../../adapters/git/run-git'
 import { pushCurrentBranch } from '../../services/git/push-service'
@@ -162,4 +166,12 @@ export function creatingDriver(input: {
       },
     }),
   })
+}
+
+/** What `prepare` answers for a personal `mona` account publishing `main` to a repository with no remote. */
+export const EXPECTED_ORIGIN: RepositoryPublishExpected = {
+  remoteName: 'origin',
+  branch: 'main',
+  owner: 'mona',
+  upstream: null,
 }

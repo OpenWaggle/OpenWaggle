@@ -113,6 +113,8 @@ export type RepositoryPublishFailureCode =
   | 'already-exists'
   | 'rate-limited'
   | 'rejected'
+  /** The remote, branch, owner or upstream differs from what the confirmation showed. */
+  | 'changed'
   | 'unknown'
 
 /** Text shown in the main-process native confirmation dialog before creating and pushing. */
@@ -123,13 +125,25 @@ export interface RepositoryPublishConfirmation {
   readonly confirmLabel: string
 }
 
+/**
+ * What the confirmation showed and the person agreed to. `confirm` sends it back and the Host
+ * refuses when it would now do something else (a remote named `origin` added meanwhile).
+ */
+export interface RepositoryPublishExpected {
+  readonly remoteName: string
+  readonly branch: string
+  /** The resolved owner login the repository is created under. */
+  readonly owner: string
+  /** The branch's upstream as `remote/branch` that the push leaves alone, or null when it has none. */
+  readonly upstream: string | null
+}
+
 /** Host answer to `prepare`: either a confirmation prompt to show the person or a refusal. */
 export type RepositoryPublishPrepareResult =
   | {
       readonly status: 'confirm'
       readonly confirmation: RepositoryPublishConfirmation
-      readonly remoteName: string
-      readonly branch: string
+      readonly expected: RepositoryPublishExpected
     }
   | {
       readonly status: 'refused'
@@ -185,6 +199,7 @@ export type RepositoryPublishHostOperation =
   | {
       readonly action: 'confirm'
       readonly request: RepositoryPublishRequest
+      readonly expected: RepositoryPublishExpected
     }
 
 export type RepositoryPublishHostOperationResult =

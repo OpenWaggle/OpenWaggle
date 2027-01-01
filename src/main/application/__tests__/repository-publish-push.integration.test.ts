@@ -1,5 +1,6 @@
 import { rm, writeFile } from 'node:fs/promises'
 import path from 'node:path'
+import type { RepositoryPublishRequest } from '@shared/types/repository-publish'
 import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it } from 'vitest'
 import { runGit } from '../../adapters/git/run-git'
@@ -40,6 +41,24 @@ async function commit(repo: string, file: string) {
   return git(repo, 'rev-parse', 'HEAD')
 }
 
+/** The two calls the main process makes: `confirm` carries what `prepare` showed. */
+async function prepareThenConfirm(
+  backend: ReturnType<typeof makeFakePublishBackend>,
+  request: RepositoryPublishRequest,
+) {
+  const prepared = await Effect.runPromise(
+    runRepositoryPublishOperation({ action: 'prepare', request }, backend, deps),
+  )
+  if (!('expected' in prepared)) throw new Error('The publish was refused before confirmation.')
+  return Effect.runPromise(
+    runRepositoryPublishOperation(
+      { action: 'confirm', request, expected: prepared.expected },
+      backend,
+      deps,
+    ),
+  )
+}
+
 function publish(
   repo: string,
   provider: 'github' | 'gitlab' | 'tanstack-source',
@@ -60,9 +79,7 @@ function publish(
     name: 'widgets',
     visibility: 'private' as const,
   }
-  return routeCloneUrlToBare(repo, cloneUrl, bare).then(() =>
-    Effect.runPromise(runRepositoryPublishOperation({ action: 'confirm', request }, backend, deps)),
-  )
+  return routeCloneUrlToBare(repo, cloneUrl, bare).then(() => prepareThenConfirm(backend, request))
 }
 
 /* The push must land on the host the person chose, whatever the branch's own push config says. */
