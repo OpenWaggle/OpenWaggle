@@ -86,6 +86,24 @@ describe('discoverChangeRequestTemplatesAndConventions — templates', () => {
     )
   })
 
+  it('collects a template from each of .github, docs and the root, and only the first is the default', async () => {
+    const repo = await createRepoFixture({
+      '.github/pull_request_template.md': '## From .github',
+      'docs/pull_request_template.md': '## From docs',
+      'pull_request_template.md': '## From root',
+    })
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(
+      result.templates.map(({ name, path, isDefault }) => ({ name, path, isDefault })),
+    ).toEqual([
+      { name: 'Default', path: '.github/pull_request_template.md', isDefault: true },
+      { name: 'Default (docs)', path: 'docs/pull_request_template.md', isDefault: undefined },
+      { name: 'Default (root)', path: 'pull_request_template.md', isDefault: undefined },
+    ])
+  })
+
   it('discovers GitLab merge request templates with Default.md first', async () => {
     const repo = await createRepoFixture({
       '.gitlab/merge_request_templates/Release.md': '## Release',
