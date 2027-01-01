@@ -34,6 +34,9 @@ const COMMITLINT_CONFIG_NAMES = [
 ] as const
 
 const CONVENTIONAL_COMMIT_MENTION = /\bconventional commits?\b/i
+/** A negation earlier on the same line as the mention ("do not use Conventional Commits"). */
+const NEGATED_CONVENTIONAL_COMMIT_MENTION =
+  /\b(?:not|never|no|don't|doesn't|without|avoid)\b[^\n]*\bconventional commits?\b/i
 const HUSKY_CONVENTIONAL_SIGNAL =
   /\b(?:conventional[- ]commits?|commitlint|check-conventional-commits)\b|\bfeat\|fix\b/i
 const SCRIPT_CONVENTIONAL_NAME = /^check-conventional-commits(?:\.[a-z0-9]+)?$/i
@@ -98,6 +101,16 @@ function compactGuidanceText(raw: string) {
   const lastSpace = sliced.lastIndexOf(' ')
   const cutAt = lastSpace > MIN_WORD_BOUNDARY_CHARS ? lastSpace : MAX_SUMMARY_CHARS
   return `${sliced.slice(0, cutAt).trimEnd()}…`
+}
+
+/** Whether a document asks for Conventional Commits on some line that does not negate it. */
+function requiresConventionalCommits(text: string) {
+  return text
+    .split(/\r?\n/u)
+    .some(
+      (line) =>
+        CONVENTIONAL_COMMIT_MENTION.test(line) && !NEGATED_CONVENTIONAL_COMMIT_MENTION.test(line),
+    )
 }
 
 /** Extracts concise PR/commit guidance from a Markdown document, or null when none applies. */
@@ -209,7 +222,7 @@ export async function discoverWritingConventions(rootReal: string) {
   const docs = [contributing, agents].filter((file) => file !== null)
 
   for (const doc of docs) {
-    if (titleStyleSource === null && CONVENTIONAL_COMMIT_MENTION.test(doc.text)) {
+    if (titleStyleSource === null && requiresConventionalCommits(doc.text)) {
       titleStyleSource = doc.path
     }
     if (guidance.length >= MAX_GUIDANCE_NOTES) continue

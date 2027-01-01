@@ -201,6 +201,33 @@ describe('discoverChangeRequestTemplatesAndConventions — writing conventions',
     })
   })
 
+  it.each([
+    ['do not use Conventional Commits here', false],
+    ["We don't follow Conventional Commits.", false],
+    ['Never use Conventional Commits for titles.', false],
+    ['Use Conventional Commits, not free-form titles.', true],
+    ['Use Conventional Commits for PR titles.', true],
+  ])('reads "%s" as a Conventional Commits rule: %s', async (line, expected) => {
+    const repo = await createRepoFixture({ 'CONTRIBUTING.md': `## Pull Requests\n\n${line}\n` })
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(result.writingConventions?.titleStyle).toBe(
+      expected ? 'conventional-commits' : undefined,
+    )
+  })
+
+  it('counts a later line that asks for Conventional Commits after one that negates it', async () => {
+    const repo = await createRepoFixture({
+      'AGENTS.md':
+        'Do not use Conventional Commits in branch names.\nUse Conventional Commits for PR titles.\n',
+    })
+
+    const result = await discoverChangeRequestTemplatesAndConventions(repo, 'github')
+
+    expect(result.writingConventions?.titleStyleSource).toBe('AGENTS.md')
+  })
+
   it('extracts bounded PR guidance from CONTRIBUTING.md and AGENTS.md', async () => {
     const repo = await createRepoFixture({
       '.github/CONTRIBUTING.md': [
