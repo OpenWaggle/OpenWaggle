@@ -8,7 +8,8 @@ import { parseRemoteLocation, type RemoteLocation } from '../source-control/remo
  * (`ssh://[user@]host[:port]/owner/repo[.git]`), and SCP-style SSH remotes
  * (`[user@]host:owner/repo[.git]`) on GitHub, GitLab, TanStack Source, or any unknown Git host.
  * Refuses local paths, `file://`, `ext::` / remote-helper URLs, `http://`, `git://`, leading `-`
- * option flags, control characters, whitespace, path traversal (`..`), and embedded credentials.
+ * option flags, control characters, whitespace, backslashes, path traversal (`..`), and embedded
+ * credentials. The URL handed to Git is rebuilt from the parsed parts, never the pasted text.
  */
 
 const MAX_URL_LENGTH = 2048
@@ -56,12 +57,17 @@ function isSafeSegment(segment: string) {
   return !hasControlCharacter(segment)
 }
 
-/** `new URL` resolves `/a/../b` to `/b`, so dot segments are refused in the text the person typed. */
+const DOT_SEGMENT = /^(?:\.|%2e){1,2}$/iu
+
+/**
+ * `new URL` resolves `/a/../b` and `/a/%2e%2e/b` to `/b`, so dot segments, written or percent-
+ * encoded, are refused in the text the person typed.
+ */
 function hasDotSegment(authorityAndPath: string) {
   return authorityAndPath
     .split('/')
     .slice(1)
-    .some((segment) => segment === '.' || segment === '..')
+    .some((segment) => DOT_SEGMENT.test(segment))
 }
 
 function decodePathSafe(pathname: string) {
@@ -99,11 +105,25 @@ function splitAndValidatePath(rawPath: string) {
     ownerSegments.length === 1 && (ownerSegments[0]?.startsWith('@') ?? false)
   const ownerRaw = ownerSegments.join('/').replace(/^@/u, '')
   const owner = ownerRaw.length > 0 ? ownerRaw : null
-  return { ok: true as const, owner, repositoryName, hasAtOwnerPrefix }
+  return { ok: true as const, owner, repositoryName, hasAtOwnerPrefix, segments: rawSegments }
+}
+
+/** A path segment as a URL writes it; `@` stays, as TanStack Source's `/@owner/repo.git` needs. */
+function encodeSegment(segment: string) {
+  return encodeURIComponent(segment).replace(/%40/gu, '@')
+}
+
+/** `ssh://user@host` with a user name that cannot pass for an ssh option once decoded. */
+function safeSshUser(username: string) {
+  try {
+    return !decodeURIComponent(username).startsWith('-')
+  } catch {
+    return false
+  }
 }
 
 function buildParsedResult(input: {
-  readonly trimmed: string
+  readonly rebuiltUrl: string
   readonly transport: 'https' | 'ssh'
   readonly host: string
   readonly webAuthority: string
@@ -111,14 +131,14 @@ function buildParsedResult(input: {
   readonly repositoryName: string
   readonly hasAtOwnerPrefix: boolean
 }) {
-  const remoteLocation = parseRemoteLocation(input.trimmed)
+  const remoteLocation = parseRemoteLocation(input.rebuiltUrl)
   const owner = remoteLocation?.owner ?? input.owner
   const repositoryName = remoteLocation?.repository ?? input.repositoryName
   const displayName =
     owner !== null ? `${owner}/${repositoryName}` : `${input.host}/${repositoryName}`
   const okResult: ParseCloneUrlResult = {
     ok: true,
-    normalizedUrl: input.trimmed.replace(/\/+$/u, ''),
+    normalizedUrl: input.rebuiltUrl,
     transport: input.transport,
     host: input.host,
     webAuthority: input.webAuthority,
@@ -138,11 +158,22 @@ function validateParsedUrlFields(parsed: URL, transport: 'https' | 'ssh') {
   if (transport === 'ssh' && parsed.password !== '') {
     return 'Remove embedded passwords from the SSH URL before cloning.'
   }
+  if (transport === 'ssh' && !safeSshUser(parsed.username)) {
+    return 'The SSH user name cannot start with "-".'
+  }
   if (parsed.search !== '' || parsed.hash !== '') {
     return 'Remove query parameters or fragments from the clone URL.'
   }
   if (!parsed.hostname) return 'Clone URL must include a hostname.'
   return null
+}
+
+function parseUrlOrNull(text: string) {
+  try {
+    return new URL(text)
+  } catch {
+    return null
+  }
 }
 
 function parseSchemeUrl(trimmed: string, scheme: string) {
@@ -156,12 +187,8 @@ function parseSchemeUrl(trimmed: string, scheme: string) {
   if (hasDotSegment(trimmed.slice(scheme.length + '://'.length))) {
     return fail('Clone URL contains an invalid or unsafe path segment.')
   }
-  let parsed: URL
-  try {
-    parsed = new URL(trimmed)
-  } catch {
-    return fail('Enter a valid HTTPS or SSH Git repository URL.')
-  }
+  const parsed = parseUrlOrNull(trimmed)
+  if (parsed === null) return fail('Enter a valid HTTPS or SSH Git repository URL.')
   const fieldError = validateParsedUrlFields(parsed, lowerScheme)
   if (fieldError !== null) return fail(fieldError)
   const host = sourceControlHostKey(parsed.hostname)
@@ -173,7 +200,17 @@ function parseSchemeUrl(trimmed: string, scheme: string) {
   if (decoded === null) return fail('Clone URL contains malformed percent-encoding.')
   const pathParts = splitAndValidatePath(decoded)
   if (!pathParts.ok) return fail(pathParts.reason)
-  return buildParsedResult({ trimmed, transport: lowerScheme, host, webAuthority, ...pathParts })
+  const { segments, ...rest } = pathParts
+  const user = lowerScheme === 'ssh' && parsed.username !== '' ? `${parsed.username}@` : ''
+  const port = parsed.port === '' ? '' : `:${parsed.port}`
+  const path = segments.map(encodeSegment).join('/')
+  return buildParsedResult({
+    rebuiltUrl: `${lowerScheme}://${user}${host}${port}/${path}`,
+    transport: lowerScheme,
+    host,
+    webAuthority,
+    ...rest,
+  })
 }
 
 function validateScpGroups(user: string | undefined, host: string, path: string) {
@@ -202,7 +239,15 @@ function parseScpUrl(trimmed: string) {
   if (!isSourceControlHostName(host)) return fail('Clone URL must use a valid hostname.')
   const pathParts = splitAndValidatePath(rawPath)
   if (!pathParts.ok) return fail(pathParts.reason)
-  return buildParsedResult({ trimmed, transport: 'ssh', host, webAuthority: host, ...pathParts })
+  const { segments, ...rest } = pathParts
+  const user = groups?.user === undefined ? '' : `${groups.user}@`
+  return buildParsedResult({
+    rebuiltUrl: `${user}${host}:${segments.join('/')}`,
+    transport: 'ssh',
+    host,
+    webAuthority: host,
+    ...rest,
+  })
 }
 
 /** Validates and parses a user-pasted HTTPS or SSH Git clone URL. */
@@ -214,6 +259,7 @@ export function parseCloneUrl(rawUrl: string) {
   if (hasControlCharacter(trimmed) || WHITESPACE_PATTERN.test(trimmed)) {
     return fail('Clone URL cannot contain spaces or control characters.')
   }
+  if (trimmed.includes('\\')) return fail('Clone URL cannot contain backslashes.')
   if (HELPER_PREFIX.test(trimmed)) {
     return fail('Git remote helper URLs (such as ext::) are not allowed.')
   }
