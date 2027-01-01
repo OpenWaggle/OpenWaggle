@@ -37,7 +37,25 @@ interface CompletedKeyed<T> {
   readonly value: T
 }
 
-/** Inspects a pasted URL (and the destination, once a folder name is known) after a short pause. */
+/** What the URL tab shows of the Host's answer: the URL's own facts, and the folder check if any. */
+function withCurrentDestination(
+  parsed: InspectCloneUrlResult | null,
+  destination: CompletedKeyed<InspectCloneDestinationResult | undefined> | null,
+  destinationKey: string,
+) {
+  if (parsed === null || !parsed.ok) return parsed
+  const { destination: _asked, ...facts } = parsed
+  const current = destination?.key === destinationKey ? destination.value : undefined
+  const inspection: InspectCloneUrlResult =
+    current === undefined ? facts : { ...facts, destination: current }
+  return inspection
+}
+
+/**
+ * Inspects a pasted URL after a short pause, then the destination folder once the folder name is
+ * known: the person's own, else the repository's name from the URL's first answer. The URL's facts
+ * stay while the folder is checked again, so a folder edit never hides the repository.
+ */
 export function useUrlInspection(input: {
   readonly active: boolean
   readonly urlInput: string
@@ -46,43 +64,50 @@ export function useUrlInspection(input: {
 }) {
   const { active, urlInput, parentDirectory, folderName } = input
   const [completed, setCompleted] = useState<CompletedKeyed<InspectCloneUrlResult> | null>(null)
+  const [destination, setDestination] = useState<CompletedKeyed<
+    InspectCloneDestinationResult | undefined
+  > | null>(null)
   const trimmedUrl = urlInput.trim()
-  const inspectKey =
-    trimmedUrl.length === 0 ? null : `${trimmedUrl}\u0000${parentDirectory}\u0000${folderName}`
+  const parsed = completed?.key === trimmedUrl ? completed.value : null
+  const effectiveFolder = folderName.trim() || (parsed?.ok ? parsed.repositoryName : '')
+  const includeDestination =
+    effectiveFolder.length > 0 && clientDestinationIssue(parentDirectory, effectiveFolder) === null
+  const destinationKey = `${trimmedUrl}\u0000${parentDirectory}\u0000${effectiveFolder}`
 
   useEffect(() => {
-    if (!active || inspectKey === null) return
+    if (!active || trimmedUrl.length === 0) return
     let cancelled = false
-    const includeDestination =
-      clientDestinationIssue(parentDirectory, folderName) === null && folderName.trim().length > 0
     const timer = window.setTimeout(() => {
       api
         .repositoryClone({
           action: 'inspect-url',
           url: trimmedUrl,
-          ...(includeDestination ? { parentDirectory, folderName } : {}),
+          ...(includeDestination ? { parentDirectory, folderName: effectiveFolder } : {}),
         })
         .then((raw) => {
           if (cancelled) return
           const value: InspectCloneUrlResult = isInspectUrlResult(raw)
             ? raw
             : { ok: false, reason: 'OpenWaggle could not parse this repository URL.' }
-          setCompleted({ key: inspectKey, value })
+          setCompleted({ key: trimmedUrl, value })
+          if (value.ok && includeDestination) {
+            setDestination({ key: destinationKey, value: value.destination })
+          }
         })
         .catch((cause: unknown) => {
           if (cancelled) return
           const reason = ipcFailureMessage(cause, 'Could not inspect this repository URL.')
-          setCompleted({ key: inspectKey, value: { ok: false, reason } })
+          setCompleted({ key: trimmedUrl, value: { ok: false, reason } })
         })
     }, INSPECT_DEBOUNCE_MS)
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [active, folderName, inspectKey, parentDirectory, trimmedUrl])
+  }, [active, destinationKey, effectiveFolder, includeDestination, parentDirectory, trimmedUrl])
 
-  const inspection = inspectKey !== null && completed?.key === inspectKey ? completed.value : null
-  const inspecting = active && inspectKey !== null && inspection === null
+  const inspection = withCurrentDestination(parsed, destination, destinationKey)
+  const inspecting = active && trimmedUrl.length > 0 && parsed === null
   return { inspection, inspecting }
 }
 
