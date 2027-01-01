@@ -112,6 +112,7 @@ export const FIRST_LOAD_SHARED_MODULES: readonly string[] = [
     'features/settings/lib/right-panel-surface-shortcuts',
     'features/settings/state/appearance-preferences-actions',
     'features/settings/state/browser-preferences-actions',
+    'features/settings/state/favorite-project-preferences-actions',
     'features/settings/state/index',
     'features/settings/state/memory-preferences-actions',
     'features/settings/state/pi-session-continuation-preferences-actions',
