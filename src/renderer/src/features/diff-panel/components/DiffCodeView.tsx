@@ -9,6 +9,7 @@ import {
   type DiffFileNavigation,
   usePreparedDiffFileNavigation,
 } from '@/features/diff-panel/hooks/usePreparedDiffFileNavigation'
+import { useForwardedHunkActions } from '@/features/diff-panel/hooks/useForwardedHunkActions'
 import { useProgressiveCodeViewItems } from '@/features/diff-panel/hooks/useProgressiveCodeViewItems'
 import { uncountedSidesKey } from '@/features/diff-panel/lib/card-header-counts'
 import {
@@ -112,6 +113,21 @@ interface DiffCodeViewProps {
 
 const CODE_VIEW_LAYOUT = { paddingTop: 10, paddingBottom: 10, gap: 10 } as const
 
+function hunkActionsVisualKey(
+  shownFiles: readonly GitFileDiff[],
+  hunkActions: LocalHunkActionHandlers | null | undefined,
+) {
+  if (!hunkActions) return ''
+  const disabled = hunkActions.disabledReason ?? ''
+  const perFile = shownFiles
+    .map(
+      (file) =>
+        `${file.path}:${hunkActions.canStageFile(file.path) ? '1' : '0'}${hunkActions.canUnstageFile(file.path) ? '1' : '0'}${hunkActions.canRevertFile(file.path) ? '1' : '0'}`,
+    )
+    .join('|')
+  return `${disabled}#${perFile}`
+}
+
 function useDiffCodeViewOptions(
   viewOptions: DiffViewOptions,
   shownFiles: readonly GitFileDiff[],
@@ -120,19 +136,34 @@ function useDiffCodeViewOptions(
   fileHeaders: boolean,
 ) {
   const uncountedKey = uncountedSidesKey(shownFiles)
-  const hunkActions = cardControls?.hunkActions
+  const hunkActions = cardControls?.hunkActions ?? null
+  const forwardedHunkActions = useForwardedHunkActions(hunkActions)
+  const hunkKey = hunkActionsVisualKey(shownFiles, hunkActions)
+  const { syntaxTheme, diffView, wrapLines } = viewOptions
+
   return useMemo(
     () => ({
-      theme: viewOptions.syntaxTheme,
-      diffStyle: viewOptions.diffView,
-      overflow: viewOptions.wrapLines ? ('wrap' as const) : ('scroll' as const),
+      theme: syntaxTheme,
+      diffStyle: diffView,
+      overflow: wrapLines ? ('wrap' as const) : ('scroll' as const),
       stickyHeaders: true,
       enableLineSelection: lineSelection,
       disableFileHeader: !fileHeaders,
       layout: CODE_VIEW_LAYOUT,
-      onPostRender: diffCardPostRenderer(uncountedKey, hunkActions),
+      // `hunkKey` is in the dependencies on purpose: it is what the cards' action buttons show, and
+      // a new options object is what makes Pierre draw them again.
+      onPostRender: diffCardPostRenderer(uncountedKey, forwardedHunkActions),
     }),
-    [viewOptions, uncountedKey, hunkActions, lineSelection, fileHeaders],
+    [
+      syntaxTheme,
+      diffView,
+      wrapLines,
+      uncountedKey,
+      forwardedHunkActions,
+      hunkKey,
+      lineSelection,
+      fileHeaders,
+    ],
   )
 }
 

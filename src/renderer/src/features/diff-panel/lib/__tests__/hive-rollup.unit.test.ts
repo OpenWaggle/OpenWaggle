@@ -2,7 +2,7 @@ import { SessionId, WorkingPath } from '@shared/types/brand'
 import type { LinkedChangeRequest } from '@shared/types/linked-change-request'
 import { describe, expect, it } from 'vitest'
 import type { HiveSession } from '@/queries/session-hive-contract'
-import { buildHiveRollupSources } from '../hive-rollup'
+import { applyLiveRunStateToSources, buildHiveRollupSources } from '../hive-rollup'
 
 type LatestRunStatus = NonNullable<HiveSession['latestRun']>['status']
 
@@ -192,5 +192,64 @@ describe('buildHiveRollupSources', () => {
       label: 'MR #22 · Change 22',
       changeRequest: draftFromArchived,
     })
+  })
+})
+
+describe('applyLiveRunStateToSources', () => {
+  const workers = [
+    makeWorker({ id: 'w-1', title: 'Auth worker', worktreePath: '/wt/w-1', runStatus: 'active' }),
+    makeWorker({
+      id: 'w-2',
+      title: 'Done worker',
+      worktreePath: '/wt/w-2',
+      runStatus: 'completed',
+    }),
+  ]
+  const sources = buildHiveRollupSources({
+    primarySessionId: SessionId('queen'),
+    primaryTitle: 'Queen',
+    primaryWorkingPath: WorkingPath('/repo'),
+    primaryBranch: 'main',
+    descendants: workers,
+    linkedChangeRequestsBySessionId: new Map(),
+  })
+
+  function runningByLabel(active: readonly string[]) {
+    const live = applyLiveRunStateToSources(
+      sources,
+      workers,
+      SessionId('queen'),
+      new Set(active.map((id) => SessionId(id))),
+    )
+    return Object.fromEntries(
+      live.map((source) => [
+        source.kind === 'local' ? source.label : 'remote',
+        source.kind === 'local' && source.hasRunningWorker,
+      ]),
+    )
+  }
+
+  it('flags a worker whose run started after the rollup loaded', () => {
+    expect(runningByLabel(['w-1', 'w-2'])).toEqual({
+      Queen: false,
+      'Auth worker': true,
+      'Done worker': true,
+    })
+  })
+
+  it('clears a worker whose run settled after the rollup loaded with it running', () => {
+    expect(runningByLabel([])).toEqual({ Queen: false, 'Auth worker': false, 'Done worker': false })
+  })
+
+  it('follows the Queen run and reuses unchanged sources', () => {
+    const live = applyLiveRunStateToSources(
+      sources,
+      workers,
+      SessionId('queen'),
+      new Set([SessionId('queen'), SessionId('w-1')]),
+    )
+
+    expect(live[0]).toMatchObject({ label: 'Queen', hasRunningWorker: true })
+    expect(live[1]).toBe(sources[1])
   })
 })

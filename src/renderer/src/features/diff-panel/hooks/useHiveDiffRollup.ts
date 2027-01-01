@@ -239,20 +239,22 @@ export function useHiveDiffRollup(input: {
           })
         if (isStale()) return
         const preferredBaseRef = primaryChangeRequest?.snapshot?.baseRef ?? null
+        const hasExtra = enabled && extraSources.length > 0
         setState((prev) => ({
           sessionId,
           descendants,
           data: {
             sources,
-            // Retain existing extra groups during in-place refreshes so the active view does not snap back.
-            extraGroups: prev.sessionId === sessionId ? prev.data.extraGroups : [],
+            // Retain existing extra groups only when refreshed extra sources still exist; clear
+            // immediately when the last Worker is archived or the last PR/MR is closed/merged.
+            extraGroups: hasExtra && prev.sessionId === sessionId ? prev.data.extraGroups : [],
             workerStatusByPath,
             primaryChangeRequest,
             preferredBaseRef,
-            isLoadingExtra: enabled && extraSources.length > 0,
+            isLoadingExtra: hasExtra,
           },
         }))
-        if (!enabled || extraSources.length === 0) return
+        if (!hasExtra) return
         const loadedGroups = await Promise.all(extraSources.map(loadExtraSourceGroup))
         if (isStale()) return
         setState({

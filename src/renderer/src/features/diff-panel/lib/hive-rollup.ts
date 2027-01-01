@@ -240,7 +240,9 @@ export function applyLiveRunStateToSources(
     const liveRunning =
       (source.isPrimary && primaryActive) ||
       runningPaths.some((path) => isSameWorkingTree(path, source.workingPath))
-    return liveRunning && !source.hasRunningWorker ? { ...source, hasRunningWorker: true } : source
+    return liveRunning === source.hasRunningWorker
+      ? source
+      : { ...source, hasRunningWorker: liveRunning }
   })
 }
 

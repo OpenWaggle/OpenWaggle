@@ -29,15 +29,31 @@ export interface DiffReviewBodyViewControls {
   readonly collapseGeneration: { readonly collapsed: boolean; readonly id: number } | null
 }
 
+function useScopedValue<T>(scopeKey: string, initial: T) {
+  const [entry, setEntry] = useState<{ readonly key: string; readonly value: T }>({
+    key: scopeKey,
+    value: initial,
+  })
+  const value = entry.key === scopeKey ? entry.value : initial
+  const update = (change: (prev: T) => T) =>
+    setEntry((current) => ({
+      key: scopeKey,
+      value: change(current.key === scopeKey ? current.value : initial),
+    }))
+  const setValue = (next: T) => setEntry({ key: scopeKey, value: next })
+  return [value, setValue, update] as const
+}
+
 function useFileCollapseState(
+  contentKey: string,
   files: readonly GitFileDiff[],
   viewedStatusOf: (filePath: string) => 'unviewed' | 'viewed' | 'changed',
   collapseGeneration: { readonly collapsed: boolean; readonly id: number } | null,
 ) {
-  const [manualCollapsed, setManualCollapsed] = useState<ReadonlyMap<string, boolean>>(
-    () => new Map(),
-  )
-  const [appliedGenId, setAppliedGenId] = useState<number>(0)
+  const [manualCollapsed, setManualCollapsed, updateManualCollapsed] = useScopedValue<
+    ReadonlyMap<string, boolean>
+  >(contentKey, new Map())
+  const [appliedGenId, setAppliedGenId] = useScopedValue<number>(contentKey, 0)
 
   if (collapseGeneration !== null && collapseGeneration.id !== appliedGenId) {
     setAppliedGenId(collapseGeneration.id)
@@ -62,11 +78,13 @@ function useFileCollapseState(
   }, [files, manualCollapsed, viewedStatusOf, autoCollapse])
 
   const toggleFileCollapse = (filePath: string) => {
-    setManualCollapsed((current) => new Map(current).set(filePath, !collapsedPaths.has(filePath)))
+    updateManualCollapsed((current) =>
+      new Map(current).set(filePath, !collapsedPaths.has(filePath)),
+    )
   }
 
   const setFileCollapsed = (filePath: string, collapsed: boolean) => {
-    setManualCollapsed((current) => new Map(current).set(filePath, collapsed))
+    updateManualCollapsed((current) => new Map(current).set(filePath, collapsed))
   }
 
   return { collapsedPaths, toggleFileCollapse, setFileCollapsed }
@@ -86,10 +104,16 @@ export function useDiffReviewBodyModel(input: {
 }) {
   const { files, contentKey, viewControls, remoteThreads, changeRequestNoun, changeRequestUrl } =
     input
-  const [filterQuery, setFilterQuery] = useState('')
-  const [selectedSinglePath, setSelectedSinglePath] = useState<string | null>(null)
-  const [unresolvedCursor, setUnresolvedCursor] = useState(0)
-  const [lineScrollTarget, setLineScrollTarget] = useState<DiffLineScrollTarget | null>(null)
+  const [filterQuery, setFilterQuery] = useScopedValue(contentKey, '')
+  const [selectedSinglePath, setSelectedSinglePath] = useScopedValue<string | null>(
+    contentKey,
+    null,
+  )
+  const [unresolvedCursor, setUnresolvedCursor] = useScopedValue(contentKey, 0)
+  const [lineScrollTarget, , updateLineScrollTarget] = useScopedValue<DiffLineScrollTarget | null>(
+    contentKey,
+    null,
+  )
 
   const viewedEntries = useLocalViewedFilesStore((state) => state.entries)
   const setLocalViewed = useLocalViewedFilesStore((state) => state.setViewed)
@@ -117,6 +141,7 @@ export function useDiffReviewBodyModel(input: {
 
   const viewedCount = files.filter((file) => viewedStatusOf(file.path) === 'viewed').length
   const collapse = useFileCollapseState(
+    contentKey,
     filteredFiles,
     viewedStatusOf,
     viewControls?.collapseGeneration ?? null,
@@ -169,7 +194,7 @@ export function useDiffReviewBodyModel(input: {
     if (!target || target.path === null || target.line === null) return
     setSelectedSinglePath(target.path)
     collapse.setFileCollapsed(target.path, false)
-    setLineScrollTarget((current) => ({
+    updateLineScrollTarget((current) => ({
       filePath: target.path ?? '',
       lineNumber: target.line ?? 1,
       requestId: (current?.requestId ?? 0) + 1,
