@@ -2,7 +2,7 @@ import { match } from '@openwaggle/ts-match'
 import { CircleDot, GitPullRequest, type LucideIcon } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
-import { formatShortcutBinding } from '@/shared/lib/shortcut-display'
+import { formatAriaShortcutBinding, formatShortcutBinding } from '@/shared/lib/shortcut-display'
 import { useChangeRequestFigure } from '@/queries/change-request-page'
 import { useAssignedIssuesFigure } from '@/queries/issue-page'
 import { Button } from '@/shared/ui/Button'
@@ -133,6 +133,7 @@ function KindTab({
       aria-controls={`${idPrefix}-panel`}
       aria-label={unseen ? `${said}, new activity since you looked` : said}
       tabIndex={selected ? 0 : -1}
+      aria-keyshortcuts={formatAriaShortcutBinding(chord)}
       title={`${name} (${formatShortcutBinding(chord)})`}
       data-page-kind={kind}
       onClick={() => onSelect(kind)}

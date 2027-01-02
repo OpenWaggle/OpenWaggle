@@ -20,7 +20,7 @@ import {
   PULL_REQUEST_GROUP_LABELS,
 } from '../lib/pull-request-list-model'
 import { hasFilters } from '../lib/pull-request-filters'
-import { normalizedSearch } from '../lib/pull-request-search'
+import { normalizedSearch, rowMatchesSearch } from '../lib/pull-request-search'
 import { rowKeys, rowUrls } from '../lib/pull-request-synced-rows'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
@@ -202,6 +202,7 @@ export function PullRequestsList({
   const laterPages = useReadHostPageUrls(
     groups.map((group) => listQuery(group.view, lists.filters)),
     pages.has,
+    (row) => rowMatchesSearch(row, search),
   )
   // What a group's later pages leave out: every first page, and the later pages of groups above.
   const hiddenFrom = groups.map(

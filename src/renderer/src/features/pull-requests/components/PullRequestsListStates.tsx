@@ -107,14 +107,14 @@ export function NothingToList({
     return (
       <ListMessage
         icon={SearchX}
-        title="Nothing matches these filters"
+        title="Nothing matches your search or filters"
         action={
           <Button variant="secondary" size="sm" onClick={onClearFilters}>
             Clear filters
           </Button>
         }
       >
-        Remove a filter to see more.
+        Change the search or remove a filter to see more.
       </ListMessage>
     )
   }

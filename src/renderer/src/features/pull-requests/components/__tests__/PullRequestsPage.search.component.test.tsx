@@ -50,13 +50,32 @@ describe('the search box', () => {
     await waitFor(() => expect(rows()).toHaveLength(3))
   })
 
+  it('keeps Show more while the rows read so far do not match, and filters the page it reads', async () => {
+    host.lists.set('mine', pageList(hostRows([THEME], { nextCursor: 'next' })))
+    host.lists.set('involved', pageList(hostRows([THEME])))
+    host.pages.set(
+      'github.com:next',
+      pageList(hostRows([pageRow(4, { title: 'Older parser work' })])),
+    )
+    await renderPullRequestsPage()
+    await waitFor(() => expect(rows().length).toBeGreaterThan(0))
+
+    fireEvent.change(box(), { target: { value: 'parser' } })
+
+    // Nothing read so far matches, yet a next page exists: it is not "nothing matches".
+    expect(screen.queryByText('Nothing matches your search or filters')).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Show more' }))
+    await waitFor(() => expect(row('Older parser work')).toBeTruthy())
+    expect(screen.queryByText('Add a theme')).toBeNull()
+  })
+
   it('says nothing matches, and Clear filters empties the box too', async () => {
     await renderPullRequestsPage()
     await waitFor(() => expect(rows()).toHaveLength(3))
 
     fireEvent.change(box(), { target: { value: 'no such request' } })
 
-    expect(await screen.findByText('Nothing matches these filters')).toBeTruthy()
+    expect(await screen.findByText('Nothing matches your search or filters')).toBeTruthy()
     expect(screen.queryAllByRole('button', { name: /pull request:/ })).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }))
     await waitFor(() => expect(rows()).toHaveLength(3))

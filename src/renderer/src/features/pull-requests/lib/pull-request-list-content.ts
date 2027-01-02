@@ -107,7 +107,7 @@ export function pullRequestListContent(
   }
   const { shared, groups } = splitSharedFailures(groupsOf(lists, copies, search))
   const hasRowsOrFailures = groups.some(
-    (group) => group.rows.length > 0 || group.failures.length > 0,
+    (group) => group.rows.length > 0 || group.failures.length > 0 || group.more.length > 0,
   )
   if (!hasRowsOrFailures) {
     if (pendingViews.length > 0 || hasPendingHosts) {
