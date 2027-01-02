@@ -1,13 +1,14 @@
 import { ChevronDown, Plus, X } from 'lucide-react'
-import { type ReactNode, type Ref, useEffect, useRef } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 
 /**
- * A filter that is set, or just chosen from "+ Filter" (story 36): a solid chip naming its value
- * ("Checks: Failing") that opens the filter's choices, and a control that clears it. A filter just
- * chosen has no value yet, so it names only itself and offers no clear.
+ * One chip for a filter (story 36, and the design's "+ Project", "+ Checks", "+ Label"): a quiet
+ * dashed chip with a plus while the filter is off, which opens the filter's choices; once a value
+ * is chosen a solid chip naming it ("Checks: Failing") that opens them again, and a control that
+ * clears it.
  */
 export function PullRequestFilterChip({
   name,
@@ -19,7 +20,7 @@ export function PullRequestFilterChip({
   children,
 }: {
   readonly name: string
-  /** The chosen value as words, or null while it is being chosen. */
+  /** The chosen value as words, or null while the filter is off or being chosen. */
   readonly value: string | null
   /** A list of values is a menu; a typed value is a small dialog. */
   readonly role: 'menu' | 'dialog'
@@ -43,7 +44,15 @@ export function PullRequestFilterChip({
     if (closed && (firstValue || lost)) trigger.current?.focus()
   }, [open, value])
   return (
-    <span className="flex h-6 max-w-full min-w-0 items-center rounded-md border border-border-light bg-bg-hover text-xs text-text-primary">
+    <span
+      data-filter-chip={name}
+      className={cn(
+        'flex h-6 max-w-full min-w-0 items-center rounded-md border text-xs',
+        value === null
+          ? 'border-dashed border-border-light text-text-tertiary transition-colors hover:border-text-muted hover:text-text-secondary'
+          : 'border-border-light bg-bg-hover text-text-primary',
+      )}
+    >
       <Popover
         open={open}
         onOpenChange={onOpenChange}
@@ -59,12 +68,15 @@ export function PullRequestFilterChip({
             aria-expanded={open}
             onClick={() => onOpenChange(!open)}
             className={cn(
-              'flex h-6 min-w-0 items-center gap-1 rounded-md pl-2 hover:text-text-primary',
-              value === null ? 'pr-2' : 'pr-1',
+              'flex h-6 min-w-0 items-center gap-1 rounded-md pl-2',
+              value === null ? 'pr-2' : 'pr-1 hover:text-text-primary',
             )}
           >
+            {value === null ? <Plus aria-hidden="true" className="size-3 shrink-0" /> : null}
             <span className="min-w-0 truncate">{label}</span>
-            <ChevronDown aria-hidden="true" className="size-3 shrink-0 text-text-tertiary" />
+            {value === null ? null : (
+              <ChevronDown aria-hidden="true" className="size-3 shrink-0 text-text-tertiary" />
+            )}
           </Button>
         }
       >
@@ -85,14 +97,12 @@ export function PullRequestFilterChip({
   )
 }
 
-/** "+ Filter": a quiet chip whose menu lists the filters not yet set. */
+/** "+ Filter": a quiet chip whose menu lists the filters the bar has no chip for and that are not set. */
 export function PullRequestAddFilter({
-  ref,
   open,
   onOpenChange,
   children,
 }: {
-  readonly ref: Ref<HTMLButtonElement>
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly children: ReactNode
@@ -107,8 +117,8 @@ export function PullRequestAddFilter({
       className="w-44 py-1"
       trigger={
         <Button
-          ref={ref}
           variant="unstyled"
+          data-filter-add=""
           aria-expanded={open}
           onClick={() => onOpenChange(!open)}
           className="flex h-6 shrink-0 items-center gap-1 rounded-md border border-dashed border-border-light px-2 text-xs text-text-tertiary transition-colors hover:border-text-muted hover:text-text-secondary"

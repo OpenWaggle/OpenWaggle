@@ -85,7 +85,7 @@ describe('IssuesPage list, filters, saved views, and keyboard navigation', () =>
     await renderIssuesPage()
     await screen.findByRole('button', { name: /Fix sidebar scrolling/ })
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Created' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Created/ }))
     await waitFor(() =>
       expect(mockApi.listHostIssues).toHaveBeenCalledWith(
         expect.objectContaining({ view: 'authored', state: 'open' }),
@@ -109,7 +109,7 @@ describe('IssuesPage list, filters, saved views, and keyboard navigation', () =>
     await renderIssuesPage()
     await screen.findByRole('button', { name: /Fix sidebar scrolling/ })
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Involved' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Involved/ }))
     fireEvent.click(screen.getByRole('button', { name: 'Save view' }))
     const dialog = screen.getByRole('dialog', { name: 'Save view' })
     const nameInput = within(dialog).getByLabelText('Name of the saved view')

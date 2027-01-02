@@ -100,8 +100,8 @@ function SavedView({
     <div
       data-saved-view=""
       className={cn(
-        'flex h-6 max-w-full items-center rounded-md border text-xs',
-        active ? 'border-accent/40 bg-bg-hover text-text-primary' : 'border-border-light',
+        '-mb-px flex shrink-0 items-center border-b-2 text-sm whitespace-nowrap',
+        active ? 'border-accent text-text-primary' : 'border-transparent text-text-tertiary',
       )}
     >
       <Button
@@ -111,12 +111,13 @@ function SavedView({
         title={view.name}
         onClick={() => openView(opened.tab, opened.choice)}
         className={cn(
-          'flex h-full min-w-0 items-center gap-1 pr-1 pl-2',
-          active ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary',
+          'flex min-w-0 items-center gap-1.5 py-2 pl-2',
+          active ? 'text-text-primary' : 'hover:text-text-secondary',
         )}
       >
-        <Bookmark aria-hidden="true" className="size-3 shrink-0" />
-        <span className="max-w-40 truncate">{view.name}</span>
+        <Bookmark aria-hidden="true" className="size-3.5 shrink-0" />
+        {/* A saved view's name gives way to its icon where the list is narrow, as in the design. */}
+        <span className="max-w-40 truncate @max-[20rem]/pr-tabs:hidden">{view.name}</span>
       </Button>
       <Popover
         open={menuOpen}
@@ -130,7 +131,7 @@ function SavedView({
             variant="unstyled"
             aria-label={`${view.name} options`}
             onClick={() => setMenuOpen(!menuOpen)}
-            className="flex h-full items-center px-1 text-text-tertiary hover:text-text-primary"
+            className="flex items-center self-stretch px-1 text-text-tertiary hover:text-text-primary"
           >
             <ChevronDown aria-hidden="true" className="size-3" />
           </Button>
@@ -213,26 +214,32 @@ function RemovedLine({
 }
 
 /**
- * Story 36's saved views, under the tabs: each opens its tab and filters, and the one matching
- * what is on screen shows as chosen. Nothing shows until a view is saved.
+ * Story 36's saved views, after the list tabs in the same strip as the design draws them: each
+ * opens its tab and filters, and the one matching what is on screen shows as chosen. Nothing shows
+ * until a view is saved.
  */
 export function PullRequestSavedViews() {
   const views = useChangeRequestSavedViewsStore((state) => state.views)
   const tab = usePullRequestsViewStore((state) => state.tab)
   const choice = usePullRequestsViewStore((state) => state.filters)
-  const removed = usePullRequestsViewStore((state) => state.removedView)
-  if (views.length === 0 && removed === null) return null
+  if (views.length === 0) return null
   const current = savedViewQuery(tab, choice)
   return (
-    <div
-      role="group"
-      aria-label="Saved views"
-      className="flex shrink-0 flex-wrap items-center gap-1.5 px-2.5 pt-2"
-    >
+    <div role="group" aria-label="Saved views" className="flex shrink-0 items-center gap-0.5">
       {views.map((view) => (
         <SavedView key={view.id} view={view} active={sameView(view.query, current)} />
       ))}
-      {removed === null ? null : <RemovedLine view={removed.view} index={removed.index} />}
+    </div>
+  )
+}
+
+/** The line a removal leaves, under the tabs. Nothing shows while nothing was removed. */
+export function PullRequestRemovedView() {
+  const removed = usePullRequestsViewStore((state) => state.removedView)
+  if (removed === null) return null
+  return (
+    <div className="flex shrink-0 px-2.5 pt-2">
+      <RemovedLine view={removed.view} index={removed.index} />
     </div>
   )
 }

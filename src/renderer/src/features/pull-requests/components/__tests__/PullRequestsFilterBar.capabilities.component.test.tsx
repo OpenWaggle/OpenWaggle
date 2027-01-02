@@ -57,11 +57,20 @@ function listsOf(...hosts: readonly string[]) {
   return lists
 }
 
+/** Every filter the bar offers: the chips it has for them, then the "+ Filter" menu's. */
 function offered() {
-  fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-  return within(screen.getByRole('menu', { name: 'Add a filter' }))
+  const bar = within(screen.getByRole('group', { name: 'Filters' }))
+  const chips = bar
+    .getAllByRole('button')
+    .flatMap((button) => (button.textContent === '' ? [] : [button.textContent]))
+    .filter((name) => name !== 'Filter' && name !== 'Clear all')
+  const add = screen.queryByRole('button', { name: 'Filter' })
+  if (add === null) return chips
+  fireEvent.click(add)
+  const menu = within(screen.getByRole('menu', { name: 'Add a filter' }))
     .getAllByRole('menuitem')
     .map((item) => item.textContent)
+  return [...chips, ...menu]
 }
 
 beforeEach(() => {
@@ -70,8 +79,7 @@ beforeEach(() => {
 })
 
 describe('the filters a host can answer', () => {
-  // Fails against `FILTER_CHIPS.filter((chip) => value(chip) === null && chip !== openChip)` in
-  // PullRequestsFilterBar.tsx, which offered every filter whatever the hosts could say.
+  // Fails against a bar that offered every filter whatever the hosts could say.
   it('leaves out Checks and Draft when no host on the page has checks or drafts', () => {
     flagsByHost.set('git.corp.example', PLAIN_HOST)
     render(<PullRequestsFilterBar lists={listsOf('git.corp.example')} />)
@@ -84,14 +92,14 @@ describe('the filters a host can answer', () => {
     flagsByHost.set('github.com', { ...PLAIN_HOST, checks: true, draftRequests: true })
     render(<PullRequestsFilterBar lists={listsOf('git.corp.example', 'github.com')} />)
 
-    expect(offered()).toEqual(['Project', 'Checks', 'Draft', 'Label', 'Author'])
+    expect(offered()).toEqual(['Project', 'Checks', 'Label', 'Draft', 'Author'])
   })
 
   it('offers every filter for a host that does not say what it can do', () => {
     flagsByHost.set('git.corp.example', PLAIN_HOST)
     render(<PullRequestsFilterBar lists={listsOf('git.corp.example', 'src.corp.example')} />)
 
-    expect(offered()).toEqual(['Project', 'Checks', 'Draft', 'Label', 'Author'])
+    expect(offered()).toEqual(['Project', 'Checks', 'Label', 'Draft', 'Author'])
   })
 
   it('keeps a filter that is on, such as a saved view’s, so it can be cleared', () => {
@@ -113,6 +121,6 @@ describe('the filters a host can answer', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear the Checks filter' }))
     expect(usePullRequestsViewStore.getState().filters.checks).toBeNull()
-    expect(offered()).toEqual(['Project', 'Draft', 'Label', 'Author'])
+    expect(offered()).toEqual(['Project', 'Label', 'Draft', 'Author'])
   })
 })

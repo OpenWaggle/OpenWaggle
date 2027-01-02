@@ -1,5 +1,6 @@
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { usePullRequestsViewStore } from '../../state/pull-requests-view-store'
 import {
   hostFailure,
   hostRows,
@@ -46,43 +47,36 @@ afterEach(() => {
 })
 
 describe('the list (stories 35 and 37)', () => {
-  it('groups All under headings, each request once, with each tab’s count', async () => {
+  it('lists All open as one list, each request once, with each tab’s count', async () => {
     await renderPullRequestsPage()
 
     await waitFor(() => expect(rows()).toHaveLength(3))
-    // Each heading is heard as its word and its count apart, though drawn as "Other 1".
-    const headings = screen.getAllByRole('heading', { level: 3 })
-    expect(headings).toHaveLength(3)
-    expect(headings[0]).toHaveAccessibleName('Needs my review, 1 request')
-    expect(headings[1]).toHaveAccessibleName('Mine, 1 request')
-    expect(headings[2]).toHaveAccessibleName('Other, 1 request')
-    expect(headings.map((heading) => heading.querySelector('[aria-hidden]')?.textContent)).toEqual([
-      '1',
-      '1',
-      '1',
-    ])
-    // "Other" names no tab, so it says what it holds; the named groups need no such words.
-    const other = screen.getByRole('heading', { level: 3, name: 'Other, 1 request' })
-    const otherHolds =
-      'Requests that mention you or that you commented on. A request of yours, or one waiting on your review, shows here until its own group lists it.'
-    expect(other).toHaveAttribute('title', otherHolds)
-    expect(other).toHaveAccessibleDescription(otherHolds)
-    expect(screen.getByRole('heading', { level: 3, name: 'Mine, 1 request' })).not.toHaveAttribute(
-      'title',
-    )
+    // The design draws no group headings: one list, the request waiting on review first.
+    expect(screen.queryAllByRole('heading', { level: 3 })).toEqual([])
     expect(rows()[0]).toHaveTextContent('Fix the parser')
-    // Each tab is heard as its word and its count apart, though drawn as "Mine 1".
+    // The tabs are as the design draws them: Needs my review, Mine, All open. Each is heard as its
+    // word and its count apart, though drawn as "Mine 1".
     const tabs = screen.getAllByRole('tab')
-    expect(tabs[0]).toHaveAccessibleName('All')
-    expect(tabs[1]).toHaveAccessibleName('Needs my review, 1 request')
-    expect(tabs[2]).toHaveAccessibleName('Mine, 1 request')
-    expect(tabs[1]?.querySelector('[aria-hidden]')).toHaveTextContent(/^1$/)
+    expect(tabs).toHaveLength(3)
+    expect(tabs[0]).toHaveAccessibleName('Needs my review, 1 request')
+    expect(tabs[1]).toHaveAccessibleName('Mine, 1 request')
+    expect(tabs[2]).toHaveAccessibleName('All open, 3 requests')
+    expect(tabs[0]?.querySelector('[aria-hidden]')).toHaveTextContent(/^1$/)
     // GitLab cannot tell what waits on review: said once in a quiet line, with no failure mark
     // and nothing to press. Failed against the CircleAlert row PullRequestHostFailure.tsx drew
     // for every failure.
     const cannot = screen.getByText(/gitlab.com said unsupported/)
     expect(cannot.closest('[data-qa]')?.querySelector('svg')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+  })
+
+  it('opens on Needs my review, the first tab', async () => {
+    usePullRequestsViewStore.setState({ tab: 'review-requested' })
+    await renderPullRequestsPage()
+
+    await waitFor(() => expect(rows()).toHaveLength(1))
+    expect(screen.getAllByRole('tab')[0]).toHaveAttribute('aria-selected', 'true')
+    expect(rows()[0]).toHaveTextContent('Fix the parser')
   })
 
   it('shows one view without headings on its own tab', async () => {
@@ -270,7 +264,7 @@ describe('a request shows once (Show more)', () => {
     await waitFor(() => expect(urlsShown()).toEqual([REVIEW.url, MINE.url, OLDER.url, OTHER.url]))
   })
 
-  it('shows Other with its Show more when its first page holds only requests above it', async () => {
+  it('keeps Show more when the first page holds only requests a tab above it lists', async () => {
     host.lists.set('involved', pageList(hostRows([REVIEW, MINE], { nextCursor: 'next' })))
     host.pages.set('github.com:next', pageList(hostRows([OLDER])))
     await renderPullRequestsPage()
@@ -279,9 +273,10 @@ describe('a request shows once (Show more)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Show more' }))
 
     expect(await screen.findByRole('button', { name: /Older work/ })).toBeTruthy()
-    const other = screen.getAllByRole('heading', { level: 3 }).at(-1)
-    expect(other).toHaveAccessibleName('Other, 0 requests, more to show')
-    expect(other?.querySelector('[aria-hidden]')).toHaveTextContent('0+')
+    // The tab counts what each read first answered, so it still says there is more.
+    expect(screen.getAllByRole('tab').at(-1)).toHaveAccessibleName(
+      'All open, 2 requests, more to show',
+    )
   })
 })
 

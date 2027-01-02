@@ -99,8 +99,8 @@ function SavedIssueViewPill({
     <span
       data-saved-view=""
       className={cn(
-        'inline-flex h-6 max-w-full items-center rounded-md border text-xs',
-        active ? 'border-accent/40 bg-bg-hover text-text-primary' : 'border-border-light',
+        '-mb-px inline-flex shrink-0 items-center border-b-2 text-sm whitespace-nowrap',
+        active ? 'border-accent text-text-primary' : 'border-transparent text-text-tertiary',
       )}
     >
       <Button
@@ -110,12 +110,13 @@ function SavedIssueViewPill({
         title={view.name}
         onClick={() => openSavedView(preset.view, preset.state, preset.choice)}
         className={cn(
-          'inline-flex h-full min-w-0 items-center gap-1 pr-1 pl-2',
-          active ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary',
+          'inline-flex min-w-0 items-center gap-1.5 py-2 pr-1 pl-2',
+          active ? 'text-text-primary' : 'hover:text-text-secondary',
         )}
       >
-        <Bookmark aria-hidden="true" className="size-3 shrink-0" />
-        <span className="max-w-36 truncate">{view.name}</span>
+        <Bookmark aria-hidden="true" className="size-3.5 shrink-0" />
+        {/* A saved view's name gives way to its icon where the list is narrow, as in the design. */}
+        <span className="max-w-36 truncate @max-[20rem]/issue-tabs:hidden">{view.name}</span>
       </Button>
       <Popover
         open={menuOpen}
@@ -129,7 +130,7 @@ function SavedIssueViewPill({
             variant="unstyled"
             aria-label={`${view.name} options`}
             onClick={() => setMenuOpen(!menuOpen)}
-            className="inline-flex h-full items-center px-1 text-text-tertiary hover:text-text-primary"
+            className="inline-flex items-center self-stretch px-1 text-text-tertiary hover:text-text-primary"
           >
             <Ellipsis aria-hidden="true" className="size-3" />
           </Button>
@@ -168,24 +169,16 @@ function SavedIssueViewPill({
   )
 }
 
+/** Saved views, after the list tabs in the same strip as the design draws them. */
 export function IssueSavedViews() {
   const views = useIssueSavedViewsStore((state) => state.views)
-  const restore = useIssueSavedViewsStore((state) => state.restore)
   const view = useIssuesViewStore((state) => state.view)
   const listState = useIssuesViewStore((state) => state.state)
   const choice = useIssuesViewStore((state) => state.filters)
-  const removed = useIssuesViewStore((state) => state.removedView)
-  const setRemovedView = useIssuesViewStore((state) => state.setRemovedView)
-
-  if (views.length === 0 && removed === null) return null
+  if (views.length === 0) return null
   const activeQuery = buildIssueSavedViewQuery(view, listState, choice)
-
   return (
-    <div
-      role="group"
-      aria-label="Saved views"
-      className="flex shrink-0 flex-wrap items-center gap-1.5 px-2.5 pt-2"
-    >
+    <div role="group" aria-label="Saved views" className="flex shrink-0 items-center gap-0.5">
       {views.map((entry, idx) => (
         <SavedIssueViewPill
           key={entry.id}
@@ -194,36 +187,46 @@ export function IssueSavedViews() {
           active={sameIssueSavedView(entry.query, activeQuery)}
         />
       ))}
-      {removed === null ? null : (
-        <div
-          role="status"
-          className="flex w-full min-w-0 items-center gap-2 text-xs text-text-tertiary"
+    </div>
+  )
+}
+
+/** The line a removal leaves, under the tabs, until it is undone or dismissed. */
+export function IssueRemovedView() {
+  const restore = useIssueSavedViewsStore((state) => state.restore)
+  const removed = useIssuesViewStore((state) => state.removedView)
+  const setRemovedView = useIssuesViewStore((state) => state.setRemovedView)
+  if (removed === null) return null
+  return (
+    <div className="flex shrink-0 px-2.5 pt-2">
+      <div
+        role="status"
+        className="flex w-full min-w-0 items-center gap-2 text-xs text-text-tertiary"
+      >
+        <span className="min-w-0 truncate" title={removed.view.name}>
+          Removed “{removed.view.name}”.
+        </span>
+        <Button
+          variant="link"
+          size="none"
+          className="shrink-0 text-xs"
+          onClick={() => {
+            restore(removed.view, removed.index)
+            setRemovedView(null)
+          }}
         >
-          <span className="min-w-0 truncate" title={removed.view.name}>
-            Removed “{removed.view.name}”.
-          </span>
-          <Button
-            variant="link"
-            size="none"
-            className="shrink-0 text-xs"
-            onClick={() => {
-              restore(removed.view, removed.index)
-              setRemovedView(null)
-            }}
-          >
-            Undo
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label="Dismiss"
-            onClick={() => setRemovedView(null)}
-            className="ml-auto shrink-0"
-          >
-            <X aria-hidden="true" className="size-3" />
-          </Button>
-        </div>
-      )}
+          Undo
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Dismiss"
+          onClick={() => setRemovedView(null)}
+          className="ml-auto shrink-0"
+        >
+          <X aria-hidden="true" className="size-3" />
+        </Button>
+      </div>
     </div>
   )
 }

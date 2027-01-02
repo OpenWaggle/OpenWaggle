@@ -60,7 +60,7 @@ function storedView(persisted: unknown) {
 export const usePullRequestsViewStore = create<PullRequestsViewState>()(
   persist(
     (set) => ({
-      tab: 'all',
+      tab: 'review-requested',
       filters: NO_FILTERS,
       search: '',
       removedView: null,

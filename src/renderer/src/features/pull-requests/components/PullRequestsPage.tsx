@@ -22,7 +22,7 @@ import { hostFilters } from '../lib/pull-request-filters'
 import type { PullRequestListView } from '../lib/pull-request-list-model'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { ChangeRequestDetailSlot } from './ChangeRequestDetailSlot'
-import { PullRequestSavedViews } from './PullRequestSavedViews'
+import { PullRequestRemovedView } from './PullRequestSavedViews'
 import { PullRequestsFilterBar } from './PullRequestsFilterBar'
 import { PullRequestsHeaderControls } from './PullRequestsHeaderControls'
 import type { OpenedHostPages } from './PullRequestHostPages'
@@ -166,7 +166,7 @@ export function PullRequestsPage() {
         )}
       >
         <PullRequestsViewTabs lists={lists} idPrefix={idPrefix} />
-        <PullRequestSavedViews />
+        <PullRequestRemovedView />
         <PullRequestsFilterBar lists={lists} />
         <PullRequestsList
           key={tab}

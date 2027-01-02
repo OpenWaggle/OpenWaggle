@@ -1,3 +1,4 @@
+import { match } from '@openwaggle/ts-match'
 import { Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
@@ -5,6 +6,7 @@ import { TextInput } from '@/shared/ui/TextInput'
 import { useProjects } from '../hooks/useProjects'
 import type { PullRequestLists } from '../hooks/usePullRequestLists'
 import {
+  BAR_FILTER_CHIPS,
   chipValue,
   FILTER_CHIPS,
   FILTER_NAMES,
@@ -19,6 +21,9 @@ import { PullRequestFilterPicker, pickerRole } from './PullRequestFilterPicker'
 
 /** Clear all shows once this many filters are on: one has its own clear control. */
 const CLEAR_ALL_FROM = 2
+
+/** The focus target the "+ Filter" chip is known by. */
+const ADD_FILTER = '\0add'
 
 /** A request's text is short; a longer search matches nothing a row holds. */
 const SEARCH_MAX_LENGTH = 200
@@ -62,10 +67,11 @@ function PullRequestSearch() {
 }
 
 /**
- * Story 36's filters under the tabs: one quiet "+ Filter" chip whose menu lists the filters not
- * set that some host's requests can answer, a solid chip with its value and a clear control for each one set, and Clear all once two or
- * more are on (the host menu in the bar counts). A filter chosen from the menu shows as a chip at
- * once with its choices open; closed without a choice, it goes, and focus returns to "+ Filter".
+ * Story 36's filters under the search box, one chip for each as the design draws them: "+ Project",
+ * "+ Checks" and "+ Label" while off (those some host's requests can answer), each opening its
+ * choices; a solid chip with its value and a clear control for each one set; and Clear all once two
+ * or more are on (the host menu in the bar counts). The filters the design has no chip for (Draft
+ * and Author) stay in a "+ Filter" menu while they are off, so a saved view keeps its filters.
  */
 export function PullRequestsFilterBar({ lists }: { readonly lists: PullRequestLists }) {
   const choice = usePullRequestsViewStore((state) => state.filters)
@@ -78,30 +84,50 @@ export function PullRequestsFilterBar({ lists }: { readonly lists: PullRequestLi
   const [adding, setAdding] = useState(false)
   /** The chip whose choices are open: a set filter, or one just chosen from "+ Filter". */
   const [openChip, setOpenChip] = useState<Chip | null>(null)
-  const addButton = useRef<HTMLButtonElement>(null)
-  const refocusAdd = useRef(false)
+  const bar = useRef<HTMLDivElement>(null)
+  /** The chip that takes focus once a clear control has left, by its name; "" for the first chip. */
+  const refocus = useRef<string | null>(null)
   const value = (chip: Chip) => chipValue(chip, choice, projects.label)
-  const shown = FILTER_CHIPS.filter((chip) => value(chip) !== null || chip === openChip)
-  // A filter that is on stays shown, so a saved view's filter can still be cleared.
+  // The design's chips, each with its own chip while off, if some host can answer it. Any other
+  // filter is in "+ Filter" while off. A filter that is on stays shown, so a saved view's filter
+  // can still be cleared.
+  const isBarChip = (chip: Chip) => BAR_FILTER_CHIPS.some((barChip) => barChip === chip)
+  const shown = FILTER_CHIPS.filter((chip) =>
+    value(chip) !== null || chip === openChip ? true : isBarChip(chip) && offersFilter(chip, parts),
+  )
   const unset = FILTER_CHIPS.filter(
-    (chip) => value(chip) === null && chip !== openChip && offersFilter(chip, parts),
+    (chip) =>
+      !isBarChip(chip) && value(chip) === null && chip !== openChip && offersFilter(chip, parts),
   )
 
-  // A chip that goes (cleared, or closed with no choice) hands focus to "+ Filter".
+  // A cleared chip keeps its place as the quiet one, and takes focus back from its clear control.
   useEffect(() => {
-    if (!refocusAdd.current) return
-    refocusAdd.current = false
-    addButton.current?.focus()
+    const name = refocus.current
+    if (name === null) return
+    refocus.current = null
+    const selector = match(name)
+      .with('', () => '[data-filter-chip] button')
+      .with(ADD_FILTER, () => '[data-filter-add]')
+      .otherwise(() => `[data-filter-chip="${name}"] button`)
+    bar.current?.querySelector<HTMLElement>(selector)?.focus()
   }, [choice, openChip])
 
   const closeChip = (chip: Chip) => {
+    // A filter only "+ Filter" offers goes, closed with no choice, and hands focus back to it.
     // The store's own state: a choice made a moment ago is not in this render's `choice` yet.
-    if (usePullRequestsViewStore.getState().filters[chip] === null) refocusAdd.current = true
+    if (!isBarChip(chip) && usePullRequestsViewStore.getState().filters[chip] === null) {
+      refocus.current = ADD_FILTER
+    }
     setOpenChip(null)
   }
 
   return (
-    <div role="group" aria-label="Filters" className="flex shrink-0 flex-col gap-1.5 px-2.5 py-2">
+    <div
+      ref={bar}
+      role="group"
+      aria-label="Filters"
+      className="flex shrink-0 flex-col gap-1.5 px-2.5 py-2"
+    >
       <PullRequestSearch />
       <div className="flex flex-wrap items-center gap-1.5">
         {shown.map((chip) => (
@@ -113,7 +139,7 @@ export function PullRequestsFilterBar({ lists }: { readonly lists: PullRequestLi
             open={openChip === chip}
             onOpenChange={(open) => (open ? setOpenChip(chip) : closeChip(chip))}
             onClear={() => {
-              refocusAdd.current = true
+              refocus.current = FILTER_NAMES[chip]
               setFilter(chip, null)
             }}
           >
@@ -125,7 +151,7 @@ export function PullRequestsFilterBar({ lists }: { readonly lists: PullRequestLi
           </PullRequestFilterChip>
         ))}
         {unset.length === 0 ? null : (
-          <PullRequestAddFilter ref={addButton} open={adding} onOpenChange={setAdding}>
+          <PullRequestAddFilter open={adding} onOpenChange={setAdding}>
             {unset.map((chip) => (
               <Button
                 key={chip}
@@ -150,7 +176,7 @@ export function PullRequestsFilterBar({ lists }: { readonly lists: PullRequestLi
             size="xs"
             leftIcon={<X aria-hidden="true" className="size-3" />}
             onClick={() => {
-              refocusAdd.current = true
+              refocus.current = ''
               clearFilters()
             }}
             className="h-6 px-1.5"

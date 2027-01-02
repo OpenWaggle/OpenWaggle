@@ -82,7 +82,7 @@ export async function refreshIssuesPage(queryClient: QueryClient, selectedUrl: s
 const IDLE_LIST_QUERY: IssueListQuery = { view: 'assigned', state: 'open' }
 
 /** The first page of every host for a view, a state and the filters. */
-function issueListQueryOptions(query: IssueListQuery | null) {
+export function issueListQueryOptions(query: IssueListQuery | null) {
   return queryOptions({
     queryKey: issuePageKeys.list(query ?? IDLE_LIST_QUERY),
     queryFn: query === null ? skipToken : () => api.listHostIssues(query, ...freshListOptions()),

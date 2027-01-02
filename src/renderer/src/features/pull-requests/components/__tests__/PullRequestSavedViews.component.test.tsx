@@ -8,7 +8,7 @@ import {
 } from '../../state/change-request-saved-views-store'
 import { usePullRequestsViewStore } from '../../state/pull-requests-view-store'
 import { PullRequestSaveView } from '../PullRequestSaveView'
-import { PullRequestSavedViews } from '../PullRequestSavedViews'
+import { PullRequestRemovedView, PullRequestSavedViews } from '../PullRequestSavedViews'
 
 vi.mock('../../hooks/useProjects', () => ({
   useProjects: () => ({ paths: ['/work/jotter'], label: (path: string) => path.split('/').at(-1) }),
@@ -30,6 +30,7 @@ function renderViews() {
     <>
       <PullRequestSaveView />
       <PullRequestSavedViews />
+      <PullRequestRemovedView />
     </>,
   )
 }

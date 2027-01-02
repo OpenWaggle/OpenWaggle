@@ -1,5 +1,5 @@
 import { ChevronDown, Plus, X } from 'lucide-react'
-import { type ReactNode, type Ref, useId, useState } from 'react'
+import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
@@ -8,6 +8,11 @@ import { ISSUE_FILTER_MAX_LENGTH } from '../lib/issue-filters'
 
 const MAX_SUGGESTION_ITEMS = 6
 
+/**
+ * One chip for a filter, as the design draws them ("+ Repository", "+ Label", "+ Author",
+ * "+ Assignee"): a quiet dashed chip with a plus while the filter is off, which opens its editor;
+ * once a value is set a solid chip naming it, and a control that clears it.
+ */
 export function IssueFilterChipButton({
   name,
   value,
@@ -24,8 +29,25 @@ export function IssueFilterChipButton({
   readonly children: ReactNode
 }) {
   const caption = value === null ? name : `${name}: ${value}`
+  const trigger = useRef<HTMLButtonElement>(null)
+  const was = useRef(open)
+  // Closing the editor hands focus back to the chip that opened it, unless the person moved it.
+  useEffect(() => {
+    const closed = was.current && !open
+    was.current = open
+    const lost = document.activeElement === null || document.activeElement === document.body
+    if (closed && lost) trigger.current?.focus()
+  }, [open])
   return (
-    <div className="inline-flex h-6 max-w-full min-w-0 items-center rounded-md border border-border-light bg-bg-hover text-xs text-text-primary">
+    <div
+      data-filter-chip={name}
+      className={cn(
+        'inline-flex h-6 max-w-full min-w-0 items-center rounded-md border text-xs',
+        value === null
+          ? 'border-dashed border-border-light text-text-tertiary transition-colors hover:border-text-muted hover:text-text-secondary'
+          : 'border-border-light bg-bg-hover text-text-primary',
+      )}
+    >
       <Popover
         open={open}
         onOpenChange={onOpenChange}
@@ -35,6 +57,7 @@ export function IssueFilterChipButton({
         className="w-64 p-2"
         trigger={
           <Button
+            ref={trigger}
             variant="unstyled"
             title={caption}
             aria-expanded={open}
@@ -44,8 +67,11 @@ export function IssueFilterChipButton({
               value === null ? 'pr-2' : 'pr-1',
             )}
           >
+            {value === null ? <Plus aria-hidden="true" className="size-3 shrink-0" /> : null}
             <span className="min-w-0 truncate">{caption}</span>
-            <ChevronDown aria-hidden="true" className="size-3 shrink-0 text-text-tertiary" />
+            {value === null ? null : (
+              <ChevronDown aria-hidden="true" className="size-3 shrink-0 text-text-tertiary" />
+            )}
           </Button>
         }
       >
@@ -63,43 +89,6 @@ export function IssueFilterChipButton({
         </Button>
       )}
     </div>
-  )
-}
-
-export function IssueAddFilterButton({
-  ref,
-  open,
-  onOpenChange,
-  children,
-}: {
-  readonly ref: Ref<HTMLButtonElement>
-  readonly open: boolean
-  readonly onOpenChange: (open: boolean) => void
-  readonly children: ReactNode
-}) {
-  return (
-    <Popover
-      open={open}
-      onOpenChange={onOpenChange}
-      placement="bottom-start"
-      role="menu"
-      ariaLabel="Add an issue filter"
-      className="w-44 py-1"
-      trigger={
-        <Button
-          ref={ref}
-          variant="unstyled"
-          aria-expanded={open}
-          onClick={() => onOpenChange(!open)}
-          className="flex h-6 shrink-0 items-center gap-1 rounded-md border border-dashed border-border-light px-2 text-xs text-text-tertiary transition-colors hover:border-text-muted hover:text-text-secondary"
-        >
-          <Plus aria-hidden="true" className="size-3" />
-          Filter
-        </Button>
-      }
-    >
-      {children}
-    </Popover>
   )
 }
 

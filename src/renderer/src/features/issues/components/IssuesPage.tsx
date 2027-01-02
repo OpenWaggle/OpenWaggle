@@ -7,7 +7,7 @@ import { useIssuesListQuery } from '../hooks/useIssuesListQuery'
 import { useIssuesPageLayout } from '../hooks/useIssuesPageLayout'
 import { CreateIssueDialog } from './CreateIssueDialog'
 import { IssueDetail } from './IssueDetail'
-import { IssueSavedViews } from './IssueSavedViews'
+import { IssueRemovedView } from './IssueSavedViews'
 import { IssuesFilterBar } from './IssuesFilterBar'
 import { IssuesHeaderControls } from './IssuesHeaderControls'
 import { IssuesList } from './IssuesList'
@@ -96,7 +96,7 @@ export function IssuesPage() {
         )}
       >
         <IssuesViewTabs hosts={list.result?.hosts ?? []} idPrefix={idPrefix} />
-        <IssueSavedViews />
+        <IssueRemovedView />
         <IssuesFilterBar result={list.result} />
         <IssuesList
           key={`${list.view}:${list.state}`}
