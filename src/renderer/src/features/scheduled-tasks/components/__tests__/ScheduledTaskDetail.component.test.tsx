@@ -61,6 +61,7 @@ describe('Scheduled task detail', () => {
     renderDetail()
 
     const history = await screen.findByRole('region', { name: 'Run history' })
+    fireEvent.click(await within(history).findByRole('button', { name: /^History/ }))
     expect(await within(history).findByText(/Catch-up \(3 missed\)/)).toBeInTheDocument()
     expect(within(history).getByText(/Run now/)).toBeInTheDocument()
     expect(within(history).getByText('Skipped')).toBeInTheDocument()

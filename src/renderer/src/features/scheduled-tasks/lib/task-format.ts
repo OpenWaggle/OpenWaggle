@@ -145,6 +145,59 @@ export function formatAbsoluteTime(at: number, timeZone?: string | null) {
   return formatter.format(at)
 }
 
+const CLOCK_TIME: Intl.DateTimeFormatOptions = {
+  hour: 'numeric',
+  minute: '2-digit',
+  second: '2-digit',
+  timeZoneName: 'shortOffset',
+}
+const DAY_KEY: Intl.DateTimeFormatOptions = { year: 'numeric', month: 'numeric', day: 'numeric' }
+const rangeFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** One formatter per shape and zone, as the preview's. */
+function rangeFormatter(shape: 'clock' | 'day', timeZone: string | null | undefined) {
+  const key = `${shape}:${timeZone ?? ''}`
+  const cached = rangeFormatters.get(key)
+  if (cached) return cached
+  const options = shape === 'clock' ? CLOCK_TIME : DAY_KEY
+  const formatter = new Intl.DateTimeFormat(
+    shape === 'day' ? 'en-CA' : undefined,
+    timeZone ? { ...options, timeZone } : options,
+  )
+  rangeFormatters.set(key, formatter)
+  return formatter
+}
+
+function clockParts(at: number, timeZone: string | null | undefined) {
+  const parts = rangeFormatter('clock', timeZone).formatToParts(at)
+  return {
+    offset: parts.find((part) => part.type === 'timeZoneName')?.value ?? '',
+    clock: parts
+      .filter((part) => part.type !== 'timeZoneName')
+      .map((part) => part.value)
+      .join('')
+      .trim(),
+  }
+}
+
+/**
+ * "8:30:02 AM – 10:30:01 AM GMT+1": the offset once when both ends share it, and each end in full
+ * when the range crosses a day or a clock change, so it never reads as one stretch it was not.
+ */
+export function formatTimeRange(from: number, to: number, timeZone?: string | null) {
+  const sameDay =
+    rangeFormatter('day', timeZone).format(from) === rangeFormatter('day', timeZone).format(to)
+  if (!sameDay) {
+    return `${formatAbsoluteTime(from, timeZone)} – ${formatAbsoluteTime(to, timeZone)}`
+  }
+  const start = clockParts(from, timeZone)
+  const end = clockParts(to, timeZone)
+  if (start.offset !== end.offset) {
+    return `${start.clock} ${start.offset} – ${end.clock} ${end.offset}`
+  }
+  return `${start.clock} – ${end.clock} ${end.offset}`
+}
+
 /** Hourly-or-slower tasks fire within ±5 minutes of their time (ADR 0057). */
 export const NEXT_RUN_JITTER_TEXT = `± up to ${String(SCHEDULED_TASK_JITTER_MINUTES)} min`
 
