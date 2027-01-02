@@ -170,6 +170,7 @@ export function summaryNode(overrides: object = {}) {
     detailedMergeStatus: 'MERGEABLE',
     conflicts: false,
     approved: true,
+    userNotesCount: 3,
     author: {
       username: 'mona',
       name: 'Mona Lisa',

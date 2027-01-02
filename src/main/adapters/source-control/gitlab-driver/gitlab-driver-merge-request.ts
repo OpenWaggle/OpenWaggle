@@ -24,11 +24,14 @@ import { httpsLink } from '../change-request-driver-support'
 /*
  * One merge request as a list row or a header shows it. A single GraphQL selection carries what
  * GitLab's REST list lacks: the head pipeline's status for the checks state, and the approvals and
- * reviewer states for the review decision.
+ * reviewer states for the review decision. `userNotesCount` (the people's notes, not the system's)
+ * is in 16.3. The list gives no checks counts: a pipeline's job counts are `totalJobs` and
+ * `jobs { count }`, which only later GitLab has, and a connection per row risks the query's
+ * complexity limit, so a row says its pipeline's status and no more.
  */
 
 export const SUMMARY = `iid title webUrl state draft sourceBranch targetBranch diffHeadSha updatedAt
-  detailedMergeStatus conflicts approved
+  detailedMergeStatus conflicts approved userNotesCount
   author { ${ACTOR} }
   approvedBy { nodes { username } }
   reviewers { nodes { ${ACTOR} mergeRequestInteraction { reviewState } } }
@@ -55,6 +58,7 @@ export const SummarySchema = Schema.Struct({
   detailedMergeStatus: Schema.NullOr(Schema.String),
   conflicts: Schema.Boolean,
   approved: Schema.Boolean,
+  userNotesCount: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   author: Schema.NullOr(ActorSchema),
   approvedBy: Schema.NullOr(connectionSchema(Schema.Struct({ username: Schema.String }))),
   reviewers: Schema.NullOr(connectionSchema(ReviewerSchema)),
@@ -147,6 +151,7 @@ export function mergeRequestUrl(
 
 export function toSummary(repository: SourceControlRepositoryIdentity, summary: GitlabSummary) {
   const labels = nodesOf(summary.labels).map(toLabel)
+  const notes = summary.userNotesCount
   const value: ChangeRequestSummary = {
     repository,
     number: Number(summary.iid),
@@ -160,6 +165,7 @@ export function toSummary(repository: SourceControlRepositoryIdentity, summary: 
     reviewDecision: reviewDecisionOf(summary),
     mergeability: mergeabilityOf(summary),
     checksState: pipelineChecksState(summary.headPipeline?.status ?? null),
+    ...(typeof notes === 'number' ? { commentCount: notes } : {}),
     updatedAt: summary.updatedAt,
     labels,
   }

@@ -53,3 +53,7 @@ Load when touching issue tracker drivers, `session_issue_links`, Local Session r
 ### Modules its lazy chunks must not import (chat-ready requests and asset files)
 
 Measured on the merge of the two pages (renderer build against its base, chat-ready chunk lists by source map): a lazy import of `shared/lib/main-window-storage.ts` (persisted stores), of `shared/hooks/useStableHotkey.ts` or of `@tanstack/react-hotkeys` hooks each moved the module into a chunk of its own, +1 `renderer.chat-ready.requests` and `.chunks`. The page's stores use zustand's default `localStorage`, and its tab shortcut is a plain `keydown` listener. Small modules shared only by two lazy chunks (a hook, a key helper, an icon) add `renderer.assets.files`: two lazy chunks sharing `tab-keys`, `useOpenPageItem`, `useNeedsYou` or `page-view-storage` each added a file, and `renderer.assets.files` rounds to 4, so the budget held only once all four were written into their callers.
+
+## List row fields (C2)
+
+- `IssueSummary.commentCount` comes in each driver's list answer: GitHub `comments { totalCount }`, GitLab REST `user_notes_count`, TanStack Source `comments` on a `/issues` row (it was read as `commentCount`, so always 0). Source's `/repos/{o}/{r}/issues` answers `{ items, next }` with `next` as `?cursor=`, a hundred rows a page; a single issue's answer has `timeline`, no count, and objects in `assignees`. Source's host-wide `/search/issues` carries no comment count: its issue rows say 0 and the row hides a 0.
