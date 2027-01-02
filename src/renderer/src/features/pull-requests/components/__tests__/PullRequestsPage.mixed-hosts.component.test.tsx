@@ -124,7 +124,7 @@ describe('a page of three providers', () => {
     expect(within(third ?? document.body).queryByText(/^(GL|SRC)$/u)).toBeNull()
   })
 
-  it('lists GitLab in every group, and says quietly only what a host without a driver cannot read', async () => {
+  it('lists GitLab on every tab, and says quietly only what a host without a driver cannot read', async () => {
     const noDriver: ChangeRequestHostList = {
       provider: 'github',
       host: 'git.corp.example',
@@ -145,8 +145,7 @@ describe('a page of three providers', () => {
     await renderPullRequestsPage()
 
     await waitFor(() => expect(requestRows()).toHaveLength(3))
-    const review = screen.getByRole('heading', { level: 3, name: /^Needs my review/u })
-    expect(review).toHaveAccessibleName('Needs my review, 1 request')
+    expect(screen.getByRole('tab', { name: 'Needs my review, 1 request' })).toBeVisible()
     expect(requestRows()[0]).toHaveTextContent('acme/jotter !212')
     // Said once above the groups, with no failure mark; GitLab gets no line of its own.
     const notes = screen.getAllByText(/has no driver/u)

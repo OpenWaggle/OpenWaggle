@@ -1,5 +1,5 @@
 import { isBotNotice } from './watch-bot-notices'
-import type { CommentChange, WatchState } from './watch-model'
+import type { CommentChange } from './watch-model'
 import type { WatchComment } from './watch-observation'
 import { oneLineOrNull, oneLineUrl } from './watch-text'
 
@@ -8,6 +8,15 @@ import { oneLineOrNull, oneLineUrl } from './watch-text'
  * the account the Session acts as, written since the watch last read them, that say something
  * and are not a bot's notice that asks for nothing (`watch-bot-notices.ts`).
  */
+
+/** What a watch remembers of the comments it has read: a request's and an issue's both do. */
+export interface CommentCursor {
+  readonly commentsRead: boolean
+  /** The newest comment time seen, and the ids seen at exactly that time. */
+  readonly commentsAfter: string | null
+  readonly commentIdsAtCursor: readonly string[]
+  readonly updatedAt: string | null
+}
 
 /** The most comment ids remembered at the newest comment time. */
 const MAX_IDS_AT_CURSOR = 50
@@ -26,7 +35,7 @@ function speaks(comment: WatchComment) {
 export function commentFindings(
   comments: readonly WatchComment[],
   viewer: string,
-  state: WatchState | null,
+  state: CommentCursor | null,
 ) {
   const after = state?.commentsAfter ?? null
   const seen = new Set(state?.commentIdsAtCursor ?? [])
@@ -68,7 +77,7 @@ export function commentFindings(
 /** What the watch remembers of the comments after a read; unchanged when it did not read them. */
 export function commentMemory(
   comments: ReturnType<typeof commentFindings> | null,
-  state: WatchState | null,
+  state: CommentCursor | null,
   updatedAt: string | null,
 ) {
   if (comments === null) {

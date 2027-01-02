@@ -1,6 +1,10 @@
 import { lazy, Suspense } from 'react'
 import { useFullProviderCatalog } from '@/features/providers/hooks'
-import { SIDEBAR_PAGE_LABELS, type SidebarPageId } from '@/shared/lib/sidebar-pages'
+import {
+  PULL_REQUESTS_ISSUES_PAGE_ID,
+  SIDEBAR_PAGE_LABELS,
+  type SidebarPageId,
+} from '@/shared/lib/sidebar-pages'
 import { SidebarPageFrame } from '@/shell'
 
 // Every page body loads with the Settings view's own import: a chunk per page split the modules
@@ -19,7 +23,8 @@ export function SidebarPageRouteSurface({ page }: { readonly page: SidebarPageId
   const title = SIDEBAR_PAGE_LABELS[page]
 
   return (
-    <SidebarPageFrame title={title}>
+    // Pull requests & Issues shows its tabs in the bar, where the other pages show their name.
+    <SidebarPageFrame title={title} tabsInBar={page === PULL_REQUESTS_ISSUES_PAGE_ID}>
       <Suspense
         fallback={
           <output

@@ -30,7 +30,7 @@ If the provider creates the request but OpenWaggle cannot add it to the session'
 
 ## Check and merge a request
 
-To go through every request you take part in, whether or not a session works on it, use the [Pull requests page](/docs/using-openwaggle/pull-requests-page). It also reviews code, edits a request and starts a session on one. The inspector described here follows the requests of one session.
+To go through every request you take part in, whether or not a session works on it, use the [Pull requests & Issues page](/docs/using-openwaggle/pull-requests-page). It also reviews code, edits a request and starts a session on one. The inspector described here follows the requests of one session.
 
 Click the request's row under **Pull requests** in the Summary, or in the **Linked items** panel, to open the request inspector in the right sidebar. Above its tabs it shows the title, whether the request is open, draft, merged or closed, its number, and its head and base branches. If the session has several requests, you can switch between them there. The inspector has three tabs. Use the Left and Right arrow keys, `Home` and `End` to move between them. Each request keeps the tab you chose in each session while the sidebar stays open.
 
@@ -82,6 +82,8 @@ After a push, GitHub can take a few seconds to show the new commit on the reques
 The message names each failed check with the last lines of its log, and quotes each comment and review with its author, file and line. It ends with what the agent should do: fix what the branch broke and answer the review comments. A message is never permission to merge, force push or dismiss a review, and the project's own rules come first. A message stays under 16 KB. When there is more, it says what it left out.
 
 In the transcript the message starts with a **Watch** chip showing the request's number and title, so you can tell it from one you typed. If the session is running, has a follow-up waiting, or you last used it from the pi CLI, OpenWaggle keeps the changes and sends them as one message once the session is idle. A watch is not a [scheduled task](/docs/using-openwaggle/scheduled-tasks) and does not appear among them.
+
+An issue has the same kind of watch, through the agent's `issue_watch` tool or the **Watch** button on the [Issues tab](/docs/using-openwaggle/pull-requests-page#issues). It reads the issue every 2 minutes and sends the session a message for a new comment, a close or reopen, and a change of labels or assignees. It quotes comments the same way and keeps running when the issue closes.
 
 A watch stops by itself:
 

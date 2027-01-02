@@ -1,13 +1,9 @@
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import type { InspectCloneDestinationResult } from '@shared/types/repository-clone'
 import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
-import { GitBranch } from 'lucide-react'
-import { useId } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { providerName } from '@/features/change-request-inspector/components'
-import { CloneDestinationSection } from '@/features/repository-clone/components'
-import { Button } from '@/shared/ui/Button'
-import { ModalDialog } from '@/shared/ui/ModalDialog'
-import { type StartedCloneSession, useCloneAndWorkOn } from '../hooks/use-clone-and-work-on'
+import { CloneWorkOnDialog, type StartedCloneSession } from '@/features/repository-clone/components'
+import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
 
 interface CloneAndWorkOnDialogProps {
   readonly page: ChangeRequestPageDetail
@@ -16,19 +12,10 @@ interface CloneAndWorkOnDialogProps {
   readonly onWorkOnRefused: (message: string) => void
 }
 
-const ACCENT_BUTTON =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-3 text-xs font-medium text-on-accent hover:brightness-110 disabled:cursor-default disabled:opacity-50'
-
-function primaryActionLabel(inspection: InspectCloneDestinationResult | null, hasError: boolean) {
-  if (hasError) return 'Try again'
-  if (inspection?.status === 'existing-clone') return 'Add project and work on this'
-  return 'Clone and work on this'
-}
-
 /**
- * Modal dialog opened by "Work on this" when the request's repository is not yet a project
- * (#702 story 69): picks the destination folder, detects existing clones, clones with live
- * progress and cancellation, adds the project, and opens the new Session.
+ * The repository-clone feature's "Clone and work on this" dialog for a request whose repository
+ * is not yet a project (#702 story 69): the Host clones it and starts the Session on the request's
+ * branch in one call.
  */
 export function CloneAndWorkOnDialog({
   page,
@@ -36,88 +23,23 @@ export function CloneAndWorkOnDialog({
   onStarted,
   onWorkOnRefused,
 }: CloneAndWorkOnDialogProps) {
-  const headingId = useId()
-  const state = useCloneAndWorkOn({ page, onStarted, onWorkOnRefused, onClose })
-  const { repository, number, url } = page.detail
-  const repositoryLabel = `${repository.owner}/${repository.repository}`
-  const site = providerName(repository.provider, url)
-  const requestRef = changeRequestNumberText(repository.provider, number)
-
+  const queryClient = useQueryClient()
+  const { repository, number, url, headRef } = page.detail
+  const onProjectAdded = () => {
+    void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.lists })
+    void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.linkedSessionsRoot })
+    void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.requestReads(url) })
+  }
   return (
-    <ModalDialog
-      labelledBy={headingId}
-      dismissible={!state.running}
+    <CloneWorkOnDialog
+      subject={{ kind: 'change-request', repository, url }}
+      site={providerName(repository.provider, url)}
+      reference={changeRequestNumberText(repository.provider, number)}
+      detail={headRef}
+      onProjectAdded={onProjectAdded}
       onClose={onClose}
-      className="max-w-lg p-5"
-    >
-      <div className="space-y-4">
-        <div className="space-y-1">
-          <h2 id={headingId} className="text-sm font-semibold text-text-primary">
-            Clone and work on this
-          </h2>
-          <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-text-secondary">
-            <span>{site}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono text-text-primary">{repository.host}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-mono text-text-primary">{repositoryLabel}</span>
-            <span className="tabular-nums text-text-tertiary">{requestRef}</span>
-          </p>
-          <p className="flex items-center gap-1.5 text-xs text-text-tertiary">
-            <GitBranch className="size-3 shrink-0" aria-hidden="true" />
-            <span className="truncate font-mono">{page.detail.headRef}</span>
-          </p>
-        </div>
-
-        <CloneDestinationSection
-          destination={{
-            parentDirectory: state.parentDirectory,
-            folderName: state.folderName,
-            folderPlaceholder: repository.repository,
-            fullPathPreview: state.fullPathPreview,
-            repositoryLabel,
-            inspection: state.inspection,
-            inspecting: state.inspecting,
-            disabled: state.running,
-            existingCloneMessage: `This folder already holds a clone of ${repositoryLabel}. Add it as a project and start working without cloning again.`,
-            progress: state.progress,
-            cancelledNotice: state.cancelledNotice,
-            error: state.error,
-          }}
-          handlers={{
-            onParentDirectoryChange: state.updateParentDirectory,
-            onFolderNameChange: state.updateFolderName,
-            onChooseParentDirectory: () => void state.chooseParentDirectory(),
-          }}
-        />
-
-        <div className="flex items-center justify-end gap-2 pt-1">
-          {state.running ? (
-            <Button
-              variant="secondary"
-              size="sm"
-              disabled={!state.canCancel}
-              onClick={state.cancel}
-            >
-              {state.cancelling ? 'Cancelling…' : 'Cancel'}
-            </Button>
-          ) : (
-            <>
-              <Button variant="secondary" size="sm" onClick={onClose}>
-                Cancel
-              </Button>
-              <Button
-                variant="unstyled"
-                className={ACCENT_BUTTON}
-                disabled={!state.canSubmit}
-                onClick={() => void state.start()}
-              >
-                {primaryActionLabel(state.inspection, state.error !== null)}
-              </Button>
-            </>
-          )}
-        </div>
-      </div>
-    </ModalDialog>
+      onStarted={onStarted}
+      onWorkOnRefused={onWorkOnRefused}
+    />
   )
 }

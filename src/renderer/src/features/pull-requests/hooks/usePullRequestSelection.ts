@@ -1,10 +1,11 @@
 import { useNavigate, useSearch } from '@tanstack/react-router'
+import { PULL_REQUESTS_ISSUES_PAGE_ID } from '@/shared/lib/sidebar-pages'
 
-const PAGE = 'pull-requests'
+const PAGE = PULL_REQUESTS_ISSUES_PAGE_ID
 
 /**
- * The request the page shows, kept in the page's link (`?request=<address>`), so a link opens it
- * and Back returns to the one before. Opening a request pushes an entry; a new request or closing
+ * The request the Pull requests tab shows, kept in the page's link (`?request=<address>`), so a
+ * link opens it, on its own tab, and Back returns to the one before. Opening a request pushes an entry; a new request or closing
  * drops the detail's tab, which belongs to the request it was chosen on. Another copy of the same
  * request keeps it.
  */
@@ -27,7 +28,7 @@ export function usePullRequestSelection() {
 
   function close() {
     if (selected === null) return
-    void navigate({ to: '/pages/$page', params: { page: PAGE }, search: {} })
+    void navigate({ to: '/pages/$page', params: { page: PAGE }, search: { kind: 'pull-requests' } })
   }
 
   return { selected, open, openCopy, close }

@@ -1,39 +1,23 @@
 import type { IssueLinkedSession, IssuePageDetail } from '@shared/types/issue-page'
-import { useQueryClient } from '@tanstack/react-query'
-import {
-  ArrowLeft,
-  Check,
-  Copy,
-  ExternalLink,
-  PanelLeftClose,
-  PanelLeftOpen,
-  Pencil,
-  RefreshCw,
-} from 'lucide-react'
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Pencil } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
-import { refreshIssuesPage } from '@/queries/issue-page'
 import { useIssueWrite } from '@/queries/issue-page-writes'
-import { REFRESH_ICON_SPIN_CLASS, useRefreshFeedback } from '@/shared/hooks/useRefreshFeedback'
 import { cn } from '@/shared/lib/cn'
 import { composerKeyDown } from '@/shared/lib/composer-keys'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
-import { api } from '@/shared/lib/ipc'
-import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import { Button } from '@/shared/ui/Button'
 import { TextInput } from '@/shared/ui/TextInput'
-import { openWorkspaceWebLink } from '@/shell/open-workspace-web-link'
-import { useUIStore } from '@/shell/ui-store'
-import {
-  formatIssueUpdatedAt,
-  httpsUrlOrNull,
-  issueNumberText,
-  issueStateVisual,
-  trackerDisplayName,
-} from '../lib/issue-presentation'
-import { IssueMetadataStrip, IssueStateAction } from './IssueDetailMetadata'
+import { formatIssueUpdatedAt, issueNumberText, issueStateVisual } from '../lib/issue-presentation'
+import { IssueDetailActions } from './IssueDetailActions'
+import { IssueMetadataStrip } from './IssueDetailMetadata'
 
-const COPIED_RESET_MS = 2000
 const MAX_TITLE_LENGTH = 1024
+
+/** "4h ago", or "just now" where the compact form is "now". */
+function ago(time: number) {
+  const compact = formatCompactRelativeTime(time)
+  return compact === 'now' ? 'just now' : `${compact} ago`
+}
 
 function IssueTitleEditForm({
   url,
@@ -111,87 +95,6 @@ function IssueTitleEditForm({
   )
 }
 
-function IssueHeaderToolbar({ page }: { readonly page: IssuePageDetail }) {
-  const queryClient = useQueryClient()
-  const showToast = useUIStore((state) => state.showToast)
-  const [copied, setCopied] = useState(false)
-  const [refreshing, setRefreshing] = useState(false)
-  const { spinning, trigger } = useRefreshFeedback(refreshing)
-  const { detail } = page
-  const site = trackerDisplayName(detail.tracker)
-
-  const safeExternalUrl = httpsUrlOrNull(detail.url)
-
-  function copyLink() {
-    api.copyToClipboard(detail.url)
-    setCopied(true)
-    window.setTimeout(() => setCopied(false), COPIED_RESET_MS)
-  }
-
-  function openExternal() {
-    if (safeExternalUrl === null) {
-      showToast('This issue link is not a valid https URL.', 'error')
-      return
-    }
-    void openWorkspaceWebLink('', safeExternalUrl).catch((cause: unknown) => {
-      showToast(ipcFailureMessage(cause, 'Could not open this link.'), 'error')
-    })
-  }
-
-  async function refresh() {
-    if (refreshing) return
-    trigger()
-    setRefreshing(true)
-    try {
-      await refreshIssuesPage(queryClient, detail.url)
-    } finally {
-      setRefreshing(false)
-    }
-  }
-
-  return (
-    <div className="flex shrink-0 flex-wrap items-center gap-1">
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label={copied ? 'Link copied' : 'Copy link'}
-        title={copied ? 'Link copied' : 'Copy link'}
-        onClick={copyLink}
-      >
-        {copied ? (
-          <Check className="size-3.5 text-success" aria-hidden="true" />
-        ) : (
-          <Copy className="size-3.5" aria-hidden="true" />
-        )}
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        disabled={safeExternalUrl === null}
-        aria-label={`Open on ${site}`}
-        title={`Open on ${site}`}
-        onClick={openExternal}
-      >
-        <ExternalLink className="size-3.5" aria-hidden="true" />
-      </Button>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        aria-label="Refresh issue"
-        title="Refresh issue"
-        aria-busy={refreshing}
-        onClick={() => void refresh()}
-      >
-        <RefreshCw
-          className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
-          aria-hidden="true"
-        />
-      </Button>
-      <IssueStateAction page={page} />
-    </div>
-  )
-}
-
 export function IssueDetailHeader({
   page,
   linked,
@@ -210,6 +113,7 @@ export function IssueDetailHeader({
   const state = issueStateVisual(detail.state, detail.stateReason)
   const canEdit = capabilities.edit && (permissions?.canEdit ?? true)
   const updated = formatIssueUpdatedAt(detail.updatedAt)
+  const opened = formatIssueUpdatedAt(detail.createdAt)
 
   return (
     <header className="shrink-0 border-b border-border px-4 pt-3 pb-3">
@@ -272,31 +176,33 @@ export function IssueDetailHeader({
         )}
       </div>
 
-      <div className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-tertiary">
-          <span
-            className={cn(
-              'inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-medium',
-              state.badgeTone,
-            )}
-          >
-            <state.Icon aria-hidden="true" className="size-3" />
-            {state.label}
-          </span>
-          <span className="min-w-0 truncate text-text-secondary" title={detail.repository}>
-            {detail.repository}
-          </span>
-          {detail.author === null ? null : <span>opened by {detail.author.login}</span>}
-          {updated === null ? null : (
-            <time dateTime={updated.iso} title={updated.title}>
-              updated {formatCompactRelativeTime(updated.time)}
-            </time>
+      <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-tertiary">
+        <span
+          className={cn(
+            'inline-flex h-5 shrink-0 items-center gap-1 rounded-full border px-2 text-xs font-medium',
+            state.badgeTone,
           )}
-        </div>
-
-        <IssueHeaderToolbar page={page} />
+        >
+          <state.Icon aria-hidden="true" className="size-3" />
+          {state.label}
+        </span>
+        {detail.author === null ? null : <span>{detail.author.login} opened this</span>}
+        {opened === null ? null : (
+          <time dateTime={opened.iso} title={opened.title}>
+            {ago(opened.time)}
+          </time>
+        )}
+        <span className="min-w-0 truncate" title={detail.repository}>
+          in {detail.repository}
+        </span>
+        {updated === null ? null : (
+          <time dateTime={updated.iso} title={updated.title}>
+            updated {formatCompactRelativeTime(updated.time)}
+          </time>
+        )}
       </div>
 
+      <IssueDetailActions page={page} linked={linked} />
       <IssueMetadataStrip page={page} linked={linked} />
     </header>
   )

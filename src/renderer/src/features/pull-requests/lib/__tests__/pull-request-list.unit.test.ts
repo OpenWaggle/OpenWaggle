@@ -55,6 +55,16 @@ describe('groupOf', () => {
     expect(groupOf('involved', list).failures).toEqual([])
   })
 
+  it('keeps only the rows the search matches, and marks none of the others as shown', () => {
+    const list = pageList(
+      hostRows([pageRow(1, { title: 'Fix the parser' }), pageRow(2, { title: 'Add a theme' })]),
+    )
+
+    const group = groupOf('mine', list, new Set(), undefined, 'PARSER')
+
+    expect(group.rows.map((row) => row.number)).toEqual([1])
+  })
+
   it('drops the rows another group shows', () => {
     const group = groupOf(
       'involved',

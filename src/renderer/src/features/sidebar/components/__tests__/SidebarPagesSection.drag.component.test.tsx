@@ -64,11 +64,11 @@ describe('dragging among the shown rows (ADR 0093, decision 4)', () => {
     fireEvent.click(row('usage'), pointerClick)
 
     expect(pageOrder().slice(0, 5)).toEqual([
-      'pull-requests',
-      'issues',
+      'pull-requests-issues',
       'usage',
       'scheduled',
       'memory',
+      'archived',
     ])
     expect(row('scheduled')).not.toHaveAttribute('data-drop-target')
     expect(row('usage')).not.toHaveAttribute('data-dragging')
@@ -97,20 +97,20 @@ describe('dragging among the shown rows (ADR 0093, decision 4)', () => {
     expect(row('scheduled')).not.toHaveAttribute('data-drop-target')
     fireEvent.drop(row('usage'), { dataTransfer: down })
     expect(pageOrder().slice(0, 5)).toEqual([
-      'pull-requests',
-      'issues',
+      'pull-requests-issues',
       'memory',
       'usage',
       'scheduled',
+      'archived',
     ])
 
-    // From below, Scheduled tasks lands before Issues.
+    // From below, Scheduled tasks lands before Memory.
     const up = makeDataTransfer()
     fireEvent.dragStart(row('scheduled'), { dataTransfer: up })
-    fireEvent.dragOver(row('issues'), { dataTransfer: up })
-    expect(row('issues')).toHaveAttribute('data-drop-target', 'before')
-    fireEvent.drop(row('issues'), { dataTransfer: up })
-    expect(pageOrder().slice(0, 3)).toEqual(['pull-requests', 'scheduled', 'issues'])
+    fireEvent.dragOver(row('memory'), { dataTransfer: up })
+    expect(row('memory')).toHaveAttribute('data-drop-target', 'before')
+    fireEvent.drop(row('memory'), { dataTransfer: up })
+    expect(pageOrder().slice(0, 3)).toEqual(['pull-requests-issues', 'scheduled', 'memory'])
   })
 
   it('ignores a drag that carries no page', () => {
@@ -140,21 +140,20 @@ describe('dragging into and out of More (ADR 0093, decision 4)', () => {
     fireEvent.drop(more(), { dataTransfer })
 
     expect(pageOrder()).toEqual([
-      'pull-requests',
-      'issues',
+      'pull-requests-issues',
       'memory',
       'usage',
       'archived',
-      'scheduled',
       'skills',
+      'scheduled',
       'agents',
       'extensions',
       'mcp',
       'waggle',
     ])
     expect(more()).not.toHaveAttribute('data-drop-target')
-    expect(row('archived')).toBeTruthy()
-    expect(screen.getByRole('status')).toHaveTextContent('Scheduled tasks, 6 of 11, in More')
+    expect(row('skills')).toBeTruthy()
+    expect(screen.getByRole('status')).toHaveTextContent('Scheduled tasks, 6 of 10, in More')
   })
 
   it('drags a More item onto a shown row, which pushes the last shown row into More', () => {
@@ -179,8 +178,7 @@ describe('dragging into and out of More (ADR 0093, decision 4)', () => {
     fireEvent.drop(row('memory'), { dataTransfer })
 
     expect(pageOrder()).toEqual([
-      'pull-requests',
-      'issues',
+      'pull-requests-issues',
       'scheduled',
       'mcp',
       'memory',

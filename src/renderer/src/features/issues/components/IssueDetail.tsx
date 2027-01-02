@@ -92,7 +92,7 @@ function LoadedIssueDetail({
         onToggleList={onToggleList}
       />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
-        <div className="mx-auto flex max-w-3xl flex-col gap-4">
+        <div className="mx-auto flex max-w-3xl flex-col gap-3">
           <IssueBodyCard page={page} />
           <IssueCommentsTimeline page={page} />
         </div>

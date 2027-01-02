@@ -5,6 +5,7 @@ import {
 } from '@shared/schemas/change-request-watch'
 import type { ChangeRequestWatch } from '@shared/types/change-request-watch'
 import { SessionControlRepositoryError } from '../errors'
+import type { WatchTargetKind } from '../ports/change-request-watch-repository'
 import { createLogger } from '../logger'
 import { sqliteIntegerSchema } from './sqlite-row-schema'
 
@@ -65,4 +66,14 @@ export function watchSummaryOf(row: WatchSummaryColumns, context: { readonly key
 /** A watch statement's failure, named by what it was doing. */
 export function repositoryError(operation: string) {
   return (cause: unknown) => new SessionControlRepositoryError({ operation, cause })
+}
+
+/** The table and key column a watch of each kind is kept under. */
+const WATCH_TABLES = {
+  'change-request': { table: 'session_change_request_watches', keyColumn: 'request_key' },
+  issue: { table: 'session_issue_watches', keyColumn: 'issue_key' },
+} as const satisfies Record<WatchTargetKind, { readonly table: string; readonly keyColumn: string }>
+
+export function watchTableOf(kind: WatchTargetKind) {
+  return WATCH_TABLES[kind]
 }

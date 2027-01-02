@@ -168,7 +168,7 @@ Titles use the models of each session's project, so a provider or virtual model 
 
 ## Sidebar pages
 
-These pages have rows in the sidebar's **Pages** section and open beside it. See [Open a page](/docs/using-openwaggle/sidebar#open-a-page). They are listed in their default order. **Pull requests** and **Usage & Cost** have no settings, so they are not listed here.
+These pages have rows in the sidebar's **Pages** section and open beside it. See [Open a page](/docs/using-openwaggle/sidebar#open-a-page). They are listed in their default order. **Pull requests & Issues** and **Usage & Cost** have no settings, so they are not listed here.
 
 ### Scheduled tasks
 

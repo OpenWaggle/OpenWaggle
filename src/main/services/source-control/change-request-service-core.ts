@@ -82,10 +82,17 @@ export type ChangeRequestRead =
 
 export type ChangeRequestReadListener = (read: ChangeRequestRead) => void
 
+/** A summary's checks counts as one string; empty when the host gave none. */
+function checksCountsVersion(counts: ChangeRequestSummary['checksCounts']) {
+  return counts === undefined
+    ? ''
+    : `${String(counts.passed)}/${String(counts.failed)}/${String(counts.pending)}/${String(counts.total)}`
+}
+
 /**
- * The version of a summary or a detail: its last update on the host, its head, state, checks state
- * and review decision (checks finish without moving the update time). Null without an update time,
- * as a CLI driver answers: the answers are then compared whole.
+ * The version of a summary or a detail: its last update on the host, its head, state, checks state,
+ * checks counts, comment count and review decision (checks finish without moving the update time).
+ * Null without an update time, as a CLI driver answers: the answers are then compared whole.
  */
 export function changeRequestVersion(value: ChangeRequestSummary) {
   if (value.updatedAt === null) return null
@@ -94,6 +101,8 @@ export function changeRequestVersion(value: ChangeRequestSummary) {
     value.headCommit ?? '',
     value.state,
     value.checksState,
+    checksCountsVersion(value.checksCounts),
+    String(value.commentCount ?? ''),
     value.reviewDecision,
     value.mergeability,
   ].join('|')

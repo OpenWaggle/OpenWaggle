@@ -56,13 +56,13 @@ export interface TrackerMark {
   readonly name: string
 }
 
-/** Quiet badge mark for non-GitHub trackers so mixed-host lists stay readable. */
+/** The quiet badge each row carries for its host, as the design draws it (GH, GL, SRC). */
 export function trackerMark(tracker: IssueTrackerId) {
   return match(tracker)
     .returnType<TrackerMark | null>()
-    .with('github', () => null)
+    .with('github', () => ({ mark: 'GH', name: 'GitHub' }))
     .with('gitlab', () => ({ mark: 'GL', name: 'GitLab' }))
-    .with('tanstack-source', () => ({ mark: 'TS', name: 'TanStack Source' }))
+    .with('tanstack-source', () => ({ mark: 'SRC', name: 'TanStack Source' }))
     .otherwise((other) => ({
       mark: other.slice(0, CUSTOM_TRACKER_MARK_LENGTH).toUpperCase(),
       name: other,

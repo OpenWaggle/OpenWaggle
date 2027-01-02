@@ -107,28 +107,20 @@ describe('Sidebar sections (ADR 0093)', () => {
     render(<Sidebar />)
 
     expect(pageRowLabels()).toEqual([
-      'Pull requests',
-      'Issues',
+      'Pull requests & Issues',
       'Scheduled tasks',
       'Memory',
       'Usage & Cost',
+      'Archived items',
     ])
-    fireEvent.click(screen.getByRole('button', { name: 'More pages, 6' }))
+    fireEvent.click(screen.getByRole('button', { name: 'More pages, 5' }))
 
     const menu = screen.getByRole('menu', { name: 'More pages' })
     expect(
       within(menu)
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual([
-      'Archived items',
-      'Skills',
-      'Agents',
-      'Extensions',
-      'MCP',
-      'Waggle Mode',
-      'Arrange pages…',
-    ])
+    ).toEqual(['Skills', 'Agents', 'Extensions', 'MCP', 'Waggle Mode', 'Arrange pages…'])
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'MCP' }))
 
     expect(navigateMock).toHaveBeenCalledWith({ to: '/pages/$page', params: { page: 'mcp' } })
@@ -157,9 +149,9 @@ describe('Sidebar sections (ADR 0093)', () => {
     expect(pageRowLabels()).toEqual([
       'Waggle Mode',
       'MCP',
-      'Pull requests',
-      'Issues',
+      'Pull requests & Issues',
       'Scheduled tasks',
+      'Memory',
     ])
   })
 
@@ -218,8 +210,8 @@ describe('the short-window rule, measured', () => {
     // Pages 26 + 3 × 28, Toolbar 44, Chats 26 + 32 + 6, Projects at its minimum 26 + 4 × 30:
     // 364px, so 2 rows and More fit in 374px and a third row (392px) does not.
     await act(async () => resizeObservedTo(374))
-    expect(pageRowLabels()).toEqual(['Pull requests', 'Issues'])
-    expect(screen.getByRole('button', { name: 'More pages, 9' })).toBeInTheDocument()
+    expect(pageRowLabels()).toEqual(['Pull requests & Issues', 'Scheduled tasks'])
+    expect(screen.getByRole('button', { name: 'More pages, 8' })).toBeInTheDocument()
 
     // More alone needs 308px.
     await act(async () => resizeObservedTo(294))

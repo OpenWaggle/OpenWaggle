@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useState } from 'react'
 import { useReadHostPageUrls } from '@/queries/change-request-page'
 import { listQuery, type PullRequestLists } from '../hooks/usePullRequestLists'
 import { useRowFocusKept } from '../hooks/useRowFocusKept'
@@ -10,16 +10,9 @@ import {
   pullRequestListContent,
   staleListReadAt,
 } from '../lib/pull-request-list-content'
-import {
-  groupCountLabel,
-  groupCountWords,
-  type PullRequestGroup,
-  OTHER_GROUP_HINT,
-  type PullRequestListTab,
-  type PullRequestListView,
-  PULL_REQUEST_GROUP_LABELS,
-} from '../lib/pull-request-list-model'
+import { type PullRequestGroup, type PullRequestListTab } from '../lib/pull-request-list-model'
 import { hasFilters } from '../lib/pull-request-filters'
+import { normalizedSearch, rowMatchesSearch } from '../lib/pull-request-search'
 import { rowKeys, rowUrls } from '../lib/pull-request-synced-rows'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
@@ -43,7 +36,6 @@ const PENDING_GROUP_SKELETON_ROWS = 2
 
 function PullRequestGroupSection({
   group,
-  headed,
   filters,
   focus,
   pages,
@@ -51,8 +43,6 @@ function PullRequestGroupSection({
   onRetry,
 }: {
   readonly group: PullRequestGroup
-  /** "All" heads each view's group; a tab of one view needs no heading. */
-  readonly headed: boolean
   readonly filters: PullRequestLists['filters']
   readonly focus: PullRequestRowsFocus
   readonly pages: OpenedHostPages
@@ -60,36 +50,14 @@ function PullRequestGroupSection({
   readonly shown: ShownAbove
   readonly onRetry: () => void
 }) {
-  const headingId = useId()
-  // "Other" names no tab, so its tooltip, also its accessible description, says what it holds.
-  const hint = group.view === 'involved' ? OTHER_GROUP_HINT : undefined
   const query = listQuery(group.view, filters)
   // One read per group keeps each under the 100 requests a read of linked Sessions takes.
   const linkedOf = useRowsLinkedSessions(group.rows)
   const keys = rowKeys(group.rows)
-  const empty = group.rows.length === 0 && group.failures.length === 0 && group.more.length === 0
-  // "Other" shows only when it holds something or has more to read; the two named groups say
-  // when they are empty.
-  if (empty && group.view === 'involved') return null
+  // A group with nothing to draw leaves no gap: the tab draws its groups as one list.
+  if (group.rows.length === 0 && group.failures.length === 0 && group.more.length === 0) return null
   return (
-    <section aria-labelledby={headed ? headingId : undefined} className="pb-2">
-      {headed ? (
-        <h3
-          id={headingId}
-          title={hint}
-          className="sticky top-0 z-10 flex items-center gap-2 bg-bg px-2.5 pt-3 pb-1 text-xs font-semibold tracking-wider text-text-tertiary uppercase"
-        >
-          {PULL_REQUEST_GROUP_LABELS[group.view]}
-          {/* Drawn as "Other 1"; heard as "Other, 1 request", not "Other1". */}
-          <span aria-hidden="true" className="font-normal tabular-nums">
-            {groupCountLabel(group)}
-          </span>
-          <span className="sr-only">{groupCountWords(group)}</span>
-        </h3>
-      ) : null}
-      {headed && empty ? (
-        <p className="px-2.5 py-2 text-xs text-text-tertiary">Nothing here.</p>
-      ) : null}
+    <section className="pb-2">
       <ul>
         {group.rows.map((row, index) => (
           <li key={keys[index] ?? row.url}>
@@ -148,21 +116,6 @@ function ListStateOverlay({
   )
 }
 
-function PendingGroupSections({ views }: { readonly views: readonly PullRequestListView[] }) {
-  return (
-    <>
-      {views.map((view) => (
-        <section key={view} aria-label={PULL_REQUEST_GROUP_LABELS[view]} className="pb-2">
-          <h3 className="sticky top-0 z-10 flex items-center gap-2 bg-bg px-2.5 pt-3 pb-1 text-xs font-semibold tracking-wider text-text-tertiary uppercase">
-            {PULL_REQUEST_GROUP_LABELS[view]}
-          </h3>
-          <PullRequestRowSkeletons rows={PENDING_GROUP_SKELETON_ROWS} />
-        </section>
-      ))}
-    </>
-  )
-}
-
 /**
  * The list under the tabs (stories 35 to 37): "All" groups what waits on the person's review and
  * what is theirs, each tab of one view lists that view, and every host's part sits beside the
@@ -186,11 +139,13 @@ export function PullRequestsList({
 }) {
   const tab: PullRequestListTab = usePullRequestsViewStore((state) => state.tab)
   const clearFilters = usePullRequestsViewStore((state) => state.clearFilters)
+  const search = usePullRequestsViewStore((state) => state.search)
+  const setSearch = usePullRequestsViewStore((state) => state.setSearch)
   const [focused, setFocused] = useState<string | null>(null)
-  const filtered = hasFilters(lists.choice)
+  const filtered = hasFilters(lists.choice) || normalizedSearch(search) !== ''
   const reads = { 'review-requested': lists.review, mine: lists.mine, involved: lists.involved }
   const { copies } = lists
-  const content = pullRequestListContent(tab, reads, filtered, copies)
+  const content = pullRequestListContent(tab, reads, filtered, copies, search)
   const staleSince = staleListReadAt(tab, reads)
   const cachedSince = cachedListReadAt(tab, reads)
   const pendingHosts = pendingListHosts(tab, reads)
@@ -199,6 +154,7 @@ export function PullRequestsList({
   const laterPages = useReadHostPageUrls(
     groups.map((group) => listQuery(group.view, lists.filters)),
     pages.has,
+    (row) => rowMatchesSearch(row, search),
   )
   // What a group's later pages leave out: every first page, and the later pages of groups above.
   const hiddenFrom = groups.map(
@@ -238,14 +194,16 @@ export function PullRequestsList({
           tab={tab}
           filtered={filtered}
           staleSince={staleSince}
-          onClearFilters={clearFilters}
+          onClearFilters={() => {
+            clearFilters()
+            setSearch('')
+          }}
           onRetry={lists.refresh}
         />
         {groups.map((group, index) => (
           <PullRequestGroupSection
             key={group.view}
             group={group}
-            headed={tab === 'all'}
             filters={lists.filters}
             focus={focus}
             pages={pages}
@@ -253,8 +211,8 @@ export function PullRequestsList({
             onRetry={lists.refresh}
           />
         ))}
-        {content.kind === 'groups' && tab === 'all' ? (
-          <PendingGroupSections views={content.pendingViews} />
+        {content.kind === 'groups' && content.pendingViews.length > 0 ? (
+          <PullRequestRowSkeletons rows={PENDING_GROUP_SKELETON_ROWS} />
         ) : null}
         {content.kind !== 'loading' ? <HostLoadingNotice hosts={pendingHosts} /> : null}
       </div>

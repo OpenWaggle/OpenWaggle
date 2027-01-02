@@ -88,6 +88,9 @@ describe('GitLab issue driver', () => {
           total: 1,
         }
       }
+      if (path.endsWith('/closed_by')) {
+        return { ok: true as const, value: [], nextPage: null, total: null }
+      }
       if (path.endsWith('/templates/issues')) {
         return {
           ok: true as const,

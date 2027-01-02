@@ -8,7 +8,7 @@ import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { usePreferencesStore } from '@/features/settings/state'
 import { createRendererQueryClient } from '@/queries/query-client'
-import { parentDirectoryOf } from '../../model/clone-destination'
+import { parentDirectoryOf } from '@/features/repository-clone/model'
 import { CloneAndWorkOnDialog } from '../CloneAndWorkOnDialog'
 import { PAGE_DETAIL } from './detail-fixtures'
 

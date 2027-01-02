@@ -32,8 +32,11 @@ export const NO_FILTERS: PullRequestFilterChoice = {
   author: null,
 }
 
-/** The filters "+ Filter" offers, in order; the host is chosen in the page's bar. */
+/** Every filter, in order; the host is chosen in the page's bar. */
 export const FILTER_CHIPS = ['project', 'checks', 'draft', 'label', 'author'] as const
+
+/** The filters with a chip of their own in the bar, as the design draws them. */
+export const BAR_FILTER_CHIPS = ['project', 'checks', 'label'] as const
 
 export type PullRequestFilterChip = (typeof FILTER_CHIPS)[number]
 

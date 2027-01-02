@@ -38,6 +38,13 @@ const labelSchema = Schema.Struct({
   description: Schema.optionalKey(Schema.String),
 })
 
+const checksCountsSchema = Schema.Struct({
+  passed: Schema.Number,
+  failed: Schema.Number,
+  pending: Schema.Number,
+  total: Schema.Number,
+})
+
 const repositorySchema = Schema.Struct({
   provider: Schema.Literals(PROVIDERS),
   host: Schema.String,
@@ -58,6 +65,8 @@ const pageRowSchema = Schema.Struct({
   reviewDecision: Schema.Literals(REVIEW_DECISIONS),
   mergeability: Schema.Literals(MERGEABILITIES),
   checksState: Schema.Literals(CHECKS_STATES),
+  checksCounts: Schema.optionalKey(checksCountsSchema),
+  commentCount: Schema.optionalKey(Schema.Number),
   updatedAt: Schema.NullOr(Schema.String),
   labels: Schema.optionalKey(Schema.Array(labelSchema)),
   projectPath: Schema.NullOr(Schema.String),

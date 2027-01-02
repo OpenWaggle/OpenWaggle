@@ -105,10 +105,16 @@ function IssueCommentCard({
   const editable = comment.viewerCanUpdate && canEditComment
 
   return (
-    <article className="rounded-lg border border-border bg-bg-card p-3.5">
-      <div className="mb-2 flex items-center justify-between gap-2 text-xs text-text-tertiary">
+    <article className="rounded-lg border border-border px-3 py-2">
+      <div className="mb-1.5 flex items-center justify-between gap-2 text-xs text-text-tertiary">
         <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-medium text-text-primary">
+          <span
+            aria-hidden="true"
+            className="flex size-4 shrink-0 items-center justify-center rounded-full bg-bg-tertiary text-xs font-medium text-text-primary"
+          >
+            {(comment.author?.login ?? '?').charAt(0).toUpperCase()}
+          </span>
+          <span className="truncate font-semibold text-text-primary">
             {comment.author?.login ?? 'Unknown'}
           </span>
           {created === null ? null : (
@@ -240,8 +246,8 @@ export function IssueCommentsTimeline({ page }: { readonly page: IssuePageDetail
   const canComment = permissions?.canComment ?? true
 
   return (
-    <section aria-label="Comments" className="flex flex-col gap-3">
-      <h3 className="text-xs font-semibold tracking-wider text-text-tertiary uppercase">
+    <section aria-label="Comments" className="flex flex-col gap-2">
+      <h3 className="sr-only">
         Comments {detail.commentCount > 0 ? `(${String(detail.commentCount)})` : ''}
       </h3>
       <IssueCommentsPageBlock

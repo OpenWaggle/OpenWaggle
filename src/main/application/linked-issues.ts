@@ -54,7 +54,8 @@ function refused(reason: Extract<LinkIssueResult, { status: 'refused' }>['reason
   return result
 }
 
-function settingsIssueHostTest() {
+/** Which tracker a host's issue address belongs to, by the person's Settings and what was detected. */
+export function settingsIssueHostTest() {
   return Effect.promise(() => sourceControlSettingsAccess().read()).pipe(
     Effect.map((settings) => {
       const userChoices = settings.sourceControlHostProviders

@@ -1,5 +1,10 @@
 import { createFileRoute, redirect } from '@tanstack/react-router'
-import { isSidebarPageId } from '@/shared/lib/sidebar-pages'
+import {
+  isLegacySidebarPageId,
+  isSidebarPageId,
+  LEGACY_SIDEBAR_PAGE_KINDS,
+  PULL_REQUESTS_ISSUES_PAGE_ID,
+} from '@/shared/lib/sidebar-pages'
 import { SidebarPageRouteSurface } from './-sidebar-page-route-surface'
 import { parseSidebarPageRouteSearch } from './-sidebar-page-route-search'
 
@@ -10,7 +15,18 @@ export const Route = createFileRoute('/pages/$page')({
   // the startup chunks into more pieces. The page bodies load with lazy() inside the frame.
   codeSplitGroupings: [],
   validateSearch: parseSidebarPageRouteSearch,
-  beforeLoad: ({ params }) => {
+  beforeLoad: ({ params, search }) => {
+    // The Pull requests page and the Issues page are one page now; their addresses, and the
+    // addresses of the items they opened, open it on the tab that was theirs.
+    if (isLegacySidebarPageId(params.page)) {
+      redirect({
+        to: '/pages/$page',
+        params: { page: PULL_REQUESTS_ISSUES_PAGE_ID },
+        search: { ...search, kind: LEGACY_SIDEBAR_PAGE_KINDS[params.page] },
+        replace: true,
+        throw: true,
+      })
+    }
     if (!isSidebarPageId(params.page)) redirect({ to: '/', replace: true, throw: true })
   },
   component: SidebarPageRouteView,

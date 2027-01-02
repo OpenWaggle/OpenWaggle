@@ -1,5 +1,11 @@
 import type { SessionId } from '@shared/types/brand'
 import * as Effect from 'effect/Effect'
+import type { prepareIssueWatchWake } from '../domain/change-request-watch/issue-watch-message'
+import type {
+  IssueWatchReads,
+  readWatchedIssue,
+} from '../domain/change-request-watch/issue-watch-observation'
+import type { advanceIssueWatch } from '../domain/change-request-watch/issue-watch-progress'
 import type { prepareWatchWake } from '../domain/change-request-watch/watch-message'
 import type {
   readWatchedChangeRequest,
@@ -19,7 +25,7 @@ import {
   requestKey,
   withWatches,
 } from './change-request-watch-live-events'
-import { publishSessionHostEvent } from './session-host-events'
+import { originJson, publishWatchChanged, wakeInput } from './change-request-watch-wake-input'
 
 /*
  * The Session Host's follower of Change request watches (glossary: Change request watch). Each
@@ -28,6 +34,9 @@ import { publishSessionHostEvent } from './session-host-events'
  * as one Host-written message that starts a Run when its Session is idle, as a Heartbeat does
  * (ADR 0057). While the Session is busy the changes accumulate. The reading, diffing and message
  * writing load on first use (`logic`); a tick with nothing due loads nothing.
+ *
+ * An issue's watch goes through the same pass (`kind: 'issue'`): its read is the issue tracker
+ * service's (`issueReads`), and its events are not followed, since the issue trackers have none.
  *
  * A host whose driver has live events is followed for every request a watch still reads, and an
  * event reads the request at once (change-request-watch-live-events.ts). A host that refuses or
@@ -46,6 +55,9 @@ export interface ChangeRequestWatchLogic {
   readonly readWatchedChangeRequest: typeof readWatchedChangeRequest
   readonly advanceWatch: typeof advanceWatch
   readonly prepareWatchWake: typeof prepareWatchWake
+  readonly readWatchedIssue: typeof readWatchedIssue
+  readonly advanceIssueWatch: typeof advanceIssueWatch
+  readonly prepareIssueWatchWake: typeof prepareIssueWatchWake
 }
 
 /** How a wake went: a Run started, the Session was busy (try again), or it may not be woken. */
@@ -61,6 +73,8 @@ export interface ChangeRequestWatchPollerDeps<R> {
   readonly now: () => number
   readonly logic: () => Promise<ChangeRequestWatchLogic>
   readonly reads: () => WatchReads
+  /** The issue tracker service's reads, for the watches of issues. */
+  readonly issueReads: () => IssueWatchReads
   /** Keeps the request's live events open for `ms` more (the change-request service's hold). */
   readonly holdLiveEvents?: HoldLiveEvents
   readonly deliver: (
@@ -69,39 +83,19 @@ export interface ChangeRequestWatchPollerDeps<R> {
   readonly newKey?: () => string
 }
 
-function publishWatchChanged(sessionId: SessionId) {
-  publishSessionHostEvent({ kind: 'session-change-requests-changed', sessionId })
-}
-
-function originJson(watch: StoredChangeRequestWatch) {
-  return JSON.stringify({
-    url: watch.identity.url,
-    number: watch.identity.number,
-    title: watch.title,
-  })
-}
-
-function wakeInput(watch: StoredChangeRequestWatch) {
-  return {
-    stateJson: watch.stateJson,
-    pendingJson: watch.pendingJson,
-    ending: watch.ending,
-    commentOnlyWakes: watch.commentOnlyWakes,
-    until: watch.watch.until,
-    request: {
-      url: watch.identity.url,
-      number: watch.identity.number,
-      title: watch.title,
-      provider: watch.identity.provider,
-    },
-  }
+/** The wake for a watch's pending changes, written the way its kind's message is. */
+function wakeOf(watch: StoredChangeRequestWatch, logic: ChangeRequestWatchLogic) {
+  const input = wakeInput(watch)
+  return watch.kind === 'issue' ? logic.prepareIssueWatchWake(input) : logic.prepareWatchWake(input)
 }
 
 function removeWatch(watch: StoredChangeRequestWatch) {
   return Effect.gen(function* () {
     const repository = yield* ChangeRequestWatchRepository
-    if (yield* repository.remove({ sessionId: watch.sessionId, key: watch.key })) {
-      publishWatchChanged(watch.sessionId)
+    if (
+      yield* repository.remove({ sessionId: watch.sessionId, key: watch.key, kind: watch.kind })
+    ) {
+      publishWatchChanged(watch.sessionId, watch.kind)
     }
   })
 }
@@ -120,10 +114,11 @@ function settleInterrupted(
       sessionId: watch.sessionId,
       idempotencyKey: key,
     })
-    const wake = logic.prepareWatchWake(wakeInput(watch))
+    const wake = wakeOf(watch, logic)
     yield* repository.finishDelivery({
       sessionId: watch.sessionId,
       key: watch.key,
+      kind: watch.kind,
       idempotencyKey: key,
       started,
       commentOnlyWakes: wake?.commentOnlyWakes ?? watch.commentOnlyWakes,
@@ -131,7 +126,33 @@ function settleInterrupted(
       ends: started && (wake?.ends ?? watch.ending !== null),
       now,
     })
-    if (started) publishWatchChanged(watch.sessionId)
+    if (started) publishWatchChanged(watch.sessionId, watch.kind)
+  })
+}
+
+type WatchedRequest = NonNullable<ReturnType<typeof readTarget>>
+type WatchStep = (
+  input: Parameters<ChangeRequestWatchLogic['advanceWatch']>[0],
+  now: number,
+) => ReturnType<ChangeRequestWatchLogic['advanceWatch']>
+
+/** Reads the request or issue once and answers how each of its watches advances by the read. */
+function readOnce<R>(
+  first: StoredChangeRequestWatch,
+  request: WatchedRequest,
+  states: readonly (string | null)[],
+  logic: ChangeRequestWatchLogic,
+  deps: ChangeRequestWatchPollerDeps<R>,
+) {
+  return Effect.promise(async () => {
+    if (first.kind === 'issue') {
+      const result = await logic.readWatchedIssue(deps.issueReads(), request, states)
+      const step: WatchStep = (input, now) => logic.advanceIssueWatch(input, result, now)
+      return step
+    }
+    const result = await logic.readWatchedChangeRequest(deps.reads(), request, states)
+    const step: WatchStep = (input, now) => logic.advanceWatch(input, result, now)
+    return step
   })
 }
 
@@ -149,33 +170,30 @@ function readGroup<R>(
   return Effect.gen(function* () {
     const reading = group.filter((watch) => watch.ending === null && !watch.sessionArchived)
     const first = reading[0]
-    const request = first === undefined ? null : readTarget(first)
+    if (first === undefined) return
+    const request = readTarget(first)
     if (request === null) return
     if (!changed.has(requestKey(request)) && !reading.some((watch) => watch.nextReadAt <= now)) {
       return
     }
-    const reads = deps.reads
-    const result = yield* Effect.promise(() =>
-      logic.readWatchedChangeRequest(
-        reads(),
-        request,
-        reading.map((watch) => watch.stateJson),
-      ),
-    )
+    const states = reading.map((watch) => watch.stateJson)
+    const advance = yield* readOnce(first, request, states, logic, deps)
     const repository = yield* ChangeRequestWatchRepository
     for (const watch of reading) {
-      const progress = logic.advanceWatch(
+      const progress = advance(
         {
           until: watch.watch.until,
           stateJson: watch.stateJson,
           pendingJson: watch.pendingJson,
           failedReads: watch.failedReads,
         },
-        result,
         now,
       )
-      const changed = yield* repository.saveRead(watch.sessionId, watch.key, { ...progress, now })
-      if (changed) publishWatchChanged(watch.sessionId)
+      const changed = yield* repository.saveRead(
+        { sessionId: watch.sessionId, key: watch.key, kind: watch.kind },
+        { ...progress, now },
+      )
+      if (changed) publishWatchChanged(watch.sessionId, watch.kind)
     }
   })
 }
@@ -216,7 +234,7 @@ export function createChangeRequestWatchPoller<R>(deps: ChangeRequestWatchPoller
   /** Delivers a watch's pending changes, or ends a watch that has nothing left to say. */
   const deliver = (watch: StoredChangeRequestWatch, logic: ChangeRequestWatchLogic) =>
     Effect.gen(function* () {
-      const wake = logic.prepareWatchWake(wakeInput(watch))
+      const wake = wakeOf(watch, logic)
       if (wake === null) {
         if (watch.ending !== null) yield* removeWatch(watch)
         return
@@ -226,6 +244,7 @@ export function createChangeRequestWatchPoller<R>(deps: ChangeRequestWatchPoller
       yield* repository.beginDelivery({
         sessionId: watch.sessionId,
         key: watch.key,
+        kind: watch.kind,
         idempotencyKey,
         originJson: originJson(watch),
         now: deps.now(),
@@ -242,6 +261,7 @@ export function createChangeRequestWatchPoller<R>(deps: ChangeRequestWatchPoller
       yield* repository.finishDelivery({
         sessionId: watch.sessionId,
         key: watch.key,
+        kind: watch.kind,
         idempotencyKey,
         started,
         commentOnlyWakes: wake.commentOnlyWakes,
@@ -249,7 +269,7 @@ export function createChangeRequestWatchPoller<R>(deps: ChangeRequestWatchPoller
         ends: wake.ends,
         now: deps.now(),
       })
-      if (started && wake.ends) publishWatchChanged(watch.sessionId)
+      if (started && wake.ends) publishWatchChanged(watch.sessionId, watch.kind)
       noteOutcome(watch, started ? 'started' : outcome)
     })
 

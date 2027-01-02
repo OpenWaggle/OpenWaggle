@@ -109,12 +109,12 @@ describe('a synced request on the page', () => {
 
   // Failed against PullRequestsViewTabs.tsx `tabGroup` without `lists.copies`: the tab said
   // "Mine 3" for two requests.
-  it('counts it once in the tab and under its heading', async () => {
+  it('counts it once in the tabs', async () => {
     await hostsAnswer(null, part('github', [GITHUB]), part('tanstack-source', [SOURCE, NOTES]))
     await renderPullRequestsPage()
 
     const mine = await screen.findByRole('tab', { name: 'Mine, 2 requests' })
-    expect(screen.getByRole('heading', { name: 'Needs my review, 2 requests' })).toBeVisible()
+    expect(screen.getByRole('tab', { name: 'All open, 2 requests' })).toBeVisible()
     fireEvent.click(mine)
     await waitFor(() => expect(rows()).toHaveLength(2))
   })
@@ -155,7 +155,9 @@ describe('a synced request on the page', () => {
       await renderPullRequestsPage()
       await waitFor(() => expect(shownRows()).toEqual([[GITHUB.url, SOURCE.url, null]]))
 
-      act(() => usePullRequestsViewStore.setState({ filters: { ...NO_FILTERS, ...chosen } }))
+      act(() => {
+        usePullRequestsViewStore.setState({ filters: { ...NO_FILTERS, ...chosen } })
+      })
 
       await waitFor(() => expect(shownRows()).toEqual([[url, null, null]]))
       expect(screen.queryByRole('button', { name: /^Open the .* copy of/ })).toBeNull()

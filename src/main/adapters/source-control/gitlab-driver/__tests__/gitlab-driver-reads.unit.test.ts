@@ -108,6 +108,7 @@ describe('GitLab reads', () => {
         reviewDecision: 'approved',
         mergeability: 'mergeable',
         checksState: 'passing',
+        commentCount: 3,
         updatedAt: '2027-01-01T10:00:00Z',
         labels: [{ name: 'bug', color: 'd73a4a' }],
       },

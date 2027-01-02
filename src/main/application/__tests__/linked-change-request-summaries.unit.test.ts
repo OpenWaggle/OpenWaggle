@@ -46,15 +46,18 @@ const recordWatchRead = (url: string, checksRunning: boolean) =>
   runLinks(
     Effect.gen(function* () {
       const repository = yield* ChangeRequestWatchRepository
-      yield* repository.saveRead(OTHER, linkedChangeRequestKey(identityOf(url)), {
-        stateJson: null,
-        pendingJson: null,
-        ending: null,
-        checksRunning,
-        failedReads: 0,
-        nextReadAt: 0,
-        now: 1,
-      })
+      yield* repository.saveRead(
+        { sessionId: OTHER, key: linkedChangeRequestKey(identityOf(url)), kind: 'change-request' },
+        {
+          stateJson: null,
+          pendingJson: null,
+          ending: null,
+          checksRunning,
+          failedReads: 0,
+          nextReadAt: 0,
+          now: 1,
+        },
+      )
     }),
   )
 

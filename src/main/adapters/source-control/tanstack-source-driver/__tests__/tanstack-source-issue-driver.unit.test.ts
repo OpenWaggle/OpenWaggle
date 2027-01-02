@@ -52,34 +52,37 @@ describe('TanStack Source issue driver', () => {
       if (path.endsWith('/issues')) {
         return {
           ok: true as const,
-          value: [
-            {
-              number: 5,
-              title: 'Visible issue',
-              state: 'open',
-              author: 'mona',
-              assignees: ['alex'],
-              labels: ['bug'],
-              createdAt: 1_700_000_000_000,
-              updatedAt: 1_700_000_100_000,
-            },
-            {
-              number: 7,
-              title: 'Other feature',
-              state: 'open',
-              author: 'other',
-              assignees: ['other'],
-              labels: ['docs'],
-              createdAt: 1_700_000_000_000,
-              updatedAt: 1_700_000_100_000,
-            },
-            {
-              number: 6,
-              title: 'Held issue',
-              state: 'open',
-              moderation: 'held',
-            },
-          ],
+          value: {
+            next: null,
+            items: [
+              {
+                number: 5,
+                title: 'Visible issue',
+                state: 'open',
+                author: 'mona',
+                assignees: ['alex'],
+                labels: ['bug'],
+                createdAt: 1_700_000_000_000,
+                updatedAt: 1_700_000_100_000,
+              },
+              {
+                number: 7,
+                title: 'Other feature',
+                state: 'open',
+                author: 'other',
+                assignees: ['other'],
+                labels: ['docs'],
+                createdAt: 1_700_000_000_000,
+                updatedAt: 1_700_000_100_000,
+              },
+              {
+                number: 6,
+                title: 'Held issue',
+                state: 'open',
+                moderation: 'held',
+              },
+            ],
+          },
         }
       }
       return {

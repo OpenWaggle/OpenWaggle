@@ -14,6 +14,7 @@ import { ipcErrorMessage } from '@/shared/lib/ipc-error-message'
 import { createRendererLogger } from '@/shared/lib/logger'
 import { useUIStore } from '@/shell/ui-store'
 import { refetchIssueFresh } from './issue-page'
+import { detailAfterWrite } from './issue-detail-merge'
 import { issuePageKeys } from './issue-page-keys'
 
 const logger = createRendererLogger('issue-page-writes')
@@ -26,7 +27,7 @@ function updateCachedDetail(queryClient: QueryClient, url: string, detail: Issue
       outcome: {
         ...cached.outcome,
         value: {
-          detail,
+          detail: detailAfterWrite(cached.outcome.value.detail, detail),
           permissions: cached.outcome.value.permissions,
           capabilities: cached.outcome.value.capabilities,
           projectPath: cached.outcome.value.projectPath,

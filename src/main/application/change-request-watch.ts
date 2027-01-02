@@ -38,6 +38,11 @@ export function onChangeRequestWatchStarted(listener: StartedListener) {
   }
 }
 
+/** Tells the poller a watch started or changed, so it reads it without waiting for its tick. */
+export function announceWatchStarted() {
+  for (const listener of startedListeners) listener()
+}
+
 /** A watch change reaches windows as a change of the Session's links, which carry their watch. */
 function publishWatchChanged(sessionId: SessionId) {
   publishSessionHostEvent({ kind: 'session-change-requests-changed', sessionId })
@@ -143,7 +148,7 @@ export function startChangeRequestWatch(
     if (outcome === null) return refused('session-not-found', 'This session no longer exists.')
     if (outcome.status !== 'unchanged') {
       publishWatchChanged(sessionId)
-      for (const listener of startedListeners) listener()
+      announceWatchStarted()
     }
     const result: StartChangeRequestWatchResult = {
       status: outcome.status,
@@ -160,7 +165,11 @@ export function stopChangeRequestWatch(sessionId: SessionId, target: LinkedChang
     const identity = linkedChangeRequestIdentityOf(target)
     if (!identity) return { status: 'not-watched' } satisfies StopChangeRequestWatchResult
     const repository = yield* ChangeRequestWatchRepository
-    const removed = yield* repository.remove({ sessionId, key: linkedChangeRequestKey(identity) })
+    const removed = yield* repository.remove({
+      sessionId,
+      key: linkedChangeRequestKey(identity),
+      kind: 'change-request',
+    })
     if (!removed) return { status: 'not-watched' } satisfies StopChangeRequestWatchResult
     publishWatchChanged(sessionId)
     return { status: 'stopped' } satisfies StopChangeRequestWatchResult
@@ -172,15 +181,17 @@ export function listSessionChangeRequestWatches(sessionId: SessionId) {
   return ChangeRequestWatchRepository.pipe(
     Effect.flatMap((repository) => repository.listForSession(sessionId)),
     Effect.map((watches) =>
-      watches.map((stored) => {
-        const watch: SessionChangeRequestWatch = {
-          sessionId: stored.sessionId,
-          key: stored.key,
-          identity: stored.identity,
-          watch: stored.watch,
-        }
-        return watch
-      }),
+      watches
+        .filter((stored) => stored.kind === 'change-request')
+        .map((stored) => {
+          const watch: SessionChangeRequestWatch = {
+            sessionId: stored.sessionId,
+            key: stored.key,
+            identity: stored.identity,
+            watch: stored.watch,
+          }
+          return watch
+        }),
     ),
   )
 }

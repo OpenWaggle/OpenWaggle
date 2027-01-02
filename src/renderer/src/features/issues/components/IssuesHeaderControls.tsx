@@ -37,13 +37,25 @@ function HostFilterMenu({ result }: { readonly result: IssuePageList | null }) {
           variant="secondary"
           size="xs"
           disabled={hosts.length === 0 && chosen === null}
+          aria-label={chosen ?? 'All hosts'}
           title={chosen ?? 'All hosts'}
           leftIcon={<Filter aria-hidden="true" className="size-3" />}
-          rightIcon={<ChevronDown aria-hidden="true" className="size-3" />}
+          rightIcon={
+            <ChevronDown aria-hidden="true" className="size-3 @max-[36rem]/page-bar:hidden" />
+          }
           onClick={() => setOpen(!open)}
-          className="h-7 max-w-44"
+          className="relative h-7 max-w-44"
         >
-          <span className="min-w-0 truncate">{chosen ?? 'All hosts'}</span>
+          {/* Under the bar's narrow width the button is its icon, and a dot says a host is chosen. */}
+          <span className="min-w-0 truncate @max-[36rem]/page-bar:hidden">
+            {chosen ?? 'All hosts'}
+          </span>
+          {chosen === null ? null : (
+            <span
+              aria-hidden="true"
+              className="absolute top-0.5 right-0.5 hidden size-1.5 rounded-full bg-accent @max-[36rem]/page-bar:block"
+            />
+          )}
         </Button>
       }
     >
@@ -110,31 +122,32 @@ export function IssuesHeaderControls({
 
   return (
     <SidebarPageHeaderActions>
-      <HostFilterMenu result={result} />
-      <Button
-        variant="secondary"
-        size="icon-md"
-        aria-label={busy ? 'Refreshing' : 'Refresh'}
-        title={busy ? 'Refreshing…' : 'Refresh'}
-        aria-busy={busy}
-        onClick={() => void handleRefresh()}
-        className="size-7"
-      >
-        <RefreshCw
-          aria-hidden="true"
-          className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
-        />
-      </Button>
       <Button
         variant="primary"
         size="xs"
         disabled={!canCreate}
+        aria-label="New issue"
         title={canCreate ? 'Create a new issue' : 'Connect a host that supports creating issues'}
         leftIcon={<Plus aria-hidden="true" className="size-3.5" />}
         onClick={onNewIssue}
         className="h-7"
       >
-        New issue
+        <span className="@max-[36rem]/page-bar:hidden">New issue</span>
+      </Button>
+      <HostFilterMenu result={result} />
+      <Button
+        variant="secondary"
+        size="none"
+        aria-label={busy ? 'Refreshing' : 'Refresh'}
+        title={busy ? 'Refreshing…' : 'Refresh'}
+        aria-busy={busy}
+        onClick={() => void handleRefresh()}
+        className="size-7 p-0"
+      >
+        <RefreshCw
+          aria-hidden="true"
+          className={cn('size-3.5', spinning && REFRESH_ICON_SPIN_CLASS)}
+        />
       </Button>
     </SidebarPageHeaderActions>
   )

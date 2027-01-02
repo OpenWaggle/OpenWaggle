@@ -1,6 +1,8 @@
 import { parseJsonUnknown, Schema, type SchemaType, safeDecodeUnknown } from '@shared/schema'
+import { changeRequestWatchStarterSchema } from '@shared/schemas/change-request-watch'
 import { linkedIssueSnapshotSchema, linkedIssueSourceSchema } from '@shared/schemas/linked-issue'
 import { SessionId } from '@shared/types/brand'
+import type { IssueWatch } from '@shared/types/change-request-watch'
 import type { IssueLinkedSession } from '@shared/types/issue-page'
 import type { LinkedIssue, LinkedIssueSnapshot } from '@shared/types/linked-issue'
 import type { LinkedIssueSnapshotPatch } from '../ports/linked-issue-repository'
@@ -21,6 +23,10 @@ export const issueLinkRowSchema = Schema.Struct({
   linked_at: sqliteIntegerSchema,
   dismissed_at: Schema.NullOr(sqliteIntegerSchema),
   snapshot_json: Schema.NullOr(Schema.String),
+  /** The link's watch, from a LEFT JOIN of `session_issue_watches` as `watch` (null: none). */
+  watch_started_by: Schema.NullOr(Schema.String),
+  watch_started_at: Schema.NullOr(sqliteIntegerSchema),
+  watch_last_read_at: Schema.NullOr(sqliteIntegerSchema),
 })
 
 export const linkingSessionRowSchema = Schema.Struct({
@@ -85,6 +91,18 @@ export function snapshotNeedsWrite(
   return snapshot.readAt - current.readAt >= READ_AT_REWRITE_MS
 }
 
+function watchOf(row: IssueLinkRow) {
+  if (row.watch_started_at === null) return null
+  const startedBy = safeDecodeUnknown(changeRequestWatchStarterSchema, row.watch_started_by)
+  if (!startedBy.success) return null
+  const watch: IssueWatch = {
+    startedBy: startedBy.data,
+    startedAt: row.watch_started_at,
+    lastReadAt: row.watch_last_read_at,
+  }
+  return watch
+}
+
 export function linkOf(row: IssueLinkRow) {
   const source = safeDecodeUnknown(linkedIssueSourceSchema, row.source)
   if (!source.success) return null
@@ -103,6 +121,7 @@ export function linkOf(row: IssueLinkRow) {
     source: source.data,
     linkedAt: row.linked_at,
     snapshot: snapshot.ok ? snapshot.snapshot : null,
+    watch: watchOf(row),
   }
   return link
 }

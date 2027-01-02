@@ -136,10 +136,24 @@ export interface IssueSummary {
   readonly closedAt: string | null
 }
 
+/** A pull or merge request the host says will close an issue once it merges: the issue's "Fixed by". */
+export interface IssueFixedBy {
+  /** The request's web address, which opens it on the Pull requests tab. */
+  readonly url: string
+  readonly number: number
+  readonly title: string
+  readonly state: 'open' | 'draft' | 'merged' | 'closed'
+}
+
 export interface IssueDetail extends IssueSummary {
   readonly body: string
   readonly reactions: readonly IssueReactionGroup[]
   readonly locked: boolean
+  /**
+   * The requests that will close this issue, at most a handful, newest first. Left out when the
+   * host has no such link to give, or when it could not be read: the detail never fails for it.
+   */
+  readonly fixedBy?: readonly IssueFixedBy[]
 }
 
 export interface IssueComment {

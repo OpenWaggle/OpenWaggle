@@ -43,7 +43,12 @@ const chips = () =>
     .getAllByRole('button')
     .flatMap((button) => (button.textContent === '' ? [] : [button.textContent]))
 
+/** Opens a filter: its own chip for Project, Checks and Label, "+ Filter"'s menu for the others. */
 function choose(filter: string) {
+  if (['Project', 'Checks', 'Label'].includes(filter)) {
+    fireEvent.click(screen.getByRole('button', { name: filter }))
+    return
+  }
   fireEvent.click(addFilter())
   fireEvent.click(
     within(screen.getByRole('menu', { name: 'Add a filter' })).getByRole('menuitem', {
@@ -53,24 +58,58 @@ function choose(filter: string) {
 }
 
 beforeEach(() => {
-  usePullRequestsViewStore.setState({ tab: 'all', filters: NO_FILTERS, removedView: null })
+  usePullRequestsViewStore.setState({
+    tab: 'all',
+    filters: NO_FILTERS,
+    search: '',
+    removedView: null,
+  })
+})
+
+describe('the search box above the filters', () => {
+  it('sits above the filter chips and keeps what is typed in the page’s state, as it is typed', () => {
+    render(<PullRequestsFilterBar lists={LISTS} />)
+
+    const box = screen.getByRole('textbox', { name: 'Search pull requests' })
+    expect(box).toHaveAttribute('placeholder', 'Search pull requests…')
+    // The box comes before the filter chips in the group.
+    const project = screen.getByRole('button', { name: 'Project' })
+    expect(box.compareDocumentPosition(project) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.change(box, { target: { value: 'parser' } })
+
+    expect(usePullRequestsViewStore.getState().search).toBe('parser')
+    expect(box).toHaveValue('parser')
+  })
+
+  it('clears with its own control, shown only once something is typed', () => {
+    render(<PullRequestsFilterBar lists={LISTS} />)
+
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search pull requests' }), {
+      target: { value: 'octo' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+
+    expect(usePullRequestsViewStore.getState().search).toBe('')
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull()
+  })
 })
 
 describe('the filters under the tabs (story 36)', () => {
-  it('is one quiet "+ Filter" chip while nothing is set, offering the five filters', () => {
+  it('has one quiet chip for Project, Checks and Label while nothing is set, and "+ Filter" for the rest', () => {
     render(<PullRequestsFilterBar lists={LISTS} />)
 
-    expect(chips()).toEqual(['Filter'])
+    expect(chips()).toEqual(['Project', 'Checks', 'Label', 'Filter'])
     expect(screen.queryByRole('button', { name: /Clear all/ })).toBeNull()
     fireEvent.click(addFilter())
     expect(
       within(screen.getByRole('menu', { name: 'Add a filter' }))
         .getAllByRole('menuitem')
         .map((item) => item.textContent),
-    ).toEqual(['Project', 'Checks', 'Draft', 'Label', 'Author'])
+    ).toEqual(['Draft', 'Author'])
   })
 
-  it('opens a chosen filter’s choices at once, and shows the choice as a solid chip', () => {
+  it('opens a chip’s choices, and shows the choice as a solid chip in the same place', () => {
     render(<PullRequestsFilterBar lists={LISTS} />)
 
     choose('Checks')
@@ -80,15 +119,21 @@ describe('the filters under the tabs (story 36)', () => {
     expect(filters().checks).toBe('failing')
     expect(screen.getByRole('button', { name: 'Checks: Failing' })).toHaveFocus()
     expect(screen.getByRole('button', { name: 'Clear the Checks filter' })).toBeTruthy()
-    fireEvent.click(addFilter())
-    expect(
-      within(screen.getByRole('menu', { name: 'Add a filter' }))
-        .getAllByRole('menuitem')
-        .map((item) => item.textContent),
-    ).toEqual(['Project', 'Draft', 'Label', 'Author'])
+    expect(chips()).toEqual(['Project', 'Checks: Failing', 'Label', 'Filter'])
   })
 
-  it('drops a chosen filter closed without a value, and returns focus to "+ Filter"', () => {
+  it('leaves a chip closed without a value quiet, and returns focus to it', () => {
+    render(<PullRequestsFilterBar lists={LISTS} />)
+
+    choose('Checks')
+    fireEvent.keyDown(screen.getByRole('menu', { name: 'Checks' }), { key: 'Escape' })
+
+    expect(chips()).toEqual(['Project', 'Checks', 'Label', 'Filter'])
+    expect(screen.getByRole('button', { name: 'Checks' })).toHaveFocus()
+    expect(filters()).toEqual(NO_FILTERS)
+  })
+
+  it('drops a Draft chosen from "+ Filter" closed without a value, and returns focus to "+ Filter"', () => {
     render(<PullRequestsFilterBar lists={LISTS} />)
 
     choose('Draft')
@@ -110,16 +155,23 @@ describe('the filters under the tabs (story 36)', () => {
     expect(screen.getByRole('button', { name: 'Label: ui' })).toBeTruthy()
   })
 
-  it('clears one filter from its chip, focusing "+ Filter", and offers Clear all from two', () => {
+  it('clears one filter from its chip, which stays as the quiet one, and offers Clear all from two', () => {
     usePullRequestsViewStore.setState({
       filters: { ...NO_FILTERS, checks: 'passing', author: 'octo' },
     })
     render(<PullRequestsFilterBar lists={LISTS} />)
-    expect(chips()).toEqual(['Checks: Passing', 'Author: octo', 'Filter', 'Clear all'])
+    expect(chips()).toEqual([
+      'Project',
+      'Checks: Passing',
+      'Label',
+      'Author: octo',
+      'Filter',
+      'Clear all',
+    ])
 
     fireEvent.click(screen.getByRole('button', { name: 'Clear the Checks filter' }))
     expect(filters()).toEqual({ ...NO_FILTERS, author: 'octo' })
-    expect(addFilter()).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Checks' })).toHaveFocus()
     // One left: its own control clears it.
     expect(screen.queryByRole('button', { name: 'Clear all' })).toBeNull()
   })
@@ -133,7 +185,7 @@ describe('the filters under the tabs (story 36)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }))
 
     expect(filters()).toEqual(NO_FILTERS)
-    expect(addFilter()).toHaveFocus()
+    expect(screen.getByRole('button', { name: 'Project' })).toHaveFocus()
   })
 
   it('reopens a set filter’s choices from its chip, and changes it', () => {

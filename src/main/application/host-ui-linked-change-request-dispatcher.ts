@@ -24,7 +24,7 @@ import type {
 import * as Effect from 'effect/Effect'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { createLogger } from '../logger'
-import { startChangeRequestWatch, stopChangeRequestWatch } from './change-request-watch'
+import { startWatchAt, stopWatchAt } from './issue-watch'
 import {
   dispatchChangeRequestPageRead,
   loadChangeRequestPageModule,
@@ -166,14 +166,13 @@ export function dispatchHostUiLinkedChangeRequestOperation(
             until: decodeSessionOperationArgument(changeRequestWatchUntilSchema, args.at(-1)),
           }),
         ),
-        Effect.flatMap(({ sessionId, target, until }) =>
-          startChangeRequestWatch(sessionId, target, { until, startedBy: 'person' }),
-        ),
+        // The watch of an issue is the same watch: an issue's address starts that one.
+        Effect.flatMap(({ sessionId, target, until }) => startWatchAt(sessionId, target, until)),
       ),
     )
     .with('change-request-watch:stop', () =>
       sessionAndTarget(args).pipe(
-        Effect.flatMap(({ sessionId, target }) => stopChangeRequestWatch(sessionId, target)),
+        Effect.flatMap(({ sessionId, target }) => stopWatchAt(sessionId, target)),
       ),
     )
     .with('change-request:read', () =>

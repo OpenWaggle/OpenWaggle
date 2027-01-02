@@ -33,7 +33,7 @@ export const WATCH_POLL_MS = 2 * 60_000
 /** Failed reads in a row after which a watch stops and says why. */
 export const WATCH_MAX_FAILED_READS = 8
 /** The most comments the pending changes hold; the message counts the rest. */
-const MAX_PENDING_COMMENTS = 40
+export const MAX_PENDING_COMMENTS = 40
 
 /** Why a watch stops once its last message is delivered. */
 export type WatchEnding = 'merged' | 'closed' | 'checks-finished' | 'read-failures'

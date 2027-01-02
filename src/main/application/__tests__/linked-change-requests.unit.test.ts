@@ -6,6 +6,7 @@ import { LINKED_CHANGE_REQUEST_SUMMARY_MAX_SESSIONS } from '@shared/schemas/link
 import type { LinkedChangeRequestSnapshot } from '@shared/types/linked-change-request'
 import { parseChangeRequestUrl } from '@shared/utils/change-request-url'
 import type { ChangeRequestWatchRepository } from '../../ports/change-request-watch-repository'
+import type { LinkedIssueRepository } from '../../ports/linked-issue-repository'
 import type { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
 import { copySessionChangeRequestLinks } from '../../adapters/sqlite-session-change-request-link-copy'
 import { dispatchHostUiLinkedChangeRequestOperation } from '../host-ui-linked-change-request-dispatcher'
@@ -33,7 +34,7 @@ describe('Linked change requests', () => {
     const linking: Effect.Effect<
       unknown,
       unknown,
-      LinkedChangeRequestRepository | ChangeRequestWatchRepository
+      LinkedChangeRequestRepository | LinkedIssueRepository | ChangeRequestWatchRepository
     > = dispatchHostUiLinkedChangeRequestOperation('linked-change-requests:link', [
       'other',
       { url: `${REQUEST_URL}/files` },
@@ -213,7 +214,7 @@ describe('Linked change requests', () => {
       const linking: Effect.Effect<
         unknown,
         unknown,
-        LinkedChangeRequestRepository | ChangeRequestWatchRepository
+        LinkedChangeRequestRepository | LinkedIssueRepository | ChangeRequestWatchRepository
       > = dispatchHostUiLinkedChangeRequestOperation('linked-change-requests:link', [
         'other',
         target,

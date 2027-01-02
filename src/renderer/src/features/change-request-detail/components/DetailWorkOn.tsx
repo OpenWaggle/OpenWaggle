@@ -20,7 +20,7 @@ import { changesTitle, isClosed, workOnTitle } from './detail-work-on-words'
 
 /** The page's one filled action, as the mock-up draws it, at the secondary buttons' size. */
 const ACCENT_FILL =
-  'inline-flex items-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-2.5 py-1.5 text-xs font-medium text-on-accent hover:brightness-110'
+  'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-on-accent hover:brightness-110'
 
 export type WorkOn = ReturnType<typeof useChangeRequestWorkOn>
 

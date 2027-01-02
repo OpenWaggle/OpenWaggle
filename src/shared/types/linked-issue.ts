@@ -6,6 +6,7 @@ import type {
   linkedIssueTargetSchema,
 } from '@shared/schemas/linked-issue'
 import type { SessionId } from './brand'
+import type { IssueWatch } from './change-request-watch'
 import type { IssueTrackerId } from './issue-tracker'
 
 /** Maximum active (non-dismissed) linked issues per Session. */
@@ -29,6 +30,8 @@ export interface LinkedIssue {
   /** Epoch milliseconds. */
   readonly linkedAt: number
   readonly snapshot: LinkedIssueSnapshot | null
+  /** The Session's watch of this issue, or null when it watches none (glossary: Change request watch). */
+  readonly watch: IssueWatch | null
 }
 
 /** Compact summary of one linked issue for sidebar rows and hover cards. */
@@ -71,3 +74,27 @@ export type LinkIssueResult =
     }
 
 export type UnlinkIssueResult = { readonly status: 'unlinked' } | { readonly status: 'not-linked' }
+
+/**
+ * Why an issue watch did not start: the link was refused, or the issue is on a tracker OpenWaggle
+ * reads for watches only through GitHub, GitLab or TanStack Source.
+ */
+export type IssueWatchRefusal = LinkIssueRefusal | 'not-watchable'
+
+/** What `change-request-watch:start` answers for an issue's address. */
+export type StartIssueWatchResult =
+  /** `started` is a new watch, `unchanged` the same one again. */
+  | {
+      readonly status: 'started' | 'unchanged'
+      readonly link: LinkedIssue
+      readonly watch: IssueWatch
+    }
+  | {
+      readonly status: 'refused'
+      readonly reason: IssueWatchRefusal
+      readonly message: string
+    }
+
+export type StopIssueWatchResult =
+  | { readonly status: 'stopped' }
+  | { readonly status: 'not-watched' }

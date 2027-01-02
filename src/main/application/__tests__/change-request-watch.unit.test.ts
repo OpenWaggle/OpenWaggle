@@ -3,6 +3,7 @@ import type * as Effect from 'effect/Effect'
 import { describe, expect, it, vi } from 'vitest'
 import type { HostUiLinkedChangeRequestChannel } from '@shared/types/host-ui-revision-41'
 import type { ChangeRequestWatchRepository } from '../../ports/change-request-watch-repository'
+import type { LinkedIssueRepository } from '../../ports/linked-issue-repository'
 import type { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
 import {
   installWatchChecksReader,
@@ -23,7 +24,7 @@ function dispatch(channel: HostUiLinkedChangeRequestChannel, args: readonly unkn
   const operation: Effect.Effect<
     unknown,
     unknown,
-    LinkedChangeRequestRepository | ChangeRequestWatchRepository
+    LinkedChangeRequestRepository | LinkedIssueRepository | ChangeRequestWatchRepository
   > = dispatchHostUiLinkedChangeRequestOperation(channel, args)
   return runLinks(operation)
 }

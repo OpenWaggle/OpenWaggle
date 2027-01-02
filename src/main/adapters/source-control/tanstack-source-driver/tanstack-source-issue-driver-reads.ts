@@ -12,7 +12,7 @@ import type {
 } from '@shared/types/issue-tracker'
 import type { IssueHostListInput, IssueListInput } from '../../../ports/issue-tracker-driver'
 import { driverFailure, httpsLink, pageSize } from '../change-request-driver-support'
-import { ok, pageNumberOf, repoPath, type SourceSession } from './source-driver-context'
+import { ok, pagedSchema, repoPath, type SourceSession } from './source-driver-context'
 import { isoTime } from './source-driver-pull'
 import { isHeld, SearchRowsSchema, type SourceSearchRow } from './source-driver-schemas'
 
@@ -27,7 +27,8 @@ export const SourceIssueSchema = Schema.Struct({
   author: Schema.optionalKey(Schema.NullOr(Schema.String)),
   assignees: Schema.optionalKey(Schema.Array(Schema.String)),
   labels: Schema.optionalKey(Schema.Array(Schema.String)),
-  commentCount: Schema.optionalKey(Schema.Number),
+  /** A list row's comment count; a single issue's answer gives its `timeline` instead. */
+  comments: Schema.optionalKey(Schema.Number),
   locked: Schema.optionalKey(Schema.Boolean),
   createdAt: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   updatedAt: Schema.optionalKey(Schema.NullOr(Schema.Number)),
@@ -95,7 +96,7 @@ export function mapSourceIssueSummary(
     author: toAuthor(raw.author),
     assignees: (raw.assignees ?? []).map((login) => ({ login, name: null, avatarUrl: null })),
     labels: (raw.labels ?? []).map((name) => ({ name, color: null, description: null })),
-    commentCount: raw.commentCount ?? 0,
+    commentCount: raw.comments ?? 0,
     createdAt: created,
     updatedAt: updated,
     closedAt: isoTime(raw.closedAt),
@@ -138,28 +139,25 @@ function matchesRepoIssueFilters(issue: IssueSummary, filters: IssueListFilters 
   return labelsOk && authorOk && assigneeOk && searchOk
 }
 
+/**
+ * A repository's issues, newest first. Source answers `{ items, next }`, a hundred rows a page and
+ * taking no page size, and `next` goes back as `?cursor=`, so a page may carry more than the
+ * list's `limit`. The row says its comment count as `comments`.
+ */
 export async function readSourceRepoIssues(session: SourceSession, input: IssueListInput) {
-  const pageNum = pageNumberOf(input.cursor ?? null)
-  if (pageNum === null) {
-    return driverFailure('invalid-target', 'The list cursor is not one this list gave out.')
-  }
-  const page = pageNum === 0 ? 1 : pageNum
-  const limit = pageSize(input.limit)
+  const cursor = input.cursor ?? null
   const reply = await session.json({
     path: `${repoPath(sourceRepoOf(input.target))}/issues`,
-    query: { state: input.state, page, limit },
-    schema: Schema.Array(SourceIssueSchema),
+    query: { state: input.state, ...(cursor === null ? {} : { cursor }) },
+    schema: pagedSchema(SourceIssueSchema),
   })
   if (!reply.ok) return reply
   const repoName = `${input.target.owner}/${input.target.repository}`
-  const items = reply.value
+  const items = reply.value.items
     .filter((row) => !isHeld(row))
     .map((row) => mapSourceIssueSummary(session.host, repoName, row))
     .filter((issue) => matchesRepoIssueFilters(issue, input.filters))
-  return ok({
-    items,
-    nextCursor: reply.value.length >= limit ? String(page + 1) : null,
-  })
+  return ok({ items, nextCursor: reply.value.items.length === 0 ? null : reply.value.next })
 }
 
 const ROLE_BY_INVOLVEMENT: Readonly<Record<IssueInvolvement | 'all', readonly string[]>> = {

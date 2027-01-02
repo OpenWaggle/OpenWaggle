@@ -7,7 +7,7 @@ import { useIssuesListQuery } from '../hooks/useIssuesListQuery'
 import { useIssuesPageLayout } from '../hooks/useIssuesPageLayout'
 import { CreateIssueDialog } from './CreateIssueDialog'
 import { IssueDetail } from './IssueDetail'
-import { IssueSavedViews } from './IssueSavedViews'
+import { IssueRemovedView } from './IssueSavedViews'
 import { IssuesFilterBar } from './IssuesFilterBar'
 import { IssuesHeaderControls } from './IssuesHeaderControls'
 import { IssuesList } from './IssuesList'
@@ -35,6 +35,15 @@ function NoIssueOpen() {
     </div>
   )
 }
+
+/** The list's column at each layout, as the design's windows size it; the narrow page has one pane. */
+const LIST_WIDTH = {
+  narrow: '',
+  tight: 'w-56',
+  compact: 'w-72',
+  beside: 'w-85',
+  wide: 'w-96',
+} as const
 
 /**
  * The Issues page (#702 stories 63-66): master-detail split layout with narrow drill-in, view tabs,
@@ -90,12 +99,11 @@ export function IssuesPage() {
         className={cn(
           'flex min-h-0 min-w-0 flex-col',
           narrow ? 'flex-1' : 'shrink-0 border-r border-border',
-          layout === 'beside' && 'w-80',
-          layout === 'wide' && 'w-96',
+          LIST_WIDTH[layout],
         )}
       >
         <IssuesViewTabs hosts={list.result?.hosts ?? []} idPrefix={idPrefix} />
-        <IssueSavedViews />
+        <IssueRemovedView />
         <IssuesFilterBar result={list.result} />
         <IssuesList
           key={`${list.view}:${list.state}`}

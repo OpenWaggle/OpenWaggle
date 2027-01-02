@@ -10,9 +10,13 @@ import {
   startChangeRequestWatch,
   stopChangeRequestWatch,
 } from '../application/change-request-watch'
+import { listSessionLinkedIssues } from '../application/linked-issues'
+import { startIssueWatch, stopIssueWatch } from '../application/issue-watch'
 import { createLogger } from '../logger'
 import { changeRequestService } from '../services/source-control/change-request-service-runtime'
 import { installAgentChangeRequestWatches } from '../services/source-control/found-change-request-listener'
+import { installAgentIssueWatches } from '../services/source-control/found-issue-listener'
+import { issueTrackerService } from '../services/source-control/issue-tracker-service-runtime'
 import { deliverChangeRequestWatchWake } from './change-request-watch-delivery'
 import {
   CHANGE_REQUEST_WATCH_TICK_MS,
@@ -27,12 +31,14 @@ type PollerDependencies =
   | Effect.Services<ReturnType<typeof deliverChangeRequestWatchWake>>
   | Effect.Services<ReturnType<typeof createChangeRequestWatchPoller<never>>['tick']>
   | Effect.Services<ReturnType<typeof startChangeRequestWatch>>
+  | Effect.Services<ReturnType<typeof startIssueWatch>>
+  | Effect.Services<ReturnType<typeof listSessionLinkedIssues>>
 
 /**
  * Runs the Change request watch poller in the Session Host (`change-request-watch-poller.ts`):
  * a tick every `CHANGE_REQUEST_WATCH_TICK_MS`, and one as soon as a watch starts, so its first
  * read does not wait. A tick that fails is logged; the next one tries again. It also serves the
- * watches the agent's `pull_request_watch` tool starts, stops and lists.
+ * watches the agent's `pull_request_watch` and `issue_watch` tools start, stop and list.
  */
 export const runChangeRequestWatchesBackground = Effect.gen(function* () {
   const context = yield* Effect.context<PollerDependencies>()
@@ -40,6 +46,13 @@ export const runChangeRequestWatchesBackground = Effect.gen(function* () {
     now: () => Date.now(),
     logic: () => loadGithubChangeRequests(),
     reads: () => ({ ...changeRequestService(), redact: redactSourceControlText }),
+    issueReads: () => ({
+      detail: (target) => issueTrackerService().use((service) => service.detail(target)),
+      comments: (target, cursor) =>
+        issueTrackerService().use((service) => service.comments(target, cursor)),
+      viewer: (target) => changeRequestService().viewer(target),
+      redact: redactSourceControlText,
+    }),
     holdLiveEvents: (target, ms) => changeRequestService().holdLiveEvents(target, ms),
     deliver: deliverChangeRequestWatchWake,
   })
@@ -53,6 +66,15 @@ export const runChangeRequestWatchesBackground = Effect.gen(function* () {
     list: (sessionId) => run(listSessionChangeRequestWatches(SessionId(sessionId))),
   })
   yield* Effect.addFinalizer(() => Effect.sync(releaseAgent))
+  const releaseIssues = installAgentIssueWatches({
+    start: (sessionId, url) => run(startIssueWatch(SessionId(sessionId), { url }, 'agent-tool')),
+    stop: (sessionId, url) => run(stopIssueWatch(SessionId(sessionId), { url })),
+    list: (sessionId) =>
+      run(listSessionLinkedIssues(SessionId(sessionId))).then((links) =>
+        links.filter((link) => link.watch !== null),
+      ),
+  })
+  yield* Effect.addFinalizer(() => Effect.sync(releaseIssues))
   const releaseChecks = installWatchChecksReader((identity) =>
     watchChecksFinished(changeRequestService())(identity),
   )

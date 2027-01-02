@@ -85,8 +85,8 @@ describe('IssuesPage round 2 review regressions', () => {
     await waitFor(() => expect(row2).toHaveAttribute('tabindex', '0'))
 
     // Switch tab to Created and back to Assigned: page 2 is no longer expanded so row 1 is tabStop.
-    fireEvent.click(screen.getByRole('tab', { name: 'Created' }))
-    fireEvent.click(screen.getByRole('tab', { name: 'Assigned' }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Created/ }))
+    fireEvent.click(screen.getByRole('tab', { name: /^Assigned/ }))
     const row1After = await screen.findByRole('button', { name: /Page one issue/ })
     expect(screen.queryByRole('button', { name: /Page two issue/ })).toBeNull()
     expect(row1After).toHaveAttribute('tabindex', '0')
@@ -129,7 +129,8 @@ describe('IssuesPage round 2 review regressions', () => {
       }),
     )
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remove' }))
-    const status = within(screen.getByRole('group', { name: 'Saved views' })).getByRole('status')
+    const status = screen.getByText(/^Removed/).parentElement
+    if (status === null) throw new Error('The removal line is missing')
     const undoBtn = within(status).getByRole('button', { name: 'Undo' })
     expect(undoBtn.closest('span.truncate')).toBeNull()
     expect(undoBtn.parentElement).toBe(status)

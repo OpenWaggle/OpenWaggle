@@ -1,6 +1,7 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageList } from '@shared/types/change-request-page'
 import type { SourceControlProviderId } from '@shared/types/change-request'
+import { rowMatchesSearch } from './pull-request-search'
 import {
   NO_SYNCED_COPIES,
   type PullRequestRowData,
@@ -19,31 +20,16 @@ import {
 /** The Host's list views the page reads. */
 export type PullRequestListView = 'review-requested' | 'mine' | 'involved'
 
-/** The tabs above the list: one view, or every request that involves the person, grouped. */
+/** The tabs above the list: one view, or every open request that involves the person. */
 export type PullRequestListTab = Exclude<PullRequestListView, 'involved'> | 'all'
 
-export const PULL_REQUEST_LIST_TABS = ['all', 'review-requested', 'mine'] as const
+export const PULL_REQUEST_LIST_TABS = ['review-requested', 'mine', 'all'] as const
 
 export const PULL_REQUEST_TAB_LABELS: Readonly<Record<PullRequestListTab, string>> = {
-  all: 'All',
+  all: 'All open',
   'review-requested': 'Needs my review',
   mine: 'Mine',
 }
-
-/** Each view's group heading under "All"; `involved` holds what neither other view does. */
-export const PULL_REQUEST_GROUP_LABELS: Readonly<Record<PullRequestListView, string>> = {
-  'review-requested': 'Needs my review',
-  mine: 'Mine',
-  involved: 'Other',
-}
-
-/**
- * What "Other" holds, since its heading names no tab. `involved` asks the host for `involves:@me`
- * and `review-requested:@me`, and the groups above take theirs out, so what is left mentions the
- * person or carries their comment, plus a request of theirs that its own group has not read yet.
- */
-export const OTHER_GROUP_HINT =
-  'Requests that mention you or that you commented on. A request of yours, or one waiting on your review, shows here until its own group lists it.'
 
 /** The Host's view a tab reads, and the tab a saved view's view opens. */
 export function tabView(tab: PullRequestListTab) {
@@ -89,13 +75,14 @@ export function newestFirst(rows: readonly PullRequestRowData[]) {
 /**
  * One view's rows, more and failures, from the Host's answer; `hide` drops rows shown elsewhere.
  * A synced request is one row (`copies`), whichever of its copies the view lists, and it is
- * dropped when either copy shows elsewhere.
+ * dropped when either copy shows elsewhere. `search` keeps the rows the list's search box matches.
  */
 export function groupOf(
   view: PullRequestListView,
   list: ChangeRequestPageList,
   hide: ReadonlySet<string> = new Set(),
   copies: SyncedCopiesByUrl = NO_SYNCED_COPIES,
+  search = '',
 ) {
   const rows: PullRequestRowData[] = []
   const held = new Set(hide)
@@ -112,6 +99,7 @@ export function groupOf(
     }
     for (const item of part.outcome.value.items) {
       const row = rowOf(item, copies)
+      if (!rowMatchesSearch(row, search)) continue
       const urls = rowUrls(row)
       if (urls.some((url) => held.has(url))) continue
       for (const url of urls) held.add(url)

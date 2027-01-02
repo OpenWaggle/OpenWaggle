@@ -5,6 +5,7 @@ import * as Layer from 'effect/Layer'
 import * as SqlClient from 'effect/sql/SqlClient'
 import {
   ChangeRequestWatchRepository,
+  type ChangeRequestWatchRepositoryShape,
   type ChangeRequestWatchUpsertOutcome,
   type StoredChangeRequestWatch,
 } from '../ports/change-request-watch-repository'
@@ -12,6 +13,7 @@ import { repositoryError, watchSummaryColumns } from './sqlite-change-request-wa
 import { LINK_COLUMNS, linkOf, linkRowSchema } from './sqlite-linked-change-request-rows'
 import { decodeSqlRows, sqliteIntegerSchema } from './sqlite-row-schema'
 import { makeWatchWakeStatements } from './sqlite-change-request-watch-wakes'
+import { makeIssueWatchStatements } from './sqlite-issue-watch-repository'
 
 /** The Host's Change request watches in `session_change_request_watches` (migration 103). */
 
@@ -56,6 +58,7 @@ function storedWatchOf(row: WatchRow) {
   const link = linkOf(row)
   if (!link?.watch) return null
   const stored: StoredChangeRequestWatch = {
+    kind: 'change-request',
     sessionId: link.sessionId,
     key: link.key,
     identity: link.identity,
@@ -107,7 +110,55 @@ function listReading(sql: SqlClient.SqlClient) {
   )
 }
 
+/** Requests' watches and issues' together, each kind's own first, so neither starves the other. */
+function merged(
+  requests: readonly StoredChangeRequestWatch[],
+  issues: readonly StoredChangeRequestWatch[],
+) {
+  return [...requests, ...issues]
+}
+
+function saveRequestRead(
+  sql: SqlClient.SqlClient,
+  sessionId: string,
+  key: string,
+  progress: Parameters<ChangeRequestWatchRepositoryShape['saveRead']>[1],
+) {
+  return sql
+    .withTransaction(
+      Effect.gen(function* () {
+        const before = yield* sql<{ readonly checks_running: number }>`
+          SELECT checks_running FROM session_change_request_watches
+          WHERE session_id = ${sessionId} AND request_key = ${key}
+        `
+        const running = progress.checksRunning ? 1 : 0
+        yield* sql`
+          UPDATE session_change_request_watches
+          SET state_json = ${progress.stateJson}, pending_json = ${progress.pendingJson},
+            ending = ${progress.ending}, checks_running = ${running},
+            failed_reads = ${progress.failedReads}, next_read_at = ${progress.nextReadAt},
+            updated_at = ${progress.now}
+          WHERE session_id = ${sessionId} AND request_key = ${key}
+        `
+        return before[0] !== undefined && before[0].checks_running !== running
+      }),
+    )
+    .pipe(Effect.mapError(repositoryError('save-change-request-watch-read')))
+}
+
+function removeRequestWatch(sql: SqlClient.SqlClient, input: { sessionId: string; key: string }) {
+  return sql`
+    DELETE FROM session_change_request_watches
+    WHERE session_id = ${input.sessionId} AND request_key = ${input.key}
+    RETURNING request_key
+  `.pipe(
+    Effect.map((rows) => rows.length > 0),
+    Effect.mapError(repositoryError('stop-change-request-watch')),
+  )
+}
+
 function makeRepository(sql: SqlClient.SqlClient) {
+  const issues = makeIssueWatchStatements(sql)
   const decodeRows = decodeSqlRows(watchRowSchema, TABLE)
   const columns = sql.literal(WATCH_COLUMNS)
   const from = sql.literal(WATCH_FROM)
@@ -160,65 +211,45 @@ function makeRepository(sql: SqlClient.SqlClient) {
       return { status: 'started', watch } satisfies ChangeRequestWatchUpsertOutcome
     })
 
+  const listWorkingRequests = (now: number) =>
+    sql`
+      SELECT ${columns} FROM ${from}
+      LEFT JOIN (
+        -- Every watch of a request with work, so one read serves all of them.
+        SELECT working.request_key,
+          MAX(working.pending_json IS NOT NULL OR working.delivering_key IS NOT NULL
+            OR working.ending IS NOT NULL) AS delivers,
+          MIN(working.next_read_at) AS due_at
+        FROM session_change_request_watches AS working
+        GROUP BY working.request_key
+      ) AS work ON work.request_key = watch.request_key
+      WHERE session.archived = 1 OR work.delivers = 1 OR work.due_at <= ${now}
+      -- What is due first, so the limit never leaves the same requests out on every pass.
+      ORDER BY session.archived DESC, work.delivers DESC, work.due_at ASC,
+        watch.request_key ASC, watch.session_id ASC
+      LIMIT ${WORKING_LIMIT}
+    `.pipe(
+      Effect.flatMap(decodeRows),
+      Effect.map(storedWatches),
+      Effect.mapError(repositoryError('list-working-change-request-watches')),
+    )
+
   return ChangeRequestWatchRepository.of({
     upsert: (input) =>
       sql
         .withTransaction(upsert(input))
         .pipe(Effect.mapError(repositoryError('start-change-request-watch'))),
+    upsertIssue: issues.upsertIssue,
     remove: (input) =>
-      sql`
-        DELETE FROM session_change_request_watches
-        WHERE session_id = ${input.sessionId} AND request_key = ${input.key}
-        RETURNING request_key
-      `.pipe(
-        Effect.map((rows) => rows.length > 0),
-        Effect.mapError(repositoryError('stop-change-request-watch')),
-      ),
-    listForSession: (sessionId) => listForSession(sql, sessionId),
-    listWorking: (now) =>
-      sql`
-        SELECT ${columns} FROM ${from}
-        LEFT JOIN (
-          -- Every watch of a request with work, so one read serves all of them.
-          SELECT working.request_key,
-            MAX(working.pending_json IS NOT NULL OR working.delivering_key IS NOT NULL
-              OR working.ending IS NOT NULL) AS delivers,
-            MIN(working.next_read_at) AS due_at
-          FROM session_change_request_watches AS working
-          GROUP BY working.request_key
-        ) AS work ON work.request_key = watch.request_key
-        WHERE session.archived = 1 OR work.delivers = 1 OR work.due_at <= ${now}
-        -- What is due first, so the limit never leaves the same requests out on every pass.
-        ORDER BY session.archived DESC, work.delivers DESC, work.due_at ASC,
-          watch.request_key ASC, watch.session_id ASC
-        LIMIT ${WORKING_LIMIT}
-      `.pipe(
-        Effect.flatMap(decodeRows),
-        Effect.map(storedWatches),
-        Effect.mapError(repositoryError('list-working-change-request-watches')),
-      ),
-    listReading: () => listReading(sql),
-    saveRead: (sessionId, key, progress) =>
-      sql
-        .withTransaction(
-          Effect.gen(function* () {
-            const before = yield* sql<{ readonly checks_running: number }>`
-              SELECT checks_running FROM session_change_request_watches
-              WHERE session_id = ${sessionId} AND request_key = ${key}
-            `
-            const running = progress.checksRunning ? 1 : 0
-            yield* sql`
-              UPDATE session_change_request_watches
-              SET state_json = ${progress.stateJson}, pending_json = ${progress.pendingJson},
-                ending = ${progress.ending}, checks_running = ${running},
-                failed_reads = ${progress.failedReads}, next_read_at = ${progress.nextReadAt},
-                updated_at = ${progress.now}
-              WHERE session_id = ${sessionId} AND request_key = ${key}
-            `
-            return before[0] !== undefined && before[0].checks_running !== running
-          }),
-        )
-        .pipe(Effect.mapError(repositoryError('save-change-request-watch-read'))),
+      input.kind === 'issue' ? issues.removeIssue(input) : removeRequestWatch(sql, input),
+    listForSession: (sessionId) =>
+      Effect.zipWith(listForSession(sql, sessionId), issues.listForSession(sessionId), merged),
+    listWorking: (now) => Effect.zipWith(listWorkingRequests(now), issues.listWorking(now), merged),
+    listReading: () => Effect.zipWith(listReading(sql), issues.listReading(), merged),
+    saveRead: (address, progress) =>
+      address.kind === 'issue'
+        ? issues.saveIssueRead(address.sessionId, address.key, progress)
+        : saveRequestRead(sql, address.sessionId, address.key, progress),
     ...makeWatchWakeStatements(sql),
   })
 }

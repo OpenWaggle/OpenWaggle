@@ -29,6 +29,7 @@ import {
   TWO_ARGUMENTS,
 } from './host-ui-operation-validation'
 import { decodeSessionOperationArgument } from './host-ui-session-operation-validation'
+import { workOnIssue } from './issue-work-on'
 import { linkIssue } from './linked-issues'
 
 export type IssuePageLazyChannel =
@@ -37,6 +38,7 @@ export type IssuePageLazyChannel =
   | 'issues:write'
   | 'issues:create'
   | 'issues:templates'
+  | 'issues:work-on'
 
 const THREE_ARGUMENTS = 3
 const OPTIONS_ARG_INDEX = 2
@@ -112,6 +114,12 @@ export function runIssuePageChannel(
     .with('issues:create', () =>
       requireHostUiArgCount(args, 1, 1).pipe(
         Effect.andThen(answered(() => createIssueFromWindow(args[0], backend))),
+      ),
+    )
+    .with('issues:work-on', () =>
+      requireHostUiArgCount(args, 1, 1).pipe(
+        Effect.andThen(decodeSessionOperationArgument(linkedIssueTargetSchema, args[0])),
+        Effect.flatMap((target) => workOnIssue(target, backend)),
       ),
     )
     .with('issues:templates', () =>

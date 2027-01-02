@@ -15,4 +15,5 @@ export const linkedIssuesApi = {
   createIssue: issues('create'),
   readIssueTemplates: issues('templates'),
   readIssueLinkedSessions: issues('linked-sessions'),
+  workOnIssue: issues('work-on'),
 }

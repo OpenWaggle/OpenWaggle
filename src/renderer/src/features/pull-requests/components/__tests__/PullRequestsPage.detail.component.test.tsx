@@ -70,7 +70,7 @@ describe('the list beside the request (story 38)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Back to the list' }))
 
-    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await waitFor(() => expect(router.state.location.search).toEqual({ kind: 'pull-requests' }))
     expect(screen.getByText('Choose a request to read it here.')).toBeTruthy()
   })
 
@@ -85,8 +85,20 @@ describe('the list beside the request (story 38)', () => {
     expect(pane('Pull requests')).toBeVisible()
   })
 
+  // A 800 px window with the sidebar at its default 316 px leaves the page 484: side by side, in
+  // a 224 px column, as the design shows it, and not one pane at a time.
+  it('keeps the list beside the request on the page an 800 px window leaves', async () => {
+    setWidth(484)
+    await renderPullRequestsPage(`?request=${encodeURIComponent(REQUEST_URL)}&tab=code`)
+    await screen.findByRole('button', { name: 'Hide list' }, { timeout: 5000 })
+
+    expect(pane('Pull requests')).toBeVisible()
+    expect(pane('Request')).toBeVisible()
+    expect(pane('Pull requests')).toHaveClass('w-56')
+  })
+
   it('on a narrow page shows one at a time, and Escape returns to the row it came from', async () => {
-    setWidth(500)
+    setWidth(400)
     const { router } = await renderPullRequestsPage()
     expect(pane('Request')).not.toBeVisible()
 
@@ -97,14 +109,14 @@ describe('the list beside the request (story 38)', () => {
     await waitFor(() => expect(pane('Request')).toHaveFocus())
     fireEvent.keyDown(document.body, { key: 'Escape' })
 
-    await waitFor(() => expect(router.state.location.search).toEqual({}))
+    await waitFor(() => expect(router.state.location.search).toEqual({ kind: 'pull-requests' }))
     expect(pane('Pull requests')).toBeVisible()
     expect(row('Update docs')).toHaveFocus()
   })
 
   // Checked against `shouldHandle: leavesRequest` in PullRequestsPage.tsx.
   it('on a narrow page leaves Escape in a text field to the field, and keeps the request', async () => {
-    setWidth(500)
+    setWidth(400)
     const search = `?request=${encodeURIComponent(REQUEST_URL)}&tab=code`
     const { router } = await renderPullRequestsPage(search)
     const filter = await screen.findByRole(

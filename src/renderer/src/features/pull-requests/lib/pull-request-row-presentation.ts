@@ -3,7 +3,10 @@ import type {
   ChangeRequestState,
   SourceControlProviderId,
 } from '@shared/types/change-request'
-import type { ChangeRequestChecksState } from '@shared/types/change-request-hosted'
+import type {
+  ChangeRequestChecksCounts,
+  ChangeRequestChecksState,
+} from '@shared/types/change-request-hosted'
 import { getChangeRequestTerminology } from '@shared/utils/source-control-presentation'
 import {
   CircleCheck,
@@ -13,6 +16,7 @@ import {
   GitPullRequest,
   GitPullRequestClosed,
   GitPullRequestDraft,
+  Loader,
 } from 'lucide-react'
 
 /*
@@ -90,4 +94,35 @@ export function rowUpdatedAt(updatedAt: string | null) {
   const time = updatedAt === null ? Number.NaN : Date.parse(updatedAt)
   if (Number.isNaN(time)) return null
   return { time, iso: new Date(time).toISOString(), title: FULL_TIME.format(time) }
+}
+
+/**
+ * The checks a row counts, as the design draws them: "N failed" while any failed, "running" while
+ * any is pending, else "passed/total". Null without counts, so the row falls back to the checks
+ * glyph: a host that gives no counts (GitLab, TanStack Source) says only how the checks stand.
+ */
+export function rowChecksCounts(counts: ChangeRequestChecksCounts | undefined) {
+  if (counts === undefined || counts.total === 0) return null
+  if (counts.failed > 0) {
+    return {
+      Icon: CircleX,
+      tone: 'text-error-text',
+      text: `${String(counts.failed)} failed`,
+      word: `${String(counts.failed)} of ${String(counts.total)} checks failed`,
+    }
+  }
+  if (counts.pending > 0) {
+    return {
+      Icon: Loader,
+      tone: 'text-warning',
+      text: 'running',
+      word: `${String(counts.pending)} of ${String(counts.total)} checks running`,
+    }
+  }
+  return {
+    Icon: CircleCheck,
+    tone: 'text-success',
+    text: `${String(counts.passed)}/${String(counts.total)}`,
+    word: `${String(counts.passed)} of ${String(counts.total)} checks passed`,
+  }
 }

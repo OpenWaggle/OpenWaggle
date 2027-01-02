@@ -124,5 +124,21 @@ export function useLinkedIssueActions(sessionId: SessionId) {
         () => api.unlinkIssue(sessionId, target),
         'Could not unlink the issue.',
       ),
+    /** Starts the Session's watch of the issue, linking it first (`change-request-watch:start`). */
+    startWatch: (target: LinkedIssueTarget) =>
+      call(
+        queryClient,
+        sessionId,
+        // An issue's watch has no end condition: the Host takes the argument and ignores it.
+        () => api.startChangeRequestWatch(sessionId, target, 'closed'),
+        'Could not watch the issue.',
+      ),
+    stopWatch: (target: LinkedIssueTarget) =>
+      call(
+        queryClient,
+        sessionId,
+        () => api.stopChangeRequestWatch(sessionId, target),
+        'Could not stop watching the issue.',
+      ),
   }
 }

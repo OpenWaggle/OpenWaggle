@@ -1,6 +1,7 @@
 import { match } from '@openwaggle/ts-match'
 import type { IssueHostList } from '@shared/types/issue-page'
 import type { KeyboardEvent } from 'react'
+import { useIssueTabFigures } from '@/queries/issue-tab-figures'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
@@ -11,6 +12,7 @@ import {
   ISSUE_VIEW_TABS,
 } from '../lib/issue-list-model'
 import { useIssuesViewStore } from '../state/issues-view-store'
+import { IssueSavedViews } from './IssueSavedViews'
 import { IssueSaveView } from './IssueSaveView'
 
 function nextTabIndex(key: string, current: number, total: number) {
@@ -45,6 +47,8 @@ export function IssuesViewTabs({
   const setView = useIssuesViewStore((state) => state.setView)
   const selectedState = useIssuesViewStore((state) => state.state)
   const setState = useIssuesViewStore((state) => state.setState)
+  const host = useIssuesViewStore((state) => state.filters.host)
+  const figures = useIssueTabFigures(host)
 
   const supportedStates = availableIssueStates(hosts)
   const stateOptions = ISSUE_STATE_OPTIONS.filter((option) =>
@@ -53,33 +57,47 @@ export function IssuesViewTabs({
 
   return (
     <div className="flex shrink-0 flex-col border-b border-border">
-      <div className="flex items-center gap-1 pr-1.5">
-        <div
-          role="tablist"
-          aria-label="Issue views"
-          className="flex min-w-0 flex-1 gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]"
-        >
-          {ISSUE_VIEW_TABS.map((view, index) => (
-            <Button
-              key={view}
-              id={`${idPrefix}-tab-${view}`}
-              variant="unstyled"
-              role="tab"
-              aria-selected={view === selectedView}
-              aria-controls={view === selectedView ? `${idPrefix}-panel` : undefined}
-              tabIndex={view === selectedView ? 0 : -1}
-              onClick={() => setView(view)}
-              onKeyDown={(event) => handleIssueTabKey(event, index)}
-              className={cn(
-                '-mb-px flex shrink-0 items-center border-b-2 px-2 py-2 text-sm whitespace-nowrap',
-                view === selectedView
-                  ? 'border-accent text-text-primary'
-                  : 'border-transparent text-text-tertiary hover:text-text-secondary',
-              )}
-            >
-              {ISSUE_VIEW_LABELS[view]}
-            </Button>
-          ))}
+      <div className="@container/issue-tabs flex items-center gap-1 pr-1.5">
+        <div className="flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-2 [scrollbar-width:none]">
+          <div role="tablist" aria-label="Issue views" className="flex shrink-0 gap-0.5">
+            {ISSUE_VIEW_TABS.map((view, index) => {
+              const figure = figures[view]
+              return (
+                <Button
+                  key={view}
+                  id={`${idPrefix}-tab-${view}`}
+                  variant="unstyled"
+                  role="tab"
+                  aria-selected={view === selectedView}
+                  aria-controls={view === selectedView ? `${idPrefix}-panel` : undefined}
+                  tabIndex={view === selectedView ? 0 : -1}
+                  onClick={() => setView(view)}
+                  onKeyDown={(event) => handleIssueTabKey(event, index)}
+                  className={cn(
+                    '-mb-px flex shrink-0 items-center gap-1.5 border-b-2 px-2 py-2 text-sm whitespace-nowrap',
+                    view === selectedView
+                      ? 'border-accent text-text-primary'
+                      : 'border-transparent text-text-tertiary hover:text-text-secondary',
+                  )}
+                >
+                  {ISSUE_VIEW_LABELS[view]}
+                  {/* Drawn as "Assigned 3"; heard as "Assigned, 3 issues", "at least" when capped. */}
+                  {figure === null ? null : (
+                    <>
+                      <span aria-hidden="true" className="text-xs text-text-tertiary tabular-nums">
+                        {figure.count}
+                        {figure.capped ? '+' : ''}
+                      </span>
+                      <span className="sr-only">
+                        {`, ${figure.capped ? 'at least ' : ''}${figure.count} ${figure.count === 1 ? 'issue' : 'issues'}`}
+                      </span>
+                    </>
+                  )}
+                </Button>
+              )
+            })}
+          </div>
+          <IssueSavedViews />
         </div>
         <IssueSaveView />
       </div>

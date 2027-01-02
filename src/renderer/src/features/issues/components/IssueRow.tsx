@@ -1,5 +1,5 @@
 import type { IssueLinkedSession, IssuePageRow } from '@shared/types/issue-page'
-import { MessageSquare, User } from 'lucide-react'
+import { MessageSquare, Tag } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
@@ -8,63 +8,48 @@ import {
   issueNumberText,
   issueStateVisual,
   trackerMark,
-  validHexColor,
 } from '../lib/issue-presentation'
 import { IssueRowSessions } from './IssueRowSessions'
 
-const SHOWN_LABELS = 3
-const SHOWN_ASSIGNEES = 2
-
-function IssueRowLabels({ row }: { readonly row: IssuePageRow }) {
-  if (row.labels.length === 0) return null
-  const hidden = row.labels.length - SHOWN_LABELS
-  return (
-    <span
-      className="flex min-w-0 flex-wrap items-center gap-1"
-      title={row.labels.map((label) => label.name).join(', ')}
-    >
-      {row.labels.slice(0, SHOWN_LABELS).map((label) => {
-        const swatch = validHexColor(label.color)
-        return (
-          <span
-            key={label.name}
-            className="inline-flex max-w-28 items-center gap-1 truncate rounded-full border border-border-light bg-bg-secondary px-1.5 py-0.25 text-xs text-text-secondary"
-          >
-            {swatch === null ? null : (
-              <span
-                aria-hidden="true"
-                className="size-2 shrink-0 rounded-full border border-border"
-                style={{ backgroundColor: swatch }}
-              />
-            )}
-            <span className="min-w-0 truncate">{label.name}</span>
-          </span>
-        )
-      })}
-      {hidden > 0 ? <span className="text-xs text-text-tertiary">+{hidden}</span> : null}
-    </span>
-  )
-}
-
-function IssueRowPlace({ row }: { readonly row: IssuePageRow }) {
+/**
+ * The meta line, as the design draws it on one wrapping line: the host's badge, repository and
+ * number, the author, the first label, the comments, and the age. The Sessions that link the issue
+ * follow it on a line of their own, since each is a control.
+ */
+function IssueRowMeta({ row }: { readonly row: IssuePageRow }) {
   const mark = trackerMark(row.tracker)
   const number = issueNumberText(row.number)
   const updated = formatIssueUpdatedAt(row.updatedAt)
+  const label = row.labels[0]
   return (
-    <span className="flex min-w-0 items-center gap-2 text-xs text-text-tertiary">
-      {mark === null ? null : (
-        <span
-          title={`${mark.name}, ${row.host}`}
-          className="shrink-0 rounded-sm border border-border-light px-1 leading-3.5 font-medium text-text-secondary"
-        >
-          <span aria-hidden="true">{mark.mark}</span>
-          <span className="sr-only">{mark.name}</span>
-        </span>
-      )}
-      <span className="flex min-w-0 flex-1 gap-1" title={`${row.repository}${number}`}>
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-text-tertiary">
+      <span className="flex min-w-0 items-center gap-1" title={`${row.repository}${number}`}>
+        {mark === null ? null : (
+          <span
+            title={`${mark.name}, ${row.host}`}
+            className="shrink-0 rounded-sm bg-bg-tertiary px-1 leading-3.5 font-medium text-text-secondary"
+          >
+            <span aria-hidden="true">{mark.mark}</span>
+            <span className="sr-only">{mark.name}</span>
+          </span>
+        )}
         <span className="min-w-0 truncate">{row.repository}</span>
         <span className="shrink-0 tabular-nums">{number}</span>
       </span>
+      {row.author === null ? null : (
+        <span className="max-w-32 min-w-0 shrink truncate" title={`Author: ${row.author.login}`}>
+          {row.author.login}
+        </span>
+      )}
+      {label === undefined ? null : (
+        <span
+          className="inline-flex max-w-28 min-w-0 shrink items-center gap-0.5"
+          title={row.labels.map((each) => each.name).join(', ')}
+        >
+          <Tag aria-hidden="true" className="size-3 shrink-0" />
+          <span className="min-w-0 truncate">{label.name}</span>
+        </span>
+      )}
       {row.commentCount > 0 ? (
         <span
           className="inline-flex shrink-0 items-center gap-0.5 tabular-nums"
@@ -80,36 +65,6 @@ function IssueRowPlace({ row }: { readonly row: IssuePageRow }) {
           {formatCompactRelativeTime(updated.time)}
         </time>
       )}
-    </span>
-  )
-}
-
-function IssueRowFacts({ row }: { readonly row: IssuePageRow }) {
-  const assignees = row.assignees.slice(0, SHOWN_ASSIGNEES)
-  const extraAssignees = row.assignees.length - assignees.length
-  return (
-    <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-tertiary">
-      {row.author === null ? null : (
-        <span
-          className="min-w-0 max-w-28 shrink truncate text-text-secondary"
-          title={`Author: ${row.author.login}`}
-        >
-          {row.author.login}
-        </span>
-      )}
-      {assignees.length > 0 ? (
-        <span
-          className="inline-flex min-w-0 items-center gap-1 text-text-tertiary"
-          title={`Assigned to ${row.assignees.map((person) => person.login).join(', ')}`}
-        >
-          <User aria-hidden="true" className="size-3 shrink-0" />
-          <span className="max-w-32 truncate">
-            {assignees.map((person) => person.login).join(', ')}
-            {extraAssignees > 0 ? ` +${String(extraAssignees)}` : ''}
-          </span>
-        </span>
-      ) : null}
-      <IssueRowLabels row={row} />
     </span>
   )
 }
@@ -156,8 +111,7 @@ export function IssueRow({
             <span className="sr-only">{state.label} issue: </span>
             {row.title}
           </span>
-          <IssueRowPlace row={row} />
-          <IssueRowFacts row={row} />
+          <IssueRowMeta row={row} />
         </span>
       </Button>
       {linked.length === 0 ? null : (

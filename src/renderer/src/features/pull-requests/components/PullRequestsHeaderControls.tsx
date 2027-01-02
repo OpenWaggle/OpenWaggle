@@ -40,12 +40,25 @@ function HostMenu({ lists }: { readonly lists: PullRequestLists }) {
           variant="secondary"
           size="xs"
           disabled={hosts.length === 0}
+          aria-label={chosen ?? 'All hosts'}
+          title={chosen ?? 'All hosts'}
           leftIcon={<Filter aria-hidden="true" className="size-3" />}
-          rightIcon={<ChevronDown aria-hidden="true" className="size-3" />}
+          rightIcon={
+            <ChevronDown aria-hidden="true" className="size-3 @max-[36rem]/page-bar:hidden" />
+          }
           onClick={() => setOpen(!open)}
-          className="h-7 max-w-48"
+          className="relative h-7 max-w-48"
         >
-          <span className="min-w-0 truncate">{chosen ?? 'All hosts'}</span>
+          {/* Under the bar's narrow width the button is its icon, and a dot says a host is chosen. */}
+          <span className="min-w-0 truncate @max-[36rem]/page-bar:hidden">
+            {chosen ?? 'All hosts'}
+          </span>
+          {chosen === null ? null : (
+            <span
+              aria-hidden="true"
+              className="absolute top-0.5 right-0.5 hidden size-1.5 rounded-full bg-accent @max-[36rem]/page-bar:block"
+            />
+          )}
         </Button>
       }
     >
@@ -83,7 +96,7 @@ export function PullRequestsHeaderControls({
       <HostMenu lists={lists} />
       <Button
         variant="secondary"
-        size="icon-md"
+        size="none"
         aria-label={busy ? 'Refreshing' : 'Refresh'}
         title={busy ? 'Refreshing…' : 'Refresh'}
         aria-busy={busy}
@@ -92,7 +105,7 @@ export function PullRequestsHeaderControls({
           trigger()
           void refresh()
         }}
-        className="size-7"
+        className="size-7 p-0"
       >
         <RefreshCw
           aria-hidden="true"

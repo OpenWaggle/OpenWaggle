@@ -9,6 +9,11 @@ import type {
   ChangeRequestChecksState,
   ChangeRequestSummary,
 } from '@shared/types/change-request-hosted'
+import {
+  CHECK_COUNTS_SELECTION,
+  CheckCountsSchema,
+  githubChecksCounts,
+} from './github-driver-checks-counts'
 import { connectionSchema, LABEL, LabelSchema, nodesOf, toLabel } from './github-driver-schemas'
 
 /*
@@ -19,8 +24,10 @@ import { connectionSchema, LABEL, LabelSchema, nodesOf, toLabel } from './github
 const MAX_ROW_LABELS = 50
 
 /**
- * The row's selection. `mergeStateStatus` is asked for on github.com and `*.ghe.com` only: older
- * Enterprise Servers keep it behind a preview, and an unknown field fails the whole query.
+ * The row's selection. `mergeStateStatus` and the rollup's check counts are asked for on github.com
+ * and `*.ghe.com` only: older Enterprise Servers keep the first behind a preview and may lack the
+ * second, and an unknown field fails the whole query. `comments` is the conversation's count, read
+ * here so a list row needs no read of its own.
  */
 export function summarySelection(cloud: boolean) {
   return `
@@ -29,10 +36,16 @@ export function summarySelection(cloud: boolean) {
     author { login }
     repository { name owner { login } }
     labels(first: ${MAX_ROW_LABELS}) { nodes { ${LABEL} } }
-    commits(last: 1) { nodes { commit { statusCheckRollup { state } } } }`
+    comments { totalCount }
+    commits(last: 1) { nodes { commit { statusCheckRollup { state ${cloud ? CHECK_COUNTS_SELECTION : ''} } } } }`
 }
 
-const RollupStateSchema = Schema.NullOr(Schema.Struct({ state: Schema.String }))
+const RollupStateSchema = Schema.NullOr(
+  Schema.Struct({
+    state: Schema.String,
+    counts: Schema.optionalKey(Schema.NullOr(CheckCountsSchema)),
+  }),
+)
 
 export const summaryFields = {
   number: Schema.Number,
@@ -53,6 +66,7 @@ export const summaryFields = {
     owner: Schema.Struct({ login: Schema.String }),
   }),
   labels: Schema.NullOr(connectionSchema(LabelSchema)),
+  comments: Schema.optionalKey(Schema.Struct({ totalCount: Schema.Number })),
   commits: Schema.Struct({
     nodes: Schema.NullOr(
       Schema.Array(
@@ -129,6 +143,11 @@ export function toChecksState(row: Pick<GithubSummaryRow, 'commits'>) {
   return checksStateOfRollup(rollupOf(row)?.state ?? null)
 }
 
+/** The head's checks by outcome, when the row asked for the rollup's counts and the head has checks. */
+export function toChecksCounts(row: Pick<GithubSummaryRow, 'commits'>) {
+  return githubChecksCounts(rollupOf(row)?.counts)
+}
+
 /** The repository a row belongs to, on `host`. */
 export function rowRepository(host: string, row: Pick<GithubSummaryRow, 'repository'>) {
   const repository: SourceControlRepositoryIdentity = {
@@ -141,6 +160,7 @@ export function rowRepository(host: string, row: Pick<GithubSummaryRow, 'reposit
 }
 
 export function toSummary(repository: SourceControlRepositoryIdentity, row: GithubSummaryRow) {
+  const checksCounts = toChecksCounts(row)
   const summary: ChangeRequestSummary = {
     repository,
     number: row.number,
@@ -154,6 +174,8 @@ export function toSummary(repository: SourceControlRepositoryIdentity, row: Gith
     reviewDecision: toReviewDecision(row.reviewDecision),
     mergeability: toMergeability(row.mergeable, row.mergeStateStatus ?? null),
     checksState: toChecksState(row),
+    ...(checksCounts === null ? {} : { checksCounts }),
+    ...(row.comments === undefined ? {} : { commentCount: row.comments.totalCount }),
     updatedAt: row.updatedAt,
     labels: nodesOf(row.labels).map(toLabel),
   }

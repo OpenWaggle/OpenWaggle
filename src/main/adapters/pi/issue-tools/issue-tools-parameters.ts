@@ -1,7 +1,7 @@
 import { type Static, type TProperties, Type } from 'typebox'
 
 /*
- * The agent's issue tools as the model sees them (issue #702, story 65): seven deferred tools
+ * The agent's issue tools as the model sees them (issue #702, story 65): eight deferred tools
  * with strict flat TypeBox schemas (`additionalProperties: false`) so every provider accepts them.
  * Only registration and schemas stay in the main bundle; execution loads in
  * `pull-request-tools-module.js`.
@@ -125,6 +125,16 @@ const unlinkParameters = strict({
   }),
 })
 
+const watchParameters = strict({
+  ...target,
+  action: Type.Optional(
+    Type.Enum(['start', 'stop', 'list'], {
+      description:
+        '"start" (default) watches the issue, "stop" ends the watch, "list" shows this Session\'s watches (no issue needed).',
+    }),
+  ),
+})
+
 export type IssueListParameters = Static<typeof listParameters>
 export type IssueReadParameters = Static<typeof readParameters>
 export type IssueCreateParameters = Static<typeof createParameters>
@@ -132,6 +142,7 @@ export type IssueCommentParameters = Static<typeof commentParameters>
 export type IssueUpdateParameters = Static<typeof updateParameters>
 export type IssueLinkParameters = Static<typeof linkParameters>
 export type IssueUnlinkParameters = Static<typeof unlinkParameters>
+export type IssueWatchParameters = Static<typeof watchParameters>
 
 export const ISSUE_TOOL_PARAMETERS = {
   issue_list: listParameters,
@@ -141,6 +152,7 @@ export const ISSUE_TOOL_PARAMETERS = {
   issue_update: updateParameters,
   issue_link: linkParameters,
   issue_unlink: unlinkParameters,
+  issue_watch: watchParameters,
 }
 
 const TARGET_NOTE = 'Name the issue by url, or by number (with optional repository).'
@@ -189,6 +201,12 @@ export const ISSUE_TOOLS = [
     label: 'Unlink issue',
     description: 'Unlink an issue URL from this Session.',
     parameters: unlinkParameters,
+  },
+  {
+    name: 'issue_watch',
+    label: 'Watch issue',
+    description: `Have OpenWaggle watch an issue for this Session, when the user asks you to watch it, follow it or tell them when it moves. The issue is linked to this Session if it is not yet. OpenWaggle reads it every 2 minutes and, once this Session is idle, starts a Run with a message that says what changed: new comments by others (not yours; a CodeRabbit summary or review-limit notice with no failed pre-merge check and a Vercel table of only ready, building or skipped deployments are left out), the issue closing or reopening, labels or assignees added or removed. A close is reported and the watch goes on, so a reopen reaches you; it ends when the issue is unlinked, its reads keep failing, or 10 wakes in a row brought only comments. After starting one, finish your turn: do not poll, sleep or wait. A wake is never permission to close, reopen or relabel the issue. ${TARGET_NOTE} "stop" ends the watch; "list" shows this Session's watches.`,
+    parameters: watchParameters,
   },
 ] as const
 

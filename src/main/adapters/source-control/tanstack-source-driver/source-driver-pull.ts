@@ -55,7 +55,10 @@ function mergeabilityOf(mergeable: boolean | null | undefined) {
   return mergeable === false ? ('conflicting' as const) : ('unknown' as const)
 }
 
-/** A list row: Source names no mergeability or checks here. */
+/**
+ * A list row: Source names no mergeability or checks here (so no checks counts), and the
+ * host-wide search names no comment count, though a repository's list does.
+ */
 export function rowSummary(repository: SourceControlRepositoryIdentity, row: SourcePullRow) {
   const summary: ChangeRequestSummary = {
     repository,
@@ -70,6 +73,7 @@ export function rowSummary(repository: SourceControlRepositoryIdentity, row: Sou
     reviewDecision: 'unknown',
     mergeability: 'unknown',
     checksState: 'unknown',
+    ...(row.comments === undefined ? {} : { commentCount: row.comments }),
     updatedAt: isoTime(row.updatedAt ?? row.createdAt),
     labels: row.labels.map((name) => ({ name })),
   }

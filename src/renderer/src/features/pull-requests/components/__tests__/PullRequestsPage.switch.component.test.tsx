@@ -91,7 +91,9 @@ describe("the detail's switch between a synced request's copies", () => {
     await screen.findByRole('radiogroup', { name: 'Showing the copy on' })
 
     host.lists.clear()
-    act(() => usePullRequestsViewStore.setState({ filters: { ...NO_FILTERS, draft: false } }))
+    act(() => {
+      usePullRequestsViewStore.setState({ filters: { ...NO_FILTERS, draft: false } })
+    })
 
     await waitFor(() =>
       expect(

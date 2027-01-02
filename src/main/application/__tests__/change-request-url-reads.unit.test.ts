@@ -8,6 +8,7 @@ import type * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
 import type { ChangeRequestWatchRepository } from '../../ports/change-request-watch-repository'
+import type { LinkedIssueRepository } from '../../ports/linked-issue-repository'
 import type { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
 import { configureChangeRequestDrivers } from '../../services/source-control/change-request-service-runtime'
 import { configureSourceControlSettingsAccess } from '../../services/source-control/source-control-runtime'
@@ -57,7 +58,7 @@ function dispatch(channel: HostUiLinkedChangeRequestChannel, args: readonly unkn
   const operation: Effect.Effect<
     unknown,
     unknown,
-    LinkedChangeRequestRepository | ChangeRequestWatchRepository
+    LinkedChangeRequestRepository | LinkedIssueRepository | ChangeRequestWatchRepository
   > = dispatchHostUiLinkedChangeRequestOperation(channel, args)
   return runLinks(operation)
 }

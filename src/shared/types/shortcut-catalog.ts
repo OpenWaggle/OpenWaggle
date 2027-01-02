@@ -13,7 +13,9 @@ export const MANDATORY_SHORTCUT_COMMANDS: readonly ShortcutCommand[] = [
  * check could not see them: rebinding a command onto one produced two live handlers and a console
  * warning from the hotkey library, with nothing in the UI to explain it. Reserved rather than made
  * configurable, because their meaning is positional (the ninth pinned session is Mod+9) or tied to
- * a field that advertises the combination next to itself.
+ * a field that advertises the combination next to itself. The last two belong to one page: they
+ * are registered only while Pull requests & Issues shows, and the chord is reserved everywhere so
+ * that no command is bound to one that works in just one place.
  */
 export const RESERVED_SHORTCUT_KEYS: Readonly<Record<string, string>> = {
   'MOD+F': 'Filter sessions',
@@ -26,6 +28,11 @@ export const RESERVED_SHORTCUT_KEYS: Readonly<Record<string, string>> = {
   'MOD+7': 'Pinned session 7',
   'MOD+8': 'Pinned session 8',
   'MOD+9': 'Pinned session 9',
+  'MOD+SHIFT+[': 'Previous tab of Pull requests & Issues',
+  'MOD+SHIFT+]': 'Next tab of Pull requests & Issues',
+  // The recorder stores `event.key`, which is the shifted character on a US layout.
+  'MOD+SHIFT+{': 'Previous tab of Pull requests & Issues',
+  'MOD+SHIFT+}': 'Next tab of Pull requests & Issues',
 }
 
 export const SHORTCUT_DEFINITIONS: readonly ShortcutDefinition[] = [

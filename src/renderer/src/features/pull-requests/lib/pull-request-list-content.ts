@@ -53,12 +53,13 @@ function tabViews(tab: PullRequestListTab) {
 function groupsOf(
   reads: readonly (readonly [PullRequestListView, ChangeRequestPageList])[],
   copies: SyncedCopiesByUrl,
+  search: string,
 ) {
   const shown = new Set<string>()
   return reads.map(([view, list]) => {
     // A request shows once, in the first group that holds it. A synced row stands for both
     // copies, so both addresses are shown (a later page's lone copy is then left out too).
-    const group = groupOf(view, list, shown, copies)
+    const group = groupOf(view, list, shown, copies, search)
     for (const url of group.rows.flatMap(rowUrls)) shown.add(url)
     return group
   })
@@ -70,6 +71,7 @@ export function pullRequestListContent(
   reads: Readonly<Record<PullRequestListView, ViewRead>>,
   filtered: boolean,
   copies: SyncedCopiesByUrl = NO_SYNCED_COPIES,
+  search = '',
 ) {
   const views = tabViews(tab)
   const lists: (readonly [PullRequestListView, ChangeRequestPageList])[] = []
@@ -103,9 +105,9 @@ export function pullRequestListContent(
       : { kind: 'no-host' }
     return none
   }
-  const { shared, groups } = splitSharedFailures(groupsOf(lists, copies))
+  const { shared, groups } = splitSharedFailures(groupsOf(lists, copies, search))
   const hasRowsOrFailures = groups.some(
-    (group) => group.rows.length > 0 || group.failures.length > 0,
+    (group) => group.rows.length > 0 || group.failures.length > 0 || group.more.length > 0,
   )
   if (!hasRowsOrFailures) {
     if (pendingViews.length > 0 || hasPendingHosts) {

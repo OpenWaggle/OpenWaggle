@@ -256,15 +256,15 @@ describe('sidebar view store', () => {
   it.each([
     ['pre-PR default', OLD_DEFAULT],
     ['pre-Issues default', ['pull-requests', ...OLD_DEFAULT]],
-  ])('upgrades %s order to place Pull requests and Issues first', async (_label, savedOrder) => {
+    ['default with the old Issues row', ['pull-requests', 'issues', ...OLD_DEFAULT]],
+  ])('upgrades %s order to place Pull requests & Issues first', async (_label, savedOrder) => {
     window.localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({ state: { pageOrder: savedOrder }, version: 1 }),
     )
     await relaunch()
     expect(useSidebarViewStore.getState().pageOrder).toEqual([
-      'pull-requests',
-      'issues',
+      'pull-requests-issues',
       ...OLD_DEFAULT,
     ])
   })
@@ -282,21 +282,23 @@ describe('sidebar view store', () => {
       JSON.stringify({ state: { pageOrder: oldDefault }, version: 1 }),
     )
     await relaunch()
-    expect(useSidebarViewStore.getState().pageOrder.slice(0, 2)).toEqual([
-      'pull-requests',
-      'issues',
-    ])
-    expect(useSidebarViewStore.getState().pageOrder).toHaveLength(11)
+    expect(useSidebarViewStore.getState().pageOrder[0]).toBe('pull-requests-issues')
+    expect(useSidebarViewStore.getState().pageOrder).toHaveLength(10)
   })
 
-  it('keeps Pull requests last once the person put it there', async () => {
-    const chosen = [...OLD_DEFAULT, 'pull-requests', 'issues']
+  it('keeps Pull requests & Issues last once the person put it there, and drops the old Issues row', async () => {
     window.localStorage.setItem(
       STORAGE_KEY,
-      JSON.stringify({ state: { pageOrder: chosen }, version: 1 }),
+      JSON.stringify({
+        state: { pageOrder: [...OLD_DEFAULT, 'pull-requests', 'issues'] },
+        version: 1,
+      }),
     )
     await relaunch()
-    expect(useSidebarViewStore.getState().pageOrder).toEqual(chosen)
+    expect(useSidebarViewStore.getState().pageOrder).toEqual([
+      ...OLD_DEFAULT,
+      'pull-requests-issues',
+    ])
   })
 
   it('appends new pages behind More for an order the person arranged before the pages existed', async () => {
@@ -306,6 +308,6 @@ describe('sidebar view store', () => {
       JSON.stringify({ state: { pageOrder: saved }, version: 1 }),
     )
     await relaunch()
-    expect(useSidebarViewStore.getState().pageOrder).toEqual([...saved, 'pull-requests', 'issues'])
+    expect(useSidebarViewStore.getState().pageOrder).toEqual([...saved, 'pull-requests-issues'])
   })
 })

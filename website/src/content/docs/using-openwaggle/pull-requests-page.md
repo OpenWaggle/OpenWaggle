@@ -1,20 +1,24 @@
 ---
-title: "The Pull requests page"
-description: "Find the pull requests that wait on your review, read and review one, change or merge it, and start a session on it from the Pull requests page."
+title: "The Pull requests & Issues page"
+description: "Find the pull requests that wait on your review and the issues assigned to you, read and review a request, change or merge it, and start a session on it from the Pull requests & Issues page."
 order: 4
 section: "Using OpenWaggle"
 kind: "guide"
 ---
 
-The **Pull requests** page lists the open pull and merge requests you take part in on every GitHub, GitLab and TanStack Source host you connected, whether or not a session works on them. Pick one to read its conversation, review its code, re-run its checks, merge it, or start a session on its branch. It is the place to go through your review queue. To open a request for a session's own branch, or to follow one from a session, use the [Session Summary and the inspector](/docs/developer-workflow/pull-requests) instead.
+The **Pull requests & Issues** page lists the open pull and merge requests you take part in, and the issues you are involved in, on every GitHub, GitLab and TanStack Source host you connected, whether or not a session works on them. Two tabs in the page's top bar, **Pull requests** and **Issues**, switch between the two lists. Most of this guide is about pull requests. [Issues](#issues) covers the other tab. Pick one to read its conversation, review its code, re-run its checks, merge it, or start a session on its branch. It is the place to go through your review queue. To open a request for a session's own branch, or to follow one from a session, use the [Session Summary and the inspector](/docs/developer-workflow/pull-requests) instead.
 
 The page reads each host with its own credential. For GitHub that is the one you chose in [Choose the GitHub credential](/docs/developer-workflow/pull-requests#choose-the-github-credential). Everything you do here acts as that account, as if you did it on the host's site. [What each host offers](#what-each-host-offers) lists what GitLab and TanStack Source do differently.
 
 ## Open the page
 
-Click **Pull requests** under **Pages** in the sidebar. Its row shows how many open requests wait on your review, as [Open a page](/docs/using-openwaggle/sidebar#open-a-page) describes.
+Click **Pull requests & Issues** under **Pages** in the sidebar. Its row shows how many things wait on you, which is the pull requests that wait on your review plus the open issues assigned to you, as [Open a page](/docs/using-openwaggle/sidebar#open-a-page) describes. Point at the number to read it split, such as **3 pull requests need your review · 2 issues assigned to you**.
 
-The list sits on the left and the open request on the right. Until you pick one, the right side says **Choose a request to read it here.** When the page is narrower than 672 pixels, it shows one side at a time. Picking a request opens it over the list. The **X** button in its header, **Back to the list**, takes you back to the row you came from. `Escape` does the same, except while you type in a field or a menu is open, where it acts on the field or the menu.
+The page opens on the tab you used last, with that tab's list tab, filters and open item as you left them, also after you restart the app. A link to one request opens the **Pull requests** tab, and a link to one issue opens the **Issues** tab. `Cmd+Shift+[` and `Cmd+Shift+]` (`Ctrl+Shift+[` and `Ctrl+Shift+]` on Windows and Linux) go to the previous and the next tab, and each tab shows its chord beside its name when the bar has room. In a narrow window, as narrow as the sidebar's sheet, the tabs read **PRs** and **Issues**. When a tab has focus, the Left and Right arrow keys move between them too. Each tab keeps its own list tabs, filters, saved views, search and open item while you are on the other.
+
+The old **Pull requests** and **Issues** addresses still work. They open this page on their tab.
+
+The list sits on the left and the open request on the right. Until you pick one, the right side says **Choose a request to read it here.** When the page is narrower than 600 pixels, it shows one side at a time. Wider, the list is 288, 340 or 384 pixels wide as the page grows. Picking a request opens it over the list. The **X** button in its header, **Back to the list**, takes you back to the row you came from. `Escape` does the same, except while you type in a field or a menu is open, where it acts on the field or the menu.
 
 If no source control host is connected, the page says **No source control host connected** and offers **Open Connections**, which opens **Settings > Connections**.
 
@@ -30,9 +34,11 @@ Three tabs sit above the list. Each counts its requests, with a **+** when a hos
 
 The list holds open requests only, newest change first. It reads up to 50 requests per host at first, and **Show more** at the end of a group reads the next ones. When several hosts have more, each gets its own button, such as **Show more from github.com**.
 
-**All hosts**, in the bar at the top of the page, picks one host to list, or all of them. **Refresh** beside it reads the lists and the open request again from the hosts.
+**All hosts**, in the bar at the top of the page, picks one host to list, or all of them. **Refresh** beside it reads the lists and the open request again from the hosts. Both work on the tab you are on.
 
-**+ Filter** under the tabs adds a filter:
+The search box above **+ Filter** narrows the list as you type. It matches a request's title, repository, number and author, in the rows the list holds, and **Clear search** in the box empties it. The list keeps the text while you are on the **Issues** tab, but not after you restart the app.
+
+**+ Filter** under the search box adds a filter:
 
 - **Project**, the requests of one project's repository. It offers the projects of the rows shown and your recent projects.
 - **Checks**, **Passing**, **Failing** or **Running**.
@@ -40,7 +46,7 @@ The list holds open requests only, newest change first. It reads up to 50 reques
 - **Label**, one label's name.
 - **Author**, a login.
 
-Each filter shows as a chip with its value. Click the chip to change it, or its **X** to clear it. **Clear all** shows once two filters are on, the host included. The page keeps your tab and filters until you quit the app.
+Each filter shows as a chip with its value. Click the chip to change it, or its **X** to clear it. **Clear all** shows once two filters are on, the host included. The page keeps your tab and filters, also after you restart the app.
 
 ### What a row tells you
 
@@ -50,7 +56,7 @@ When sessions work on the request, a last line says how many, such as **1 sessio
 
 ### A request on both GitHub and TanStack Source
 
-TanStack Source can sync a repository from GitHub, so each of its pull requests is on both hosts. When both copies have the same repository, number and head commit, the list shows them as one row and counts them once: in the tabs, under the group headings, and in the number on the sidebar's **Pull requests** row.
+TanStack Source can sync a repository from GitHub, so each of its pull requests is on both hosts. When both copies have the same repository, number and head commit, the list shows them as one row and counts them once: in the tabs, under the group headings, and in the number on the sidebar's **Pull requests & Issues** row.
 
 The row opens one copy. That is the copy your project's `origin` points to. When no project points to either copy, or each copy has its own project, it is the GitHub copy. The row's checks, review state, labels and draft state are those of the copy it opens, and it takes the later of the two copies' update times. Its sessions line counts the sessions on both copies. A request whose review was asked on one host only shows once under **Needs my review**, as the copy the row opens, even when that is the other host's copy.
 
@@ -65,7 +71,7 @@ The copies show as two rows when:
 - A filter matches one copy and not the other, such as a label that only one host's copy has. The request then shows as the copy that matches. The **Checks** filter leaves TanStack Source requests out, so under it the request is its GitHub copy.
 - OpenWaggle read one copy and not the other. TanStack Source's lists do not name a request's head commit. While a GitHub host is connected, OpenWaggle therefore also reads the first 100 open pull requests of their repositories, up to 10 repositories for each list it reads, and gives those reads 3 seconds. A request past the first 100, in an eleventh repository, or whose read fails or takes longer, shows as two rows until a later read finds both heads. Until then, the sidebar's number can count it twice.
 
-The sidebar's number finds matching copies among the up to 20 requests it reads from each host. While GitHub cannot be read, the number keeps GitHub's last count and has nothing to match TanStack Source's requests with, so a request on both hosts can count twice until GitHub answers again.
+The pull requests part of the sidebar's number finds matching copies among the up to 20 requests it reads from each host. While GitHub cannot be read, the number keeps GitHub's last count and has nothing to match TanStack Source's requests with, so a request on both hosts can count twice until GitHub answers again.
 
 ### Save a view
 
@@ -81,7 +87,7 @@ A host that cannot answer a tab, such as one that cannot tell which requests wai
 
 ## Read a request
 
-The request's header shows its title and number, a state badge (**Open**, **Draft**, **Merged** or **Closed**), and a sentence such as "mkoval wants to merge 3 commits into `main` from `fix-login`". A request from a fork names its branch with the fork's owner, such as `octo-dev:fix-login`. Each branch name has a copy button. Next come the repository, when the request last changed, and the actions. Under them, **Reviewers** shows who was asked and where each stands, **Labels** the labels, and **Merge** what blocks a merge.
+The request's header shows its title and number, a state badge (**Open**, **Draft**, **Merged** or **Closed**), and a sentence such as "mkoval wants to merge 3 commits into `main` from `fix-login`". A request from a fork names its branch with the fork's owner, such as `octo-dev:fix-login`. Each branch name has a copy button. Next come the repository, when the request last changed, and the actions. Under them, **Reviewers** shows who was asked and where each stands, **Labels** the labels, **Closes** the issues its description says it closes, and **Merge** what blocks a merge. Click an issue in **Closes** to open it on the **Issues** tab.
 
 When the detail is narrow, **Details** beside the branches shows or hides the repository, reviewers and labels, so the actions and the tabs stay in view.
 
@@ -89,7 +95,7 @@ The actions stay on one line at every width. As the detail narrows, the host's b
 
 The detail has four tabs: **Conversation**, **Code**, **Checks** and **Commits**. Each tab's label carries a count: comments, changed files, failed checks or passed out of all, and commits. The Left and Right arrow keys, `Home` and `End` move between them. A tab shows only when the request's host can read that part, so a host that keeps no checks has no **Checks** tab. **Conversation** always shows, since it starts with the description. When it is the only tab, the detail shows it without a tab row.
 
-The open request's details and checks update every minute while the window is showing. A change you make here shows at once, in every window. OpenWaggle reads the lists, and the number on the **Pull requests** row in the sidebar, again 5 seconds after it sees a request change. That covers a change made in any window or by an agent, and one OpenWaggle notices when it reads the request, for example while a session watches it. It also reads the number every 5 minutes. Use **Refresh** when you want the latest at once.
+The open request's details and checks update every minute while the window is showing. A change you make here shows at once, in every window. OpenWaggle reads the lists, and the number on the **Pull requests & Issues** row in the sidebar, again 5 seconds after it sees a request change. That covers a change made in any window or by an agent, and one OpenWaggle notices when it reads the request, for example while a session watches it. It also reads the number every 5 minutes. Use **Refresh** when you want the latest at once.
 
 ### The conversation
 
@@ -221,6 +227,22 @@ OpenWaggle checks the destination as you edit it:
 - If the folder already exists and holds something else, OpenWaggle warns you and keeps the action off until you pick another folder or name.
 
 While a clone runs, OpenWaggle shows its progress and **Cancel** stops the clone and removes the partial folder it created. If the clone fails because of authentication, permissions or the network, OpenWaggle shows what happened and offers **Try again**. Once the repository is added, its rows lose the folder icon and the header loses **Not a project**.
+
+## Issues
+
+The **Issues** tab lists the issues you take part in on the same hosts. Its tabs are **Assigned**, **Created**, **Involved** and **All**, with **Open**, **Closed** and **All** beside them for the state. A search box and **+ Filter** narrow the list, and **Save view** keeps a tab and its filters, as on the **Pull requests** tab. The tab picks up a host from **All hosts** and **Refresh** in the bar, and **New issue** in the bar starts an issue from a template. Pick an issue to read it, comment, change its labels and assignees, close it or reopen it, and link sessions to it.
+
+An issue that a pull or merge request will close shows **Fixed by** under its labels and assignees, with each request's number and title and its state. Click one to open it on the **Pull requests** tab. TanStack Source has no such link, so its issues show no **Fixed by**. OpenWaggle reads the link in a second request, so an issue still opens when the host cannot give it.
+
+### Work on an issue
+
+**Work on this** in an issue's header starts a session on the issue. An issue has no branch, so OpenWaggle creates a new session in the project that holds the issue's repository, in a new worktree, titled with **Issue**, the issue's number and its title. It opens the session and links the issue to it, so the issue lists the session beside it.
+
+The session's composer already holds a message for you to edit and send. It names the issue by number and title, gives its address, and quotes the first 1,200 characters of its description, cut at a word and ended with an ellipsis when it is longer. OpenWaggle does not send it.
+
+When the issue's repository is not one of your projects, **Work on this** opens **Clone and work on this**, the same dialog as for a request outside your projects. Once the clone finishes and the repository is a project, OpenWaggle starts the session in it. If the folder or its repository is gone, or the issue's host is one OpenWaggle cannot read, it says what to do under the header and starts nothing. A closed issue can be worked on too. If the session starts but the issue cannot be linked, the session opens with a message over it that stays until you close it. Use **Link session** in the issue to link it.
+
+**Watch** in an issue's top bar tells a session about the issue. It reads **Watching** while the watch runs, and a click stops it. The session hears when someone other than the session's own account comments, when the issue closes or reopens, and when its labels or assignees change. Starting a watch links the issue to the session first, and the session's **Linked items** list shows an eye on the issue's row that does the same. The watch goes on after the issue closes, since a reopen is news too. It stops when you unlink the issue, after 10 messages in a row that held only comments, or after 8 failed reads. A bot notice that asks for nothing sends nothing, as it does for a request. Ask the agent in the session to watch an issue and it uses its `issue_watch` tool. [Watch a request](/docs/developer-workflow/pull-requests#watch-a-request) says how a watch reads and what its message holds.
 
 ## What each host offers
 

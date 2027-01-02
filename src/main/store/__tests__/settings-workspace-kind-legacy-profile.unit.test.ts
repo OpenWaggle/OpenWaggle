@@ -118,9 +118,10 @@ describe('default Workspace kind saved by an older release', () => {
     // Session created, 102 adds Parallel Waggle's groups (ADR 0100), 103 adds Change request
     // watches, 104 records a group's Authorization ceiling (ADR 0106), 105 adds the Pull
     // requests page's review drafts (ADR 0108), 106 lower-cases TanStack Source request keys,
-    // and 107 adds linked issues (`session_issue_links`, #702).
+    // 107 adds linked issues (`session_issue_links`, #702), and 108 adds their watches
+    // (`session_issue_watches`).
     await expect(readLedgerIds()).resolves.toEqual([
-      95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107,
+      95, 96, 97, 98, 99, 100, 101, 102, 103, 104, 105, 106, 107, 108,
     ])
     expect(getSettings().defaultWorkspaceKind).toBe('worktree')
     expect(getSettings().updateChannel).toBe('beta')

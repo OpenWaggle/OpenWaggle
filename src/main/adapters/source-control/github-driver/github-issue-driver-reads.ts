@@ -4,6 +4,7 @@ import { driverFailure, pageSize } from '../change-request-driver-support'
 import { type GithubSession, ok, repoVariables } from './github-driver-context'
 import { repositoryNotVisible } from './github-driver-failure'
 import { PAGE_INFO } from './github-driver-schemas'
+import { FixedByReply, mapFixedBy } from './github-issue-driver-fixed-by'
 import {
   buildSearchQuery,
   CommentsReply,
@@ -116,8 +117,44 @@ export async function readGithubHostIssues(session: GithubSession, input: IssueH
   })
 }
 
+/**
+ * The pull requests the host says will close the issue. A separate query because an older GitHub
+ * Enterprise Server lacks the field and GraphQL refuses the whole document for an unknown one:
+ * any failure answers an empty list, never a failed detail.
+ */
+async function readGithubIssueFixedBy(session: GithubSession, target: IssueTarget) {
+  try {
+    return await queryGithubIssueFixedBy(session, target)
+  } catch {
+    // Started beside the detail read and maybe never awaited: a throw must not escape.
+    return []
+  }
+}
+
+async function queryGithubIssueFixedBy(session: GithubSession, target: IssueTarget) {
+  const reply = await session.query({
+    name: 'IssueFixedBy',
+    query: `query IssueFixedBy($owner: String!, $name: String!, $number: Int!) {
+      repository(owner: $owner, name: $name) {
+        issue(number: $number) {
+          closedByPullRequestsReferences(first: 5, includeClosedPrs: true) {
+            nodes { url number title state isDraft merged }
+          }
+        }
+      }
+    }`,
+    variables: { ...repoVariables(repoTarget(target)), number: target.number },
+    schema: FixedByReply,
+  })
+  return reply.ok ? mapFixedBy(reply.value) : []
+}
+
 export async function readGithubIssueDetail(session: GithubSession, target: IssueTarget) {
   const repo = repoTarget(target)
+  // Started with the detail read, so the two round trips overlap; it never rejects or fails the detail.
+  // A background read (the issue watch's, every two minutes) does not ask: it never shows the link.
+  const fixedByRead =
+    target.background === true ? Promise.resolve([]) : readGithubIssueFixedBy(session, target)
   const reply = await session.query({
     name: 'IssueDetail',
     query: `query IssueDetail($owner: String!, $name: String!, $number: Int!) {
@@ -142,11 +179,13 @@ export async function readGithubIssueDetail(session: GithubSession, target: Issu
     )
   }
   const summary = mapSummary(session.host, `${target.owner}/${target.repository}`, issue)
+  const fixedBy = await fixedByRead
   return ok({
     ...summary,
     body: issue.body,
     locked: issue.locked,
     reactions: mapReactions(issue.reactionGroups),
+    ...(fixedBy.length === 0 ? {} : { fixedBy }),
   })
 }
 

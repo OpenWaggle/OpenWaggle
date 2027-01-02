@@ -14,9 +14,9 @@ import {
 } from './host-ui-source-control-operation'
 import {
   dispatchHostUiLinkedIssueOperation,
+  type HostUiIssueChannel,
   isHostUiLinkedIssueChannel,
 } from './host-ui-linked-issue-dispatcher'
-import type { HostUiLinkedIssueChannel } from '@shared/types/host-ui-revision-42'
 import type {
   HostUiChangeRequestPageChannel,
   HostUiLinkedChangeRequestChannel,
@@ -26,14 +26,14 @@ import type { HostUiRepositoryPublishChannel } from '@shared/types/host-ui-revis
 
 /**
  * Session-coupled source control (revision 23, ADR 0048), Linked change requests (revision 40),
- * the Pull requests page (revision 41), linked issues & Issues page (revision 42), and repository
- * cloning (revision 43).
+ * the Pull requests page (revision 41), linked issues & Issues page (revision 42), repository
+ * cloning (revision 43), and "Work on this" for an issue (revision 48).
  */
 type HostUiSourceControlChannel =
   | SessionSourceControlChannel
   | HostUiLinkedChangeRequestChannel
   | HostUiChangeRequestPageChannel
-  | HostUiLinkedIssueChannel
+  | HostUiIssueChannel
   | HostUiRepositoryCloneChannel
   | HostUiRepositoryPublishChannel
 

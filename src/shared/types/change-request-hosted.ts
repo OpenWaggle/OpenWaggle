@@ -70,6 +70,20 @@ export type ChangeRequestInvolvement = (typeof CHANGE_REQUEST_INVOLVEMENTS)[numb
 
 export type ChangeRequestChecksState = 'passing' | 'failing' | 'pending' | 'none' | 'unknown'
 
+/**
+ * How many of a head's checks stand each way, for a row's "7/7" (`passed` over `total`), "N failed"
+ * or "running". `passed` holds checks that passed, were skipped or came back neutral; `failed` holds
+ * failed, timed-out, cancelled and stale ones and a status that errored; `pending` holds queued,
+ * waiting and running ones. A check in none of the three (a host's state OpenWaggle does not know)
+ * is only in `total`, so the three may sum to less than `total`.
+ */
+export interface ChangeRequestChecksCounts {
+  readonly passed: number
+  readonly failed: number
+  readonly pending: number
+  readonly total: number
+}
+
 /** One change request as a list row or a header shows it. */
 export interface ChangeRequestSummary extends VcsChangeRequest {
   readonly repository: SourceControlRepositoryIdentity
@@ -81,6 +95,20 @@ export interface ChangeRequestSummary extends VcsChangeRequest {
   readonly reviewDecision: ChangeRequestReviewDecision
   readonly mergeability: ChangeRequestMergeability
   readonly checksState: ChangeRequestChecksState
+  /**
+   * The head's checks by outcome, read in the list's own request. Absent when the host's list
+   * cannot say (GitLab's and TanStack Source's lists, a GitHub Enterprise Server before its
+   * rollup counts), when the head has no checks, and from an older Host or cache. `checksState`
+   * stays the rollup either way.
+   */
+  readonly checksCounts?: ChangeRequestChecksCounts
+  /**
+   * Conversation comments the host counts in the list's own answer (GitHub `comments`, GitLab
+   * `userNotesCount`, TanStack Source `comments`); a GitHub count leaves out review comments.
+   * Absent when the list gives none (TanStack Source's host-wide search) and from an older Host or
+   * cache. Not `commentsCount`, which a detail reads on its own.
+   */
+  readonly commentCount?: number
   /** ISO time of the last change on the host. */
   readonly updatedAt: string | null
   readonly labels?: readonly ChangeRequestLabel[]

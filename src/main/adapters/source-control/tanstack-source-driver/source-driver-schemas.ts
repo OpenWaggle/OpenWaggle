@@ -34,6 +34,8 @@ export const PullRowSchema = Schema.Struct({
   draft: Schema.Boolean,
   author: Schema.NullOr(Login),
   labels: Schema.Array(Schema.String),
+  /** The conversation's comment count; a list row says it, a detail's timeline does not. */
+  comments: Schema.optionalKey(Schema.Number),
   base: Schema.String,
   /** The branch, or `refs/pull/<n>/head` for a request synced from GitHub. */
   head: Schema.String,

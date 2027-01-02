@@ -86,7 +86,7 @@ A page is a place you come back to, as opposed to a preference you set once in [
 
 There are ten pages. These five show as rows at first:
 
-- **Pull requests**, the pull and merge requests that wait on your review, the ones you opened, and the others you take part in, on every GitHub, GitLab and TanStack Source host you connected. See [The Pull requests page](/docs/using-openwaggle/pull-requests-page).
+- **Pull requests & Issues**, the pull and merge requests that wait on your review, the ones you opened, the issues assigned to you and the others you take part in, on every GitHub, GitLab and TanStack Source host you connected. Its number adds the requests that wait on your review to the open issues assigned to you. See [The Pull requests & Issues page](/docs/using-openwaggle/pull-requests-page).
 - **Scheduled tasks**, every task in every project. See [Scheduled tasks](/docs/using-openwaggle/scheduled-tasks).
 - **Memory**, the notes the agent keeps about you. See [Memory](/docs/using-openwaggle/memory).
 - **Usage & Cost**, what your sessions spent. See [Usage and cost](/docs/using-openwaggle/usage-and-cost).
@@ -100,13 +100,13 @@ The other five are behind **More**:
 - **MCP**, your MCP servers. See [MCP connections](/docs/configuration/mcp).
 - **Waggle Mode**, your Sequential Waggle pairs, Parallel Waggle lineups and their defaults. See [Waggle](/docs/using-openwaggle/waggle-mode).
 
-These lists show the order of a new install. An update that adds **Pull requests** puts it first too, unless you arranged your pages before. Then it keeps your order and puts **Pull requests** last, behind **More**. To bring it forward, choose **More**, then **Arrange pages…**, and move **Pull requests** above the line. [Arrange the pages](#arrange-the-pages) has the other ways.
+These lists show the order of a new install. An update that adds **Pull requests & Issues** puts it first too, unless you arranged your pages before. Then it keeps your order and puts it last, behind **More**. To bring it forward, choose **More**, then **Arrange pages…**, and move **Pull requests & Issues** above the line. [Arrange the pages](#arrange-the-pages) has the other ways.
 
 **More** shows how many pages it holds. Click it to open one of them. The settings each page holds are listed in the [Settings reference](/docs/reference/settings#sidebar-pages).
 
 ![The Pages section with its More menu open, listing Skills, Agents, Extensions, MCP and Waggle Mode, then Arrange pages…](/screenshots/sidebar-pages-more.png)
 
-A page's row shows only its name, with three exceptions. **Pull requests** shows how many open requests wait on your review, or **20+** when there are more than 20. **Usage & Cost** shows what you spent today, once you have spent something. **Scheduled tasks** shows a dot when a task needs your attention. When **Scheduled tasks** is behind **More**, the dot shows on **More**. When **Pull requests** is behind **More**, **More** shows its number, after a pull request icon.
+A page's row shows only its name, with three exceptions. **Pull requests & Issues** shows how many things wait on you, the requests that wait on your review plus the open issues assigned to you, or a number with a **+** when a host has more than it read. Point at it to read the two parts. **Usage & Cost** shows what you spent today, once you have spent something. **Scheduled tasks** shows a dot when a task needs your attention. When **Scheduled tasks** is behind **More**, the dot shows on **More**. When **Pull requests & Issues** is behind **More**, **More** shows its number, after a pull request icon.
 
 Click **Pages** to fold the section to its heading, and click it again to unfold it. OpenWaggle remembers the fold. **Projects** and **Chats** fold the same way, as [Fold Projects or Chats](#fold-projects-or-chats) describes.
 

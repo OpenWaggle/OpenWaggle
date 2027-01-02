@@ -9,6 +9,7 @@ import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
 import { Button } from '@/shared/ui/Button'
 import { useRowsLinkedSessions } from '../hooks/useRowsLinkedSessions'
 import { groupOf } from '../lib/pull-request-list-model'
+import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { rowKeys, rowUrls, type SyncedCopiesByUrl } from '../lib/pull-request-synced-rows'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
 import { PullRequestRowSkeletons } from './PullRequestsListStates'
@@ -122,7 +123,8 @@ function HostPageRows({
   ...input
 }: HostPagesInput & { readonly list: ChangeRequestPageList; readonly onRetry: () => void }) {
   const { query, host, named, focus, pages, above } = input
-  const group = groupOf(query.view, list, above.urls, above.copies)
+  const search = usePullRequestsViewStore((state) => state.search)
+  const group = groupOf(query.view, list, above.urls, above.copies, search)
   const linkedOf = useRowsLinkedSessions(group.rows)
   const keys = rowKeys(group.rows)
   const next = group.more[0]

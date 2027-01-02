@@ -1,8 +1,7 @@
-import { SessionId } from '@shared/types/brand'
+import type { SessionId } from '@shared/types/brand'
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { ChangeRequestOutcome } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
-import { SESSION_LIFECYCLE_CONTRACT_VERSION } from '@shared/types/session-lifecycle'
 import {
   linkedChangeRequestIdentityOf,
   linkedChangeRequestKey,
@@ -27,14 +26,9 @@ import {
   settingsGitHubHostTest,
 } from '../services/source-control/source-control-settings-access'
 import { publishChangeRequestSessionUpdated } from '../session-host/change-request-page-sources'
-import {
-  type LinkedRequest,
-  type NewChangeRequestSession,
-  workOnChangeRequestWith,
-} from './change-request-work-on-flow'
-import { runHostEffect } from './host-effect-runner'
+import { type LinkedRequest, workOnChangeRequestWith } from './change-request-work-on-flow'
 import { linkChangeRequest } from './linked-change-requests'
-import { dispatchNestedLocalSessionCommand } from './local-session-nested-command'
+import { createNewWorktreeSession } from './new-worktree-session'
 
 const logger = createLogger('change-request-work-on')
 
@@ -79,50 +73,6 @@ function remoteName(projectPath: string, repository: SourceControlRepositoryIden
     }))
     return matchProjectRepository(entries, repository)?.remoteName ?? null
   })
-}
-
-/**
- * A desktop Session in a new managed worktree (as `sessions:create` makes one), whose pending
- * worktree is then named after the request's branch: its first Run checks that branch out.
- */
-function createSessionOnHost(input: NewChangeRequestSession) {
-  return Effect.gen(function* () {
-    const result = yield* dispatchNestedLocalSessionCommand({
-      caller: { callerId: 'gui:local-user', workingDirectory: input.projectPath },
-      payload: {
-        contract: 'session-lifecycle-v2',
-        request: {
-          contractVersion: SESSION_LIFECYCLE_CONTRACT_VERSION,
-          requestId: globalThis.crypto.randomUUID(),
-          idempotencyKey: globalThis.crypto.randomUUID(),
-          command: {
-            operation: 'create',
-            projectPath: input.projectPath,
-            title: input.title,
-            workspace: { mode: 'new-worktree', baseRef: input.baseRef, startFromOrigin: false },
-          },
-        },
-      },
-    })
-    if (
-      result.contract !== 'session-lifecycle-v2' ||
-      result.response.outcome.effect !== 'created-root'
-    ) {
-      return yield* Effect.fail(new Error('The Session Host did not create the Session.'))
-    }
-    return SessionId(result.response.outcome.sessionId)
-  })
-}
-
-/**
- * Runs on the Host's runtime: the Session is created through the dispatcher that dispatches Work on
- * this, so its type cannot be inferred from here.
- */
-function createSession(input: NewChangeRequestSession) {
-  const created: Effect.Effect<SessionId, unknown> = Effect.promise((signal) =>
-    runHostEffect(createSessionOnHost(input), { signal }),
-  ).pipe(Effect.flatMap((exit) => exit))
-  return created
 }
 
 /** Named before the Session's first Run, which births the worktree on that branch. */
@@ -202,7 +152,7 @@ export function workOnChangeRequest(
     gitSignIn:
       options.gitSignIn ?? ((repository) => Effect.promise(() => gitSignInFor(repository))),
     startedSession,
-    createSession,
+    createSession: createNewWorktreeSession,
     nameWorktreeBranch: nameBranch,
     link,
   })

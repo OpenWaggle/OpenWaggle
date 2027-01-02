@@ -1,4 +1,9 @@
-import { SIDEBAR_PAGE_IDS, type SidebarPageId, isSidebarPageId } from '@/shared/lib/sidebar-pages'
+import {
+  isSidebarPageId,
+  PULL_REQUESTS_ISSUES_PAGE_ID,
+  SIDEBAR_PAGE_IDS,
+  type SidebarPageId,
+} from '@/shared/lib/sidebar-pages'
 import { SIDEBAR_ROW_PX, type SidebarRowDensity } from '../constants/sidebar-layout'
 
 /**
@@ -86,27 +91,31 @@ const PAGE_ORDER_BEFORE_PULL_REQUESTS: readonly SidebarPageId[] = [
   'waggle',
 ]
 
-const PAGE_ORDER_BEFORE_ISSUES: readonly SidebarPageId[] = [
-  'pull-requests',
-  ...PAGE_ORDER_BEFORE_PULL_REQUESTS,
-]
-
 function matchesOrder(order: readonly SidebarPageId[], expected: readonly SidebarPageId[]) {
   return order.length === expected.length && order.every((id, index) => id === expected[index])
 }
 
+/**
+ * The order an install that never arranged its pages stored before Pull requests joined the list.
+ * The Issues page's old row drops out as an unknown id, which leaves the current default (Pull
+ * requests & Issues first) for an install that never moved its rows.
+ */
 function isPreviousDefaultPageOrder(order: readonly SidebarPageId[]) {
-  return (
-    matchesOrder(order, PAGE_ORDER_BEFORE_PULL_REQUESTS) ||
-    matchesOrder(order, PAGE_ORDER_BEFORE_ISSUES)
-  )
+  return matchesOrder(order, PAGE_ORDER_BEFORE_PULL_REQUESTS)
+}
+
+/** A stored page id as it is now: the Pull requests page keeps its place as Pull requests & Issues. */
+function currentPageId(entry: string) {
+  const id = entry === 'pull-requests' ? PULL_REQUESTS_ISSUES_PAGE_ID : entry
+  return isSidebarPageId(id) ? id : null
 }
 
 export function sanitizePageOrder(value: unknown) {
   const order = new Set<SidebarPageId>()
   if (Array.isArray(value)) {
     for (const entry of value) {
-      if (typeof entry === 'string' && isSidebarPageId(entry)) order.add(entry)
+      const id = typeof entry === 'string' ? currentPageId(entry) : null
+      if (id !== null) order.add(id)
     }
   }
   if (isPreviousDefaultPageOrder([...order])) return [...SIDEBAR_PAGE_IDS]

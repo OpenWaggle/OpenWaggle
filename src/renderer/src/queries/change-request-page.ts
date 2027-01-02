@@ -1,6 +1,7 @@
 import type {
   ChangeRequestListQuery,
   ChangeRequestPageList,
+  ChangeRequestPageRow,
   ChangeRequestReviewFigure,
 } from '@shared/types/change-request-page'
 import {
@@ -223,11 +224,12 @@ const HOST_PAGE_KEY_LENGTH = changeRequestPageKeys.hostPage(
  * The addresses on the later pages read for each query, in the order of `queries`, counting only
  * the pages `shown` names by their hashed key: the pages "Show more" shows, for any host. A list
  * that shows a request once reads them to leave out, from a lower group's later pages, a request a
- * higher group's later page shows.
+ * higher group's later page shows. `keep` leaves out the rows a list does not draw (a search's).
  */
 export function useReadHostPageUrls(
   queries: readonly ChangeRequestListQuery[],
   shown: (pageId: string) => boolean,
+  keep: (row: ChangeRequestPageRow) => boolean = () => true,
 ) {
   const queryClient = useQueryClient()
   // One line of space-separated addresses per query: text, so an unchanged answer is equal.
@@ -237,6 +239,7 @@ export function useReadHostPageUrls(
         shownHostPages(queryClient, query, shown)
           .flatMap(([, page]) => page.hosts)
           .flatMap((part) => (part.outcome.ok ? part.outcome.value.items : []))
+          .filter(keep)
           .map((row) => row.url)
           .join(' '),
       )

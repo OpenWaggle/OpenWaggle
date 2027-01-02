@@ -1,7 +1,17 @@
 import type { SessionId } from '@shared/types/brand'
 import type { IssueStateReason } from '@shared/types/issue-tracker'
 import type { LinkedIssue } from '@shared/types/linked-issue'
-import { CheckCircle2, CircleDot, ExternalLink, Link, Link2, Unlink } from 'lucide-react'
+import {
+  CheckCircle2,
+  CircleDot,
+  ExternalLink,
+  Eye,
+  Link,
+  Link2,
+  LoaderCircle,
+  Unlink,
+} from 'lucide-react'
+import { issueWatchText, useIssueWatchToggle } from '@/queries/issue-watch'
 import { useLinkedIssueActions } from '@/queries/linked-issues'
 import { cn } from '@/shared/lib/cn'
 import { api } from '@/shared/lib/ipc'
@@ -56,6 +66,52 @@ function describeLinkedIssueRow(issue: LinkedIssue) {
   const title = plainLink ? address : (snapshotTitle ?? (reference || issue.identity.url))
   const subline = issueRowSubline(plainLink, hasTitle, reference, issue.identity.host)
   return { ...visual, number, reference, subline, address, title }
+}
+
+/**
+ * The eye on a Linked issue (CONTEXT.md, Change request watch): a click starts the Session's
+ * watch of the issue, or stops the one running. The Host's refusal shows as a toast.
+ */
+function LinkedIssueWatchToggle({
+  issue,
+  sessionId,
+  reference,
+}: {
+  readonly issue: LinkedIssue
+  readonly sessionId: SessionId
+  readonly reference: string
+}) {
+  const { pending, toggle } = useIssueWatchToggle(sessionId, issue.identity.url)
+  const showToast = useUIStore((state) => state.showToast)
+  const watched = issue.watch !== null
+  const text = issueWatchText(watched, reference)
+  return (
+    <Button
+      variant="ghost"
+      size="icon-xs"
+      aria-label={text.label}
+      title={pending ? undefined : text.title}
+      aria-busy={pending ? true : undefined}
+      aria-disabled={pending ? true : undefined}
+      className={cn(
+        'aria-disabled:cursor-progress',
+        watched
+          ? 'bg-accent-fill/10 text-accent hover:bg-accent-fill/20 hover:text-accent'
+          : 'text-text-tertiary',
+      )}
+      onClick={() => {
+        void toggle(watched).then((refusal) => {
+          if (refusal !== null) showToast(refusal, 'error')
+        })
+      }}
+    >
+      {pending ? (
+        <LoaderCircle aria-hidden="true" className="size-3.5 animate-spin" />
+      ) : (
+        <Eye aria-hidden="true" className="size-3.5" />
+      )}
+    </Button>
+  )
 }
 
 export function LinkedIssueRow({
@@ -118,6 +174,9 @@ export function LinkedIssueRow({
         </div>
       </div>
       <div className="flex shrink-0 items-center gap-0.5">
+        {issue.identity.number === null ? null : (
+          <LinkedIssueWatchToggle issue={issue} sessionId={sessionId} reference={labelTarget} />
+        )}
         <Button
           variant="ghost"
           size="icon-xs"

@@ -100,7 +100,7 @@ const ChecksWaitingSchema = Schema.Struct({
   checks: Schema.Array(WaitingCheckSchema),
 })
 
-const CommentSchema = Schema.Struct({
+export const CommentSchema = Schema.Struct({
   kind: Schema.Literal('comment'),
   id: Schema.String,
   commentKind: Schema.String,
@@ -120,7 +120,7 @@ const EventSchema = Schema.Struct({
   ]),
 })
 
-const ReadsFailedSchema = Schema.Struct({
+export const ReadsFailedSchema = Schema.Struct({
   kind: Schema.Literal('reads-failed'),
   count: Schema.Number,
   message: Schema.String,
@@ -156,7 +156,7 @@ export type WatchPending = typeof WatchPendingSchema.Type
 
 export const EMPTY_PENDING: WatchPending = { changes: [], omittedComments: 0 }
 
-function decodeJson<A>(schema: DecodingSchema<A>, json: string | null) {
+export function decodeJson<A>(schema: DecodingSchema<A>, json: string | null) {
   if (json === null) return null
   let parsed: unknown
   try {

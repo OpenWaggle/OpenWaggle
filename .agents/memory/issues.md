@@ -2,7 +2,7 @@
 
 Issue tracker contract, registry seam, built-in GitHub/GitLab/TanStack Source issue drivers,
 linked issues persistence, `issue_*` agent tools, and renderer linked-issue UI (#702).
-Load when touching issue tracker drivers, `session_issue_links`, Local Session revision 42,
+Load when touching issue tracker drivers, `session_issue_links`, Local Session revisions 42 and 48,
 `issue_*` tools, or linked-issue views across sidebar, Summary, composer `#`, and transcript links.
 
 ## Contract and URL parsing
@@ -33,11 +33,38 @@ Load when touching issue tracker drivers, `session_issue_links`, Local Session r
 ## Agent tools (`issue_*`)
 
 - Registered on demand under `src/main/adapters/pi/issue-tools/` and loaded lazily inside `pull-request-tools-module.js` (excluded from chats alongside `pull_request_*`).
-- Seven tools with strict flat TypeBox schemas (`additionalProperties: false`): `issue_list`, `issue_read`, `issue_create` (auto-links to the Session), `issue_comment`, `issue_update`, `issue_link`, `issue_unlink`.
+- Seven tools (plus `issue_watch` below) with strict flat TypeBox schemas (`additionalProperties: false`): `issue_list`, `issue_read`, `issue_create` (auto-links to the Session), `issue_comment`, `issue_update`, `issue_link`, `issue_unlink`.
 - `issue_update` checks authorization per mutated grant (`edit`, `labels`, `assignees`, `close`/`reopen`) before executing any write, and previews every changed field so a `close` grant cannot silently cover edits, labels, or assignees. `issue_create` previews title, labels, assignees, and body.
 - `ISSUE_REQUESTER_ID` (`openwaggle:issues`) is handled alongside `PULL_REQUEST_REQUESTER_ID` in `agent-authorization-labels.ts`, `pull-request-authorization.ts`, `agent-authorization-request.ts`, and `agent-authorization-grants.ts`: approvals show `"Change an issue"` / resource labels, and standing grants are stored on this machine only (ADR 0101), never in `.openwaggle/settings.json`.
+- `issue_watch` (start, stop, list) is registered with the rest and authorized like `pull_request_watch`. It is the agent's way into the Change request watch of an issue; `.agents/memory/change-request-watch.md` holds how the watch reads, wakes and ends. Migration 108 adds `session_issue_watches`; `linked_issues` rows carry `watch`.
 
 ## Renderer linked-issue UI
 
 - All linked-issue components live inside the existing lazy `change-request-links` and `session-summary` chunks to protect `renderer.initial.bytes` and `renderer.chat-surface.bytes`.
 - State colour tokens follow ADR 0021 / ADR 0105: `text-success` for open, `text-review` for closed (completed), `text-neutral` for closed as `not-planned`, and `text-text-tertiary` for unread or plain links. Never use `text-accent` for issue state.
+
+## One page with two tabs (ADR 0112)
+
+- The Pull requests and Issues pages are one sidebar page, `pull-requests-issues` (`shared/lib/sidebar-pages.ts`). `/pages/pull-requests` and `/pages/issues` redirect (`routes/pages.$page.tsx`) to it with a `kind` search param; `sanitizePageOrder` maps a stored `pull-requests` to it and drops `issues`. Its tabs sit in `SidebarPageFrame`'s bar (`tabsInBar`, `SidebarPageHeaderTabs` portals them), so the per-kind header controls (`PullRequestsHeaderControls`, `IssuesHeaderControls`) render through `SidebarPageHeaderActions` into the same bar and go icon-only under `@max-[36rem]/page-bar`, while the tabs take their short names by window (`max-md`), not by bar width, as C2 does (`usePageLayout` sets the list's 288/340/384 px by the page's width: under 600 one pane, 600, 700 and 876 px the steps).
+- State: `page-kind-store.ts` (kind and each kind's selected item), `pull-requests-view-store.ts` and `issues-view-store.ts` persist with zustand's default storage, the window's `localStorage`, not `mainWindowStorage`. Only the active kind's body is mounted, so the other's queries do not run. The page must stay out of a Session pop-out, which `mainWindowStorage` exists to protect (`session-pop-out.md`); see the section below for why the import is avoided.
+- The sidebar figure adds pull requests waiting for review to open issues assigned to the person (`needs-you-figure.ts`). `PullRequestsFigure` is a lazy chunk mounted after first paint, so its two reads (`useChangeRequestFigure`, `useAssignedIssuesFigure`) run after chat ready; the issues part shares the Assigned tab's foreground first-page list query, so it is capped at one page per host ("N+").
+- `IssueDetail.fixedBy` is read in a second, best-effort request (`github-issue-driver-fixed-by.ts`; GitLab `closed_by`): a failure leaves the key out, never fails the detail. GitHub asks `first: 5` and the list is then sorted newest first, so the five shown are the host's first five. A request's "Closes" row is parsed from its description (`closing-issues.ts`); both rows call `navigate` to the other tab's address.
+- The `Mod+Shift+[` and `Mod+Shift+]` chords (and the `{`/`}` a recorder stores for them) are in `RESERVED_SHORTCUT_KEYS`; ⌘1 to ⌘9 stay with pinned sessions. The page's listener is a plain `keydown` on `event.code`.
+
+### Modules its lazy chunks must not import (chat-ready requests and asset files)
+
+Measured on the merge of the two pages (renderer build against its base, chat-ready chunk lists by source map): a lazy import of `shared/lib/main-window-storage.ts` (persisted stores), of `shared/hooks/useStableHotkey.ts` or of `@tanstack/react-hotkeys` hooks each moved the module into a chunk of its own, +1 `renderer.chat-ready.requests` and `.chunks`. The page's stores use zustand's default `localStorage`, and its tab shortcut is a plain `keydown` listener. Small modules shared only by two lazy chunks (a hook, a key helper, an icon) add `renderer.assets.files`: two lazy chunks sharing `tab-keys`, `useOpenPageItem`, `useNeedsYou` or `page-view-storage` each added a file, and `renderer.assets.files` rounds to 4, so the budget held only once all four were written into their callers.
+
+## List row fields (C2)
+
+- `IssueSummary.commentCount` comes in each driver's list answer: GitHub `comments { totalCount }`, GitLab REST `user_notes_count`, TanStack Source `comments` on a `/issues` row (it was read as `commentCount`, so always 0). Source's `/repos/{o}/{r}/issues` answers `{ items, next }` with `next` as `?cursor=`, a hundred rows a page; a single issue's answer has `timeline`, no count, and objects in `assignees`. Source's host-wide `/search/issues` carries no comment count: its issue rows say 0 and the row hides a 0.
+
+## Work on this for an issue (#702, PR #834, revision 48)
+
+- `issues:work-on` (`HOST_UI_REVISION_48_ISSUE_WORK_ON_CHANNELS`, `host-ui-revision-48.ts`, capability `host-ui:issue-work-on-v1`, `LOCAL_SESSION_CURRENT_REVISION` 48) is the only new channel: a channel of the Issues family, so it runs in the lazy Issues module (`runIssuePageChannel`, `issue-page-channels.ts`), dispatched by `host-ui-linked-issue-dispatcher.ts` (whose `HostUiIssueChannel` is the revision-42 channels plus this one). It is not read-only and is never replayed after an ambiguous failure.
+- The flow is `application/issue-work-on-flow.ts` (`workOnIssueWith`, dependencies faked in `issue-work-on-flow.unit.test.ts`) and `issue-work-on.ts` (live wiring). It reads the issue with `readIssueFromWindow(target, 'detail')`, so the project is the one the Issues page matches (`projectPathForIssue`, every remote of every project), not a lookup of its own. An issue has no branch: the Session is a plain new one on a new managed worktree, created by `new-worktree-session.ts` (the helper the pull request's Work on this now shares) with no `baseRef`, so `newWorktreesStartFromOrigin` decides what the worktree starts from, as for any new Session in the project. Title `Issue #N TITLE`.
+- Refusals, as sentences: `not-a-project` (names the repository; the window offers the clone dialog), `project-missing` (folder gone or no longer a Git repository), `unsupported` (host or address OpenWaggle cannot read) and `fetch-failed` (the read failed). A closed issue starts a Session. The link is `linkIssue(sessionId, { url }, 'person')`; a refused or failed link leaves `warning` on the `started` result (`ISSUE_NOT_LINKED`), never a failure. There is no "already started" lookup: an issue may have several Sessions, and the window's `pending` guard stops a double click.
+- The Host does not seed the composer. The window does, with `issueWorkOnSeed` (`features/issues/lib/issue-work-on.ts`: `Work on #N TITLE: URL`, then the description's first `ISSUE_SEED_BODY_LIMIT` (1,200) characters cut at a word, ended with `…`) through `startSessionDraftText` (the Session's pending draft), so it is plain text for the person to edit and send: the `#` chip is a Lexical node whose text is its address, and a chip is not rebuilt from a draft's text, so nothing is linked twice at send.
+- Outside the projects, the window reuses the clone dialog, now `features/repository-clone` (`CloneWorkOnDialog`, `useCloneAndWorkOn` with a `subject.kind` of `change-request` or `issue`; `CloneAndWorkOnDialog` in `change-request-detail` is a thin wrapper). A pull request still runs the Host's one-call `clone-and-work-on`; an issue runs `clone` (which registers the project) and then `issues:work-on` from the window (`clone-and-work-on-issue.ts`), so no clone action changed and only the one channel needed revision 48. Cancel is offered until the clone finishes.
+- Renderer: `IssueWorkOnButton` (props `page: IssuePageDetail`, `onNotice`, optional `className`) and `useIssueWorkOn`, in the lazy Issues chunk; the dialog loads on use.
+

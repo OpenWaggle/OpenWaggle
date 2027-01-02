@@ -1,14 +1,10 @@
-import type { ChangeRequestPageDetail } from '@shared/types/change-request-page'
 import {
   CLONE_OPENING_SESSION_MESSAGE,
-  type CloneAndWorkOnResult,
   type InspectCloneDestinationResult,
   type RepositoryCloneProgress,
 } from '@shared/types/repository-clone'
-import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useRef, useState } from 'react'
 import { usePreferencesStore } from '@/features/settings/state'
-import { changeRequestPageKeys } from '@/queries/change-request-page-keys'
 import { api } from '@/shared/lib/ipc'
 import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import {
@@ -16,13 +12,24 @@ import {
   defaultCloneParentDirectory,
   joinDestinationPreview,
 } from '../model/clone-destination'
+import { cloneAndWorkOnIssue } from './clone-and-work-on-issue'
+import {
+  applyCloneOutcome,
+  isInspectResult,
+  isSubmittableInspection,
+  subscribeCloneProgress,
+} from './clone-and-work-on-support'
+import type { CloneWorkOnSubject, StartedCloneSession } from './clone-work-on-types'
 
 const INSPECT_DEBOUNCE_MS = 200
+const CLONED_PERCENT = 100
 
-export type StartedCloneSession = Extract<CloneAndWorkOnResult, { readonly status: 'started' }>
+export type { StartedCloneSession } from './clone-work-on-types'
 
 interface UseCloneAndWorkOnOptions {
-  readonly page: ChangeRequestPageDetail
+  readonly subject: CloneWorkOnSubject
+  /** Refreshes what the new project changes: the reads of the request or issue and its lists. */
+  readonly onProjectAdded: () => void
   readonly onStarted: (result: StartedCloneSession) => void
   readonly onWorkOnRefused: (message: string) => void
   readonly onClose: () => void
@@ -33,97 +40,19 @@ interface CompletedInspection {
   readonly result: InspectCloneDestinationResult
 }
 
-const INSPECT_STATUSES = new Set(['ready', 'existing-clone', 'occupied', 'invalid'])
-const CLONE_AND_WORK_ON_STATUSES = new Set(['started', 'clone-failed', 'work-on-refused'])
-
-function hasAllowedStatus(value: unknown, allowed: ReadonlySet<string>) {
-  return (
-    typeof value === 'object' &&
-    value !== null &&
-    'status' in value &&
-    typeof value.status === 'string' &&
-    allowed.has(value.status)
-  )
-}
-
-function isInspectResult(value: unknown): value is InspectCloneDestinationResult {
-  return hasAllowedStatus(value, INSPECT_STATUSES)
-}
-
-function isCloneAndWorkOnResult(value: unknown): value is CloneAndWorkOnResult {
-  return hasAllowedStatus(value, CLONE_AND_WORK_ON_STATUSES)
-}
-
-function isSubmittableInspection(inspection: InspectCloneDestinationResult | null) {
-  return inspection?.status === 'ready' || inspection?.status === 'existing-clone'
-}
-
-function subscribeCloneProgress(
-  operationId: string,
-  mountedRef: { readonly current: boolean },
-  onProgress: (progress: RepositoryCloneProgress) => void,
-) {
-  if (!('onSessionHostEvent' in api)) return () => undefined
-  return api.onSessionHostEvent((envelope) => {
-    if (!mountedRef.current) return
-    if (envelope.payload.kind !== 'repository-clone-progress') return
-    if (envelope.payload.progress.operationId !== operationId) return
-    onProgress(envelope.payload.progress)
-  })
-}
-
-function applyCloneOutcome(
-  raw: unknown,
-  handlers: {
-    readonly isMounted: () => boolean
-    readonly refreshAfterProjectAdded: () => void
-    readonly onClose: () => void
-    readonly onStarted: (result: StartedCloneSession) => void
-    readonly onWorkOnRefused: (message: string) => void
-    readonly setError: (message: string) => void
-    readonly setCancelledNotice: (message: string) => void
-    readonly bumpInspect: () => void
-  },
-) {
-  if (!isCloneAndWorkOnResult(raw)) {
-    if (handlers.isMounted()) {
-      handlers.setError('OpenWaggle received an unexpected answer while cloning.')
-    }
-    return
-  }
-  if (raw.status === 'started') {
-    handlers.refreshAfterProjectAdded()
-    if (!handlers.isMounted()) return
-    handlers.onClose()
-    handlers.onStarted(raw)
-    return
-  }
-  if (raw.status === 'work-on-refused') {
-    handlers.refreshAfterProjectAdded()
-    if (!handlers.isMounted()) return
-    handlers.onClose()
-    handlers.onWorkOnRefused(raw.message)
-    return
-  }
-  if (!handlers.isMounted()) return
-  if (raw.code === 'cancelled') handlers.setCancelledNotice(raw.message)
-  else handlers.setError(raw.message)
-  handlers.bumpInspect()
-}
-
 /**
  * Owns destination editing, debounced Host inspection, live clone progress, cancellation, and
  * completion for `CloneAndWorkOnDialog`.
  */
 export function useCloneAndWorkOn({
-  page,
+  subject,
+  onProjectAdded,
   onStarted,
   onWorkOnRefused,
   onClose,
 }: UseCloneAndWorkOnOptions) {
   const settings = usePreferencesStore((state) => state.settings)
-  const queryClient = useQueryClient()
-  const { repository, url } = page.detail
+  const { repository, url } = subject
 
   const [parentDirectory, setParentDirectory] = useState(() =>
     defaultCloneParentDirectory(settings),
@@ -226,9 +155,7 @@ export function useCloneAndWorkOn({
       .getState()
       .loadSettings()
       .catch(() => undefined)
-    void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.lists })
-    void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.linkedSessionsRoot })
-    void queryClient.invalidateQueries({ queryKey: changeRequestPageKeys.requestReads(url) })
+    onProjectAdded()
   }
 
   const canSubmit =
@@ -257,14 +184,33 @@ export function useCloneAndWorkOn({
     unsubscribeRef.current?.()
     unsubscribeRef.current = unsubscribe
     try {
-      const raw = await api.repositoryClone({
-        action: 'clone-and-work-on',
-        operationId,
-        url,
-        parentDirectory,
-        folderName,
-        repository,
-      })
+      const raw =
+        subject.kind === 'issue'
+          ? await cloneAndWorkOnIssue({
+              operationId,
+              url,
+              parentDirectory,
+              folderName,
+              repository,
+              onCloned: () => {
+                setCancellable(false)
+                if (!mountedRef.current) return
+                setProgress({
+                  operationId,
+                  phase: 'checking-out',
+                  percent: CLONED_PERCENT,
+                  message: CLONE_OPENING_SESSION_MESSAGE,
+                })
+              },
+            })
+          : await api.repositoryClone({
+              action: 'clone-and-work-on',
+              operationId,
+              url,
+              parentDirectory,
+              folderName,
+              repository,
+            })
       applyCloneOutcome(raw, {
         isMounted: () => mountedRef.current,
         refreshAfterProjectAdded,

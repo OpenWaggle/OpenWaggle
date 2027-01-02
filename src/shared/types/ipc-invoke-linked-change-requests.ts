@@ -13,6 +13,7 @@ import type {
 } from './change-request-review-draft'
 import type { ChangeRequestWatchUntil } from './change-request-watch'
 import type { WorkOnChangeRequestResult } from './change-request-work-on'
+import type { StartIssueWatchResult, StopIssueWatchResult } from './linked-issue'
 import type {
   ChangeRequestWrite,
   ChangeRequestWriteCandidate,
@@ -60,16 +61,17 @@ export interface IpcLinkedChangeRequestInvokeChannelMap {
   /**
    * The person starts a Change request watch, until the request's checks finish or until it merges
    * or closes; a request the Session has not linked is linked first. Starting it again changes the
-   * end condition.
+   * end condition. An issue's address starts a watch of the issue, the same watch extended to
+   * issues, which has no end condition (`until` is ignored) and answers `StartIssueWatchResult`.
    */
   'change-request-watch:start': {
     args: [sessionId: SessionId, target: LinkedChangeRequestTarget, until: ChangeRequestWatchUntil]
-    return: StartChangeRequestWatchResult
+    return: StartChangeRequestWatchResult | StartIssueWatchResult
   }
-  /** The person stops a Change request watch; the link stays. */
+  /** The person stops a Change request watch, or an issue's; the link stays. */
   'change-request-watch:stop': {
     args: [sessionId: SessionId, target: LinkedChangeRequestTarget]
-    return: StopChangeRequestWatchResult
+    return: StopChangeRequestWatchResult | StopIssueWatchResult
   }
   /**
    * One section of one request, read by its URL through the Host's change-request service: its
