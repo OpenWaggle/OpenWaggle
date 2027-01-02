@@ -14,13 +14,16 @@ amend ADR 0108, which named the Pull requests page.
 ## One page, one bar
 
 The sidebar has one row, **Pull requests & Issues** (`pull-requests-issues` in `sidebar-pages.ts`). The page's 48 px bar
-holds the two kind tabs, "Pull requests `n` | Issues `n`", where the title was, and on its right the host filter, Refresh
-and the active kind's primary action (**New issue** on Issues). Each kind keeps its own list tabs, filters, saved views,
+holds the two kind tabs, "Pull requests `n` | Issues `n`", where the title was, and on its right the active kind's primary action
+(**New issue** on Issues), the host filter and Refresh. Each kind keeps its own list tabs, filters, saved views,
 search and open item. Only the active kind's body is mounted.
 
 - **The bar stays a drag region.** `SidebarPageFrame` takes the tabs in place of the title (`tabsInBar`); its heading stays
   for a screen reader. The controls are no-drag and the macOS window-button inset stays when the sidebar is hidden.
-- **Narrow widths.** At 560 px the tabs read "PRs `n` | Issues `n`" and the tools become icons. In drill-in the tab row
+- **Narrow widths.** In a window as narrow as the sidebar's sheet (`max-md`, 767 px) the tabs read "PRs `n` | Issues `n`"
+  and lose their icons; the tools become icons by the bar's own width (under 36rem), as the sidebar leaves the page less
+  than C2's mock sidebar does. Each tab draws its chord (`⌘⇧[`, `⌘⇧]`) from a 44rem bar, and a dot when the other tab
+  holds more than it did when the person last looked. In drill-in the tab row
   stays above the detail, so switching kind is one click.
 - **The tabs are a real `tablist`.** Left and Right move between them.
 
@@ -28,7 +31,8 @@ search and open item. Only the active kind's body is mounted.
 
 1. **The shortcut is `Cmd+Shift+[` and `Cmd+Shift+]`** (`Ctrl+Shift` elsewhere), the previous and next tab, scoped to the
    page and reserved so a user binding cannot take it. `Cmd+1` and `Cmd+2` stay with pinned sessions. The tabs'
-   tooltips show it; the tabs carry no label.
+   tooltips show it and the tabs draw it beside their name where the bar has room (C2 draws `⌘1` and `⌘2` there, which
+   the pinned sessions keep).
 2. **The sidebar number is what waits on the person**: pull requests waiting for their review plus open issues assigned
    to them, split in its tooltip. The issues part is read in the background after the chat is ready, like the pull
    request figure, so it adds nothing to the chat-ready requests or the initial bytes.

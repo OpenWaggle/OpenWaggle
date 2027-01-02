@@ -13,7 +13,14 @@ import { Button } from '@/shared/ui/Button'
  * and `data-hide-sidebar` how this one finds it. The sidebar is still opening from no width when
  * focus arrives, so the focus must not scroll its clipping wrapper.
  */
-export function ShowSidebarButton({ onToggleSidebar }: { readonly onToggleSidebar: () => void }) {
+export function ShowSidebarButton({
+  onToggleSidebar,
+  bordered = false,
+}: {
+  readonly onToggleSidebar: () => void
+  /** Drawn as the page's other bar buttons are, with their border (a page whose tabs are in the bar). */
+  readonly bordered?: boolean
+}) {
   const update = useUpdateIndicator()
   const label = update ? `Show sidebar · ${update.label}` : 'Show sidebar'
 
@@ -26,16 +33,16 @@ export function ShowSidebarButton({ onToggleSidebar }: { readonly onToggleSideba
 
   return (
     <Button
-      variant="ghost"
-      size="icon-sm"
+      variant={bordered ? 'secondary' : 'ghost'}
+      size={bordered ? 'none' : 'icon-sm'}
       aria-label={label}
       aria-expanded={false}
       data-show-sidebar=""
       onClick={showSidebar}
-      className="no-drag relative shrink-0"
+      className={bordered ? 'no-drag relative size-7 shrink-0 p-0' : 'no-drag relative shrink-0'}
       title={label}
     >
-      <PanelLeft className="size-4" />
+      <PanelLeft className={bordered ? 'size-3.5' : 'size-4'} />
       {update ? (
         <span
           aria-hidden="true"

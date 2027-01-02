@@ -37,6 +37,27 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('usePageLayout widths', () => {
+  it.each([
+    [599, 'narrow'],
+    [600, 'compact'],
+    [699, 'compact'],
+    [700, 'beside'],
+    [875, 'beside'],
+    [876, 'wide'],
+    [1400, 'wide'],
+  ])('is %i px wide: %s', (width, expected) => {
+    vi.stubGlobal('ResizeObserver', CountingResizeObserver)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, width, 800),
+    )
+
+    const view = render(createElement(Page, { label: 'a' }))
+
+    expect(view.container.firstElementChild?.getAttribute('data-layout')).toBe(expected)
+  })
+})
+
 describe('usePageLayout', () => {
   it('observes the page once however often it renders, and stops when it unmounts', () => {
     vi.stubGlobal('ResizeObserver', CountingResizeObserver)

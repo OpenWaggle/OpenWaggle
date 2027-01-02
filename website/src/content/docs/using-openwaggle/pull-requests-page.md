@@ -14,11 +14,11 @@ The page reads each host with its own credential. For GitHub that is the one you
 
 Click **Pull requests & Issues** under **Pages** in the sidebar. Its row shows how many things wait on you, which is the pull requests that wait on your review plus the open issues assigned to you, as [Open a page](/docs/using-openwaggle/sidebar#open-a-page) describes. Point at the number to read it split, such as **3 pull requests need your review · 2 issues assigned to you**.
 
-The page opens on the tab you used last, with that tab's list tab, filters and open item as you left them, also after you restart the app. A link to one request opens the **Pull requests** tab, and a link to one issue opens the **Issues** tab. `Cmd+Shift+[` and `Cmd+Shift+]` (`Ctrl+Shift+[` and `Ctrl+Shift+]` on Windows and Linux) go to the previous and the next tab. When a tab has focus, the Left and Right arrow keys move between them too. Each tab keeps its own list tabs, filters, saved views, search and open item while you are on the other.
+The page opens on the tab you used last, with that tab's list tab, filters and open item as you left them, also after you restart the app. A link to one request opens the **Pull requests** tab, and a link to one issue opens the **Issues** tab. `Cmd+Shift+[` and `Cmd+Shift+]` (`Ctrl+Shift+[` and `Ctrl+Shift+]` on Windows and Linux) go to the previous and the next tab, and each tab shows its chord beside its name when the bar has room. In a narrow window, as narrow as the sidebar's sheet, the tabs read **PRs** and **Issues**. When a tab has focus, the Left and Right arrow keys move between them too. Each tab keeps its own list tabs, filters, saved views, search and open item while you are on the other.
 
 The old **Pull requests** and **Issues** addresses still work. They open this page on their tab.
 
-The list sits on the left and the open request on the right. Until you pick one, the right side says **Choose a request to read it here.** When the page is narrower than 672 pixels, it shows one side at a time. Picking a request opens it over the list. The **X** button in its header, **Back to the list**, takes you back to the row you came from. `Escape` does the same, except while you type in a field or a menu is open, where it acts on the field or the menu.
+The list sits on the left and the open request on the right. Until you pick one, the right side says **Choose a request to read it here.** When the page is narrower than 600 pixels, it shows one side at a time. Wider, the list is 288, 340 or 384 pixels wide as the page grows. Picking a request opens it over the list. The **X** button in its header, **Back to the list**, takes you back to the row you came from. `Escape` does the same, except while you type in a field or a menu is open, where it acts on the field or the menu.
 
 If no source control host is connected, the page says **No source control host connected** and offers **Open Connections**, which opens **Settings > Connections**.
 
@@ -36,7 +36,9 @@ The list holds open requests only, newest change first. It reads up to 50 reques
 
 **All hosts**, in the bar at the top of the page, picks one host to list, or all of them. **Refresh** beside it reads the lists and the open request again from the hosts. Both work on the tab you are on.
 
-**+ Filter** under the tabs adds a filter:
+The search box above **+ Filter** narrows the list as you type. It matches a request's title, repository, number and author, in the rows the list holds, and **Clear search** in the box empties it. The list keeps the text while you are on the **Issues** tab, but not after you restart the app.
+
+**+ Filter** under the search box adds a filter:
 
 - **Project**, the requests of one project's repository. It offers the projects of the rows shown and your recent projects.
 - **Checks**, **Passing**, **Failing** or **Running**.

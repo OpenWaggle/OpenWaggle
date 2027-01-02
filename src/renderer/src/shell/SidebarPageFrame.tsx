@@ -51,7 +51,9 @@ export function SidebarPageFrame({ title, tabsInBar = false, children }: Sidebar
           !sidebarDockedOpen && windowButtonsInset(isFullscreen) && 'pl-20',
         )}
       >
-        {sidebarDockedOpen ? null : <ShowSidebarButton onToggleSidebar={toggleSidebar} />}
+        {sidebarDockedOpen ? null : (
+          <ShowSidebarButton onToggleSidebar={toggleSidebar} bordered={tabsInBar} />
+        )}
         <h1
           className={cn(
             'min-w-0 truncate text-sm font-medium text-text-primary',

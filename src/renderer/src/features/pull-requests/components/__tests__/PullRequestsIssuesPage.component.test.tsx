@@ -143,7 +143,7 @@ describe('the page’s tabs', () => {
     expect(tab(/^Issues/)).toHaveTextContent('20+')
   })
 
-  it('shows the shortcut that reaches a tab in its tooltip, and no label on the tab', async () => {
+  it('shows the shortcut that reaches a tab in its tooltip', async () => {
     await renderPage()
 
     const mac = detectPlatform() === 'mac'
@@ -152,7 +152,6 @@ describe('the page’s tabs', () => {
       `Pull requests (${mac ? '⌘⇧[' : 'Ctrl + Shift + ['})`,
     )
     expect(tab(/^Issues/)).toHaveAttribute('title', `Issues (${mac ? '⌘⇧]' : 'Ctrl + Shift + ]'})`)
-    expect(tab(/^Issues/).querySelector('kbd')).toBeNull()
   })
 
   it('moves between the tabs with Left and Right while a tab has focus, wrapping', async () => {
