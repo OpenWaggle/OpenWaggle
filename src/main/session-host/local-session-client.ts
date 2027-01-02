@@ -11,11 +11,11 @@ import { isHostRestartCommand } from '@shared/schemas/local-host-command-revisio
 import { decodeLocalSessionCommandPayload } from '@shared/schemas/local-session-protocol'
 import { usageLimitResumeSettingRevision } from '@shared/schemas/local-session-argument-revisions'
 import { HOST_UI_REVISION_37_FIRST_RUN_CHANNELS } from '@shared/types/host-ui-protocol'
+import { LOCAL_SESSION_ISSUE_WORK_ON_REVISION } from '@shared/types/host-ui-revision-48'
 import {
   LOCAL_SESSION_BACKGROUND_CLONE_REVISION,
   LOCAL_SESSION_EXTENSION_INSTALL_REVISION,
   LOCAL_SESSION_GIT_REVIEW_REVISION,
-  LOCAL_SESSION_ISSUE_WORK_ON_REVISION,
   LOCAL_SESSION_ISSUES_REVISION,
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
   LOCAL_SESSION_MEMORY_PROVIDERS_REVISION,
