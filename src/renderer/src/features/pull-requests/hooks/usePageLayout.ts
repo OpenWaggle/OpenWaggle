@@ -1,6 +1,11 @@
 import { useCallback, useState } from 'react'
 
-/** From this width the list and the detail sit beside each other; narrower, one shows at a time. */
+/**
+ * From this width the list and the detail sit beside each other in the tightest column, 224 px:
+ * a 800 px window with the sidebar at its default 316 px leaves the page 484.
+ */
+const TIGHT_MIN_PX = 480
+/** From this width the list takes the design's medium-window column, 288 px. */
 const COMPACT_MIN_PX = 600
 /** From this width the list takes the wider column of the design's medium window. */
 const BESIDE_MIN_PX = 700
@@ -13,12 +18,19 @@ const WIDE_LIST_MIN_PX = 876
  * window's width with its own sidebar shown: each threshold here is that window width less that
  * sidebar, as the page's own width is what the app can measure.
  */
-const LAYOUT = { narrow: 'narrow', compact: 'compact', beside: 'beside', wide: 'wide' } as const
+const LAYOUT = {
+  narrow: 'narrow',
+  tight: 'tight',
+  compact: 'compact',
+  beside: 'beside',
+  wide: 'wide',
+} as const
 
 function layoutFor(width: number | null) {
   // Not measured yet (or a test's DOM, which has no layout): the layout a desktop window has.
   if (width === null || width <= 0) return LAYOUT.beside
-  if (width < COMPACT_MIN_PX) return LAYOUT.narrow
+  if (width < TIGHT_MIN_PX) return LAYOUT.narrow
+  if (width < COMPACT_MIN_PX) return LAYOUT.tight
   if (width < BESIDE_MIN_PX) return LAYOUT.compact
   return width < WIDE_LIST_MIN_PX ? LAYOUT.beside : LAYOUT.wide
 }

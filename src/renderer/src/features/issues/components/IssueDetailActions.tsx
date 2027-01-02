@@ -13,6 +13,7 @@ import { openWorkspaceWebLink } from '@/shell/open-workspace-web-link'
 import { useUIStore } from '@/shell/ui-store'
 import { httpsUrlOrNull, trackerDisplayName } from '../lib/issue-presentation'
 import { IssueStateAction } from './IssueDetailMetadata'
+import { IssueWorkOnButton } from './IssueWorkOnButton'
 
 const COPIED_RESET_MS = 2000
 
@@ -109,6 +110,7 @@ export function IssueDetailActions({
   readonly linked: readonly IssueLinkedSession[]
 }) {
   const showToast = useUIStore((state) => state.showToast)
+  const [notice, setNotice] = useState<string | null>(null)
   const { detail } = page
   const site = trackerDisplayName(detail.tracker)
   const safeExternalUrl = httpsUrlOrNull(detail.url)
@@ -125,6 +127,7 @@ export function IssueDetailActions({
 
   return (
     <div className="mt-2.5 flex flex-wrap items-start gap-1.5">
+      <IssueWorkOnButton page={page} onNotice={setNotice} />
       <IssueStateAction page={page} />
       <Button
         variant="secondary"
@@ -138,6 +141,11 @@ export function IssueDetailActions({
         {site}
       </Button>
       <IssueMoreActions page={page} />
+      {notice === null ? null : (
+        <p role="alert" className="w-full text-xs text-error-text">
+          {notice}
+        </p>
+      )}
     </div>
   )
 }

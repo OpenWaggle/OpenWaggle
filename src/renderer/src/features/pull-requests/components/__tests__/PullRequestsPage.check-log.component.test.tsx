@@ -64,7 +64,7 @@ beforeEach(() => {
 /** The narrow page on the request's Checks tab, with the failed check's log open. */
 async function openLog() {
   const user = userEvent.setup()
-  setWidth(500)
+  setWidth(400)
   const search = `?request=${encodeURIComponent(REQUEST_URL)}&tab=checks`
   const { router } = await renderPullRequestsPage(search)
   const toggle = await screen.findByRole('button', { name: `Log of ${NAME}` }, { timeout: 5000 })

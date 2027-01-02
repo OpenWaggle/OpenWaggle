@@ -160,6 +160,7 @@ export function PullRequestsPage() {
         className={cn(
           'flex min-h-0 min-w-0 flex-col',
           narrow ? 'flex-1' : 'shrink-0 border-r border-border',
+          layout === 'tight' && 'w-56',
           layout === 'compact' && 'w-72',
           layout === 'beside' && 'w-85',
           layout === 'wide' && 'w-96',

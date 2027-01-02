@@ -39,7 +39,10 @@ afterEach(() => {
 
 describe('usePageLayout widths', () => {
   it.each([
-    [599, 'narrow'],
+    [479, 'narrow'],
+    [480, 'tight'],
+    [484, 'tight'],
+    [599, 'tight'],
     [600, 'compact'],
     [699, 'compact'],
     [700, 'beside'],
@@ -62,7 +65,7 @@ describe('usePageLayout', () => {
   it('observes the page once however often it renders, and stops when it unmounts', () => {
     vi.stubGlobal('ResizeObserver', CountingResizeObserver)
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
-      new DOMRect(0, 0, 500, 800),
+      new DOMRect(0, 0, 400, 800),
     )
     const view = render(createElement(Page, { label: 'a' }))
 

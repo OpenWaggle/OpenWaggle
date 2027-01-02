@@ -114,7 +114,7 @@ describe('a saved view’s Remove', () => {
 
 describe('a request closed by the browser’s Back', () => {
   it('returns focus to its row on a narrow page', async () => {
-    setWidth(500)
+    setWidth(400)
     const { router } = await renderPullRequestsPage()
     fireEvent.click(await screen.findByRole('button', { name: /Add a theme/ }))
     await waitFor(() => expect(pane('Request')).toHaveFocus())
