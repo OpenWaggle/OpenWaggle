@@ -79,6 +79,6 @@ describe('what Pull requests & Issues keeps across a restart', () => {
 
     const { view } = await relaunch()
 
-    expect(view.getState().tab).toBe('all')
+    expect(view.getState().tab).toBe('review-requested')
   })
 })

@@ -79,7 +79,7 @@ describe('saved views (story 36)', () => {
   })
 
   it('suggests a name from the tab and each filter', () => {
-    expect(suggestedViewName('all', NO_FILTERS, label)).toBe('All')
+    expect(suggestedViewName('all', NO_FILTERS, label)).toBe('All open')
     expect(suggestedViewName('mine', { ...choice, host: 'github.com' }, label)).toBe(
       'Mine · github.com · jotter · Failing · No drafts · bug',
     )
