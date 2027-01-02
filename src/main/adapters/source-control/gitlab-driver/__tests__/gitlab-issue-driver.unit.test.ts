@@ -229,4 +229,32 @@ describe('GitLab issue driver', () => {
     })
     expect(mentioned).toMatchObject({ ok: false, code: 'unsupported' })
   })
+  it('carries one /-/issues/N address for every web_url shape of a nested group', async () => {
+    const shapes = [
+      ['/acme/platform/widgets/-/issues/7', undefined],
+      ['/acme/platform/widgets/-/work_items/7', undefined],
+      ['/acme/platform/widgets/-/issues/incident/7', undefined],
+      // Without `references`, the repository comes from the address itself.
+      ['/acme/platform/widgets/-/work_items/7', { full: undefined }],
+    ] as const
+    for (const [path, references] of shapes) {
+      const raw = {
+        ...RAW_ISSUE,
+        web_url: `https://gitlab.example.test${path}`,
+        references: references ?? { full: 'acme/platform/widgets#7' },
+      }
+      const api = fakeGitlabApi(async () => ({
+        ok: true as const,
+        value: [raw],
+        nextPage: null,
+        total: 1,
+      }))
+      const list = await readGitlabRepoIssues(api, { target: TARGET, state: 'open', limit: 10 })
+      expect(list.ok && list.value.items[0], path).toMatchObject({
+        repository: 'acme/platform/widgets',
+        number: 7,
+        url: 'https://gitlab.example.test/acme/platform/widgets/-/issues/7',
+      })
+    }
+  })
 })

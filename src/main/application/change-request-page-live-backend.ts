@@ -64,6 +64,15 @@ const catalogue = createProjectCatalogue({
   concurrency: PROJECT_RESOLUTION_CONCURRENCY,
 })
 
+/**
+ * Every remote of every project, `origin` first per project, read offline and kept for a while:
+ * the Pull requests page and the Issues page match rows to projects through it, so a project whose
+ * `origin` is on TanStack Source still holds its `github` remote's repository.
+ */
+export function liveProjectRepositories() {
+  return catalogue.projects()
+}
+
 /** One persisted/in-memory last-known list snapshot store shared across windows and reads. */
 const listSnapshot = createChangeRequestListSnapshotStore({
   directory: changeRequestListCacheDirectory,

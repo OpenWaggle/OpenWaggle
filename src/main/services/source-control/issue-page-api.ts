@@ -20,15 +20,16 @@ import type {
   IssueTemplatesResult,
 } from '@shared/types/issue-tracker'
 import type { LinkedIssueTarget } from '@shared/types/linked-issue'
-import { isKnownIssueHost, parseIssueUrl } from '@shared/utils/issue-url'
+import { parseIssueUrl } from '@shared/utils/issue-url'
 import {
+  issueProjectRepositories,
   listIssuesFromWindow,
   projectPathForIssue,
   splitIssueRepository,
 } from './issue-page-list-api'
 import type { IssueTrackerService } from './issue-tracker-service'
 
-export { listIssuesFromWindow }
+export { issueProjectRepositories, listIssuesFromWindow }
 
 export type IssueWindowAnswer<T> =
   | { readonly ok: true; readonly value: T }
@@ -50,15 +51,19 @@ export interface IssuePageBackend {
 }
 
 export async function resolveIssueTarget(target: LinkedIssueTarget, backend: IssuePageBackend) {
-  const parsed = parseIssueUrl(target.url, (host) => isKnownIssueHost(host))
+  // The host's tracker comes from Settings (or a built-in host), never from the path shape alone.
+  // It also decides the shapes several forges share: `/group/subgroup/project/issues/7` is GitLab's
+  // older address only on a GitLab host, and a GitHub Enterprise host names its tracker the same
+  // way, as change requests are parsed for a configured host.
+  const host = URL.canParse(target.url) ? new URL(target.url).host.toLowerCase() : null
+  const hostTracker = host === null ? null : await backend.trackerForHost(host)
+  const parsed = parseIssueUrl(target.url, () => hostTracker)
   if (!parsed?.host || !parsed.owner || !parsed.repository || parsed.number === null) {
     return {
       error: 'This address is not a recognized issue URL.',
       code: 'invalid-target' as const,
     }
   }
-  // Always confirm the host's tracker against configured/known hosts; never trust path shape alone.
-  const hostTracker = await backend.trackerForHost(parsed.host)
   if (hostTracker === null) {
     return {
       error: `OpenWaggle does not know which issue tracker serves ${parsed.host}.`,
