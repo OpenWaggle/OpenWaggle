@@ -32,6 +32,8 @@ type Bucket = 'passed' | 'failed' | 'pending'
 /** A check run's `CheckRunState`: its status while it runs, its conclusion once it completed. */
 const CHECK_RUN_BUCKETS: ReadonlyMap<string, Bucket> = new Map([
   ['SUCCESS', 'passed'],
+  // Completed with no conclusion the host names: nothing is left to wait for, and nothing failed.
+  ['COMPLETED', 'passed'],
   ['NEUTRAL', 'passed'],
   ['SKIPPED', 'passed'],
   ['FAILURE', 'failed'],

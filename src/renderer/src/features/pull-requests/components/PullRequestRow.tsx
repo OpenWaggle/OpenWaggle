@@ -59,7 +59,15 @@ function RowStatus({ row }: { readonly row: PullRequestRowData }) {
           title={counts === null ? checks.word : counts.word}
         >
           <checks.Icon aria-hidden="true" className="size-3" />
-          {counts === null ? <span className="sr-only">{checks.word}</span> : counts.text}
+          {/* Drawn as "7/7"; heard as "7 of 7 checks passed". */}
+          {counts === null ? (
+            <span className="sr-only">{checks.word}</span>
+          ) : (
+            <>
+              <span aria-hidden="true">{counts.text}</span>
+              <span className="sr-only">{counts.word}</span>
+            </>
+          )}
         </span>
       )}
       {review === null ? null : (

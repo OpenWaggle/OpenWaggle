@@ -1,5 +1,5 @@
 import { fromPartial } from '@total-typescript/shoehorn'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { GitlabApi } from '../gitlab-api-client'
 import { readGitlabIssueDetail } from '../gitlab-issue-driver-reads'
 
@@ -51,6 +51,17 @@ describe('GitLab issue detail "Fixed by"', () => {
       return { ok: true as const, value: RAW_ISSUE, nextPage: null, total: null }
     })
   }
+
+  // The issue watch reads the detail every two minutes with `background`: one request, not two.
+  it('asks nothing more for a background read, which never shows the link', async () => {
+    const closedBy = vi.fn(() => ({ ok: true as const, value: [], nextPage: null, total: null }))
+    const api = apiWithClosedBy(closedBy)
+
+    const detail = await readGitlabIssueDetail(api, { ...TARGET, background: true })
+
+    expect(detail.ok).toBe(true)
+    expect(closedBy).not.toHaveBeenCalled()
+  })
 
   it('maps the merge request states, drafts included, newest first', async () => {
     const api = apiWithClosedBy(() => ({

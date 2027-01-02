@@ -130,7 +130,7 @@ function KindTab({
       variant="unstyled"
       role="tab"
       aria-selected={selected}
-      aria-controls={`${idPrefix}-panel`}
+      aria-controls={selected ? `${idPrefix}-panel` : undefined}
       aria-label={unseen ? `${said}, new activity since you looked` : said}
       tabIndex={selected ? 0 : -1}
       aria-keyshortcuts={formatAriaShortcutBinding(chord)}

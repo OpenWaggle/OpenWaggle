@@ -137,6 +137,8 @@ export async function readGitlabIssueDetail(api: GitlabApi, target: IssueTarget)
   )
   if (!reply.ok) return reply
   const detail = mapGitlabIssueDetail(api.host, `${target.owner}/${target.repository}`, reply.value)
+  // A background read (the issue watch's, every two minutes) never shows the link, so it does not ask.
+  if (target.background === true) return ok(detail)
   // Best effort: an older GitLab or a refused read leaves the link out, never fails the detail.
   const closedBy = await api.rest(
     { path: `${projectSegment(target)}/issues/${target.number}/closed_by` },

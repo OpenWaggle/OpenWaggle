@@ -239,6 +239,25 @@ describe('IssueWorkOnButton outside the projects', () => {
     expect(router.state.location.pathname).toBe('/pages/pull-requests')
   })
 
+  it('says the repository was cloned when the Host call itself fails after the clone', async () => {
+    mocks.repositoryClone.mockImplementation((operation: { action: string }) =>
+      Promise.resolve(
+        operation.action === 'clone'
+          ? { ok: true, projectPath: '/work/repos/widgets', cloned: true }
+          : { status: 'ready', fullPath: '/work/repos/widgets' },
+      ),
+    )
+    mocks.workOnIssue.mockRejectedValue(new Error('The Host stopped answering.'))
+    const { user, submit, onNotice } = await openDialog()
+
+    await user.click(submit)
+
+    // Failed against the dialog's "Could not clone this repository": it was cloned.
+    await waitFor(() => expect(onNotice).toHaveBeenLastCalledWith(expect.any(String)))
+    expect(onNotice).not.toHaveBeenLastCalledWith(expect.stringContaining('Could not clone'))
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
   it('says so, with no dialog, for a tracker OpenWaggle cannot clone from', async () => {
     const user = userEvent.setup()
     const jira = makeIssueDetail(3, { tracker: 'jira', host: 'jira.example.test' })

@@ -61,6 +61,26 @@ describe('usePageLayout widths', () => {
   })
 })
 
+describe('usePageLayout and the window', () => {
+  it.each([
+    [484, 800, 'tight'],
+    [484, 699, 'narrow'],
+    [560, 560, 'narrow'],
+    [599, 700, 'tight'],
+    [600, 600, 'compact'],
+  ])('is a %i px page in a %i px window: %s', (page, windowWidth, expected) => {
+    vi.stubGlobal('ResizeObserver', CountingResizeObserver)
+    vi.stubGlobal('innerWidth', windowWidth)
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(
+      new DOMRect(0, 0, page, 800),
+    )
+
+    const view = render(createElement(Page, { label: 'a' }))
+
+    expect(view.container.firstElementChild?.getAttribute('data-layout')).toBe(expected)
+  })
+})
+
 describe('usePageLayout', () => {
   it('observes the page once however often it renders, and stops when it unmounts', () => {
     vi.stubGlobal('ResizeObserver', CountingResizeObserver)

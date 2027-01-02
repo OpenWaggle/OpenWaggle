@@ -57,6 +57,19 @@ describe('closingIssues', () => {
     expect(closingIssues(body, GITHUB).map((issue) => issue.label)).toEqual(['#3'])
   })
 
+  it('reads a keyword with a colon, and stays fast on a stranger’s long runs of spaces and openers', () => {
+    expect(closingIssues('Closes: #7\nfixes:#8', GITHUB).map((issue) => issue.label)).toEqual([
+      '#7',
+      '#8',
+    ])
+    // Failed against `\\s*:?\\s+` and the unbounded comment stripper: seconds each in V8.
+    for (const body of [`closes${' '.repeat(65_000)}x`, '<!--'.repeat(60_000)]) {
+      const started = performance.now()
+      expect(closingIssues(body, GITHUB)).toEqual([])
+      expect(performance.now() - started).toBeLessThan(500)
+    }
+  })
+
   it('is empty for no description', () => {
     expect(closingIssues(null, GITHUB)).toEqual([])
     expect(closingIssues('', GITHUB)).toEqual([])

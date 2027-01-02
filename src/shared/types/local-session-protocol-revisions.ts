@@ -1,4 +1,6 @@
 export const LOCAL_SESSION_CURRENT_REVISION = 48 as const
+/** Work on this for an issue (`host-ui-revision-48.ts` says what a revision-47 Host lacks). */
+export const LOCAL_SESSION_ISSUE_WORK_ON_REVISION = 48 as const
 export const LOCAL_SESSION_GIT_REVIEW_REVISION = 47 as const
 /** Background clones from a host picker or URL (`host-ui-revision-45.ts` says what a revision-44 Host lacks). */
 export const LOCAL_SESSION_BACKGROUND_CLONE_REVISION = 45 as const

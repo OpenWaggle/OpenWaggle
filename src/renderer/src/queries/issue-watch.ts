@@ -1,6 +1,7 @@
 import type { SessionId } from '@shared/types/brand'
 import type { IssueWatch } from '@shared/types/change-request-watch'
 import type { LinkedIssue } from '@shared/types/linked-issue'
+import { linkedIssueKey, parseIssueUrl } from '@shared/utils/issue-url'
 import { useRef, useState } from 'react'
 import { useLinkedIssueActions, useSessionLinkedIssues } from './linked-issues'
 
@@ -14,10 +15,26 @@ function refusalOf(result: { readonly status: string; readonly message?: string 
 
 const trimmed = (url: string) => url.trim().replace(/\/+$/u, '').toLowerCase()
 
-/** The Session's link to the issue at this address, if it has one. */
+/** The key the issue at this address has across every shape its address can take, if it parses. */
+function keyOfAddress(url: string) {
+  const identity = parseIssueUrl(url)
+  return identity === null ? null : linkedIssueKey(identity)
+}
+
+/**
+ * The Session's link to the issue at this address, if it has one. A link keeps the shape the
+ * person pasted (`http://`, GitLab without `/-/`), so the address is matched by its key too.
+ */
 export function linkedIssueAt(issues: readonly LinkedIssue[], url: string) {
   const wanted = trimmed(url)
-  return issues.find((issue) => trimmed(issue.identity.url) === wanted) ?? null
+  const wantedKey = keyOfAddress(url)
+  return (
+    issues.find(
+      (issue) =>
+        trimmed(issue.identity.url) === wanted ||
+        (wantedKey !== null && issue.key.toLowerCase() === wantedKey),
+    ) ?? null
+  )
 }
 
 /**

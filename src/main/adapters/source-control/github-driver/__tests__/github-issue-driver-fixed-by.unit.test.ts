@@ -75,6 +75,18 @@ describe('GitHub issue detail "Fixed by"', () => {
     }
   }
 
+  // The issue watch reads the detail every two minutes with `background`: one request, not two.
+  it('asks nothing more for a background read, which never shows the link', async () => {
+    const fixedBy = vi.fn(() => references([pull(5, 'OPEN')]))
+    const session = sessionWith(fixedBy)
+
+    const detail = await readGithubIssueDetail(session, { ...TARGET, background: true })
+
+    expect(detail.ok).toBe(true)
+    expect(fixedBy).not.toHaveBeenCalled()
+    expect(session.query).toHaveBeenCalledTimes(1)
+  })
+
   it('reads the referencing pull requests in a second query and maps their states', async () => {
     const session = sessionWith(() =>
       references([

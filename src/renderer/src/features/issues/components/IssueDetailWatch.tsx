@@ -1,11 +1,14 @@
 import type { IssueLinkedSession } from '@shared/types/issue-page'
 import { Eye } from 'lucide-react'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { issueWatchText, useIssueWatch } from '@/queries/issue-watch'
 import { Button } from '@/shared/ui/Button'
 import { Popover } from '@/shared/ui/Popover'
 import { useUIStore } from '@/shell/ui-store'
 import { IssueWatchButton } from './IssueWatchButton'
+
+const NO_SESSION_HINT =
+  'Start a Session on this issue with Work on this, or link one, and it can watch the issue.'
 
 /** One linked Session's watch of the issue, as a menu row that turns it on or off. */
 function WatchRow({
@@ -58,20 +61,27 @@ export function IssueDetailWatch({
   readonly linked: readonly IssueLinkedSession[]
 }) {
   const [open, setOpen] = useState(false)
+  const hintId = useId()
   const live = linked.filter((session) => !session.archived)
   const only = live[0]
   if (only === undefined) {
     return (
-      <Button
-        variant="secondary"
-        size="xs"
-        aria-disabled
-        title="Start a Session on this issue with Work on this, or link one, and it can watch the issue."
-        leftIcon={<Eye aria-hidden="true" className="size-3.5" />}
-        className="aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
-      >
-        Watch
-      </Button>
+      <>
+        <Button
+          variant="secondary"
+          size="xs"
+          aria-disabled
+          aria-describedby={hintId}
+          title={NO_SESSION_HINT}
+          leftIcon={<Eye aria-hidden="true" className="size-3.5" />}
+          className="aria-disabled:cursor-not-allowed aria-disabled:opacity-60"
+        >
+          Watch
+        </Button>
+        <span id={hintId} className="sr-only">
+          {NO_SESSION_HINT}
+        </span>
+      </>
     )
   }
   if (live.length === 1) return <IssueWatchButton url={url} sessionId={only.sessionId} />

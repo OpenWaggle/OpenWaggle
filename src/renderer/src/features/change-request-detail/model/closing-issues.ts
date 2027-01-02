@@ -7,7 +7,14 @@ import { issueWebUrl, parseIssueUrl } from '@shared/utils/issue-url'
  * address>`. Each keyword takes one issue, so "Closes #1, closes #2" names two.
  */
 const CLOSING_REFERENCE =
-  /\b(?:close[sd]?|closing|fix(?:e[sd]|ing)?|resolve[sd]?|resolving)\s*:?\s+(https?:\/\/[^\s)>\]]+|(?:[\w.-]+\/)+[\w.-]+#\d+|#\d+)/giu
+  /\b(?:close[sd]?|closing|fix(?:e[sd]|ing)?|resolve[sd]?|resolving)(?::\s*|\s+)(https?:\/\/[^\s)>\]]+|(?:[\w.-]+\/)+[\w.-]+#\d+|#\d+)/giu
+
+/**
+ * How much of a description is read: its text is a stranger's, and the patterns below scan it
+ * more than once (a run of spaces after "closes", or many unclosed comment openers, is otherwise
+ * quadratic and can hold the window for seconds).
+ */
+const MAX_DESCRIPTION_CHARS = 16_384
 
 /** Code blocks and HTML comments hold text a reader never sees as the description's own words. */
 const NOT_DESCRIPTION = /```[\s\S]*?```|<!--[\s\S]*?-->/gu
@@ -53,7 +60,10 @@ export function closingIssues(body: string | null, repository: SourceControlRepo
   if (body === null) return []
   const seen = new Set<string>()
   const closed: ClosedIssue[] = []
-  for (const match of body.replace(NOT_DESCRIPTION, '').matchAll(CLOSING_REFERENCE)) {
+  for (const match of body
+    .slice(0, MAX_DESCRIPTION_CHARS)
+    .replace(NOT_DESCRIPTION, '')
+    .matchAll(CLOSING_REFERENCE)) {
     const issue = issueOfReference(match[1] ?? '', repository)
     if (issue === null || seen.has(issue.url)) continue
     seen.add(issue.url)

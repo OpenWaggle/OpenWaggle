@@ -30,6 +30,9 @@ import {
  * `WATCH_MAX_COMMENT_ONLY_WAKES` wakes in a row (`issue-watch-message.ts`).
  */
 
+/** The most changes a busy Session's pending wake holds; comments have their own, lower, cap. */
+const MAX_PENDING_CHANGES = 80
+
 function pendingJsonOf(pending: IssueWatchPending) {
   return pending.changes.length === 0 ? null : JSON.stringify(pending)
 }
@@ -45,6 +48,8 @@ function withChanges(pending: IssueWatchPending, changes: readonly IssueWatchCha
         continue
       }
     }
+    // A label flipped back and forth while the Session is busy would grow the list with no end.
+    if (change.kind !== 'comment' && list.length >= MAX_PENDING_CHANGES) continue
     list.push(change)
   }
   const next: IssueWatchPending = { changes: list, omittedComments: omitted }

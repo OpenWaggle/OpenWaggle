@@ -48,6 +48,7 @@ describe('isReadOnlyToolCall', () => {
     ['pull_request_list', {}],
     ['pull_request_checks', { action: 'logs' }],
     ['pull_request_watch', { action: 'list' }],
+    ['issue_watch', { action: 'list' }],
   ])('treats %s %j as read-only', (toolName, args) => {
     expect(isReadOnlyToolCall(toolName, args)).toBe(true)
   })
@@ -71,6 +72,7 @@ describe('isReadOnlyToolCall', () => {
     ['pull_request_checks', { action: 'rerun' }],
     ['pull_request_merge', { expectedHeadCommit: 'abc1234' }],
     ['pull_request_watch', { number: 7 }],
+    ['issue_watch', { action: 'start' }],
   ])('treats %s %j as possibly mutating', (toolName, args) => {
     expect(isReadOnlyToolCall(toolName, args)).toBe(false)
   })

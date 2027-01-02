@@ -13,6 +13,12 @@ import { IssueMetadataStrip } from './IssueDetailMetadata'
 
 const MAX_TITLE_LENGTH = 1024
 
+/** "4h ago", or "just now" where the compact form is "now". */
+function ago(time: number) {
+  const compact = formatCompactRelativeTime(time)
+  return compact === 'now' ? 'just now' : `${compact} ago`
+}
+
 function IssueTitleEditForm({
   url,
   initialTitle,
@@ -183,7 +189,7 @@ export function IssueDetailHeader({
         {detail.author === null ? null : <span>{detail.author.login} opened this</span>}
         {opened === null ? null : (
           <time dateTime={opened.iso} title={opened.title}>
-            {formatCompactRelativeTime(opened.time)} ago
+            {ago(opened.time)}
           </time>
         )}
         <span className="min-w-0 truncate" title={detail.repository}>

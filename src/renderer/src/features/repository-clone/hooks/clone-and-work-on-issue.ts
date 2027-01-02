@@ -1,6 +1,7 @@
 import type { SourceControlRepositoryIdentity } from '@shared/types/change-request'
 import type { RepositoryCloneResult } from '@shared/types/repository-clone'
 import { api } from '@/shared/lib/ipc'
+import { ipcFailureMessage } from '@/shared/lib/ipc-error-message'
 import type { CloneWorkOnOutcome } from './clone-work-on-types'
 
 function isRepositoryCloneResult(value: unknown): value is RepositoryCloneResult {
@@ -38,7 +39,18 @@ export async function cloneAndWorkOnIssue(input: CloneAndWorkOnIssueInput) {
     return failed
   }
   onCloned()
-  const started = await api.workOnIssue({ url })
+  // The repository is a project now: a Host that fails here is a refusal of the Session, not of
+  // the clone, so the dialog says the clone worked and the issue's page reads the new project.
+  const started = await api.workOnIssue({ url }).catch((cause: unknown) => {
+    const refused = {
+      status: 'refused' as const,
+      message: ipcFailureMessage(
+        cause,
+        'The repository was cloned and added as a project, but the Session could not start. Try Work on this again.',
+      ),
+    }
+    return refused
+  })
   if (started.status === 'refused') {
     const refused: CloneWorkOnOutcome = {
       status: 'work-on-refused',

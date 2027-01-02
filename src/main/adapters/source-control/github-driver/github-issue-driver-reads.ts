@@ -152,7 +152,9 @@ async function queryGithubIssueFixedBy(session: GithubSession, target: IssueTarg
 export async function readGithubIssueDetail(session: GithubSession, target: IssueTarget) {
   const repo = repoTarget(target)
   // Started with the detail read, so the two round trips overlap; it never rejects or fails the detail.
-  const fixedByRead = readGithubIssueFixedBy(session, target)
+  // A background read (the issue watch's, every two minutes) does not ask: it never shows the link.
+  const fixedByRead =
+    target.background === true ? Promise.resolve([]) : readGithubIssueFixedBy(session, target)
   const reply = await session.query({
     name: 'IssueDetail',
     query: `query IssueDetail($owner: String!, $name: String!, $number: Int!) {

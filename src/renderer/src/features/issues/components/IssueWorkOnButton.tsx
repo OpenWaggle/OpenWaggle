@@ -14,7 +14,7 @@ const LazyCloneWorkOnDialog = lazy(() =>
 
 /** The bar's one filled action, as the Pull requests detail draws its own Work on this. */
 const ACCENT_FILL =
-  'inline-flex items-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-2.5 py-1.5 text-xs font-medium text-on-accent hover:brightness-110'
+  'inline-flex shrink-0 items-center gap-1.5 rounded-md border border-transparent bg-accent-fill px-2.5 py-1.5 text-xs font-medium whitespace-nowrap text-on-accent hover:brightness-110'
 
 export interface IssueWorkOnButtonProps {
   /** The issue as the Issues page read it, with the project here that holds its repository. */

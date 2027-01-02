@@ -2,7 +2,7 @@
 
 Issue tracker contract, registry seam, built-in GitHub/GitLab/TanStack Source issue drivers,
 linked issues persistence, `issue_*` agent tools, and renderer linked-issue UI (#702).
-Load when touching issue tracker drivers, `session_issue_links`, Local Session revision 42,
+Load when touching issue tracker drivers, `session_issue_links`, Local Session revisions 42 and 48,
 `issue_*` tools, or linked-issue views across sidebar, Summary, composer `#`, and transcript links.
 
 ## Contract and URL parsing
