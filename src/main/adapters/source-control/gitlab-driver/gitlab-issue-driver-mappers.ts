@@ -43,6 +43,17 @@ export function mapGitlabUser(user: SchemaType<typeof GitlabUserSchema> | undefi
   return author
 }
 
+/**
+ * GitLab's `web_url` is `/-/issues/N`, `/-/issues/incident/N` or `/-/work_items/N` by version and
+ * issue type. Every row and detail carries the one `/-/issues/N` address the page opens (the
+ * lazy GitLab module reads no shared parser: a helper the main bundle holds would be a peer).
+ */
+const ISSUE_ADDRESS_KINDS = /\/-\/(?:issues\/incident|work_items)\/(\d+)(?=[/?#]|$)/u
+
+function issueAddress(webUrl: string) {
+  return webUrl.replace(ISSUE_ADDRESS_KINDS, '/-/issues/$1')
+}
+
 function repoFromIssue(raw: SchemaType<typeof GitlabIssueSchema>, fallback: string) {
   const full = raw.references?.full
   if (full !== undefined) {
@@ -51,7 +62,7 @@ function repoFromIssue(raw: SchemaType<typeof GitlabIssueSchema>, fallback: stri
   }
   try {
     const parsed = new URL(raw.web_url)
-    const match = /^\/(.+?)\/-\/issues\/\d+/u.exec(parsed.pathname)
+    const match = /^\/(.+?)\/-\/(?:issues(?:\/incident)?|work_items)\/\d+/u.exec(parsed.pathname)
     if (match?.[1]) return match[1]
   } catch {
     // Fall back to known repository path.
@@ -73,7 +84,8 @@ export function mapGitlabIssueSummary(
     host,
     repository,
     number: raw.iid,
-    url: httpsLink(raw.web_url) ?? `https://${host}/${repository}/-/issues/${raw.iid}`,
+    url:
+      httpsLink(issueAddress(raw.web_url)) ?? `https://${host}/${repository}/-/issues/${raw.iid}`,
     title: raw.title,
     state: raw.state.toLowerCase() === 'closed' ? 'closed' : 'open',
     stateReason: null,

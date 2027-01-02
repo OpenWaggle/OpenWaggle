@@ -9,12 +9,13 @@ import type {
   IssuePageRow,
   IssueProjectRepository,
 } from '@shared/types/issue-page'
-import type {
-  IssueListFilters,
-  IssueRepositoryTarget,
-  IssueSummary,
-} from '@shared/types/issue-tracker'
 import { sourceControlHostKey } from '@shared/types/source-control'
+import {
+  filterRows,
+  hostProjectsOf,
+  listProjectRepositories,
+  mergedRows,
+} from './issue-page-project-rows'
 import type { IssueTrackerService } from './issue-tracker-service'
 import type { IssuePageBackend, IssueWindowAnswer } from './issue-page-api'
 
@@ -41,6 +42,8 @@ function toListCapabilities(caps: ReturnType<IssueTrackerService['capabilities']
   return subset
 }
 
+export { issueProjectRepositories, splitIssueRepository } from './issue-page-project-rows'
+
 export function projectPathForIssue(
   projects: readonly IssueProjectRepository[],
   tracker: string,
@@ -56,50 +59,6 @@ export function projectPathForIssue(
       p.repository.toLowerCase() === repoLower,
   )
   return found?.projectPath ?? null
-}
-
-export function splitIssueRepository(full: string) {
-  const slash = full.lastIndexOf('/')
-  if (slash <= 0 || slash >= full.length - 1) return null
-  return { owner: full.slice(0, slash), repository: full.slice(slash + 1) }
-}
-
-function matchesRepositoryAndLabels(row: IssueSummary, filters: IssueListFilters) {
-  if (filters.repositories && filters.repositories.length > 0) {
-    const repoLower = row.repository.toLowerCase()
-    if (!filters.repositories.some((r) => r.toLowerCase() === repoLower)) return false
-  }
-  if (filters.labels && filters.labels.length > 0) {
-    const carried = new Set(row.labels.map((l) => l.name.toLowerCase()))
-    if (!filters.labels.every((l) => carried.has(l.toLowerCase()))) return false
-  }
-  return true
-}
-
-function matchesPeopleAndSearch(row: IssueSummary, filters: IssueListFilters) {
-  if (filters.author) {
-    if ((row.author?.login.toLowerCase() ?? '') !== filters.author.toLowerCase()) return false
-  }
-  if (filters.assignee) {
-    const want = filters.assignee.toLowerCase()
-    if (!row.assignees.some((a) => a.login.toLowerCase() === want)) return false
-  }
-  if (filters.search) {
-    const needle = filters.search.toLowerCase()
-    if (!row.title.toLowerCase().includes(needle) && !String(row.number).includes(needle)) {
-      return false
-    }
-  }
-  return true
-}
-
-function matchesRow(row: IssueSummary, filters: IssueListFilters) {
-  return matchesRepositoryAndLabels(row, filters) && matchesPeopleAndSearch(row, filters)
-}
-
-function filterRows(rows: readonly IssueSummary[], filters: IssueListFilters | undefined) {
-  if (filters === undefined) return rows
-  return rows.filter((row) => matchesRow(row, filters))
 }
 
 export async function listIssuesFromWindow(
@@ -164,39 +123,43 @@ export async function listIssuesFromWindow(
             ...item,
             projectPath: projectPathForIssue(projects, item.tracker, item.host, item.repository),
           }))
-          return { ok: true, value: { items, nextCursor: page.value.nextCursor } }
+          // "All" is every issue of the repositories the person has open, not only what involves
+          // them: GitHub's and GitLab's host-wide lists answer only for the viewer. Later pages
+          // continue the host list alone.
+          if (query.view !== 'all' || query.page !== undefined) {
+            return { ok: true, value: { items, nextCursor: page.value.nextCursor } }
+          }
+          const fromProjects = await listProjectRepositories(
+            service,
+            hostProjectsOf(projects, entry),
+            query,
+            limit,
+          )
+          // The repositories have no cursor, so their rows are bounded instead: the newest `limit`
+          // the host list does not hold already. Older ones are reached with the Repository
+          // filter, which pages the host's own search.
+          const hostUrls = new Set(items.map((row) => row.url))
+          const extra = mergedRows(fromProjects)
+            .filter((row) => !hostUrls.has(row.url))
+            .slice(0, limit)
+          return {
+            ok: true,
+            value: {
+              items: mergedRows([...items, ...extra]),
+              nextCursor: page.value.nextCursor,
+            },
+          }
         }
-        const hostProjects = projects.filter(
-          (p) =>
-            p.tracker === entry.tracker &&
-            sourceControlHostKey(p.host) === sourceControlHostKey(entry.host),
+        const collected = await listProjectRepositories(
+          service,
+          hostProjectsOf(projects, entry),
+          query,
+          limit,
         )
-        const pages = await Promise.all(
-          hostProjects.map(async (project) => {
-            const split = splitIssueRepository(project.repository)
-            if (split === null) return []
-            const repoTarget: IssueRepositoryTarget = {
-              tracker: project.tracker,
-              host: project.host,
-              owner: split.owner,
-              repository: split.repository,
-            }
-            const page = await service.list({
-              target: repoTarget,
-              state: query.state,
-              limit,
-              ...(query.filters === undefined ? {} : { filters: query.filters }),
-            })
-            if (!page.ok) return []
-            return filterRows(page.value.items, query.filters).map((item) => ({
-              ...item,
-              projectPath: project.projectPath,
-            }))
-          }),
-        )
-        const collected: IssuePageRow[] = pages.flat()
-        collected.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        return { ok: true, value: { items: collected.slice(0, limit), nextCursor: null } }
+        return {
+          ok: true,
+          value: { items: mergedRows(collected).slice(0, limit), nextCursor: null },
+        }
       })
       return {
         tracker: entry.tracker,

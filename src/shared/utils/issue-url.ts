@@ -23,7 +23,14 @@ export const isKnownIssueHost: IssueHostTrackerTest = (host) => {
 }
 
 const TANSTACK_SOURCE_AT_ISSUE_PATH = /^\/@([^/]+)\/([^/]+)\/issues\/(\d+)(?:\/.*)?$/u
-const GITLAB_DASH_ISSUE_PATH = /^\/((?:[^/]+\/)*[^/]+)\/([^/]+)\/-\/issues\/(\d+)(?:\/.*)?$/u
+/**
+ * A GitLab issue under `/-/`: `issues/7`, `issues/incident/7` (an incident) or `work_items/7`, the
+ * address recent GitLab versions give an issue. The namespace may nest groups:
+ * `/group/subgroup/project/-/issues/7`. All three name one project issue number, so all three
+ * canonicalise to `/-/issues/7`.
+ */
+const GITLAB_DASH_ISSUE_PATH =
+  /^\/(?!groups\/)((?:[^/]+\/)*[^/]+)\/([^/]+)\/-\/(?:issues(?:\/incident)?|work_items)\/(\d+)(?:\/.*)?$/u
 const GENERIC_ISSUE_PATH = /^\/([^/@][^/]*)\/([^/]+)\/issues\/(\d+)(?:\/.*)?$/u
 const NESTED_GITLAB_ISSUE_PATH = /^\/((?:[^/]+\/)+[^/]+)\/([^/]+)\/issues\/(\d+)(?:\/.*)?$/u
 
