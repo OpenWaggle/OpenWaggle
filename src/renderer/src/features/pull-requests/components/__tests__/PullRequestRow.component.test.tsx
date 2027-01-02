@@ -1,6 +1,6 @@
 import { SessionId } from '@shared/types/brand'
 import type { ChangeRequestLinkedSession } from '@shared/types/change-request-linked-sessions'
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { pageRow } from '../../lib/__tests__/pull-requests.test-utils'
 import { NOT_A_PROJECT_HINT, PullRequestRow } from '../PullRequestRow'
@@ -144,13 +144,54 @@ describe('a request row (story 37)', () => {
         repository: { provider: 'gitlab', host: 'gitlab.com', owner: 'acme', repository: 'app' },
       }),
     )
-    expect(within(button).getByTitle('GitLab, gitlab.com')).toHaveClass('leading-3.5', 'border')
+    expect(within(button).getByTitle('GitLab, gitlab.com')).toHaveClass('leading-3.5')
   })
 
-  it('draws no mark for GitHub, the common case', () => {
+  // The design draws a badge on every row: GH, GL or SRC.
+  it('badges GitHub as GH, as the design draws every host', () => {
     const { button } = renderRow()
-    expect(button.querySelector('[title^="GitHub"]')).toBeNull()
+    expect(within(button).getByTitle('GitHub, github.com')).toHaveTextContent('GH')
     expect(button).toHaveTextContent('Open pull request')
+  })
+
+  it('counts the checks as "passed/total", "N failed" or "running" from the host’s counts', () => {
+    const { button } = renderRow(
+      pageRow(7, { checksCounts: { passed: 7, failed: 0, pending: 0, total: 7 } }),
+    )
+    expect(within(button).getByTitle('7 of 7 checks passed')).toHaveTextContent('7/7')
+    expect(within(button).getByTitle('7 of 7 checks passed')).toHaveClass('text-success')
+  })
+
+  it.each([
+    [{ passed: 4, failed: 2, pending: 1, total: 7 }, '2 failed', 'text-error-text'],
+    [{ passed: 4, failed: 0, pending: 3, total: 7 }, 'running', 'text-warning'],
+  ])('says %j as "%s"', (checksCounts, text, tone) => {
+    const { button } = renderRow(pageRow(7, { checksCounts }))
+    const checks = within(button).getByTitle(/checks (failed|running)$/)
+    expect(checks).toHaveTextContent(text)
+    expect(checks).toHaveClass(tone)
+  })
+
+  it('falls back to the checks glyph for a host that gives no counts', () => {
+    const { button } = renderRow(pageRow(7, { checksState: 'failing' }))
+    expect(within(button).getByTitle('Checks fail')).toHaveClass('text-error-text')
+    expect(button).not.toHaveTextContent('failed')
+  })
+
+  it('shows the comment count, and nothing for none', () => {
+    const { button } = renderRow(pageRow(7, { commentCount: 4 }))
+    expect(within(button).getByTitle('4 comments')).toHaveTextContent('4')
+    cleanup()
+    const none = renderRow(pageRow(7, { commentCount: 0 }))
+    expect(within(none.button).queryByTitle(/comment/)).toBeNull()
+  })
+
+  it('names a draft and a merged request in the meta line', () => {
+    const { button } = renderRow(pageRow(7, { state: 'draft' }))
+    expect(button).toHaveTextContent('Draft')
+    cleanup()
+    const merged = renderRow(pageRow(7, { state: 'merged' }))
+    expect(merged.button).toHaveTextContent('Merged')
   })
 
   it('shows no Sessions line when no Session links the request', () => {

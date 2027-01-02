@@ -80,7 +80,7 @@ describe("a synced row's other copy", () => {
     renderRows([{ ...GITHUB, otherCopy: SOURCE }], false)
     const [row, control] = screen.getAllByRole('button')
 
-    expect(row).toHaveAccessibleName(/Trim parts when parsingacme\/widgets #7updated/)
+    expect(row).toHaveAccessibleName(/Trim parts when parsingGitHubacme\/widgets #7.*updated/)
     expect(row).not.toHaveAccessibleName(/SRC/)
     expect(row?.nextElementSibling).toBe(control)
     // Reached by Tab only from the row Tab reaches, so the list stays one stop.

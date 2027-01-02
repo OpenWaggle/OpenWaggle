@@ -30,6 +30,31 @@ afterEach(() => {
 })
 
 describe('IssuesPage list as the design draws it', () => {
+  it('draws each row as the design does: the host’s badge, the first label and the comments', async () => {
+    bridge.api = createIssuesMockApi({
+      listHostIssues: async () =>
+        makePageList([
+          makeHostList([
+            makeIssueRow(12, {
+              title: 'Fix sidebar scrolling',
+              commentCount: 3,
+              labels: [
+                { name: 'bug', color: 'd73a4a', description: null },
+                { name: 'ui', color: '0075ca', description: null },
+              ],
+            }),
+          ]),
+        ]),
+    })
+    await renderIssuesPage()
+
+    const row = await screen.findByRole('button', { name: /Fix sidebar scrolling/ })
+    expect(within(row).getByTitle(/^GitHub, /)).toHaveTextContent('GH')
+    expect(within(row).getByTitle('3 comments')).toHaveTextContent('3')
+    expect(within(row).getByTitle('bug, ui')).toHaveTextContent('bug')
+    expect(row).not.toHaveTextContent('ui')
+  })
+
   it('counts the open issues each tab holds, and says "at least" for a host with more', async () => {
     bridge.api = createIssuesMockApi({
       listHostIssues: async (query) =>

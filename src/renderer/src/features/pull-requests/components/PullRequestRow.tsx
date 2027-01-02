@@ -1,4 +1,5 @@
-import { FolderX } from 'lucide-react'
+import { FolderX, MessageSquare } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { changeRequestNumberText } from '@shared/utils/source-control-presentation'
 import { cn } from '@/shared/lib/cn'
 import { formatCompactRelativeTime } from '@/shared/lib/format'
@@ -7,9 +8,10 @@ import type { ChangeRequestLinkedSession } from '@shared/types/change-request-li
 import { usePullRequestRowPrefetch } from '../hooks/usePullRequestRowPrefetch'
 import type { PullRequestRowData } from '../lib/pull-request-synced-rows'
 import {
-  providerMark,
+  copyMark,
   requestNoun,
   rowChecks,
+  rowChecksCounts,
   rowReview,
   rowState,
   rowUpdatedAt,
@@ -17,43 +19,47 @@ import {
 import { OTHER_COPY_ANCHOR_SCOPE, OtherCopyControl, OtherCopyPlace } from './PullRequestOtherCopy'
 import { PullRequestRowSessions } from './PullRequestRowSessions'
 
-/** Labels a row shows when the list has room; the rest are counted. */
-const SHOWN_LABELS = 2
-
 /** How the list's arrow keys find its rows. */
 export const PULL_REQUEST_ROW_SELECTOR = '[data-pr-row]'
 
-function RowLabels({ row }: { readonly row: PullRequestRowData }) {
-  const labels = row.labels ?? []
-  if (labels.length === 0) return null
-  const hidden = labels.length - SHOWN_LABELS
+/** Where the meta line's counts draw their glyph: 12px, in the text's colour. */
+function MetaCount({
+  Icon,
+  title,
+  children,
+}: {
+  readonly Icon: typeof MessageSquare
+  readonly title: string
+  readonly children: ReactNode
+}) {
   return (
-    <span
-      className="hidden min-w-0 items-center gap-1 @md/pr-list:flex"
-      title={labels.map((label) => label.name).join(', ')}
-    >
-      {labels.slice(0, SHOWN_LABELS).map((label) => (
-        <span
-          key={label.name}
-          className="max-w-28 truncate rounded-full border border-border-light px-1.5 text-text-secondary"
-        >
-          {label.name}
-        </span>
-      ))}
-      {hidden > 0 ? <span>+{hidden}</span> : null}
+    <span className="inline-flex shrink-0 items-center gap-0.5 tabular-nums" title={title}>
+      <Icon aria-hidden="true" className="size-3" />
+      {children}
     </span>
   )
 }
 
-function RowSignals({ row }: { readonly row: PullRequestRowData }) {
-  const checks = rowChecks(row.checksState)
+/**
+ * The state and checks the meta line names, as the design draws them: "Draft" or "Merged" while
+ * the request is one, then "N failed", "running" or "passed/total" from the host's counts (the
+ * checks glyph alone where the host gives none), then the review decision.
+ */
+function RowStatus({ row }: { readonly row: PullRequestRowData }) {
+  const counts = rowChecksCounts(row.checksCounts)
+  const checks = counts ?? rowChecks(row.checksState)
   const review = rowReview(row.reviewDecision)
   return (
     <>
+      {row.state === 'draft' ? <span className="shrink-0">Draft</span> : null}
+      {row.state === 'merged' ? <span className="shrink-0 text-review">Merged</span> : null}
       {checks === null ? null : (
-        <span className={cn('flex shrink-0 items-center', checks.tone)} title={checks.word}>
+        <span
+          className={cn('inline-flex shrink-0 items-center gap-0.5 tabular-nums', checks.tone)}
+          title={counts === null ? checks.word : counts.word}
+        >
           <checks.Icon aria-hidden="true" className="size-3" />
-          <span className="sr-only">{checks.word}</span>
+          {counts === null ? <span className="sr-only">{checks.word}</span> : counts.text}
         </span>
       )}
       {review === null ? null : (
@@ -81,55 +87,55 @@ function NotAProjectMark() {
 }
 
 /**
- * Where the request lives, by its host's mark (GitLab) and repository, whether that repository is
- * a project here, and its age.
+ * The meta line, as the design draws it on one wrapping line: the host's badge and repository with
+ * the number, whether that repository is a project here, the author, the state and checks, the
+ * comments, and the age. The Sessions that link the request follow it on a line of their own,
+ * since each is a control.
  */
-function RowPlace({ row }: { readonly row: PullRequestRowData }) {
+function RowMeta({ row }: { readonly row: PullRequestRowData }) {
   const repository = `${row.repository.owner}/${row.repository.repository}`
   const number = changeRequestNumberText(row.repository.provider, row.number)
-  const mark = providerMark(row.repository.provider)
+  const mark = copyMark(row.repository.provider)
   const updated = rowUpdatedAt(row.updatedAt)
+  const comments = row.commentCount ?? 0
   return (
-    <span className="flex min-w-0 items-center gap-2 text-xs text-text-tertiary">
-      {mark === null ? null : (
-        // Its 14px line and 1px borders fill the line's 16px, so a marked row is as tall as a
-        // GitHub row and the two line up in one list.
-        <span
-          title={`${mark.name}, ${row.repository.host}`}
-          className="shrink-0 rounded-sm border border-border-light px-1 leading-3.5 font-medium text-text-secondary"
-        >
-          <span aria-hidden="true">{mark.mark}</span>
-          <span className="sr-only">{mark.name}</span>
-        </span>
-      )}
+    <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-text-tertiary">
       {/* The repository gives way first; the number, what tells two rows apart, never truncates. */}
-      <span className="flex min-w-0 flex-1 gap-1" title={`${repository}${number}`}>
+      <span className="flex min-w-0 items-center gap-1" title={`${repository}${number}`}>
+        {mark === null ? null : (
+          <span
+            title={`${mark.name}, ${row.repository.host}`}
+            className="shrink-0 rounded-sm bg-bg-tertiary px-1 leading-3.5 font-medium text-text-secondary"
+          >
+            <span aria-hidden="true">{mark.mark}</span>
+            <span className="sr-only">{mark.name}</span>
+          </span>
+        )}
         <span className="min-w-0 truncate">{repository}</span>{' '}
         <span className="shrink-0 tabular-nums">{number}</span>
         <OtherCopyPlace other={row.otherCopy} />
+        {row.projectPath === null ? <NotAProjectMark /> : null}
       </span>
-      {row.projectPath === null ? <NotAProjectMark /> : null}
+      {row.author === null ? null : (
+        <span className="max-w-32 min-w-0 shrink truncate" title={row.author}>
+          {row.author}
+        </span>
+      )}
+      <RowStatus row={row} />
+      {comments > 0 ? (
+        <MetaCount
+          Icon={MessageSquare}
+          title={`${String(comments)} ${comments === 1 ? 'comment' : 'comments'}`}
+        >
+          {comments}
+        </MetaCount>
+      ) : null}
       {updated === null ? null : (
         <time dateTime={updated.iso} title={updated.title} className="shrink-0 tabular-nums">
           <span className="sr-only">updated </span>
           {formatCompactRelativeTime(updated.time)}
         </time>
       )}
-    </span>
-  )
-}
-
-/** Who wrote it, its checks and review, and its labels when the list has room. */
-function RowFacts({ row }: { readonly row: PullRequestRowData }) {
-  return (
-    <span className="flex min-w-0 items-center gap-2 overflow-hidden text-xs text-text-tertiary">
-      {row.author === null ? null : (
-        <span className="min-w-0 max-w-32 shrink truncate text-text-secondary" title={row.author}>
-          {row.author}
-        </span>
-      )}
-      <RowSignals row={row} />
-      <RowLabels row={row} />
     </span>
   )
 }
@@ -197,8 +203,7 @@ export function PullRequestRow({
             </span>
             {row.title}
           </span>
-          <RowPlace row={row} />
-          <RowFacts row={row} />
+          <RowMeta row={row} />
         </span>
       </Button>
       <OtherCopyControl
