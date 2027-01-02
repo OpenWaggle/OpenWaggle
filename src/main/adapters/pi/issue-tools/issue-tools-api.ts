@@ -17,6 +17,7 @@ import {
   type IssueToolEnv,
 } from './issue-tool-handlers'
 import { handleIssueUpdate } from './issue-tool-update-handler'
+import { watchIssue } from './issue-tool-watch'
 import { ISSUE_TOOL_PARAMETERS as SCHEMAS } from './issue-tools-parameters'
 
 function dispatch(env: IssueToolEnv, params: unknown) {
@@ -42,6 +43,9 @@ function dispatch(env: IssueToolEnv, params: unknown) {
     )
     .with('issue_unlink', () =>
       checked(name, SCHEMAS.issue_unlink, params, (args) => handleIssueUnlink(env, args)),
+    )
+    .with('issue_watch', () =>
+      checked(name, SCHEMAS.issue_watch, params, (args) => watchIssue(env, args)),
     )
     .exhaustive()
 }

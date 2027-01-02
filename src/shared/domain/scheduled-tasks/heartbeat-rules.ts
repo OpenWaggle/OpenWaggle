@@ -62,6 +62,7 @@ const READ_ONLY_TOOL_ACTIONS: Readonly<Record<string, ReadonlySet<string>>> = {
   source_control: new Set(['status']),
   pull_request_checks: new Set(['list', 'logs']),
   pull_request_watch: new Set(['list']),
+  issue_watch: new Set(['list']),
 }
 
 export interface HeartbeatToolUse {

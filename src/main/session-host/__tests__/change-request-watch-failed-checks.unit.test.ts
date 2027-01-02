@@ -50,6 +50,7 @@ function startedByAStoppedHost(key: string, idempotencyKey: string) {
     Effect.gen(function* () {
       const repository = yield* ChangeRequestWatchRepository
       yield* repository.beginDelivery({
+        kind: 'change-request',
         sessionId: SessionId('other'),
         key,
         idempotencyKey,

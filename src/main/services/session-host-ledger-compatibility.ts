@@ -64,6 +64,7 @@ import {
   CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION_ID,
   TANSTACK_SOURCE_REQUEST_KEY_MIGRATION_ID,
   ISSUE_LINK_MIGRATION_ID,
+  ISSUE_WATCH_MIGRATION_ID,
 } from './session-host-schema-identity'
 
 export const SESSION_HOST_ALPHA_BASELINE_ID = 26
@@ -180,6 +181,7 @@ const currentIdentities = [
   { id: CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION_ID, name: 'change-request-review-drafts' },
   { id: TANSTACK_SOURCE_REQUEST_KEY_MIGRATION_ID, name: 'tanstack-source-request-key-case' },
   { id: ISSUE_LINK_MIGRATION_ID, name: 'session-issue-links' },
+  { id: ISSUE_WATCH_MIGRATION_ID, name: 'session-issue-watches' },
 ]
 
 export interface MigrationIdentity {

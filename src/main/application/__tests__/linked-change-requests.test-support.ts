@@ -10,8 +10,10 @@ import * as SqlClient from 'effect/sql/SqlClient'
 import { afterEach, beforeEach } from 'vitest'
 import { SqliteChangeRequestWatchRepositoryLive } from '../../adapters/sqlite-change-request-watch-repository'
 import { SqliteLinkedChangeRequestRepositoryLive } from '../../adapters/sqlite-linked-change-request-repository'
+import { SqliteLinkedIssueRepositoryLive } from '../../adapters/sqlite-linked-issue-repository'
 import type { ChangeRequestWatchRepository } from '../../ports/change-request-watch-repository'
 import type { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
+import type { LinkedIssueRepository } from '../../ports/linked-issue-repository'
 import { SQLITE_PREPARE_CACHE_SIZE } from '../../services/database-constants'
 import { runMigrations } from '../../services/database-migration-runner'
 import { APP_MIGRATIONS } from '../../services/database-migrations'
@@ -84,6 +86,7 @@ function makeRuntime(filename: string) {
   return ManagedRuntime.make(
     Layer.mergeAll(
       SqliteLinkedChangeRequestRepositoryLive,
+      SqliteLinkedIssueRepositoryLive,
       SqliteChangeRequestWatchRepositoryLive,
     ).pipe(
       Layer.provide(counted),
@@ -97,7 +100,10 @@ export function runLinks<A, E>(
   effect: Effect.Effect<
     A,
     E,
-    LinkedChangeRequestRepository | ChangeRequestWatchRepository | SqlClient.SqlClient
+    | LinkedChangeRequestRepository
+    | LinkedIssueRepository
+    | ChangeRequestWatchRepository
+    | SqlClient.SqlClient
   >,
 ) {
   if (!state.runtime) throw new Error('The link database is not open.')

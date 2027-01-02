@@ -136,6 +136,7 @@ const SAMPLE_LINKED_ISSUE: LinkedIssue = {
   },
   source: 'person',
   linkedAt: 1_000,
+  watch: null,
   snapshot: {
     title: 'Improve sidebar issue links',
     state: 'open',

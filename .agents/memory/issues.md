@@ -33,9 +33,10 @@ Load when touching issue tracker drivers, `session_issue_links`, Local Session r
 ## Agent tools (`issue_*`)
 
 - Registered on demand under `src/main/adapters/pi/issue-tools/` and loaded lazily inside `pull-request-tools-module.js` (excluded from chats alongside `pull_request_*`).
-- Seven tools with strict flat TypeBox schemas (`additionalProperties: false`): `issue_list`, `issue_read`, `issue_create` (auto-links to the Session), `issue_comment`, `issue_update`, `issue_link`, `issue_unlink`.
+- Seven tools (plus `issue_watch` below) with strict flat TypeBox schemas (`additionalProperties: false`): `issue_list`, `issue_read`, `issue_create` (auto-links to the Session), `issue_comment`, `issue_update`, `issue_link`, `issue_unlink`.
 - `issue_update` checks authorization per mutated grant (`edit`, `labels`, `assignees`, `close`/`reopen`) before executing any write, and previews every changed field so a `close` grant cannot silently cover edits, labels, or assignees. `issue_create` previews title, labels, assignees, and body.
 - `ISSUE_REQUESTER_ID` (`openwaggle:issues`) is handled alongside `PULL_REQUEST_REQUESTER_ID` in `agent-authorization-labels.ts`, `pull-request-authorization.ts`, `agent-authorization-request.ts`, and `agent-authorization-grants.ts`: approvals show `"Change an issue"` / resource labels, and standing grants are stored on this machine only (ADR 0101), never in `.openwaggle/settings.json`.
+- `issue_watch` (start, stop, list) is registered with the rest and authorized like `pull_request_watch`. It is the agent's way into the Change request watch of an issue; `.agents/memory/change-request-watch.md` holds how the watch reads, wakes and ends. Migration 108 adds `session_issue_watches`; `linked_issues` rows carry `watch`.
 
 ## Renderer linked-issue UI
 

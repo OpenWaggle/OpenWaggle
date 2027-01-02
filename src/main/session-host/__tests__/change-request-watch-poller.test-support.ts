@@ -8,6 +8,7 @@ import {
   insertRun,
   runLinks,
 } from '../../application/__tests__/linked-change-requests.test-support'
+import { startIssueWatch, stopIssueWatch } from '../../application/issue-watch'
 import {
   listSessionChangeRequestWatches,
   startChangeRequestWatch,
@@ -17,6 +18,15 @@ import {
   fakeReads,
   REQUEST_URL,
 } from '../../domain/change-request-watch/__tests__/watch-test-support'
+import {
+  type FakeIssue,
+  fakeIssue,
+  fakeIssueReads,
+  ISSUE_URL,
+} from '../../domain/change-request-watch/__tests__/issue-watch-test-support'
+import { prepareIssueWatchWake } from '../../domain/change-request-watch/issue-watch-message'
+import { readWatchedIssue } from '../../domain/change-request-watch/issue-watch-observation'
+import { advanceIssueWatch } from '../../domain/change-request-watch/issue-watch-progress'
 import { prepareWatchWake } from '../../domain/change-request-watch/watch-message'
 import { readWatchedChangeRequest } from '../../domain/change-request-watch/watch-observation'
 import { advanceWatch, WATCH_POLL_MS } from '../../domain/change-request-watch/watch-progress'
@@ -27,7 +37,14 @@ import {
   createChangeRequestWatchPoller,
 } from '../change-request-watch-poller'
 
-const LOGIC = { readWatchedChangeRequest, advanceWatch, prepareWatchWake }
+const LOGIC = {
+  readWatchedChangeRequest,
+  advanceWatch,
+  prepareWatchWake,
+  readWatchedIssue,
+  advanceIssueWatch,
+  prepareIssueWatchWake,
+}
 
 export const DESKTOP_CALLER = 'gui:local-user'
 
@@ -38,13 +55,14 @@ export const DESKTOP_CALLER = 'gui:local-user'
 type FakeDelivery = ChangeRequestWatchDelivery | 'commits-then-fails'
 
 /** A poller over the test database, a fake host and a clock the test moves. */
-export function pollerHarness(request: FakeRequest) {
+export function pollerHarness(request: FakeRequest, issue: FakeIssue = fakeIssue()) {
   let offset = 0
   /** Each live-events hold a pass asked for: the request's key and how long. */
   const holds: { readonly key: string; readonly ms: number }[] = []
   let answer: FakeDelivery = 'started'
   const wakes: ChangeRequestWatchWake[] = []
   const { reads, calls } = fakeReads(request)
+  const issueReads = fakeIssueReads(issue)
   let loads = 0
   const make = () =>
     createChangeRequestWatchPoller({
@@ -54,6 +72,7 @@ export function pollerHarness(request: FakeRequest) {
         return LOGIC
       },
       reads: () => reads,
+      issueReads: () => issueReads.reads,
       holdLiveEvents: (target, ms) => {
         const { repository } = target
         holds.push({ key: `${repository.owner}/${repository.repository}#${target.number}`, ms })
@@ -90,6 +109,8 @@ export function pollerHarness(request: FakeRequest) {
     holds,
     wakes,
     calls,
+    /** What the poller asked of the fake issue tracker. */
+    issueCalls: issueReads.calls,
     loads: () => loads,
   }
 }
@@ -105,3 +126,9 @@ export const watchClosed = (session: string) =>
 
 export const summaries = (session: string) =>
   runLinks(listSessionChangeRequestWatches(SessionId(session)))
+
+export const watchIssue = (session: string) =>
+  runLinks(startIssueWatch(SessionId(session), { url: ISSUE_URL }, 'agent-tool'))
+
+export const unwatchIssue = (session: string) =>
+  runLinks(stopIssueWatch(SessionId(session), { url: ISSUE_URL }))

@@ -10,6 +10,7 @@ import {
   issueTrackerService,
 } from '../../../../services/source-control/issue-tracker-service-runtime'
 import { OPENWAGGLE_AUTHORIZE_KEY } from '../../agent-kernel/openwaggle-authorize-channel'
+import type { AgentIssueWatches } from '../../../../services/source-control/found-issue-listener'
 import type { IssueToolBackend } from '../issue-tool-authorize'
 import { runIssueTool } from '../issue-tools-api'
 import type { IssueToolName } from '../issue-tools-parameters'
@@ -46,6 +47,8 @@ interface SetupOptions {
   readonly hasUI?: boolean
   readonly approved?: boolean | ((request: AuthorizeRequest) => boolean)
   readonly resolveRemoteRepository?: IssueToolBackend['resolveRemoteRepository']
+  /** The Host's issue watches the tool reaches; none in a process that runs no Host. */
+  readonly issueWatches?: 'absent'
 }
 
 function makeDriver() {
@@ -100,6 +103,15 @@ export function makeIssueToolSetup(options: SetupOptions = {}) {
     link: fromPartial({ key: 'issue:github.com/acme/widgets#43' }),
   }))
   const unlinkIssue = vi.fn(async () => ({ status: 'unlinked' as const }))
+  const watches = {
+    start: vi.fn<AgentIssueWatches['start']>(async () => ({
+      status: 'started' as const,
+      link: fromPartial({ key: 'issue:github.com/acme/widgets#42' }),
+      watch: { startedBy: 'agent-tool' as const, startedAt: 1_000, lastReadAt: null },
+    })),
+    stop: vi.fn<AgentIssueWatches['stop']>(async () => ({ status: 'stopped' as const })),
+    list: vi.fn<AgentIssueWatches['list']>(async () => []),
+  }
   const driver = makeDriver()
   configureIssueTrackerDrivers([driver])
 
@@ -134,6 +146,7 @@ export function makeIssueToolSetup(options: SetupOptions = {}) {
     issueService: issueTrackerService,
     linkIssue,
     unlinkIssue,
+    issueWatches: () => (options.issueWatches === 'absent' ? null : watches),
   })
   const callTool = (name: IssueToolName, params: unknown) =>
     runIssueTool({
@@ -146,5 +159,5 @@ export function makeIssueToolSetup(options: SetupOptions = {}) {
       backend,
       resolveAuthorizationMode: async () => options.mode ?? 'yolo',
     })
-  return { driver, authorize, linkIssue, unlinkIssue, callTool }
+  return { driver, authorize, linkIssue, unlinkIssue, watches, callTool }
 }

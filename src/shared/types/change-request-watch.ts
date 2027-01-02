@@ -27,3 +27,16 @@ export interface ChangeRequestWatch {
   /** The Host's last read of the request found checks still running on its head. */
   readonly checksRunning: boolean
 }
+
+/**
+ * A Session's watch of one Linked issue (glossary: Change request watch, extended to issues). The
+ * agent wakes when the issue gets a comment, closes or reopens, or its labels or assignees change.
+ * It has no end condition: a close is news, and the watch goes on to hear a reopen.
+ */
+export interface IssueWatch {
+  readonly startedBy: ChangeRequestWatchStarter
+  /** Epoch milliseconds. */
+  readonly startedAt: number
+  /** Epoch milliseconds of the Host's last read of the issue, or null before its first. */
+  readonly lastReadAt: number | null
+}

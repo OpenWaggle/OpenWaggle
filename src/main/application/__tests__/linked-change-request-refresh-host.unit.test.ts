@@ -6,6 +6,7 @@ import * as Effect from 'effect/Effect'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { ChangeRequestDriver } from '../../ports/change-request-driver'
 import type { ChangeRequestWatchRepository } from '../../ports/change-request-watch-repository'
+import type { LinkedIssueRepository } from '../../ports/linked-issue-repository'
 import type { LinkedChangeRequestRepository } from '../../ports/linked-change-request-repository'
 import {
   detail,
@@ -93,7 +94,7 @@ function listOnce() {
   const list: Effect.Effect<
     unknown,
     unknown,
-    LinkedChangeRequestRepository | ChangeRequestWatchRepository
+    LinkedChangeRequestRepository | LinkedIssueRepository | ChangeRequestWatchRepository
   > = dispatchHostUiLinkedChangeRequestOperation('linked-change-requests:list', [SESSION])
   return runLinks(list)
 }

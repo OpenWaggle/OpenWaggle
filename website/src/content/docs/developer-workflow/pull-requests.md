@@ -83,6 +83,8 @@ The message names each failed check with the last lines of its log, and quotes e
 
 In the transcript the message starts with a **Watch** chip showing the request's number and title, so you can tell it from one you typed. If the session is running, has a follow-up waiting, or you last used it from the pi CLI, OpenWaggle keeps the changes and sends them as one message once the session is idle. A watch is not a [scheduled task](/docs/using-openwaggle/scheduled-tasks) and does not appear among them.
 
+An issue has the same kind of watch, through the agent's `issue_watch` tool or the **Watch** button on the [Issues tab](/docs/using-openwaggle/pull-requests-page#issues). It reads the issue every 2 minutes and sends the session a message for a new comment, a close or reopen, and a change of labels or assignees. It quotes comments the same way and keeps running when the issue closes.
+
 A watch stops by itself:
 
 - after its message about the merge or close,

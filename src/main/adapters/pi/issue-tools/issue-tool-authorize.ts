@@ -7,6 +7,7 @@ import type {
   LinkedIssueTarget,
   UnlinkIssueResult,
 } from '@shared/types/linked-issue'
+import type { AgentIssueWatches } from '../../../services/source-control/found-issue-listener'
 import type { LazyIssueTrackerService } from '../../../services/source-control/issue-tracker-service-runtime'
 import { getOpenWaggleAuthorize } from '../agent-kernel/openwaggle-authorize-channel'
 import type { PullRequestToolBackend } from '../pull-request-tools/pull-request-tool-context'
@@ -19,6 +20,8 @@ const ISSUE_CAPABILITY = 'actions.execute'
 
 export interface IssueToolBackend extends PullRequestToolBackend {
   readonly issueService: () => LazyIssueTrackerService
+  /** The Session Host's watches of issues, or null in a process that runs none. */
+  readonly issueWatches: () => AgentIssueWatches | null
   readonly linkIssue: (
     sessionId: string,
     target: LinkedIssueTarget,

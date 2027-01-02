@@ -90,7 +90,11 @@ export function createWatchLiveEvents(holdLiveEvents: HoldLiveEvents | undefined
     if (holdLiveEvents === undefined && changed.size === 0) return { changed, ready: [] }
     const repository = yield* ChangeRequestWatchRepository
     const ready: StoredChangeRequestWatch[] = []
-    for (const group of groupByRequest(yield* repository.listReading()).values()) {
+    // Only a request's host has live events; an issue tracker's watches are polled.
+    const reading = (yield* repository.listReading()).filter(
+      (watch) => watch.kind === 'change-request',
+    )
+    for (const group of groupByRequest(reading).values()) {
       const request = group[0] === undefined ? null : readTarget(group[0])
       if (request === null) continue
       holdLiveEvents?.(request, holdMs)

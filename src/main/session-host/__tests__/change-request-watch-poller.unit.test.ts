@@ -114,6 +114,7 @@ describe('Change request watches', () => {
       Effect.gen(function* () {
         const repository = yield* ChangeRequestWatchRepository
         yield* repository.beginDelivery({
+          kind: 'change-request',
           sessionId: SessionId('other'),
           key: watch?.key ?? '',
           idempotencyKey: 'change-request-watch:other:lost',

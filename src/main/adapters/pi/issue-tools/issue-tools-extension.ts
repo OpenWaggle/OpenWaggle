@@ -5,7 +5,10 @@ import type { TSchema } from 'typebox'
 import { runHostEffect } from '../../../application/host-effect-runner'
 import { unlinkIssue } from '../../../application/linked-issues'
 import type { SessionWorkspaceResourceRepositoryShape } from '../../../ports/session-workspace-resource-repository'
-import { linkAgentCreatedIssue } from '../../../services/source-control/found-issue-listener'
+import {
+  agentIssueWatches,
+  linkAgentCreatedIssue,
+} from '../../../services/source-control/found-issue-listener'
 import { issueTrackerService } from '../../../services/source-control/issue-tracker-service-runtime'
 import { onDemandToolRegistration } from '../openwaggle-on-demand-tools'
 import type { PullRequestToolOutput } from '../pull-request-tools/pull-request-tool-context'
@@ -21,6 +24,7 @@ import { ISSUE_TOOLS } from './issue-tools-parameters'
 export const LIVE_ISSUE_TOOL_BACKEND: IssueToolBackend = {
   ...LIVE_PULL_REQUEST_TOOL_BACKEND,
   issueService: issueTrackerService,
+  issueWatches: agentIssueWatches,
   linkIssue: linkAgentCreatedIssue,
   unlinkIssue: async (sessionId, target) => {
     const exit = await runHostEffect(unlinkIssue(SessionId(sessionId), target)).catch(() => null)

@@ -3,7 +3,7 @@
 Git in OpenWaggle: worktree birth and branch tracking, stashes, serialized Git mutations,
 WorkingPath versus RepositoryPath, and change-request creation from the Session Summary.
 Settings > Worktrees is in `settings-worktrees.md`; Provider credentials, the change-request
-service, the agent's pull request tools and the watch are in `source-control.md`.
+service and the agent's pull request tools are in `source-control.md`, the watch in `change-request-watch.md`.
 Load when touching `src/main/adapters/git/`, `services/git/`, `features/git` or worktree
 lifecycle code.
 

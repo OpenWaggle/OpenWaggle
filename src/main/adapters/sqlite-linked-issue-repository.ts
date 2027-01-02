@@ -23,9 +23,19 @@ import {
   snapshotNeedsWrite,
   storedSnapshot,
 } from './sqlite-linked-issue-rows'
+import { ISSUE_LINK_COLUMNS, ISSUE_WATCH_SUMMARY_COLUMNS } from './sqlite-issue-watch-columns'
 import { decodeSqlRows } from './sqlite-row-schema'
 
 const TABLE = 'session_issue_links'
+
+/** Every read of a link carries its watch, as a change request's does (glossary: Change request watch). */
+const LINK_WITH_WATCH_COLUMNS = [
+  ...ISSUE_LINK_COLUMNS.map((column) => `link.${column}`),
+  ISSUE_WATCH_SUMMARY_COLUMNS,
+].join(', ')
+const LINK_WITH_WATCH = `session_issue_links AS link
+  LEFT JOIN session_issue_watches AS watch
+    ON watch.session_id = link.session_id AND watch.issue_key = link.issue_key`
 
 function repositoryError(operation: string) {
   return (cause: unknown) => new SessionControlRepositoryError({ operation, cause })
@@ -33,13 +43,13 @@ function repositoryError(operation: string) {
 
 function makeIssueLinkQueries(sql: SqlClient.SqlClient) {
   const decodeRows = decodeSqlRows(issueLinkRowSchema, TABLE)
+  const linkColumns = sql.literal(LINK_WITH_WATCH_COLUMNS)
+  const linkWithWatch = sql.literal(LINK_WITH_WATCH)
 
   const findRow = (sessionId: string, key: string) =>
     sql`
-      SELECT session_id, issue_key, tracker, host, owner, repository, number, url, source,
-        linked_at, dismissed_at, snapshot_json
-      FROM session_issue_links
-      WHERE session_id = ${sessionId} AND issue_key = ${key}
+      SELECT ${linkColumns} FROM ${linkWithWatch}
+      WHERE link.session_id = ${sessionId} AND link.issue_key = ${key}
     `.pipe(Effect.flatMap(decodeRows))
 
   const activeCount = (sessionId: string) =>
@@ -75,21 +85,17 @@ function makeIssueLinkQueries(sql: SqlClient.SqlClient) {
             ORDER BY session.updated_at DESC, link.session_id ASC
             LIMIT ${LINKED_ISSUE_SUMMARY_MAX_SESSIONS + 1}
           )
-          SELECT link.session_id, link.issue_key, link.tracker, link.host, link.owner,
-            link.repository, link.number, link.url, link.source, link.linked_at,
-            link.dismissed_at, link.snapshot_json
-          FROM session_issue_links AS link
+          SELECT ${linkColumns}
+          FROM ${linkWithWatch}
           JOIN recent ON recent.session_id = link.session_id
           WHERE link.dismissed_at IS NULL
           ORDER BY recent.updated_at DESC, link.session_id ASC, link.linked_at ASC,
             link.issue_key ASC
         `
       : sql`
-          SELECT session_id, issue_key, tracker, host, owner, repository, number, url, source,
-            linked_at, dismissed_at, snapshot_json
-          FROM session_issue_links
-          WHERE dismissed_at IS NULL AND session_id IN ${sql.in([...sessionIds])}
-          ORDER BY session_id ASC, linked_at ASC, issue_key ASC
+          SELECT ${linkColumns} FROM ${linkWithWatch}
+          WHERE link.dismissed_at IS NULL AND link.session_id IN ${sql.in([...sessionIds])}
+          ORDER BY link.session_id ASC, link.linked_at ASC, link.issue_key ASC
         `
     ).pipe(Effect.flatMap(decodeRows), Effect.map(linksOf))
 
@@ -197,16 +203,25 @@ function makeRepository(sql: SqlClient.SqlClient) {
   return LinkedIssueRepository.of({
     upsert: (input) =>
       sql.withTransaction(upsert(input)).pipe(Effect.mapError(repositoryError('link-issue'))),
+    // An unlinked issue is no longer the Session's work, so its watch ends with the link.
     dismiss: (input) =>
-      sql`
-        UPDATE session_issue_links SET dismissed_at = ${input.now}
-        WHERE session_id = ${input.sessionId} AND issue_key = ${input.key}
-          AND dismissed_at IS NULL
-        RETURNING issue_key
-      `.pipe(
-        Effect.map((rows) => rows.length > 0),
-        Effect.mapError(repositoryError('unlink-issue')),
-      ),
+      sql
+        .withTransaction(
+          Effect.gen(function* () {
+            const rows = yield* sql`
+              UPDATE session_issue_links SET dismissed_at = ${input.now}
+              WHERE session_id = ${input.sessionId} AND issue_key = ${input.key}
+                AND dismissed_at IS NULL
+              RETURNING issue_key
+            `
+            yield* sql`
+              DELETE FROM session_issue_watches
+              WHERE session_id = ${input.sessionId} AND issue_key = ${input.key}
+            `
+            return rows.length > 0
+          }),
+        )
+        .pipe(Effect.mapError(repositoryError('unlink-issue'))),
     listForSession: (sessionId) =>
       queries.list([sessionId]).pipe(Effect.mapError(repositoryError('list-session-issue-links'))),
     listForSessions: (sessionIds) =>

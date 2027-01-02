@@ -11,6 +11,7 @@ import {
   statusLine,
   waitingSection,
 } from './watch-message-sections'
+import { type Budget, bytes, commentsSection, createBudget, plural } from './watch-message-budget'
 import { watchPlaybook } from './watch-playbook'
 import { failedChecksCap } from './watch-stuck-checks'
 import { oneLine, quoted } from './watch-text'
@@ -61,12 +62,6 @@ export interface WatchWake {
   readonly ends: boolean
 }
 
-const encoder = new TextEncoder()
-
-function bytes(text: string) {
-  return encoder.encode(text).length
-}
-
 function named(request: WatchWakeRequest) {
   const sign = request.provider === 'gitlab' ? '!' : '#'
   const reference = request.number === null ? '' : ` ${sign}${request.number}`
@@ -83,30 +78,6 @@ function fenced(text: string) {
   const fence = '`'.repeat(Math.max(MIN_FENCE, longest + 1))
   return `${fence}\n${text.replace(/\s+$/u, '')}\n${fence}`
 }
-
-function plural(count: number, what: string) {
-  return `${count} ${what}${count === 1 ? '' : 's'}`
-}
-
-/** A budget of bytes the sections draw from; it remembers what it had to leave out. */
-function createBudget(limit: number) {
-  let left = limit
-  const cuts: string[] = []
-  return {
-    left: () => left,
-    take: (text: string) => {
-      const size = bytes(text)
-      if (size > left) return false
-      left -= size
-      return true
-    },
-    cut: (what: string) => {
-      cuts.push(what)
-    },
-    cuts: () => cuts,
-  }
-}
-type Budget = ReturnType<typeof createBudget>
 
 /** The last characters of a log that fit in `maxBytes`, on a line boundary when it can. */
 function logTail(log: string, maxBytes: number) {
@@ -184,37 +155,6 @@ function commentEntry(comment: CommentChange) {
   }
 }
 
-function commentsSection(
-  comments: readonly CommentChange[],
-  omitted: number,
-  budget: Budget,
-  request: WatchWakeRequest,
-) {
-  if (comments.length === 0) return null
-  const heading = '## New comments and reviews'
-  if (!budget.take(`${heading}\n\n`)) return null
-  const lines: string[] = []
-  let left = omitted
-  let shortened = 0
-  for (const comment of comments) {
-    const entry = commentEntry(comment)
-    if (!budget.take(`${entry.text}\n`)) {
-      left += 1
-      continue
-    }
-    if (entry.cut) shortened += 1
-    lines.push(entry.text)
-  }
-  if (shortened > 0) budget.cut(`${plural(shortened, 'long comment')} shortened`)
-  if (left > 0) {
-    budget.cut(plural(left, 'comment'))
-    lines.push(
-      `- ${left} more comment${left === 1 ? '' : 's'}: read ${left === 1 ? 'it' : 'them'} on ${request.url} or with pull_request_read.`,
-    )
-  }
-  return `${heading}\n\n${lines.join('\n')}`
-}
-
 /**
  * The wake for a watch's pending changes, or null when there are none. The message holds every
  * section that fits, most urgent first, and ends with what to do and the watch's state.
@@ -258,7 +198,17 @@ export function prepareWatchWake(input: WatchWakeInput) {
   add(waitingSection(changes))
   add(noChecksSection(changes))
   const comments = changes.filter((change) => change.kind === 'comment')
-  const commentSection = commentsSection(comments, pending.omittedComments, budget, input.request)
+  const commentSection = commentsSection(
+    comments,
+    pending.omittedComments,
+    budget,
+    {
+      heading: '## New comments and reviews',
+      url: input.request.url,
+      readTool: 'pull_request_read',
+    },
+    commentEntry,
+  )
   if (commentSection !== null) sections.push(commentSection)
   const cuts = budget.cuts()
   const cutNote =

@@ -12,6 +12,7 @@ import {
   withMigrationDatabase,
 } from '../../services/__tests__/database-migrations.test-harness'
 import { ISSUE_LINK_MIGRATION } from '../../services/issue-link-migration'
+import { ISSUE_WATCH_MIGRATION } from '../../services/issue-watch-migration'
 import { SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID } from '../../services/session-host-schema-identity'
 import { SqliteLinkedIssueRepositoryLive } from '../sqlite-linked-issue-repository'
 import { copySessionIssueLinks } from '../sqlite-session-issue-link-copy'
@@ -26,10 +27,10 @@ afterEach(async () => {
   await fs.rm(tmpRoot, { recursive: true, force: true })
 })
 
-describe('Migration 107 and SqliteLinkedIssueRepository', () => {
+describe('Migrations 107 and 108 and SqliteLinkedIssueRepository', () => {
   it('supports linking, snapshot updates, dismissal, fork copy, and reverse session lookup', async () => {
     expect(ISSUE_LINK_MIGRATION.id).toBe(107)
-    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(107)
+    expect(SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID).toBe(108)
 
     const identity = parseIssueUrl('https://github.com/acme/widgets/issues/42')
     if (!identity) throw new Error('Expected issue identity.')
@@ -37,7 +38,7 @@ describe('Migration 107 and SqliteLinkedIssueRepository', () => {
 
     await withMigrationDatabase(tmpRoot, (sql) =>
       Effect.gen(function* () {
-        yield* applyMigrations(sql, ISSUE_LINK_MIGRATION.id)
+        yield* applyMigrations(sql, ISSUE_WATCH_MIGRATION.id)
         yield* sql.unsafe('PRAGMA foreign_keys = ON')
         yield* insertSession(sql, 'session-1')
         yield* insertSession(sql, 'session-2')

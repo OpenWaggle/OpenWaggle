@@ -1,5 +1,6 @@
 import { SESSION_CHANGE_REQUEST_LINK_SCHEMA_STATEMENTS } from './session-host-change-request-link-schema'
 import { SESSION_ISSUE_LINK_SCHEMA_STATEMENTS } from './session-host-issue-link-schema'
+import { SESSION_ISSUE_WATCH_SCHEMA_STATEMENTS } from './session-host-issue-watch-schema'
 import { CHANGE_REQUEST_REVIEW_DRAFT_SCHEMA_STATEMENTS } from './session-host-change-request-review-draft-schema'
 import { SESSION_CHANGE_REQUEST_WATCH_SCHEMA_STATEMENTS } from './session-host-change-request-watch-schema'
 import { CURRENT_SESSION_LINEAGE_SCHEMA_STATEMENTS } from './database-session-lineage-schema'
@@ -62,6 +63,7 @@ export const SESSION_CONTROL_TARGET_SCHEMA_STATEMENTS = [
   ...SESSION_PROJECT_MOVE_SCHEMA_STATEMENTS,
   ...SESSION_CHANGE_REQUEST_LINK_SCHEMA_STATEMENTS,
   ...SESSION_ISSUE_LINK_SCHEMA_STATEMENTS,
+  ...SESSION_ISSUE_WATCH_SCHEMA_STATEMENTS,
   ...SESSION_CHANGE_REQUEST_WATCH_SCHEMA_STATEMENTS,
   ...CHANGE_REQUEST_REVIEW_DRAFT_SCHEMA_STATEMENTS,
   `

@@ -64,9 +64,10 @@ export const PARALLEL_WAGGLE_GROUP_CEILING_MIGRATION_ID = 104
 export const CHANGE_REQUEST_REVIEW_DRAFT_MIGRATION_ID = 105
 export const TANSTACK_SOURCE_REQUEST_KEY_MIGRATION_ID = 106
 export const ISSUE_LINK_MIGRATION_ID = 107
+export const ISSUE_WATCH_MIGRATION_ID = 108
 export const SESSION_HOST_FRESH_REVISION = 'fresh-v16'
 export const SESSION_HOST_CUTOVER_REVISION = 'session-host-v2'
 
 // Older binaries must fail closed when a newer migration has touched the target.
 // Newer binaries may still open the baseline and apply their remaining migrations.
-export const SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID = ISSUE_LINK_MIGRATION_ID
+export const SESSION_HOST_SUPPORTED_MAX_MIGRATION_ID = ISSUE_WATCH_MIGRATION_ID

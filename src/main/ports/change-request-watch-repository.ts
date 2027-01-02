@@ -3,19 +3,40 @@ import type {
   ChangeRequestWatch,
   ChangeRequestWatchStarter,
   ChangeRequestWatchUntil,
+  IssueWatch,
 } from '@shared/types/change-request-watch'
 import type { LinkedChangeRequestIdentity } from '@shared/types/linked-change-request'
 import * as Context from 'effect/Context'
 import type * as Effect from 'effect/Effect'
 import type { SessionControlRepositoryError } from '../errors'
 
-/** A watch as the Host keeps it: its summary, where it got to, and its request. */
-export interface StoredChangeRequestWatch {
+/**
+ * What a watch follows: a Linked change request (`session_change_request_watches`) or a Linked
+ * issue (`session_issue_watches`). One poller serves both; each kind keeps its own table, since a
+ * watch goes with the link it belongs to.
+ */
+export type WatchTargetKind = 'change-request' | 'issue'
+
+/** Where a watch is kept: its Session, its link's key and the kind of link. */
+export interface WatchAddress {
   readonly sessionId: SessionId
   readonly key: string
+  readonly kind: WatchTargetKind
+}
+
+/** A watch as the Host keeps it: its summary, where it got to, and its request or issue. */
+export interface StoredChangeRequestWatch {
+  readonly kind: WatchTargetKind
+  readonly sessionId: SessionId
+  readonly key: string
+  /**
+   * An issue's identity reads as a request's: the tracker is the provider, which a watch accepts
+   * for GitHub, GitLab and TanStack Source only.
+   */
   readonly identity: LinkedChangeRequestIdentity
-  /** The request's title from its link's snapshot, for the wake's transcript row. */
+  /** The request's or issue's title from its link's snapshot, for the wake's transcript row. */
   readonly title: string | null
+  /** An issue's watch reads as `until: 'closed'` with no checks running. */
   readonly watch: ChangeRequestWatch
   /** Read and written only by the watch's own code (`domain/change-request-watch/`). */
   readonly stateJson: string | null
@@ -33,6 +54,11 @@ export interface StoredChangeRequestWatch {
 export interface ChangeRequestWatchUpsertOutcome {
   readonly status: 'started' | 'updated' | 'unchanged'
   readonly watch: ChangeRequestWatch
+}
+
+export interface IssueWatchUpsertOutcome {
+  readonly status: 'started' | 'unchanged'
+  readonly watch: IssueWatch
 }
 
 /** What one read of the request made of a watch. */
@@ -68,10 +94,14 @@ export interface ChangeRequestWatchRepositoryShape {
     readonly startedBy: ChangeRequestWatchStarter
     readonly now: number
   }) => Effect.Effect<ChangeRequestWatchUpsertOutcome | null, SessionControlRepositoryError>
-  readonly remove: (input: {
+  /** Starts a watch on a linked issue; the same one again changes nothing. */
+  readonly upsertIssue: (input: {
     readonly sessionId: SessionId
     readonly key: string
-  }) => Effect.Effect<boolean, SessionControlRepositoryError>
+    readonly startedBy: ChangeRequestWatchStarter
+    readonly now: number
+  }) => Effect.Effect<IssueWatchUpsertOutcome | null, SessionControlRepositoryError>
+  readonly remove: (input: WatchAddress) => Effect.Effect<boolean, SessionControlRepositoryError>
   readonly listForSession: (
     sessionId: SessionId,
   ) => Effect.Effect<readonly StoredChangeRequestWatch[], SessionControlRepositoryError>
@@ -90,16 +120,19 @@ export interface ChangeRequestWatchRepositoryShape {
     readonly StoredChangeRequestWatch[],
     SessionControlRepositoryError
   >
-  /** Records a read; answers whether the watch's summary changed (checks started or stopped). */
+  /**
+   * Records a read; answers whether the watch's summary changed (checks started or stopped, or,
+   * for an issue, it was read for the first time).
+   */
   readonly saveRead: (
-    sessionId: SessionId,
-    key: string,
+    address: WatchAddress,
     progress: ChangeRequestWatchReadProgress,
   ) => Effect.Effect<boolean, SessionControlRepositoryError>
   /** Notes a wake about to start, and names its watch for the Run's transcript row. */
   readonly beginDelivery: (input: {
     readonly sessionId: SessionId
     readonly key: string
+    readonly kind: WatchTargetKind
     readonly idempotencyKey: string
     readonly originJson: string
     readonly now: number
@@ -118,6 +151,7 @@ export interface ChangeRequestWatchRepositoryShape {
   readonly finishDelivery: (input: {
     readonly sessionId: SessionId
     readonly key: string
+    readonly kind: WatchTargetKind
     readonly idempotencyKey: string
     readonly started: boolean
     readonly commentOnlyWakes: number

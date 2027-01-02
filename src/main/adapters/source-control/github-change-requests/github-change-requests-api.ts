@@ -296,7 +296,11 @@ export function createCliSourceControlProvider(
 /*
  * A Change request watch's reading, diffing and message writing load with the service they read
  * through, on first use; the Session Host's poller keeps only the due check and the persistence.
+ * The watch of an issue rides along (`issue-watch-*.ts`).
  */
 export { prepareWatchWake } from '../../../domain/change-request-watch/watch-message'
 export { readWatchedChangeRequest } from '../../../domain/change-request-watch/watch-observation'
 export { advanceWatch } from '../../../domain/change-request-watch/watch-progress'
+export { prepareIssueWatchWake } from '../../../domain/change-request-watch/issue-watch-message'
+export { readWatchedIssue } from '../../../domain/change-request-watch/issue-watch-observation'
+export { advanceIssueWatch } from '../../../domain/change-request-watch/issue-watch-progress'
