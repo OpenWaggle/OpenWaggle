@@ -34,7 +34,7 @@
       "quantum": 65536
     },
     "main.startup.host-node.bytes": {
-      "value": 9895936,
+      "value": 9961472,
       "quantum": 65536
     },
     "main.startup.cli-node.bytes": {
@@ -58,7 +58,7 @@
       "quantum": 65536
     },
     "main.startup.modules": {
-      "value": 5488,
+      "value": 5504,
       "quantum": 16
     },
     "main.startup.package-modules": {
@@ -98,11 +98,11 @@
       "quantum": 1024
     },
     "renderer.assets.files": {
-      "value": 576,
+      "value": 580,
       "quantum": 4
     },
     "renderer.assets.bytes": {
-      "value": 22085632,
+      "value": 22151168,
       "quantum": 65536
     },
     "renderer.chat-ready.requests": {
