@@ -12,6 +12,7 @@ import { Popover } from '@/shared/ui/Popover'
 import { openWorkspaceWebLink } from '@/shell/open-workspace-web-link'
 import { useUIStore } from '@/shell/ui-store'
 import { httpsUrlOrNull, trackerDisplayName } from '../lib/issue-presentation'
+import { IssueDetailWatch } from './IssueDetailWatch'
 import { IssueStateAction } from './IssueDetailMetadata'
 import { IssueWorkOnButton } from './IssueWorkOnButton'
 
@@ -105,6 +106,7 @@ function IssueMoreActions({ page }: { readonly page: IssuePageDetail }) {
  */
 export function IssueDetailActions({
   page,
+  linked,
 }: {
   readonly page: IssuePageDetail
   readonly linked: readonly IssueLinkedSession[]
@@ -129,6 +131,7 @@ export function IssueDetailActions({
     <div className="mt-2.5 flex flex-wrap items-start gap-1.5">
       <IssueWorkOnButton page={page} onNotice={setNotice} />
       <IssueStateAction page={page} />
+      <IssueDetailWatch url={detail.url} linked={linked} />
       <Button
         variant="secondary"
         size="xs"

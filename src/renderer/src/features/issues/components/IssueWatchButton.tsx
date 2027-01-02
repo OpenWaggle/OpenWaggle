@@ -33,7 +33,7 @@ export function IssueWatchButton({
   return (
     <Button
       variant="secondary"
-      size="sm"
+      size="xs"
       title={pending ? undefined : text.title}
       aria-busy={pending ? true : undefined}
       aria-disabled={pending ? true : undefined}

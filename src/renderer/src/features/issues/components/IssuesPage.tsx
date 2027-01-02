@@ -36,6 +36,15 @@ function NoIssueOpen() {
   )
 }
 
+/** The list's column at each layout, as the design's windows size it; the narrow page has one pane. */
+const LIST_WIDTH = {
+  narrow: '',
+  tight: 'w-56',
+  compact: 'w-72',
+  beside: 'w-85',
+  wide: 'w-96',
+} as const
+
 /**
  * The Issues page (#702 stories 63-66): master-detail split layout with narrow drill-in, view tabs,
  * state switcher, saved views, capability-gated filters, full issue detail, and Create Issue with
@@ -90,10 +99,7 @@ export function IssuesPage() {
         className={cn(
           'flex min-h-0 min-w-0 flex-col',
           narrow ? 'flex-1' : 'shrink-0 border-r border-border',
-          layout === 'tight' && 'w-56',
-          layout === 'compact' && 'w-72',
-          layout === 'beside' && 'w-85',
-          layout === 'wide' && 'w-96',
+          LIST_WIDTH[layout],
         )}
       >
         <IssuesViewTabs hosts={list.result?.hosts ?? []} idPrefix={idPrefix} />
