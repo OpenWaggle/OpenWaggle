@@ -70,4 +70,25 @@ describe('WorkspaceTreePanel', () => {
 
     expect(rail).toHaveAccessibleName(/140 pixels/)
   })
+
+  it('supports left-side docking for changed-file navigators', () => {
+    render(
+      <div className="flex">
+        <WorkspaceTreePanel open side="left">
+          <div>Changed files</div>
+        </WorkspaceTreePanel>
+        <main data-testid="primary-content">Diff</main>
+      </div>,
+    )
+
+    const navigator = screen.getByRole('complementary', { name: 'Workspace navigator' })
+    const primary = screen.getByTestId('primary-content')
+    expect(navigator.nextElementSibling).toBe(primary)
+    expect(navigator).toHaveClass('border-r')
+
+    const rail = screen.getByRole('button', { name: /Resize workspace navigator/ })
+    // ArrowRight widens when docked on the left.
+    fireEvent.keyDown(rail, { key: 'ArrowRight' })
+    expect(rail).toHaveAccessibleName(/236 pixels/)
+  })
 })

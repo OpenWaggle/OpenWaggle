@@ -36,10 +36,10 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
  * added background repository cloning without `source-control:repository-publish`.
  */
 describe('Local Session repository publish revision (46)', () => {
-  it('is the current revision, the only one supported, and advertises its capability', () => {
+  it('is supported through the current revision, and advertises its capability', () => {
     expect(LOCAL_SESSION_REPOSITORY_PUBLISH_REVISION).toBe(46)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(46)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([46])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(47)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([47])
     expect(LOCAL_SESSION_REVISION_45_CAPABILITIES).not.toContain('host-ui:repository-publish-v1')
     expect(LOCAL_SESSION_REVISION_46_CAPABILITIES.at(-1)).toBe('host-ui:repository-publish-v1')
   })
@@ -63,7 +63,7 @@ describe('Local Session repository publish revision (46)', () => {
       46,
     )
     expect(requiredLocalSessionCommandRevision(command)).toBe(46)
-    expect(supportedRevisionsForCommand(command)).toEqual([46])
+    expect(supportedRevisionsForCommand(command)).toEqual([47])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 45)).toThrow(/revision 46/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 46)).toEqual(command)
   })
@@ -79,6 +79,6 @@ describe('Local Session repository publish revision (46)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [46] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [47] })
   })
 })

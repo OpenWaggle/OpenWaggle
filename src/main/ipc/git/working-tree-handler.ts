@@ -1,6 +1,11 @@
 import { decodeUnknownOrThrow, Schema } from '@shared/schema'
+import { gitWorkingTreeMutatePayloadSchema } from '@shared/schemas/git-requests'
 import { WorkingPath } from '@shared/types/brand'
-import type { GitRevertAllCandidate, GitWorkingTreeMutationResult } from '@shared/types/git'
+import type {
+  GitRevertAllCandidate,
+  GitWorkingTreeMutatePayload,
+  GitWorkingTreeMutationResult,
+} from '@shared/types/git'
 import * as Effect from 'effect/Effect'
 import { GuiSessionCommandNotAttachedError } from '../../application/gui-session-command'
 import { invokeConfiguredHostUi } from '../../application/gui-session-command-router'
@@ -93,6 +98,48 @@ function revertWorkingTreeEffect(event: IpcInvocation, rawPath: unknown) {
   })
 }
 
+async function confirmRevertItem(event: IpcInvocation, payload: GitWorkingTreeMutatePayload) {
+  const isFile = payload.action === 'revert-file'
+  const dialogOptions = {
+    type: 'warning',
+    buttons: ['Cancel', 'Confirm'],
+    defaultId: 0,
+    cancelId: 0,
+    message: isFile ? `Revert ${payload.filePath}?` : `Revert change in ${payload.filePath}?`,
+    detail: isFile
+      ? 'This discards local changes to this file and cannot be undone.'
+      : 'This discards the selected change in this file and cannot be undone.',
+  } satisfies MessageBoxRequest
+  const confirmation = await showMessageBox(
+    browserWindowFromWebContents(event.sender),
+    dialogOptions,
+  )
+  return confirmation.response === 1
+}
+
+function mutateWorkingTreeEffect(event: IpcInvocation, rawPath: unknown, rawPayload: unknown) {
+  return Effect.gen(function* () {
+    const workingPath = WorkingPath(decodeUnknownOrThrow(workingPathSchema, rawPath))
+    const payload = decodeUnknownOrThrow(gitWorkingTreeMutatePayloadSchema, rawPayload)
+    if (payload.action === 'revert-file' || payload.action === 'revert-hunk') {
+      const confirmed = yield* Effect.promise(() => confirmRevertItem(event, payload))
+      if (!confirmed) {
+        return {
+          ok: false,
+          code: 'cancelled',
+          message: 'Revert cancelled.',
+        } satisfies GitWorkingTreeMutationResult
+      }
+    }
+    const remoteResult = yield* Effect.promise(() =>
+      invokeConfiguredHostUi('git:working-tree:mutate', [workingPath, payload]),
+    )
+    if (!remoteResult.handled) return yield* Effect.fail(new GuiSessionCommandNotAttachedError())
+    broadcastGitWorkingTreeChanged(workingPath)
+    return new RelayedHostResult(remoteResult.result)
+  })
+}
+
 export function registerGitWorkingTreeHandlers() {
   hostHandle('git:working-tree:stage-all', {
     // Staging changed the tree whatever the answer, as before: every window re-reads it.
@@ -100,4 +147,5 @@ export function registerGitWorkingTreeHandlers() {
       Effect.sync(() => broadcastGitWorkingTreeChanged(workingPath)),
   })
   relayingHandle('git:working-tree:revert-all', revertWorkingTreeEffect)
+  relayingHandle('git:working-tree:mutate', mutateWorkingTreeEffect)
 }

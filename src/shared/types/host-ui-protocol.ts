@@ -10,6 +10,7 @@ import { HOST_UI_REVISION_41_REQUIRED_CHANNELS } from './host-ui-revision-41'
 import { HOST_UI_REVISION_42_REQUIRED_CHANNELS } from './host-ui-revision-42'
 import { HOST_UI_REVISION_43_REQUIRED_CHANNELS } from './host-ui-revision-43'
 import { HOST_UI_REVISION_44_REQUIRED_CHANNELS } from './host-ui-revision-44'
+import { HOST_UI_REVISION_47_REQUIRED_CHANNELS } from './host-ui-machine-channels/git'
 import type { IpcInvokeChannel } from './ipc'
 
 export {
@@ -29,11 +30,7 @@ export { HOST_UI_REVISION_40_REQUIRED_CHANNELS } from './host-ui-revision-40'
 export { HOST_UI_REVISION_42_REQUIRED_CHANNELS } from './host-ui-revision-42'
 
 export const HOST_UI_CONTRACT_VERSION = 1 as const
-/**
- * Chats ship with revision 33: creating a Session with no project, reading the Chat folder a
- * Session owns before deleting it, counting the Chat folders several Sessions own before deleting
- * them, listing a Chat folder's files for the header, and moving a Chat to a project (ADR 0076).
- */
+/** Chats ship with revision 33: creating, reading and counting Chat folders, and moving a Chat (ADR 0076). */
 export const HOST_UI_REVISION_33_REQUIRED_CHANNELS = [
   'sessions:create-chat',
   'sessions:chat-folder-contents',
@@ -219,6 +216,7 @@ export const HOST_BACKED_MCP_GUI_CHANNELS = [
  * Adding a channel is a protocol change and must be reviewed alongside its Host dispatcher.
  */
 export const HOST_BACKED_GUI_CHANNELS = [
+  ...HOST_UI_REVISION_47_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_44_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_43_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_42_REQUIRED_CHANNELS,

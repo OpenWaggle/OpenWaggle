@@ -6,59 +6,35 @@ import {
 } from '@headless-tree/core'
 import { AssistiveTreeDescription, useTree } from '@headless-tree/react'
 import type { GitFileDiff } from '@shared/types/git'
-import { ChevronDown, ChevronRight } from 'lucide-react'
-import {
-  type MouseEvent,
-  type UIEvent,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react'
+import { uncheckedFields } from '@shared/utils/object-shape'
+import { type UIEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   buildNavigatorTree,
   NAVIGATOR_ROOT_ID,
   type NavigatorNode,
 } from '@/features/diff-panel/lib/navigator-tree'
-import { cn } from '@/shared/lib/cn'
-import { Button } from '@/shared/ui/Button'
-import { FileChangeBadges } from './FileChangeBadges'
-import {
-  FileModeNote,
-  FileOmissionNote,
-  NO_UNTRACKED_NOTE,
-  UntrackedNote,
-  type UntrackedNoteState,
-} from './FileTreeNotes'
-import { uncheckedFields } from '@shared/utils/object-shape'
+import type { LocalViewedStatus } from '../state/viewed-files-store'
+import type { DiffCardLocalFileHandlers } from './DiffCardHeaderControls'
+import { NO_UNTRACKED_NOTE, UntrackedNote, type UntrackedNoteState } from './FileTreeNotes'
+import { FileTreeRow } from './FileTreeRow'
 
 interface FileTreeProps {
   readonly files: readonly GitFileDiff[]
-  /** Untracked files counted past the listing bound, and whether they could be listed at all. */
   readonly untracked?: UntrackedNoteState
   readonly onFileClick: (path: string) => void
+  readonly viewedStatusOf?: (path: string) => LocalViewedStatus
+  readonly commentCountOf?: (path: string) => number
+  readonly localFileActions?: DiffCardLocalFileHandlers | null
 }
 
 const INDENT_PX = 10
-const ROW_PADDING_PX = 8
 const ROW_HEIGHT_REM = 1.375
 const DEFAULT_ROOT_FONT_SIZE_PX = 16
 const DEFAULT_ROW_HEIGHT_PX = ROW_HEIGHT_REM * DEFAULT_ROOT_FONT_SIZE_PX
 const VIRTUAL_OVERSCAN_ROWS = 6
 const FALLBACK_VIEWPORT_HEIGHT_PX = DEFAULT_ROW_HEIGHT_PX * 12
 
-type ButtonClickHandler = (event: MouseEvent<HTMLButtonElement>) => void
 type ContainerRefCallback = (element: HTMLDivElement | null) => void
-
-/**
- * getProps() from the tree library is loosely typed, so narrow its click handler
- * at the boundary instead of asserting. Without forwarding it, the library's focus
- * and selection handling would be lost.
- */
-function isClickHandler(value: unknown): value is ButtonClickHandler {
-  return typeof value === 'function'
-}
 
 function isContainerRefCallback(value: unknown): value is ContainerRefCallback {
   return typeof value === 'function'
@@ -73,20 +49,6 @@ function currentRowHeight() {
 
 const ROOT_NODE: NavigatorNode = { path: NAVIGATOR_ROOT_ID, name: 'Changed files', isFile: false }
 
-/**
- * Changed-file navigator.
- *
- * Built on @headless-tree so keyboard navigation, focus management, and the
- * ARIA tree semantics come from a maintained implementation rather than being
- * hand-rolled, while every row is still rendered with our own tokens (ADR 0016).
- *
- * Expansion is DERIVED, not stored: every folder is expanded unless the user
- * explicitly collapsed it. `initialState.expandedItems` is applied only on mount,
- * so storing it meant a navigator that mounted while the diff was still empty --
- * routine in Branch and Turn scope, where the working tree is often clean -- kept
- * an empty expanded set forever and rendered zero rows while the diff body showed
- * files. Deriving it makes the rendered tree a pure function of the current diff.
- */
 function useNavigatorTree(
   files: readonly GitFileDiff[],
   scrollToItem: (item: ItemInstance<NavigatorNode>) => void,
@@ -109,8 +71,6 @@ function useNavigatorTree(
     },
     indent: INDENT_PX,
     scrollToItem,
-    // Only expandedItems is controlled; selection and focus stay internal to the
-    // library so its own keyboard handling keeps working.
     state: { expandedItems },
     setState: (updater) => {
       const next = typeof updater === 'function' ? updater({ expandedItems }) : updater
@@ -118,9 +78,6 @@ function useNavigatorTree(
       const nextExpanded = new Set(next.expandedItems)
       setCollapsed((prev) => {
         const computed = folderIds.filter((id) => !nextExpanded.has(id))
-        // Preserve identity when nothing actually changed. Without this the
-        // controlled expandedItems array is new on every sync, the library calls
-        // setState again, and React aborts with "Too many re-renders".
         if (computed.length === prev.size && computed.every((id) => prev.has(id))) return prev
         return new Set(computed)
       })
@@ -206,34 +163,30 @@ function useVirtualizedNavigator(files: readonly GitFileDiff[]) {
   )
   const handleScroll = useCallback((event: UIEvent<HTMLDivElement>) => {
     setScrollTop(event.currentTarget.scrollTop)
-    if (event.currentTarget.clientHeight > 0) {
-      setViewportHeight(event.currentTarget.clientHeight)
-    }
+    if (event.currentTarget.clientHeight > 0) setViewportHeight(event.currentTarget.clientHeight)
   }, [])
 
-  return {
-    tree,
-    containerProps,
-    handleContainerRef,
-    handleScroll,
-    items,
-    rowHeight,
-    startIndex,
-    visibleRows,
-  }
+  return { tree, containerProps, handleContainerRef, handleScroll, items, rowHeight, visibleRows }
 }
 
-export function FileTree({ files, untracked = NO_UNTRACKED_NOTE, onFileClick }: FileTreeProps) {
-  // React Compiler must not memoize this component. @headless-tree owns a mutable
-  // tree instance and mutates it in place, so `tree` keeps the same identity while
-  // its visible-item list changes. The compiler therefore cached the mapped rows
-  // and the navigator rendered permanently empty in the packaged/dev app while
-  // every test passed -- vitest does not run the compiler, so the suite is
-  // structurally blind to this class of bug (see .agents/memory/testing.md).
+export function FileTree({
+  files,
+  untracked = NO_UNTRACKED_NOTE,
+  onFileClick,
+  viewedStatusOf,
+  commentCountOf,
+  localFileActions = null,
+}: FileTreeProps) {
+  // React Compiler must not memoize this component (@headless-tree mutates in place).
   'use no memo'
 
   const { tree, containerProps, handleContainerRef, handleScroll, items, rowHeight, visibleRows } =
     useVirtualizedNavigator(files)
+  const extras = {
+    ...(viewedStatusOf === undefined ? {} : { viewedStatusOf }),
+    ...(commentCountOf === undefined ? {} : { commentCountOf }),
+    localFileActions,
+  }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col py-2">
@@ -249,62 +202,16 @@ export function FileTree({ files, untracked = NO_UNTRACKED_NOTE, onFileClick }: 
           data-navigator-virtual-space="true"
           style={{ height: `${String(items.length * rowHeight)}px` }}
         >
-          {visibleRows.map(({ item, index }) => {
-            const data = item.getItemData()
-            const isFolder = !data.isFile
-            const ChevIcon = item.isExpanded() ? ChevronDown : ChevronRight
-            const itemProps = item.getProps()
-            const { onClick: itemOnClick } = uncheckedFields<{
-              readonly onClick: ButtonClickHandler
-            }>(itemProps)
-            const libraryOnClick = isClickHandler(itemOnClick) ? itemOnClick : undefined
-            return (
-              <Button
-                variant="unstyled"
-                type="button"
-                {...itemProps}
-                key={item.getId()}
-                onClick={(event) => {
-                  // The library handler synchronizes selection and internal focus, then
-                  // performs the folder toggle. Calling it alongside our own toggle used
-                  // to collapse and immediately re-expand the row.
-                  libraryOnClick?.(event)
-                  if (isFolder) return
-                  onFileClick(data.path)
-                }}
-                style={{
-                  position: 'absolute',
-                  insetInline: 0,
-                  top: `${String(index * rowHeight)}px`,
-                  paddingLeft: `${String(item.getItemMeta().level * INDENT_PX + ROW_PADDING_PX)}px`,
-                  // No `content-visibility: auto`: Chromium skipped painting a new row for a frame.
-                }}
-                className={cn(
-                  'flex h-5.5 w-full items-center gap-1.5 pr-1.5 text-left outline-none',
-                  item.isFocused() && 'bg-bg-hover',
-                  item.isSelected() && 'bg-diff-highlight-bg',
-                  'hover:bg-bg-hover',
-                )}
-              >
-                {isFolder ? (
-                  <ChevIcon className="size-3 shrink-0 text-text-tertiary" />
-                ) : (
-                  <span className="size-3 shrink-0" />
-                )}
-                <span
-                  className={cn(
-                    'truncate text-xs',
-                    data.isFile ? 'text-text-primary' : 'text-text-secondary',
-                  )}
-                >
-                  {data.name}
-                </span>
-                {data.omitted ? <FileOmissionNote omitted={data.omitted} /> : null}
-                {data.changeNote ? <FileModeNote text={data.changeNote} /> : null}
-                {data.stats ? <FileChangeBadges stats={data.stats} /> : null}
-              </Button>
-            )
-          })}
+          {visibleRows.map(({ item, index }) => (
+            <FileTreeRow
+              key={item.getId()}
+              item={item}
+              index={index}
+              rowHeight={rowHeight}
+              onFileClick={onFileClick}
+              extras={extras}
+            />
+          ))}
         </div>
       </div>
       <UntrackedNote state={untracked} />

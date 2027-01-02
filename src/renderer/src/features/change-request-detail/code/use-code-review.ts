@@ -37,7 +37,7 @@ export function useCodeReview(
   const drafts = useReviewDrafts(url, pin, allowedVerdicts.length > 0 || mayComment)
   // A merged or closed request offers a review only for drafts already written on it.
   const verdicts = open || drafts.comments.length > 0 ? allowedVerdicts : []
-  const viewed = useViewedFiles(url, capabilities.viewedFilesOnHost)
+  const viewed = useViewedFiles(url, capabilities.viewedFilesOnHost, patches)
   const linesOf = (path: string) => {
     const patch = patches.get(path)
     return patch === undefined ? null : patchLines(patch.patch)

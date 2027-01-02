@@ -7,6 +7,7 @@ import { lazy, Suspense, useLayoutEffect, useState } from 'react'
 import { useChat } from '@/features/chat/hooks'
 import { useComposerProjectPathFrom } from '@/features/chat/state'
 import { useDiffRouteNavigation } from '@/features/diff-panel/hooks'
+import { useSessionDiffRollupStore } from '@/features/git'
 import { useGit } from '@/features/git/hooks'
 import {
   isSessionSummaryPanelShown,
@@ -164,6 +165,18 @@ function headerGitStatusState(git: {
   return git.status ? 'ready' : 'unavailable'
 }
 
+function useHeaderSessionSummary(activeSessionKey: string | null) {
+  const rollupCounts = useSessionDiffRollupStore((s) =>
+    activeSessionKey ? (s.bySessionId[activeSessionKey] ?? null) : null,
+  )
+  const panel = useSessionSummaryUIStore((s) =>
+    activeSessionKey ? s.panels[activeSessionKey] : undefined,
+  )
+  const togglePanel = useSessionSummaryUIStore((s) => s.togglePanel)
+  useSessionSummaryToggleFocus(activeSessionKey, panel)
+  return { rollupCounts, panel, togglePanel }
+}
+
 export function Header() {
   const { activeSession, activeSessionId } = useChat()
   const { activeSessionTree, archivedSessions, sessions } = useSessions()
@@ -184,12 +197,11 @@ export function Header() {
   const { diffOpen, isChatRoute } = useDiffRouteNavigation()
   const rightPanelOpen = useRightSidebarClaim().claim !== null
   const activeSessionKey = activeSession ? String(activeSession.id) : null
-  const sessionSummaryPanel = useSessionSummaryUIStore((state) =>
-    activeSessionKey ? state.panels[activeSessionKey] : undefined,
-  )
-  const toggleSessionSummary = useSessionSummaryUIStore((state) => state.togglePanel)
-  useSessionSummaryToggleFocus(activeSessionKey, sessionSummaryPanel)
-
+  const {
+    rollupCounts,
+    panel: sessionSummaryPanel,
+    togglePanel: toggleSessionSummary,
+  } = useHeaderSessionSummary(activeSessionKey)
   const title = headerTitle({
     activeSessionId,
     projectPath,
@@ -197,17 +209,17 @@ export function Header() {
     activeSessionTree,
     sessions,
   })
+  const runningWorkers = activeSessionRunningWorkerCount({
+    activeSessionId,
+    sessions,
+    archivedSessions,
+    treeSession: activeSessionTree?.session,
+  })
   const currentSessionIdentity = headerSessionIdentity(
     [...(activeSessionTree ? [activeSessionTree.session] : []), ...sessions, ...archivedSessions],
     activeSessionId,
-    activeSessionRunningWorkerCount({
-      activeSessionId,
-      sessions,
-      archivedSessions,
-      treeSession: activeSessionTree?.session,
-    }),
+    runningWorkers,
   )
-
   const gitStatusState = headerGitStatusState(git)
 
   return (
@@ -242,6 +254,7 @@ export function Header() {
               isChatRoute={isChatRoute}
               isCommitting={git.isCommitting}
               status={git.status}
+              rollupCounts={rollupCounts}
               onToggleDiff={() => toggleRightPanelSurface('changes')}
               onOpenCommit={() => setCommitOpen(true)}
             />

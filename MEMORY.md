@@ -39,7 +39,7 @@ Durable OpenWaggle project memory (technical only). Load only matching `.agents/
 - [`change-request-detail`](.agents/memory/change-request-detail.md): Pull requests detail (`features/change-request-detail`), writes, Code tab, inspector menu.
 - [`issues`](.agents/memory/issues.md): Issue tracker drivers, `session_issue_links`, rev 42, `issue_*`, linked-issue UI.
 - [`settings-worktrees`](.agents/memory/settings-worktrees.md): Settings > Worktrees inventory, space cache/warmer, Automatic removal.
-- [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): Changes panel diffs, Status counts, untracked files, clean-filter retry, diff notes.
+- [`changes-panel-diff`](.agents/memory/changes-panel-diff.md): Changes panel diffs, rev 47, Status counts, untracked files, filter retry.
 - [`project-actions`](.agents/memory/project-actions.md): Project Actions, Setup/cleanup preparation, bindings, output.
 - [`terminals-and-browser-preview`](.agents/memory/terminals-and-browser-preview.md): Session terminals, node-pty/xterm, Session Browser preview.
 - [`extensions`](.agents/memory/extensions.md): extension discovery or lifecycle.

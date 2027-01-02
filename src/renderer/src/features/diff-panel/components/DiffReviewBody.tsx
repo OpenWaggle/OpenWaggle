@@ -4,25 +4,44 @@ import { isReportableSendFailure, sendFailureText } from '@/features/chat/lib'
 import { WorkspaceTreePanel } from '@/shared/ui/WorkspaceTreePanel'
 import { useUIStore } from '@/shell/ui-store'
 import { useDiffReviewActions } from '../hooks/useDiffReviewActions'
+import {
+  type DiffReviewBodyViewControls,
+  useDiffReviewBodyModel,
+} from '../hooks/useDiffReviewBodyModel'
 import { useDiffViewOptions } from '../hooks/useDiffViewOptions'
+import type { HiveSourceDiffGroup } from '../hooks/useHiveDiffRollup'
+import type { InlineChangeRequestThreadsState } from '../hooks/useInlineChangeRequestThreads'
 import type { DiffFileNavigation } from '../hooks/usePreparedDiffFileNavigation'
+import type { LocalHunkActionHandlers } from '../lib/hunk-actions'
+import type { DiffCardLocalFileHandlers } from './DiffCardHeaderControls'
 import { DiffCodeView } from './DiffCodeView'
+import { DiffNavigatorHeader } from './DiffNavigatorHeader'
 import { FileTree } from './FileTree'
+import { HiveSourceGroupsList } from './HiveSourceGroupsList'
 import { ReviewBar } from './ReviewBar'
 
-/** The diff on screen and its load state. */
 interface DiffReviewBodyDiff {
   readonly files: readonly GitFileDiff[]
   readonly isLoading: boolean
-  /** A failed diff load, surfaced instead of an empty diff. */
   readonly loadError: string | null
   readonly onRetryLoad: () => void
-  /** Which diff this is (scope and tree), so a refresh keeps it on screen while it is prepared. */
   readonly contentKey: string
-  /** Untracked files counted but not listed, for the navigator to say so. */
   readonly untrackedNotListed: number
-  /** The untracked files could not be listed, for the navigator to say so. */
   readonly untrackedUnavailable: boolean
+}
+
+export interface DiffReviewBodyExtras {
+  readonly viewControls?: DiffReviewBodyViewControls
+  readonly localFileActions?: DiffCardLocalFileHandlers | null
+  readonly hunkActions?: LocalHunkActionHandlers | null
+  readonly remoteThreads?: InlineChangeRequestThreadsState | null
+  readonly commentsHeldBack?: boolean
+  readonly changeRequestNoun?: 'PR' | 'MR'
+  readonly changeRequestUrl?: string | null
+  readonly onOpenChangeRequest?: (url: string) => void
+  readonly hiveGroups?: readonly HiveSourceDiffGroup[]
+  readonly activeHiveGroupId?: string | null
+  readonly onSelectHiveGroup?: (groupId: string | null) => void
 }
 
 interface DiffReviewBodyProps {
@@ -30,26 +49,105 @@ interface DiffReviewBodyProps {
   readonly onSendMessage: (content: string) => void | Promise<void>
   readonly onFileClick: (path: string) => void
   readonly fileNavigation?: DiffFileNavigation | null
-  /** Isolates pending comments to the tree and scope they were written against. */
-  /** The key this panel's review lives under, with the draft key it would use before a session exists. */
-  /**
-   * This panel's review key, with a way to build the key for a session that does not exist yet: a review
-   * submitted before any session exists has to follow the session created to carry it.
-   */
   readonly reviewKeys: {
     readonly reviewKey: string
     readonly keyForSession: (sessionId: string) => string
   }
+  readonly extras?: DiffReviewBodyExtras
 }
 
 const EMPTY_DIFF_FILES: readonly GitFileDiff[] = []
 
+function DiffNavigatorSidebar({
+  open,
+  diff,
+  treeFiles,
+  model,
+  extras,
+  onFileClick,
+}: {
+  readonly open: boolean
+  readonly diff: DiffReviewBodyDiff
+  readonly treeFiles: readonly GitFileDiff[]
+  readonly model: ReturnType<typeof useDiffReviewBodyModel>
+  readonly extras?: DiffReviewBodyExtras
+  readonly onFileClick: (path: string) => void
+}) {
+  const hiveGroups = extras?.hiveGroups ?? []
+  return (
+    <WorkspaceTreePanel side="left" open={open}>
+      {diff.files.length > 0 ? (
+        <DiffNavigatorHeader
+          query={model.filterQuery}
+          onQueryChange={model.setFilterQuery}
+          viewedCount={model.viewedCount}
+          totalCount={diff.files.length}
+        />
+      ) : null}
+      <FileTree
+        files={treeFiles}
+        untracked={{
+          notListed: diff.untrackedNotListed,
+          unavailable: diff.untrackedUnavailable,
+        }}
+        onFileClick={(path) => {
+          model.selectFile(path)
+          onFileClick(path)
+        }}
+        viewedStatusOf={model.viewedStatusOf}
+        commentCountOf={model.commentCountOf}
+        localFileActions={extras?.localFileActions ?? null}
+      />
+      {hiveGroups.length > 0 && extras?.onSelectHiveGroup ? (
+        <HiveSourceGroupsList
+          groups={hiveGroups}
+          activeGroupId={extras.activeHiveGroupId ?? null}
+          onSelectGroup={extras.onSelectHiveGroup}
+          {...(extras.onOpenChangeRequest === undefined
+            ? {}
+            : { onOpenChangeRequest: extras.onOpenChangeRequest })}
+        />
+      ) : null}
+    </WorkspaceTreePanel>
+  )
+}
+
+function buildReviewBarRemote(
+  model: ReturnType<typeof useDiffReviewBodyModel>,
+  changeRequestNoun: 'PR' | 'MR',
+  changeRequestUrl: string | null,
+  onOpenChangeRequest?: (url: string) => void,
+) {
+  return {
+    unresolvedThreadCount: model.openThreadCount,
+    onJumpNextUnresolved: model.handleJumpNextUnresolved,
+    prDraftCount: model.prDraftCount,
+    changeRequestNoun,
+    ...(changeRequestUrl && onOpenChangeRequest
+      ? { onOpenChangeRequestReview: () => onOpenChangeRequest(changeRequestUrl) }
+      : {}),
+  }
+}
+
+function buildCardControls(
+  model: ReturnType<typeof useDiffReviewBodyModel>,
+  extras: DiffReviewBodyExtras | undefined,
+  fileNavigation: DiffFileNavigation | null,
+) {
+  return {
+    collapsedPaths: model.collapsedPaths,
+    onToggleFileCollapse: model.toggleFileCollapse,
+    viewed: { statusOf: model.viewedStatusOf, onToggleViewed: model.toggleViewed },
+    localFileActions: extras?.localFileActions ?? null,
+    hunkActions: extras?.hunkActions ?? null,
+    fileNavigation,
+    lineScrollTarget: model.lineScrollTarget,
+  }
+}
+
 /**
- * The diff surface, its Changed-file navigator, and the Review bar.
- *
- * Owns the review concern rather than receiving it: the state is store-backed, so
- * subscribing here keeps DiffPanel free of review wiring and avoids drilling a
- * callback per action through it.
+ * The diff surface, its left-docked Changed-file navigator (ADR 0028 amendment), and the
+ * contextual Review bar.
  */
 export function DiffReviewBody({
   diff,
@@ -57,75 +155,84 @@ export function DiffReviewBody({
   onFileClick,
   fileNavigation = null,
   reviewKeys,
+  extras,
 }: DiffReviewBodyProps) {
   const { files, isLoading, loadError, onRetryLoad, contentKey } = diff
   const { viewOptions } = useDiffViewOptions()
   const showToast = useUIStore((state) => state.showToast)
   const workspaceTreeOpen = useUIStore((state) => state.workspaceTreeOpen)
-  // A large expanded navigator can contain hundreds of rows. Let the loading/highlight surface
-  // commit first, then fill the secondary navigator without extending time-to-feedback.
-  const deferredTreeFiles = useDeferredValue(files, EMPTY_DIFF_FILES)
-  /*
-   * Only within one diff: across a switch to another Session, tree or scope the deferred rows are
-   * the other diff's, and for 2 or 3 frames the navigator listed them beside the new cards (QA
-   * round 16). The navigator is virtualized, so listing the new diff at once costs a tree build.
-   */
-  const deferredContentKey = useDeferredValue(contentKey)
-  const treeFiles = deferredContentKey === contentKey ? deferredTreeFiles : files
+
   const review = useDiffReviewActions(
     onSendMessage,
     reviewKeys.reviewKey,
     reviewKeys.keyForSession,
     (error) => {
-      /*
-       * A restored review that lands out of view is no better than a lost one if nothing says why - but a
-       * cancellation is the user's own Stop, and reporting that as a failure would be noise about something
-       * they asked for. The review comes back either way.
-       */
-      if (isReportableSendFailure(error)) {
-        showToast(
-          sendFailureText(error, {
-            refused: 'Review not sent',
-            failed: 'Could not send this review',
-          }),
-          'error',
-        )
-      }
+      if (!isReportableSendFailure(error)) return
+      showToast(
+        sendFailureText(error, {
+          refused: 'Review not sent',
+          failed: 'Could not send this review',
+        }),
+        'error',
+      )
     },
   )
 
+  const changeRequestNoun = extras?.changeRequestNoun ?? 'PR'
+  const changeRequestUrl = extras?.changeRequestUrl ?? null
+  const model = useDiffReviewBodyModel({
+    files,
+    contentKey,
+    ...(extras?.viewControls === undefined ? {} : { viewControls: extras.viewControls }),
+    reviewComments: review.comments,
+    onSetActiveComment: review.onSetActiveComment,
+    onSendMessage,
+    showToast,
+    remoteThreads: extras?.remoteThreads ?? null,
+    changeRequestNoun,
+    changeRequestUrl,
+  })
+
+  const deferredTreeFiles = useDeferredValue(model.filteredFiles, EMPTY_DIFF_FILES)
+  const deferredContentKey = useDeferredValue(contentKey)
+  const treeFiles = deferredContentKey === contentKey ? deferredTreeFiles : model.filteredFiles
+
   return (
     <>
+      {extras?.commentsHeldBack ? (
+        <p className="border-b border-border px-3 py-1 text-xs text-text-tertiary">
+          {changeRequestNoun} comments are hidden until this branch matches its {changeRequestNoun}{' '}
+          head with nothing uncommitted.
+        </p>
+      ) : null}
       <div className="flex min-h-0 flex-1 overflow-hidden">
+        <DiffNavigatorSidebar
+          open={workspaceTreeOpen}
+          diff={diff}
+          treeFiles={treeFiles}
+          model={model}
+          {...(extras === undefined ? {} : { extras })}
+          onFileClick={onFileClick}
+        />
         <DiffCodeView
-          files={files}
+          files={model.displayedCodeFiles}
           isLoading={isLoading}
           loadError={loadError}
           onRetryLoad={onRetryLoad}
-          fileNavigation={fileNavigation}
           contentKey={contentKey}
           viewOptions={viewOptions}
+          cardControls={buildCardControls(model, extras, fileNavigation)}
           review={{
             comments: review.comments,
             activeCommentLocation: review.activeCommentLocation,
             onSetActiveComment: review.onSetActiveComment,
-            // A failed send keeps the comment and reports itself; nothing awaits it.
             onAddSingleComment: (location, content, patch) =>
               void review.onAddSingleComment(location, content, patch),
             onAddToReview: review.onAddToReview,
             onRemoveComment: review.onRemoveComment,
+            remote: model.remoteReview,
           }}
         />
-        <WorkspaceTreePanel open={workspaceTreeOpen}>
-          <FileTree
-            files={treeFiles}
-            untracked={{
-              notListed: diff.untrackedNotListed,
-              unavailable: diff.untrackedUnavailable,
-            }}
-            onFileClick={onFileClick}
-          />
-        </WorkspaceTreePanel>
       </div>
       <ReviewBar
         commentCount={review.comments.length}
@@ -133,6 +240,12 @@ export function DiffReviewBody({
         onSummaryChange={review.onSetSummary}
         onSubmit={review.onSubmitReview}
         onDiscard={review.onDiscardReview}
+        remote={buildReviewBarRemote(
+          model,
+          changeRequestNoun,
+          changeRequestUrl,
+          extras?.onOpenChangeRequest,
+        )}
       />
     </>
   )

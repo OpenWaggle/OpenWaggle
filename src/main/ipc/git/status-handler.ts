@@ -11,4 +11,5 @@ export function registerGitStatusHandlers() {
   })
   hostHandle('git:diff')
   hostHandle('git:branch-diff')
+  hostHandle('git:all-diff')
 }

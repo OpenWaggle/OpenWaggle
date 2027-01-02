@@ -501,10 +501,11 @@ On Windows, starting a detached Session Host uses the built-in Windows PowerShel
 
 The installed Windows command adds Electron's `--` argument separator for you. If you run the executable directly, include it: `OpenWaggle.exe -- access profiles create ...`. For a development build, put it after the app path: `electron . -- access profiles create ...`. Without it, Electron can reject capability names such as `sessions:read`, or URL arguments, before OpenWaggle starts.
 
-The current local session protocol revision is 46, and the Session Host accepts only revision 46. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
+The current local session protocol revision is 47, and the Session Host accepts only revision 47. It refuses an older client when it connects, and that client must upgrade. `nextActor` is an added field of query outcomes, which clients do not decode strictly, so it needed no new revision.
 
 | Revision | What it added |
 | --- | --- |
+| 47 | The review diff in the Changes panel: the combined branch and working-tree diff (`git:all-diff`) and Stage, Unstage and Revert of a file or one section (`git:working-tree:mutate`) |
 | 46 | Publishing a local repository to a connected host (`source-control:repository-publish`): inspecting the repository and the hosts and accounts it can go to, a confirmation prompt, then creating the repository, adding the remote and pushing |
 | 45 | Cloning a repository in the background from a connected host picker or a pasted Git URL (`list-hosts`, `list-repositories`, `inspect-url`, `start-clone`, `list-active`, `retry`, `dismiss` on `change-requests:repository-clone`) and terminal background clone progress phases (`done`, `failed`, `cancelled`) |
 | 44 | Favorite projects and the use count that orders the new session picker (`sessions:project-use`), and the `favoriteProjects` and `useGitHostProjectAvatars` settings |
@@ -545,6 +546,8 @@ The current local session protocol revision is 46, and the Session Host accepts 
 | 9 | Workspace authorization and preparing visualization sources. |
 | 8 | Steering receipts. |
 | 7 | MCP authorization. |
+
+Revision 47 added the review diff in the Changes panel: the combined branch and working-tree diff and per-file or per-section Stage, Unstage and Revert. A revision 46 Session Host does not know these requests, so the desktop app waits for it to finish its runs and hand over. The Session Host refuses a revision 46 client when it connects.
 
 Revision 46 added publishing a local repository to a GitHub, GitLab or TanStack Source host you signed in to. The Session Host checks the repository and lists the hosts and accounts it can go to. After you confirm in a desktop dialog, it creates the repository, adds the remote and pushes the current branch. Only the desktop app can ask for this, and there is no agent tool for it. A revision 45 Session Host does not know this request, so the desktop app waits for an older Session Host to finish its runs and hand over. The Session Host refuses a revision 45 client when it connects.
 

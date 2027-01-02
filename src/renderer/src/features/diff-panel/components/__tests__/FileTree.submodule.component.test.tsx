@@ -33,7 +33,7 @@ const EDITED = {
 } satisfies GitFileDiff
 
 function rowText(name: string) {
-  return screen.getByText(name).closest('button')?.textContent
+  return screen.getByText(name).closest<HTMLElement>('[role="treeitem"]')?.textContent
 }
 
 describe('a submodule in the Changes navigator', () => {

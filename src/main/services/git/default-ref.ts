@@ -130,8 +130,11 @@ const ADVERTISED_DEFAULT_REF_TIMEOUT_MS = 10_000
  * A conventional name is only tried after the remote has been consulted, so a repository whose
  * default is `develop` is not diffed against a `main` that merely happens to exist.
  */
-export async function resolveDefaultBranchRevision(projectPath: string, remoteName = 'origin') {
-  const defaultRef = await resolveDefaultRef(projectPath, remoteName)
+async function resolveFirstExistingDefaultCandidate(
+  projectPath: string,
+  defaultRef: string | null,
+  remoteName: string,
+) {
   /*
    * A conventional name is a fallback for silence, not a second guess.
    *
@@ -152,4 +155,35 @@ export async function resolveDefaultBranchRevision(projectPath: string, remoteNa
     if (verify.code === 0) return candidate
   }
   return null
+}
+
+export async function resolveDefaultBranchRevision(projectPath: string, remoteName = 'origin') {
+  const defaultRef = await resolveDefaultRef(projectPath, remoteName)
+  return resolveFirstExistingDefaultCandidate(projectPath, defaultRef, remoteName)
+}
+
+/**
+ * Offline counterpart to {@link resolveDefaultBranchRevision} for frequent status reads.
+ * Consults only local refs (`refs/remotes/<remote>/HEAD` and conventional names) and never
+ * runs `git ls-remote`.
+ */
+export async function resolveLocalDefaultBranchRevision(
+  projectPath: string,
+  remoteName = 'origin',
+) {
+  const defaultRef = await resolveLocalDefaultRef(projectPath, remoteName)
+  if (defaultRef !== null) {
+    return resolveFirstExistingDefaultCandidate(projectPath, defaultRef, remoteName)
+  }
+  const candidates = CONVENTIONAL_DEFAULT_BRANCHES.flatMap((name) => [
+    `${remoteName}/${name}`,
+    name,
+  ])
+  const checks = await Promise.all(
+    candidates.map(async (candidate) => {
+      const verify = await runGit(projectPath, ['rev-parse', '--verify', `${candidate}^{commit}`])
+      return verify.code === 0 ? candidate : null
+    }),
+  )
+  return checks.find((candidate) => candidate !== null) ?? null
 }

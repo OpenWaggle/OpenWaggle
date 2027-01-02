@@ -21,10 +21,22 @@ interface DiffPanelState {
   readonly resolvedBaseRef: string | null
   /** True when Automatic resolved nothing and the working-tree diff was returned instead. */
   readonly automaticFellBackToWorkingTree: boolean
+  /** True when the files shown are exactly the working tree's, whatever base was asked for. */
+  readonly showsWorkingTree: boolean
   /** Untracked files the Session Host counted past its listing bound; 0 when it listed them all. */
   readonly untrackedNotListed: number
   /** The Session Host could not list the untracked files, so only tracked changes are shown. */
   readonly untrackedUnavailable: boolean
+}
+
+/** What a scope shows before anything loaded for it. */
+const NOTHING_LOADED: DiffLoadResult = {
+  fileDiffs: [],
+  resolvedBaseRef: null,
+  automaticFellBackToWorkingTree: false,
+  showsWorkingTree: false,
+  untrackedNotListed: 0,
+  untrackedUnavailable: false,
 }
 
 /** A working path cannot hold NUL, so a key's path prefix names exactly one working path. */
@@ -35,6 +47,7 @@ type DiffLoadResult = Pick<
   | 'fileDiffs'
   | 'resolvedBaseRef'
   | 'automaticFellBackToWorkingTree'
+  | 'showsWorkingTree'
   | 'untrackedNotListed'
   | 'untrackedUnavailable'
 >
@@ -116,15 +129,11 @@ export function forgetLoadedDiffs() {
 export function initialDiffState(key: string | null) {
   const remembered = key === null ? undefined : lastLoadedDiffs.get(key)?.result
   const state: DiffPanelState = {
+    ...(remembered ?? NOTHING_LOADED),
     key,
-    fileDiffs: remembered?.fileDiffs ?? [],
     isLoading: key !== null && remembered === undefined,
     isRefreshing: key !== null,
     error: null,
-    resolvedBaseRef: remembered?.resolvedBaseRef ?? null,
-    automaticFellBackToWorkingTree: remembered?.automaticFellBackToWorkingTree ?? false,
-    untrackedNotListed: remembered?.untrackedNotListed ?? 0,
-    untrackedUnavailable: remembered?.untrackedUnavailable ?? false,
   }
   return state
 }
@@ -136,6 +145,7 @@ function loadSuccessAction(result: GitDiffSuccess) {
     fileDiffs: result.files,
     resolvedBaseRef: result.resolvedBaseRef ?? null,
     automaticFellBackToWorkingTree: result.automaticFellBackToWorkingTree === true,
+    showsWorkingTree: result.showsWorkingTree === true,
     untrackedNotListed: result.untrackedNotListed ?? 0,
     untrackedUnavailable: result.untrackedUnavailable === true,
   }
@@ -150,6 +160,7 @@ type DiffPanelAction =
       readonly fileDiffs: readonly GitFileDiff[]
       readonly resolvedBaseRef: string | null
       readonly automaticFellBackToWorkingTree: boolean
+      readonly showsWorkingTree: boolean
       readonly untrackedNotListed: number
       readonly untrackedUnavailable: boolean
     }
@@ -183,7 +194,8 @@ function reuseUnchangedFiles(previous: readonly GitFileDiff[], next: readonly Gi
  */
 export function diffScopeKey(workingPath: string | null, selection: DiffScopeSelection) {
   if (workingPath === null || selection.kind === 'turn') return null
-  const baseRef = selection.kind === 'branch' ? (selection.baseRef ?? '') : ''
+  const baseRef =
+    selection.kind === 'branch' || selection.kind === 'all' ? (selection.baseRef ?? '') : ''
   return [workingPath, selection.kind, baseRef].join(SCOPE_KEY_SEPARATOR)
 }
 
@@ -207,6 +219,7 @@ export function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction)
         error: null,
         resolvedBaseRef: value.resolvedBaseRef,
         automaticFellBackToWorkingTree: value.automaticFellBackToWorkingTree,
+        showsWorkingTree: value.showsWorkingTree,
         untrackedNotListed: value.untrackedNotListed,
         untrackedUnavailable: value.untrackedUnavailable,
       }))
@@ -219,6 +232,7 @@ export function diffPanelReducer(state: DiffPanelState, action: DiffPanelAction)
         // Reset, or the base-ref label keeps naming what a previous successful load resolved.
         resolvedBaseRef: null,
         automaticFellBackToWorkingTree: false,
+        showsWorkingTree: false,
         untrackedNotListed: 0,
         untrackedUnavailable: false,
       }))

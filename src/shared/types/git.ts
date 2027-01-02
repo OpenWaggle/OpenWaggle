@@ -51,9 +51,13 @@ export interface GitStatusSummary {
   readonly stagedChanges?: GitChangeStats
   /** Exact working-tree-only totals from `git diff --numstat`. */
   readonly unstagedChanges?: GitChangeStats
+  /** Combined branch + working-tree totals relative to the default branch merge-base. */
+  readonly branchChanges?: GitChangeStats
   readonly clean: boolean
   readonly ahead: number
   readonly behind: number
+  /** False when the branch tracks nothing: `ahead` and `behind` are then 0 without meaning level. */
+  readonly hasUpstream?: boolean
 }
 
 export type GitCommitPayload = SchemaType<typeof gitCommitPayloadSchema>
@@ -185,12 +189,9 @@ export interface GitDiffSuccess {
   readonly ok: true
   readonly files: readonly GitFileDiff[]
   /**
-   * The base ref the diff was actually taken against, when one was resolved rather than given.
-   *
-   * "Automatic" promises a decision, so the user has to be able to audit which branch it picked -
-   * `origin/develop` and a stale local `main` are very different answers. Absent for the
-   * working-tree diff, which has no base, and for an explicitly requested ref, which the caller
-   * already knows.
+   * The base ref the diff was taken against, when resolved rather than given: "Automatic" must be
+   * auditable (`origin/develop` and a stale local `main` differ). Absent for the working-tree diff
+   * and for an explicit ref, which the caller already knows.
    */
   readonly resolvedBaseRef?: string
   /**
@@ -198,6 +199,8 @@ export interface GitDiffSuccess {
    * diff. Without this the panel silently showed a different scope than the one it advertised.
    */
   readonly automaticFellBackToWorkingTree?: boolean
+  /** The `All` diff is the working tree's, for an explicit base too; no "Automatic" claim, no notice. */
+  readonly showsWorkingTree?: boolean
   /**
    * Untracked files the working-tree diff counted but did not list, past its bound on untracked
    * files. Absent when it listed them all.
