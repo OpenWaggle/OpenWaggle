@@ -1,6 +1,7 @@
-import { X } from 'lucide-react'
+import { Search, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/shared/ui/Button'
+import { TextInput } from '@/shared/ui/TextInput'
 import { useProjects } from '../hooks/useProjects'
 import type { PullRequestLists } from '../hooks/usePullRequestLists'
 import {
@@ -18,6 +19,47 @@ import { PullRequestFilterPicker, pickerRole } from './PullRequestFilterPicker'
 
 /** Clear all shows once this many filters are on: one has its own clear control. */
 const CLEAR_ALL_FROM = 2
+
+/** A request's text is short; a longer search matches nothing a row holds. */
+const SEARCH_MAX_LENGTH = 200
+
+/**
+ * The list's search box, above the filters as the Issues tab's is: what is typed narrows the rows
+ * the list holds at once, by title, repository, number and author.
+ */
+function PullRequestSearch() {
+  const search = usePullRequestsViewStore((state) => state.search)
+  const setSearch = usePullRequestsViewStore((state) => state.setSearch)
+  return (
+    <div className="relative flex items-center">
+      <Search
+        aria-hidden="true"
+        className="pointer-events-none absolute left-2 size-3.5 text-text-tertiary"
+      />
+      <TextInput
+        aria-label="Search pull requests"
+        inputSize="sm"
+        maxLength={SEARCH_MAX_LENGTH}
+        placeholder="Search pull requests…"
+        value={search}
+        onChange={(event) => setSearch(event.target.value)}
+        className="h-7 pr-7 pl-7 text-xs"
+      />
+      {search === '' ? null : (
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          aria-label="Clear search"
+          title="Clear search"
+          onClick={() => setSearch('')}
+          className="absolute right-1"
+        >
+          <X aria-hidden="true" className="size-3" />
+        </Button>
+      )}
+    </div>
+  )
+}
 
 /**
  * Story 36's filters under the tabs: one quiet "+ Filter" chip whose menu lists the filters not
@@ -59,65 +101,64 @@ export function PullRequestsFilterBar({ lists }: { readonly lists: PullRequestLi
   }
 
   return (
-    <div
-      role="group"
-      aria-label="Filters"
-      className="flex shrink-0 flex-wrap items-center gap-1.5 px-2.5 py-2"
-    >
-      {shown.map((chip) => (
-        <PullRequestFilterChip
-          key={chip}
-          name={FILTER_NAMES[chip]}
-          value={value(chip)}
-          role={pickerRole(chip)}
-          open={openChip === chip}
-          onOpenChange={(open) => (open ? setOpenChip(chip) : closeChip(chip))}
-          onClear={() => {
-            refocusAdd.current = true
-            setFilter(chip, null)
-          }}
-        >
-          <PullRequestFilterPicker
-            chip={chip}
-            sources={{ projects, labels: loaded.labels, authors: loaded.authors }}
-            close={() => closeChip(chip)}
-          />
-        </PullRequestFilterChip>
-      ))}
-      {unset.length === 0 ? null : (
-        <PullRequestAddFilter ref={addButton} open={adding} onOpenChange={setAdding}>
-          {unset.map((chip) => (
-            <Button
-              key={chip}
-              variant="row"
-              size="xs"
-              radius="none"
-              role="menuitem"
-              onClick={() => {
-                setAdding(false)
-                setOpenChip(chip)
-              }}
-              className="min-h-7 px-3 text-xs"
-            >
-              {FILTER_NAMES[chip]}
-            </Button>
-          ))}
-        </PullRequestAddFilter>
-      )}
-      {setFilterCount(choice) >= CLEAR_ALL_FROM ? (
-        <Button
-          variant="ghost"
-          size="xs"
-          leftIcon={<X aria-hidden="true" className="size-3" />}
-          onClick={() => {
-            refocusAdd.current = true
-            clearFilters()
-          }}
-          className="h-6 px-1.5"
-        >
-          Clear all
-        </Button>
-      ) : null}
+    <div role="group" aria-label="Filters" className="flex shrink-0 flex-col gap-1.5 px-2.5 py-2">
+      <PullRequestSearch />
+      <div className="flex flex-wrap items-center gap-1.5">
+        {shown.map((chip) => (
+          <PullRequestFilterChip
+            key={chip}
+            name={FILTER_NAMES[chip]}
+            value={value(chip)}
+            role={pickerRole(chip)}
+            open={openChip === chip}
+            onOpenChange={(open) => (open ? setOpenChip(chip) : closeChip(chip))}
+            onClear={() => {
+              refocusAdd.current = true
+              setFilter(chip, null)
+            }}
+          >
+            <PullRequestFilterPicker
+              chip={chip}
+              sources={{ projects, labels: loaded.labels, authors: loaded.authors }}
+              close={() => closeChip(chip)}
+            />
+          </PullRequestFilterChip>
+        ))}
+        {unset.length === 0 ? null : (
+          <PullRequestAddFilter ref={addButton} open={adding} onOpenChange={setAdding}>
+            {unset.map((chip) => (
+              <Button
+                key={chip}
+                variant="row"
+                size="xs"
+                radius="none"
+                role="menuitem"
+                onClick={() => {
+                  setAdding(false)
+                  setOpenChip(chip)
+                }}
+                className="min-h-7 px-3 text-xs"
+              >
+                {FILTER_NAMES[chip]}
+              </Button>
+            ))}
+          </PullRequestAddFilter>
+        )}
+        {setFilterCount(choice) >= CLEAR_ALL_FROM ? (
+          <Button
+            variant="ghost"
+            size="xs"
+            leftIcon={<X aria-hidden="true" className="size-3" />}
+            onClick={() => {
+              refocusAdd.current = true
+              clearFilters()
+            }}
+            className="h-6 px-1.5"
+          >
+            Clear all
+          </Button>
+        ) : null}
+      </div>
     </div>
   )
 }

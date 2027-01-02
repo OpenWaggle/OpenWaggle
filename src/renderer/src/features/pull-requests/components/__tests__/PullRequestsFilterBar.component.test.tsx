@@ -53,7 +53,40 @@ function choose(filter: string) {
 }
 
 beforeEach(() => {
-  usePullRequestsViewStore.setState({ tab: 'all', filters: NO_FILTERS, removedView: null })
+  usePullRequestsViewStore.setState({
+    tab: 'all',
+    filters: NO_FILTERS,
+    search: '',
+    removedView: null,
+  })
+})
+
+describe('the search box above the filters', () => {
+  it('sits above "+ Filter" and keeps what is typed in the page’s state, as it is typed', () => {
+    render(<PullRequestsFilterBar lists={LISTS} />)
+
+    const box = screen.getByRole('textbox', { name: 'Search pull requests' })
+    expect(box).toHaveAttribute('placeholder', 'Search pull requests…')
+    // The box comes before the filter chips in the group.
+    expect(box.compareDocumentPosition(addFilter()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    fireEvent.change(box, { target: { value: 'parser' } })
+
+    expect(usePullRequestsViewStore.getState().search).toBe('parser')
+    expect(box).toHaveValue('parser')
+  })
+
+  it('clears with its own control, shown only once something is typed', () => {
+    render(<PullRequestsFilterBar lists={LISTS} />)
+
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull()
+    fireEvent.change(screen.getByRole('textbox', { name: 'Search pull requests' }), {
+      target: { value: 'octo' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+
+    expect(usePullRequestsViewStore.getState().search).toBe('')
+    expect(screen.queryByRole('button', { name: 'Clear search' })).toBeNull()
+  })
 })
 
 describe('the filters under the tabs (story 36)', () => {

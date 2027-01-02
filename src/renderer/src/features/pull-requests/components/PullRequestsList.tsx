@@ -20,6 +20,7 @@ import {
   PULL_REQUEST_GROUP_LABELS,
 } from '../lib/pull-request-list-model'
 import { hasFilters } from '../lib/pull-request-filters'
+import { normalizedSearch } from '../lib/pull-request-search'
 import { rowKeys, rowUrls } from '../lib/pull-request-synced-rows'
 import { usePullRequestsViewStore } from '../state/pull-requests-view-store'
 import { PullRequestHostFailureRow } from './PullRequestHostFailure'
@@ -186,11 +187,13 @@ export function PullRequestsList({
 }) {
   const tab: PullRequestListTab = usePullRequestsViewStore((state) => state.tab)
   const clearFilters = usePullRequestsViewStore((state) => state.clearFilters)
+  const search = usePullRequestsViewStore((state) => state.search)
+  const setSearch = usePullRequestsViewStore((state) => state.setSearch)
   const [focused, setFocused] = useState<string | null>(null)
-  const filtered = hasFilters(lists.choice)
+  const filtered = hasFilters(lists.choice) || normalizedSearch(search) !== ''
   const reads = { 'review-requested': lists.review, mine: lists.mine, involved: lists.involved }
   const { copies } = lists
-  const content = pullRequestListContent(tab, reads, filtered, copies)
+  const content = pullRequestListContent(tab, reads, filtered, copies, search)
   const staleSince = staleListReadAt(tab, reads)
   const cachedSince = cachedListReadAt(tab, reads)
   const pendingHosts = pendingListHosts(tab, reads)
@@ -238,7 +241,10 @@ export function PullRequestsList({
           tab={tab}
           filtered={filtered}
           staleSince={staleSince}
-          onClearFilters={clearFilters}
+          onClearFilters={() => {
+            clearFilters()
+            setSearch('')
+          }}
           onRetry={lists.refresh}
         />
         {groups.map((group, index) => (

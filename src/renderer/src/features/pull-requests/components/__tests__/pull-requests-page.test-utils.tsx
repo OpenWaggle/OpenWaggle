@@ -116,7 +116,12 @@ export function resetPage() {
   host.lists.clear()
   host.pages.clear()
   host.listeners.clear()
-  usePullRequestsViewStore.setState({ tab: 'all', filters: NO_FILTERS, removedView: null })
+  usePullRequestsViewStore.setState({
+    tab: 'all',
+    filters: NO_FILTERS,
+    search: '',
+    removedView: null,
+  })
   useChangeRequestSavedViewsStore.setState({ views: [] })
 }
 

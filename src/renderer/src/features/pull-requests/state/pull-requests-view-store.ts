@@ -19,6 +19,11 @@ interface RemovedSavedView {
 interface PullRequestsViewState {
   readonly tab: PullRequestListTab
   readonly filters: PullRequestFilterChoice
+  /**
+   * The text typed in the list's search box, which narrows the rows as it is typed. Kept while the
+   * page is open (the other tab shows meanwhile), not across a restart.
+   */
+  readonly search: string
   /** The saved view removed last and its place, which Undo restores; null once undone or dismissed. */
   readonly removedView: RemovedSavedView | null
   readonly setTab: (tab: PullRequestListTab) => void
@@ -27,6 +32,7 @@ interface PullRequestsViewState {
     value: PullRequestFilterChoice[K],
   ) => void
   readonly clearFilters: () => void
+  readonly setSearch: (search: string) => void
   readonly openView: (tab: PullRequestListTab, filters: PullRequestFilterChoice) => void
   readonly setRemovedView: (removed: RemovedSavedView | null) => void
 }
@@ -56,10 +62,12 @@ export const usePullRequestsViewStore = create<PullRequestsViewState>()(
     (set) => ({
       tab: 'all',
       filters: NO_FILTERS,
+      search: '',
       removedView: null,
       setTab: (tab) => set({ tab }),
       setFilter: (key, value) => set((state) => ({ filters: { ...state.filters, [key]: value } })),
       clearFilters: () => set({ filters: NO_FILTERS }),
+      setSearch: (search) => set({ search }),
       openView: (tab, filters) => set({ tab, filters }),
       setRemovedView: (removedView) => set({ removedView }),
     }),

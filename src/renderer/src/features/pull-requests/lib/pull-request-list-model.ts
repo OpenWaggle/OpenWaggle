@@ -1,6 +1,7 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import type { ChangeRequestPageList } from '@shared/types/change-request-page'
 import type { SourceControlProviderId } from '@shared/types/change-request'
+import { rowMatchesSearch } from './pull-request-search'
 import {
   NO_SYNCED_COPIES,
   type PullRequestRowData,
@@ -89,13 +90,14 @@ export function newestFirst(rows: readonly PullRequestRowData[]) {
 /**
  * One view's rows, more and failures, from the Host's answer; `hide` drops rows shown elsewhere.
  * A synced request is one row (`copies`), whichever of its copies the view lists, and it is
- * dropped when either copy shows elsewhere.
+ * dropped when either copy shows elsewhere. `search` keeps the rows the list's search box matches.
  */
 export function groupOf(
   view: PullRequestListView,
   list: ChangeRequestPageList,
   hide: ReadonlySet<string> = new Set(),
   copies: SyncedCopiesByUrl = NO_SYNCED_COPIES,
+  search = '',
 ) {
   const rows: PullRequestRowData[] = []
   const held = new Set(hide)
@@ -112,6 +114,7 @@ export function groupOf(
     }
     for (const item of part.outcome.value.items) {
       const row = rowOf(item, copies)
+      if (!rowMatchesSearch(row, search)) continue
       const urls = rowUrls(row)
       if (urls.some((url) => held.has(url))) continue
       for (const url of urls) held.add(url)
