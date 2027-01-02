@@ -3,11 +3,10 @@ import { Pencil } from 'lucide-react'
 import { useState } from 'react'
 import { useIssueWrite } from '@/queries/issue-page-writes'
 import { composerKeyDown } from '@/shared/lib/composer-keys'
-import { formatCompactRelativeTime } from '@/shared/lib/format'
 import { Button } from '@/shared/ui/Button'
 import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import { Textarea } from '@/shared/ui/Textarea'
-import { formatIssueUpdatedAt, trackerDisplayName } from '../lib/issue-presentation'
+import { trackerDisplayName } from '../lib/issue-presentation'
 import { IssueMarkdown } from './IssueMarkdown'
 import { IssueReactions } from './IssueReactions'
 
@@ -114,36 +113,23 @@ export function IssueBodyCard({ page }: { readonly page: IssuePageDetail }) {
   const [editing, setEditing] = useState(false)
   const { detail, capabilities, permissions } = page
   const canEdit = capabilities.edit && (permissions?.canEdit ?? true)
-  const created = formatIssueUpdatedAt(detail.createdAt)
 
+  // The description is plain text under the actions, as the design draws it: no card, and the
+  // author and time are on the header's line ("ada opened this 4h ago").
   return (
-    <article
-      aria-label="Issue description"
-      className="rounded-lg border border-border bg-bg-card p-4"
-    >
-      <div className="mb-2.5 flex items-center justify-between gap-2 text-xs text-text-tertiary">
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate font-medium text-text-primary">
-            {detail.author?.login ?? 'Unknown author'}
-          </span>
-          {created === null ? null : (
-            <time dateTime={created.iso} title={created.title}>
-              {formatCompactRelativeTime(created.time)}
-            </time>
-          )}
-        </div>
-        {canEdit && !editing ? (
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Edit description"
-            title="Edit description"
-            onClick={() => setEditing(true)}
-          >
-            <Pencil className="size-3.5" aria-hidden="true" />
-          </Button>
-        ) : null}
-      </div>
+    <article aria-label="Issue description" className="group/body relative min-w-0">
+      {canEdit && !editing ? (
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Edit description"
+          title="Edit description"
+          onClick={() => setEditing(true)}
+          className="absolute top-0 right-0"
+        >
+          <Pencil className="size-3.5" aria-hidden="true" />
+        </Button>
+      ) : null}
 
       {editing ? (
         <IssueBodyEditor
@@ -155,7 +141,7 @@ export function IssueBodyCard({ page }: { readonly page: IssuePageDetail }) {
         <p className="text-sm text-text-tertiary italic">No description provided.</p>
       ) : (
         <IssueMarkdown
-          className="max-w-none"
+          className="max-w-none pr-8"
           imageSubject={{
             url: detail.url,
             site: trackerDisplayName(detail.tracker),
@@ -168,7 +154,7 @@ export function IssueBodyCard({ page }: { readonly page: IssuePageDetail }) {
       )}
 
       {!editing ? (
-        <div className="mt-3">
+        <div className="mt-2">
           <IssueReactions
             url={detail.url}
             reactions={detail.reactions}

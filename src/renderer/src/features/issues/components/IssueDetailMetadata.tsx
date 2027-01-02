@@ -36,7 +36,7 @@ export function IssueStateAction({ page }: { readonly page: IssuePageDetail }) {
   }
 
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col items-start gap-1">
       {detail.state === 'closed' ? (
         <Button
           variant="secondary"
@@ -117,8 +117,8 @@ function IssueLabelsRow({ page }: { readonly page: IssuePageDetail }) {
   const canEditLabels = capabilities.labels && (permissions?.canEditLabels ?? true)
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <span className="w-16 shrink-0 text-text-tertiary">Labels</span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1">
+      <span className="shrink-0 text-text-tertiary">Labels</span>
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         {detail.labels.length === 0 ? (
           <span className="text-text-muted">None</span>
         ) : (
@@ -154,8 +154,10 @@ function IssueAssigneesRow({ page }: { readonly page: IssuePageDetail }) {
   const canEditAssignees = capabilities.assignees && (permissions?.canEditAssignees ?? true)
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-      <span className="w-16 shrink-0 text-text-tertiary">Assignees</span>
-      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+      <span className="shrink-0 text-text-tertiary">
+        {detail.assignees.length === 1 ? 'Assignee' : 'Assignees'}
+      </span>
+      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
         {detail.assignees.length === 0 ? (
           <span className="text-text-muted">Unassigned</span>
         ) : (
@@ -163,7 +165,7 @@ function IssueAssigneesRow({ page }: { readonly page: IssuePageDetail }) {
             <span
               key={person.login}
               title={person.name ? `${person.name} (${person.login})` : person.login}
-              className="rounded-md border border-border-light bg-bg-secondary px-1.5 py-0.5 text-text-secondary"
+              className="font-medium text-text-secondary"
             >
               {person.login}
             </span>
@@ -187,14 +189,19 @@ export function IssueMetadataStrip({
   const navigate = useNavigate()
   const { detail } = page
 
+  // Assignee, Labels and Sessions on one wrapping line, as the design draws them.
   return (
-    <div className="mt-2.5 flex flex-col gap-1.5 border-t border-border-light pt-2.5 text-xs">
-      <IssueLabelsRow page={page} />
-      <IssueAssigneesRow page={page} />
-      <IssueFixedByRow fixedBy={detail.fixedBy ?? []} />
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <span className="w-16 shrink-0 text-text-tertiary">Sessions</span>
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+    <div className="mt-2.5 flex flex-col gap-1.5 text-xs">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1.5">
+        <IssueAssigneesRow page={page} />
+        <IssueLabelsRow page={page} />
+        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+          <span className="shrink-0 text-text-tertiary">Sessions</span>
+          {linked.length === 0 ? (
+            <span className="text-text-muted">none yet</span>
+          ) : (
+            <span className="sr-only">{linked.length} linked</span>
+          )}
           {linked.map((session) => (
             <Button
               key={session.sessionId}
@@ -216,6 +223,7 @@ export function IssueMetadataStrip({
           <IssueSessionLinkPicker url={detail.url} projectPath={page.projectPath} linked={linked} />
         </div>
       </div>
+      <IssueFixedByRow fixedBy={detail.fixedBy ?? []} />
     </div>
   )
 }

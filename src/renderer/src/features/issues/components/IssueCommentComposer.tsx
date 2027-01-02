@@ -6,7 +6,7 @@ import { SegmentedRadioGroup } from '@/shared/ui/SegmentedRadioGroup'
 import { Textarea } from '@/shared/ui/Textarea'
 import { IssueMarkdown } from './IssueMarkdown'
 
-const COMPOSER_ROWS = 3
+const COMPOSER_ROWS = 2
 const MAX_COMMENT_LENGTH = 65_536
 
 const COMPOSER_MODES = [
@@ -39,22 +39,22 @@ export function IssueCommentComposer({ url }: { readonly url: string }) {
   return (
     <form
       aria-label="Add a comment"
-      className="flex flex-col gap-2 rounded-lg border border-border bg-bg-card p-3.5"
+      className="flex flex-col gap-2 rounded-lg border border-border-light px-3 py-2"
       onKeyDown={composerKeyDown({ save: () => void submit() })}
       onSubmit={(event) => {
         event.preventDefault()
         void submit()
       }}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="text-xs font-medium text-text-secondary">Add a comment</span>
+      {/* The preview is offered once there is something to preview, as the design's box is one line. */}
+      {body.trim() === '' && mode === 'write' ? null : (
         <SegmentedRadioGroup
           label="Comment editor mode"
           options={COMPOSER_MODES}
           value={mode}
           onSelect={setMode}
         />
-      </div>
+      )}
       {mode === 'write' ? (
         <Textarea
           aria-label="Write a comment"
