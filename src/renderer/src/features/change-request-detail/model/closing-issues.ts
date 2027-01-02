@@ -14,16 +14,48 @@ const CLOSING_REFERENCE =
  * more than once (a run of spaces after "closes", or many unclosed comment openers, is otherwise
  * quadratic and can hold the window for seconds).
  */
-const MAX_DESCRIPTION_CHARS = 16_384
+const MAX_DESCRIPTION_CHARS = 65_536
+
+const NOT_FOUND = -1
 
 /** Code blocks and HTML comments hold text a reader never sees as the description's own words. */
-const NOT_DESCRIPTION = /```[\s\S]*?```|<!--[\s\S]*?-->/gu
+const HIDDEN_SPANS = [
+  { open: '```', close: '```' },
+  { open: '<!--', close: '-->' },
+] as const
+
+/**
+ * The description without its code blocks and comments. It walks the text once with `indexOf`: a
+ * regex scanning from each unclosed opener to the end is quadratic, and an opener with no closer
+ * after it has none for any later opener of its kind either.
+ */
+function withoutHiddenSpans(text: string) {
+  const exhausted = new Set<string>()
+  let kept = ''
+  let at = 0
+  while (at < text.length) {
+    let next: { start: number; end: number } | null = null
+    for (const { open, close } of HIDDEN_SPANS) {
+      if (exhausted.has(open)) continue
+      const start = text.indexOf(open, at)
+      const end = start === NOT_FOUND ? NOT_FOUND : text.indexOf(close, start + open.length)
+      if (end === NOT_FOUND) {
+        exhausted.add(open)
+        continue
+      }
+      if (next === null || start < next.start) next = { start, end: end + close.length }
+    }
+    if (next === null) break
+    kept += text.slice(at, next.start)
+    at = next.end
+  }
+  return kept + text.slice(at)
+}
 
 /** The most issues a request shows as closed; a description naming more has written a list. */
 const MAX_CLOSED_ISSUES = 5
 /** Issue numbers start at one. */
 const FIRST_NUMBER = 1
-const NOT_FOUND = -1
 
 export interface ClosedIssue {
   /** The issue's web address, which opens it on the Issues tab. */
@@ -60,10 +92,9 @@ export function closingIssues(body: string | null, repository: SourceControlRepo
   if (body === null) return []
   const seen = new Set<string>()
   const closed: ClosedIssue[] = []
-  for (const match of body
-    .slice(0, MAX_DESCRIPTION_CHARS)
-    .replace(NOT_DESCRIPTION, '')
-    .matchAll(CLOSING_REFERENCE)) {
+  for (const match of withoutHiddenSpans(body.slice(0, MAX_DESCRIPTION_CHARS)).matchAll(
+    CLOSING_REFERENCE,
+  )) {
     const issue = issueOfReference(match[1] ?? '', repository)
     if (issue === null || seen.has(issue.url)) continue
     seen.add(issue.url)

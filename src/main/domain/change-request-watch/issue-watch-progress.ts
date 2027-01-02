@@ -30,8 +30,11 @@ import {
  * `WATCH_MAX_COMMENT_ONLY_WAKES` wakes in a row (`issue-watch-message.ts`).
  */
 
-/** The most changes a busy Session's pending wake holds; comments have their own, lower, cap. */
-const MAX_PENDING_CHANGES = 80
+/**
+ * The most label and assignee changes a busy Session's pending wake holds. A close, a reopen and
+ * the failed-read notice are never dropped, and comments have their own cap.
+ */
+const MAX_PENDING_FIELD_CHANGES = 80
 
 function pendingJsonOf(pending: IssueWatchPending) {
   return pending.changes.length === 0 ? null : JSON.stringify(pending)
@@ -49,7 +52,12 @@ function withChanges(pending: IssueWatchPending, changes: readonly IssueWatchCha
       }
     }
     // A label flipped back and forth while the Session is busy would grow the list with no end.
-    if (change.kind !== 'comment' && list.length >= MAX_PENDING_CHANGES) continue
+    if (
+      (change.kind === 'labels-changed' || change.kind === 'assignees-changed') &&
+      list.filter((entry) => entry.kind === change.kind).length >= MAX_PENDING_FIELD_CHANGES
+    ) {
+      continue
+    }
     list.push(change)
   }
   const next: IssueWatchPending = { changes: list, omittedComments: omitted }

@@ -70,6 +70,27 @@ describe('closingIssues', () => {
     }
   })
 
+  it('reads past a long leading comment or code block, and keeps what an unclosed opener leaves', () => {
+    const template = `<!--${'x'.repeat(20_000)}-->\n\`\`\`\n${'y'.repeat(20_000)}\n\`\`\`\n`
+    expect(closingIssues(`${template}Closes #5`, GITHUB).map((issue) => issue.label)).toEqual([
+      '#5',
+    ])
+    expect(
+      closingIssues('```\nCloses #6\n```\n<!-- fixes #7 -->\nfixes #8', GITHUB).map(
+        (issue) => issue.label,
+      ),
+    ).toEqual(['#8'])
+    // No closer after it: the opener stays and hides nothing, and a later span of the other kind is still hidden.
+    expect(
+      closingIssues('<!-- Closes #9 ```x``` fixes #10', GITHUB).map((issue) => issue.label),
+    ).toEqual(['#9', '#10'])
+    expect(
+      closingIssues('```\nfixes #9\n<!-- fixes #10 -->\n fixes #11', GITHUB).map(
+        (issue) => issue.label,
+      ),
+    ).toEqual(['#9', '#11'])
+  })
+
   it('is empty for no description', () => {
     expect(closingIssues(null, GITHUB)).toEqual([])
     expect(closingIssues('', GITHUB)).toEqual([])

@@ -253,8 +253,14 @@ describe('IssueWorkOnButton outside the projects', () => {
     await user.click(submit)
 
     // Failed against the dialog's "Could not clone this repository": it was cloned.
-    await waitFor(() => expect(onNotice).toHaveBeenLastCalledWith(expect.any(String)))
-    expect(onNotice).not.toHaveBeenLastCalledWith(expect.stringContaining('Could not clone'))
+    await waitFor(() =>
+      expect(onNotice).toHaveBeenLastCalledWith(
+        expect.stringContaining('The repository was cloned and added as a project'),
+      ),
+    )
+    expect(onNotice).toHaveBeenLastCalledWith(
+      expect.stringContaining('The Host stopped answering.'),
+    )
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 

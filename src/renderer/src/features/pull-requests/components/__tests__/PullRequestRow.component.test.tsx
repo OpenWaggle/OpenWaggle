@@ -160,6 +160,11 @@ describe('a request row (story 37)', () => {
     )
     expect(within(button).getByTitle('7 of 7 checks passed')).toHaveTextContent('7/7')
     expect(within(button).getByTitle('7 of 7 checks passed')).toHaveClass('text-success')
+    // Drawn as "7/7", heard as "7 of 7 checks passed".
+    expect(within(button).getByText('7/7')).toHaveAttribute('aria-hidden', 'true')
+    expect(
+      within(button).getByText('7 of 7 checks passed', { selector: 'span.sr-only' }),
+    ).toBeTruthy()
   })
 
   it.each([
