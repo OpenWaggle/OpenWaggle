@@ -6,6 +6,7 @@ import {
   gitBranchCreatePayloadSchema,
   gitCommitPayloadSchema,
   gitRunStackedActionOptionsSchema,
+  gitWorkingTreeMutatePayloadSchema,
 } from '@shared/schemas/git-requests'
 import { sourceControlConfigureRequestSchema } from '@shared/schemas/source-control'
 import type { HOST_UI_GIT_CHANNELS } from '@shared/types/host-ui-machine-channels/git'
@@ -21,6 +22,8 @@ import {
   checkWorktree,
   createBranch,
   listGitBranchesCached,
+  mutateWorkingTree,
+  readGitAllChangesDiff,
   readGitBranchDiff,
   readGitDiff,
   readGitStatus,
@@ -104,6 +107,7 @@ function dispatchGitReadOperation(
     | 'git:status'
     | 'git:diff'
     | 'git:branch-diff'
+    | 'git:all-diff'
     | 'git:branches:list'
     | 'git:branches:validate-name'
     | 'git:worktrees:list'
@@ -120,6 +124,13 @@ function dispatchGitReadOperation(
       withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
         decodeSecond(args, branchDiffBaseRefSchema).pipe(
           Effect.flatMap((baseRef) => readGitBranchDiff(projectPath, baseRef)),
+        ),
+      ),
+    )
+    .with('git:all-diff', () =>
+      withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
+        decodeSecond(args, branchDiffBaseRefSchema).pipe(
+          Effect.flatMap((baseRef) => readGitAllChangesDiff(projectPath, baseRef)),
         ),
       ),
     )
@@ -168,6 +179,13 @@ function dispatchGitMutationOperation(
         ),
       )
       .with('git:working-tree:stage-all', () => withProjectPath(args, 1, stageAll))
+      .with('git:working-tree:mutate', () =>
+        withProjectPath(args, TWO_ARGUMENTS, (projectPath) =>
+          decodeSecond(args, gitWorkingTreeMutatePayloadSchema).pipe(
+            Effect.flatMap((payload) => mutateWorkingTree(projectPath, payload)),
+          ),
+        ),
+      )
       .with('git:working-tree:revert-all-candidate', () =>
         withProjectPath(args, 1, (projectPath) =>
           Effect.promise(() => readRevertAllCandidate(projectPath)),
@@ -255,6 +273,7 @@ const GIT_READ_CHANNELS: ReadonlySet<HostUiGitChannel> = new Set([
   'git:status',
   'git:diff',
   'git:branch-diff',
+  'git:all-diff',
   'git:branches:list',
   'git:branches:validate-name',
   'git:worktrees:list',

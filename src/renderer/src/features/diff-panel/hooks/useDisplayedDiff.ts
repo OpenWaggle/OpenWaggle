@@ -25,11 +25,13 @@ export function useDisplayedDiff(input: {
   readonly workingPath: WorkingPath | null
   readonly selection: DiffScopeSelection
   readonly refreshToken: number
+  readonly preferredBaseRef?: string | null
 }) {
   const branchOrTreeDiffs = useDiffPanelDiffs(
     input.workingPath,
     input.selection,
     input.refreshToken,
+    input.preferredBaseRef ?? null,
   )
   const turnFiles = useTurnDiffFiles(input.sessionId, input.selection)
   const isTurnScope = input.selection.kind === 'turn'
@@ -52,9 +54,12 @@ export function useDisplayedDiff(input: {
       : () => refreshCurrentTree(input.workingPath, branchOrTreeDiffs.refreshDiff),
     /** What "Automatic" resolved to, for the base-ref control to report. */
     resolvedAutomaticBaseRef: branchOrTreeDiffs.resolvedBaseRef,
-    /** True when Automatic resolved nothing and this is really the working-tree diff. */
+    /** True when Automatic resolved nothing (or All matched default branch) and shows working tree. */
     automaticFellBackToWorkingTree:
-      input.selection.kind === 'branch' && branchOrTreeDiffs.automaticFellBackToWorkingTree,
+      (input.selection.kind === 'branch' || input.selection.kind === 'all') &&
+      branchOrTreeDiffs.automaticFellBackToWorkingTree,
+    /** True when an `All` diff is exactly the working tree's, for an explicit base too. */
+    showsWorkingTree: input.selection.kind === 'all' && branchOrTreeDiffs.showsWorkingTree,
     /** Untracked files the working-tree diff counted but did not list; a turn lists none. */
     untrackedNotListed: isTurnScope ? 0 : branchOrTreeDiffs.untrackedNotListed,
     untrackedUnavailable: !isTurnScope && branchOrTreeDiffs.untrackedUnavailable,

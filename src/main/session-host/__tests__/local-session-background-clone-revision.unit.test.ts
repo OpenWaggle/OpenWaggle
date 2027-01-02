@@ -33,10 +33,10 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 }
 
 describe('Local Session background repository clone revision (45)', () => {
-  it('is the current revision, the only one supported, and advertises its capability', () => {
+  it('is supported through the current revision, and advertises its capability', () => {
     expect(LOCAL_SESSION_BACKGROUND_CLONE_REVISION).toBe(45)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(46)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([46])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(47)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([47])
     expect(LOCAL_SESSION_REVISION_43_CAPABILITIES).not.toContain(
       'host-ui:repository-clone-background-v1',
     )
@@ -56,7 +56,7 @@ describe('Local Session background repository clone revision (45)', () => {
           args: [{ kind: 'value', value: { action } }],
         }),
       ).toBe(45)
-      expect(supportedRevisionsForCommand(command)).toEqual([46])
+      expect(supportedRevisionsForCommand(command)).toEqual([47])
       expect(() => decodeLocalSessionCommandPayloadForRevision(command, 43)).toThrow(/revision 45/)
       expect(decodeLocalSessionCommandPayloadForRevision(command, 45)).toEqual(command)
     }
@@ -120,7 +120,7 @@ describe('Local Session background repository clone revision (45)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [46] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [47] })
   })
 
   it('sends a revision-45 clone action to no revision-44 Host', () => {

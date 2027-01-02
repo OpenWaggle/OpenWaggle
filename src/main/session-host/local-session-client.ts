@@ -14,6 +14,7 @@ import { HOST_UI_REVISION_37_FIRST_RUN_CHANNELS } from '@shared/types/host-ui-pr
 import {
   LOCAL_SESSION_BACKGROUND_CLONE_REVISION,
   LOCAL_SESSION_EXTENSION_INSTALL_REVISION,
+  LOCAL_SESSION_GIT_REVIEW_REVISION,
   LOCAL_SESSION_ISSUES_REVISION,
   LOCAL_SESSION_KEPT_WORKTREES_REVISION,
   LOCAL_SESSION_MEMORY_PROVIDERS_REVISION,
@@ -89,6 +90,7 @@ function memoryProvidersRevisionFeature(channel: string) {
 
 /** What the newest revisions, each with one feature, name for a Host that lacks them. */
 const REVISION_FEATURES = new Map<number, string>([
+  [LOCAL_SESSION_GIT_REVIEW_REVISION, 'reviewing changes in the diff panel'],
   [LOCAL_SESSION_REPOSITORY_PUBLISH_REVISION, 'publishing a local repository'],
   [
     LOCAL_SESSION_BACKGROUND_CLONE_REVISION,

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useBrowserPreviewFloatingStore } from '@/features/browser-preview'
+import { useSessionDiffRollupStore } from '@/features/git'
 import {
   runtimeKeyOf,
   terminalInputDispatcher,
@@ -28,6 +29,7 @@ describe('workspace owner cleanup', () => {
     useTerminalStore.setState({ groups: {}, activity: {}, portPreviews: {}, exits: {} })
     useWorkspacePanelStore.setState({ groups: {} })
     useRightSidebarCoordinator.setState({ activeClaim: null })
+    useSessionDiffRollupStore.setState({ bySessionId: {} })
   })
 
   it('tombstones input, layouts, runtime metadata, and browser previews together', async () => {
@@ -158,4 +160,20 @@ describe('workspace owner cleanup', () => {
     expect(apiMocks.writeTerminal).not.toHaveBeenCalled()
     restoredInput.release()
   })
+
+  it.each([
+    ['archiving', archiveWorkspaceOwner],
+    ['deleting', deleteWorkspaceOwner],
+  ] as const)(
+    'drops the published diff rollup totals of the Session when %s it',
+    async (_label, run) => {
+      const stats = { filesChanged: 3, additions: 10, deletions: 2 }
+      useSessionDiffRollupStore.getState().setRollupCounts(OWNER, stats)
+      useSessionDiffRollupStore.getState().setRollupCounts('other-session', stats)
+
+      await run(OWNER)
+
+      expect(useSessionDiffRollupStore.getState().bySessionId).toEqual({ 'other-session': stats })
+    },
+  )
 })

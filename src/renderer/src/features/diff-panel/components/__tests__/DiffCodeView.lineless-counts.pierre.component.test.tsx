@@ -156,8 +156,8 @@ function countsByTitle(container: HTMLElement) {
   )
 }
 
-function renderCards(files: readonly GitFileDiff[], diffView: 'unified' | 'split' = 'unified') {
-  return render(
+function cardsElement(files: readonly GitFileDiff[], diffView: 'unified' | 'split' = 'unified') {
+  return (
     <DiffCodeView
       files={files}
       isLoading={false}
@@ -165,11 +165,34 @@ function renderCards(files: readonly GitFileDiff[], diffView: 'unified' | 'split
       onRetryLoad={vi.fn()}
       viewOptions={{ ...VIEW_OPTIONS, diffView }}
       review={REVIEW}
-    />,
+    />
   )
 }
 
+function renderCards(files: readonly GitFileDiff[], diffView: 'unified' | 'split' = 'unified') {
+  return render(cardsElement(files, diffView))
+}
+
 describe('the counts in a Changes card header', () => {
+  /*
+   * In the narrow Changes panel the change-type icon sat over the "+N" count. Each card's shadow
+   * root gets one rule that hides the icon below a width, measured on the card itself, so it holds
+   * as the panel is resized (jsdom has no container queries, so the rule's text is what is checked).
+   */
+  it('gives each card one rule that hides the change icon when the card is narrow', async () => {
+    const view = renderCards([EDITED, BOTH])
+
+    await waitFor(() => expect(headersByTitle(view.container).size).toBe(2))
+    view.rerender(cardsElement([EDITED, BOTH]))
+    await waitFor(() => expect(headersByTitle(view.container).size).toBe(2))
+    for (const card of view.container.querySelectorAll('diffs-container')) {
+      const rules = card.shadowRoot?.querySelectorAll('style[data-openwaggle-narrow-header]')
+      expect(rules).toHaveLength(1)
+      expect(rules?.[0]?.textContent).toContain('container-type:inline-size')
+      expect(rules?.[0]?.textContent).toContain('[data-change-icon]{display:none}')
+    }
+  })
+
   /*
    * QA round 16: a mode-only change and a pure rename read "-0 +0" in their card headers, while
    * the file navigator beside them shows no counts for those rows. Pierre draws a diff card's

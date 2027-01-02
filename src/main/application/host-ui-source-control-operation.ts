@@ -4,6 +4,7 @@ import { sourceControlSettingsPatchSchema } from '@shared/schemas/source-control
 import type { HostBackedGuiChannel } from '@shared/types/host-ui-protocol'
 import { HOST_UI_REVISION_23_REQUIRED_CHANNELS } from '@shared/types/host-ui-protocol'
 import type { HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS } from '@shared/types/host-ui-revision-40'
+import type { HOST_UI_REVISION_47_GIT_REVIEW_CHANNELS } from '@shared/types/host-ui-machine-channels/git'
 import { LOCAL_SESSION_SOURCE_CONTROL_REVISION } from '@shared/types/local-session-protocol-revisions'
 import * as Effect from 'effect/Effect'
 import {
@@ -19,7 +20,9 @@ import {
 } from '../services/source-control/session-request-arguments'
 import { sourceControlSettingsAccess } from '../services/source-control/source-control-runtime'
 import {
+  dispatchHostUiGitDiffOperation,
   dispatchHostUiSourceControlTokenOperation,
+  isHostUiGitDiffChannel,
   isHostUiSourceControlTokenChannel,
 } from './host-ui-git-dispatcher'
 import {
@@ -37,13 +40,15 @@ const THREE_ARGUMENTS = 3
 export type HostUiSourceControlChannel =
   | (typeof HOST_UI_REVISION_23_REQUIRED_CHANNELS)[number]
   | (typeof HOST_UI_REVISION_40_SOURCE_CONTROL_TOKEN_CHANNELS)[number]
+  | (typeof HOST_UI_REVISION_47_GIT_REVIEW_CHANNELS)[number]
 
 export function isHostUiSourceControlChannel(
   channel: HostBackedGuiChannel,
 ): channel is HostUiSourceControlChannel {
   return (
     HOST_UI_REVISION_23_REQUIRED_CHANNELS.some((candidate) => candidate === channel) ||
-    isHostUiSourceControlTokenChannel(channel)
+    isHostUiSourceControlTokenChannel(channel) ||
+    isHostUiGitDiffChannel(channel)
   )
 }
 
@@ -73,6 +78,9 @@ export function dispatchHostUiSourceControlOperation(
   // Settings > Connections > Source control tokens load with the Git operations (ADR 0098).
   if (isHostUiSourceControlTokenChannel(channel)) {
     return dispatchHostUiSourceControlTokenOperation(channel, args)
+  }
+  if (isHostUiGitDiffChannel(channel)) {
+    return dispatchHostUiGitDiffOperation(channel, args)
   }
   return match(channel)
     .with('git:change-request:panel', () =>

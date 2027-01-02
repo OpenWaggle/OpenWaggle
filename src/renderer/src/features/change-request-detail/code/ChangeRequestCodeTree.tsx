@@ -19,6 +19,11 @@ interface CodeTreeProps {
   readonly onOpenFile: (path: string) => void
   readonly pages: CodeTreePages
   readonly filterId: string
+  readonly review?: {
+    readonly viewedCount: number | null
+    readonly viewedStatusOf: (path: string) => 'unviewed' | 'viewed' | 'changed'
+    readonly commentCountOf: (path: string) => number
+  }
 }
 
 export interface CodeTreePages {
@@ -95,9 +100,31 @@ function MoreFiles({ pages, listed }: { readonly pages: CodeTreePages; readonly 
   )
 }
 
+const PERCENT_SCALE = 100
+
+function computeViewedProgress(
+  files: readonly ChangeRequestDiffFile[],
+  viewedCount: number | null,
+  viewedStatusOf?: (path: string) => 'unviewed' | 'viewed' | 'changed',
+) {
+  if (viewedCount === null || files.length === 0) return { visibleViewedCount: null, pct: 0 }
+  const visibleViewedCount =
+    viewedStatusOf !== undefined
+      ? files.filter((file) => viewedStatusOf(file.path) === 'viewed').length
+      : Math.min(viewedCount, files.length)
+  const pct = Math.min(
+    PERCENT_SCALE,
+    Math.round((visibleViewedCount / files.length) * PERCENT_SCALE),
+  )
+  return { visibleViewedCount, pct }
+}
+
 /** The changed files as the Changes panel's tree, with a filter and the next page at its end. */
 export function ChangeRequestCodeTree(props: CodeTreeProps) {
-  const { files, patches, filter, pages } = props
+  const { files, patches, filter, pages, review } = props
+  const viewedCount = review?.viewedCount ?? null
+  const viewedStatusOf = review?.viewedStatusOf
+  const commentCountOf = review?.commentCountOf
   const pageState = pages.state
   const hasMore = pages.hasMore
   const treeRef = useRef<HTMLDivElement>(null)
@@ -112,6 +139,7 @@ export function ChangeRequestCodeTree(props: CodeTreeProps) {
   const shown = filterFiles(files, filter)
   const treeFiles = shown.map((file) => toGitFileDiff(file, patches.get(file.path) ?? null))
   const listed = files.length > 0
+  const { visibleViewedCount, pct } = computeViewedProgress(files, viewedCount, viewedStatusOf)
   const onFilterKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === 'ArrowDown' || event.key === 'Enter') {
       event.preventDefault()
@@ -135,13 +163,36 @@ export function ChangeRequestCodeTree(props: CodeTreeProps) {
           onChange={(event) => props.onFilterChange(event.target.value)}
           onKeyDown={onFilterKeyDown}
         />
+        {visibleViewedCount !== null && files.length > 0 ? (
+          <div className="mt-1.5 flex items-center gap-2">
+            <div
+              aria-hidden="true"
+              className="h-1 flex-1 overflow-hidden rounded-full bg-bg-tertiary"
+            >
+              <div
+                className="h-full rounded-full bg-accent-fill transition-[width]"
+                style={{ width: `${String(pct)}%` }}
+              />
+            </div>
+            <span className="shrink-0 text-xs tabular-nums text-text-tertiary">
+              {visibleViewedCount}/{files.length} viewed
+            </span>
+          </div>
+        ) : null}
         <p aria-live="polite" className="pt-1.5 text-xs text-text-tertiary empty:pt-0">
           {listed ? matchText(shown.length, filter) : ''}
         </p>
       </div>
       {!listed && pageState.kind === 'loading' ? <CodeTreeSkeleton /> : null}
       <div ref={treeRef} className="flex min-h-0 flex-1 flex-col">
-        {shown.length > 0 ? <FileTree files={treeFiles} onFileClick={props.onOpenFile} /> : null}
+        {shown.length > 0 ? (
+          <FileTree
+            files={treeFiles}
+            onFileClick={props.onOpenFile}
+            {...(viewedStatusOf === undefined ? {} : { viewedStatusOf })}
+            {...(commentCountOf === undefined ? {} : { commentCountOf })}
+          />
+        ) : null}
       </div>
       <MoreFiles
         listed={listed}

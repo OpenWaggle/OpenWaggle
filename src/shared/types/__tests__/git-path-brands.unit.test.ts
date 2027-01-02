@@ -20,7 +20,9 @@ declare const repositoryPath: RepositoryPath
 // Correct pairings compile.
 void (() => api.commitGit(workingPath, { message: 'm', amend: false, paths: [] }))
 void (() => api.stageAllGitChanges(workingPath))
+void (() => api.mutateGitWorkingTree(workingPath, { action: 'stage-file', filePath: 'src/app.ts' }))
 void (() => api.getGitDiff(workingPath))
+void (() => api.getGitAllChangesDiff(workingPath, ''))
 void (() => api.listGitBranches(repositoryPath))
 void (() => api.listGitWorktrees(repositoryPath))
 
@@ -40,14 +42,18 @@ const rejectedPairings: {
   readonly commitGit: AcceptsFirst<OpenWaggleApi['commitGit'], RepositoryPath>
   readonly stageAllGitChanges: AcceptsFirst<OpenWaggleApi['stageAllGitChanges'], RepositoryPath>
   readonly revertAllGitChanges: AcceptsFirst<OpenWaggleApi['revertAllGitChanges'], RepositoryPath>
+  readonly mutateGitWorkingTree: AcceptsFirst<OpenWaggleApi['mutateGitWorkingTree'], RepositoryPath>
   readonly getGitDiff: AcceptsFirst<OpenWaggleApi['getGitDiff'], RepositoryPath>
+  readonly getGitAllChangesDiff: AcceptsFirst<OpenWaggleApi['getGitAllChangesDiff'], RepositoryPath>
   readonly listGitBranches: AcceptsFirst<OpenWaggleApi['listGitBranches'], WorkingPath>
   readonly listGitWorktrees: AcceptsFirst<OpenWaggleApi['listGitWorktrees'], WorkingPath>
 } = {
   commitGit: false,
   stageAllGitChanges: false,
   revertAllGitChanges: false,
+  mutateGitWorkingTree: false,
   getGitDiff: false,
+  getGitAllChangesDiff: false,
   listGitBranches: false,
   listGitWorktrees: false,
 }

@@ -1,5 +1,10 @@
 import type { ChangeRequestFailure } from '@shared/types/change-request-driver'
 import type { KeyboardEvent } from 'react'
+import {
+  type DiffCodeViewRemoteReview,
+  isTestFilePath,
+  isWhitespaceOnlyDiff,
+} from '@/features/diff-panel/components'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
 import { ChangeRequestCodeFile } from './ChangeRequestCodeFile'
@@ -20,6 +25,12 @@ export interface CodePaneView {
   readonly treeOpen: boolean
   readonly filter: string
   readonly ids: CodeTabIds
+  readonly hideTests?: boolean
+  readonly hideWhitespace?: boolean
+  readonly collapsedPaths?: ReadonlySet<string>
+  readonly viewedCount?: number | null
+  readonly viewedStatusOf?: (path: string) => 'unviewed' | 'viewed' | 'changed'
+  readonly commentCountOf?: (path: string) => number
 }
 
 export interface CodePaneActions {
@@ -29,6 +40,7 @@ export interface CodePaneActions {
   readonly onLoadNewCommits: () => void
   readonly onOpenRequest: () => void
   readonly onOpenFileOnHost: (path: string) => void
+  readonly onToggleFileCollapse?: (path: string) => void
 }
 
 interface CodePanesProps {
@@ -38,6 +50,7 @@ interface CodePanesProps {
   readonly words: CodeTabWords
   readonly view: CodePaneView
   readonly actions: CodePaneActions
+  readonly remoteReview?: DiffCodeViewRemoteReview | null
 }
 
 /** The host cannot list the request's files, or not here. */
@@ -112,9 +125,50 @@ function FilePaneWaiting(props: PaneStateProps) {
  * The file tree beside one file's changes. From a 42 rem wide tab both show; narrower, the file
  * shows and the Files toggle puts the tree in its place.
  */
+function filterVisibleCodeFiles(
+  files: ReturnType<typeof usePinnedCodeReads>['files'],
+  patches: ReturnType<typeof usePinnedCodeReads>['patches'],
+  hideTests: boolean,
+  hideWhitespace: boolean,
+) {
+  return files.filter((file) => {
+    if (hideTests && isTestFilePath(file.path)) return false
+    if (!hideWhitespace) return true
+    const patch = patches.get(file.path)
+    return !patch || !isWhitespaceOnlyDiff(patch.patch)
+  })
+}
+
+function treeReviewProp(view: CodePaneView) {
+  if (!view.viewedStatusOf || !view.commentCountOf) return {}
+  return {
+    review: {
+      viewedCount: view.viewedCount ?? null,
+      viewedStatusOf: view.viewedStatusOf,
+      commentCountOf: view.commentCountOf,
+    },
+  }
+}
+
+function fileDisplayProp(
+  selectedPath: string,
+  view: CodePaneView,
+  actions: CodePaneActions,
+  remoteReview: DiffCodeViewRemoteReview | null,
+) {
+  return {
+    headingId: view.ids.heading,
+    collapsed: view.collapsedPaths?.has(selectedPath) === true,
+    ...(actions.onToggleFileCollapse
+      ? { onToggleCollapse: () => actions.onToggleFileCollapse?.(selectedPath) }
+      : {}),
+    remoteReview,
+  }
+}
+
 export function ChangeRequestCodePanes(props: CodePanesProps) {
-  const { reads, words, actions } = props
-  const { treeOpen, ids } = props.view
+  const { reads, words, actions, remoteReview = null } = props
+  const { treeOpen, ids, hideTests = false, hideWhitespace = false } = props.view
   const { selected, pageState } = reads
   if (!reads.firstPageRead && pageState.kind === 'failed') {
     return (
@@ -124,6 +178,7 @@ export function ChangeRequestCodePanes(props: CodePanesProps) {
   if (reads.firstPageRead && reads.files.length === 0 && !reads.hasMore) {
     return <CodeNote>This {words.noun} changes no files.</CodeNote>
   }
+  const visibleFiles = filterVisibleCodeFiles(reads.files, reads.patches, hideTests, hideWhitespace)
   const onTreeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== 'Escape' || !treeOpen) return
     event.stopPropagation()
@@ -143,7 +198,7 @@ export function ChangeRequestCodePanes(props: CodePanesProps) {
         )}
       >
         <ChangeRequestCodeTree
-          files={reads.files}
+          files={visibleFiles}
           patches={reads.patches}
           filter={props.view.filter}
           onFilterChange={actions.onFilterChange}
@@ -156,6 +211,7 @@ export function ChangeRequestCodePanes(props: CodePanesProps) {
             onRetry: reads.retryFiles,
           }}
           filterId={ids.filter}
+          {...treeReviewProp(props.view)}
         />
       </div>
       <div
@@ -171,8 +227,8 @@ export function ChangeRequestCodePanes(props: CodePanesProps) {
           <ChangeRequestCodeFile
             file={selected}
             patch={reads.patch}
-            headingId={ids.heading}
             words={words}
+            display={fileDisplayProp(selected.path, props.view, actions, remoteReview)}
             onRetry={reads.retryPatch}
             onLoadNewCommits={actions.onLoadNewCommits}
             onOpenOnHost={() => actions.onOpenFileOnHost(selected.path)}

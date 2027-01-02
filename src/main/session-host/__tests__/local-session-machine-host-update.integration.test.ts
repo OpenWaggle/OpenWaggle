@@ -96,8 +96,11 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
     [40, 'beta.58', []],
     [41, 'beta.59', [LIVE_RUN]],
     [41, 'beta.59', []],
+    // Revision 43 shipped in beta.61, without the review diff channels that revision 47 added.
+    [43, 'beta.61', [LIVE_RUN]],
+    [43, 'beta.61', []],
   ] as const)(
-    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-46 Host',
+    'waits for a revision-%i Host (%s, Runs %j) to drain, then launches a revision-47 Host',
     async (revision, _release, blockingRuns) => {
       const offered: unknown[] = []
       const oldHost = await listenReleasedHost(paths.endpoint, offered, revision, blockingRuns)
@@ -135,12 +138,12 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
         },
       )
 
-      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [46] })])
+      expect(offered).toEqual([expect.objectContaining({ supportedRevisions: [47] })])
       expect(onUpgradePending).toHaveBeenCalledOnce()
       expect(launch).toHaveBeenCalledOnce()
       expect(negotiation).toMatchObject({
         accepted: true,
-        revision: 46,
+        revision: 47,
         hostInstanceId: 'host-current',
         capabilities: expect.arrayContaining([
           'host:machine-work-v1',
@@ -150,6 +153,7 @@ describe('Meeting a released Host during an update (ADR 0079)', () => {
           'host-ui:repository-clone-v1',
           'host-ui:repository-clone-background-v1',
           'host-ui:repository-publish-v1',
+          'host-ui:git-review-v1',
         ]),
       })
     },

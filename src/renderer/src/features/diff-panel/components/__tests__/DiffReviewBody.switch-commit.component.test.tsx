@@ -41,9 +41,9 @@ function recordCommits() {
       cards: [...document.querySelectorAll('[data-card-id]')].map(
         (card) => card.getAttribute('data-card-id')?.replace(/^diff:/, '') ?? '',
       ),
-      navigator: [...document.querySelectorAll('[data-navigator-virtual-space] button')].map(
-        (row) => row.textContent ?? '',
-      ),
+      navigator: [
+        ...document.querySelectorAll('[data-navigator-virtual-space] [role="treeitem"]'),
+      ].map((row) => row.textContent ?? ''),
     })
   }
   return { commits, onRender }

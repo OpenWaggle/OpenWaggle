@@ -205,6 +205,7 @@ export function reviewKeyFor(threadKey: string | null, selection: DiffScopeSelec
 /** The whole identity of a selected diff: its scope, base ref or turn. */
 export function diffSelectionName(selection: DiffScopeSelection) {
   return matchBy(selection, 'kind')
+    .with('all', (value) => `all:${value.baseRef ?? ''}`)
     .with('branch', (value) => `branch:${value.baseRef ?? ''}`)
     .with('turn', (value) => `turn:${value.turnId}`)
     .with('unstaged', () => 'unstaged')

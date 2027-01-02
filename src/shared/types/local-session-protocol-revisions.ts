@@ -1,4 +1,5 @@
-export const LOCAL_SESSION_CURRENT_REVISION = 46 as const
+export const LOCAL_SESSION_CURRENT_REVISION = 47 as const
+export const LOCAL_SESSION_GIT_REVIEW_REVISION = 47 as const
 /** Background clones from a host picker or URL (`host-ui-revision-45.ts` says what a revision-44 Host lacks). */
 export const LOCAL_SESSION_BACKGROUND_CLONE_REVISION = 45 as const
 /** Favorite projects and Project use (`host-ui-revision-44.ts` says what a revision-43 Host lacks). */
@@ -293,8 +294,7 @@ export const LOCAL_SESSION_WAGGLE_REVISION = 3 as const
  * key, and a revision-42 desktop app decodes sessionless events exactly and would reject
  * `repository-clone-progress`. So the window narrows to 43: an older client is refused, and a
  * revision-43 app that finds an older Host waits for it to drain (`host_upgrade_pending`).
- * Revision 44 adds Favorite projects and Project use; `host-ui-revision-44.ts` explains it.
- * Revision 45 adds background repository cloning (#702); `host-ui-revision-45.ts` explains it.
+ * Revisions 44 to 47: `host-ui-revision-44.ts` to `-46.ts`, and `host-ui-machine-channels/git.ts` (47).
  */
 export const LOCAL_SESSION_SUPPORTED_REVISIONS = [LOCAL_SESSION_CURRENT_REVISION] as const
 

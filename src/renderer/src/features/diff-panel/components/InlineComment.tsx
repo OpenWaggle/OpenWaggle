@@ -8,19 +8,22 @@ import { Textarea } from '@/shared/ui/Textarea'
 interface InlineCommentProps {
   readonly startLine: number
   readonly endLine: number
-  /** Once a Review is open, the batch action reads "Add to review" (GitLab). */
+  /** Once a Review is open, the batch action reads "Add to review". */
   readonly hasPendingReview: boolean
   readonly onAddSingleComment: (content: string) => void
   readonly onAddToReview: (content: string) => void
+  /** Optional dual-destination action to save a draft comment to the linked PR/MR. */
+  readonly onAddToChangeRequest?: (content: string) => void | Promise<void>
+  /** Provider-specific Change request short noun (`PR` or `MR`). */
+  readonly changeRequestNoun?: 'PR' | 'MR'
   readonly onCancel: () => void
 }
 
 /**
- * Composer for a new Review comment, mounted in the renderer's annotation slot.
+ * Dual-destination composer for a new line comment, mounted in Pierre's annotation slot.
  *
- * Width is bounded in container-query units against the diff's VISIBLE width:
- * the code column is as wide as its longest line, so a full-width comment would
- * push its own actions off-screen.
+ * Offers universal "Send to agent" / "Add to review" actions alongside "Add to PR" / "Add to MR"
+ * whenever an open/draft Change request is linked to the diff.
  */
 const TEXTAREA_ROWS = 3
 const COMMENT_WIDTH_STYLE: CSSProperties & { '--diff-comment-width': string } = {
@@ -33,13 +36,15 @@ export function InlineComment({
   hasPendingReview,
   onAddSingleComment,
   onAddToReview,
+  onAddToChangeRequest,
+  changeRequestNoun = 'PR',
   onCancel,
 }: InlineCommentProps) {
   const [content, setContent] = useState('')
   const trimmed = content.trim()
   const canSubmit = trimmed !== ''
 
-  function handleAddSingle() {
+  function handleSendToAgent() {
     if (!canSubmit) return
     onAddSingleComment(trimmed)
     setContent('')
@@ -51,13 +56,19 @@ export function InlineComment({
     setContent('')
   }
 
+  function handleAddToChangeRequest() {
+    if (!canSubmit || !onAddToChangeRequest) return
+    void onAddToChangeRequest(trimmed)
+    setContent('')
+  }
+
   return (
     <div
-      className="sticky left-0 flex w-(--diff-comment-width) flex-col gap-2 border-y border-border bg-diff-header-bg px-3 py-2"
+      className="sticky left-0 flex w-(--diff-comment-width) flex-col gap-2 border-y border-border bg-diff-header-bg px-3 py-2 font-sans"
       style={COMMENT_WIDTH_STYLE}
     >
       <div className="flex items-center gap-1.5">
-        <MessageSquare className="size-3 shrink-0 text-text-tertiary" />
+        <MessageSquare className="size-3 shrink-0 text-text-tertiary" aria-hidden="true" />
         <span className="text-xs text-text-tertiary">
           Comment on {formatLineRange(startLine, endLine)}
         </span>
@@ -79,7 +90,7 @@ export function InlineComment({
           if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
             event.preventDefault()
             if (hasPendingReview) handleAddToReview()
-            else handleAddSingle()
+            else handleSendToAgent()
           }
         }}
       />
@@ -93,14 +104,25 @@ export function InlineComment({
         >
           Cancel
         </Button>
+        {onAddToChangeRequest ? (
+          <Button
+            variant="unstyled"
+            type="button"
+            onClick={handleAddToChangeRequest}
+            disabled={!canSubmit}
+            className="h-6.5 rounded-md border border-button-border px-2.5 text-xs text-text-secondary transition-opacity hover:bg-bg-hover disabled:opacity-40"
+          >
+            Add to {changeRequestNoun}
+          </Button>
+        ) : null}
         <Button
           variant="unstyled"
           type="button"
-          onClick={handleAddSingle}
+          onClick={handleSendToAgent}
           disabled={!canSubmit}
           className="h-6.5 rounded-md border border-button-border px-2.5 text-xs text-text-secondary transition-opacity hover:bg-bg-hover disabled:opacity-40"
         >
-          Add comment
+          Send to agent
         </Button>
         <Button
           variant="unstyled"

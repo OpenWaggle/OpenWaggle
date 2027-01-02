@@ -124,7 +124,8 @@ describe('Code tab', () => {
     renderTab({ capabilities: { ...tabProps().capabilities, viewedFilesOnHost: false } })
     await screen.findByTestId('diff')
 
-    expect(screen.queryByText('Viewed')).not.toBeInTheDocument()
+    // Hosts without viewedFilesOnHost persist Viewed locally without issuing host viewed-files reads.
+    expect(within(heading().parentElement ?? document.body).getByText('Viewed')).toBeInTheDocument()
     expect(readsOf('viewed-files')).toEqual([])
   })
 

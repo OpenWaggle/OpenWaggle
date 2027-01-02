@@ -148,7 +148,10 @@ describe('progressive diff preparation in the panel', () => {
   it('quotes the patch on screen in a comment written while a refresh is prepared', async () => {
     vi.mocked(api.getGitDiff).mockResolvedValue({ ok: true, files: filesOf('file', 30) })
     const view = render(panel({ refreshToken: 0 }))
-    await screen.findByRole('button', { name: 'select src/file-29.ts' })
+    // More than AUTO_COLLAPSE_FILE_THRESHOLD files auto-collapse initially; expand the first file.
+    await screen.findByRole('button', { name: 'Expand src/file-29.ts' })
+    fireEvent.click(screen.getByRole('button', { name: 'Expand src/file-0.ts' }))
+    await screen.findByRole('button', { name: 'select src/file-0.ts' })
     const refresh = deferredDiff()
     vi.mocked(api.getGitDiff).mockReturnValue(refresh.promise)
     view.rerender(panel({ refreshToken: 1 }))
@@ -162,7 +165,7 @@ describe('progressive diff preparation in the panel', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Start a review' }))
 
-    const reviewKey = reviewKeyFor(WORKING_PATH, { kind: 'unstaged' })
+    const reviewKey = reviewKeyFor(WORKING_PATH, { kind: 'all', baseRef: null })
     const [comment] = selectReviewThread(useReviewStore.getState(), reviewKey).comments
     expect(comment?.diff).toContain('+new line')
     expect(comment?.diff).not.toContain('+refreshed line')

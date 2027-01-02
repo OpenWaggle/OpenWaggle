@@ -6,7 +6,7 @@ OpenWaggle uses a worktree-aware, single-file review surface with focused editin
 
 ## Decision
 
-The workspace shows one active file from the session's exact working path. File review and diff review share one collapsible, resizable workspace navigator docked on the right, with the same width and open state across both surfaces. It keeps Quick Open, project text search, Go to Line, review comments, Markdown/source switching, and external-editor handoff. It removes Monaco, editor tabs, split panes, editor navigation history, diagnostics, autocomplete, refactoring, semantic symbol navigation, and language-service workers.
+The workspace shows one active file from the session's exact working path. File review (`Files` panel) keeps its collapsible, resizable workspace navigator docked on the right. Diff review (`Changes` panel and Pull requests Code tab) docks its Changed-file navigator on the left for a unified left-to-right review flow (amended below); both navigators share the same persisted width and open state. It keeps Quick Open, project text search, Go to Line, review comments, Markdown/source switching, and external-editor handoff. It removes Monaco, editor tabs, split panes, editor navigation history, diagnostics, autocomplete, refactoring, semantic symbol navigation, and language-service workers.
 
 OpenWaggle's lightweight `SourceView` owns the virtualized, immediately readable review path. `@pierre/diffs` loads only after an explicit Edit action and owns focused single-file editing interactions. Editing remains limited to text files no larger than 1 MiB. Larger text files open in a read-only paged source view using approximately 256 KiB requests, with no force-full-edit action. Binary and rendered document previews keep their purpose-specific renderers.
 
@@ -31,3 +31,7 @@ The file session, revision guard, atomic save path, worktree confinement, theme 
 **Return to a highlighted textarea overlay.** Rejected because duplicated text layout and scroll state remain fragile for input methods, selection, wrapping, accessibility, and large files.
 
 **Make every file read-only.** Rejected because `@pierre/diffs` supplies the focused local editing interactions needed for small targeted changes without adding an IDE runtime.
+
+## Amendment: Left-Docked Changed-File Navigator On Diff Surfaces
+
+The Changed-file navigator in the `Changes` panel moves to the left side of the diff pane, matching the Pull requests Code tab and standard GitLab-style left-to-right review scanning. The `Files` panel keeps its workspace file navigator docked on the right. Both surfaces keep the same collapsible, resizable navigator shell and persisted width.

@@ -5,7 +5,7 @@ import { Button } from '@/shared/ui/Button'
 import { Select } from '@/shared/ui/Select'
 import { diffCountsText } from '@/shared/lib/diff-counts'
 
-type ScopeKind = 'branch' | 'unstaged' | 'turn'
+type ScopeKind = 'all' | 'branch' | 'unstaged' | 'turn'
 
 /**
  * Everything the base-ref control needs, grouped because it is one concern.
@@ -65,7 +65,18 @@ export function DiffScopeTabs({
       <Button
         variant="unstyled"
         type="button"
+        aria-pressed={selection.kind === 'all'}
+        title="Branch commits, uncommitted changes and new files"
+        onClick={() => onSelectScope('all')}
+        className={tabClass(selection.kind === 'all')}
+      >
+        All
+      </Button>
+      <Button
+        variant="unstyled"
+        type="button"
         aria-pressed={selection.kind === 'unstaged'}
+        title="Uncommitted changes and new files"
         onClick={() => onSelectScope('unstaged')}
         className={tabClass(selection.kind === 'unstaged')}
       >
@@ -75,6 +86,7 @@ export function DiffScopeTabs({
         variant="unstyled"
         type="button"
         aria-pressed={selection.kind === 'branch'}
+        title="Commits on this branch since its base"
         onClick={() => onSelectScope('branch')}
         className={tabClass(selection.kind === 'branch')}
       >

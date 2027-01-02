@@ -2,8 +2,9 @@ import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { mainWindowStorage } from '@/shared/lib/main-window-storage'
 
-/** Diff scope shown for a thread: branch-vs-base, working tree, or a single turn. */
+/** Diff scope shown for a thread: smart All rollup, branch-vs-base, working tree, or a single turn. */
 export type DiffScopeSelection =
+  | { readonly kind: 'all'; readonly baseRef: string | null }
   | { readonly kind: 'branch'; readonly baseRef: string | null }
   | { readonly kind: 'unstaged' }
   | {
@@ -13,13 +14,13 @@ export type DiffScopeSelection =
       readonly revealRequestId: number
     }
 
-/** A thread with no stored scope shows its working tree. */
-const DEFAULT_SELECTION: DiffScopeSelection = { kind: 'unstaged' }
+/** A thread with no stored scope shows All (smart branch + working-tree / Hive rollup). */
+const DEFAULT_SELECTION: DiffScopeSelection = { kind: 'all', baseRef: null }
 
 interface DiffScopeState {
   byThreadKey: Record<string, DiffScopeSelection>
   branchBaseRefByThreadKey: Record<string, string | null>
-  selectGitScope: (threadKey: string, scope: 'branch' | 'unstaged') => void
+  selectGitScope: (threadKey: string, scope: 'all' | 'branch' | 'unstaged') => void
   /**
    * Record a whole selection for a thread.
    *
@@ -52,19 +53,22 @@ export const useDiffScopeStore = create<DiffScopeState>()(
         set((state) => {
           const previous = state.byThreadKey[threadKey]
           const previousBaseRef =
-            previous?.kind === 'branch'
+            previous?.kind === 'branch' || previous?.kind === 'all'
               ? previous.baseRef
               : (state.branchBaseRefByThreadKey[threadKey] ?? null)
+          const nextSelection: DiffScopeSelection =
+            scope === 'branch'
+              ? { kind: 'branch', baseRef: previousBaseRef }
+              : scope === 'all'
+                ? { kind: 'all', baseRef: previousBaseRef }
+                : { kind: 'unstaged' }
           return {
             byThreadKey: {
               ...state.byThreadKey,
-              [threadKey]:
-                scope === 'branch'
-                  ? { kind: 'branch', baseRef: previousBaseRef }
-                  : { kind: 'unstaged' },
+              [threadKey]: nextSelection,
             },
             branchBaseRefByThreadKey:
-              previous?.kind === 'branch'
+              previous?.kind === 'branch' || previous?.kind === 'all'
                 ? { ...state.branchBaseRefByThreadKey, [threadKey]: previous.baseRef }
                 : state.branchBaseRefByThreadKey,
           }
@@ -145,13 +149,9 @@ export function selectThreadDiffScopeSelection(
   threadKey: string | null | undefined,
 ) {
   /*
-   * One default: the working tree.
-   *
-   * There used to be a second, Branch, chosen by a `hasWorkingTreeChanges` argument - but the only
-   * caller passed a hardcoded `true`, so no real thread could ever reach it while its unit tests
-   * reported it working. Deriving the flag from the asynchronously loaded status would have been
-   * worse than the dead branch: the scope would start as Branch, fire a branch diff, then flip to
-   * the working tree once the status arrived. Removed rather than left as a false green.
+   * One default: the smart `All` scope (`{ kind: 'all', baseRef: null }`), which rolls up branch
+   * commits, working-tree edits, and Hive Workers/open PRs, falling back to the working tree on
+   * the default branch.
    */
   return (threadKey ? byThreadKey[threadKey] : undefined) ?? DEFAULT_SELECTION
 }

@@ -1,4 +1,4 @@
-import type { GitStatusSummary } from '@shared/types/git'
+import type { GitChangeStats, GitStatusSummary } from '@shared/types/git'
 import { FileDiff, GitBranch, GitCommitHorizontal } from 'lucide-react'
 import { cn } from '@/shared/lib/cn'
 import { Button } from '@/shared/ui/Button'
@@ -8,6 +8,8 @@ interface HeaderGitCapsuleProps {
   readonly isChatRoute: boolean
   readonly isCommitting: boolean
   readonly status: GitStatusSummary | null
+  /** Optional Hive rollup totals synced with Changes `All` scope. */
+  readonly rollupCounts?: GitChangeStats | null
   readonly onToggleDiff: () => void
   readonly onOpenCommit: () => void
 }
@@ -19,23 +21,43 @@ interface HeaderGitCapsuleProps {
  * here because the header loads with the page and the lazy diff surfaces share `diff-counts.ts`:
  * importing it here created a chunk of its own before a chat is ready (#610 after #611).
  */
-function capsuleDiffCounts(status: GitStatusSummary) {
-  const { additions, deletions, filesChanged } = status
+function effectiveStats(status: GitStatusSummary, rollupCounts?: GitChangeStats | null) {
+  return (
+    rollupCounts ??
+    status.branchChanges ?? {
+      additions: status.additions,
+      deletions: status.deletions,
+      filesChanged: status.filesChanged,
+    }
+  )
+}
+
+function formatCapsuleTitle(
+  hasLineChanges: boolean,
+  additions: number,
+  deletions: number,
+  filesLabel: string | null,
+) {
+  if (hasLineChanges) return `Changes: +${additions} -${deletions}`
+  return filesLabel ? `Changes: ${filesLabel}` : 'Changes'
+}
+
+function capsuleDiffCounts(status: GitStatusSummary, rollupCounts?: GitChangeStats | null) {
+  const { additions, deletions, filesChanged } = effectiveStats(status, rollupCounts)
   const hasLineChanges = additions > 0 || deletions > 0
-  const hasChanges = !status.clean || filesChanged > 0 || hasLineChanges
+  const hasWorkingTreeChanges =
+    !status.clean || status.filesChanged > 0 || status.additions > 0 || status.deletions > 0
+  const hasChanges = hasWorkingTreeChanges || filesChanged > 0 || hasLineChanges
   const filesLabel =
     filesChanged > 0 ? `${filesChanged} ${filesChanged === 1 ? 'file' : 'files'}` : null
   return {
     hasChanges,
+    hasWorkingTreeChanges,
     hasLineChanges,
     filesLabel,
     additions: hasLineChanges ? `+${additions}` : null,
     deletions: hasLineChanges ? `-${deletions}` : null,
-    title: hasLineChanges
-      ? `Changes: +${additions} -${deletions}`
-      : filesLabel
-        ? `Changes: ${filesLabel}`
-        : 'Changes',
+    title: formatCapsuleTitle(hasLineChanges, additions, deletions, filesLabel),
   }
 }
 
@@ -58,13 +80,14 @@ export function HeaderGitCapsule({
   isChatRoute,
   isCommitting,
   status,
+  rollupCounts = null,
   onToggleDiff,
   onOpenCommit,
 }: HeaderGitCapsuleProps) {
   if (status === null) return null
 
   const branchName = status.branch.trim() || null
-  const counts = capsuleDiffCounts(status)
+  const counts = capsuleDiffCounts(status, rollupCounts)
   if (!branchName && !counts.hasChanges) return null
 
   return (
@@ -114,22 +137,26 @@ export function HeaderGitCapsule({
             />
             {changesLabel(counts)}
           </Button>
-          <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border-light" />
-          <Button
-            variant="unstyled"
-            type="button"
-            aria-label="Open commit dialog"
-            disabled={isCommitting}
-            onClick={onOpenCommit}
-            title="Open commit dialog"
-            className="no-drag inline-flex h-full items-center bg-accent-fill/12 px-2.5 text-xs font-semibold text-accent transition-colors hover:bg-accent-fill/20 disabled:pointer-events-none disabled:opacity-40 @max-[720px]/header:px-2"
-          >
-            <GitCommitHorizontal
-              aria-hidden="true"
-              className="hidden size-3.5 @max-[720px]/header:block"
-            />
-            <span className="@max-[720px]/header:hidden">Commit</span>
-          </Button>
+          {counts.hasWorkingTreeChanges ? (
+            <>
+              <span aria-hidden="true" className="h-3.5 w-px shrink-0 bg-border-light" />
+              <Button
+                variant="unstyled"
+                type="button"
+                aria-label="Open commit dialog"
+                disabled={isCommitting}
+                onClick={onOpenCommit}
+                title="Open commit dialog"
+                className="no-drag inline-flex h-full items-center bg-accent-fill/12 px-2.5 text-xs font-semibold text-accent transition-colors hover:bg-accent-fill/20 disabled:pointer-events-none disabled:opacity-40 @max-[720px]/header:px-2"
+              >
+                <GitCommitHorizontal
+                  aria-hidden="true"
+                  className="hidden size-3.5 @max-[720px]/header:block"
+                />
+                <span className="@max-[720px]/header:hidden">Commit</span>
+              </Button>
+            </>
+          ) : null}
         </>
       ) : null}
     </div>
