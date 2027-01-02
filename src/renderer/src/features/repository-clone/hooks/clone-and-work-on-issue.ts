@@ -44,14 +44,14 @@ export async function cloneAndWorkOnIssue(input: CloneAndWorkOnIssueInput) {
   const started = await api.workOnIssue({ url }).catch((cause: unknown) => {
     const refused = {
       status: 'refused' as const,
-      message: `The repository was cloned and added as a project, but the Session could not start: ${ipcFailureMessage(cause, 'the Host did not answer')}. Try Work on this again.`,
+      message: ipcFailureMessage(cause, 'The Host did not answer.'),
     }
     return refused
   })
   if (started.status === 'refused') {
     const refused: CloneWorkOnOutcome = {
       status: 'work-on-refused',
-      message: started.message,
+      message: `The repository was cloned and added as a project, but the Session could not start. ${started.message} Try Work on this again.`,
       projectPath: cloned.projectPath,
     }
     return refused

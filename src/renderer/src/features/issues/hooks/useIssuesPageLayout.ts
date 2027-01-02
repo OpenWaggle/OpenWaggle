@@ -14,7 +14,7 @@ const WIDE_LIST_MIN_PX = 876
 /**
  * The page width the layout judges: a page too narrow for the tight column, in a window under
  * 700 px (the design shows one pane there), counts as a page with room for one pane only. The
- * main window's minimum is 800 px, so this only matters in a narrower window, such as a pop-out.
+ * main window's minimum is 800 px, so this only matters for a window narrower than that.
  */
 function usableWidth(page: number) {
   return page < COMPACT_MIN_PX && window.innerWidth < TIGHT_WINDOW_MIN_PX

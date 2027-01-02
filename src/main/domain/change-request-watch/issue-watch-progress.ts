@@ -35,9 +35,15 @@ import {
  * the failed-read notice are never dropped, and comments have their own cap.
  */
 const MAX_PENDING_FIELD_CHANGES = 80
+/** The most closes and reopens held; a flapping issue keeps its latest ones. */
+const MAX_PENDING_STATE_CHANGES = 20
 
 function pendingJsonOf(pending: IssueWatchPending) {
   return pending.changes.length === 0 ? null : JSON.stringify(pending)
+}
+
+function isStateChange(change: IssueWatchChange) {
+  return change.kind === 'issue-closed' || change.kind === 'issue-reopened'
 }
 
 function withChanges(pending: IssueWatchPending, changes: readonly IssueWatchChange[]) {
@@ -57,6 +63,10 @@ function withChanges(pending: IssueWatchPending, changes: readonly IssueWatchCha
       list.filter((entry) => entry.kind === change.kind).length >= MAX_PENDING_FIELD_CHANGES
     ) {
       continue
+    }
+    if (change.kind === 'issue-closed' || change.kind === 'issue-reopened') {
+      const oldest = list.findIndex(isStateChange)
+      if (list.filter(isStateChange).length >= MAX_PENDING_STATE_CHANGES) list.splice(oldest, 1)
     }
     list.push(change)
   }

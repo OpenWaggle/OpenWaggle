@@ -99,6 +99,23 @@ describe('Issue watch wakes', () => {
     expect(text.split('## Labels changed').length - 1).toBe(80)
   })
 
+  it('holds a bounded number of closes and reopens of a flapping issue, the latest ones', async () => {
+    const issue = fakeIssue()
+    const harness = issueWatchHarness(issue)
+    await harness.poll()
+
+    for (let flap = 0; flap < 60; flap += 1) {
+      issue.state = flap % 2 === 0 ? 'closed' : 'open'
+      touchIssue(issue)
+      await harness.poll()
+    }
+
+    const text = harness.wake()?.text ?? ''
+    const sections = text.split('## Closed').length + text.split('## Reopened').length - 2
+    expect(sections).toBe(20)
+    expect(text).toContain('## Reopened')
+  })
+
   it('redacts a credential a stranger pasted into a comment', async () => {
     const issue = fakeIssue()
     const harness = issueWatchHarness(issue)

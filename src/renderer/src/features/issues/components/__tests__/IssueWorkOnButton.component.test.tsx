@@ -234,7 +234,11 @@ describe('IssueWorkOnButton outside the projects', () => {
 
     await user.click(submit)
 
-    await waitFor(() => expect(onNotice).toHaveBeenLastCalledWith(message))
+    await waitFor(() =>
+      expect(onNotice).toHaveBeenLastCalledWith(
+        `The repository was cloned and added as a project, but the Session could not start. ${message} Try Work on this again.`,
+      ),
+    )
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(router.state.location.pathname).toBe('/pages/pull-requests')
   })
