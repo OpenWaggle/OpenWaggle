@@ -11,32 +11,40 @@ const COMPACT_MIN_PX = 600
 const BESIDE_MIN_PX = 700
 const WIDE_LIST_MIN_PX = 876
 
-function layoutForWidth(width: number | null, windowWidth: number) {
+/**
+ * The page width the layout judges: a page too narrow for the tight column, or in a window under
+ * 700 px, where the design shows one pane, counts as a page with room for one pane only.
+ */
+function usableWidth(page: number) {
+  return page < COMPACT_MIN_PX && window.innerWidth < TIGHT_WINDOW_MIN_PX
+    ? Math.min(page, TIGHT_MIN_PX - 1)
+    : page
+}
+
+function layoutForWidth(width: number | null) {
   if (width === null || width <= 0) return 'beside' as const
   if (width < TIGHT_MIN_PX) return 'narrow' as const
-  if (width < COMPACT_MIN_PX) {
-    return windowWidth < TIGHT_WINDOW_MIN_PX ? ('narrow' as const) : ('tight' as const)
-  }
+  if (width < COMPACT_MIN_PX) return 'tight' as const
   if (width < BESIDE_MIN_PX) return 'compact' as const
   return width < WIDE_LIST_MIN_PX ? ('beside' as const) : ('wide' as const)
 }
 
 /** Measures the Issues page container width so narrow/beside/wide respond cleanly to sidebar width. */
 export function useIssuesPageLayout() {
-  const [measured, setMeasured] = useState<{ page: number; window: number } | null>(null)
+  const [width, setWidth] = useState<number | null>(null)
 
+  // The Issues page keeps its own copy of the measurement (a shared module would be one more lazy
+  // chunk), written as the observer's callback alone takes the entry.
   const ref = useCallback((node: HTMLElement | null) => {
     if (node === null) return undefined
-    setMeasured({ page: node.getBoundingClientRect().width, window: window.innerWidth })
-    const observer = new ResizeObserver((entries) => {
-      const entry = entries[0]
-      if (entry !== undefined) {
-        setMeasured({ page: entry.contentRect.width, window: window.innerWidth })
-      }
+    const measure = (pageWidth: number) => setWidth(usableWidth(pageWidth))
+    measure(node.getBoundingClientRect().width)
+    const watcher = new ResizeObserver(([entry]) => {
+      if (entry) measure(entry.contentRect.width)
     })
-    observer.observe(node)
-    return () => observer.disconnect()
+    watcher.observe(node)
+    return () => watcher.disconnect()
   }, [])
 
-  return { ref, layout: layoutForWidth(measured?.page ?? null, measured?.window ?? 0) }
+  return { ref, layout: layoutForWidth(width) }
 }
