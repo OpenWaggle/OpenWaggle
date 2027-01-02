@@ -207,12 +207,26 @@ describe('githubChecksCounts', () => {
       checkRunCount: 3,
       checkRunCountsByState: [
         { state: 'SUCCESS', count: 1 },
-        { state: 'COMPLETED', count: 1 },
+        { state: 'SOMETHING_OLD', count: 1 },
         { state: 'SOMETHING_NEW', count: 1 },
       ],
       statusContextCount: 0,
     })
     expect(counts).toEqual({ passed: 1, failed: 0, pending: 0, total: 3 })
+  })
+
+  // A run that completed with no conclusion the host names has nothing left to wait for.
+  it('counts a completed run with no conclusion as passed', () => {
+    const counts = githubChecksCounts({
+      ...none,
+      checkRunCount: 2,
+      checkRunCountsByState: [
+        { state: 'SUCCESS', count: 1 },
+        { state: 'COMPLETED', count: 1 },
+      ],
+      statusContextCount: 0,
+    })
+    expect(counts).toEqual({ passed: 2, failed: 0, pending: 0, total: 2 })
   })
 
   it('answers nothing for a head with no checks, and for missing counts', () => {
