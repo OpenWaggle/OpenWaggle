@@ -45,8 +45,8 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 describe('Local Session repository clone revision (43)', () => {
   it('is supported only through the current revision, and advertises its capability', () => {
     expect(LOCAL_SESSION_REPOSITORY_CLONE_REVISION).toBe(43)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(47)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([47])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(48)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([48])
     expect(LOCAL_SESSION_REVISION_42_CAPABILITIES).not.toContain('host-ui:repository-clone-v1')
     expect(LOCAL_SESSION_REVISION_43_CAPABILITIES).toContain('host-ui:repository-clone-v1')
   })
@@ -68,7 +68,7 @@ describe('Local Session repository clone revision (43)', () => {
     expect(requiredHostUiRevision({ channel: 'change-requests:repository-clone', args: [] })).toBe(
       43,
     )
-    expect(supportedRevisionsForCommand(command)).toEqual([47])
+    expect(supportedRevisionsForCommand(command)).toEqual([48])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 42)).toThrow(/revision 43/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 43)).toEqual(command)
   })
@@ -77,7 +77,7 @@ describe('Local Session repository clone revision (43)', () => {
     const command = hostUi('settings:update', [{ lastCloneParentDirectory: '/work/projects' }])
 
     expect(requiredLocalSessionCommandRevision(command)).toBe(43)
-    expect(supportedRevisionsForCommand(command)).toEqual([47])
+    expect(supportedRevisionsForCommand(command)).toEqual([48])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 42)).toThrow(/revision 43/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 43)).toEqual(command)
   })
@@ -115,6 +115,6 @@ describe('Local Session repository clone revision (43)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [47] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [48] })
   })
 })

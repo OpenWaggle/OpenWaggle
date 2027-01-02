@@ -11,6 +11,7 @@ import { HOST_UI_REVISION_42_REQUIRED_CHANNELS } from './host-ui-revision-42'
 import { HOST_UI_REVISION_43_REQUIRED_CHANNELS } from './host-ui-revision-43'
 import { HOST_UI_REVISION_44_REQUIRED_CHANNELS } from './host-ui-revision-44'
 import { HOST_UI_REVISION_47_REQUIRED_CHANNELS } from './host-ui-machine-channels/git'
+import { HOST_UI_REVISION_48_REQUIRED_CHANNELS } from './host-ui-revision-48'
 import type { IpcInvokeChannel } from './ipc'
 
 export {
@@ -216,6 +217,7 @@ export const HOST_BACKED_MCP_GUI_CHANNELS = [
  * Adding a channel is a protocol change and must be reviewed alongside its Host dispatcher.
  */
 export const HOST_BACKED_GUI_CHANNELS = [
+  ...HOST_UI_REVISION_48_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_47_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_44_REQUIRED_CHANNELS,
   ...HOST_UI_REVISION_43_REQUIRED_CHANNELS,

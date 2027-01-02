@@ -12,4 +12,5 @@ export function registerLinkedIssuesHandlers() {
   hostHandle('issues:create')
   hostHandle('issues:templates')
   hostHandle('issues:linked-sessions')
+  hostHandle('issues:work-on')
 }

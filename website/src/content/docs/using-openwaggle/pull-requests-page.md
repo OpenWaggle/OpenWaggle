@@ -234,6 +234,14 @@ The **Issues** tab lists the issues you take part in on the same hosts. Its tabs
 
 An issue that a pull or merge request will close shows **Fixed by** under its labels and assignees, with each request's number and title and its state. Click one to open it on the **Pull requests** tab. TanStack Source has no such link, so its issues show no **Fixed by**. OpenWaggle reads the link in a second request, so an issue still opens when the host cannot give it.
 
+### Work on an issue
+
+**Work on this** in an issue's header starts a session on the issue. An issue has no branch, so OpenWaggle creates a new session in the project that holds the issue's repository, in a new worktree, titled with **Issue**, the issue's number and its title. It opens the session and links the issue to it, so the issue lists the session beside it.
+
+The session's composer already holds a message for you to edit and send. It names the issue by number and title, gives its address, and quotes the first 1,200 characters of its description, cut at a word and ended with an ellipsis when it is longer. OpenWaggle does not send it.
+
+When the issue's repository is not one of your projects, **Work on this** opens **Clone and work on this**, the same dialog as for a request outside your projects. Once the clone finishes and the repository is a project, OpenWaggle starts the session in it. If the folder or its repository is gone, or the issue's host is one OpenWaggle cannot read, it says what to do under the header and starts nothing. A closed issue can be worked on too. If the session starts but the issue cannot be linked, the session opens with a message over it that stays until you close it. Use **Link session** in the issue to link it.
+
 ## What each host offers
 
 The page works the same way on GitHub, GitLab and TanStack Source, but a control or a tab the host cannot fill does not show. GitHub has everything this page describes. This table lists where the other two differ.

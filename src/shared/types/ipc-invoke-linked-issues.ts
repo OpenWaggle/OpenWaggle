@@ -13,6 +13,7 @@ import type {
   IssueWriteResult,
 } from './issue-page'
 import type { IssueOutcome, IssueTemplatesResult } from './issue-tracker'
+import type { WorkOnIssueResult } from './issue-work-on'
 import type {
   LinkedIssue,
   LinkedIssueSummaries,
@@ -67,5 +68,10 @@ export interface IpcLinkedIssuesInvokeChannelMap {
   'issues:linked-sessions': {
     args: [keys: readonly string[]]
     return: IssueLinkedSessions
+  }
+  /** "Work on this": a new Session in the issue's project, with the issue linked (revision 48). */
+  'issues:work-on': {
+    args: [target: LinkedIssueTarget]
+    return: WorkOnIssueResult
   }
 }

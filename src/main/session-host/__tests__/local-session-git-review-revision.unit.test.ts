@@ -42,8 +42,8 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 describe('Local Session Git review revision (47)', () => {
   it('is the current revision and adds host-ui:git-review-v1', () => {
     expect(LOCAL_SESSION_GIT_REVIEW_REVISION).toBe(47)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(47)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([47])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(48)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([48])
     expect(LOCAL_SESSION_REVISION_45_CAPABILITIES).not.toContain('host-ui:git-review-v1')
     expect(LOCAL_SESSION_REVISION_47_CAPABILITIES).toContain('host-ui:git-review-v1')
   })
@@ -67,7 +67,7 @@ describe('Local Session Git review revision (47)', () => {
       const command = hostUi(channel)
 
       expect(requiredHostUiRevision({ channel, args: [] })).toBe(47)
-      expect(supportedRevisionsForCommand(command)).toEqual([47])
+      expect(supportedRevisionsForCommand(command)).toEqual([48])
       expect(() => decodeLocalSessionCommandPayloadForRevision(command, 45)).toThrow(/revision 47/)
       expect(() => decodeLocalSessionCommandPayloadForRevision(command, 46)).toThrow(/revision 47/)
       expect(decodeLocalSessionCommandPayloadForRevision(command, 47)).toEqual(command)
@@ -90,6 +90,6 @@ describe('Local Session Git review revision (47)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [47] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [48] })
   })
 })

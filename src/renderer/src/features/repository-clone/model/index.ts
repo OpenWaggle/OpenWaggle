@@ -1,6 +1,1 @@
-export {
-  clientDestinationIssue,
-  defaultCloneParentDirectory,
-  joinDestinationPreview,
-  parentDirectoryOf,
-} from './clone-destination'
+export { parentDirectoryOf } from './clone-destination'

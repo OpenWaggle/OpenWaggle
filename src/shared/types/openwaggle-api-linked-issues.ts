@@ -14,4 +14,5 @@ export interface OpenWaggleLinkedIssuesApi {
   createIssue: IpcInvokeMethod<'issues:create'>
   readIssueTemplates: IpcInvokeMethod<'issues:templates'>
   readIssueLinkedSessions: IpcInvokeMethod<'issues:linked-sessions'>
+  workOnIssue: IpcInvokeMethod<'issues:work-on'>
 }

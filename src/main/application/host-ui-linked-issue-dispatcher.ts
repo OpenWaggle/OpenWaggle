@@ -11,6 +11,10 @@ import {
   HOST_UI_REVISION_42_REQUIRED_CHANNELS,
   type HostUiLinkedIssueChannel,
 } from '@shared/types/host-ui-revision-42'
+import {
+  HOST_UI_REVISION_48_ISSUE_WORK_ON_CHANNELS,
+  type HostUiIssueWorkOnChannel,
+} from '@shared/types/host-ui-revision-48'
 import * as Effect from 'effect/Effect'
 import { GITHUB_CHANGE_REQUESTS_UNAVAILABLE } from '../adapters/source-control/github-change-requests/github-change-requests-module'
 import { createLogger } from '../logger'
@@ -31,10 +35,16 @@ import {
 
 const logger = createLogger('linked-issues')
 
+/** The linked issue and Issues page channels, and "Work on this" for an issue (revision 48). */
+export type HostUiIssueChannel = HostUiLinkedIssueChannel | HostUiIssueWorkOnChannel
+
 export function isHostUiLinkedIssueChannel(
   channel: HostBackedGuiChannel,
-): channel is HostUiLinkedIssueChannel {
-  return HOST_UI_REVISION_42_REQUIRED_CHANNELS.some((candidate) => candidate === channel)
+): channel is HostUiIssueChannel {
+  return (
+    HOST_UI_REVISION_42_REQUIRED_CHANNELS.some((candidate) => candidate === channel) ||
+    HOST_UI_REVISION_48_ISSUE_WORK_ON_CHANNELS.some((candidate) => candidate === channel)
+  )
 }
 
 function sessionIdArgument(raw: unknown) {
@@ -79,7 +89,7 @@ function dispatchLazyIssueChannel(channel: IssuePageLazyChannel, args: readonly 
 }
 
 export function dispatchHostUiLinkedIssueOperation(
-  channel: HostUiLinkedIssueChannel,
+  channel: HostUiIssueChannel,
   args: readonly unknown[],
 ) {
   return match(channel)
@@ -118,8 +128,14 @@ export function dispatchHostUiLinkedIssueOperation(
         Effect.flatMap(listIssueLinkedSessions),
       ),
     )
-    .with('issue:read', 'issues:list', 'issues:write', 'issues:create', 'issues:templates', (c) =>
-      dispatchLazyIssueChannel(c, args),
+    .with(
+      'issue:read',
+      'issues:list',
+      'issues:write',
+      'issues:create',
+      'issues:templates',
+      'issues:work-on',
+      (c) => dispatchLazyIssueChannel(c, args),
     )
     .exhaustive()
 }

@@ -109,6 +109,8 @@ The same holds for anything `ChangeRequestMarkdown` (in `-chat-route-sidebar`, w
 
 ## The pull request detail and GitLab notes
 
+- "Work on this" for an issue shares the pull request's session creation (`application/new-worktree-session.ts`) and clone dialog (`features/repository-clone`); see [`issues.md`](issues.md) for its channel (`issues:work-on`, revision 48), refusals and composer seed. `createSession`'s `baseRef` is optional now: a pull request passes its branch's base with `startFromOrigin: false`, an issue passes none.
+
 - The Pull requests page's detail view, writes, Code tab, inspector ⋯ menu and hidden-app QA notes live in [`change-request-detail.md`](change-request-detail.md).
 - GitLab versions (#702 PR 5, round 1): the driver's floor is GitLab 16.3 (`MergeRequest.approved`). Check a field's first version in GitLab's own source at each tag (`app/graphql/types/*.rb`, the resolvers, `doc/api/graphql/reference/index.md`) through the public files API of project 278964; a resolver's `as: :label_name` is the old `labels` argument, not `labelName`. A missing field fails the whole query with HTTP 200 and `errors[].extensions.code: undefinedField`, which `gitlab-api-fields.ts` retries without the later fields.
 - glab 1.135 facts: signed out, it calls GitLab anonymously (a 401 on a write can also be a signed-in account GitLab refuses, so the driver asks `currentUser` once); a network failure prints a padded `ERROR` banner before the reason; GitLab's title system notes are Markdown with `{-…-}` markers up to 17.10, then HTML with idiff spans (a `<div>` in 17.11, a `<p>` from 18.0).

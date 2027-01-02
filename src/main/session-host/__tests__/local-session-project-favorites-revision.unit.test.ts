@@ -40,8 +40,8 @@ function hostUi(channel: string, args: readonly unknown[] = []) {
 describe('Local Session project favorites revision (44)', () => {
   it('is supported through the current revision, and advertises its capability', () => {
     expect(LOCAL_SESSION_PROJECT_FAVORITES_REVISION).toBe(44)
-    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(47)
-    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([47])
+    expect(LOCAL_SESSION_CURRENT_REVISION).toBe(48)
+    expect(LOCAL_SESSION_SUPPORTED_REVISIONS).toEqual([48])
     expect(LOCAL_SESSION_REVISION_43_CAPABILITIES).not.toContain('host-ui:project-favorites-v1')
     expect(LOCAL_SESSION_REVISION_44_CAPABILITIES).toContain('host-ui:project-favorites-v1')
   })
@@ -59,7 +59,7 @@ describe('Local Session project favorites revision (44)', () => {
     const command = hostUi('sessions:project-use')
 
     expect(requiredHostUiRevision({ channel: 'sessions:project-use', args: [] })).toBe(44)
-    expect(supportedRevisionsForCommand(command)).toEqual([47])
+    expect(supportedRevisionsForCommand(command)).toEqual([48])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 43)).toThrow(/revision 44/)
     expect(decodeLocalSessionCommandPayloadForRevision(command, 45)).toEqual(command)
   })
@@ -72,7 +72,7 @@ describe('Local Session project favorites revision (44)', () => {
     const command = hostUi('settings:update', [patch])
 
     expect(requiredLocalSessionCommandRevision(command)).toBe(44)
-    expect(supportedRevisionsForCommand(command)).toEqual([47])
+    expect(supportedRevisionsForCommand(command)).toEqual([48])
     expect(() => decodeLocalSessionCommandPayloadForRevision(command, 43)).toThrow(/revision 44/)
   })
 
@@ -87,6 +87,6 @@ describe('Local Session project favorites revision (44)', () => {
         },
         'host',
       ),
-    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [47] })
+    ).toMatchObject({ accepted: false, code: 'incompatible_protocol', supportedRevisions: [48] })
   })
 })
