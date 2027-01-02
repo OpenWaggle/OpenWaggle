@@ -214,11 +214,15 @@ Released builds send anonymous usage statistics and error reports, starting at t
 - 0.x macOS builds were unsigned, and macOS installs an update only when it is signed by the same team as the running app. If you are still on a 0.x build, install 1.0.0 by hand once, from GitHub Releases or with the install script. Updates after that install from the app.
 - On Linux, opening Session links from other apps needs the desktop entry that the install script writes. If you installed before Session links shipped, run the install script again.
 
-## [1.0.0-beta.62] - 2026-12-30
+## [1.0.0-beta.62] - 2027-01-02
 
 ### Features
 
 - **chat:** collapse long user messages and display non-desktop sender chips ([#817](https://github.com/OpenWaggle/OpenWaggle/pull/817))
+
+### Fixes
+
+- **issues:** list the open projects' repositories and open issues of self-managed GitLab hosts ([#829](https://github.com/OpenWaggle/OpenWaggle/pull/829))
 
 ## [1.0.0-beta.61] - 2026-12-30
 
